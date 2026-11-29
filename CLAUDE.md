@@ -224,6 +224,8 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   9 INVITE friends from the Friends list (realtime pop-up "X invited you" -> JOIN) instead of sharing codes
   10 UI restyle like the user's game "Mini Strikers" (GitHub irizarrygames-cpu/mini-strikers; bright, shiny, polished)
   11 cuter, friendlier art (Survivor.io-style thick outlines, bouncy) - user says current look is stiff / "AI-looking".
+  12 ~100 more guns 13 buff the Buzzsaw Minigun (user: "not that good").
+  User said (2026-11-30): NOT working on anything right now - wait for them to pick.
 - User's goal (2026-11-29): the live site is just the DEMO. Plan to grow it a lot: hundreds of maps, many more monsters,
   and real online multiplayer with other people (replace bots). Multiplayer will need a server (e.g. a Render web
   service with WebSockets) feeding each player's input object into `stepPlayer`.
