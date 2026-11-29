@@ -268,10 +268,10 @@ function genBuilding(R) {
   return L;
 }
 
-// ---------- level 6: boss garage (new arena + random boss every time) ----------
+// ---------- level 3: boss garage (new arena + random boss every time) ----------
 function genArena(R) {
   const W = R.i(46, 58), H = 17, boss = genBoss(R, G.stage);
-  const L = newLevel(W, H, { theme: 'garage', dark: 0.45, title: 'LEVEL 6', sub: 'BOSS: ' + boss.name, boss });
+  const L = newLevel(W, H, { theme: 'garage', dark: 0.45, title: 'LEVEL 3', sub: 'BOSS: ' + boss.name, boss });
   fill(L, 0, 0, W - 1, 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, 15, W - 1, H - 1, B);
   band(L, 1, W - 2, 2, 14, 8, true);
   const low = R.i(10, 11), lw = R.i(4, 6), lx = R.i(4, 8); fill(L, lx, low, lx + lw - 1, low, P);
@@ -285,167 +285,7 @@ function genArena(R) {
   L.start = [4, 15]; L.bossAt = [W - 12, 15];
   return L;
 }
-// ---------- new level: office (open plan with cubicles, meeting rooms, elevators) ----------
-function genOffice(R) {
-  const W = R.i(50, 65), H = 12, title = 'LEVEL: OFFICE';
-  const L = newLevel(W, H, { theme: 'dusk', dark: 0.48, title });
-  fill(L, 0, 0, W - 1, 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, H - 1, W - 1, H - 1, B);
-  // cubicle rows
-  const numRows = R.i(3, 5);
-  for (let r = 0; r < numRows; r++) {
-    const ry = 1 + R.i(1, H - 3);
-    const cw = R.i(6, 8);
-    const cx = R.i(2, W - 3 - cw);
-    fill(L, cx, ry, cx + cw - 1, ry, S);
-    for (let c = 0; c < cw; c++) {
-      if (R.ch(0.6)) addD(L, 'plant', cx + c, ry);
-      if (R.ch(0.4)) addD(L, 'lamp', cx + c, ry - 1);
-    }
-  }
-  // meeting rooms (larger enclosed spaces)
-  const numRooms = R.i(2, 4);
-  for (let m = 0; m < numRooms; m++) {
-    const mw = R.i(8, 14), mh = R.i(4, 6), mx = R.i(2, W - 2 - mw), my = R.i(1, H - 5 - mh);
-    fill(L, mx, my, mx + mw - 1, my + mh - 1, B);
-    for (let x = mx; x < mx + mw; x++) for (let y = my; y < my + mh; y++) if (R.ch(0.3)) addD(L, 'painting', x, y);
-  }
-  // elevatorshafts (vertical corridors)
-  const numElevators = R.i(1, 3);
-  for (let e = 0; e < numElevators; e++) {
-    const ex = R.i(3, W - 4);
-    fill(L, ex, 1, ex, H - 2, B);
-    addD(L, 'lamp', ex, H - 3);
-  }
-  // zombie spawn columns (down the center and sides)
-  for (let k = 0; k < R.i(4, 8); k++) {
-    const sx = R.i(1, W - 2);
-    if (R.ch(0.5)) {
-      // column from top
-      for (let y = 1; y < H - 2; y++) if (R.ch(0.3)) addZ(L, R.pick(['walker', 'runner']), sx, y);
-    } else {
-      // column from bottom
-      for (let y = H - 2; y > 1; y--) if (R.ch(0.3)) addZ(L, R.pick(['walker', 'runner']), sx, y);
-    }
-  }
-  // items
-  addI(L, 'bandage', R.i(2, W - 2), 1);
-  for (let k = 0; k < R.i(1, 3); k++) {
-    const x = R.i(2, W - 2); addI(L, 'ammo', x, H - 3);
-  }
-  // key cabinet
-  const kx = R.i(3, W - 4); addF(L, 'cabinet', kx, H - 3, ['key']);
-  // exit on right side
-  L.exitX = (W - 4) * T;
-  L.start = [2, 1];
-  return L;
-}
-
-// ---------- new level: school (classrooms, hallway, gym, rooftop access) ----------
-function genSchool(R) {
-  const W = R.i(55, 70), H = 15, title = 'LEVEL: SCHOOL';
-  const L = newLevel(W, H, { theme: 'dusk', dark: 0.5, title });
-  fill(L, 0, 0, W - 1, 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, H - 1, W - 1, H - 1, B);
-  // hallway running horizontally with doors to classrooms
-  const hallwayY = 1;
-  fill(L, 1, hallwayY, W - 2, hallwayY, E); // floor tiles in hallway
-  // classrooms along the hallway
-  const numClassrooms = R.i(4, 6);
-  for (let c = 0; c < numClassrooms; c++) {
-    const cx = 2 + R.i(0, W - 5 - (c > 0 ? 8 : 0)); // spaced out
-    const cw = 6, ch = 5;
-    fill(L, cx, 2, cx + cw - 1, 6, B); // classroom wall
-    // door to hallway
-    if (R.ch(0.8)) fill(L, cx + 2, 5, cx + cw - 3, 5, E);
-    // add desks inside
-    for (let d = 0; d < R.i(3, 6); d++) {
-      const dx = cx + R.i(1, cw - 2), dy = 3 + R.i(0, ch - 2);
-      addD(L, 'desk', dx, dy);
-    }
-    // zombies inside classrooms
-    for (let z = 0; z < R.i(2, 4); z++) {
-      const zx = cx + R.i(1, cw - 1), zy = 2 + R.i(1, ch - 1);
-      addZ(L, R.pick(['walker', 'runner', 'spitter']), zx, zy);
-    }
-  }
-  // gym (large open space at bottom)
-  const gymX = R.i(5, W - 11), gymW = R.i(15, 25), gymH = R.i(5, 8);
-  fill(L, gymX, H - 1 - gymH, gymX + gymW - 1, H - 2, S);
-  addD(L, 'basketball', gymX + R.i(3, gymW - 4), H - 3 - gymH);
-  // gym zombies
-  for (let z = 0; z < R.i(3, 6); z++) {
-    const zx = gymX + R.i(1, gymW - 1), zy = H - 2 - R.i(1, gymH - 1);
-    addZ(L, R.pick(['brute', 'walker']), zx, zy);
-  }
-  // rooftop access (skylights / broken ceiling)
-  for (let r = 0; r < R.i(2, 4); r++) {
-    const rx = R.i(3, W - 5), ry = R.i(3, H - 6);
-    if (R.ch(0.7)) fill(L, rx - 1, ry - 1, rx + 1, ry, BEAM); // broken ceiling
-  }
-  // exit at bottom right
-  L.exitX = (W - 3) * T;
-  L.start = [3, hallwayY];
-  return L;
-}
-
-// ---------- new level: restaurant (dining area, kitchen, storage, hostile chefs?) ----------
-function genRestaurant(R) {
-  const W = R.i(48, 60), H = 11, title = 'LEVEL: RESTAURANT';
-  const L = newLevel(W, H, { theme: 'dusk', dark: 0.47, title });
-  fill(L, 0, 0, W - 1, 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, H - 1, W - 1, H - 1, B);
-  // dining area tables
-  const numTables = R.i(3, 5);
-  for (let t = 0; t < numTables; t++) {
-    const tw = R.i(4, 6), th = R.i(2, 3), tx = R.i(2, W - 2 - tw), ty = R.i(2, H - 5 - th);
-    fill(L, tx, ty, tx + tw - 1, ty + th - 1, S);
-    addD(L, 'centerpiece', tx + Math.floor(tw / 2), ty + th - 1);
-  }
-  // kitchen area (back left)
-  const kitchenW = R.i(10, 15), kitchenH = R.i(5, 7), kitchenX = 1, kitchenY = 1;
-  fill(L, kitchenX, kitchenY, kitchenX + kitchenW - 1, kitchenY + kitchenH - 1, B);
-  // stoves, counters
-  for (let k = 0; k < R.i(2, 4); k++) {
-    const kx = kitchenX + 1 + R.i(0, kitchenW - 3), ky = kitchenY + 1 + R.i(0, kitchenH - 3);
-    addD(L, 'flamp', kx, ky);
-  }
-  // serving counter (long rectangle)
-  const counterY = H - 4;
-  const counterW = W - 4, counterX = 1;
-  fill(L, counterX, counterY, counterX + counterW - 1, counterY, S);
-  // pass-through window
-  if (R.ch(0.6)) fill(L, W / 2 - 2, counterY - 2, W / 2 + 2, counterY - 1, E);
-  // kitchen zombies / cooks
-  for (let z = 0; z < R.i(3, 7); z++) {
-    const zx = kitchenX + 1 + R.i(0, kitchenW - 2), zy = kitchenY + 1 + R.i(0, kitchenH - 2);
-    addZ(L, R.pick(['walker', 'runner', 'spitter']), zx, zy);
-  }
-  // storage rooms (small offshoots)
-  const numStorages = R.i(1, 3);
-  for (let s = 0; s < numStorages; s++) {
-    const sx = R.i(3, W - 6), sy = R.i(2, H - 5), sw = 4, sh = 3;
-    fill(L, sx, sy, sx + sw - 1, sy + sh - 1, B);
-    if (R.ch(0.5)) addF(L, 'cabinet', sx + 1, sy + 1, ['bandage']);
-  }
-  // open windows on right side
-  for (let w = 0; w < R.i(2, 4); w++) {
-    const wx = W - 3 - R.i(1, 3), wy = R.i(2, H - 5);
-    fill(L, wx, wy - 1, wx + 1, wy + 1, E);
-  }
-  // exit at bottom right
-  L.exitX = (W - 3) * T;
-  L.start = [2, 2];
-  return L;
-}
-
-// Level order for the endless cycle: rooftops -> hotel -> restaurant -> office -> apartment -> boss -> repeat
-// The stage number determines which "phase" of the cycle we're in
-const CYCLE_PHASES = {
-  1: 'rooftops',     // stages 1-2: just rooftops
-  2: 'hotel',        // stage 3: hotel
-  3: 'restaurant',   // stage 4: restaurant
-  4: 'office',       // stage 5: office
-  5: 'apartment',    // stage 6: abandoned apartment complex
-  6: 'boss',         // stage 7: boss garage
-};
+const LEVELS = [genRooftops, genBuilding, genArena];
 
 // ---------- tutorial: one hand-made level that teaches everything step by step ----------
 function genTutorial(R) {
@@ -886,9 +726,7 @@ function newGame(n) {
 }
 function loadLevel(idx, retry) {
   const R = makeRng((Math.random() * 4294967295) >>> 0);
-  // Randomly pick a level generator from the available levels
-  const levelIdx = R.i(0, LEVELS.length);
-  const L = (idx === 'tut' ? genTutorial : LEVELS[levelIdx])(R); LV = L; grid = L.grid; if (!L.tutorial) L.title = 'STAGE ' + G.stage;
+  const L = (idx === 'tut' ? genTutorial : LEVELS[idx])(R); LV = L; grid = L.grid; if (!L.tutorial) L.title = 'STAGE ' + G.stage;
   Object.assign(G, { level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
   G.gates = LV.gates; G.doors = LV.doors;
@@ -923,23 +761,11 @@ function retryLevel() {      // game over = the run is over: start again from st
   if (G.stage > G.best) saveBest(G.stage);
   startRun(G.n); toast('Back to stage 1. Good luck!', '#ffe07a', 2.5);
 }
-function nextLevel() {      // endless cycle: rooftops -> hotel -> boss -> office -> school -> restaurant -> rooftops (harder) -> ...
+function nextLevel() {      // endless: rooftops -> hotel -> boss -> rooftops again (harder) -> ...
   G.stage++; if (G.stage > G.best) { G.best = G.stage; saveBest(G.best); }
-  // Determine which level type to load based on stage
-  // Phases: 1-2=rooftops, 3=hotel, 4-5=boss, 6-7=office, 8-9=school, 10+=restaurant
-  let levelKey;
-  if (G.stage <= 2) levelKey = 'rooftops';
-  else if (G.stage === 3) levelKey = 'hotel';
-  else if (G.stage === 4) levelKey = 'boss';
-  else if (G.stage <= 7) levelKey = 'office';
-  else if (G.stage <= 9) levelKey = 'school';
-  else levelKey = 'restaurant';
-
-  // Map key to level generator
-  const levelMap = { rooftops: genRooftops, hotel: genBuilding, boss: genArena, office: genOffice, school: genSchool, restaurant: genRestaurant };
   const lv = Math.min(5, Math.floor((G.stage - 1) / 2));
   for (const p of G.players) if (p.bot) for (const g of p.guns) g.lv = Math.max(g.lv || 0, lv);   // bots keep up
-  loadLevel(levelMap[levelKey], false); screen = 'play'; shopOpen = false;
+  loadLevel((G.stage - 1) % LEVELS.length, false); screen = 'play'; shopOpen = false;
 }
 function toTitle() { G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'title'; paused = false; shopOpen = false; emoteMenu = false; SFX.music('menu'); }
 const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 196, 16, 180, 40];

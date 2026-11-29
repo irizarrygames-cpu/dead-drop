@@ -5,3 +5,6 @@ site/
 node_modules/
 .DS_Store
 Thumbs.db
+
+# local backups
+*.backup
