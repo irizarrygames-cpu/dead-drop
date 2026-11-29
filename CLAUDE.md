@@ -195,7 +195,11 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
 - Friends (multiplayer step 1, live): supabase/friends.sql (run on the live project): friendships table, no direct access,
   only via rpc send_friend_request / respond_friend_request / remove_friend / list_friends. Game: `Account.loadFriends/addFriend/
   answerFriend/removeFriend/requests`, FRIENDS title button (signed in, red badge = requests), `openFriends` overlay.
-  NEXT (step 2): rooms + invite codes with Supabase Realtime, then full co-op (step 3).
+  Step 2 (live): online rooms. `RTClient` = tiny Phoenix client for Supabase Realtime (join payload MUST carry join_ref),
+  `Net` = room logic: 5-char code (`ROOM_CHARS`), topic dd-room-CODE, presence {name, at}, host = earliest `at`, max 3.
+  Messages: level {stage, idx, seed} (host only; `loadLevel(idx, retry, seed)` gives the same layout), pos (10/s), hello.
+  Remote players live in `G.remotes` (drawn by `drawRemote`); screen "lobby"; PLAY ONLINE title button; online game over = REJOIN.
+  Zombies/bosses are NOT synced yet = step 3 (host-authoritative zombies + shared damage + revives).
 - Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
   (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.

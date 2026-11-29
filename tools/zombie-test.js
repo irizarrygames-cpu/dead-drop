@@ -305,8 +305,58 @@ D.touchUI = true; { const r = D.hotbarRects(D.hotbarSlots(p).length)[0]; touch('
 D.touchUI = false; { const rs = D.hotbarRects(12); ok(rs[0][0] >= 244 && rs[11][0] + rs[11][2] <= 948, 'a full desktop hotbar stays clear of the controls box and the screen edge'); }
 p.meter = 1; D.render(); D.G.n = 2; D.G.teamMeter = 1; D.render(); ok(true, 'HUD draws with a full special meter');
 
+// ---------- 11b. online rooms (fake Realtime connection) ----------
+const onlineTests = async () => {
+  const N = D.Net, A = D.Account, sig2 = () => D.LV.grid.map(r => r.join('')).join('|');
+  D.LEVELS[0] = ORIG[0]; D.startRun(1);
+  D.loadLevel(1, false, 4242); const g1 = sig2(); D.loadLevel(1, false, 4242); const g2 = sig2(); D.loadLevel(1, false, 99); const g3 = sig2();
+  ok(g1 === g2 && g1 !== g3, 'the same seed builds the exact same level (and a different seed a different one)');
+  let sent = [], fake = null;
+  const makeFake = initial => { fake = { h: {}, on(ev, fn) { this.h[ev] = fn; }, connect: async () => {}, join: async () => {}, broadcast(ev, p) { sent.push({ ev, p: JSON.parse(JSON.stringify(p)) }); }, close() { this.closed = true; },
+    track(meta) { const st = Object.assign({}, initial || {}); st['me1'] = { metas: [meta] }; setTimeout(() => this.h.presence_state(st), 5); } }; return fake; };
+  const meta = (name, at) => ({ metas: [{ name, at }] });
+  A.user = { id: 'me1' }; A.profile = { username: 'Hosty', best_stage: 0, total_kills: 0, runs: 0 }; A.session = { access_token: 't', expires_at: 9e12 };
+  // host creates a room
+  N.makeRT = () => makeFake({}); await N.open('ab3cd', true);
+  ok(N.online && N.code === 'AB3CD' && N.isHost() && N.count() === 1, 'create room: you are the host of room AB3CD');
+  D.screen = 'lobby'; D.render(); ok(true, 'lobby screen draws');
+  fake.h.presence_diff({ joins: { f2: meta('Buddy', Date.now() + 5) } }); ok(N.count() === 2 && N.isHost(), 'a friend joins the lobby');
+  sent = []; N.start(); const lvl = sent.find(x => x.ev === 'level');
+  ok(D.screen === 'play' && lvl && lvl.p.stage === 1 && lvl.p.idx === 0 && D.G.stage === 1, 'host START sends the level to everyone and starts');
+  const hostGrid = sig2();
+  fake.h.broadcast({ event: 'pos', payload: { id: 'f2', st: 1, lv: 0, x: 300, y: 200, vx: 100, vy: 0, f: 1, a: 0, h: 54, g: 'shotgun', ho: 'gun', og: 1, sl: 0, d: 0, hp: 80, mh: 100, e: -1, et: 0, fl: 1, rx: null, ry: null, scr: 0 } });
+  ok(D.G.remotes.f2 && D.G.remotes.f2.name === 'Buddy' && D.G.remotes.f2.guns[0].id === 'shotgun', 'your friend appears in your level with their gun');
+  for (let i = 0; i < 20; i++) D.tick(1 / 60, [In({})]); D.render(); ok(Math.abs(D.G.remotes.f2.x - 300) < 5, 'your friend moves smoothly to where they are');
+  ok(sent.some(x => x.ev === 'pos' && x.p.st === 1 && typeof x.p.x === 'number'), 'your position is sent about 10 times a second');
+  fake.h.broadcast({ event: 'pos', payload: { id: 'f2', st: 1, lv: 0, x: NaN, y: 'bad' } }); ok(Number.isFinite(D.G.remotes.f2.x), 'broken messages are ignored');
+  fake.h.broadcast({ event: 'pos', payload: { id: 'stranger', st: 1, lv: 0, x: 1, y: 1 } }); ok(!D.G.remotes.stranger, 'messages from people not in the room are ignored');
+  sent = []; D.nextLevel(); const l2 = sent.find(x => x.ev === 'level'); ok(l2 && l2.p.stage === 2 && D.G.stage === 2 && !D.G.remotes.f2, 'host next stage moves everyone (stage 2)');
+  sent = []; fake.h.presence_diff({ joins: { f3: meta('Late', Date.now() + 9) } }); ok(sent.some(x => x.ev === 'level' && x.p.stage === 2), 'a late joiner is sent the current level');
+  fake.h.presence_diff({ leaves: { f3: meta('Late', 0) } }); ok(N.count() === 2, 'leaving players are removed');
+  D.toTitle(); ok(!N.online && fake.closed && D.screen === 'title', 'quit to menu leaves the room');
+  // a friend joins someone else's room
+  const t0 = Date.now() - 1000;
+  N.makeRT = () => makeFake({ h1: meta('TheHost', t0) }); await N.open('ZZ9ZZ', false);
+  ok(N.online && !N.isHost() && sent.some(x => x.ev === 'hello'), 'join with a code: you are a guest and ask for the level');
+  fake.h.broadcast({ event: 'level', payload: { id: 'f9', stage: 5, idx: 1, seed: 7 } }); ok(D.screen === 'title' || !N.playing, 'only the host can change the level');
+  fake.h.broadcast({ event: 'level', payload: { id: 'h1', stage: 2, idx: 1, seed: 4242 } });
+  ok(N.playing && D.screen === 'play' && D.G.stage === 2 && sig2() === g1, "the host's level arrives: you get the exact same layout");
+  D.nextLevel(); ok(D.G.stage === 2, 'a guest cannot skip to the next stage');
+  D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 9999); for (let i = 0; i < 100; i++) D.tick(1 / 60, [In({})]);
+  ok(D.screen === 'over', 'you can still die online'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 2 && sig2() === g1, 'REJOIN puts you back in the same level');
+  fake.h.broadcast({ event: 'level', payload: { id: 'h1', stage: 'x', idx: 99, seed: 1.5 } }); ok(D.G.stage === 2, 'bad level messages are ignored');
+  fake.h.presence_diff({ leaves: { h1: meta('TheHost', t0) } }); ok(N.isHost(), 'if the host leaves, the next player becomes host');
+  D.toTitle();
+  N.makeRT = () => makeFake({}); let e = ''; try { await N.open('QQ2QQ', false); } catch (x) { e = x.message; } ok(/No room/.test(e) && !N.online, 'joining a code nobody is using says no room');
+  N.makeRT = () => makeFake({ a: meta('A', t0), b: meta('B', t0 + 1), c: meta('C', t0 + 2) }); e = ''; try { await N.open('FULL1', false); } catch (x) { e = x.message; } ok(/full/.test(e) && !N.online, 'a room with 3 players is full');
+  e = ''; try { await N.open('AB', true); } catch (x) { e = x.message; } ok(/5 letters/.test(e), 'bad codes are refused');
+  A.user = null; A.profile = null; A.session = null; e = ''; try { await N.open('ABCDE', true); } catch (x) { e = x.message; } ok(/Sign in/.test(e), 'you must be signed in to play online');
+  N.makeRT = (u, k) => new D.RTClient(u, k);
+};
+
 // ---------- 12. accounts (against a fake Supabase that enforces passwords + "only your own row") ----------
 (async () => {
+  await onlineTests();
   const REAL = { url: D.SUPA.url, key: D.SUPA.key }; ok(!!REAL.url && /^sb_publishable_/.test(REAL.key), 'the game is connected to Supabase with a public (publishable) key only');
   D.SUPA.url = ''; D.SUPA.key = ''; ok(!D.Account.on(), 'without Supabase settings the game still works as guest');
   const store = {}; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };

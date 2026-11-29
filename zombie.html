@@ -759,10 +759,10 @@ function newGame(n) {
   for (let i = 0; i < n; i++) g.players.push(makePlayer(i, n));
   return g;
 }
-function loadLevel(idx, retry) {
-  const R = makeRng((Math.random() * 4294967295) >>> 0);
+function loadLevel(idx, retry, seed) {
+  const R = makeRng(seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0);
   const L = (idx === 'tut' ? genTutorial : LEVELS[idx])(R); LV = L; grid = L.grid; if (!L.tutorial) L.title = 'STAGE ' + G.stage;
-  Object.assign(G, { level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
+  Object.assign(G, { remotes: {}, level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
   G.gates = LV.gates; G.doors = LV.doors;
   const scale = zScale(), eliteP = Math.min(0.4, 0.035 * (G.stage - 1) + (G.stage > 1 ? 0.03 : 0));
@@ -793,16 +793,20 @@ function loadLevel(idx, retry) {
 function readInputSafe(i) { try { return readInput(i); } catch (e) { return {}; } }
 function startRun(n) { G = newGame(n); loadLevel(0, false); screen = 'play'; paused = false; SFX.play('start'); }
 function retryLevel() {      // game over = the run is over: start again from stage 1 (best stage is kept)
+  if (Net.online) { G.attempts++; Net.enterLevel(Net.level, true); toast('Back in!', '#7dff8a', 1.5); return; }   // online: rejoin the room's level
   if (G.stage > G.best) saveBest(G.stage);
   startRun(G.n); toast('Back to stage 1. Good luck!', '#ffe07a', 2.5);
 }
 function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops again (harder) -> ...
+  if (Net.online && !Net.isHost()) return;      // online: the host moves everyone on
   G.stage++; if (G.stage > G.best) { G.best = G.stage; saveBest(G.best); Account.saveBest(G.stage); }
   const lv = Math.min(5, Math.floor((G.stage - 1) / 2));
   for (const p of G.players) if (p.bot) for (const g of p.guns) g.lv = Math.max(g.lv || 0, lv);   // bots keep up
-  loadLevel((G.stage - 1) % LEVELS.length, false); screen = 'play'; shopOpen = false;
+  const idx = (G.stage - 1) % LEVELS.length, seed = (Math.random() * 4294967295) >>> 0;
+  loadLevel(idx, false, seed); screen = 'play'; shopOpen = false;
+  if (Net.online) { Net.level = { stage: G.stage, idx, seed }; Net.send('level', Net.level); }
 }
-function toTitle() { G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'title'; paused = false; shopOpen = false; emoteMenu = false; SFX.music('menu'); }
+function toTitle() { Net.leave(); G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'title'; paused = false; shopOpen = false; emoteMenu = false; SFX.music('menu'); }
 const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 196, 16, 180, 40];
 const CTRL_BACK = [W / 2 - 210, 440, 200, 46], CTRL_START = [W / 2 + 10, 440, 200, 46], OVER_MENU_BTN = [W / 2 - 210, 408, 200, 46], OVER_RETRY_BTN = [W / 2 + 10, 408, 200, 46];
 function onKey(code) {
@@ -825,6 +829,7 @@ function onKey(code) {
     else if (code === 'KeyT') startTutorial();
     return;
   }
+  if (screen === 'lobby') { if (code === 'Enter' && Net.isHost()) Net.start(); else if (code === 'Escape' || code === 'Backspace') toTitle(); return; }
   if (screen === 'controls') { if (code === 'Enter' || code === 'Space') startRun(menuSel + 1); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'play') {
     if (emoteMenu) {
@@ -843,7 +848,7 @@ function onKey(code) {
     if (!paused && code === 'KeyN' && soloControls()) { emoteMenu = true; emoteSel = 0; SFX.play('menu'); }
     return;
   }
-  if (screen === 'clear' && G.clearT > 0.8) { if (code === 'KeyB') { openShop(); return; } if (code === 'Enter' || code === 'Space') { nextLevel(); return; } }
+  if (screen === 'clear' && G.clearT > 0.8) { if (code === 'KeyB') { openShop(); return; } if ((code === 'Enter' || code === 'Space') && !(Net.online && !Net.isHost())) { nextLevel(); return; } }
   if (screen === 'tutdone' && G.endT > 0.6 && (code === 'Enter' || code === 'Space' || code === 'Escape')) { toTitle(); return; }
   if (screen === 'over' && G.endT > 0.6) { if (code === 'Enter' || code === 'Space' || code === 'KeyR') retryLevel(); else if (code === 'Escape') toTitle(); return; }
   if (screen === 'victory' && G.endT > 1 && (code === 'Enter' || code === 'Space' || code === 'Escape')) toTitle();
@@ -858,11 +863,13 @@ function onClick() {
   if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ACCT_BTN)) { openAccount(); return; }
   if (screen === 'title' && Account.user && inRect(mouse.x, mouse.y, FRIENDS_BTN)) { openFriends(); return; }
+  if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ONLINE_BTN)) { openOnline(); return; }
+  if (screen === 'lobby') { if (Net.isHost() && inRect(mouse.x, mouse.y, LOBBY_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOBBY_LEAVE)) toTitle(); return; }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
     for (let i = 0; i < 3; i++) { const x = W / 2 - 330 + i * 230; if (mouse.x > x && mouse.x < x + 200 && mouse.y > 222 && mouse.y < 360) { if (menuSel === i) { screen = 'controls'; SFX.play('select'); } else { menuSel = i; SFX.play('menu'); } } }
   } else if (screen === 'controls') { if (inRect(mouse.x, mouse.y, CTRL_BACK)) screen = 'title'; else startRun(menuSel + 1); }
-  else if (screen === 'clear' && G.clearT > 0.8) { if (inRect(mouse.x, mouse.y, CLEAR_SHOP_BTN)) openShop(); else nextLevel(); }
+  else if (screen === 'clear' && G.clearT > 0.8) { if (inRect(mouse.x, mouse.y, CLEAR_SHOP_BTN)) openShop(); else if (!(Net.online && !Net.isHost())) nextLevel(); }
   else if (screen === 'over' && G.endT > 0.6) { if (inRect(mouse.x, mouse.y, OVER_MENU_BTN)) toTitle(); else retryLevel(); }
   else if (screen === 'victory' && G.endT > 1) toTitle();
 }
@@ -1277,7 +1284,7 @@ function fireGun(p, gd) {
     G.bullets.push({ x: sh.x + c * 12, y: sh.y + s * 12, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: gd.dmg * m, kb: gd.kb, life: gd.life || 0.6, max: gd.life || 0.6, hit: false, owner: p,
       pierce: gd.pierce || 0, boom: gd.boom || 0, g: gd.grav || 0, flame: !!gd.flame, ray: !!gd.ray, hitSet: [] });
   }
-  G.shots++; p.recoil = 1; shake(gd.shake);
+  G.shots++; p.recoil = 1; p.firedT = 0.12; shake(gd.shake);
   if (gd.kick && !p.onGround && !p.hang) { p.vx -= c * gd.kick; p.vy -= s * gd.kick; p.noCut = 0.2; }
   G.parts.push({ k: 'flash', x: mx, y: my, vx: 0, vy: 0, life: 0.06, max: 0.06, r: gd.pellets > 1 ? 22 : 14, c: '#fff2a8', g: 0, rot: p.aim });
   G.parts.push({ k: 'shell', x: sh.x, y: sh.y, vx: -c * 80 + rand(-40, 40), vy: -220, life: 0.8, max: 0.8, r: 3, c: '#e9b949', g: 1400, rot: 0 });
@@ -1701,6 +1708,7 @@ function tick(dt, inputs) {
   for (const t of G.toasts) t.t -= dt;
   G.toasts = G.toasts.filter(t => t.t > 0);
   updateCamera(dt);
+  if (Net.online) Net.tick(dt);
   if (CONFIG.botTeammates && G.n > 1) botLeash(dt);
   if (LV.tutorial) tutorialTick(dt);
   const alive = ps.filter(p => !p.dead && !p.bot);      // exit: every human still in the game must reach it (bots tag along)
@@ -2343,6 +2351,7 @@ function render() {
   for (const t of G.turrets) drawTurret(t);
   for (const zb of G.zs) if (vis(zb.x, zb.w)) drawZombie(zb);
   if (G.boss) drawBoss(G.boss);
+  if (G.remotes) for (const id in G.remotes) drawRemote(G.remotes[id]);
   for (const p of G.players) { drawRope(p); drawPlayer(p); }
   ctx.lineCap = 'round';
   for (const b of G.bullets) {
@@ -2557,6 +2566,7 @@ function drawHUD() {
     rows.forEach(([k, a], i) => { const cx = bx + 8 + (i % 2) * 104, cy = byy + 30 + Math.floor(i / 2) * 17; ctx.save(); ctx.translate(cx, cy); ctx.scale(0.8, 0.8); const kw = keyChip(k, 0, 0, true); ctx.restore(); ui(a, cx + kw * 0.8 + 5, cy, 9, UI.dim, 'left', 700); });
   }
   if (SFX.muted) pill(W - 12, 90, 'MUTED (M)', UI.dim, 'right', 10);
+  if (Net.online) pill(W - 12, SFX.muted ? 120 : 90, 'ONLINE  \u00b7  ' + Net.code + '  \u00b7  ' + Net.count() + ' player' + (Net.count() > 1 ? 's' : '') + (Net.isHost() ? '  \u00b7  HOST' : ''), Net.status ? UI.red : UI.green, 'right', 10);
   if (LV.tutorial) drawTutBanner();
   if (aimMode === 'mouse') { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4; circ(mouse.x, mouse.y, 9); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; circ(mouse.x, mouse.y, 9); ctx.stroke();
     ctx.fillStyle = '#ff4d5e'; circ(mouse.x, mouse.y, 2.2); ctx.fill(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.fillStyle = '#fff'; ctx.fillRect(mouse.x + dx * 12 - (dy ? 1 : 0) - (dx < 0 ? 4 : 0), mouse.y + dy * 12 - (dx ? 1 : 0) - (dy < 0 ? 4 : 0), dx ? 4 : 2, dy ? 4 : 2); } }
@@ -2626,8 +2636,9 @@ function drawScreen() {
     const info = MODE_INFO[menuSel + 1], lines = info.lines;
     panel(W / 2 - 330, 376, 660, 18 + lines.length * 19, { r: 12, flat: true });
     lines.forEach((l, i) => { ctx.fillStyle = info.color; circ(W / 2 - 312, 389 + i * 19, 2.5); ctx.fill(); ui(l, W / 2 - 302, 389 + i * 19, 12, i === 0 ? UI.text : UI.dim, 'left', i === 0 ? 800 : 600); });
+    if (Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
     const nw = !tutDone(); button(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
-    if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 12, 10, UI.green, 'center', 800);
+    if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 13, 10, UI.green, 'center', 800);
     ui(touchUI ? 'Tap a mode, then tap it again to start' : 'Left / Right or 1-3 to pick  \u00b7  Enter or click to choose', W / 2, H - 16, 11, UI.dim, 'center', 700);
     return;
   }
@@ -2651,6 +2662,22 @@ function drawScreen() {
     if (G.best > 1) ui('Your best: stage ' + G.best, W / 2, 506, 11, UI.accent, 'center', 800);
     return;
   }
+  if (screen === 'lobby') {
+    panel(W / 2 - 280, 70, 560, 400, { accent: UI.green });
+    ui('ONLINE ROOM', W / 2, 104, 12, UI.dim, 'center', 900);
+    ctx.save(); ctx.shadowColor = UI.gold; ctx.shadowBlur = 20; ui(Net.code.split('').join(' '), W / 2, 146, 44, UI.gold, 'center', 900); ctx.restore();
+    ui('Tell your friends this code. Up to ' + ROOM_MAX + ' players.', W / 2, 184, 12, UI.dim, 'center', 700);
+    Net.order().forEach((id, i) => { const m = Net.members[id] || {}, y = 222 + i * 46, L = LOOKS[i % LOOKS.length];
+      panel(W / 2 - 220, y, 440, 38, { r: 10, flat: true, fill: id === Net.me ? 'rgba(62,42,92,0.95)' : 'rgba(26,18,40,0.92)' });
+      circ(W / 2 - 196, y + 19, 12); fs(L.skin, 2); ctx.fillStyle = L.band; ctx.fillRect(W / 2 - 207, y + 12, 22, 4);
+      ui(Net.cleanName(m.name) + (id === Net.me ? '  (you)' : ''), W / 2 - 174, y + 20, 14, UI.text, 'left', 800);
+      if (i === 0) pill(W / 2 + 210, y + 19, 'HOST', UI.gold, 'right', 10); });
+    if (Net.status) ui(Net.status, W / 2, 372, 13, UI.red, 'center', 800);
+    if (Net.isHost()) { button(LOBBY_START, 'START', { primary: true, hint: 'ENTER' }); ui('Start when everyone is here (you can play alone too)', W / 2, 452, 11, UI.dim, 'center', 700); }
+    else ui('Waiting for the host to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), W / 2, 412, 14, UI.text, 'center', 800);
+    button(LOBBY_LEAVE, 'LEAVE', { hint: 'ESC' });
+    return;
+  }
   if (screen === 'tutdone') {
     panel(W / 2 - 260, 140, 520, 230, { accent: UI.green });
     heading('TUTORIAL COMPLETE', 196, UI.green, 30);
@@ -2664,20 +2691,20 @@ function drawScreen() {
     ui('Next: stage ' + (G.stage + 1) + '  \u00b7  ' + [BUILDINGS[buildingKind(G.stage + 1)].label, 'a BOSS fight', 'the rooftops (zombies get stronger)'][G.level], W / 2, 212, 13, UI.text, 'center', 700);
     panel(W / 2 - 150, 236, 300, 64, { r: 12, flat: true, fill: 'rgba(255,211,107,0.08)' });
     coinIcon(W / 2 - 120, 258); ui(G.coins + ' coins', W / 2 - 106, 259, 18, UI.gold, 'left', 900); ui('+' + G.lastBonus + ' stage bonus', W / 2 - 106, 282, 11, UI.dim, 'left', 700);
-    if (G.clearT > 0.8) { button(CLEAR_SHOP_BTN, 'SHOP', { hint: 'B' }); button(CLEAR_NEXT_BTN, 'NEXT STAGE', { primary: true, hint: 'ENTER' }); }
+    if (G.clearT > 0.8) { button(CLEAR_SHOP_BTN, 'SHOP', { hint: 'B' }); if (Net.online && !Net.isHost()) ui('Waiting for the host...', CLEAR_NEXT_BTN[0] + CLEAR_NEXT_BTN[2] / 2, CLEAR_NEXT_BTN[1] + 23, 13, UI.text, 'center', 800); else button(CLEAR_NEXT_BTN, 'NEXT STAGE', { primary: true, hint: 'ENTER' }); }
     return;
   }
   const won = screen === 'victory';
   panel(W / 2 - 280, 64, 560, 410, { accent: won ? UI.green : UI.red });
   heading(won ? 'YOU SURVIVED' : 'GAME OVER', 112, won ? UI.green : UI.red, 40);
-  ui(won ? 'Nice run!' : G.n === 1 ? 'You got bitten.' : 'The whole team went down.', W / 2, 148, 13, UI.dim, 'center', 700);
+  ui(won ? 'Nice run!' : Net.online ? 'You got bitten. Rejoin your friends!' : G.n === 1 ? 'You got bitten.' : 'The whole team went down.', W / 2, 148, 13, UI.dim, 'center', 700);
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60), acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0;
   const rows = [['Stage reached', G.stage], ['Best stage', Math.max(G.best, G.stage)], ['Time', m + ':' + (sec < 10 ? '0' : '') + sec], ['Zombies squashed', G.kills], ['Accuracy', acc + '%'], ['Coins', G.coins]];
   if (G.n > 1) rows.push(['Kills', G.players.map(p => p.name + ' ' + p.kills).join('   ')]);
   if (Account.profile) rows.push(['Saved to account', Account.profile.username]);
   rows.forEach((r, i) => { const y = 182 + i * 30; if (i % 2 === 0) { rr(W / 2 - 250, y - 13, 500, 26, 6); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); }
     ui(r[0], W / 2 - 236, y, 13, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 13, UI.text, 'right', 900); });
-  if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, won ? 'PLAY AGAIN' : 'START OVER', { primary: true, hint: 'ENTER' }); }
+  if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, won ? 'PLAY AGAIN' : Net.online ? 'REJOIN' : 'START OVER', { primary: true, hint: 'ENTER' }); }
 }
 // ================= accounts + cloud saving (Supabase) =================
 // Runs still reset every time. An account only remembers your name, best stage, total kills and number of runs.
@@ -2685,7 +2712,8 @@ function drawScreen() {
 // Fill these in from Supabase (Project Settings > API). The anon/public key is meant to be in the page; data is
 // protected by the row-level-security rules in supabase/setup.sql. Leave empty = accounts switched off.
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
-const ACCT_BTN = [16, 16, 170, 40], FRIENDS_BTN = [16, 62, 170, 36];
+const ACCT_BTN = [16, 16, 170, 40], FRIENDS_BTN = [16, 62, 170, 36], ONLINE_BTN = [W - 196, 84, 180, 40];
+const LOBBY_START = [W / 2 + 10, 400, 200, 44], LOBBY_LEAVE = [W / 2 - 210, 400, 200, 44];
 const Account = {
   user: null, profile: null, session: null, busy: false, msg: '',
   on() { return !!(SUPA.url && SUPA.key); },
@@ -2874,6 +2902,173 @@ async function accountAction(a) {
   finally { Account.busy = false; }
 }
 
+// ================= online rooms (Supabase Realtime: broadcast + presence) =================
+// Step 2 of multiplayer: everyone in a room plays the same level (shared seed) and sees each other live.
+// Each player still fights their own zombies for now. The host (first to join) moves everyone to the next level.
+const ROOM_MAX = 3, NET_HZ = 10, ROOM_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+class RTClient {      // tiny Phoenix-channel client for Supabase Realtime (no library needed)
+  constructor(url, key) { this.url = url.replace(/^http/, 'ws').replace(/\/$/, '') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0'; this.ref = 0; this.handlers = {}; this.pending = {}; this.ws = null; this.topic = null; this.joinRef = null; this.hb = null; this.onclose = null; }
+  on(ev, fn) { this.handlers[ev] = fn; }
+  connect() {
+    return new Promise((res, rej) => {
+      let done = false; const fail = m => { if (!done) { done = true; clearTimeout(to); rej(new Error(m)); } };
+      const to = setTimeout(() => { fail('Could not connect (timed out)'); try { this.ws.close(); } catch (e) {} }, 10000);
+      try { this.ws = new WebSocket(this.url); } catch (e) { fail('Could not connect'); return; }
+      this.ws.onopen = () => { if (done) return; done = true; clearTimeout(to); this.hb = setInterval(() => this.push('phoenix', 'heartbeat', {}), 25000); res(); };
+      this.ws.onerror = () => fail('Could not connect');
+      this.ws.onclose = () => { clearInterval(this.hb); this.hb = null; fail('Connection closed'); if (this.onclose) this.onclose(); };
+      this.ws.onmessage = ev => {
+        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m.event === 'phx_reply' && this.pending[m.ref]) { const cb = this.pending[m.ref]; delete this.pending[m.ref]; cb(m.payload || {}); return; }
+        if (m.topic !== this.topic) return;
+        const h = this.handlers[m.event]; if (h) h(m.payload || {});
+      };
+    });
+  }
+  push(topic, event, payload) {
+    if (!this.ws || this.ws.readyState !== 1) return null;
+    const ref = String(++this.ref), msg = { topic, event, payload, ref }; if (topic === this.topic && this.joinRef) msg.join_ref = this.joinRef;
+    try { this.ws.send(JSON.stringify(msg)); } catch (e) { return null; } return ref;
+  }
+  join(name, presenceKey, token) {
+    this.topic = 'realtime:' + name;
+    return new Promise((res, rej) => {
+      const payload = { config: { broadcast: { self: false, ack: false }, presence: { key: presenceKey }, postgres_changes: [], private: false } };
+      if (token) payload.access_token = token;
+      this.joinRef = String(this.ref + 1);          // the join message carries its own join_ref; later messages repeat it
+      const ref = this.push(this.topic, 'phx_join', payload); if (!ref) { rej(new Error('Not connected')); return; }
+      const to = setTimeout(() => { delete this.pending[ref]; rej(new Error('Could not join the room (timed out)')); }, 10000);
+      this.pending[ref] = p => { clearTimeout(to); if (p.status === 'ok') res(); else rej(new Error('Could not join the room')); };
+    });
+  }
+  broadcast(event, payload) { return this.push(this.topic, 'broadcast', { type: 'broadcast', event, payload }); }
+  track(meta) { return this.push(this.topic, 'presence', { type: 'presence', event: 'track', payload: meta }); }
+  close() { const ws = this.ws; this.onclose = null; if (this.topic) this.push(this.topic, 'phx_leave', {}); clearInterval(this.hb); this.ws = null; try { if (ws) ws.close(); } catch (e) {} }
+}
+const Net = {
+  rt: null, online: false, code: '', me: '', members: {}, playing: false, level: null, sendT: 0, status: '', known: {}, makeRT: (u, k) => new RTClient(u, k),
+  makeCode() { let c = ''; for (let i = 0; i < 5; i++) c += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)]; return c; },
+  cleanName(n) { n = String(n || 'player').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); return n || 'player'; },
+  order() { return Object.keys(this.members).sort((a, b) => ((this.members[a].at || 0) - (this.members[b].at || 0)) || (a < b ? -1 : 1)); },
+  count() { return Object.keys(this.members).length; },
+  isHost() { return this.online && this.order()[0] === this.me; },
+  rank(id) { const i = this.order().indexOf(id); return i < 0 ? 0 : i; },
+  async open(code, create) {
+    if (!Account.user || !Account.profile) throw new Error('Sign in first');
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 5) throw new Error('Room codes have 5 letters or numbers');
+    this.leave();
+    const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt; this.members = {}; this.known = {}; this.status = '';
+    rt.on('presence_state', p => { this.members = {}; for (const k in p) if (p[k] && p[k].metas && p[k].metas[0]) this.members[k] = p[k].metas[0]; this.membersChanged(); });
+    rt.on('presence_diff', p => {
+      for (const k in (p.leaves || {})) delete this.members[k];
+      for (const k in (p.joins || {})) if (p.joins[k].metas && p.joins[k].metas[0]) this.members[k] = p.joins[k].metas[0];
+      this.membersChanged();
+    });
+    rt.on('broadcast', p => this.onMsg(p.event, p.payload || {}));
+    rt.onclose = () => { if (this.rt === rt) { this.status = 'Disconnected from the room'; toast('Lost connection to the room', '#ff8a7a', 3); } };
+    await rt.connect();
+    await rt.join('dd-room-' + code, Account.user.id, Account.session && Account.session.access_token);
+    this.code = code; this.me = Account.user.id; this.online = true; this.playing = false; this.level = null;
+    rt.track({ name: Account.profile.username, at: Date.now() });
+    await new Promise(r => setTimeout(r, 1500));          // let presence arrive
+    if (!this.members[this.me]) this.members[this.me] = { name: Account.profile.username, at: Date.now() };
+    const others = Object.keys(this.members).filter(id => id !== this.me);
+    if (!create && !others.length) { this.leave(); throw new Error('No room with that code (check the letters)'); }
+    if (this.rank(this.me) >= ROOM_MAX) { this.leave(); throw new Error('That room is full (' + ROOM_MAX + ' players max)'); }
+    if (!create) this.send('hello', {});
+  },
+  send(event, payload) { if (this.rt && this.online) { payload.id = this.me; this.rt.broadcast(event, payload); } },
+  membersChanged() {
+    for (const id in this.known) if (!this.members[id] && id !== this.me) { toast(this.cleanName(this.known[id]) + ' left the room', '#ffb36b', 2); if (G && G.remotes) delete G.remotes[id]; }
+    for (const id in this.members) if (!this.known[id] && id !== this.me && this.online) { toast(this.cleanName(this.members[id].name) + ' joined the room', '#7dff8a', 2); if (this.isHost() && this.playing) this.send('level', this.level); }
+    this.known = {}; for (const id in this.members) this.known[id] = this.members[id].name;
+    if (G && G.players && G.players[0] && this.online) { const p = G.players[0]; p.look = LOOKS[this.rank(this.me) % LOOKS.length]; p.name = Account.profile ? Account.profile.username : p.name; }
+  },
+  validLevel(l) { return l && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed); },
+  onMsg(ev, p) {
+    const from = p.id; if (!from || from === this.me || !this.members[from]) return;
+    const fromHost = this.order()[0] === from;
+    if (ev === 'hello') { if (this.isHost() && this.playing) this.send('level', this.level); }
+    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { this.level = { stage: p.stage, idx: p.idx, seed: p.seed }; this.enterLevel(this.level); } }
+    else if (ev === 'pos') this.gotPos(from, p);
+  },
+  start() { if (!this.isHost()) return; const lvl = { stage: 1, idx: 0, seed: (Math.random() * 4294967295) >>> 0 }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
+  enterLevel(l, retry) {
+    if (!this.validLevel(l)) return;
+    if (!this.playing || !G || G.online !== this.code) { G = newGame(1); G.online = this.code; }
+    this.playing = true; closeAccount(); shopOpen = false; paused = false; emoteMenu = false;
+    G.stage = l.stage; loadLevel(l.idx, !!retry, l.seed); screen = 'play'; G.clearT = 0;
+    this.membersChanged(); SFX.play('start');
+  },
+  tick(dt) {
+    if (!this.playing || screen === 'title' || screen === 'lobby') return;
+    for (const id in G.remotes) { const r = G.remotes[id], k = Math.min(1, dt * 12); r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; r.anim += dt * (r.onGround ? Math.abs(r.vx) / 22 : 4); r.flash -= dt; r.age += dt; if (r.age > 4) delete G.remotes[id]; }
+    this.sendT -= dt; if (this.sendT > 0) return; this.sendT = 1 / NET_HZ;
+    const p = G.players[0]; if (!p) return; const end = p.rope ? (p.rope.mate ? null : p.rope) : p.hang ? { x: p.hang.ax, y: p.hang.ay } : null;
+    this.send('pos', { st: G.stage, lv: G.level, x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, a: Math.round(p.aim * 100) / 100, h: p.h,
+      g: p.guns[p.gi].id, ho: p.hold || 'gun', og: p.onGround ? 1 : 0, sl: p.slide > 0 ? 1 : 0, d: p.downed || p.dead ? 1 : 0, hp: Math.round(p.hp), mh: maxHp(p),
+      e: p.emote ? p.emote.id : -1, et: p.emote ? Math.round(p.emote.t * 10) / 10 : 0, fl: p.firedT > 0 ? 1 : 0, rx: end ? Math.round(end.x) : null, ry: end ? Math.round(end.y) : null, scr: screen === 'play' && !paused ? 0 : 1 });
+    if (p.firedT > 0) p.firedT = 0;
+  },
+  gotPos(id, m) {
+    if (!G || !G.remotes || m.st !== G.stage || m.lv !== G.level || screen === 'title' || screen === 'lobby') return;
+    const num = v => typeof v === 'number' && isFinite(v), lw = LV.w * T, lh = LV.h * T;
+    if (!num(m.x) || !num(m.y)) return;
+    let r = G.remotes[id];
+    if (!r) { r = G.remotes[id] = { uid: id, id: 10, x: m.x, y: m.y, w: 26, h: STAND_H, anim: 0, sx: 1, sy: 1, inv: 0, recoil: 0, reload: 0, guns: [{ id: 'pistol' }], gi: 0, dead: false, rope: null, hook: null, hang: null, flash: 0, age: 0 }; }
+    const rank = this.rank(id); r.id = 10 + rank; r.look = LOOKS[rank % LOOKS.length]; r.name = this.cleanName(this.members[id] && this.members[id].name); r.age = 0;
+    r.tx = clamp(m.x, -200, lw + 200); r.ty = clamp(m.y, -400, lh + 200);
+    r.vx = num(m.vx) ? clamp(m.vx, -2000, 2000) : 0; r.vy = num(m.vy) ? m.vy : 0; r.face = m.f === -1 ? -1 : 1; r.aim = num(m.a) ? m.a : 0;
+    r.h = m.h === LOW_H ? LOW_H : STAND_H; r.slide = m.sl ? 1 : 0; r.crouch = !m.sl && r.h === LOW_H; r.onGround = !!m.og; r.downed = false; r.bleed = 0; r.revive = 0; r.hp = num(m.hp) ? m.hp : 100; r.mh = num(m.mh) ? m.mh : 100;
+    r.guns[0].id = GUNS[m.g] ? m.g : 'pistol'; r.hold = m.ho === 'bandage' || m.ho === 'turret' ? m.ho : 'gun';
+    r.emote = Number.isInteger(m.e) && m.e >= 0 && m.e < EMOTES.length ? { id: m.e, t: num(m.et) ? m.et : 0 } : null;
+    r.ropeEnd = num(m.rx) && num(m.ry) ? { x: m.rx, y: m.ry } : null; r.away = !!m.scr || !!m.d;
+    if (m.fl && !r.away) { const sh = shoulder(r); G.parts.push({ k: 'flash', x: sh.x + Math.cos(r.aim) * 30, y: sh.y + Math.sin(r.aim) * 30, vx: 0, vy: 0, life: 0.06, max: 0.06, r: 14, c: '#fff2a8', g: 0, rot: r.aim }); }
+  },
+  leave() {
+    if (this.rt) { const rt = this.rt; this.rt = null; rt.close(); }
+    this.online = false; this.playing = false; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
+    if (G) { G.remotes = {}; G.online = false; }
+  },
+};
+function drawRemote(r) {
+  if (r.away) ctx.globalAlpha = 0.45;
+  if (r.ropeEnd) { const sh = shoulder(r); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(r.ropeEnd.x, r.ropeEnd.y); ctx.strokeStyle = OUT; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#f3e2b4'; ctx.lineWidth = 2.5; ctx.stroke(); }
+  const pg = G.n; drawPlayer(r); G.n = pg; ctx.globalAlpha = 1;
+  const cx = r.x + r.w / 2, ty = r.y - (r.downed ? 6 : 30);
+  pill(cx, ty - 8, r.name + (r.away ? ' (menu)' : ''), r.look.tag, 'center', 10);
+  rr(cx - 18, ty + 8, 36, 4, 2); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(); rr(cx - 18, ty + 8, 36 * clamp(r.hp / (r.mh || 100), 0, 1), 4, 2); ctx.fillStyle = r.downed ? UI.red : UI.green; ctx.fill();
+}
+// ---------- PLAY ONLINE menu (HTML overlay, same style as the account box) ----------
+let onlineMsg = '', onlineBusy = false;
+function openOnline() {
+  buildAccountBox(); if (!acctBox) return;
+  if (!Account.user) { openAccount(); renderAccountBox('Sign in to play online with friends'); return; }
+  onlineMsg = ''; renderOnline(); acctBox.style.display = 'flex'; SFX.play('menu');
+}
+function renderOnline() {
+  if (!acctBox) return;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  acctBox.innerHTML = '<div class="card"><h2>Play online</h2><p>Play the same level with up to ' + (ROOM_MAX - 1) + ' friends. Make a room and share the code, or type a friend\'s code.</p>' +
+    '<button class="main" data-a="create">CREATE A ROOM</button><div class="fh">Join a friend</div>' +
+    '<div class="addrow"><input id="roomCode" maxlength="5" placeholder="Room code (5 letters)" autocomplete="off" style="text-transform:uppercase"><button class="main sm" data-a="join">JOIN</button></div>' +
+    '<div class="msg">' + esc(onlineBusy ? 'Connecting...' : onlineMsg) + '</div><button data-a="close">BACK</button>' +
+    '<div class="you">Zombies are not shared yet: everyone fights their own for now.</div></div>';
+  acctBox.querySelectorAll('button').forEach(el => { el.disabled = onlineBusy; el.addEventListener('click', () => onlineAction(el.getAttribute('data-a'))); });
+  const inp = acctBox.querySelector('#roomCode'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') onlineAction('join'); });
+}
+async function onlineAction(a) {
+  if (a === 'close') { closeAccount(); return; }
+  if (onlineBusy) return;
+  const inp = acctBox.querySelector('#roomCode'), typed = inp ? inp.value : '';
+  onlineBusy = true; renderOnline();
+  try {
+    if (a === 'create') await Net.open(Net.makeCode(), true); else await Net.open(typed, false);
+    onlineBusy = false; onlineMsg = ''; closeAccount(); G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'lobby'; Net.membersChanged(); SFX.play('select');
+  } catch (e) { onlineBusy = false; onlineMsg = e.message; renderOnline(); const i2 = acctBox.querySelector('#roomCode'); if (i2) i2.value = typed; }
+}
+
 // ================= loop =================
 let lastTs = 0;
 function frame(ts) {
@@ -2884,6 +3079,7 @@ function frame(ts) {
     G.t += dt; G.endT += dt; G.clearT += dt;
     if (screen === 'title') cam.x = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * Math.max(0, LV.w * T - W);
     if (screen !== 'play') stepParts(dt);
+    if (Net.online && screen !== 'title' && screen !== 'lobby') Net.tick(dt);
   }
   render();
   requestAnimationFrame(frame);
@@ -2892,7 +3088,7 @@ G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('me
 Account.restore();
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, Account, SUPA, openFriends, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+  LEVELS, makeRng, Account, SUPA, openFriends, Net, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>
