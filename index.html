@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyGame</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1d2b; color: #fff; font-family: system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  canvas { background: #8ecae6; border-radius: 8px; max-width: 100vw; image-rendering: pixelated; }
+  p { opacity: .7; font-size: 14px; }
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="540"></canvas>
+<p>Arrows / A D to move · Space / W / Up to jump · R to restart</p>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const GRAVITY = 0.6, SPEED = 4.5, JUMP = 12.5;
+
+// Level: platforms [x, y, w, h], coins [x, y], goal flag
+const level = {
+  width: 2400,
+  platforms: [
+    [0, 500, 700, 40], [800, 500, 500, 40], [1400, 500, 1000, 40],
+    [300, 400, 120, 20], [500, 320, 120, 20], [720, 250, 140, 20],
+    [1000, 380, 120, 20], [1180, 300, 120, 20], [1500, 400, 100, 20],
+    [1700, 330, 100, 20], [1900, 260, 160, 20],
+  ],
+  coins: [[350,360],[550,280],[780,210],[1050,340],[1230,260],[1540,360],[1740,290],[1970,220],[2150,460]],
+  goal: { x: 2300, y: 420, w: 20, h: 80 },
+  start: { x: 60, y: 400 },
+};
+
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (['Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+let player, coins, score, won, camX;
+function reset() {
+  player = { x: level.start.x, y: level.start.y, w: 32, h: 40, vx: 0, vy: 0, onGround: false };
+  coins = level.coins.map(([x, y]) => ({ x, y, got: false }));
+  score = 0; won = false; camX = 0;
+}
+reset();
+
+const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+function update() {
+  if (keys.KeyR) reset();
+  if (won) return;
+  const left = keys.ArrowLeft || keys.KeyA, right = keys.ArrowRight || keys.KeyD;
+  const jump = keys.Space || keys.ArrowUp || keys.KeyW;
+  player.vx = (right ? SPEED : 0) - (left ? SPEED : 0);
+  if (jump && player.onGround) { player.vy = -JUMP; player.onGround = false; }
+  player.vy = Math.min(player.vy + GRAVITY, 15);
+
+  // Move X, resolve collisions
+  player.x += player.vx;
+  for (const [x, y, w, h] of level.platforms) {
+    const p = { x, y, w, h };
+    if (overlap(player, p)) player.x = player.vx > 0 ? x - player.w : x + w;
+  }
+  // Move Y, resolve collisions
+  player.y += player.vy;
+  player.onGround = false;
+  for (const [x, y, w, h] of level.platforms) {
+    const p = { x, y, w, h };
+    if (overlap(player, p)) {
+      if (player.vy > 0) { player.y = y - player.h; player.onGround = true; }
+      else player.y = y + h;
+      player.vy = 0;
+    }
+  }
+  player.x = Math.max(0, Math.min(player.x, level.width - player.w));
+  if (player.y > H + 200) reset(); // fell in a pit
+
+  for (const c of coins) {
+    if (!c.got && overlap(player, { x: c.x - 10, y: c.y - 10, w: 20, h: 20 })) { c.got = true; score++; }
+  }
+  if (overlap(player, level.goal)) won = true;
+
+  camX = Math.max(0, Math.min(player.x - W / 3, level.width - W));
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  // Parallax hills
+  ctx.fillStyle = '#76b39d';
+  for (let i = -1; i < 8; i++) {
+    const hx = i * 400 - (camX * 0.3) % 400;
+    ctx.beginPath(); ctx.arc(hx, H, 220, Math.PI, 0); ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(-Math.round(camX), 0);
+  // Platforms
+  for (const [x, y, w, h] of level.platforms) {
+    ctx.fillStyle = '#6b4f2a'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#4caf50'; ctx.fillRect(x, y, w, 6);
+  }
+  // Coins
+  const t = performance.now() / 200;
+  for (const c of coins) if (!c.got) {
+    ctx.fillStyle = '#ffd60a';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, 9 * Math.abs(Math.cos(t + c.x)) + 2, 10, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // Goal flag
+  const g = level.goal;
+  ctx.fillStyle = '#eee'; ctx.fillRect(g.x, g.y, 4, g.h);
+  ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(g.x + 4, g.y); ctx.lineTo(g.x + 40, g.y + 14); ctx.lineTo(g.x + 4, g.y + 28); ctx.fill();
+  // Player
+  ctx.fillStyle = '#ff7b00'; ctx.fillRect(player.x, player.y, player.w, player.h);
+  ctx.fillStyle = '#fff';
+  const eye = player.vx < 0 ? 4 : 18;
+  ctx.fillRect(player.x + eye, player.y + 10, 8, 8);
+  ctx.fillStyle = '#000'; ctx.fillRect(player.x + eye + (player.vx < 0 ? 0 : 4), player.y + 12, 4, 4);
+  ctx.restore();
+
+  // HUD
+  ctx.fillStyle = '#000a'; ctx.fillRect(12, 12, 150, 36);
+  ctx.fillStyle = '#ffd60a'; ctx.font = 'bold 20px system-ui'; ctx.fillText(`Coins: ${score}/${coins.length}`, 24, 37);
+  if (won) {
+    ctx.fillStyle = '#000b'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = 'bold 48px system-ui'; ctx.fillText('You win!', W / 2, H / 2 - 10);
+    ctx.font = '22px system-ui'; ctx.fillText(`Coins: ${score}/${coins.length}  ·  Press R to play again`, W / 2, H / 2 + 30);
+    ctx.textAlign = 'left';
+  }
+}
+
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# personal tool settings (not part of the game)
+.claude/
+# Render build output
+site/
+node_modules/
+.DS_Store
+Thumbs.db

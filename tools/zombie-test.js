@@ -1,0 +1,290 @@
+// Headless test for zombie.html (Dead Drop): stubs the browser, then checks generated levels, movement,
+// grapple, smart zombies, co-op modes, specials, boss, level flow and a long random-input fuzz.
+// Usage: node tools/zombie-test.js     (dev tool only)
+global.setInterval = () => 0;
+const noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : (k === 'measureText' ? () => ({ width: 10 }) : noop), apply: () => noop, set: () => true });
+const el = () => new Proxy({ style: {}, getContext: () => noop, addEventListener() {}, width: 960, height: 540 }, { get: (t, k) => k in t ? t[k] : noop, set: (t, k, v) => (t[k] = v, true) });
+global.window = global; global.document = { getElementById: el, createElement: el };
+global.addEventListener = () => {}; global.innerWidth = 960; global.innerHeight = 540;
+global.localStorage = { getItem: () => null, setItem() {} };
+global.requestAnimationFrame = () => {};
+let seed = 7; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
+eval(src);
+const D = window.DD, T = D.T, ORIG = D.LEVELS.slice(); let fails = 0;
+const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const base = () => ({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 });
+const In = o => Object.assign(base(), o || {});
+function run(n, f) { for (let i = 0; i < n; i++) { const G = D.G; const ins = G.players.map((p, k) => In(f ? f(i, k, p) : {})); D.tick(1 / 60, ins); if (i % 15 === 0) D.render(); } }
+const F = (L, x1, y1, x2, y2, v) => { for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) L.grid[y][x] = v; };
+function custom(w, h, build) { D.LEVELS[0] = () => { const L = D.newLevel(w, h, { theme: 'hotel', title: 'TEST', sub: 'TEST', dark: 0 }); L.start = [5, 14]; build(L); return L; }; }
+const flat = L => F(L, 0, 14, L.w - 1, L.h - 1, 5);
+const invuln = () => { for (const p of D.G.players) p.inv = 5; };
+const sig = () => D.LV.w + ':' + D.LV.grid.map(r => r.join('')).join('|').length + ':' + D.LV.grid.map(r => r.join('')).join('');
+
+// ---------- 1. every generated layout is beatable ----------
+function reach(startX, startY) {
+  const L = D.LV, w = L.w, h = L.h, so = D.solid, sp = D.solidOrPlat;
+  const v2 = (x, y) => x >= 0 && x < w && y >= 1 && y < h && !so(x, y) && !so(x, y - 1);
+  const crawl = (x, y) => x >= 0 && x < w && y >= 0 && y < h && !so(x, y) && sp(x, y + 1);
+  const ledges = []; for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) if (v2(x, y) && so(x, y + 1)) ledges.push([x, y]);
+  const seen = new Uint8Array(w * h), q = []; const push = (x, y) => { if (!(v2(x, y) || crawl(x, y))) return; const id = y * w + x; if (!seen[id]) { seen[id] = 1; q.push(id); } };
+  push(startX, startY);
+  while (q.length) {
+    const a = q.pop(), x = a % w, y = (a / w) | 0;
+    if (!sp(x, y + 1)) { push(x, y + 1); push(x - 1, y + 1); push(x + 1, y + 1); continue; }
+    push(x - 1, y); push(x + 1, y);
+    if (!v2(x, y)) continue;
+    for (let dy = 1; dy <= 3; dy++) { if (so(x, y - dy - 1)) break; for (let dx = -3; dx <= 3; dx++) if (v2(x + dx, y - dy) && sp(x + dx, y - dy + 1)) push(x + dx, y - dy); }
+    for (const dir of [-1, 1]) for (let dx = 2; dx <= 4; dx++) {
+      let clear = true; for (let k = 1; k <= dx && clear; k++) clear = !so(x + dir * k, y) && !so(x + dir * k, y - 1); if (!clear) break;
+      for (let dd = 0; dd <= 6; dd++) if (v2(x + dir * dx, y + dd) && sp(x + dir * dx, y + dd + 1)) { push(x + dir * dx, y + dd); break; }
+    }
+    const sx = x * T + T / 2, sy = (y + 1) * T - 32;          // grapple to ledges in range
+    for (const [bx, by] of ledges) {
+      const tx = bx * T + T / 2, ty = (by + 1) * T + 6, d = Math.hypot(tx - sx, ty - sy); if (d > 500 || d < 50) continue;
+      if (sy > (by + 2) * T && Math.abs(sx - tx) < T / 2 + 13) continue;     // directly underneath: can't pop up
+      const hit = D.castRayHit(sx, sy, Math.atan2(ty - sy, tx - sx), 520); if (hit && hit.tx === bx && hit.ty === by + 1) push(bx, by);
+    }
+  }
+  return seen;
+}
+const node = (x, y) => y * D.LV.w + x;
+let genFails = [];
+D.startRun(1);
+for (let lvl = 0; lvl < 3; lvl++) for (let s = 0; s < 120; s++) {
+  for (const n of [1, 3]) {
+    if (s % 2 && n === 3) continue;
+    D.G.n = n; D.loadLevel(lvl, false); const L = D.LV, G = D.G;
+    const bad = m => genFails.push('L' + (lvl + 1) + ' #' + s + ' n' + n + ': ' + m);
+    const inSolid = b => { for (let ty = Math.floor(b.y / T); ty <= Math.floor((b.y + b.h - 1) / T); ty++) for (let tx = Math.floor(b.x / T); tx <= Math.floor((b.x + b.w - 1) / T); tx++) if (D.solid(tx, ty)) return true; return false; };
+    if (G.zs.some(inSolid)) bad('zombie inside wall');
+    if (G.furn.some(f => inSolid(f) || !D.solid(Math.floor((f.x + f.w / 2) / T), Math.floor((f.y + f.h + 2) / T)))) bad('furniture not on a floor');
+    if (G.players.some(inSolid)) bad('player start inside wall');
+    let seen = reach(L.start[0], L.start[1] - 1);
+    for (const g of G.gates) {
+      const got = g.plates.filter(pl => seen[node(Math.floor((pl.x + 4) / T), Math.round((pl.y + pl.h) / T) - 1)]).length;
+      if (got < Math.min(3, n)) bad('only ' + got + ' plates reachable');
+      for (let y = g.y1; y <= g.y2; y++) L.grid[y][g.x] = 0;
+    }
+    seen = reach(L.start[0], L.start[1] - 1);
+    if (G.doors.length) {
+      const kf = G.furn.find(f => f.loot.includes('key'));
+      if (!kf) bad('no key'); else if (!seen[node(Math.floor((kf.x + kf.w / 2) / T), Math.round((kf.y + kf.h) / T) - 1)]) bad('key not reachable');
+      for (const d of G.doors) for (let y = d.y1; y <= d.y2; y++) L.grid[y][d.x] = 0;
+      seen = reach(L.start[0], L.start[1] - 1);
+    }
+    if (L.theme !== 'garage') { let ex = false; for (let i = 0; i < seen.length && !ex; i++) if (seen[i] && (i % L.w) * T > L.exitX) ex = true; if (!ex) bad('exit not reachable'); }
+    else if (!G.boss) bad('no boss');
+  }
+}
+ok(genFails.length === 0, 'all 540 generated layouts (3 levels) are beatable and clean' + (genFails.length ? ' -> ' + genFails.slice(0, 5).join(' / ') : ''));
+const sigs = new Set(); for (let i = 0; i < 8; i++) { D.loadLevel(1, false); sigs.add(sig()); }
+ok(sigs.size === 8, 'hotel layout is different every time (' + sigs.size + '/8 unique)');
+
+// ---------- 2. grapple ----------
+custom(60, 20, L => { flat(L); F(L, 20, 8, 30, 13, 5); L.start = [14, 14]; });
+D.startRun(1); let p = D.G.players[0], wasRope = false;
+run(110, i => { if (p.rope) wasRope = true; return { x: i > 4 ? 1 : 0, rope: i === 2 || i === 3, aimMode: 'mouse', aimX: 20 * T + 4, aimY: 8 * T + 10 }; });
+ok(wasRope && p.y + p.h <= 8 * T + 1 && p.x > 20 * T, 'grapple PULLS you to a wall top and pops you onto the ledge');
+D.startRun(1); p = D.G.players[0]; wasRope = false;
+run(110, i => { if (p.rope) wasRope = true; return { x: i < 3 || i > 4 ? 1 : 0, rope: i === 5 }; });
+ok(wasRope && p.y + p.h <= 8 * T + 1, 'keyboard auto-aim grapple finds the ledge');
+custom(40, 20, L => { flat(L); F(L, 0, 0, 39, 4, 5); L.start = [10, 14]; });
+D.startRun(1); p = D.G.players[0];
+run(70, () => ({ rope: true, aimMode: 'mouse', aimX: 10 * T + 20, aimY: 5 * T + 4 }));
+ok(!!p.hang && p.y < 6 * T + 10, 'holding the grapple hangs you from the ceiling');
+run(80); ok(!p.hang && p.onGround, 'letting go drops you back down');
+custom(40, 20, L => { flat(L); L.start = [6, 14]; L.ents.push({ k: 'z', type: 'walker', tx: 16, fy: 14 }); });
+D.startRun(1); p = D.G.players[0]; let z0 = D.G.zs[0];
+run(14, i => ({ rope: i === 2, aimMode: 'mouse', aimX: z0.x + 15, aimY: z0.y + 25 }));
+ok(z0.stun > 0 || z0.vx < -100, 'grapple can YANK a zombie toward you');
+
+// ---------- 3. smart zombies ----------
+custom(50, 20, L => { flat(L); F(L, 20, 6, 26, 13, 5); L.start = [23, 6]; L.ents.push({ k: 'z', type: 'walker', tx: 15, fy: 14 }); L.ents.push({ k: 'z', type: 'runner', tx: 32, fy: 14 }); L.ents.push({ k: 'z', type: 'brute', tx: 10, fy: 14 }); });
+D.startRun(1); let climbed = 0, bruteUp = false;
+run(60 * 25, () => { invuln(); for (const z of D.G.zs) { if (z.type !== 'brute' && z.y + z.h <= 6 * T + 2) climbed |= z.type === 'walker' ? 1 : 2; if (z.type === 'brute' && z.y + z.h < 13 * T) bruteUp = true; } return {}; });
+ok(climbed === 3, 'walkers and runners climb a tall wall to reach you (' + climbed + ')');
+ok(!bruteUp, 'brutes are too heavy to climb');
+D.startRun(1); D.loadLevel(1, false);
+{ const G = D.G; for (const g of G.gates) { g.open = true; for (let y = g.y1; y <= g.y2; y++) D.LV.grid[y][g.x] = 0; }
+  const pl = G.players[0]; pl.x = 40 * T; pl.y = 7 * T - 54; D.G.zs.forEach(z => z.awake = true); D.tick(1 / 60, [In()]);
+  for (const g of G.gates) g.open = true;
+  let up = false; run(60 * 45, () => { invuln(); if (G.zs.some(z => z.type !== 'brute' && z.y + z.h <= 7 * T + 2 && z.y > 0)) up = true; return {}; });
+  ok(up, 'zombies find their way up between hotel floors to reach you'); }
+
+// ---------- 4. co-op ----------
+const gateLevel = L => { flat(L); F(L, 30, 0, 30, 13, 6); L.gates.push({ id: 1, x: 30, y1: 0, y2: 13, open: false, anim: 0, plates: [10, 14, 18].map(x => ({ x: x * T + 3, y: 14 * T - 6, w: T - 6, h: 6, on: false })) }); L.start = [5, 14]; L.exitX = 40 * T; };
+custom(50, 20, gateLevel);
+D.startRun(1); D.G.players[0].x = 10 * T + 8; run(20); ok(D.G.gates[0].open, '1 player: one plate opens the gate');
+D.startRun(2); { const [a, b] = D.G.players; a.x = 10 * T + 8; b.x = 3 * T; run(40); ok(!D.G.gates[0].open, '2 players: one plate is not enough'); b.x = 14 * T + 8; b.y = a.y; run(30); ok(D.G.gates[0].open, '2 players: both plates open the gate'); }
+D.startRun(3); { const [a, b, c] = D.G.players; a.x = 10 * T + 8; b.x = 14 * T + 8; c.x = 3 * T; run(40); ok(!D.G.gates[0].open, '3 players: two plates are not enough'); c.x = 18 * T + 8; c.y = a.y; run(30); ok(D.G.gates[0].open, '3 players: all three plates open it'); }
+custom(50, 20, L => { flat(L); L.start = [5, 14]; L.exitX = 40 * T; });
+D.startRun(2); { const [a, b] = D.G.players; b.inv = 0; D.hurtPlayer(b, 999); ok(b.downed && !b.dead, 'a player at 0 HP is DOWNED in co-op'); a.x = b.x + 10; run(130, (i, k) => ({ use: k === 0 })); ok(!b.downed && b.hp === 40, 'holding USE revives a downed partner'); }
+D.startRun(2); { const [a, b] = D.G.players; b.inv = 0; D.hurtPlayer(b, 999); a.inv = 0; D.hurtPlayer(a, 999); run(100); ok(D.screen === 'over', 'everyone down = game over'); }
+D.startRun(2); { const [a, b] = D.G.players; b.inv = 0; D.hurtPlayer(b, 999); run(60 * 26, () => { a.inv = 5; return {}; }); ok(b.dead, 'a downed player bleeds out after 25 s'); a.x = 41 * T; run(5); ok(D.screen === 'clear', 'the rest of the team can still finish the level'); }
+D.startRun(2); { const [a, b] = D.G.players; a.x = 10 * T; b.x = 10 * T; b.y = a.y - 140; run(60); ok(b.onGround && Math.abs(b.y + b.h - a.y) < 2, 'you can stand on your partner\'s head'); }
+D.startRun(2); { const [a, b] = D.G.players; a.x = 5 * T; b.x = 15 * T; let mate = false; run(50, (i, k) => { if (a.rope && a.rope.mate) mate = true; return k === 0 ? { down: i < 4, rope: i === 2, x: i < 2 ? 1 : 0 } : {}; }); ok(mate && Math.abs(a.x - b.x) < 70, 'S + grapple zips you to your partner'); }
+// specials
+D.startRun(1); D.G.players[0].meter = 1; run(3, i => ({ special: i === 1 })); ok(D.G.slowmo > 0, '1P special: ADRENALINE slow-mo');
+D.startRun(2); D.G.teamMeter = 1; run(3, (i, k) => ({ special: i === 1 && k === 1 })); ok(D.G.players.every(q => q.rally > 0), '2P special: RALLY boosts both');
+custom(50, 20, L => { flat(L); L.start = [5, 14]; L.ents.push({ k: 'z', type: 'walker', tx: 14, fy: 14 }); });
+D.startRun(3); { const [g, m, e] = D.G.players; ok(g.guns.some(x => x.id === 'smg') && m.bandages === 3, '3P roles: gunner has the SMG, medic has 3 bandages');
+  g.meter = m.meter = e.meter = 1; D.hurtPlayer(g, 30); const mag = g.guns[g.gi].mag;
+  run(3, (i, k) => ({ special: i === 1 })); ok(g.storm > 0 && D.G.turrets.length === 1 && g.hp === 100, '3P specials: bullet storm, turret, heal pulse');
+  run(30, (i, k) => ({ shoot: k === 0 })); ok(g.guns[g.gi].mag === mag, 'bullet storm does not use ammo');
+  run(60 * 6, () => { invuln(); return {}; }); ok(D.G.kills >= 1, 'zombies get shot (turret + gunner)'); }
+
+// ---------- 4b. bot teammates (only YOUR input is given, bots drive themselves) ----------
+function runBots(n, f) { for (let i = 0; i < n; i++) { D.tick(1 / 60, [In(f ? f(i) : {})]); if (i % 15 === 0) D.render(); } }
+custom(60, 20, L => { flat(L); L.start = [5, 14]; });
+D.startRun(2); { const [a, b] = D.G.players; ok(!a.bot && !!b.bot, '2P = you + a bot'); a.x = 17 * T; runBots(240); ok(Math.abs(b.x - a.x) < 160 && b.bot.tele === 0, 'bot walks over to follow you'); }
+D.startRun(3); ok(D.G.players.filter(q => q.bot).length === 2, '3P = you + 2 bots');
+custom(60, 20, L => { flat(L); F(L, 20, 8, 30, 13, 5); L.start = [14, 14]; });
+D.startRun(2); { const [a, b] = D.G.players; a.x = 24 * T; a.y = 8 * T - 54; runBots(300); ok(b.y + b.h <= 8 * T + 1 && b.bot.tele === 0, 'bot grapples up a wall to reach you'); }
+custom(60, 20, L => { flat(L); F(L, 22, 14, 25, 19, 0); L.start = [10, 14]; });
+D.startRun(2); { const [a, b] = D.G.players; a.x = 34 * T; runBots(300); ok(b.x > 26 * T && b.y + b.h <= 14 * T + 1 && b.bot.tele === 0, 'bot jumps a gap to follow you'); }
+custom(60, 20, L => { flat(L); F(L, 22, 14, 30, 19, 0); L.start = [10, 14]; });
+D.startRun(2); { const [a, b] = D.G.players; a.x = 36 * T; runBots(360); ok(b.x > 31 * T && b.y + b.h <= 14 * T + 1, 'bot crosses a wide gap (grapple or catch-up)'); }
+custom(50, 20, gateLevel);
+D.startRun(3); D.G.players[0].x = 10 * T + 8; runBots(60 * 10); ok(D.G.gates[0].open, 'bots step on the other plates and the gate opens (3P)');
+D.startRun(2); D.G.players[0].x = 14 * T + 8; runBots(60 * 8); ok(D.G.gates[0].open, 'bot helps with the plates (2P)');
+custom(50, 20, L => { flat(L); L.start = [5, 14]; });
+D.startRun(2); { const [a] = D.G.players; a.inv = 0; D.hurtPlayer(a, 999); ok(a.downed, 'you can go down in 2P'); runBots(60 * 6); ok(!a.downed && !a.dead && D.screen === 'play', 'your bot buddy revives you'); }
+D.startRun(2); { const [a, b] = D.G.players; b.inv = 0; D.hurtPlayer(b, 999); a.x = b.x + 10; runBots(130, () => ({ use: true })); ok(!b.downed, 'you can revive your bot with E'); }
+custom(50, 20, L => { flat(L); L.start = [5, 14]; for (const x of [14, 18, 22]) L.ents.push({ k: 'z', type: 'walker', tx: x, fy: 14 }); });
+D.startRun(3); runBots(60 * 10, () => { invuln(); return {}; }); ok(D.G.kills >= 3, 'bots shoot zombies (' + D.G.kills + ' kills)');
+D.LEVELS[0] = ORIG[0]; D.startRun(3); D.loadLevel(2, false);
+{ let t = 0; while (D.screen === 'play' && t < 60 * 240) { invuln(); runBots(1, () => ({ shoot: true })); t++; } ok(D.screen === 'clear', 'boss fight with 2 bots is won (' + Math.round(t / 60) + 's)'); }
+
+// ---------- 5. boss ----------
+for (const n of [1, 3]) {
+  D.LEVELS[0] = ORIG[0]; D.startRun(n); D.loadLevel(2, false);
+  const b = D.G.boss, states = new Set(); let t = 0;
+  while (D.screen === 'play' && t < 60 * 240) { invuln(); for (const q of D.G.players) { q.face = Math.sign(b.x + b.w / 2 - q.x) || 1; } run(1, () => ({ shoot: true })); states.add(b.state); t++; }
+  ok(D.screen === 'clear', n + 'P boss fight is won (' + Math.round(t / 60) + 's, ' + b.v.name + ')');
+  ok(states.size >= 5, 'boss used its attacks: ' + [...states].join(','));
+}
+
+// ---------- 6. level flow, death = new layout ----------
+D.LEVELS[0] = ORIG[0]; D.startRun(1); p = D.G.players[0];
+{ const L = D.LV, ex = Math.floor(L.exitX / T) + 2; let y = 0; while (!D.solid(ex, y)) y++; p.x = ex * T; p.y = y * T - 54; run(3); ok(D.screen === 'clear', 'reaching the roof hatch clears level 1'); }
+D.nextLevel(); ok(D.G.level === 1 && D.LV.theme === 'hotel', 'level 2 is the hotel');
+{ const G = D.G, kf = G.furn.find(f => f.loot.includes('key')); p.x = kf.x + 8; p.y = kf.y + kf.h - 54; run(60, i => { invuln(); return { use: i === 2 }; }); run(90, () => { invuln(); const k = G.items.find(it => it.type === 'key'); return { x: k && Math.abs(k.x + 12 - p.x - 13) > 10 ? Math.sign(k.x + 12 - p.x - 13) : 0 }; });
+  ok(G.keys === 1 && G.hordeDone, 'searching the key cabinet gives the key and starts the horde');
+  const d = G.doors[0]; p.x = d.x * T - 30; p.y = (d.y2 + 1) * T - 54; p.inv = 5; run(5); ok(d.open, 'the key opens the exit door');
+  p.x = (D.LV.w - 3) * T; p.y = (D.LV.h - 1) * T - 54; run(5); ok(D.screen === 'clear', 'the street clears level 2'); }
+D.nextLevel(); ok(D.G.level === 2 && !!D.G.boss, 'level 3 is the boss');
+D.startRun(1); { const s1 = sig(); D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 999); run(120); ok(D.screen === 'over', 'dying shows the game over screen'); D.retryLevel(); ok(D.screen === 'play' && sig() !== s1, 'retry gives a brand new layout'); }
+let drops = 0; for (let i = 0; i < 4000; i++) { const b4 = D.G.items.length; D.rollLoot(0, 0, 0.05); if (D.G.items.length > b4) drops++; } D.G.items.length = 0;
+ok(Math.abs(drops / 4000 - 0.05) < 0.015, 'zombie loot chance about 5% (' + (drops / 40).toFixed(1) + '%)');
+for (const s of ['title', 'controls', 'clear', 'over', 'victory']) { D.screen = s; D.render(); }
+ok(true, 'all screens render');
+
+// ---------- 7. fuzz ----------
+let bad = null, ticks = 0; const t0 = Date.now();
+for (const n of [1, 2, 3]) for (let lvl = 0; lvl < 3 && !bad; lvl++) {
+  D.LEVELS[0] = ORIG[0]; D.startRun(n); D.loadLevel(lvl, false); let cur = [];
+  for (const q of D.G.players) { q.guns = Object.keys(D.GUNS).map(id => ({ id, mag: D.GUNS[id].mag, res: 300, lv: Math.floor(Math.random() * 6) })); q.turretInv = 5; }
+  for (let i = 0; i < 5000; i++) {
+    const G = D.G;
+    if (i % 10 === 0) cur = G.players.map(q => In({ x: [-1, 0, 1, 1][Math.floor(Math.random() * 4)], jump: Math.random() < 0.3, down: Math.random() < 0.12, sprint: Math.random() < 0.5, shoot: Math.random() < 0.5, rope: Math.random() < 0.15, use: Math.random() < 0.2, heal: Math.random() < 0.05, reload: Math.random() < 0.05, swap: Math.random() < 0.08, special: Math.random() < 0.05, turret: Math.random() < 0.02, emoteId: Math.random() < 0.01 ? Math.floor(Math.random() * 15) : -1, aimMode: ['auto', 'mouse', 'stick'][Math.floor(Math.random() * 3)], aim: Math.random() * 6.28, aimX: q.x + (Math.random() - 0.5) * 900, aimY: q.y - Math.random() * 500 }));
+    if (i % 700 === 0) for (const q of G.players) q.meter = 1;
+    try { D.tick(1 / 60, cur); if (i % 9 === 0) D.render(); } catch (e) { bad = 'n' + n + ' L' + (lvl + 1) + ': ' + e.stack.split('\n').slice(0, 3).join(' | '); break; }
+    ticks++;
+    const vals = G.players.flatMap(q => [q.x, q.y, q.vx, q.vy, q.hp]).concat(G.zs.flatMap(z => [z.x, z.y, z.vx, z.vy]), G.boss ? [G.boss.x, G.boss.y, G.boss.hp] : []);
+    if (vals.some(v => !Number.isFinite(v))) { bad = 'NaN at n' + n + ' L' + (lvl + 1) + ' tick ' + i; break; }
+    if (D.screen !== 'play') { D.startRun(n); D.loadLevel(lvl, false); }
+  }
+}
+const ms = (Date.now() - t0) / ticks;
+ok(!bad, 'fuzz ' + ticks + ' ticks, 1-3 players, all levels: no errors / NaN' + (bad ? ' -> ' + bad : ''));
+ok(ms < 8, 'speed: ' + ms.toFixed(2) + ' ms per tick+render (needs < 16)');
+let bad2 = null, ticks2 = 0, tele = 0; const t2 = Date.now();
+for (const n of [2, 3]) for (let lvl = 0; lvl < 3 && !bad2; lvl++) {
+  D.LEVELS[0] = ORIG[0]; D.startRun(n); D.loadLevel(lvl, false); let cur = In();
+  for (let i = 0; i < 4000; i++) {
+    const G = D.G, q = G.players[0];
+    if (i % 10 === 0) cur = In({ x: [-1, 0, 1, 1][Math.floor(Math.random() * 4)], jump: Math.random() < 0.3, down: Math.random() < 0.1, sprint: Math.random() < 0.5, shoot: Math.random() < 0.5, rope: Math.random() < 0.12, use: Math.random() < 0.2, special: Math.random() < 0.05, aimMode: Math.random() < 0.5 ? 'auto' : 'mouse', aimX: q.x + (Math.random() - 0.5) * 900, aimY: q.y - Math.random() * 500 });
+    try { D.tick(1 / 60, [cur]); if (i % 9 === 0) D.render(); } catch (e) { bad2 = 'n' + n + ' L' + (lvl + 1) + ': ' + e.stack.split('\n').slice(0, 3).join(' | '); break; }
+    ticks2++;
+    if (G.players.flatMap(p => [p.x, p.y, p.vx, p.vy, p.hp]).some(v => !Number.isFinite(v))) { bad2 = 'NaN n' + n + ' L' + (lvl + 1); break; }
+    if (D.screen !== 'play') { tele += G.players.reduce((s, p) => s + (p.bot ? p.bot.tele : 0), 0); D.startRun(n); D.loadLevel(lvl, false); }
+  }
+}
+ok(!bad2, 'bot fuzz ' + ticks2 + ' ticks (you random, bots on their own): no errors / NaN (' + ((Date.now() - t2) / ticks2).toFixed(2) + ' ms/tick)' + (bad2 ? ' -> ' + bad2 : ''));
+
+// ---------- 8. touch controls (phones) ----------
+const touch = (fn, id, x, y) => D[fn]({ preventDefault() {}, changedTouches: [{ identifier: id, clientX: x, clientY: y }] });
+const tapAt = (x, y) => { touch('onTouchStart', 9, x, y); touch('onTouchEnd', 9, x, y); };
+D.LEVELS[0] = ORIG[0]; D.startRun(1); D.screen = 'title';
+tapAt(480, 290); ok(D.screen === 'title', 'tap a mode card selects it'); tapAt(480, 290); ok(D.screen === 'controls', 'tapping it again opens the controls screen');
+D.render(); tapAt(480, 300); ok(D.screen === 'play' && D.G.n === 2 && D.touchUI, 'tap starts the game (2P picked by touch)');
+custom(60, 20, L => { flat(L); L.start = [5, 14]; });
+D.startRun(1); p = D.G.players[0]; { const x0 = p.x;
+  touch('onTouchStart', 1, 150, 400); touch('onTouchMove', 1, 240, 400);
+  for (let i = 0; i < 60; i++) D.tick(1 / 60); ok(p.x - x0 > 150 && D.joy.x > 0.85, 'joystick moves you (and sprints when pushed far)');
+  touch('onTouchEnd', 1, 240, 400); ok(D.joy.id === null && D.joy.x === 0, 'letting go of the joystick resets it');
+  const jb = D.TBTN.find(b => b.k === 'jump'); touch('onTouchStart', 2, jb.x, jb.y); let rose = false; for (let i = 0; i < 12; i++) { D.tick(1 / 60); if (p.vy < -200) rose = true; } touch('onTouchEnd', 2, jb.x, jb.y);
+  ok(rose, 'JUMP button jumps'); for (let i = 0; i < 60; i++) D.tick(1 / 60);
+  const fb = D.TBTN.find(b => b.k === 'shoot'); const sh0 = D.G.shots; touch('onTouchStart', 3, fb.x, fb.y); for (let i = 0; i < 30; i++) D.tick(1 / 60); touch('onTouchEnd', 3, fb.x, fb.y);
+  ok(D.G.shots > sh0, 'FIRE button shoots');
+  const gb = D.TBTN.find(b => b.k === 'rope'); let hooked = false; touch('onTouchStart', 4, gb.x, gb.y); D.tick(1 / 60); hooked = !!(p.hook || p.rope); touch('onTouchEnd', 4, gb.x, gb.y);
+  ok(hooked, 'GRAB button fires the grapple');
+  D.render(); ok(true, 'touch buttons draw');
+  tapAt(960 - 30, 128); ok(D.paused, 'pause button pauses'); D.render(); tapAt(480, 330); ok(D.shopOpen, 'pause menu SHOP button opens the shop'); tapAt(480, 507); ok(!D.shopOpen && !D.paused, 'CLOSE leaves the shop'); tapAt(960 - 30, 128); tapAt(480, 278); ok(!D.paused, 'RESUME button resumes'); }
+D.touchUI = false;
+
+// ---------- 9. coins, shop, guns, turrets, endless stages, bosses, dances ----------
+custom(50, 20, L => { flat(L); L.start = [5, 14]; L.ents.push({ k: 'z', type: 'brute', tx: 12, fy: 14 }); });
+D.startRun(1); p = D.G.players[0]; D.G.zs[0].hp = 1; run(60, () => ({ shoot: true })); run(150, () => { invuln(); return { x: 1 }; });
+ok(D.G.coins >= 8, 'killing zombies drops coins you collect (' + D.G.coins + ')');
+D.G.coins = 5000; const items = () => D.shopItems();
+D.buyItem(items().find(i => i.gun === 'sniper' && !i.label.startsWith('Upgrade'))); ok(p.guns.some(g => g.id === 'sniper') && D.G.coins === 5000 - 170, 'shop sells guns');
+{ const g0 = p.guns[p.gi]; D.buyItem(items()[0]); ok(g0.lv === 1, 'shop upgrades your gun'); }
+D.buyItem(items().find(i => i.label.startsWith('Turret'))); ok(p.turretInv === 1, 'shop sells turrets');
+D.buyItem(items().find(i => i.label.startsWith('Max HP'))); ok(D.maxHp(p) === 120, 'shop upgrades max HP');
+{ const c = D.G.coins; D.G.coins = 3; D.buyItem(items().find(i => i.label.startsWith('Armor'))); ok(D.G.coins === 3 && p.up.armor === 0, 'you cannot buy without enough coins'); D.G.coins = c; }
+run(3, i => ({ turret: i === 1 })); ok(D.G.turrets.length === 1 && p.turretInv === 0, 'Z places a bought turret');
+custom(60, 20, L => { flat(L); L.start = [5, 14]; });
+{ const bad = []; for (const id of Object.keys(D.GUNS)) { D.startRun(1); p = D.G.players[0]; p.guns = [{ id, mag: D.GUNS[id].mag, res: 99, lv: 3 }]; p.gi = 0; const z = D.spawnZombie('walker', 12, 14, 1); z.hp = z.max = 5000; run(120, () => { invuln(); return { shoot: true }; }); if (!(z.hp < 5000)) bad.push(id); }
+  ok(!bad.length, 'all ' + Object.keys(D.GUNS).length + ' guns hit zombies' + (bad.length ? ' (no damage: ' + bad.join(',') + ')' : '')); }
+D.startRun(1); p = D.G.players[0]; p.guns = [{ id: 'launcher', mag: 4, res: 9, lv: 0 }]; p.gi = 0; p.inv = 0; { const hp = p.hp; run(80, () => ({ shoot: true, aimMode: 'stick', aim: 0.7 })); ok(p.hp === hp && D.G.shots > 0, 'your own grenades never hurt you'); }
+D.startRun(1); p = D.G.players[0]; p.guns = [{ id: 'sniper', mag: 5, res: 9, lv: 0 }]; p.gi = 0; { const zs = [10, 12, 14].map(x => D.spawnZombie('walker', x, 14, 1)); zs.forEach(z => z.hp = z.max = 500); run(20, () => ({ shoot: true })); ok(zs.every(z => z.hp < 500), 'sniper bullets pierce a whole line of zombies'); }
+D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel(); ok(D.G.stage === 4 && D.LV.theme === 'dusk', 'after the boss comes stage 4 (rooftops again)');
+{ const hp4 = Math.max(...D.G.zs.map(z => z.max)); ok(hp4 > 40, 'zombies are stronger in later stages (toughest has ' + hp4 + ' HP)'); }
+for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');
+{ const names = new Set(), R = D.makeRng(5); for (let i = 0; i < 300; i++) { const b = D.genBoss(R, 3 + i); names.add(b.name + b.hat + Object.values(b.w).join('') + b.traits.join('')); } ok(names.size > 280, 'boss generator: ' + names.size + ' different bosses out of 300'); }
+custom(40, 20, L => { flat(L); L.start = [5, 14]; });
+D.startRun(2); p = D.G.players[0]; { let seen = 0; for (let e = 0; e < 15; e++) { p.emote = { id: e, t: 0 }; run(20); D.render(); if (p.emote) seen++; } ok(seen === 15 && D.EMOTES.length === 15, 'all 15 dances play and draw');
+  p.emote = { id: 3, t: 0 }; runBots(90); ok(!!D.G.players[1].emote, 'your bot joins the dance'); run(2, () => ({ x: 1 })); ok(!p.emote, 'moving stops dancing'); }
+
+// ---------- 10. game over restarts the run, tutorial can be finished ----------
+D.LEVELS[0] = ORIG[0]; D.startRun(2); D.nextLevel(); D.nextLevel(); ok(D.G.stage === 3, 'reached stage 3');
+{ const [a, b] = D.G.players; a.inv = b.inv = 0; D.hurtPlayer(b, 999); D.hurtPlayer(a, 999); run(100); ok(D.screen === 'over', 'whole team down = GAME OVER'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 1 && D.G.n === 2, 'game over restarts the run from stage 1'); }
+D.startTutorial(); ok(D.LV.tutorial && D.G.tut.step === 0 && D.TUT.length === 13, 'tutorial starts with 13 steps');
+{ let guard = 0, last = -1; const log = [];
+  while (D.screen === 'play' && guard++ < 60 * 240) {
+    const G = D.G, p = G.players[0], st = G.tut.step, x = p.x / T; let o = {};
+    const busy = !!(p.rope || p.hang || p.hook);
+    switch (st) {
+      case 0: o = { x: 1 }; break;
+      case 1: o = { x: 1, jump: x > 12.3 }; break;
+      case 2: o = { x: 1, sprint: true, jump: x > 18.6 && x < 21 }; break;
+      case 3: o = { x: 1, sprint: true, down: x > 27.5 && x < 29.5 }; break;
+      case 4: o = { x: x < 37 ? 1 : 0, rope: busy || (x > 33.5 && guard % 40 < 20), aimMode: 'mouse', aimX: 38 * T + 4, aimY: 8 * T + 10 }; break;
+      case 5: o = { x: x < 42.8 ? 1 : x > 43.6 ? -1 : 0, rope: busy || (Math.abs(x - 43.2) < 0.6 && p.onGround && guard % 30 < 15), aimMode: 'mouse', aimX: p.x + 13, aimY: 2 * T + 30 }; break;
+      case 6: o = { x: x < 54 ? 1 : 0, shoot: x > 47 }; break;
+      case 7: { const fx = (G.furn[0].x + G.furn[0].w / 2) / T - 0.3; o = { x: Math.abs(fx - x) > 0.4 ? Math.sign(fx - x) : 0, use: guard % 30 === 0, shoot: G.zs.length > 0 }; break; }
+      case 8: o = { heal: guard % 20 === 0 }; break;
+      case 9: if (!D.shopOpen && !G.tut.shopped) D.openShop(); else if (D.shopOpen) D.closeShop(); break;
+      case 10: o = { turret: guard % 20 === 0 }; break;
+      case 11: o = { emoteId: 4 }; break;
+      case 12: o = { x: 1, sprint: true }; break;
+    }
+    if (st !== last) { log.push(st + 1 + '@' + Math.round(guard / 60) + 's'); last = st; }
+    D.tick(1 / 60, [In(o)]); if (guard % 30 === 0) D.render();
+  }
+  ok(D.screen === 'tutdone', 'a scripted player finishes the whole tutorial (steps: ' + log.join(' ') + ')'); D.render(); }
+console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
+process.exit(fails ? 1 : 0);

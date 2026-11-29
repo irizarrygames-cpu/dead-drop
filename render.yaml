@@ -1,0 +1,12 @@
+# Render Blueprint: hosts Dead Drop as a free static site.
+# The build copies zombie.html to site/index.html so the game opens at the main address.
+services:
+  - type: web
+    name: dead-drop
+    runtime: static
+    buildCommand: mkdir -p site && cp zombie.html site/index.html
+    staticPublishPath: ./site
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
