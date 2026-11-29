@@ -181,6 +181,10 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   Render: `render.yaml` Blueprint, static site named dead-drop-zombies (dead-drop.onrender.com is someone else's site!),
   build copies zombie.html to site/index.html. Deploy link: https://render.com/deploy?repo=https://github.com/irizarrygames-cpu/dead-drop
   Pushing to main redeploys. Commits use the noreply email 293257977+irizarrygames-cpu@users.noreply.github.com.
+- Hotbar (Roblox-style, user asked): `hotbarSlots` (each gun, then bandage, then turret), `p.hold` ('gun'/'bandage'/'turret'),
+  keys 1-9/0/-/= (`SLOT_KEYS`), click or tap a slot (`hotbarHit` -> `pendingSlot` -> input `swapTo`), T/wheel cycles.
+  Click/FIRE uses the held item (`useBandage`, `tryPlaceTurret`); Q and Z still work. Ammo pill sits above the hotbar.
+  `hotbarRects` keeps it clear of the controls box (desktop) and FIRE button (touch). Touch has no +/GUN/TUR buttons now.
 - Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
   (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.
