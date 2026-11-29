@@ -215,6 +215,15 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   6 theme-specific zombies, 7 more bosses per theme, 8 events (Halloween/holiday maps), 9 characters + skins bought with coins,
   10 daily challenges, 12 sound settings (music / effects volume), 13 installable phone app (PWA).
   NOT doing: gun mods. Suggested order: saving -> multiplayer -> content.
+- NEW LIST (user, 2026-11-30), main focus first:
+  1 online death = DOWNED, not game over; no REJOIN button online; game keeps running for everyone; zombies keep attacking
+  2 teammate revives you (hold HELP/REVIVE, big touch button) 3 whole team down = game over for all, back to stage 1
+  4 downed players respawn when a teammate clears the level 5 online death never reloads the level (doors/cabinets stay)
+  6 solo death = game over -> Play Again / Menu (keep) 7 REMOVE pressure-plate gates everywhere
+  8 touch auto-aim must aim up/down (boss + zombies on platforms), not straight only
+  9 INVITE friends from the Friends list (realtime pop-up "X invited you" -> JOIN) instead of sharing codes
+  10 UI restyle like the user's game "Mini Strikers" (GitHub irizarrygames-cpu/mini-strikers; bright, shiny, polished)
+  11 cuter, friendlier art (Survivor.io-style thick outlines, bouncy) - user says current look is stiff / "AI-looking".
 - User's goal (2026-11-29): the live site is just the DEMO. Plan to grow it a lot: hundreds of maps, many more monsters,
   and real online multiplayer with other people (replace bots). Multiplayer will need a server (e.g. a Render web
   service with WebSockets) feeding each player's input object into `stepPlayer`.
