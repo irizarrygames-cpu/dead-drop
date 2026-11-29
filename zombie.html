@@ -857,6 +857,7 @@ function onClick() {
   }
   if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ACCT_BTN)) { openAccount(); return; }
+  if (screen === 'title' && Account.user && inRect(mouse.x, mouse.y, FRIENDS_BTN)) { openFriends(); return; }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
     for (let i = 0; i < 3; i++) { const x = W / 2 - 330 + i * 230; if (mouse.x > x && mouse.x < x + 200 && mouse.y > 222 && mouse.y < 360) { if (menuSel === i) { screen = 'controls'; SFX.play('select'); } else { menuSel = i; SFX.play('menu'); } } }
@@ -2611,7 +2612,8 @@ function drawScreen() {
     ctx.save(); ctx.shadowColor = 'rgba(255,160,60,0.7)'; ctx.shadowBlur = 34; txt('DEAD DROP', W / 2, 98, 82, '#ffcf4a', 'center', 12); ctx.restore();
     ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
     if (Account.on()) button(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
-    if (G.best > 1) pill(16, Account.on() ? 76 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
+    if (Account.user) { const n = Account.requests(); button(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
+    if (G.best > 1) pill(16, Account.user ? 118 : Account.on() ? 76 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
     for (let i = 0; i < 3; i++) {
       const x = W / 2 - 330 + i * 230, sel = menuSel === i, info = MODE_INFO[i + 1], hv = !touchUI && inRect(mouse.x, mouse.y, [x, 222, 200, 138]), o = sel ? -8 : 0;
       if (hv) uiHover = true;
@@ -2683,7 +2685,7 @@ function drawScreen() {
 // Fill these in from Supabase (Project Settings > API). The anon/public key is meant to be in the page; data is
 // protected by the row-level-security rules in supabase/setup.sql. Leave empty = accounts switched off.
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
-const ACCT_BTN = [16, 16, 170, 40];
+const ACCT_BTN = [16, 16, 170, 40], FRIENDS_BTN = [16, 62, 170, 36];
 const Account = {
   user: null, profile: null, session: null, busy: false, msg: '',
   on() { return !!(SUPA.url && SUPA.key); },
@@ -2730,7 +2732,7 @@ const Account = {
     name = (name || '').trim();
     if (!this.validName(name)) throw new Error('Wrong name or password');
     const sess = await this.api('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: this.email(name), password: pass || '' } });
-    this.setSession(sess); this.user = sess.user; await this.loadProfile();
+    this.setSession(sess); this.user = sess.user; await this.loadProfile(); this.loadFriends().catch(() => {});
   },
   async restore() {
     if (!this.on()) return; let saved = null;
@@ -2738,7 +2740,7 @@ const Account = {
     if (!saved || !saved.refresh_token) return;
     try {
       const sess = await this.api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: saved.refresh_token } });
-      this.setSession(sess); this.user = sess.user; await this.loadProfile();
+      this.setSession(sess); this.user = sess.user; await this.loadProfile(); this.loadFriends().catch(() => {});
     } catch (e) { this.signOut(); }
   },
   async loadProfile() {
@@ -2754,13 +2756,24 @@ const Account = {
     try { await this.refreshIfNeeded(); await this.api('/rest/v1/profiles?id=eq.' + this.user.id, { method: 'PATCH', body: Object.assign({ updated_at: new Date().toISOString() }, fields) }); this.msg = ''; }
     catch (e) { this.msg = 'Could not save: ' + e.message; }
   },
+  friends: [], friendsAt: 0,
+  async rpc(fn, body) { await this.refreshIfNeeded(); return this.api('/rest/v1/rpc/' + fn, { method: 'POST', body: body || {} }); },
+  async loadFriends() { if (!this.user) { this.friends = []; return []; } const r = await this.rpc('list_friends'); this.friends = Array.isArray(r) ? r : []; this.friendsAt = Date.now(); return this.friends; },
+  async addFriend(name) {
+    name = (name || '').trim(); if (!this.validName(name)) throw new Error('Type their player name (3-16 letters or numbers)');
+    if (this.profile && name.toLowerCase() === this.profile.username.toLowerCase()) throw new Error('That is you!');
+    const r = await this.rpc('send_friend_request', { friend_name: name }); await this.loadFriends(); return r;
+  },
+  async answerFriend(name, accept) { await this.rpc('respond_friend_request', { friend_name: name, accept: !!accept }); await this.loadFriends(); },
+  async removeFriend(name) { await this.rpc('remove_friend', { friend_name: name }); await this.loadFriends(); },
+  requests() { return this.friends.filter(x => x.status === 'pending' && x.incoming).length; },
   saveBest(stage) { if (this.profile && stage > this.profile.best_stage) this.save({ best_stage: stage }); },
   runEnded(stage, kills) { const p = this.profile; if (!p) return; this.save({ best_stage: Math.max(p.best_stage, stage), total_kills: p.total_kills + kills, runs: p.runs + 1 }); },
   async deleteAccount() {      // removes the sign-in and the saved profile for good (supabase/setup.sql: delete_my_account)
     if (!this.user) return;
     await this.refreshIfNeeded(); await this.api('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }); this.signOut();
   },
-  signOut() { this.user = null; this.profile = null; this.session = null; try { localStorage.removeItem('dd_session'); } catch (e) {} },
+  signOut() { this.friends = []; this.user = null; this.profile = null; this.session = null; try { localStorage.removeItem('dd_session'); } catch (e) {} },
 };
 // ---------- sign-in box (real HTML inputs over the canvas so phones get a keyboard) ----------
 let acctBox = null;
@@ -2775,13 +2788,55 @@ function buildAccountBox() {
     '#acct button.main{background:#f0a43a;color:#24140a;border-color:transparent}#acct button:disabled{opacity:.5;cursor:default}' +
     '#acct .msg{min-height:18px;margin:6px 0 4px;font-size:13px;color:#ff6b6b}#acct .stats{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0 16px;font-size:14px}#acct .stats b{color:#ffd36b}' +
     '#acct button.danger{background:transparent;color:#ff8a7a;border-color:rgba(255,107,107,.45)}#acct .agree{display:flex;gap:8px;align-items:flex-start;margin:2px 0 6px;font-size:13px;color:#a89fbc;line-height:1.35;cursor:pointer}' +
-    '#acct .agree input{width:auto;margin:2px 0 0;accent-color:#f0a43a}#acct a{color:#7ab8ff}#acct a.pp{display:block;text-align:center;margin-top:10px;font-size:12px}';
+    '#acct .agree input{width:auto;margin:2px 0 0;accent-color:#f0a43a}#acct a{color:#7ab8ff}#acct a.pp{display:block;text-align:center;margin-top:10px;font-size:12px}' +
+    '#acct .addrow{display:flex;gap:8px}#acct .addrow input{margin:0}#acct button.sm{width:auto;margin:0;padding:7px 11px;font-size:12px;white-space:nowrap}' +
+    '#acct .flist{max-height:44vh;overflow:auto;margin:4px 0 10px}#acct .fh{margin:10px 0 4px;font-size:12px;font-weight:800;color:#a89fbc;text-transform:uppercase;letter-spacing:.06em}' +
+    '#acct .frow{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:9px;background:rgba(255,255,255,.05);margin-bottom:5px}#acct .fname{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis}' +
+    '#acct .fname i{font-style:normal;font-weight:600;color:#a89fbc;font-size:12px;margin-left:4px}#acct .empty{color:#a89fbc;font-size:13px;padding:6px 2px}#acct .you{margin-top:10px;font-size:12px;color:#a89fbc;text-align:center}#acct .you b{color:#ffd36b}';
   document.head.appendChild(st);
   acctBox = document.createElement('div'); acctBox.id = 'acct'; document.body.appendChild(acctBox);
   acctBox.addEventListener('mousedown', e => { if (e.target === acctBox) closeAccount(); });
 }
 function openAccount() { buildAccountBox(); if (!acctBox) return; renderAccountBox(); acctBox.style.display = 'flex'; SFX.play('menu'); }
 function closeAccount() { if (acctBox) acctBox.style.display = 'none'; }
+let friendsMsg = '', friendsBusy = false;
+async function openFriends() {
+  buildAccountBox(); if (!acctBox || !Account.user) return;
+  friendsMsg = 'Loading...'; renderFriends(); acctBox.style.display = 'flex'; SFX.play('menu');
+  try { await Account.loadFriends(); friendsMsg = ''; } catch (e) { friendsMsg = e.message; }
+  renderFriends();
+}
+function renderFriends() {
+  if (!acctBox) return;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const L = Account.friends, inc = L.filter(x => x.status === 'pending' && x.incoming), out = L.filter(x => x.status === 'pending' && !x.incoming), fr = L.filter(x => x.status === 'accepted');
+  const row = (x, btns) => '<div class="frow"><span class="fname">' + esc(x.username) + (x.best_stage != null ? ' <i>best stage ' + x.best_stage + '</i>' : '') + '</span>' + btns + '</div>';
+  const b = (a, n, label, cls) => '<button class="sm ' + (cls || '') + '" data-a="' + a + '" data-n="' + esc(n) + '">' + label + '</button>';
+  let h = '<div class="card"><h2>Friends</h2><p>Add friends by their player name. Playing together online is coming next!</p>' +
+    '<div class="addrow"><input id="friendName" maxlength="16" placeholder="Friend\'s player name"><button class="main sm" data-a="add">ADD</button></div>' +
+    '<div class="msg">' + esc(friendsMsg) + '</div><div class="flist">';
+  if (inc.length) h += '<div class="fh">Friend requests</div>' + inc.map(x => row(x, b('yes', x.username, 'ACCEPT', 'main') + b('no', x.username, 'DECLINE'))).join('');
+  h += '<div class="fh">Friends (' + fr.length + ')</div>' + (fr.length ? fr.map(x => row(x, b('rm', x.username, 'REMOVE', 'danger'))).join('') : '<div class="empty">No friends yet. Add someone above!</div>');
+  if (out.length) h += '<div class="fh">Sent requests</div>' + out.map(x => row(x, b('rm', x.username, 'CANCEL'))).join('');
+  h += '</div><button data-a="close">CLOSE</button><div class="you">Your player name: <b>' + esc(Account.profile ? Account.profile.username : '') + '</b> (tell your friends!)</div></div>';
+  acctBox.innerHTML = h;
+  acctBox.querySelectorAll('button').forEach(el => el.addEventListener('click', () => friendsAction(el.getAttribute('data-a'), el.getAttribute('data-n'))));
+  const inp = acctBox.querySelector('#friendName'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') friendsAction('add'); });
+}
+async function friendsAction(a, name) {
+  if (a === 'close') { closeAccount(); return; }
+  if (friendsBusy) return;
+  const inp = acctBox.querySelector('#friendName'), typed = inp ? inp.value : '';
+  friendsBusy = true; acctBox.querySelectorAll('button').forEach(el => { el.disabled = true; });
+  try {
+    if (a === 'add') { const r = await Account.addFriend(typed); friendsMsg = r === 'accepted' ? 'You are now friends with ' + typed.trim() + '!' : r === 'already' ? 'Request already sent' : 'Friend request sent to ' + typed.trim(); SFX.play('select'); }
+    else if (a === 'yes') { await Account.answerFriend(name, true); friendsMsg = 'You are now friends with ' + name + '!'; SFX.play('select'); }
+    else if (a === 'no') { await Account.answerFriend(name, false); friendsMsg = 'Request declined'; }
+    else if (a === 'rm') { await Account.removeFriend(name); friendsMsg = 'Removed ' + name; }
+  } catch (e) { friendsMsg = e.message; }
+  finally { friendsBusy = false; }
+  renderFriends(); const i2 = acctBox.querySelector('#friendName'); if (i2 && a === 'add' && /No player|full|letters|you/i.test(friendsMsg)) i2.value = typed;
+}
 let confirmDelete = false;
 function renderAccountBox(msg) {
   if (!acctBox) return;
@@ -2837,7 +2892,7 @@ G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('me
 Account.restore();
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, Account, SUPA, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+  LEVELS, makeRng, Account, SUPA, openFriends, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>

@@ -192,6 +192,10 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   rpc delete_my_account. DB setup: supabase/setup.sql (RLS: own row only). Tests use a fake Supabase in tools/zombie-test.js.
 - Supabase is LIVE: project dead-drop (ref pjahfkdvahdfjleyfors, org "Dead Drop Games", free, West US), setup.sql run,
   Confirm email OFF, publishable key "dead_drop_game" in SUPA. Live-tested: signup, save, restore, RLS, delete.
+- Friends (multiplayer step 1, live): supabase/friends.sql (run on the live project): friendships table, no direct access,
+  only via rpc send_friend_request / respond_friend_request / remove_friend / list_friends. Game: `Account.loadFriends/addFriend/
+  answerFriend/removeFriend/requests`, FRIENDS title button (signed in, red badge = requests), `openFriends` overlay.
+  NEXT (step 2): rooms + invite codes with Supabase Realtime, then full co-op (step 3).
 - Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
   (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.
