@@ -12,6 +12,8 @@ create table if not exists public.profiles (
 );
 
 alter table public.profiles enable row level security;
+revoke all on public.profiles from anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
 
 drop policy if exists "read own profile" on public.profiles;
 drop policy if exists "create own profile" on public.profiles;

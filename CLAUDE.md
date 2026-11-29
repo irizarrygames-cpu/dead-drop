@@ -190,6 +190,8 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   Saves only username, best_stage, total_kills, runs (runs still reset every play - user wants that). Sign-in box = HTML overlay
   (`openAccount`, `renderAccountBox`). Create account needs the Privacy Policy checkbox (privacy.html). DELETE ACCOUNT calls
   rpc delete_my_account. DB setup: supabase/setup.sql (RLS: own row only). Tests use a fake Supabase in tools/zombie-test.js.
+- Supabase is LIVE: project dead-drop (ref pjahfkdvahdfjleyfors, org "Dead Drop Games", free, West US), setup.sql run,
+  Confirm email OFF, publishable key "dead_drop_game" in SUPA. Live-tested: signup, save, restore, RLS, delete.
 - Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
   (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.

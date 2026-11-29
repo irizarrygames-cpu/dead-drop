@@ -307,7 +307,8 @@ p.meter = 1; D.render(); D.G.n = 2; D.G.teamMeter = 1; D.render(); ok(true, 'HUD
 
 // ---------- 12. accounts (against a fake Supabase that enforces passwords + "only your own row") ----------
 (async () => {
-  ok(!D.Account.on() && !D.SUPA.url, 'accounts are off until Supabase is set up (game works as guest)');
+  const REAL = { url: D.SUPA.url, key: D.SUPA.key }; ok(!!REAL.url && /^sb_publishable_/.test(REAL.key), 'the game is connected to Supabase with a public (publishable) key only');
+  D.SUPA.url = ''; D.SUPA.key = ''; ok(!D.Account.on(), 'without Supabase settings the game still works as guest');
   const store = {}; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const users = {}, profiles = {}, tokens = {}; let n = 0;
   const reply = (status, body) => ({ ok: status < 300, status, text: async () => (body === undefined ? '' : JSON.stringify(body)) });
