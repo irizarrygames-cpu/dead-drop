@@ -87,6 +87,15 @@ function genBoss(R, stage) {
     skin: 'hsl(' + R.i(60, 140) + ',' + R.i(28, 55) + '%,' + R.i(46, 62) + '%)', suit: 'hsl(' + R.i(0, 359) + ',' + R.i(30, 60) + '%,' + R.i(26, 44) + '%)' };
 }
 const HOTEL_NAMES = ['THE GRAND HOTEL', 'HOTEL MIDNIGHT', 'THE ROYAL ARMS', 'SUNSET SUITES', 'THE PALM COURT'];
+// Room styles: 1 bedroom 2 kitchen 3 lounge 4 office 5 bath 6 hall 7 library 9 lobby 10 cubicles 11 classroom 12 gym 13 diner 14 steel kitchen
+const BUILDINGS = {
+  hotel:      { label: 'the hotel', names: HOTEL_NAMES, styles: [1, 2, 3, 4, 5, 6, 7, 9], ground: 9, furn: ['cabinet', 'drawer', 'drawer', 'locker'] },
+  office:     { label: 'an office tower', names: ['SUMMIT OFFICES', 'BRIGHTLINE INC.', 'NORTHPOINT TOWER', 'THE CUBE FARM', 'APEX PLAZA'], styles: [10, 10, 10, 4, 6, 7], ground: 9, furn: ['drawer', 'cabinet', 'locker', 'drawer'] },
+  school:     { label: 'a school', names: ['MAPLE HIGH', 'RIVERSIDE ACADEMY', 'WESTFIELD MIDDLE', 'OAKWOOD SCHOOL'], styles: [11, 11, 11, 6, 2, 7], ground: 12, furn: ['locker', 'locker', 'cabinet', 'drawer'] },
+  restaurant: { label: 'a restaurant', names: ['BURGER PALACE', 'THE GREASY SPOON', 'DINER 66', 'THE BLUE PLATE', 'NOODLE KING'], styles: [13, 13, 14, 13, 14, 5], ground: 13, furn: ['cabinet', 'drawer', 'locker'] },
+};
+const BUILDING_ORDER = ['hotel', 'office', 'school', 'restaurant'];
+const buildingKind = stage => BUILDING_ORDER[Math.floor((stage - 1) / 3) % BUILDING_ORDER.length];
 
 // ================= tiles + level helpers =================
 const T = 40, STAND_H = 54, LOW_H = 30;
@@ -204,12 +213,15 @@ function genRooftops(R) {
 const STYLE_DECOR = { 1: ['bed', 'flamp', 'painting', 'plant', 'table', 'rug', 'bunkbed', 'guitar', 'mirror', 'drumkit'], 2: ['counter', 'table', 'plant', 'clock', 'vending', 'rug'],
   3: ['couch', 'tv', 'flamp', 'painting', 'plant', 'piano', 'aquarium', 'fireplace', 'chandelier', 'rug', 'arcade'], 4: ['desk', 'shelf', 'plant', 'clock', 'globe', 'trophy', 'vending'],
   5: ['tub', 'plant', 'painting', 'mirror'], 6: ['plant', 'painting', 'couch', 'chandelier', 'vending', 'arcade', 'trophy'], 7: ['shelf', 'shelf', 'flamp', 'desk', 'globe', 'fireplace', 'rug'],
-  9: ['couch', 'plant', 'painting', 'desk', 'chandelier', 'aquarium', 'piano', 'rug'] };
-const WALL_DECOR = ['painting', 'clock', 'mirror', 'chandelier'];
-const DECOR_W = { bed: 3, couch: 3, table: 2, flamp: 1, plant: 1, tv: 2, shelf: 2, tub: 3, counter: 3, desk: 2, painting: 1, clock: 1, car: 4, barrels: 1, crate: 1, pillar: 1, rug: 3, bunkbed: 3, guitar: 1, vending: 2, piano: 3, aquarium: 2, fireplace: 3, arcade: 1, globe: 1, trophy: 1, drumkit: 2 };
-function genBuilding(R) {
+  9: ['couch', 'plant', 'painting', 'desk', 'chandelier', 'aquarium', 'piano', 'rug'],
+  10: ['cubicle', 'cubicle', 'copier', 'watercooler', 'whiteboard', 'plant', 'clock'], 11: ['schooldesk', 'schooldesk', 'chalkboard', 'shelf', 'globe', 'clock'],
+  12: ['hoop', 'bench', 'trophy', 'cone'], 13: ['booth', 'diningtable', 'diningtable', 'menuboard', 'plant', 'jukebox'], 14: ['stove', 'stove', 'counter', 'pots'] };
+const WALL_DECOR = ['painting', 'clock', 'mirror', 'chandelier', 'whiteboard', 'chalkboard', 'hoop', 'menuboard', 'pots'];
+const DECOR_W = { bed: 3, couch: 3, table: 2, flamp: 1, plant: 1, tv: 2, shelf: 2, tub: 3, counter: 3, desk: 2, painting: 1, clock: 1, car: 4, barrels: 1, crate: 1, pillar: 1, rug: 3, bunkbed: 3, guitar: 1, vending: 2, piano: 3, aquarium: 2, fireplace: 3, arcade: 1, globe: 1, trophy: 1, drumkit: 2, cubicle: 3, copier: 2, watercooler: 1, schooldesk: 2, bench: 3, booth: 3, diningtable: 2, jukebox: 1, stove: 2 };
+function genBuilding(R, kind) {
+  kind = kind || buildingKind(G.stage); const K = BUILDINGS[kind];
   const F = R.i(3, 4), BW = R.i(78, 94), W = BW + 8, H = 6 * F + 2;
-  const L = newLevel(W, H, { theme: 'hotel', dark: 0.52, title: 'LEVEL 2', sub: R.pick(HOTEL_NAMES) });
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.52, title: 'LEVEL 2', sub: R.pick(K.names), kind });
   const top = k => 2 + 6 * k, floor = k => 7 + 6 * k;      // band k rows top(k)..top(k)+4, standing on floor(k)
   fill(L, 0, 0, BW - 1, 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, BW - 1, 0, BW - 1, H - 1, B); fill(L, 0, H - 1, W - 1, H - 1, B);
   for (let k = 0; k < F - 1; k++) fill(L, 1, floor(k), BW - 2, floor(k), B);
@@ -242,19 +254,19 @@ function genBuilding(R) {
   if (!free(kf, kx - 1, kx + 2)) kx = kx === 3 ? BW - 5 : 3;
   if (!free(kf, kx - 1, kx + 2)) for (let t = 0; t < 200; t++) { kx = R.i(3, BW - 5); if (free(kf, kx - 1, kx + 2)) break; }
   addF(L, 'cabinet', kx, floor(kf), ['key']); reserve(kf, kx - 1, kx + 2);
-  const roomStyles = [1, 2, 3, 4, 5, 6, 7, 9], furnIdx = [];
+  const furnIdx = [];
   for (let k = 0; k < F; k++) {            // hanging walls -> rooms, then fill the rooms
     const walls = []; let wx = R.i(9, 14);
     while (wx < BW - 6) { if (free(k, wx - 1, wx + 1) && Math.abs(wx - gx) > 2) { fill(L, wx, top(k), wx, top(k) + 1, B); walls.push(wx); } wx += R.i(9, 15); }
     const bounds = [0, ...walls, BW - 1];
     for (let r = 0; r < bounds.length - 1; r++) {
       const ra = bounds[r] + 1, rb = bounds[r + 1] - 1; if (rb - ra < 2) continue;
-      const st = k === F - 1 && r === 0 ? 9 : R.pick(roomStyles);
+      const st = k === F - 1 && r === 0 ? K.ground : R.pick(K.styles);
       band(L, ra, rb, top(k), top(k) + 4, st);
       const fy = floor(k), occ = [];
       const spot = w => { for (let t = 0; t < 25; t++) { const x = R.i(ra, rb - w + 1); let okk = x >= ra && free(k, x, x + w - 1) && occ.every(([a, b]) => x + w - 1 < a || x > b);
         for (let i = 0; i < w && okk; i++) okk = solid(x + i, fy) && !solid(x + i, fy - 1); if (okk) { occ.push([x, x + w - 1]); return x; } } return -1; };
-      for (let n = R.i(1, 2); n > 0; n--) { const kind = st === 2 && R.ch(0.5) ? 'fridge' : R.pick(['cabinet', 'drawer', 'drawer', 'locker']); const x = spot(2); if (x >= 0) { addF(L, kind, x, fy, LOOT(R)); if (k > 0) furnIdx.push(L.ents.length - 1); } }
+      for (let n = R.i(1, 2); n > 0; n--) { const kind = (st === 2 || st === 14) && R.ch(0.5) ? 'fridge' : R.pick(K.furn); const x = spot(2); if (x >= 0) { addF(L, kind, x, fy, LOOT(R)); if (k > 0) furnIdx.push(L.ents.length - 1); } }
       for (let n = R.i(1, 3); n > 0; n--) { const kind = R.pick(STYLE_DECOR[st]); if (WALL_DECOR.includes(kind)) addD(L, kind, R.i(ra, rb), fy); else { const x = spot(DECOR_W[kind]); if (x >= 0) addD(L, kind, x, fy); } }
       if (!(k === 0 && ra < 16)) for (let n = R.i(0, 2) + (k > 0 ? 1 : 0); n > 0; n--) {
         const zx = R.i(ra, rb); if (solid(zx, fy) && !solid(zx, fy - 1) && !solid(zx, fy - 2)) { const r2 = R(); addZ(L, r2 < 0.1 + k * 0.03 ? 'brute' : r2 < 0.25 ? 'spitter' : r2 < 0.45 ? 'runner' : 'walker', zx, fy); }
@@ -285,7 +297,7 @@ function genArena(R) {
   L.start = [4, 15]; L.bossAt = [W - 12, 15];
   return L;
 }
-const LEVELS = [genRooftops, genBuilding, genArena];
+const LEVELS = [genRooftops, genBuilding, genArena];   // the middle level rotates: hotel, office, school, restaurant
 
 // ---------- tutorial: one hand-made level that teaches everything step by step ----------
 function genTutorial(R) {
@@ -761,7 +773,7 @@ function retryLevel() {      // game over = the run is over: start again from st
   if (G.stage > G.best) saveBest(G.stage);
   startRun(G.n); toast('Back to stage 1. Good luck!', '#ffe07a', 2.5);
 }
-function nextLevel() {      // endless: rooftops -> hotel -> boss -> rooftops again (harder) -> ...
+function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops again (harder) -> ...
   G.stage++; if (G.stage > G.best) { G.best = G.stage; saveBest(G.best); }
   const lv = Math.min(5, Math.floor((G.stage - 1) / 2));
   for (const p of G.players) if (p.bot) for (const g of p.guns) g.lv = Math.max(g.lv || 0, lv);   // bots keep up
@@ -1781,7 +1793,10 @@ const ROOM_STYLES = [null,
   { base: '#6a3238', alt: '#783a40', low: '#4a2226', pat: 'diamond' }, { base: '#3d5148', alt: '#465e53', low: '#2c3b34', pat: 'stripe' },
   { base: '#8fb4c0', alt: '#a5c6cf', low: '#6f96a3', pat: 'tile' }, { base: '#5a4434', alt: '#664e3c', low: '#3f2f24', pat: 'stripe' },
   { base: '#2f4a36', alt: '#375640', low: '#22362a', pat: 'stripe' }, { base: '#3a3d45', alt: '#41454e', low: '#2c2f35', pat: 'block' },
-  { base: '#6e5a32', alt: '#7c663a', low: '#4d3f22', pat: 'diamond' }];
+  { base: '#6e5a32', alt: '#7c663a', low: '#4d3f22', pat: 'diamond' },
+  { base: '#3c4a5e', alt: '#435369', low: '#2b3646', pat: 'block' }, { base: '#3f5a4a', alt: '#466654', low: '#7a5a3a', pat: 'stripe' },
+  { base: '#8a6a44', alt: '#94744c', low: '#5a4630', pat: 'block' }, { base: '#7a2e34', alt: '#ece4d0', low: '#3a2a2a', pat: 'tile' },
+  { base: '#5e646c', alt: '#6c727a', low: '#43484e', pat: 'tile' }];
 function renderMap() {
   const mw = LV.w * T, mh = LV.h * T;
   if (!mapCanvas) mapCanvas = document.createElement('canvas');
@@ -1923,6 +1938,20 @@ function drawDecor(kind, tx, fy) {
     case 'hazard': ctx.fillStyle = OUT; ctx.fillRect(x + 18, y - 50, 4, 50); ctx.beginPath(); ctx.moveTo(x + 20, y - 92); ctx.lineTo(x + 44, y - 50); ctx.lineTo(x - 4, y - 50); ctx.closePath(); fs('#f2c032', 3); txt('!', x + 20, y - 64, 18, OUT, 'center', 0); break;
     case 'toolrack': rr(x, y - 140, 76, 56, 3); fs('#a0703a', 3); ctx.fillStyle = '#6a4220'; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) ctx.fillRect(x + 8 + i * 18, y - 132 + j * 18, 3, 3);
       ctx.fillStyle = '#c9ccd6'; ctx.fillRect(x + 10, y - 128, 4, 34); ctx.fillRect(x + 6, y - 128, 12, 6); ctx.fillStyle = '#c0392b'; ctx.fillRect(x + 32, y - 126, 6, 28); ctx.fillStyle = '#c9ccd6'; ctx.fillRect(x + 50, y - 124, 16, 4); ctx.fillRect(x + 56, y - 124, 4, 24); break;
+    case 'cubicle': ctx.fillStyle = '#7a8aa0'; ctx.fillRect(x, y - 60, 6, 60); ctx.fillRect(x + 114, y - 60, 6, 60); rr(x, y - 64, 120, 8, 2); fs('#8a9ab0', 2); rr(x + 10, y - 34, 100, 8, 2); fs('#c9b89a', 2.5); ctx.fillStyle = OUT; ctx.fillRect(x + 14, y - 26, 5, 26); ctx.fillRect(x + 100, y - 26, 5, 26); rr(x + 44, y - 58, 32, 22, 3); fs('#2a2a30', 2.5); ctx.fillStyle = '#7ab8ff'; ctx.fillRect(x + 48, y - 54, 24, 14); ctx.fillStyle = OUT; ctx.fillRect(x + 58, y - 36, 4, 3); break;
+    case 'copier': rr(x + 4, y - 56, 72, 56, 4); fs('#d9dde4', 3); rr(x + 10, y - 62, 60, 10, 2); fs('#b9bec8', 2.5); ctx.fillStyle = '#3a3f46'; ctx.fillRect(x + 12, y - 44, 56, 4); ctx.fillStyle = '#7dff8a'; ctx.fillRect(x + 62, y - 34, 6, 4); ctx.fillStyle = '#fff'; ctx.fillRect(x + 20, y - 30, 30, 4); break;
+    case 'watercooler': rr(x + 8, y - 50, 24, 50, 3); fs('#e8ecf0', 2.5); ctx.beginPath(); ctx.ellipse(x + 20, y - 64, 12, 16, 0, 0, Math.PI * 2); fs('rgba(110,190,240,0.8)', 2.5); ctx.fillStyle = '#5ab0ff'; ctx.fillRect(x + 14, y - 40, 4, 4); break;
+    case 'whiteboard': rr(x - 10, y - 150, 80, 50, 3); fs('#f4f6f8', 3); ctx.strokeStyle = ['#3a6ac0', '#c0392b', '#3a9a4a'][hash(tx, fy) % 3]; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 2, y - 136); ctx.lineTo(x + 30, y - 128); ctx.lineTo(x + 54, y - 140); ctx.moveTo(x, y - 116); ctx.lineTo(x + 40, y - 116); ctx.stroke(); break;
+    case 'schooldesk': rr(x + 4, y - 30, 56, 8, 2); fs('#c9a46a', 2.5); ctx.fillStyle = '#5a5f69'; ctx.fillRect(x + 8, y - 22, 4, 22); ctx.fillRect(x + 52, y - 22, 4, 22); rr(x + 62, y - 26, 14, 4, 1); fs('#3a6ac0', 2); ctx.fillStyle = '#5a5f69'; ctx.fillRect(x + 66, y - 22, 3, 22); ctx.fillStyle = '#e8e2d0'; ctx.fillRect(x + 18, y - 34, 16, 4); break;
+    case 'chalkboard': rr(x - 20, y - 160, 110, 60, 3); fs('#2f4a3a', 4); ctx.fillStyle = '#8a5a3b'; ctx.fillRect(x - 20, y - 102, 110, 5); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2; ctx.font = '700 13px ' + UI.font; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.textAlign = 'left'; ctx.fillText(['2+2=4', 'A B C', 'E=mc2', 'RUN!'][hash(tx, fy) % 4], x - 8, y - 132); break;
+    case 'hoop': ctx.fillStyle = OUT; ctx.fillRect(x + 16, y - 170, 6, 40); rr(x - 6, y - 196, 50, 34, 2); fs('#f4f6f8', 3); ctx.strokeStyle = '#ff6a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x + 19, y - 160, 14, 4, 0, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; for (let i = -10; i <= 10; i += 5) { ctx.beginPath(); ctx.moveTo(x + 19 + i, y - 158); ctx.lineTo(x + 19 + i * 0.6, y - 140); ctx.stroke(); } break;
+    case 'bench': rr(x, y - 22, 120, 10, 3); fs('#b5843a', 2.5); ctx.fillStyle = OUT; ctx.fillRect(x + 8, y - 12, 6, 12); ctx.fillRect(x + 106, y - 12, 6, 12); break;
+    case 'booth': rr(x, y - 58, 16, 58, 4); fs('#c0392b', 3); rr(x + 104, y - 58, 16, 58, 4); fs('#c0392b', 3); rr(x + 22, y - 36, 76, 8, 2); fs('#e8e2d0', 2.5); ctx.fillStyle = OUT; ctx.fillRect(x + 56, y - 28, 6, 28); circ(x + 46, y - 42, 5); ctx.fillStyle = '#ffd84a'; ctx.fill(); break;
+    case 'diningtable': rr(x + 4, y - 36, 72, 8, 3); fs('#f4efe6', 2.5); ctx.fillStyle = '#e85d5d'; ctx.fillRect(x + 8, y - 36, 64, 3); ctx.fillStyle = OUT; ctx.fillRect(x + 36, y - 28, 6, 28); rr(x + 30, y - 46, 16, 10, 3); fs('#d9dde4', 2); break;
+    case 'menuboard': rr(x - 10, y - 160, 90, 56, 4); fs('#1d1d22', 4); ctx.fillStyle = '#ffd84a'; ctx.font = '800 11px ' + UI.font; ctx.textAlign = 'left'; ctx.fillText('MENU', x + 22, y - 146); ctx.fillStyle = '#e8e2d0'; for (let i = 0; i < 3; i++) ctx.fillRect(x - 2, y - 136 + i * 9, 50 + (i % 2) * 14, 3); break;
+    case 'jukebox': rr(x + 2, y - 76, 36, 76, 14); fs('#c0392b', 3); rr(x + 8, y - 64, 24, 22, 8); fs('#ffd84a', 2); ctx.fillStyle = '#7ff6ff'; ctx.fillRect(x + 10, y - 36, 20, 4); LV.lights.push({ x: x + 20, y: y - 50, r: 100, a: 0.6, tv: true }); break;
+    case 'stove': rr(x + 2, y - 44, 76, 44, 3); fs('#c9ccd6', 3); ctx.fillStyle = OUT; ctx.fillRect(x + 10, y - 30, 60, 22); for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(x + 22 + i * 36, y - 47, 12, 3, 0, 0, Math.PI * 2); ctx.fillStyle = '#ff8a2a'; ctx.fill(); } rr(x + 14, y - 66, 26, 18, 3); fs('#8a8f99', 2.5); LV.lights.push({ x: x + 40, y: y - 46, r: 90, a: 0.5, flick: true }); break;
+    case 'pots': ctx.fillStyle = OUT; ctx.fillRect(x - 10, y - 170, 80, 4); for (let i = 0; i < 3; i++) { ctx.fillRect(x - 2 + i * 26, y - 166, 2, 14); circ(x - 1 + i * 26, y - 144, 10); fs(['#8a8f99', '#c0392b', '#d9a81c'][i], 2.5); } break;
     case 'streetlamp': ctx.fillStyle = OUT; ctx.fillRect(x + 18, y - 170, 5, 170); ctx.fillRect(x + 18, y - 170, 30, 5); rr(x + 36, y - 168, 20, 10, 3); fs('#ffe9a8', 2); break;
   }
 }
@@ -2576,7 +2605,7 @@ function drawScreen() {
   if (screen === 'clear') {
     panel(W / 2 - 270, 96, 540, 330, { accent: UI.green });
     ui('STAGE ' + G.stage, W / 2, 132, 12, UI.dim, 'center', 900); heading('CLEAR!', 168, UI.green, 40);
-    ui('Next: stage ' + (G.stage + 1) + '  \u00b7  ' + ['the hotel', 'a BOSS fight', 'the rooftops (zombies get stronger)'][G.level], W / 2, 212, 13, UI.text, 'center', 700);
+    ui('Next: stage ' + (G.stage + 1) + '  \u00b7  ' + [BUILDINGS[buildingKind(G.stage + 1)].label, 'a BOSS fight', 'the rooftops (zombies get stronger)'][G.level], W / 2, 212, 13, UI.text, 'center', 700);
     panel(W / 2 - 150, 236, 300, 64, { r: 12, flat: true, fill: 'rgba(255,211,107,0.08)' });
     coinIcon(W / 2 - 120, 258); ui(G.coins + ' coins', W / 2 - 106, 259, 18, UI.gold, 'left', 900); ui('+' + G.lastBonus + ' stage bonus', W / 2 - 106, 282, 11, UI.dim, 'left', 700);
     if (G.clearT > 0.8) { button(CLEAR_SHOP_BTN, 'SHOP', { hint: 'B' }); button(CLEAR_NEXT_BTN, 'NEXT STAGE', { primary: true, hint: 'ENTER' }); }
