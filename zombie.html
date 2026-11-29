@@ -2691,7 +2691,7 @@ const Account = {
   validName(n) { return /^[A-Za-z0-9_]{3,16}$/.test(n); },
   async api(path, o) {
     o = o || {}; const h = { apikey: SUPA.key, 'Content-Type': 'application/json' };
-    h.Authorization = 'Bearer ' + (o.auth !== false && this.session ? this.session.access_token : SUPA.key);
+    if (o.auth !== false && this.session) h.Authorization = 'Bearer ' + this.session.access_token;   // works with old (anon) and new (publishable) keys
     if (o.prefer) h.Prefer = o.prefer;
     const r = await fetch(SUPA.url.replace(/\/$/, '') + path, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined });
     const text = await r.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
