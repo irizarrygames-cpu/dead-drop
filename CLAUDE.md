@@ -188,6 +188,12 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
 - Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
   (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.
+- ROADMAP (user approved 2026-11-29; everything except gun mods):
+  1 online multiplayer (rooms + invite codes), 2 accounts + cloud saving, 3 leaderboard, 4 hundreds of maps
+  (hospital, mall, subway, farm, prison, sewer, stadium...), 5 many new monsters (crawler, exploder, shield, jumper, flyer),
+  6 theme-specific zombies, 7 more bosses per theme, 8 events (Halloween/holiday maps), 9 characters + skins bought with coins,
+  10 daily challenges, 12 sound settings (music / effects volume), 13 installable phone app (PWA).
+  NOT doing: gun mods. Suggested order: saving -> multiplayer -> content.
 - User's goal (2026-11-29): the live site is just the DEMO. Plan to grow it a lot: hundreds of maps, many more monsters,
   and real online multiplayer with other people (replace bots). Multiplayer will need a server (e.g. a Render web
   service with WebSockets) feeding each player's input object into `stepPlayer`.
