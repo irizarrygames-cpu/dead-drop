@@ -2,7 +2,7 @@
 # The build copies zombie.html to site/index.html so the game opens at the main address.
 services:
   - type: web
-    name: dead-drop
+    name: dead-drop-zombies
     runtime: static
     buildCommand: mkdir -p site && cp zombie.html site/index.html
     staticPublishPath: ./site

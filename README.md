@@ -35,6 +35,6 @@ Works with keyboard + mouse, gamepads, and touch screens (phones in landscape).
 
 1. Sign in at render.com with GitHub.
 2. Click **New +** then **Blueprint**, and pick this repository.
-3. Render reads `render.yaml`, builds the site and gives you a link like `https://dead-drop.onrender.com`.
+3. Render reads `render.yaml`, builds the site and gives you a link like `https://dead-drop-zombies.onrender.com`.
 
 Every push to `main` updates the site automatically.
