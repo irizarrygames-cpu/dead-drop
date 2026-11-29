@@ -64,10 +64,7 @@ const KM_MULTI = [
   { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], down: ['ArrowDown'], sprint: ['ShiftRight', 'Numpad0'], shoot: ['Period', 'Numpad1'], rope: ['Slash', 'Numpad2'], use: ['Comma', 'Numpad3'], heal: ['Semicolon', 'Numpad4'], reload: ['Quote', 'Numpad5'], swap: ['BracketRight', 'Numpad6'], special: ['Backslash', 'NumpadEnter'], turret: ['Numpad7'], emote: ['Numpad8'] },
   { left: ['KeyJ'], right: ['KeyL'], jump: ['KeyI'], down: ['KeyK'], sprint: ['KeyH'], shoot: ['KeyU'], rope: ['KeyO'], use: ['KeyY'], heal: ['Digit7'], reload: ['Digit8'], swap: ['Digit9'], special: ['Digit0'], turret: ['Digit6'], emote: ['Digit5'] },
 ];
-const CONTROL_TEXT = {
-  solo: ['A/D move   SHIFT sprint   W/SPACE jump (also off walls)   S slide/crouch', 'MOUSE aim   LEFT-CLICK shoot   RIGHT-CLICK grapple (hold = hang)', 'no mouse? J shoot, K grapple (both auto-aim)', 'E search   Q bandage   R reload   1-3 / T swap gun   V special', 'Z place turret   B SHOP   N DANCE   P pause'],
-  touch: ['LEFT THUMB: joystick to move (push far = sprint, pull down = slide)', 'JUMP   FIRE (aims for you)   GRAB = grapple (hold to hang)',
-    'USE = search / revive     + = bandage     GUN = switch gun     V = special', 'TUR = place turret    DANCE = emotes    II = pause + SHOP'],
+const CONTROL_TEXT = {      // only used when botTeammates is false (local multiplayer)
   multi: ['P1  WASD move  SHIFT sprint  F shoot  G grapple  E use  Q bandage  T swap  C special',
     'P2  ARROWS move  R-SHIFT sprint  .  shoot  /  grapple  ,  use  ;  bandage  ]  swap  \\  special',
     'P3  IJKL move  H sprint  U shoot  O grapple  Y use  7 bandage  9 swap  0 special',
@@ -324,9 +321,9 @@ const TUT = [
   { text: () => TK('Stand under the yellow beam and HOLD right-click / K to hang', 'Stand under the yellow beam and HOLD GRAB to hang'), x: 43, done: p => !!p.hang || p.y + p.h <= 2 * T + 2 },
   { text: () => TK('Zombies! LEFT-CLICK (or J) to shoot them', 'Zombies! Hold FIRE to shoot them (it aims for you)'), x: 60, done: () => G.kills >= 2 },
   { text: () => TK('Stand next to the cabinet and press E to search it', 'Stand next to the cabinet and tap USE to search it'), x: 68, done: () => G.furn.every(f => f.open) },
-  { start: p => { p.hp = 50; p.bandages = Math.max(1, p.bandages); }, text: () => TK('Ouch, you are hurt! Press Q to use a bandage', 'Ouch, you are hurt! Tap + to use a bandage'), done: p => p.hp > 50 },
+  { start: p => { p.hp = 50; p.bandages = Math.max(1, p.bandages); }, text: () => TK('Ouch, you are hurt! Press Q (or pick the bandage slot and click)', 'Ouch, you are hurt! Tap the BANDAGE slot, then FIRE'), done: p => p.hp > 50 },
   { start: () => { G.coins += 100; }, text: () => TK('Here are 100 coins! Press B to open the SHOP, then close it', 'Here are 100 coins! Tap II, then SHOP. Close it when done'), done: () => G.tut.shopped && !shopOpen },
-  { start: p => { p.turretInv = Math.max(1, p.turretInv); }, text: () => TK('You have a turret. Press Z to place it', 'You have a turret. Tap TUR to place it'), done: () => G.turrets.length > 0 },
+  { start: p => { p.turretInv = Math.max(1, p.turretInv); }, text: () => TK('You have a turret. Press Z (or pick its slot and click)', 'You have a turret. Tap its slot at the bottom, then FIRE'), done: () => G.turrets.length > 0 },
   { text: () => TK('Celebrate! Press N, then pick a dance with 1-9 or a click', 'Celebrate! Tap DANCE, then tap a dance'), done: p => !!p.emote },
   { text: () => 'You are ready! Walk to the flag to finish', x: 101, done: p => p.x > 100 * T },
 ];
@@ -519,6 +516,31 @@ let aimMode = 'keys', wheel = 0;
 const EMOTES = ['WAVE', 'DAB', 'FLOSS', 'ROBOT', 'MOONWALK', 'SPIN', 'JUMPING JACKS', 'DISCO', 'CHICKEN', 'THE WORM', 'HEADBANG', 'SALSA', 'CHEER', 'FLEX', 'BACKFLIP'];
 const NOTE_CH = '♪';
 let pendingEmote = -1, emoteMenu = false, emoteSel = 0, showKeys = true;
+// ---------- Roblox-style hotbar: every gun, your bandages and your turrets get a numbered slot ----------
+let pendingSlot = 0;
+const SLOT_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
+const SLOT_LABELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
+function hotbarSlots(p) {
+  const sl = p.guns.map((g, i) => ({ type: 'gun', i, g }));
+  if (p.bandages > 0) sl.push({ type: 'bandage' }); if (p.turretInv > 0) sl.push({ type: 'turret' });
+  return sl.slice(0, SLOT_KEYS.length);
+}
+function activeSlot(p) { const h = p.hold || 'gun'; return hotbarSlots(p).findIndex(sl => sl.type === h && (sl.type !== 'gun' || sl.i === p.gi)); }
+function selectSlot(p, idx) {
+  const sl = hotbarSlots(p)[idx]; if (!sl || idx === activeSlot(p)) return;
+  if (sl.type === 'gun') { p.gi = sl.i; p.reload = 0; }
+  p.hold = sl.type; p.fireCd = 0.15; SFX.play('swap');
+}
+function hotbarRects(n) {
+  const gap = touchUI ? 5 : 6, maxW = touchUI ? 560 : 700, sz = Math.max(30, Math.min(touchUI ? 46 : 56, Math.floor((maxW - (n - 1) * gap) / Math.max(1, n)))), total = n * sz + (n - 1) * gap;
+  let x0 = W / 2 - total / 2;
+  if (touchUI) x0 = Math.max(150, Math.min(x0, 710 - total));      // stay left of the FIRE button
+  else if (showKeys) x0 = Math.max(x0, 244);                         // stay right of the controls box
+  const y = H - sz - (touchUI ? 8 : 12), r = [];
+  for (let i = 0; i < n; i++) r.push([x0 + i * (sz + gap), y, sz, sz]);
+  return r;
+}
+function hotbarHit(x, y) { if (!G || !G.players[0] || screen !== 'play') return -1; const rs = hotbarRects(hotbarSlots(G.players[0]).length); return rs.findIndex(r => inRect(x, y, r)); }
 try { showKeys = localStorage.getItem('dd_keys') !== '0'; } catch (e) {}
 function emoteRect(i) { return [W / 2 - 330 + (i % 5) * 134, 150 + Math.floor(i / 5) * 84, 124, 72]; }
 function pickEmote(i) { pendingEmote = i; emoteMenu = false; }
@@ -543,9 +565,7 @@ const JOY_R = 70, joy = { id: null, bx: 130, by: H - 120, x: 0, y: 0 };
 const TBTN = [
   { k: 'jump', x: W - 80, y: H - 90, r: 48, label: 'JUMP' }, { k: 'shoot', x: W - 190, y: H - 75, r: 42, label: 'FIRE' },
   { k: 'rope', x: W - 110, y: H - 205, r: 40, label: 'GRAB' }, { k: 'use', x: W - 225, y: H - 185, r: 30, label: 'USE' },
-  { k: 'heal', x: W - 300, y: H - 80, r: 26, label: '+' }, { k: 'swap', x: W - 312, y: H - 160, r: 24, label: 'GUN' },
-  { k: 'special', x: W - 42, y: H - 300, r: 28, label: 'V' }, { k: 'turret', x: W - 42, y: H - 362, r: 24, label: 'TUR' },
-  { k: 'emote', x: W - 380, y: H - 70, r: 24, label: 'DANCE' }];
+  { k: 'special', x: W - 42, y: H - 300, r: 28, label: 'V' }, { k: 'emote', x: W - 42, y: H - 362, r: 24, label: 'DANCE' }];
 const tHeld = {};      // button key -> finger id
 const PAUSE_BTN = { x: W - 30, y: 128, r: 20 };
 function touchXY(t) { const r = cv.getBoundingClientRect(), rw = +r.width || W, rh = +r.height || H; return [(t.clientX - (+r.left || 0)) * W / rw, (t.clientY - (+r.top || 0)) * H / rh]; }
@@ -557,6 +577,7 @@ function onTouchStart(e) {
     if (shopOpen) { shopClick(x, y); continue; }
     if (screen === 'play' && paused) { pauseClick(x, y); continue; }
     if (screen === 'play' && emoteMenu) { emoteClick(x, y); continue; }
+    if (screen === 'play') { const hi = hotbarHit(x, y); if (hi >= 0) { pendingSlot = hi + 1; continue; } }
     if (screen !== 'play') { mouse.x = x; mouse.y = y; onClick(); continue; }
     if (Math.hypot(x - PAUSE_BTN.x, y - PAUSE_BTN.y) < PAUSE_BTN.r + 8) { paused = true; continue; }
     const b = TBTN.find(bb => Math.hypot(x - bb.x, y - bb.y) < bb.r + 10);
@@ -597,7 +618,8 @@ function readInput(i) {
     use: k('use'), heal: k('heal'), reload: k('reload'), swap: k('swap'), special: k('special'), turret: k('turret'), emote: k('emote'), swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 };
   if (i === 0) {
     r.emoteId = pendingEmote; pendingEmote = -1;
-    if (solo && !emoteMenu) r.swapTo = keys.Digit1 ? 1 : keys.Digit2 ? 2 : keys.Digit3 ? 3 : 0;
+    if (solo && !emoteMenu) r.swapTo = SLOT_KEYS.findIndex(c => keys[c]) + 1;
+    if (pendingSlot) { r.swapTo = pendingSlot; pendingSlot = 0; }
     r.wheel = wheel; wheel = 0;
     if (touchUI) {
       if (Math.abs(joy.x) > 0.25) r.x = clamp(joy.x * 1.3, -1, 1);
@@ -618,7 +640,7 @@ function readInput(i) {
   return r;
 }
 const soloControls = () => G.n === 1 || CONFIG.botTeammates;   // the human uses the full mouse + keyboard set
-const EDGE_KEYS = ['jump', 'down', 'rope', 'use', 'heal', 'reload', 'swap', 'special', 'turret', 'emote'];
+const EDGE_KEYS = ['jump', 'down', 'rope', 'use', 'heal', 'reload', 'swap', 'special', 'turret', 'emote', 'shoot'];
 function withEdges(p, raw) { const o = Object.assign({}, raw), pr = p.prev || {}; for (const n of EDGE_KEYS) o[n + 'P'] = !!raw[n] && !pr[n]; p.prev = raw; return o; }
 
 // ================= helpers =================
@@ -726,7 +748,7 @@ function makePlayer(i, n) {
     rope: null, hook: null, hang: null, hookCd: 0, guns, gi: role === 'gunner' ? 1 : 0, fireCd: 0, reload: 0,
     bandages: role === 'medic' ? 3 : 0, aim: 0, anim: 0, sx: 1, sy: 1, recoil: 0, stepT: 0, search: null, safe: { x: 0, y: 0 },
     meter: 0, rally: 0, boost: 0, storm: 0, downed: false, bleed: 0, dead: false, revive: 0, drag: null, offT: 0,
-    kills: 0, downs: 0, prev: {}, snap: null, up: { hp: 0, armor: 0, speed: 0, rope: 0, magnet: 0 }, turretInv: 0, emote: null,
+    kills: 0, downs: 0, prev: {}, snap: null, up: { hp: 0, armor: 0, speed: 0, rope: 0, magnet: 0 }, turretInv: 0, emote: null, hold: 'gun',
     bot: n > 1 && i > 0 && CONFIG.botTeammates ? { t: 0, stuck: 0, jumpT: -1, ropeCd: 0, healCd: 0, specCd: 0, plate: null, offT: 0, tele: 0 } : null };
 }
 function newGame(n) {
@@ -827,7 +849,11 @@ function onKey(code) {
 }
 function onClick() {
   if (shopOpen) { shopClick(mouse.x, mouse.y); mouse.l = false; return; }
-  if (screen === 'play') { if (paused) { pauseClick(mouse.x, mouse.y); mouse.l = false; } else if (emoteMenu) { emoteClick(mouse.x, mouse.y); mouse.l = mouse.r = false; } return; }
+  if (screen === 'play') {
+    if (paused) { pauseClick(mouse.x, mouse.y); mouse.l = false; } else if (emoteMenu) { emoteClick(mouse.x, mouse.y); mouse.l = mouse.r = false; }
+    else { const hi = hotbarHit(mouse.x, mouse.y); if (hi >= 0) { pendingSlot = hi + 1; mouse.l = false; } }      // clicking a slot holds it (no shot)
+    return;
+  }
   if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
@@ -859,7 +885,7 @@ function shopItems() {
   if (lv < 5) items.push({ label: 'Upgrade ' + GUNS[g.id].name, sub: 'Lv ' + lv + ' > ' + (lv + 1) + ': +25% damage, bigger mag', price: Math.round(30 * Math.pow(1.7, lv)), gun: g.id, buy: () => { g.lv = lv + 1; g.mag = magOf(g); } });
   else items.push({ label: GUNS[g.id].name + ' is MAXED', sub: 'level 5 - switch guns to upgrade another', price: 0, maxed: true, gun: g.id });
   for (const id of SHOP_GUNS) if (!p.guns.some(x => x.id === id)) items.push({ label: GUNS[id].name, sub: GUNS[id].blurb, price: GUNS[id].price, gun: id, buy: () => { p.guns.push({ id, mag: GUNS[id].mag, res: GUNS[id].mag * 2, lv: 0 }); p.gi = p.guns.length - 1; p.reload = 0; } });
-  items.push({ label: 'Turret  (have ' + p.turretInv + ')', sub: touchUI ? 'place it with the TUR button' : 'place it with Z, shoots for 35 s', price: 60, buy: () => { p.turretInv++; } });
+  items.push({ label: 'Turret  (have ' + p.turretInv + ')', sub: touchUI ? 'hold it in the hotbar, tap FIRE' : 'hotbar slot or Z, shoots for 35 s', price: 60, buy: () => { p.turretInv++; } });
   items.push({ label: 'Bandage', sub: 'heals 40 (Q)', price: 15, can: p.bandages < CONFIG.maxBandages, buy: () => { p.bandages++; } });
   items.push({ label: 'Ammo pack', sub: '+2 mags for every gun', price: 12, buy: () => { for (const x of p.guns) if (x.res !== Infinity) x.res += magOf(x) * 2; } });
   const up = (key, label, sub, base, max) => { const l = p.up[key], mx = l >= max;
@@ -1050,12 +1076,15 @@ function stepPlayer(p, raw, dt) {
     p.reload -= dt;
     if (p.reload <= 0) { const take = Math.min(magOf(g) - g.mag, g.res); g.mag += take; if (g.res !== Infinity) g.res -= take; SFX.play('reloadDone'); }
   }
+  if (!p.hold || (p.hold === 'bandage' && p.bandages <= 0) || (p.hold === 'turret' && p.turretInv <= 0)) p.hold = 'gun';   // used the last one
+  const slots = hotbarSlots(p), cur = Math.max(0, activeSlot(p));
   let want = inp.swapTo ? inp.swapTo - 1 : -1;
-  if (inp.wheel) want = (p.gi + inp.wheel + p.guns.length) % p.guns.length;
-  if (inp.swapP) want = (p.gi + 1) % p.guns.length;
-  if (want >= 0 && want < p.guns.length && want !== p.gi) { p.gi = want; p.reload = 0; p.fireCd = 0.15; SFX.play('swap'); g = p.guns[p.gi]; gd = GUNS[g.id]; }
+  if (inp.wheel) want = (cur + inp.wheel + slots.length) % slots.length;
+  if (inp.swapP) want = (cur + 1) % slots.length;
+  if (want >= 0 && want < slots.length && want !== cur) { selectSlot(p, want); g = p.guns[p.gi]; gd = GUNS[g.id]; }
   if (inp.reloadP && p.reload <= 0 && g.mag < magOf(g) && g.res > 0) { p.reload = reloadOf(g); SFX.play('reload'); }
-  if (inp.shoot && p.fireCd <= 0 && p.reload <= 0) {
+  if (p.hold !== 'gun') { if (inp.shootP && p.fireCd <= 0) { if (p.hold === 'bandage') useBandage(p); else tryPlaceTurret(p); } }   // holding a bandage / turret: click uses it
+  else if (inp.shoot && p.fireCd <= 0 && p.reload <= 0) {
     if (g.mag > 0 || p.storm > 0) {
       if (p.storm <= 0) g.mag--;
       p.fireCd = gd.rate * (p.storm > 0 ? 0.5 : 1); fireGun(p, gd);
@@ -1067,13 +1096,8 @@ function stepPlayer(p, raw, dt) {
     }
   }
   // --- bandages ---
-  if (inp.healP) {
-    if (p.bandages > 0 && p.hp < maxHp(p)) {
-      p.bandages--; healPlayer(p, CONFIG.bandageHeal); SFX.play('heal');
-      if (p.role === 'medic') for (const o of G.players) if (o !== p && isActive(o) && Math.hypot(o.x - p.x, o.y - p.y) < 220) healPlayer(o, 25);
-    } else if (p.bandages === 0) toast(p.name + ': no bandages', '#ccc', 1);
-  }
-  if (inp.turretP) { if (p.turretInv <= 0) { if (!p.bot) toast(touchUI ? 'No turrets: buy them in the SHOP' : 'No turrets: press B for the SHOP', '#ccc', 1.2); } else if (G.turrets.length >= 5) toast('Too many turrets out!', '#ccc', 1); else { p.turretInv--; placeTurret(p, 35); } }
+  if (inp.healP) useBandage(p);
+  if (inp.turretP) tryPlaceTurret(p);
   if (inp.emoteId >= 0 && p.onGround && !p.rope && !p.hang) { p.emote = { id: inp.emoteId, t: 0 }; SFX.play('emote', 0.3); }
   if (p.emote) { p.emote.t += dt; if (inp.x || inp.jumpP || inp.shoot || inp.ropeP || !p.onGround || p.emote.t > 8) p.emote = null; else if (Math.random() < dt * 3) G.parts.push({ k: 'txt', x: p.x + p.w / 2 + rand(-20, 20), y: p.y - 10, vx: rand(-20, 20), vy: -60, life: 1, max: 1, text: NOTE_CH, c: p.look.tag, g: 0, rot: 0 }); }
   if (inp.specialP) useSpecial(p);
@@ -1136,6 +1160,18 @@ function useSpecial(p) {
   } else {
     placeTurret(p, 14);
   }
+}
+function useBandage(p) {
+  if (p.bandages > 0 && p.hp < maxHp(p)) {
+    p.bandages--; healPlayer(p, CONFIG.bandageHeal); SFX.play('heal');
+    if (p.role === 'medic') for (const o of G.players) if (o !== p && isActive(o) && Math.hypot(o.x - p.x, o.y - p.y) < 220) healPlayer(o, 25);
+  } else if (p.bandages === 0) { if (!p.bot) toast(p.name + ': no bandages', '#ccc', 1); }
+  else if (!p.bot) toast('Already at full health', '#ccc', 1);
+}
+function tryPlaceTurret(p) {
+  if (p.turretInv <= 0) { if (!p.bot) toast(touchUI ? 'No turrets: buy them in the SHOP' : 'No turrets: press B for the SHOP', '#ccc', 1.2); }
+  else if (G.turrets.length >= 5) toast('Too many turrets out!', '#ccc', 1);
+  else { p.turretInv--; placeTurret(p, 35); }
 }
 function placeTurret(p, life) {
   G.turrets.push({ x: p.x + p.w / 2 - 14, y: p.y + p.h - 34, w: 28, h: 34, vx: 0, vy: 0, t: life, max: life, cd: 0, aim: p.face > 0 ? 0 : Math.PI });
@@ -1309,7 +1345,7 @@ function pickup(it, p) {
   if (it.type === 'gun') {
     const gd = GUNS[it.gun], own = p.guns.find(g => g.id === it.gun);
     if (own) { own.res += gd.ammo * 2; numPop(cx, cy, '+' + gd.name + ' ammo', '#ffe07a'); SFX.play('pickup'); }
-    else { p.guns.push({ id: it.gun, mag: gd.mag, res: gd.mag * 2 }); p.gi = p.guns.length - 1; p.reload = 0; toast(p.name + ' got the ' + gd.name + '!', '#ffe07a'); SFX.play('gun'); }
+    else { p.guns.push({ id: it.gun, mag: gd.mag, res: gd.mag * 2 }); p.gi = p.guns.length - 1; p.hold = 'gun'; p.reload = 0; toast(p.name + ' got the ' + gd.name + '!', '#ffe07a'); SFX.play('gun'); }
     return true;
   }
   if (it.type === 'key') {
@@ -2082,7 +2118,7 @@ function drawPlayer(p) {
     const sh = shoulder(p), g = p.guns[p.gi];
     ctx.save(); if (flick) ctx.globalAlpha = 0.45;
     ctx.translate(sh.x, sh.y); ctx.rotate(p.aim + (p.reload > 0 ? 0.6 : 0)); if (Math.cos(p.aim) < 0) ctx.scale(1, -1);
-    ctx.translate(-p.recoil * 6, 0); rr(-2, -3.5, 14, 7, 3); fs(L.jacket, 2.5); drawGunShape(g.id); circ(10, 1, 4); fs(L.skin, 2);
+    ctx.translate(-p.recoil * 6, 0); rr(-2, -3.5, 14, 7, 3); fs(L.jacket, 2.5); drawHeldItem(p, g); circ(10, 1, 4); fs(L.skin, 2);
     ctx.restore();
   }
   if (G.n > 1) {
@@ -2354,8 +2390,6 @@ function drawTouch() {
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke();
     ctx.globalAlpha = 1; txt(b.label, b.x, b.y, b.r > 35 ? 15 : 12, '#fff', 'center', 3);
   }
-  const g = p.guns[p.gi];
-  txt(GUNS[g.id].name + '  ' + (p.storm > 0 ? 'INF' : g.mag) + '/' + (g.res === Infinity ? '∞' : g.res), W - 190, H - 132, 12, p.reload > 0 ? '#ccc' : '#ffe07a', 'center', 3);
   circ(PAUSE_BTN.x, PAUSE_BTN.y, PAUSE_BTN.r); ctx.fillStyle = 'rgba(20,12,30,0.6)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.fillRect(PAUSE_BTN.x - 7, PAUSE_BTN.y - 9, 5, 18); ctx.fillRect(PAUSE_BTN.x + 2, PAUSE_BTN.y - 9, 5, 18);
   ctx.restore();
@@ -2397,6 +2431,35 @@ function pill(x, y, text, color, align, size) {
 }
 function dim(a) { ctx.fillStyle = 'rgba(8,5,16,' + (a || 0.7) + ')'; ctx.fillRect(0, 0, W, H); }
 function heading(text, y, color, size) { ctx.save(); ctx.shadowColor = color || UI.gold; ctx.shadowBlur = 22; ui(text, W / 2, y, size || 34, color || UI.text, 'center', 900); ctx.restore(); }
+function drawBandageIcon() { rr(-13, -9, 26, 18, 6); fs('#fdf6ec', 2.5); ctx.fillStyle = '#e8343f'; ctx.fillRect(-2.5, -6, 5, 12); ctx.fillRect(-6, -2.5, 12, 5); }
+function drawTurretIcon() { ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-9, 14); ctx.lineTo(0, 2); ctx.lineTo(9, 14); ctx.stroke(); rr(-10, -10, 20, 14, 4); fs('#f2c032', 2.5); rr(6, -6, 14, 5, 2); fs('#4a4a55', 2); }
+function drawHeldItem(p, g) {
+  if (p.hold === 'bandage') { ctx.save(); ctx.translate(16, 0); ctx.scale(0.6, 0.6); drawBandageIcon(); ctx.restore(); }
+  else if (p.hold === 'turret') { ctx.save(); ctx.translate(16, -2); ctx.scale(0.6, 0.6); drawTurretIcon(); ctx.restore(); }
+  else drawGunShape(g.id);
+}
+function drawHotbar(p) {
+  const slots = hotbarSlots(p), rs = hotbarRects(slots.length), act = activeSlot(p);
+  slots.forEach((sl, i) => {
+    const [x, y, w, h] = rs[i], on = i === act, hv = !touchUI && inRect(mouse.x, mouse.y, rs[i]); if (hv) uiHover = true;
+    panel(x, y, w, h, { r: 10, flat: true, fill: on ? 'rgba(70,52,104,0.95)' : 'rgba(16,11,28,0.8)', border: on ? UI.gold : hv ? 'rgba(255,255,255,0.4)' : UI.line, bw: on ? 2.5 : 1.5 });
+    ui(SLOT_LABELS[i], x + 7, y + 9, 9, on ? UI.gold : UI.dim, 'left', 900);
+    const sc = w / 56; ctx.save(); ctx.translate(x + w / 2, y + h / 2 - 1);
+    if (sl.type === 'gun') { ctx.scale(sc * 0.9, sc * 0.9); ctx.translate(-16, 0); drawGunShape(sl.g.id); }
+    else { ctx.scale(sc, sc); if (sl.type === 'bandage') drawBandageIcon(); else drawTurretIcon(); }
+    ctx.restore();
+    const label = sl.type === 'gun' ? (sl.g.lv ? 'LV' + sl.g.lv : '') : 'x' + (sl.type === 'bandage' ? p.bandages : p.turretInv);
+    if (label) ui(label, x + w - 6, y + h - 9, 9, sl.type === 'gun' ? UI.accent : UI.text, 'right', 900);
+  });
+  if (!rs.length) return;
+  const a = rs[0], z = rs[rs.length - 1], cx = (a[0] + z[0] + z[2]) / 2, iy = a[1] - 17;     // what you are holding + its ammo
+  let info, col = UI.text;
+  if (p.hold === 'bandage') info = 'BANDAGE  x' + p.bandages + '   ' + (touchUI ? 'tap FIRE to heal' : 'click to heal');
+  else if (p.hold === 'turret') info = 'TURRET  x' + p.turretInv + '   ' + (touchUI ? 'tap FIRE to place' : 'click to place');
+  else { const g = p.guns[p.gi]; info = GUNS[g.id].name.toUpperCase() + '    ' + (p.storm > 0 ? 'INF' : g.mag) + ' / ' + (g.res === Infinity ? '\u221e' : g.res); if (g.mag === 0 && p.storm <= 0) col = UI.red; }
+  const iw = pill(cx, iy, info, col, 'center', 11);
+  if (p.hold === 'gun' && p.reload > 0) { const g = p.guns[p.gi]; rr(cx - iw / 2 + 12, iy + 8, Math.max(0, (iw - 24) * (1 - p.reload / reloadOf(g))), 3, 1.5); ctx.fillStyle = UI.accent; ctx.fill(); }
+}
 function coinIcon(x, y) { circ(x, y, 7); fs('#ffd84a', 2.5); circ(x, y, 3.5); ctx.strokeStyle = '#d19a1c'; ctx.lineWidth = 2; ctx.stroke(); }
 function drawShop() {
   dim(0.82);
@@ -2466,14 +2529,13 @@ function drawHUD() {
   const ps = G.players, me = ps[0];
   youCard(me);
   let by = 76; for (const q of ps) if (q !== me) { mateBadge(q, 12, by); by += 26; }
-  if (!touchUI) weaponPill(me);
+  drawHotbar(me);
   pill(W / 2, 26 + Math.min(1, G.cine) * 30, levelObjective(), UI.gold, 'center', 12);
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);       // top-right info panel
   panel(W - 182, 12, 170, 58, { r: 12, flat: true });
   ui('STAGE ' + G.stage, W - 170, 27, 12, UI.accent, 'left', 900); ui(m + ':' + (sec < 10 ? '0' : '') + sec, W - 24, 27, 13, UI.text, 'right', 800);
   coinIcon(W - 162, 52); ui('' + G.coins, W - 150, 52, 13, UI.gold, 'left', 900);
   ui(G.kills + ' kills', W - 24, 52, 11, UI.dim, 'right', 700);
-  if (me.turretInv > 0) pill(W - 12, 88, (touchUI ? 'TUR' : 'Z') + '  turret x' + me.turretInv, '#ffe04a', 'right', 11);
   G.toasts.forEach((t, i) => { ctx.globalAlpha = Math.min(1, t.t * 3); pill(W / 2, 140 + i * 32, t.text, t.color, 'center', 13); ctx.globalAlpha = 1; });
   if (G.boss && G.boss.state !== 'intro') {
     const b = G.boss, bw = 440, bx = W / 2 - bw / 2;
@@ -2485,13 +2547,13 @@ function drawHUD() {
   const team = ps.filter(p => !p.dead).length, waiting = ps.filter(p => !p.dead && !p.downed && p.x > LV.exitX).length;
   if (waiting && waiting < team) pill(W / 2, H - 86, 'Waiting for the team at the exit (' + waiting + '/' + team + ')', UI.green, 'center', 12);
   if (!touchUI && showKeys) {      // tiny controls cheat sheet (I hides it)
-    const rows = [['A D', 'move'], ['W', 'jump'], ['SHIFT', 'sprint'], ['S', 'slide'], ['CLICK', 'shoot'], ['R-CLICK', 'grapple'], ['E', 'search'], ['Q', 'bandage'], ['Z', 'turret'], ['B', 'shop'], ['N', 'dance'], ['P', 'pause']];
+    const rows = [['A D', 'move'], ['W', 'jump'], ['SHIFT', 'sprint'], ['S', 'slide'], ['CLICK', 'shoot'], ['R-CLICK', 'grapple'], ['E', 'search'], ['1-9', 'hotbar'], ['Q', 'bandage'], ['B', 'shop'], ['N', 'dance'], ['P', 'pause']];
     const bx = 12, bh = 6 * 17 + 22, byy = H - 12 - bh;
     panel(bx, byy, 216, bh, { r: 10, flat: true, fill: 'rgba(16,11,28,0.72)' });
     ui('CONTROLS', bx + 10, byy + 11, 8, UI.green, 'left', 900); ui('I to hide', bx + 206, byy + 11, 8, UI.dim, 'right', 700);
     rows.forEach(([k, a], i) => { const cx = bx + 8 + (i % 2) * 104, cy = byy + 30 + Math.floor(i / 2) * 17; ctx.save(); ctx.translate(cx, cy); ctx.scale(0.8, 0.8); const kw = keyChip(k, 0, 0, true); ctx.restore(); ui(a, cx + kw * 0.8 + 5, cy, 9, UI.dim, 'left', 700); });
   }
-  if (SFX.muted) pill(touchUI || !showKeys ? 12 : 236, H - 26, 'MUTED (M)', UI.dim, 'left', 10);
+  if (SFX.muted) pill(W - 12, 90, 'MUTED (M)', UI.dim, 'right', 10);
   if (LV.tutorial) drawTutBanner();
   if (aimMode === 'mouse') { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4; circ(mouse.x, mouse.y, 9); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; circ(mouse.x, mouse.y, 9); ctx.stroke();
     ctx.fillStyle = '#ff4d5e'; circ(mouse.x, mouse.y, 2.2); ctx.fill(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.fillStyle = '#fff'; ctx.fillRect(mouse.x + dx * 12 - (dy ? 1 : 0) - (dx < 0 ? 4 : 0), mouse.y + dy * 12 - (dx ? 1 : 0) - (dy < 0 ? 4 : 0), dx ? 4 : 2, dy ? 4 : 2); } }
@@ -2508,12 +2570,11 @@ function youCard(p) {
   rr(58, 34, 182, 9, 4.5); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
   const hw = 182 * Math.max(0, p.hp) / maxHp(p);
   if (hw > 0) { rr(58, 34, hw, 9, 4.5); const hg = ctx.createLinearGradient(58, 0, 240, 0); if (p.hp < 30) { hg.addColorStop(0, '#ff5a5a'); hg.addColorStop(1, '#ff9a7a'); } else { hg.addColorStop(0, '#4fd27a'); hg.addColorStop(1, '#9ff07a'); } ctx.fillStyle = hg; ctx.fill(); }
-  for (let i = 0; i < CONFIG.maxBandages; i++) { ctx.globalAlpha = i < p.bandages ? 1 : 0.2; rr(58 + i * 15, 50, 12, 10, 3); ctx.fillStyle = '#f4efe6'; ctx.fill(); ctx.fillStyle = '#e8343f'; ctx.fillRect(63 + i * 15, 52, 2, 6); ctx.fillRect(61 + i * 15, 54, 6, 2); }
-  ctx.globalAlpha = G.keys > 0 ? 1 : 0.2; ctx.save(); ctx.translate(112, 55); circ(-3, 0, 4); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = '#ffd84a'; ctx.fillRect(1, -1, 9, 2.5); ctx.fillRect(7, 1, 2, 3); ctx.restore(); ctx.globalAlpha = 1;
+  ctx.globalAlpha = G.keys > 0 ? 1 : 0.2; ctx.save(); ctx.translate(64, 55); circ(-3, 0, 4); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = '#ffd84a'; ctx.fillRect(1, -1, 9, 2.5); ctx.fillRect(7, 1, 2, 3); ctx.restore(); ctx.globalAlpha = 1;
   const v = G.n === 2 ? G.teamMeter : p.meter;
-  rr(130, 51, 60, 7, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
-  if (v > 0) { rr(130, 51, 60 * Math.min(1, v), 7, 3.5); ctx.fillStyle = v >= 1 ? (Math.sin(G.t * 10) > 0 ? '#fff' : L.tag) : L.tag; ctx.fill(); }
-  ui(v >= 1 ? special + ' READY' : special, 240, 55, 9, v >= 1 ? L.tag : UI.dim, 'right', 800);
+  rr(82, 51, 92, 7, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+  if (v > 0) { rr(82, 51, 92 * Math.min(1, v), 7, 3.5); ctx.fillStyle = v >= 1 ? (Math.sin(G.t * 10) > 0 ? '#fff' : L.tag) : L.tag; ctx.fill(); }
+  ui(v >= 1 ? (touchUI ? 'READY' : 'READY (V)') : special, 182, 55, 9, v >= 1 ? L.tag : UI.dim, 'left', 800);
 }
 function mateBadge(q, x, y) {
   const L = q.look; panel(x, y, 180, 22, { r: 8, flat: true });
@@ -2523,16 +2584,6 @@ function mateBadge(q, x, y) {
   rr(x + 108, y + 8, 64, 6, 3); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
   const hw = 64 * Math.max(0, q.hp) / maxHp(q); if (hw > 0) { rr(x + 108, y + 8, hw, 6, 3); ctx.fillStyle = q.downed ? UI.red : q.hp < 30 ? '#ff8a6a' : UI.green; ctx.fill(); }
   if (q.downed) ui('DOWN ' + Math.ceil(q.bleed) + 's', x + 140, y + 11.5, 9, Math.sin(G.t * 8) > 0 ? '#fff' : UI.red, 'center', 800);
-}
-function weaponPill(p) {
-  const g = p.guns[p.gi], gd = GUNS[g.id], w = 214, h = 44, x = W - w - 12, y = H - h - 12;
-  panel(x, y, w, h, { r: 12, flat: true, accent: UI.accent });
-  ctx.save(); ctx.translate(x + 20, y + 24); drawGunShape(g.id); ctx.restore();
-  ui(gd.name.toUpperCase() + (g.lv ? '  LV ' + g.lv : ''), x + 70, y + 14, 9, UI.dim, 'left', 800);
-  const mag = p.storm > 0 ? 'INF' : '' + g.mag; ui(mag, x + 70, y + 30, 18, g.mag === 0 && p.storm <= 0 ? UI.red : UI.text, 'left', 900);
-  ui('/ ' + (g.res === Infinity ? '\u221e' : g.res), x + 74 + uiW(mag, 18, 900), y + 31, 11, UI.dim, 'left', 700);
-  if (p.reload > 0) { rr(x + 70, y + 38, 120 * (1 - p.reload / reloadOf(g)), 3, 1.5); ctx.fillStyle = UI.accent; ctx.fill(); }
-  p.guns.forEach((gg, i) => { circ(x + w - 12 - i * 9, y + 14, 2.6); ctx.fillStyle = i === p.gi ? UI.accent : 'rgba(255,255,255,0.2)'; ctx.fill(); });
 }
 function levelObjective() {
   if (LV.tutorial) return 'TUTORIAL';
@@ -2580,9 +2631,9 @@ function drawScreen() {
     heading(info.name, 62, info.color, 34); ui('CONTROLS', W / 2, 92, 11, UI.dim, 'center', 900);
     panel(W / 2 - 380, 110, 760, 310, { accent: info.color });
     const SOLO = [['A  D', 'Move'], ['W / SPACE', 'Jump (also off walls)'], ['SHIFT', 'Sprint'], ['S', 'Slide / crouch'], ['MOUSE', 'Aim'], ['LEFT CLICK', 'Shoot'], ['RIGHT CLICK', 'Grapple (hold = hang)'], ['E', 'Search / revive'],
-      ['Q', 'Bandage'], ['R', 'Reload'], ['1-3 / T', 'Switch gun'], ['V', 'Special ability'], ['Z', 'Place turret'], ['B', 'Shop'], ['N', 'Dance'], ['P / ESC', 'Pause']];
-    const TOUCH = [['STICK', 'Move (push far = sprint)'], ['STICK DOWN', 'Slide'], ['JUMP', 'Jump'], ['FIRE', 'Shoot (aims for you)'], ['GRAB', 'Grapple (hold = hang)'], ['USE', 'Search / revive'],
-      ['+', 'Bandage'], ['GUN', 'Switch gun'], ['V', 'Special ability'], ['TUR', 'Place turret'], ['DANCE', 'Dance'], ['II', 'Pause + shop']];
+      ['Q', 'Bandage'], ['R', 'Reload'], ['1-9 / T', 'Hotbar: hold a slot'], ['V', 'Special ability'], ['Z', 'Place turret'], ['B', 'Shop'], ['N', 'Dance'], ['P / ESC', 'Pause']];
+    const TOUCH = [['STICK', 'Move (push far = sprint)'], ['STICK DOWN', 'Slide'], ['JUMP', 'Jump'], ['FIRE', 'Shoot / use what you hold'], ['GRAB', 'Grapple (hold = hang)'], ['USE', 'Search / revive'],
+      ['HOTBAR', 'Tap a slot to hold it'], ['V', 'Special ability'], ['DANCE', 'Dance'], ['II', 'Pause + shop']];
     if (touchUI || CONFIG.botTeammates || n === 1) {
       const list = touchUI ? TOUCH : SOLO, rows = Math.ceil(list.length / 2);
       list.forEach(([k, a], i) => { const cx = W / 2 - 350 + Math.floor(i / rows) * 370, cy = 140 + (i % rows) * 30; const kw = keyChip(k, cx, cy); ui(a, cx + kw + 12, cy, 13, UI.text, 'left', 600); });
@@ -2639,7 +2690,7 @@ function frame(ts) {
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop,
+  LEVELS, makeRng, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>

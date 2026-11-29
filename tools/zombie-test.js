@@ -287,5 +287,22 @@ D.startTutorial(); ok(D.LV.tutorial && D.G.tut.step === 0 && D.TUT.length === 13
     D.tick(1 / 60, [In(o)]); if (guard % 30 === 0) D.render();
   }
   ok(D.screen === 'tutdone', 'a scripted player finishes the whole tutorial (steps: ' + log.join(' ') + ')'); D.render(); }
+
+// ---------- 11. Roblox-style hotbar ----------
+custom(40, 20, L => { flat(L); L.start = [5, 14]; });
+D.startRun(1); p = D.G.players[0]; p.guns.push({ id: 'shotgun', mag: 6, res: 12, lv: 0 }, { id: 'rifle', mag: 30, res: 60, lv: 2 }); p.bandages = 2; p.turretInv = 1;
+ok(D.hotbarSlots(p).map(x => x.type).join(',') === 'gun,gun,gun,bandage,turret', 'hotbar has a slot for each gun, the bandages and the turrets');
+run(3, i => ({ swapTo: i === 1 ? 3 : 0 })); ok(p.gi === 2 && p.hold === 'gun', 'key 3 holds the 3rd gun');
+p.hp = 50; run(3, i => ({ swapTo: i === 1 ? 4 : 0 })); ok(p.hold === 'bandage', 'key 4 holds the bandage');
+{ const shots = D.G.shots; run(30, i => ({ shoot: i === 20 })); ok(p.hp === 90 && p.bandages === 1 && D.G.shots === shots, 'clicking while holding a bandage heals (and does not shoot)'); }
+run(3, i => ({ swapTo: i === 1 ? 5 : 0 })); ok(p.hold === 'turret', 'key 5 holds the turret');
+run(30, i => ({ shoot: i === 20 })); ok(D.G.turrets.length === 1 && p.turretInv === 0, 'clicking while holding a turret places it');
+run(3); ok(p.hold === 'gun' && D.hotbarSlots(p).length === 4, 'after the last turret you hold your gun again');
+run(3, i => ({ swap: i === 1 })); ok(D.activeSlot(p) === 3 && p.hold === 'bandage', 'T cycles to the next slot');
+{ const r = D.hotbarRects(D.hotbarSlots(p).length)[1]; D.mouse.x = r[0] + r[2] / 2; D.mouse.y = r[1] + r[3] / 2; D.mouse.l = true; D.onClick(); ok(!D.mouse.l, 'clicking a slot does not fire a shot'); D.tick(1 / 60); D.tick(1 / 60); ok(p.gi === 1 && p.hold === 'gun', 'clicking a slot holds it'); }
+D.touchUI = true; { const r = D.hotbarRects(D.hotbarSlots(p).length)[0]; touch('onTouchStart', 7, r[0] + r[2] / 2, r[1] + r[3] / 2); touch('onTouchEnd', 7, 0, 0); D.tick(1 / 60); D.tick(1 / 60); ok(p.gi === 0 && p.hold === 'gun', 'tapping a slot on a phone holds it'); }
+{ const rs = D.hotbarRects(12); ok(rs[11][0] + rs[11][2] <= 715 && rs[0][0] >= 150, 'a full phone hotbar stays clear of the FIRE button'); }
+D.touchUI = false; { const rs = D.hotbarRects(12); ok(rs[0][0] >= 244 && rs[11][0] + rs[11][2] <= 948, 'a full desktop hotbar stays clear of the controls box and the screen edge'); }
+p.meter = 1; D.render(); D.G.n = 2; D.G.teamMeter = 1; D.render(); ok(true, 'HUD draws with a full special meter');
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

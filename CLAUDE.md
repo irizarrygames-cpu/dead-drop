@@ -177,7 +177,16 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   `button()` (hover + key hint chip), `keyChip()`, `pill()`, `heading()`. Used by title, controls (key chips), pause, shop,
   dance menu, stage clear, game over (MENU / START OVER buttons), tutorial banner, HUD. `txt()` (chunky outline) stays for the logo + world text.
 - Online version: https://claude.ai/artifact/HrJj4WyVUYE7LB3Dq1vBBo (private; republish zombie.html to update it).
+- GitHub: https://github.com/irizarrygames-cpu/dead-drop (public, branch main; gh CLI at C:\Program Files\GitHub CLI\gh.exe, logged in).
+  Render: `render.yaml` Blueprint, static site named dead-drop-zombies (dead-drop.onrender.com is someone else's site!),
+  build copies zombie.html to site/index.html. Deploy link: https://render.com/deploy?repo=https://github.com/irizarrygames-cpu/dead-drop
+  Pushing to main redeploys. Commits use the noreply email 293257977+irizarrygames-cpu@users.noreply.github.com.
+- Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
+  (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.
+- User's goal (2026-11-29): the live site is just the DEMO. Plan to grow it a lot: hundreds of maps, many more monsters,
+  and real online multiplayer with other people (replace bots). Multiplayer will need a server (e.g. a Render web
+  service with WebSockets) feeding each player's input object into `stepPlayer`.
 
 ## Old game
 - `index.html` = first prototype, a 2D platformer (1 level, 9 coins, pits, goal flag). Kept as-is.
