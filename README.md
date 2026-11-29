@@ -30,6 +30,8 @@ Works with keyboard + mouse, gamepads, and touch screens (phones in landscape).
 | `index.html` | The very first platformer prototype |
 | `tools/zombie-test.js` | Automated tests for Dead Drop (`node tools/zombie-test.js`) |
 | `render.yaml` | Settings for hosting on Render |
+| `privacy.html` | Privacy Policy (linked from the sign-in box) |
+| `supabase/setup.sql` | One-time database setup for accounts (run it in Supabase) |
 
 ## Deploy on Render
 

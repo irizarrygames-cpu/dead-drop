@@ -4,7 +4,7 @@ services:
   - type: web
     name: dead-drop-zombies
     runtime: static
-    buildCommand: mkdir -p site && cp zombie.html site/index.html
+    buildCommand: mkdir -p site && cp zombie.html site/index.html && cp privacy.html site/privacy.html
     staticPublishPath: ./site
     headers:
       - path: /*

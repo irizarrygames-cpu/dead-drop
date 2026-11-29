@@ -304,5 +304,47 @@ D.touchUI = true; { const r = D.hotbarRects(D.hotbarSlots(p).length)[0]; touch('
 { const rs = D.hotbarRects(12); ok(rs[11][0] + rs[11][2] <= 715 && rs[0][0] >= 150, 'a full phone hotbar stays clear of the FIRE button'); }
 D.touchUI = false; { const rs = D.hotbarRects(12); ok(rs[0][0] >= 244 && rs[11][0] + rs[11][2] <= 948, 'a full desktop hotbar stays clear of the controls box and the screen edge'); }
 p.meter = 1; D.render(); D.G.n = 2; D.G.teamMeter = 1; D.render(); ok(true, 'HUD draws with a full special meter');
-console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
-process.exit(fails ? 1 : 0);
+
+// ---------- 12. accounts (against a fake Supabase that enforces passwords + "only your own row") ----------
+(async () => {
+  ok(!D.Account.on() && !D.SUPA.url, 'accounts are off until Supabase is set up (game works as guest)');
+  const store = {}; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const users = {}, profiles = {}, tokens = {}; let n = 0;
+  const reply = (status, body) => ({ ok: status < 300, status, text: async () => (body === undefined ? '' : JSON.stringify(body)) });
+  const session = u => { const a = 'acc' + (++n), r = 'ref' + n; tokens[a] = u.id; tokens[r] = u.id; return { access_token: a, refresh_token: r, expires_in: 3600, user: { id: u.id, email: u.email } }; };
+  global.fetch = async (url, o) => {
+    const u = new URL(url), body = o.body ? JSON.parse(o.body) : {}, me = tokens[(o.headers.Authorization || '').replace('Bearer ', '')];
+    if (o.headers.apikey !== 'test-key') return reply(401, { message: 'bad key' });
+    if (u.pathname === '/auth/v1/signup') { if (Object.values(users).some(x => x.email === body.email)) return reply(422, { msg: 'User already registered' }); const id = 'u' + (++n); users[id] = { id, email: body.email, pw: body.password }; return reply(200, session(users[id])); }
+    if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { const x = Object.values(users).find(y => y.email === body.email && y.pw === body.password); return x ? reply(200, session(x)) : reply(400, { error: 'invalid_grant', error_description: 'Invalid login credentials' }); }
+    if (u.pathname === '/auth/v1/token') { const id = tokens[body.refresh_token]; return id && users[id] ? reply(200, session(users[id])) : reply(400, { error_description: 'Invalid Refresh Token' }); }
+    if (!me) return reply(401, { message: 'not signed in' });
+    if (u.pathname === '/rest/v1/rpc/delete_my_account') { delete users[me]; delete profiles[me]; return reply(204); }
+    const id = (u.searchParams.get('id') || '').replace('eq.', '');
+    if (u.pathname === '/rest/v1/profiles' && o.method === 'POST') { if (body.id !== me) return reply(403, { message: 'row-level security' }); if (Object.values(profiles).some(x => x.username === body.username)) return reply(409, { message: 'duplicate key value' }); profiles[me] = Object.assign({ best_stage: 0, total_kills: 0, runs: 0 }, body); return reply(201, [profiles[me]]); }
+    if (u.pathname === '/rest/v1/profiles' && o.method === 'PATCH') { if (id !== me) return reply(403, { message: 'row-level security' }); Object.assign(profiles[me], body); return reply(204); }
+    if (u.pathname === '/rest/v1/profiles') return reply(200, id === me && profiles[me] ? [profiles[me]] : []);
+    return reply(404, { message: 'no route' });
+  };
+  const A = D.Account, err = async fn => { try { await fn(); return ''; } catch (e) { return e.message; } };
+  D.SUPA.url = 'https://fake.supabase.co'; D.SUPA.key = 'test-key'; D.startRun(1); D.G.best = 3;
+  ok(A.on(), 'accounts switch on once Supabase is filled in');
+  ok(/Privacy Policy/.test(await err(() => A.signUp('Zed_Killer', 'secret1', false))), 'creating an account needs the Privacy Policy box ticked');
+  ok(/3-16/.test(await err(() => A.signUp('x!', 'secret1', true))), 'bad names are refused');
+  ok(/6 characters/.test(await err(() => A.signUp('Zed_Killer', '123', true))), 'short passwords are refused');
+  ok(!(await err(() => A.signUp('Zed_Killer', 'secret1', true))) && A.profile.username === 'Zed_Killer' && A.profile.best_stage === 3, 'create account works and keeps your best stage');
+  A.runEnded(5, 30); await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
+  const pid = A.user.id; ok(profiles[pid].best_stage === 5 && profiles[pid].total_kills === 30 && profiles[pid].runs === 1, 'a finished run saves best stage, kills and runs online');
+  A.user = null; A.profile = null; A.session = null; D.G.best = 0; await A.restore();
+  ok(A.profile && A.profile.username === 'Zed_Killer' && D.G.best === 5, 'reloading the page keeps you signed in and brings back your best stage');
+  A.signOut(); ok(!store.dd_session && !A.user, 'sign out forgets you on this device');
+  ok(/already taken/.test(await err(() => A.signUp('zed_killer', 'other99', true))), 'names are unique (not case sensitive)');
+  ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'wrongpw'))), 'wrong password is refused');
+  ok(!(await err(() => A.signIn('Zed_Killer', 'secret1'))) && A.profile.runs === 1, 'sign in works');
+  D.screen = 'title'; D.render(); D.screen = 'over'; D.render(); ok(true, 'title + game over draw with an account');
+  ok(!(await err(() => A.deleteAccount())) && !users[pid] && !profiles[pid] && !A.user, 'delete account removes everything');
+  ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'secret1'))), 'a deleted account can no longer sign in');
+  D.SUPA.url = ''; D.SUPA.key = '';
+  console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
+  process.exit(fails ? 1 : 0);
+})();

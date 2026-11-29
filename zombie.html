@@ -545,6 +545,7 @@ try { showKeys = localStorage.getItem('dd_keys') !== '0'; } catch (e) {}
 function emoteRect(i) { return [W / 2 - 330 + (i % 5) * 134, 150 + Math.floor(i / 5) * 84, 124, 72]; }
 function pickEmote(i) { pendingEmote = i; emoteMenu = false; }
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;      // typing in the sign-in box, not playing
   SFX.init();
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Slash', 'Quote'].includes(e.code)) e.preventDefault();
   if (['KeyJ', 'KeyK', 'KeyF', 'KeyG'].includes(e.code)) aimMode = 'keys';
@@ -796,7 +797,7 @@ function retryLevel() {      // game over = the run is over: start again from st
   startRun(G.n); toast('Back to stage 1. Good luck!', '#ffe07a', 2.5);
 }
 function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops again (harder) -> ...
-  G.stage++; if (G.stage > G.best) { G.best = G.stage; saveBest(G.best); }
+  G.stage++; if (G.stage > G.best) { G.best = G.stage; saveBest(G.best); Account.saveBest(G.stage); }
   const lv = Math.min(5, Math.floor((G.stage - 1) / 2));
   for (const p of G.players) if (p.bot) for (const g of p.guns) g.lv = Math.max(g.lv || 0, lv);   // bots keep up
   loadLevel((G.stage - 1) % LEVELS.length, false); screen = 'play'; shopOpen = false;
@@ -855,6 +856,7 @@ function onClick() {
     return;
   }
   if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
+  if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ACCT_BTN)) { openAccount(); return; }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
     for (let i = 0; i < 3; i++) { const x = W / 2 - 330 + i * 230; if (mouse.x > x && mouse.x < x + 200 && mouse.y > 222 && mouse.y < 360) { if (menuSel === i) { screen = 'controls'; SFX.play('select'); } else { menuSel = i; SFX.play('menu'); } } }
@@ -1646,7 +1648,7 @@ function tick(dt, inputs) {
   if (G.hitStop > 0) { G.hitStop -= dt; return; }
   let wdt = dt, pdt = dt;
   if (G.slowmo > 0) { G.slowmo -= dt; wdt = dt * 0.4; pdt = dt * 0.85; }
-  if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; } }
+  if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (!LV.tutorial) Account.runEnded(G.stage, G.kills); } }
   ps.forEach((p, i) => { if (!p.dead) stepPlayer(p, inputs[i] || {}, pdt); else if (G.n === 1) { p.vx *= 0.9; moveBody(p, pdt); } });
   updateGates(wdt);
   G.flowT -= wdt; if (G.flowT <= 0) { G.flowT = CONFIG.flowEvery; updateFlow(); }
@@ -2608,7 +2610,8 @@ function drawScreen() {
   if (screen === 'title') {
     ctx.save(); ctx.shadowColor = 'rgba(255,160,60,0.7)'; ctx.shadowBlur = 34; txt('DEAD DROP', W / 2, 98, 82, '#ffcf4a', 'center', 12); ctx.restore();
     ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
-    if (G.best > 1) pill(16, 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
+    if (Account.on()) button(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
+    if (G.best > 1) pill(16, Account.on() ? 76 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
     for (let i = 0; i < 3; i++) {
       const x = W / 2 - 330 + i * 230, sel = menuSel === i, info = MODE_INFO[i + 1], hv = !touchUI && inRect(mouse.x, mouse.y, [x, 222, 200, 138]), o = sel ? -8 : 0;
       if (hv) uiHover = true;
@@ -2669,10 +2672,153 @@ function drawScreen() {
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60), acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0;
   const rows = [['Stage reached', G.stage], ['Best stage', Math.max(G.best, G.stage)], ['Time', m + ':' + (sec < 10 ? '0' : '') + sec], ['Zombies squashed', G.kills], ['Accuracy', acc + '%'], ['Coins', G.coins]];
   if (G.n > 1) rows.push(['Kills', G.players.map(p => p.name + ' ' + p.kills).join('   ')]);
+  if (Account.profile) rows.push(['Saved to account', Account.profile.username]);
   rows.forEach((r, i) => { const y = 182 + i * 30; if (i % 2 === 0) { rr(W / 2 - 250, y - 13, 500, 26, 6); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); }
     ui(r[0], W / 2 - 236, y, 13, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 13, UI.text, 'right', 900); });
   if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, won ? 'PLAY AGAIN' : 'START OVER', { primary: true, hint: 'ENTER' }); }
 }
+// ================= accounts + cloud saving (Supabase) =================
+// Runs still reset every time. An account only remembers your name, best stage, total kills and number of runs.
+// Sign-in uses a name + password (no email): the name becomes an internal email address that never receives mail.
+// Fill these in from Supabase (Project Settings > API). The anon/public key is meant to be in the page; data is
+// protected by the row-level-security rules in supabase/setup.sql. Leave empty = accounts switched off.
+const SUPA = { url: '', key: '' };
+const ACCT_BTN = [16, 16, 170, 40];
+const Account = {
+  user: null, profile: null, session: null, busy: false, msg: '',
+  on() { return !!(SUPA.url && SUPA.key); },
+  email(name) { return name.toLowerCase() + '@players.dead-drop-zombies.onrender.com'; },
+  validName(n) { return /^[A-Za-z0-9_]{3,16}$/.test(n); },
+  async api(path, o) {
+    o = o || {}; const h = { apikey: SUPA.key, 'Content-Type': 'application/json' };
+    h.Authorization = 'Bearer ' + (o.auth !== false && this.session ? this.session.access_token : SUPA.key);
+    if (o.prefer) h.Prefer = o.prefer;
+    const r = await fetch(SUPA.url.replace(/\/$/, '') + path, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined });
+    const text = await r.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+    if (!r.ok) throw new Error(this.friendly((data && (data.msg || data.message || data.error_description || data.error)) || 'Error ' + r.status));
+    return data;
+  },
+  friendly(m) {
+    m = String(m);
+    if (/already (registered|exists)/i.test(m) || /duplicate key/i.test(m)) return 'That name is already taken';
+    if (/invalid login|invalid grant/i.test(m)) return 'Wrong name or password';
+    if (/failed to fetch|network/i.test(m)) return 'No internet connection';
+    return m;
+  },
+  setSession(sess) {
+    this.session = sess; this.session.expires_at = sess.expires_at || Math.floor(Date.now() / 1000) + (sess.expires_in || 3600);
+    try { localStorage.setItem('dd_session', JSON.stringify({ refresh_token: sess.refresh_token })); } catch (e) {}
+  },
+  async refreshIfNeeded() {
+    if (this.session && this.session.expires_at - 60 < Date.now() / 1000) {
+      const sess = await this.api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: this.session.refresh_token } });
+      this.setSession(sess);
+    }
+  },
+  async signUp(name, pass, agreed) {
+    name = (name || '').trim();
+    if (!agreed) throw new Error('Please tick the box to accept the Privacy Policy');
+    if (!this.validName(name)) throw new Error('Name: 3-16 letters, numbers or _');
+    if ((pass || '').length < 6) throw new Error('Password: at least 6 characters');
+    const sess = await this.api('/auth/v1/signup', { method: 'POST', auth: false, body: { email: this.email(name), password: pass } });
+    if (!sess || !sess.access_token) throw new Error('Turn off "Confirm email" in Supabase first');
+    this.setSession(sess); this.user = sess.user;
+    const rows = await this.api('/rest/v1/profiles', { method: 'POST', prefer: 'return=representation', body: { id: sess.user.id, username: name, best_stage: G.best || 0 } });
+    this.profile = rows[0];
+  },
+  async signIn(name, pass) {
+    name = (name || '').trim();
+    if (!this.validName(name)) throw new Error('Wrong name or password');
+    const sess = await this.api('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: this.email(name), password: pass || '' } });
+    this.setSession(sess); this.user = sess.user; await this.loadProfile();
+  },
+  async restore() {
+    if (!this.on()) return; let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('dd_session') || 'null'); } catch (e) {}
+    if (!saved || !saved.refresh_token) return;
+    try {
+      const sess = await this.api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: saved.refresh_token } });
+      this.setSession(sess); this.user = sess.user; await this.loadProfile();
+    } catch (e) { this.signOut(); }
+  },
+  async loadProfile() {
+    const rows = await this.api('/rest/v1/profiles?id=eq.' + this.user.id + '&select=*');
+    if (rows && rows[0]) this.profile = rows[0];
+    else { const name = String(this.user.email || 'player').split('@')[0]; const made = await this.api('/rest/v1/profiles', { method: 'POST', prefer: 'return=representation', body: { id: this.user.id, username: name } }); this.profile = made[0]; }
+    const p = this.profile;          // best stage: keep whichever is higher (this device or the account)
+    if (p.best_stage > G.best) { G.best = p.best_stage; saveBest(G.best); } else if (G.best > p.best_stage) await this.save({ best_stage: G.best });
+  },
+  async save(fields) {
+    if (!this.user || !this.profile) return;
+    Object.assign(this.profile, fields);
+    try { await this.refreshIfNeeded(); await this.api('/rest/v1/profiles?id=eq.' + this.user.id, { method: 'PATCH', body: Object.assign({ updated_at: new Date().toISOString() }, fields) }); this.msg = ''; }
+    catch (e) { this.msg = 'Could not save: ' + e.message; }
+  },
+  saveBest(stage) { if (this.profile && stage > this.profile.best_stage) this.save({ best_stage: stage }); },
+  runEnded(stage, kills) { const p = this.profile; if (!p) return; this.save({ best_stage: Math.max(p.best_stage, stage), total_kills: p.total_kills + kills, runs: p.runs + 1 }); },
+  async deleteAccount() {      // removes the sign-in and the saved profile for good (supabase/setup.sql: delete_my_account)
+    if (!this.user) return;
+    await this.refreshIfNeeded(); await this.api('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }); this.signOut();
+  },
+  signOut() { this.user = null; this.profile = null; this.session = null; try { localStorage.removeItem('dd_session'); } catch (e) {} },
+};
+// ---------- sign-in box (real HTML inputs over the canvas so phones get a keyboard) ----------
+let acctBox = null;
+function buildAccountBox() {
+  if (acctBox || !document.body) return;
+  const st = document.createElement('style');
+  st.textContent = '#acct{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,5,16,.72);z-index:10;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif}' +
+    '#acct .card{width:min(360px,92vw);background:rgba(22,15,36,.97);border:1.5px solid rgba(255,255,255,.14);border-top:3px solid #ffb347;border-radius:14px;padding:22px;color:#f4effc;box-shadow:0 12px 40px rgba(0,0,0,.5)}' +
+    '#acct h2{margin:0 0 4px;font-size:22px;font-weight:900}#acct p{margin:0 0 14px;color:#a89fbc;font-size:13px}' +
+    '#acct input{width:100%;box-sizing:border-box;margin:0 0 10px;padding:11px 12px;border-radius:9px;border:1.5px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font-size:15px;outline:none}' +
+    '#acct input:focus{border-color:#ffd36b}#acct button{width:100%;margin:4px 0;padding:11px;border-radius:10px;border:1.5px solid rgba(255,255,255,.16);font-size:14px;font-weight:800;cursor:pointer;background:rgba(52,38,78,.95);color:#f4effc}' +
+    '#acct button.main{background:#f0a43a;color:#24140a;border-color:transparent}#acct button:disabled{opacity:.5;cursor:default}' +
+    '#acct .msg{min-height:18px;margin:6px 0 4px;font-size:13px;color:#ff6b6b}#acct .stats{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0 16px;font-size:14px}#acct .stats b{color:#ffd36b}' +
+    '#acct button.danger{background:transparent;color:#ff8a7a;border-color:rgba(255,107,107,.45)}#acct .agree{display:flex;gap:8px;align-items:flex-start;margin:2px 0 6px;font-size:13px;color:#a89fbc;line-height:1.35;cursor:pointer}' +
+    '#acct .agree input{width:auto;margin:2px 0 0;accent-color:#f0a43a}#acct a{color:#7ab8ff}#acct a.pp{display:block;text-align:center;margin-top:10px;font-size:12px}';
+  document.head.appendChild(st);
+  acctBox = document.createElement('div'); acctBox.id = 'acct'; document.body.appendChild(acctBox);
+  acctBox.addEventListener('mousedown', e => { if (e.target === acctBox) closeAccount(); });
+}
+function openAccount() { buildAccountBox(); if (!acctBox) return; renderAccountBox(); acctBox.style.display = 'flex'; SFX.play('menu'); }
+function closeAccount() { if (acctBox) acctBox.style.display = 'none'; }
+let confirmDelete = false;
+function renderAccountBox(msg) {
+  if (!acctBox) return;
+  const p = Account.profile, esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  if (Account.user && p) {
+    acctBox.innerHTML = '<div class="card"><h2>' + esc(p.username) + '</h2><p>Your account is saved online.</p><div class="stats"><span>Best stage</span><b>' + p.best_stage +
+      '</b><span>Zombies squashed</span><b>' + p.total_kills + '</b><span>Runs played</span><b>' + p.runs + '</b></div><div class="msg">' + esc(msg || Account.msg || '') +
+      '</div><button class="main" data-a="close">PLAY</button><button data-a="out">SIGN OUT</button>' +
+      (confirmDelete ? '<button class="danger" data-a="del2">YES, DELETE FOREVER</button><button data-a="keep">NO, KEEP IT</button>' : '<button class="danger" data-a="del">DELETE ACCOUNT</button>') +
+      '<a class="pp" href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></div>';
+  } else {
+    acctBox.innerHTML = '<div class="card"><h2>Account</h2><p>Save your name and best stage. Runs still start fresh every time.</p>' +
+      '<input id="acctName" maxlength="16" placeholder="Name (3-16 letters or numbers)" autocomplete="username">' +
+      '<input id="acctPass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">' +
+      '<label class="agree"><input id="acctAgree" type="checkbox"> I have read and agree to the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> (needed to create an account)</label>' +
+      '<div class="msg">' + esc(msg || '') + '</div><button class="main" data-a="in">SIGN IN</button><button data-a="up">CREATE ACCOUNT</button><button data-a="close">PLAY AS GUEST</button></div>';
+  }
+  acctBox.querySelectorAll('button').forEach(b => b.addEventListener('click', () => accountAction(b.getAttribute('data-a'))));
+  const pw = acctBox.querySelector('#acctPass'); if (pw) pw.addEventListener('keydown', e => { if (e.key === 'Enter') accountAction('in'); });
+}
+async function accountAction(a) {
+  if (a === 'close') { closeAccount(); return; }
+  if (a === 'out') { Account.signOut(); confirmDelete = false; renderAccountBox('Signed out'); return; }
+  if (a === 'del') { confirmDelete = true; renderAccountBox('This deletes your account and saved stats forever.'); return; }
+  if (a === 'keep') { confirmDelete = false; renderAccountBox(); return; }
+  if (Account.busy) return;
+  const nameEl = acctBox.querySelector('#acctName'), passEl = acctBox.querySelector('#acctPass'), agreeEl = acctBox.querySelector('#acctAgree');
+  const name = nameEl ? nameEl.value : '', pass = passEl ? passEl.value : '', agreed = !!(agreeEl && agreeEl.checked);
+  Account.busy = true; acctBox.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  try {
+    if (a === 'del2') { await Account.deleteAccount(); confirmDelete = false; renderAccountBox('Your account was deleted.'); }
+    else { if (a === 'up') await Account.signUp(name, pass, agreed); else await Account.signIn(name, pass); SFX.play('select'); renderAccountBox(a === 'up' ? 'Account created!' : 'Welcome back!'); }
+  }
+  catch (e) { renderAccountBox(e.message); const n2 = acctBox.querySelector('#acctName'), a2 = acctBox.querySelector('#acctAgree'); if (n2) n2.value = name; if (a2) a2.checked = agreed; }
+  finally { Account.busy = false; }
+}
+
 // ================= loop =================
 let lastTs = 0;
 function frame(ts) {
@@ -2688,9 +2834,10 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
+Account.restore();
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+  LEVELS, makeRng, Account, SUPA, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>

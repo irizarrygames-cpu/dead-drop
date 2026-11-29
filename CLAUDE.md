@@ -185,6 +185,11 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   keys 1-9/0/-/= (`SLOT_KEYS`), click or tap a slot (`hotbarHit` -> `pendingSlot` -> input `swapTo`), T/wheel cycles.
   Click/FIRE uses the held item (`useBandage`, `tryPlaceTurret`); Q and Z still work. Ammo pill sits above the hotbar.
   `hotbarRects` keeps it clear of the controls box (desktop) and FIRE button (touch). Touch has no +/GUN/TUR buttons now.
+- Accounts (user asked, 2026-11-29): Supabase via plain fetch (`Account` object, `SUPA` = {url, key}, empty = OFF, button hidden).
+  Name + password only: name becomes <name>@players.dead-drop-zombies.onrender.com (no mail sent; Supabase "Confirm email" must be OFF).
+  Saves only username, best_stage, total_kills, runs (runs still reset every play - user wants that). Sign-in box = HTML overlay
+  (`openAccount`, `renderAccountBox`). Create account needs the Privacy Policy checkbox (privacy.html). DELETE ACCOUNT calls
+  rpc delete_my_account. DB setup: supabase/setup.sql (RLS: own row only). Tests use a fake Supabase in tools/zombie-test.js.
 - Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
   (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.
