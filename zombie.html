@@ -727,7 +727,7 @@ function bodyNode(b) {   // nav node for a body (searches a little if the exact 
   return -1;
 }
 function updateFlow() {
-  const srcs = []; for (const p of G.players) if (isActive(p)) { const n = bodyNode(p); if (n >= 0) srcs.push(n); }
+  const srcs = []; for (const p of zTargets()) { const n = bodyNode(p); if (n >= 0) srcs.push(n); }
   for (const key of ['light', 'heavy']) {
     const nv = G.nav[key], dist = nv.dist; dist.fill(-1); const q = new Int32Array(dist.length); let qh = 0, qt = 0;
     for (const s of srcs) if (dist[s] < 0) { dist[s] = 0; q[qt++] = s; }
@@ -762,7 +762,7 @@ function newGame(n) {
 function loadLevel(idx, retry, seed) {
   const R = makeRng(seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0);
   const L = (idx === 'tut' ? genTutorial : LEVELS[idx])(R); LV = L; grid = L.grid; if (!L.tutorial) L.title = 'STAGE ' + G.stage;
-  Object.assign(G, { remotes: {}, level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
+  Object.assign(G, { zid: 0, remotes: {}, level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
   G.gates = LV.gates; G.doors = LV.doors;
   const scale = zScale(), eliteP = Math.min(0.4, 0.035 * (G.stage - 1) + (G.stage > 1 ? 0.03 : 0));
@@ -931,13 +931,18 @@ function toast(text, color, t) { G.toasts.push({ text, color: color || '#fff', t
 
 // ================= spawning =================
 const ZHATS = ['cone', 'cap', 'beanie', 'hardhat', 'chef', 'headphones', 'party', 'bucket'];
+function zLook(nid, d) {      // same zombie id -> same shirt and hat on every screen
+  const r = makeRng((nid * 2654435761 + G.stage * 97 + (typeof G.level === 'number' ? G.level : 0) * 7919) >>> 0);
+  return { shirt: r() < 0.5 ? d.shirt : ['#6a8f4e', '#8f5a4e', '#4e6a8f', '#8f8a4e', '#8f4e7a', '#4e8f8a'][Math.floor(r() * 6)],
+    acc: { hat: r() < 0.4 ? ZHATS[Math.floor(r() * ZHATS.length)] : null, patch: r() < 0.15, tie: r() < 0.2, wrap: r() < 0.15 } };
+}
 function spawnZombie(type, tx, fy, scale) {
   const d = ZTYPES[type], hp = Math.round(d.hp * (scale || 1));
-  const z = { type, x: tx * T + (T - d.w) / 2, y: fy * T - d.h, w: d.w, h: d.h, vx: 0, vy: 0, hp, max: hp, dir: Math.random() < 0.5 ? -1 : 1,
+  const nid = ++G.zid, lk = zLook(nid, d);
+  const z = { nid, type, x: tx * T + (T - d.w) / 2, y: fy * T - d.h, w: d.w, h: d.h, vx: 0, vy: 0, hp, max: hp, dir: Math.random() < 0.5 ? -1 : 1,
     awake: false, flash: 0, atkCd: 0, lungeCd: 1, kickT: 0, anim: Math.random() * 10, wander: rand(1, 3), pause: 0, slam: 0, stun: 0,
     groanT: rand(2, 8), spitCd: rand(1, 2), onGround: false, dead: false, climbing: false, hitWall: 0, hitWallLast: 0,
-    shirt: Math.random() < 0.5 ? d.shirt : ['#6a8f4e', '#8f5a4e', '#4e6a8f', '#8f8a4e', '#8f4e7a', '#4e8f8a'][Math.floor(Math.random() * 6)],
-    acc: { hat: Math.random() < 0.4 ? ZHATS[Math.floor(Math.random() * ZHATS.length)] : null, patch: Math.random() < 0.15, tie: Math.random() < 0.2, wrap: Math.random() < 0.15 } };
+    shirt: lk.shirt, acc: lk.acc };
   if (hitTile(z)) {      // nudge out of walls (big brutes next to obstacles)
     const bx = z.x, by = z.y; let okp = false;
     for (const [ox, oy] of [[0, -T], [-T / 2, 0], [T / 2, 0], [-T, 0], [T, 0], [-T, -T], [T, -T], [0, -2 * T]]) { z.x = bx + ox; z.y = by + oy; if (!hitTile(z)) { okp = true; break; } }
@@ -984,7 +989,7 @@ function explode(x, y, r, dmg, owner) {     // owner = a player's grenade: hurts
     const b = G.boss; if (b && b.state !== 'dead' && Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y) < r + b.w / 2) hurtBoss(b, dmg, owner);
     return;
   }
-  for (const p of G.players) if (isActive(p) && Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r) hurtPlayer(p, dmg, Math.sign(p.x + p.w / 2 - x) || 1);
+  for (const p of zTargets()) if (Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r) hitTarget(p, dmg, Math.sign(p.x + p.w / 2 - x) || 1);
   for (const z of G.zs) if (!z.dead && Math.hypot(z.x + z.w / 2 - x, z.y + z.h / 2 - y) < r) hurtZombie(z, dmg * 2, Math.sign(z.x - x) || 1, 200, null);
 }
 
@@ -1238,7 +1243,7 @@ function updateHook(p, dt) {
       if (z.dead || h.x < z.x || h.x > z.x + z.w || h.y < z.y || h.y > z.y + z.h) continue;
       p.hook = null;
       if (z.type === 'brute') hurtZombie(z, 6, Math.sign(z.x - p.x) || 1, 40, p);
-      else { const dir = Math.sign(p.x - z.x) || 1; z.vx = dir * 620; z.vy = -320; z.stun = 0.9; z.climbing = false; hurtZombie(z, 6, -dir, 0, p); SFX.play('yank'); numPop(z.x + z.w / 2, z.y - 20, 'YANK!', '#ffe07a'); }
+      else { const dir = Math.sign(p.x - z.x) || 1; z.vx = dir * 620; z.vy = -320; z.stun = 0.9; z.climbing = false; hurtZombie(z, 6, -dir, 0, p, { yank: dir }); SFX.play('yank'); numPop(z.x + z.w / 2, z.y - 20, 'YANK!', '#ffe07a'); }
       return;
     }
     const tx = Math.floor(h.x / T), ty = Math.floor(h.y / T);
@@ -1322,22 +1327,25 @@ function openFurn(f) {
   SFX.play('open'); burst(x, y, 8, { colors: ['#ffe07a', '#fff'], smin: 60, smax: 200, life: 0.4 });
   for (const l of f.loot) { if (GUNS[l]) dropItem('gun', x, y, l); else dropItem(l, x, y); G.items[G.items.length - 1].vx *= 0.5; }
 }
-function openDoor(d) {
-  d.open = true; G.keys--; for (let y = d.y1; y <= d.y2; y++) grid[y][d.x] = E; rebuildNav();
+function openDoor(d, fromFriend) {
+  if (d.open) return;
+  if (Net.online && !fromFriend) Net.send('door', { i: G.doors.indexOf(d) });
+  d.open = true; if (!fromFriend) G.keys--; for (let y = d.y1; y <= d.y2; y++) grid[y][d.x] = E; rebuildNav();
   SFX.play('door'); shake(6); dust(d.x * T + T / 2, (d.y2 + 1) * T, 14); toast('The door is open. RUN!', '#7dff8a', 3);
 }
 function updateGates(dt) {
   for (const g of G.gates) {
-    g.anim = g.open ? Math.min(1, g.anim + dt * 1.2) : 0; if (g.open) continue;
+    g.anim = g.open ? Math.min(1, g.anim + dt * 1.2) : 0; if (g.open || Net.isClient()) continue;   // online: the host decides
     let on = 0;
     for (const pl of g.plates) {
-      const was = pl.on; pl.on = G.players.some(p => isActive(p) && p.onGround && p.x + p.w > pl.x && p.x < pl.x + pl.w && Math.abs(p.y + p.h - (pl.y + pl.h)) < 10);
+      const was = pl.on; pl.on = zTargets().some(p => p.onGround && p.x + p.w > pl.x && p.x < pl.x + pl.w && Math.abs(p.y + p.h - (pl.y + pl.h)) < 10);
       if (pl.on && !was) SFX.play('plate'); if (pl.on) on++;
     }
-    g.need = Math.min(g.plates.length, G.players.filter(p => !p.dead).length);
+    g.need = Math.min(g.plates.length, G.players.filter(p => !p.dead).length + (Net.online && Net.isHost() ? Object.values(G.remotes).filter(r => !r.away).length : 0));
     if (on >= g.need && g.need > 0) {
       g.open = true; for (let y = g.y1; y <= g.y2; y++) grid[y][g.x] = E; rebuildNav();
       SFX.play('gate'); shake(6); toast('GATE OPEN!', '#7dff8a', 2.5);
+      if (Net.online) Net.send('gate', { i: G.gates.indexOf(g) });
     }
   }
 }
@@ -1361,7 +1369,8 @@ function pickup(it, p) {
   if (it.type === 'key') {
     G.keys++; SFX.play('key'); shake(3); burst(cx, cy, 16, { colors: ['#ffd84a', '#fff'], smin: 80, smax: 260 });
     toast('Got the KEY! The exit is on the ground floor, far right.', '#ffd84a', 3.5);
-    if (!G.hordeDone) {
+    if (!G.hordeDone && Net.isClient()) { G.hordeDone = true; Net.send('horde', {}); SFX.play('horde'); shake(10); toast('...they heard that.', '#ff8a7a', 3); }
+    else if (!G.hordeDone) {
       G.hordeDone = true; const sc = zScale();
       for (const z of LV.horde) spawnZombie(z[0], z[1], z[2], sc).awake = true;
       for (const z of G.zs) if (Math.abs(z.y - p.y) < 700) z.awake = true;
@@ -1373,8 +1382,14 @@ function pickup(it, p) {
 }
 
 // ================= zombies =================
-function hurtZombie(z, dmg, dir, kb, owner) {
+function hurtZombie(z, dmg, dir, kb, owner, extra) {
   if (z.dead) return;
+  if (Net.isClient()) {      // friend's screen: show the hit now, the host does the real damage
+    z.flash = 0.09; if (dmg > 0) numPop(z.x + z.w / 2, z.y - 4, '' + Math.round(dmg), '#ffffff');
+    if (dmg > 0) { burst(z.x + z.w / 2, z.y + z.h * 0.4, 5, { colors: ['#9be15d', '#5fae3a', '#c9ff8a'], angle: dir > 0 ? 0 : Math.PI, spread: 0.9, smin: 80, smax: 260, up: 80 }); SFX.play('zHit', 0.04); }
+    Net.queueHit(z.nid, dmg, dir, kb, extra); return;
+  }
+  if (owner) z.lastHitBy = null;
   z.hp -= dmg; z.flash = 0.09; z.awake = true;
   const k = z.type === 'brute' ? 0.3 : 1; z.vx += dir * kb * k; if (z.onGround && kb) z.vy = Math.min(z.vy, -kb * 0.6 * k);
   if (kb > 100) z.climbing = false;
@@ -1384,7 +1399,13 @@ function hurtZombie(z, dmg, dir, kb, owner) {
   if (z.hp <= 0) killZombie(z, owner);
 }
 function killZombie(z, owner) {
-  z.dead = true; G.kills++; if (owner) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
+  const byFriend = Net.online && z.lastHitBy && z.lastHitBy !== Net.me;
+  z.dead = true; if (!byFriend) G.kills++; if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
+  if (Net.online && Net.isHost()) Net.kills.push([z.nid, Math.round(z.x), Math.round(z.y), ZT_LIST.indexOf(z.type), z.elite ? 1 : 0, byFriend ? z.lastHitBy : Net.me, z.w, z.h]);
+  zombieDeathFX(z);
+}
+const ZT_LIST = ['walker', 'runner', 'spitter', 'brute'];
+function zombieDeathFX(z) {
   G.hitStop = 0.045; shake(z.type === 'brute' ? 9 : 4); SFX.play('zDie', 0.05);
   const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
   burst(cx, cy, z.type === 'brute' ? 26 : 16, { colors: ['#9be15d', '#5fae3a', '#c9ff8a', z.shirt], smin: 100, smax: 380, up: 150, rmin: 3, rmax: 7, life: 0.8 });
@@ -1402,6 +1423,16 @@ function makeElite(z) {     // tougher glowing zombie (more of them in later sta
   z.elite = true; z.hp *= 2; z.max *= 2; const ow = z.w, oh = z.h; z.w = Math.round(z.w * 1.15); z.h = Math.round(z.h * 1.15); z.x -= (z.w - ow) / 2; z.y -= z.h - oh;
   if (hitTile(z)) { z.w = ow; z.h = oh; z.x += 0; z.y += z.h * 0.15; }
 }
+function zTargets() {      // who zombies can chase and hurt: you (+ bots) and, when hosting online, your friends
+  const t = G.players.filter(isActive);
+  if (Net.online && Net.isHost() && G.remotes) for (const id in G.remotes) { const r = G.remotes[id]; if (!r.away) t.push(r); }
+  return t;
+}
+function nearestTarget(x, y) { let best = null, bd = 1e9; for (const p of zTargets()) { const d = Math.hypot(p.x + p.w / 2 - x, p.y + p.h - y); if (d < bd) { bd = d; best = p; } } return best; }
+function hitTarget(p, dmg, dir) {      // a friend gets hurt on their own screen (they apply armor etc.)
+  if (p.remote) { if (p.hitCd > 0) return; p.hitCd = 0.5; Net.send('dmg', { to: p.uid, d: Math.round(dmg * 10) / 10, dir: dir > 0 ? 1 : dir < 0 ? -1 : 0 }); return; }
+  hurtPlayer(p, dmg, dir);
+}
 function nearestActive(x, y) { let best = null, bd = 1e9; for (const p of G.players) { if (!isActive(p)) continue; const d = Math.hypot(p.x + p.w / 2 - x, p.y + p.h - y); if (d < bd) { bd = d; best = p; } } return best; }
 function stepZombie(z, dt) {
   const d = ZTYPES[z.type];
@@ -1412,7 +1443,7 @@ function stepZombie(z, dt) {
     if (z.burnT <= 0) { z.burnT = 0.3; hurtZombie(z, 3 * (1 + 0.1 * (G.stage - 1)), 0, 0, null); if (z.dead) return; }
   }
   const spd = d.speed * (1 + Math.min(0.35, 0.025 * (G.stage - 1))) * (z.elite ? 1.1 : 1), hitMul = z.elite ? 1.3 : 1;
-  const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestActive(zx, zy);
+  const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestTarget(zx, zy);
   const dx = tg ? tg.x + tg.w / 2 - zx : 0, dy = tg ? tg.y + tg.h - zy : 0;
   if (!z.awake && Math.abs(dx) > 1400) return;
   const nav = G.nav[d.climb ? 'light' : 'heavy'], node = bodyNode(z), dist = node >= 0 ? nav.dist[node] : -1;
@@ -1423,7 +1454,7 @@ function stepZombie(z, dt) {
   else if (z.slam > 0) {
     z.slam -= dt;
     if (z.slam <= 0) {
-      for (const p of G.players) if (isActive(p)) { const ddx = p.x + p.w / 2 - zx, ddy = p.y + p.h - zy; if (Math.abs(ddx) < 95 && ddy > -90 && ddy < 40) hurtPlayer(p, d.slam * hitMul, Math.sign(ddx) || 1); }
+      for (const p of zTargets()) { const ddx = p.x + p.w / 2 - zx, ddy = p.y + p.h - zy; if (Math.abs(ddx) < 95 && ddy > -90 && ddy < 40) hitTarget(p, d.slam * hitMul, Math.sign(ddx) || 1); }
       shake(9); SFX.play('slam'); dust(zx + z.dir * 30, zy, 12); ring(zx + z.dir * 30, zy, 50, '#d8c8b0');
     }
   } else if (z.awake && tg) {
@@ -1470,14 +1501,14 @@ function stepZombie(z, dt) {
   }
   z.hitWallLast = z.hitWall;
   if (z.y > LV.h * T + 100) { z.dead = true; return; }
-  for (const p of G.players) {
-    if (!isActive(p) || !overlap(z, p)) continue;
-    if (p.slide > 0 && z.kickT <= 0) {
+  for (const p of zTargets()) {
+    if (!overlap(z, p)) continue;
+    if (!p.remote && p.slide > 0 && z.kickT <= 0) {
       z.kickT = 0.5; z.atkCd = Math.max(z.atkCd, 0.5); z.climbing = false; hurtZombie(z, CONFIG.slideDamage * dmgMult(p), p.face, 320, p); SFX.play('kick'); shake(3);
       if (z.type === 'brute') p.vx = -p.face * 200;
       continue;
     }
-    if (z.atkCd <= 0 && z.slam <= 0 && z.stun <= 0 && p.inv <= 0) { hurtPlayer(p, d.touch * hitMul, Math.sign(p.x + p.w / 2 - zx) || 1); z.atkCd = 0.7; }
+    if (z.atkCd <= 0 && z.slam <= 0 && z.stun <= 0 && (p.inv || 0) <= 0 && !(p.hitCd > 0)) { hitTarget(p, d.touch * hitMul, Math.sign(p.x + p.w / 2 - zx) || 1); z.atkCd = 0.7; }
   }
 }
 function spit(z, tg) {
@@ -1509,7 +1540,7 @@ function bossChoose(b) {
   if ((b.phase === 1 && !swarm) || G.zs.length > 6) w.summon = 0; if (b.last) w[b.last] = (w[b.last] || 0) * 0.3;
   let tot = 0; for (const k in w) tot += w[k]; let r = Math.random() * tot, pick = 'slam';
   if (tot > 0) for (const k in w) { r -= w[k]; if (r <= 0 && w[k] > 0) { pick = k; break; } }
-  b.last = pick; const tg = nearestActive(b.x + b.w / 2, b.y + b.h), q = b.quick;
+  b.last = pick; const tg = nearestTarget(b.x + b.w / 2, b.y + b.h), q = b.quick;
   if (tg) b.dir = Math.sign(tg.x + tg.w / 2 - (b.x + b.w / 2)) || b.dir;
   if (pick === 'slam') { b.state = 'slamWind'; b.t = 0.75 * q; SFX.play('bruteWind'); }
   else if (pick === 'throw') { b.state = 'throwWind'; b.t = 0.55 * q; }
@@ -1522,11 +1553,11 @@ function bossSlam(b, power) {
   const bx = b.x + b.w / 2, by = b.y + b.h, fast = b.phase === 2;
   SFX.play('slam'); shake(13); dust(bx, by, 20); ring(bx, by, 90, '#d8c8b0');
   for (const s of [-1, 1]) G.eshots.push({ k: 'wave', x: bx + s * (b.w / 2 + 5), y: by - 16, vx: s * (fast ? 520 : 420), vy: 0, w: 34, h: 32, dmg: 16, life: 3, hit: [], rot: 0 });
-  for (const p of G.players) if (isActive(p) && Math.abs(p.x + p.w / 2 - bx) < b.w / 2 + 85 && p.y + p.h > by - 40) hurtPlayer(p, power, Math.sign(p.x - bx) || 1);
+  for (const p of zTargets()) if (Math.abs(p.x + p.w / 2 - bx) < b.w / 2 + 85 && p.y + p.h > by - 40) hitTarget(p, power, Math.sign(p.x - bx) || 1);
 }
 function stepBoss(b, dt) {
   b.flash -= dt; b.t -= dt; b.anim += dt;
-  const bx = b.x + b.w / 2, by = b.y + b.h, tg = nearestActive(bx, by), fast = b.phase === 2, spdM = b.v.traits.includes('fast') ? 1.3 : 1;
+  const bx = b.x + b.w / 2, by = b.y + b.h, tg = nearestTarget(bx, by), fast = b.phase === 2, spdM = b.v.traits.includes('fast') ? 1.3 : 1;
   if (b.state === 'dead') { b.vx = 0; moveBody(b, dt); return; }
   if (b.hp <= b.max * 0.5 && b.phase === 1) {
     b.phase = 2; b.state = 'roar'; b.t = 1.3; SFX.play('roar'); shake(12); toast(b.v.name + ' IS FURIOUS!', '#ff5a5a', 2.5);
@@ -1537,7 +1568,7 @@ function stepBoss(b, dt) {
     case 'walk': if (tg) b.dir = Math.sign(tg.x + tg.w / 2 - bx) || b.dir; b.vx = b.dir * (fast ? 115 : 75) * spdM; if (b.t <= 0) bossChoose(b); break;
     case 'slamWind': b.vx = 0; if (b.t <= 0) { bossSlam(b, 22); b.state = 'recover'; b.t = 0.6; } break;
     case 'throwWind': b.vx = 0; if (b.t <= 0) {
-      const ps = G.players.filter(isActive);
+      const ps = zTargets();
       for (let i = 0; i < (fast ? 4 : 2) && ps.length; i++) {
         const p = ps[i % ps.length], ft = 0.9 + i * 0.15, sx = bx + b.dir * 30, sy = b.y + 20, tx = p.x + p.w / 2 + rand(-60, 60), ty = p.y + p.h - 10;
         G.eshots.push({ k: 'barrel', x: sx, y: sy, vx: (tx - sx) / ft, vy: (ty - sy) / ft - 0.5 * 1500 * ft, g: 1500, w: 26, h: 26, dmg: 14, life: 4, rot: 0 });
@@ -1563,7 +1594,7 @@ function stepBoss(b, dt) {
     b.state = 'stun'; b.t = 2.6; shake(16); SFX.play('slam'); SFX.play('stun'); toast('STUNNED! Double damage!', '#ffe07a', 1.6);
     for (let i = 0; i < (fast ? 8 : 5); i++) G.eshots.push({ k: 'rock', x: rand(2 * T, (LV.w - 2) * T), y: 2 * T + 10, vx: 0, vy: 0, g: 1600, w: 24, h: 24, dmg: 12, life: 4, delay: 0.5 + i * 0.12, rot: 0 });
   }
-  if (b.state !== 'intro') for (const p of G.players) if (isActive(p) && overlap(b, p) && p.inv <= 0) hurtPlayer(p, b.state === 'charge' || b.state === 'leap' ? 28 : 18, Math.sign(p.x + p.w / 2 - bx) || 1);
+  if (b.state !== 'intro') for (const p of zTargets()) if (overlap(b, p) && (p.inv || 0) <= 0 && !(p.hitCd > 0)) hitTarget(p, b.state === 'charge' || b.state === 'leap' ? 28 : 18, Math.sign(p.x + p.w / 2 - bx) || 1);
 }
 function summonAdds(n) {
   for (let i = 0; i < n; i++) { const side = i % 2 ? LV.w - 3 : 2; spawnZombie(Math.random() < 0.5 ? 'runner' : 'walker', side, 15, zScale()).awake = true; }
@@ -1571,7 +1602,8 @@ function summonAdds(n) {
 }
 function hurtBoss(b, dmg, owner) {
   if (b.state === 'dead' || b.state === 'intro') return;
-  const m = b.state === 'stun' ? 2 : b.v.traits.includes('armored') ? 0.6 : 1; b.hp -= dmg * m; b.flash = 0.08;
+  const m = b.state === 'stun' ? 2 : b.v.traits.includes('armored') ? 0.6 : 1;
+  if (Net.isClient()) { b.flash = 0.08; numPop(b.x + b.w / 2 + rand(-30, 30), b.y + 20, '' + Math.round(dmg * m), m > 1 ? '#ffe07a' : '#fff'); SFX.play('zHit', 0.05); if (owner) addMeter(owner, dmg / 700); Net.queueHit(-1, dmg, 0, 0); return; } b.hp -= dmg * m; b.flash = 0.08;
   numPop(b.x + b.w / 2 + rand(-30, 30), b.y + 20, '' + Math.round(dmg * m), m > 1 ? '#ffe07a' : '#fff');
   burst(b.x + b.w / 2, b.y + b.h * 0.4, 4, { colors: ['#9be15d', '#5fae3a'], smin: 80, smax: 240 }); SFX.play('zHit', 0.05);
   if (owner) addMeter(owner, dmg / 700);
@@ -1659,7 +1691,7 @@ function tick(dt, inputs) {
   if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (!LV.tutorial) Account.runEnded(G.stage, G.kills); } }
   ps.forEach((p, i) => { if (!p.dead) stepPlayer(p, inputs[i] || {}, pdt); else if (G.n === 1) { p.vx *= 0.9; moveBody(p, pdt); } });
   updateGates(wdt);
-  G.flowT -= wdt; if (G.flowT <= 0) { G.flowT = CONFIG.flowEvery; updateFlow(); }
+  if (!Net.isClient()) { G.flowT -= wdt; if (G.flowT <= 0) { G.flowT = CONFIG.flowEvery; updateFlow(); } }
   for (const b of G.bullets) {
     if (b.g) b.vy += b.g * wdt;
     const n = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * wdt / 10)), hs = b.hitSet || (b.hitSet = []);
@@ -1673,7 +1705,7 @@ function tick(dt, inputs) {
       }
       let stop = false;
       for (const z of G.zs) if (!z.dead && !hs.includes(z) && b.x > z.x && b.x < z.x + z.w && b.y > z.y && b.y < z.y + z.h) {
-        hs.push(z); hurtZombie(z, b.dmg, Math.sign(b.vx) || 1, b.kb, b.owner); if (b.flame) z.burn = 1.2;
+        hs.push(z); hurtZombie(z, b.dmg, Math.sign(b.vx) || 1, b.kb, b.owner); if (b.flame) { z.burn = 1.2; if (Net.isClient()) Net.queueHit(z.nid, 0, 0, 0, { burn: 1 }); }
         if (landed()) { stop = true; break; }
       }
       if (stop) break;
@@ -1683,15 +1715,18 @@ function tick(dt, inputs) {
     b.life -= wdt;
   }
   G.bullets = G.bullets.filter(b => b.life > 0);
-  for (const z of G.zs) if (!z.dead) stepZombie(z, wdt);
-  separateZombies();
-  G.zs = G.zs.filter(z => !z.dead);
-  if (G.boss) stepBoss(G.boss, wdt);
+  if (Net.isClient()) clientWorld(wdt);
+  else {
+    for (const z of G.zs) if (!z.dead) stepZombie(z, wdt);
+    separateZombies();
+    G.zs = G.zs.filter(z => !z.dead);
+    if (G.boss) stepBoss(G.boss, wdt);
+  }
   if (G.bossDeadT > 0) {
     G.bossDeadT -= dt; if (Math.random() < 0.3) explode(G.boss.x + rand(0, G.boss.w), G.boss.y + rand(0, G.boss.h), 40, 0);
     if (G.bossDeadT <= 0) { const bonus = 40 + 15 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = 'clear'; G.clearT = 0; SFX.play('win'); }
   }
-  updateEshots(wdt); updateTurrets(wdt);
+  if (!Net.isClient()) updateEshots(wdt); updateTurrets(wdt);
   for (const it of G.items) {
     it.t += wdt; it.bob += wdt * 3; let pulled = false;
     if (it.type === 'coin' && it.t > 0.3) {      // coin magnet
@@ -1730,11 +1765,11 @@ function updateEshots(dt) {
     if (e.k === 'wave') {
       if (solid(Math.floor((e.x + Math.sign(e.vx) * 18) / T), Math.floor(e.y / T))) { e.life = 0; dust(e.x, e.y + 16, 6); continue; }
       if (Math.random() < 0.5) dust(e.x, e.y + 16, 1);
-      for (const p of G.players) if (isActive(p) && overlap(box, p) && !e.hit.includes(p)) { e.hit.push(p); hurtPlayer(p, e.dmg, Math.sign(e.vx)); }
+      for (const p of zTargets()) if (overlap(box, p) && !e.hit.includes(p)) { e.hit.push(p); hitTarget(p, e.dmg, Math.sign(e.vx)); }
       continue;
     }
     let hit = solid(Math.floor(e.x / T), Math.floor((e.y + e.h / 2) / T));
-    for (const p of G.players) if (isActive(p) && overlap(box, p)) { hit = true; if (e.k !== 'barrel') hurtPlayer(p, e.dmg, Math.sign(e.vx) || 1); }
+    for (const p of zTargets()) if (overlap(box, p)) { hit = true; if (e.k !== 'barrel') hitTarget(p, e.dmg, Math.sign(e.vx) || 1); }
     if (hit) {
       e.life = 0;
       if (e.k === 'barrel') explode(e.x, e.y, 80, e.dmg);
@@ -1756,7 +1791,7 @@ function updateTurrets(dt) {
 function updateCamera(dt, snap) {
   const bots = CONFIG.botTeammates && G.n > 1, ps = (bots ? [G.players[0]] : G.players).filter(p => !p.dead);
   let tx = cam.x + W / cam.z / 2, ty = cam.y + H / cam.z / 2, z = 1;
-  if (G.boss && G.boss.state === 'intro') { tx = G.boss.x + G.boss.w / 2; ty = G.boss.y + G.boss.h / 2; z = 0.9; }
+  if (G.boss && G.boss.state === 'intro' && G.boss.x !== undefined) { tx = G.boss.x + G.boss.w / 2; ty = G.boss.y + G.boss.h / 2; z = 0.9; }
   else if (ps.length) {
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const p of ps) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y + p.h); }
@@ -2946,6 +2981,8 @@ class RTClient {      // tiny Phoenix-channel client for Supabase Realtime (no l
   close() { const ws = this.ws; this.onclose = null; if (this.topic) this.push(this.topic, 'phx_leave', {}); clearInterval(this.hb); this.ws = null; try { if (ws) ws.close(); } catch (e) {} }
 }
 const Net = {
+  kills: [], hitsQ: [], snapT: 0, hitT: 0,
+  isClient() { return this.online && this.playing && !this.isHost(); },
   rt: null, online: false, code: '', me: '', members: {}, playing: false, level: null, sendT: 0, status: '', known: {}, makeRT: (u, k) => new RTClient(u, k),
   makeCode() { let c = ''; for (let i = 0; i < 5; i++) c += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)]; return c; },
   cleanName(n) { n = String(n || 'player').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); return n || 'player'; },
@@ -2992,6 +3029,70 @@ const Net = {
     if (ev === 'hello') { if (this.isHost() && this.playing) this.send('level', this.level); }
     else if (ev === 'level') { if (fromHost && this.validLevel(p)) { this.level = { stage: p.stage, idx: p.idx, seed: p.seed }; this.enterLevel(this.level); } }
     else if (ev === 'pos') this.gotPos(from, p);
+    else if (ev === 'snap') { if (fromHost && this.isClient()) this.applySnap(p); }
+    else if (ev === 'hits') { if (this.isHost() && Array.isArray(p.h)) this.applyHits(from, p.h); }
+    else if (ev === 'dmg') { const me = G.players[0]; if (fromHost && p.to === this.me && me && screen === 'play' && typeof p.d === 'number' && p.d > 0 && p.d < 500) hurtPlayer(me, p.d, p.dir === 1 ? 1 : p.dir === -1 ? -1 : 0); }
+    else if (ev === 'gate') { const g = G.gates[p.i]; if (fromHost && g && !g.open) { g.open = true; for (let y = g.y1; y <= g.y2; y++) grid[y][g.x] = E; rebuildNav(); SFX.play('gate'); toast('GATE OPEN!', '#7dff8a', 2.5); } }
+    else if (ev === 'door') { const d = G.doors[p.i]; if (d && !d.open) { openDoor(d, true); toast(this.cleanName(this.members[from].name) + ' opened the exit door!', '#7dff8a', 2.5); } }
+    else if (ev === 'horde') { if (this.isHost() && !G.hordeDone) { G.hordeDone = true; const sc = zScale(); for (const z of LV.horde) spawnZombie(z[0], z[1], z[2], sc).awake = true; for (const z of G.zs) z.awake = true; SFX.play('horde'); shake(10); toast('...they heard that.', '#ff8a7a', 3); } }
+  },
+  queueHit(nid, dmg, dir, kb, extra) {
+    if (this.hitsQ.length > 60) return;
+    this.hitsQ.push([nid, Math.round(dmg * 10) / 10, dir > 0 ? 1 : dir < 0 ? -1 : 0, Math.round(kb || 0), extra && extra.yank ? (extra.yank > 0 ? 1 : -1) : 0, extra && extra.burn ? 1 : 0]);
+  },
+  applyHits(from, list) {      // host: damage from a friend's shots (with sanity limits)
+    for (const h of list.slice(0, 60)) {
+      if (!Array.isArray(h)) continue;
+      const [nid, dmg, dir, kb, yank, burn] = h; if (typeof dmg !== 'number' || !(dmg >= 0) || dmg > 400) continue;
+      if (nid === -1) { if (G.boss && G.boss.state !== 'dead') { G.boss.lastHitBy = from; hurtBoss(G.boss, dmg, null); } continue; }
+      const z = G.zs.find(q => q.nid === nid && !q.dead); if (!z) continue;
+      z.lastHitBy = from;
+      if (yank) { z.vx = (yank > 0 ? 1 : -1) * 620; z.vy = -320; z.stun = 0.9; z.climbing = false; }
+      if (burn) z.burn = 1.2;
+      if (dmg > 0) hurtZombie(z, dmg, dir === 1 ? 1 : dir === -1 ? -1 : 0, clamp(kb || 0, 0, 400), null);
+    }
+  },
+  buildSnap() {
+    const rs = Object.values(G.remotes).filter(r => !r.away); if (!rs.length) { this.kills = []; return null; }
+    const near = (x, y) => rs.some(r => Math.abs(r.x - x) < 1300 && Math.abs(r.y - y) < 900);
+    const zs = G.zs.filter(z => !z.dead && near(z.x, z.y)).slice(0, 80).map(z => [z.nid, ZT_LIST.indexOf(z.type), Math.round(z.x), Math.round(z.y), z.dir, Math.round(z.hp), Math.round(z.max),
+      (z.climbing ? 1 : 0) | (z.stun > 0 ? 2 : 0) | (z.slam > 0 ? 4 : 0) | (z.elite ? 8 : 0) | (z.awake ? 16 : 0) | (z.onGround ? 32 : 0), Math.round(z.vx), z.w, z.h]);
+    const b = G.boss ? { x: Math.round(G.boss.x), y: Math.round(G.boss.y), dir: G.boss.dir, st: G.boss.state, hp: Math.round(G.boss.hp), max: Math.round(G.boss.max), ph: G.boss.phase } : null;
+    const es = G.eshots.filter(e => near(e.x, e.y)).slice(0, 60).map(e => [ES_LIST.indexOf(e.k), Math.round(e.x), Math.round(e.y), Math.round(e.vx), Math.round(e.vy), e.g || 0, e.w, e.h, e.delay > 0 ? Math.round(e.delay * 100) / 100 : 0]);
+    const pl = G.gates.map(g => g.plates.map(q => (q.on ? 1 : 0)).join(''));
+    const k = this.kills; this.kills = [];
+    return { st: G.stage, lv: G.level, z: zs, b, e: es, pl, k };
+  },
+  applySnap(m) {      // friend: show the host's zombies, boss and enemy shots
+    if (!G || m.st !== G.stage || m.lv !== G.level || !Array.isArray(m.z)) return;
+    const byId = {}; for (const z of G.zs) byId[z.nid] = z;
+    const num = v => typeof v === 'number' && isFinite(v), next = [];
+    for (const a of m.z) {
+      if (!Array.isArray(a) || !num(a[0]) || !num(a[2]) || !num(a[3])) continue;
+      const type = ZT_LIST[a[1]] || 'walker', d = ZTYPES[type];
+      let z = byId[a[0]];
+      if (!z) { const lk = zLook(a[0], d); z = { nid: a[0], type, x: a[2], y: a[3], vx: 0, vy: 0, anim: Math.random() * 10, flash: 0, kickT: 0, dead: false, shirt: lk.shirt, acc: lk.acc, proxy: true }; }
+      z.tx = a[2]; z.ty = a[3]; z.dir = a[4] === -1 ? -1 : 1; z.hp = num(a[5]) ? a[5] : 1; z.max = num(a[6]) && a[6] > 0 ? a[6] : 1;
+      const fl = a[7] | 0; z.climbing = !!(fl & 1); z.stun = fl & 2 ? 0.2 : 0; z.slam = fl & 4 ? 0.3 : 0; z.elite = !!(fl & 8); z.awake = !!(fl & 16); z.onGround = !!(fl & 32);
+      z.vx = num(a[8]) ? a[8] : 0; z.w = num(a[9]) ? a[9] : d.w; z.h = num(a[10]) ? a[10] : d.h; next.push(z);
+    }
+    G.zs = next;
+    if (Array.isArray(m.k)) for (const k of m.k.slice(0, 80)) {      // zombies the host saw die
+      if (!Array.isArray(k)) continue;
+      const type = ZT_LIST[k[3]] || 'walker', d = ZTYPES[type], gone = { nid: k[0], type, x: +k[1] || 0, y: +k[2] || 0, w: k[6] || d.w, h: k[7] || d.h, elite: !!k[4], shirt: zLook(k[0], d).shirt };
+      G.zs = G.zs.filter(z => z.nid !== k[0]);
+      zombieDeathFX(gone);
+      if (k[5] === this.me) { G.kills++; addMeter(G.players[0], CONFIG.meterPerKill); }
+    }
+    if (G.boss && m.b && num(m.b.x)) {
+      const b = G.boss; b.tx = m.b.x; b.ty = m.b.y; b.dir = m.b.dir === 1 ? 1 : -1; b.hp = num(m.b.hp) ? m.b.hp : b.hp; b.max = num(m.b.max) && m.b.max > 0 ? m.b.max : b.max; b.phase = m.b.ph === 2 ? 2 : 1;
+      if (b.x === undefined || Math.abs(b.x - b.tx) > 400) { b.x = b.tx; b.y = b.ty; }
+      const st = typeof m.b.st === 'string' ? m.b.st : 'walk';
+      if (st === 'dead' && b.state !== 'dead') { b.state = 'dead'; b.hp = 0; G.bossDeadT = 3.2; G.slowmo = 2.5; G.cine = 3; SFX.play('bossDie'); shake(20); for (const z of G.zs) zombieDeathFX(z); G.zs = []; }
+      else if (b.state !== 'dead') { if (st === 'stun' && b.state !== 'stun') toast('STUNNED! Double damage!', '#ffe07a', 1.6); b.state = st; }
+    }
+    if (Array.isArray(m.e)) G.eshots = m.e.slice(0, 60).filter(a => Array.isArray(a) && num(a[1]) && num(a[2])).map(a => ({ k: ES_LIST[a[0]] || 'acid', x: a[1], y: a[2], vx: +a[3] || 0, vy: +a[4] || 0, g: +a[5] || 0, w: +a[6] || 14, h: +a[7] || 14, delay: +a[8] || 0, life: 3, rot: 0, hit: [] }));
+    if (Array.isArray(m.pl)) m.pl.forEach((bits, i) => { const g = G.gates[i]; if (g && typeof bits === 'string') g.plates.forEach((q, j) => { const on = bits[j] === '1'; if (on && !q.on) SFX.play('plate'); q.on = on; }); });
   },
   start() { if (!this.isHost()) return; const lvl = { stage: 1, idx: 0, seed: (Math.random() * 4294967295) >>> 0 }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   enterLevel(l, retry) {
@@ -2999,11 +3100,15 @@ const Net = {
     if (!this.playing || !G || G.online !== this.code) { G = newGame(1); G.online = this.code; }
     this.playing = true; closeAccount(); shopOpen = false; paused = false; emoteMenu = false;
     G.stage = l.stage; loadLevel(l.idx, !!retry, l.seed); screen = 'play'; G.clearT = 0;
+    this.kills = []; this.hitsQ = [];
+    if (!this.isHost()) { G.zs = []; G.eshots = []; }       // friends get the zombies from the host
     this.membersChanged(); SFX.play('start');
   },
   tick(dt) {
     if (!this.playing || screen === 'title' || screen === 'lobby') return;
-    for (const id in G.remotes) { const r = G.remotes[id], k = Math.min(1, dt * 12); r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; r.anim += dt * (r.onGround ? Math.abs(r.vx) / 22 : 4); r.flash -= dt; r.age += dt; if (r.age > 4) delete G.remotes[id]; }
+    if (this.isHost() && screen === 'play') { this.snapT -= dt; if (this.snapT <= 0) { this.snapT = 1 / NET_HZ; const sn = this.buildSnap(); if (sn) this.send('snap', sn); } }
+    if (this.isClient() && this.hitsQ.length) { this.hitT -= dt; if (this.hitT <= 0) { this.hitT = 0.08; this.send('hits', { h: this.hitsQ.splice(0, 60) }); } }
+    for (const id in G.remotes) { const r = G.remotes[id], k = Math.min(1, dt * 12); if (r.hitCd > 0) r.hitCd -= dt; r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; r.anim += dt * (r.onGround ? Math.abs(r.vx) / 22 : 4); r.flash -= dt; r.age += dt; if (r.age > 4) delete G.remotes[id]; }
     this.sendT -= dt; if (this.sendT > 0) return; this.sendT = 1 / NET_HZ;
     const p = G.players[0]; if (!p) return; const end = p.rope ? (p.rope.mate ? null : p.rope) : p.hang ? { x: p.hang.ax, y: p.hang.ay } : null;
     this.send('pos', { st: G.stage, lv: G.level, x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, a: Math.round(p.aim * 100) / 100, h: p.h,
@@ -3016,7 +3121,7 @@ const Net = {
     const num = v => typeof v === 'number' && isFinite(v), lw = LV.w * T, lh = LV.h * T;
     if (!num(m.x) || !num(m.y)) return;
     let r = G.remotes[id];
-    if (!r) { r = G.remotes[id] = { uid: id, id: 10, x: m.x, y: m.y, w: 26, h: STAND_H, anim: 0, sx: 1, sy: 1, inv: 0, recoil: 0, reload: 0, guns: [{ id: 'pistol' }], gi: 0, dead: false, rope: null, hook: null, hang: null, flash: 0, age: 0 }; }
+    if (!r) { r = G.remotes[id] = { remote: true, hitCd: 0, uid: id, id: 10, x: m.x, y: m.y, w: 26, h: STAND_H, anim: 0, sx: 1, sy: 1, inv: 0, recoil: 0, reload: 0, guns: [{ id: 'pistol' }], gi: 0, dead: false, rope: null, hook: null, hang: null, flash: 0, age: 0 }; }
     const rank = this.rank(id); r.id = 10 + rank; r.look = LOOKS[rank % LOOKS.length]; r.name = this.cleanName(this.members[id] && this.members[id].name); r.age = 0;
     r.tx = clamp(m.x, -200, lw + 200); r.ty = clamp(m.y, -400, lh + 200);
     r.vx = num(m.vx) ? clamp(m.vx, -2000, 2000) : 0; r.vy = num(m.vy) ? m.vy : 0; r.face = m.f === -1 ? -1 : 1; r.aim = num(m.a) ? m.a : 0;
@@ -3028,10 +3133,20 @@ const Net = {
   },
   leave() {
     if (this.rt) { const rt = this.rt; this.rt = null; rt.close(); }
-    this.online = false; this.playing = false; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
+    this.online = false; this.playing = false; this.kills = []; this.hitsQ = []; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
     if (G) { G.remotes = {}; G.online = false; }
   },
 };
+const ES_LIST = ['acid', 'barrel', 'wave', 'rock'];
+function clientWorld(dt) {      // friend's screen: glide zombies/boss to the host's positions, move enemy shots, slide kicks
+  const p = G.players[0], k = Math.min(1, dt * 12);
+  for (const z of G.zs) {
+    z.x += (z.tx - z.x) * k; z.y += (z.ty - z.y) * k; z.anim += dt; z.flash -= dt; z.kickT -= dt;
+    if (p && isActive(p) && p.slide > 0 && z.kickT <= 0 && overlap(z, p)) { z.kickT = 0.5; hurtZombie(z, CONFIG.slideDamage * dmgMult(p), p.face, 320, p); SFX.play('kick'); shake(3); }
+  }
+  const b = G.boss; if (b && b.tx !== undefined && b.state !== 'dead') { b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; b.anim += dt; b.flash -= dt; }
+  for (const e of G.eshots) { e.rot += dt * 8; if (e.delay > 0) { e.delay -= dt; continue; } if (e.g) e.vy += e.g * dt; e.x += e.vx * dt; e.y += e.vy * dt; }
+}
 function drawRemote(r) {
   if (r.away) ctx.globalAlpha = 0.45;
   if (r.ropeEnd) { const sh = shoulder(r); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(r.ropeEnd.x, r.ropeEnd.y); ctx.strokeStyle = OUT; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#f3e2b4'; ctx.lineWidth = 2.5; ctx.stroke(); }
@@ -3054,7 +3169,7 @@ function renderOnline() {
     '<button class="main" data-a="create">CREATE A ROOM</button><div class="fh">Join a friend</div>' +
     '<div class="addrow"><input id="roomCode" maxlength="5" placeholder="Room code (5 letters)" autocomplete="off" style="text-transform:uppercase"><button class="main sm" data-a="join">JOIN</button></div>' +
     '<div class="msg">' + esc(onlineBusy ? 'Connecting...' : onlineMsg) + '</div><button data-a="close">BACK</button>' +
-    '<div class="you">Zombies are not shared yet: everyone fights their own for now.</div></div>';
+    '<div class="you">The host runs the zombies and bosses. Coins and loot are your own.</div></div>';
   acctBox.querySelectorAll('button').forEach(el => { el.disabled = onlineBusy; el.addEventListener('click', () => onlineAction(el.getAttribute('data-a'))); });
   const inp = acctBox.querySelector('#roomCode'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') onlineAction('join'); });
 }
@@ -3088,7 +3203,7 @@ G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('me
 Account.restore();
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, Account, SUPA, openFriends, Net, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>

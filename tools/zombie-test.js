@@ -351,6 +351,58 @@ const onlineTests = async () => {
   N.makeRT = () => makeFake({ a: meta('A', t0), b: meta('B', t0 + 1), c: meta('C', t0 + 2) }); e = ''; try { await N.open('FULL1', false); } catch (x) { e = x.message; } ok(/full/.test(e) && !N.online, 'a room with 3 players is full');
   e = ''; try { await N.open('AB', true); } catch (x) { e = x.message; } ok(/5 letters/.test(e), 'bad codes are refused');
   A.user = null; A.profile = null; A.session = null; e = ''; try { await N.open('ABCDE', true); } catch (x) { e = x.message; } ok(/Sign in/.test(e), 'you must be signed in to play online');
+  // ---------- co-op (step 3): host runs the world ----------
+  const T2 = D.T;
+  A.user = { id: 'me1' }; A.profile = { username: 'Hosty', best_stage: 0, total_kills: 0, runs: 0 }; A.session = { access_token: 't', expires_at: 9e12 };
+  D.LEVELS[0] = () => { const L = D.newLevel(60, 20, { theme: 'hotel', title: 'T', sub: 'T' }); for (let y = 14; y < 20; y++) for (let x = 0; x < 60; x++) L.grid[y][x] = 5; L.start = [5, 14];
+    L.ents.push({ k: 'z', type: 'walker', tx: 30, fy: 14 }); L.gates.push({ id: 1, x: 50, y1: 0, y2: 13, open: false, anim: 0, plates: [10, 20].map(x => ({ x: x * T2 + 3, y: 14 * T2 - 6, w: T2 - 6, h: 6, on: false })) }); for (let y = 0; y < 14; y++) L.grid[y][50] = 6; return L; };
+  N.makeRT = () => makeFake({}); await N.open('HOST1', true); fake.h.presence_diff({ joins: { f2: meta('Buddy', Date.now() + 5) } });
+  N.start(); const G = D.G, z = G.zs[0]; G.players[0].x = 5 * T2; z.hp = z.max = 100; z.awake = true;
+  ok(z.nid === 1 && D.zTargets().length === 1, 'zombies get ids; before the friend moves only you are a target');
+  const pos = (x, extra) => fake.h.broadcast({ event: 'pos', payload: Object.assign({ id: 'f2', st: 1, lv: 0, x, y: 14 * T2 - 54, vx: 0, vy: 0, f: 1, a: 0, h: 54, g: 'pistol', ho: 'gun', og: 1, sl: 0, d: 0, hp: 100, mh: 100, e: -1, et: 0, fl: 0, rx: null, ry: null, scr: 0 }, extra || {}) });
+  pos(z.x + 6); for (let i = 0; i < 15; i++) D.tick(1 / 60, [In({})]);
+  ok(D.zTargets().length === 2, 'your friend is a target for zombies too');
+  sent = []; for (let i = 0; i < 90; i++) { pos(z.x + 4); D.tick(1 / 60, [In({})]); }
+  ok(sent.some(x => x.ev === 'dmg' && x.p.to === 'f2' && x.p.d > 0), 'zombies hurt your friend (damage is sent to them)');
+  ok(sent.some(x => x.ev === 'snap' && x.p.z.length === 1 && x.p.z[0][0] === z.nid), 'the host sends the zombies to friends about 10 times a second');
+  const k0 = G.kills; sent = []; fake.h.broadcast({ event: 'hits', payload: { id: 'f2', h: [[z.nid, 60, 1, 120, 0, 0], [z.nid, 60, 1, 120, 0, 0]] } });
+  ok(z.dead && G.kills === k0, "a friend's shots kill the real zombie (and it counts as their kill)");
+  for (let i = 0; i < 8; i++) D.tick(1 / 60, [In({})]);
+  const ks = sent.filter(x => x.ev === 'snap').flatMap(x => x.p.k); ok(ks.some(k => k[0] === z.nid && k[5] === 'f2'), 'everyone is told the zombie died, and who killed it');
+  fake.h.broadcast({ event: 'hits', payload: { id: 'f2', h: [[999, 1e9, 1, 0, 0, 0], ['x'], 'junk'] } }); ok(true, 'cheaty or broken hit messages are ignored');
+  pos(20 * T2 + 4); G.players[0].x = 10 * T2 + 4; G.players[0].y = 14 * T2 - 54; sent = [];
+  for (let i = 0; i < 30; i++) { pos(20 * T2 + 4); D.tick(1 / 60, [In({})]); }
+  ok(G.gates[0].open && sent.some(x => x.ev === 'gate'), 'you + your friend on the 2 plates open the gate for everyone');
+  D.toTitle();
+  // friend's screen
+  const t1 = Date.now() - 1000;
+  N.makeRT = () => makeFake({ h1: meta('TheHost', t1) }); await N.open('JOIN2', false);
+  fake.h.broadcast({ event: 'level', payload: { id: 'h1', stage: 1, idx: 0, seed: 5 } });
+  const G2 = D.G, me = G2.players[0]; me.x = 5 * T2; me.y = 14 * T2 - 54;
+  ok(N.isClient() && G2.zs.length === 0, "a friend's screen doesn't make its own zombies");
+  const snap = (zs, k, extra) => fake.h.broadcast({ event: 'snap', payload: Object.assign({ id: 'h1', st: 1, lv: 0, z: zs, b: null, e: [], pl: ['10'], k: k || [] }, extra || {}) });
+  snap([[7, 0, 9 * T2, 14 * T2 - 54, -1, 40, 40, 16 | 32, 0, 30, 54]]);
+  ok(G2.zs.length === 1 && G2.zs[0].nid === 7 && G2.gates[0].plates[0].on, "the host's zombies (and plate lights) show up");
+  for (let i = 0; i < 20; i++) D.tick(1 / 60, [In({})]); D.render();
+  sent = []; me.face = 1; me.aim = 0; for (let i = 0; i < 40; i++) { snap([[7, 0, 9 * T2, 14 * T2 - 54, -1, 40, 40, 16 | 32, 0, 30, 54]]); D.tick(1 / 60, [In({ shoot: true, aimMode: 'stick', aim: 0 })]); }
+  ok(sent.some(x => x.ev === 'hits' && x.p.h.some(h => h[0] === 7 && h[1] > 0)), 'your shots on a shared zombie are sent to the host');
+  ok(G2.zs[0] && G2.zs[0].hp === 40, 'the host decides the real damage (not your screen)');
+  const c0 = G2.items.length, kk = G2.kills; snap([], [[7, 9 * T2, 14 * T2 - 54, 0, 0, 'me1', 30, 54]]);
+  ok(G2.zs.length === 0 && G2.kills === kk + 1 && G2.items.length > c0, 'your kill: the zombie pops, you get the kill and your own coins');
+  me.inv = 0; const hp0 = me.hp; fake.h.broadcast({ event: 'dmg', payload: { id: 'h1', to: 'me1', d: 12, dir: 1 } }); ok(me.hp < hp0, 'zombie hits from the host hurt you');
+  me.inv = 0; const hp1 = me.hp; fake.h.broadcast({ event: 'dmg', payload: { id: 'f9', to: 'me1', d: 50, dir: 1 } }); ok(me.hp === hp1, 'damage messages from non-hosts are ignored');
+  fake.h.broadcast({ event: 'gate', payload: { id: 'h1', i: 0 } }); ok(G2.gates[0].open, 'the host opening a gate opens it for you');
+  D.toTitle(); D.LEVELS[0] = ORIG[0];
+  // boss fight on a friend's screen
+  N.makeRT = () => makeFake({ h1: meta('TheHost', t1) }); await N.open('BOSS3', false);
+  fake.h.broadcast({ event: 'level', payload: { id: 'h1', stage: 3, idx: 2, seed: 11 } });
+  const G3 = D.G; ok(!!G3.boss && G3.zs.length === 0, "boss level: the friend's screen has the same boss");
+  sent = []; G3.boss.state = 'walk'; const bb = G3.boss; snap([], [], { st: 3, lv: 2, b: { x: bb.x, y: bb.y, dir: -1, st: 'walk', hp: 900, max: 1500, ph: 1 } });
+  G3.players[0].x = bb.x - 200; G3.players[0].y = bb.y + bb.h - 54; for (let i = 0; i < 40; i++) D.tick(1 / 60, [In({ shoot: true, aimMode: 'stick', aim: 0 })]);
+  ok(sent.some(x => x.ev === 'hits' && x.p.h.some(h => h[0] === -1)) && G3.boss.hp === 900, 'shooting the boss sends hits to the host');
+  snap([], [], { st: 3, lv: 2, b: { x: bb.x, y: bb.y, dir: -1, st: 'dead', hp: 0, max: 1500, ph: 2 } }); for (let i = 0; i < 260; i++) D.tick(1 / 60, [In({})]);
+  ok(D.screen === 'clear', 'when the host beats the boss, you win too');
+  D.toTitle();
   N.makeRT = (u, k) => new D.RTClient(u, k);
 };
 

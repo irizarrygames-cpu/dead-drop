@@ -199,7 +199,13 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   `Net` = room logic: 5-char code (`ROOM_CHARS`), topic dd-room-CODE, presence {name, at}, host = earliest `at`, max 3.
   Messages: level {stage, idx, seed} (host only; `loadLevel(idx, retry, seed)` gives the same layout), pos (10/s), hello.
   Remote players live in `G.remotes` (drawn by `drawRemote`); screen "lobby"; PLAY ONLINE title button; online game over = REJOIN.
-  Zombies/bosses are NOT synced yet = step 3 (host-authoritative zombies + shared damage + revives).
+  Step 3 (live): host-authoritative co-op. Host runs zombies/boss/eshots; `Net.buildSnap` sends snap 10/s (zombies near
+  friends: [nid,type,x,y,dir,hp,max,flags,vx,w,h], boss, eshots, plate bits, kill events [nid,x,y,type,elite,killer,w,h]).
+  Friends: `Net.isClient()` -> no local zombies, `applySnap` makes proxies, `clientWorld` glides them; `hurtZombie`/`hurtBoss`
+  only show FX + `Net.queueHit` -> "hits" (host `applyHits`, sanity-capped). Host targets friends via `zTargets`/`nearestTarget`,
+  hurts them via `hitTarget` -> "dmg" (friend applies armor). Shared: gates (host decides, "gate"), doors ("door"), key horde
+  ("horde" -> host spawns). Zombie looks come from `zLook(nid)` so everyone sees the same hats. Coins/loot are personal.
+  Not done yet: reviving friends online (online death = REJOIN).
 - Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
   (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.
