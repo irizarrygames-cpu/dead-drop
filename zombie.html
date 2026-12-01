@@ -400,6 +400,7 @@ function fit() {
   let w = Math.round(h * iw / ih);
   if (w < MW) { w = MW; h = Math.round(MW * ih / iw); }            // narrow windows: keep the full width, add height
   if (w > h * 2.4) w = Math.round(h * 2.4);                        // ultra-wide: cap it (thin side bars)
+  if (!layoutReady) { w = MW; h = MH; }      // while the page loads, menu positions are worked out at 960x540
   if (w !== W || h !== H) { W = w; H = h; cv.width = W; cv.height = H; lightCv.width = W; lightCv.height = H; if (layoutReady) relayout(); }
   const sc = Math.min(iw / W, ih / H); cv.style.width = W * sc + 'px'; cv.style.height = H * sc + 'px'; cv.style.marginTop = Math.max(0, (ih - H * sc) / 2) + 'px';
   VM.s = Math.min(W / MW, H / MH); VM.ox = (W - MW * VM.s) / 2; VM.oy = (H - MH * VM.s) / 2;
