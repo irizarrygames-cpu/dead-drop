@@ -298,7 +298,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.screen = 'title'; const ex = D.titleExtras(); ok(ex.some(b => b.id === 'settings') && ex.every(b => b.r[1] + b.r[3] < 540 - 20), 'title has a SETTINGS button above the hint line');
   let e1 = ''; try { D.openSettings(); D.render(); } catch (e) { e1 = e.message; } ok(!e1, 'settings opens without errors' + (e1 ? ' (' + e1 + ')' : ''));
   ok(D.PAUSE_BTNS.length === 4 && D.PAUSE_BTNS[2][0] === 'SETTINGS' && D.PAUSE_BTNS[3][1] + 44 < 540 - 40, 'pause menu has SETTINGS');
-  const html = require('fs').readFileSync(__dirname + '/../zombie.html', 'utf8'), man = JSON.parse(require('fs').readFileSync(__dirname + '/../app/manifest.webmanifest', 'utf8'));
+  const html = require('fs').readFileSync(__dirname + '/../zombie.html', 'utf8'), man = JSON.parse(require('fs').readFileSync(__dirname + '/../app/manifest.json', 'utf8'));
   ok(html.includes('rel="manifest"') && man.icons.some(i => i.sizes === '512x512') && man.icons.some(i => i.sizes === '192x192') && man.display === 'fullscreen', 'installable: manifest with 192 + 512 icons, full screen');
   ok(['icon-192.png', 'icon-512.png', 'icon-180.png', 'sw.js'].every(n => require('fs').existsSync(__dirname + '/../app/' + n)) && /cp app\/\* site\//.test(require('fs').readFileSync(__dirname + '/../render.yaml', 'utf8')), 'app icons + offline helper get deployed');
 }
