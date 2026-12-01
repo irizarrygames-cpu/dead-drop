@@ -343,7 +343,15 @@ const onlineTests = async () => {
   ok(N.playing && D.screen === 'play' && D.G.stage === 2 && sig2() === g1, "the host's level arrives: you get the exact same layout");
   D.nextLevel(); ok(D.G.stage === 2, 'a guest cannot skip to the next stage');
   D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 9999); for (let i = 0; i < 100; i++) D.tick(1 / 60, [In({})]);
-  ok(D.screen === 'over', 'you can still die online'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 2 && sig2() === g1, 'REJOIN puts you back in the same level');
+  ok(D.screen === 'play' && D.G.players[0].downed && !D.G.players[0].dead, 'dying online makes you go DOWN: no game over, no rejoin');
+  const furn0 = D.G.furn.length; ok(sig2() === g1, 'the level does not reset when you go down');
+  { const me = D.G.players[0]; me.inv = 0; const b0 = me.bleed; D.hurtPlayer(me, 20, 1); ok(me.downed && me.bleed < b0, 'zombies hitting you while you are down make you bleed out faster'); }
+  sent = []; for (let i = 0; i < 12; i++) D.tick(1 / 60, [In({})]); ok(sent.some(x => x.ev === 'pos' && x.p.dn === 1 && x.p.bl > 0), 'your friends are told you are down');
+  fake.h.broadcast({ event: 'revived', payload: { id: 'h1', to: 'me1' } }); ok(!D.G.players[0].downed && D.G.players[0].hp === 40, 'a teammate revives you');
+  D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 9999); fake.h.broadcast({ event: 'teamover', payload: { id: 'h1' } }); for (let i = 0; i < 100; i++) D.tick(1 / 60, [In({})]);
+  ok(D.screen === 'over', 'whole team down = game over (decided by the host)'); D.retryLevel(); ok(D.screen === 'over', 'there is no REJOIN: only the host can start again'); D.render();
+  fake.h.broadcast({ event: 'level', payload: { id: 'h1', stage: 1, idx: 0, seed: 77, fresh: 1 } }); ok(D.screen === 'play' && D.G.stage === 1 && D.G.coins === 0, 'the host plays again: everyone restarts from stage 1');
+  fake.h.broadcast({ event: 'level', payload: { id: 'h1', stage: 2, idx: 1, seed: 4242 } });
   fake.h.broadcast({ event: 'level', payload: { id: 'h1', stage: 'x', idx: 99, seed: 1.5 } }); ok(D.G.stage === 2, 'bad level messages are ignored');
   fake.h.presence_diff({ leaves: { h1: meta('TheHost', t0) } }); ok(N.isHost(), 'if the host leaves, the next player becomes host');
   D.toTitle();
@@ -373,6 +381,18 @@ const onlineTests = async () => {
   pos(20 * T2 + 4); G.players[0].x = 10 * T2 + 4; G.players[0].y = 14 * T2 - 54; sent = [];
   for (let i = 0; i < 30; i++) { pos(20 * T2 + 4); D.tick(1 / 60, [In({})]); }
   ok(G.gates[0].open && sent.some(x => x.ev === 'gate'), 'you + your friend on the 2 plates open the gate for everyone');
+  { const me = G.players[0]; me.x = 20 * T2; me.y = 14 * T2 - 54; me.hp = 100; pos(20 * T2 + 20, { dn: 1, bl: 20 }); D.tick(1 / 60, [In({})]);
+    ok(G.remotes.f2.downed && !G.remotes.f2.away, 'your friend goes DOWN and stays in the level');
+    ok(D.zTargets().includes(G.remotes.f2), 'zombies can still go after a downed friend');
+    sent = []; for (let i = 0; i < 110; i++) { pos(20 * T2 + 20, { dn: 1, bl: 20 }); D.tick(1 / 60, [In({ use: true })]); }
+    ok(sent.some(x => x.ev === 'revived' && x.p.to === 'f2'), 'holding E next to your downed friend revives them');
+    ok(sent.some(x => x.ev === 'pos' && x.p.rv === 'f2' && x.p.rvp > 0), 'your friend sees the revive progress');
+    pos(20 * T2 + 20, { dn: 1, bl: 20 }); me.inv = 0; sent = []; D.hurtPlayer(me, 9999); for (let i = 0; i < 100; i++) { pos(20 * T2 + 20, { dn: 1, bl: 20 }); D.tick(1 / 60, [In({})]); }
+    ok(sent.some(x => x.ev === 'teamover') && D.screen === 'over', 'both of you down = game over for everyone');
+    sent = []; D.retryLevel(); ok(sent.some(x => x.ev === 'level' && x.p.fresh && x.p.stage === 1) && D.screen === 'play', 'the host presses PLAY AGAIN and everyone starts over'); }
+  { D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 9999); ok(D.G.players[0].downed, 'host can go down too');
+    fake.h.broadcast({ event: 'cleared', payload: { id: 'f2' } }); ok(D.screen === 'clear', 'a teammate reaching the exit clears the level for the team');
+    sent = []; D.nextLevel(); ok(D.screen === 'play' && D.G.stage === 2 && !D.G.players[0].downed && D.G.players[0].hp > 0, 'next level: downed players are back up'); }
   D.toTitle();
   // friend's screen
   const t1 = Date.now() - 1000;

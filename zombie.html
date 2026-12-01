@@ -793,7 +793,7 @@ function loadLevel(idx, retry, seed) {
 function readInputSafe(i) { try { return readInput(i); } catch (e) { return {}; } }
 function startRun(n) { G = newGame(n); loadLevel(0, false); screen = 'play'; paused = false; SFX.play('start'); }
 function retryLevel() {      // game over = the run is over: start again from stage 1 (best stage is kept)
-  if (Net.online) { G.attempts++; Net.enterLevel(Net.level, true); toast('Back in!', '#7dff8a', 1.5); return; }   // online: rejoin the room's level
+  if (Net.online) { if (Net.isHost()) Net.restartRun(); return; }   // online: only the host restarts the run (for everyone)
   if (G.stage > G.best) saveBest(G.stage);
   startRun(G.n); toast('Back to stage 1. Good luck!', '#ffe07a', 2.5);
 }
@@ -870,7 +870,7 @@ function onClick() {
     for (let i = 0; i < 3; i++) { const x = W / 2 - 330 + i * 230; if (mouse.x > x && mouse.x < x + 200 && mouse.y > 222 && mouse.y < 360) { if (menuSel === i) { screen = 'controls'; SFX.play('select'); } else { menuSel = i; SFX.play('menu'); } } }
   } else if (screen === 'controls') { if (inRect(mouse.x, mouse.y, CTRL_BACK)) screen = 'title'; else startRun(menuSel + 1); }
   else if (screen === 'clear' && G.clearT > 0.8) { if (inRect(mouse.x, mouse.y, CLEAR_SHOP_BTN)) openShop(); else if (!(Net.online && !Net.isHost())) nextLevel(); }
-  else if (screen === 'over' && G.endT > 0.6) { if (inRect(mouse.x, mouse.y, OVER_MENU_BTN)) toTitle(); else retryLevel(); }
+  else if (screen === 'over' && G.endT > 0.6) { if (inRect(mouse.x, mouse.y, OVER_MENU_BTN)) toTitle(); else if (inRect(mouse.x, mouse.y, OVER_RETRY_BTN)) retryLevel(); }
   else if (screen === 'victory' && G.endT > 1) toTitle();
 }
 let padPrev = {};
@@ -1118,10 +1118,15 @@ function stepPlayer(p, raw, dt) {
   if (inp.specialP) useSpecial(p);
   // --- use: revive a teammate, or search furniture ---
   const mate = G.n > 1 ? G.players.find(o => o !== p && o.downed && Math.hypot(o.x - p.x, o.y - p.y) < 70) : null;
-  if (mate && inp.use) {
+  const rmate = !p.bot && Net.online ? nearDownedFriend(p) : null;
+  if (rmate && inp.use) {
+    rmate.revive = (rmate.revive || 0) + dt; p.reviving = rmate.uid;
+    if (rmate.revive >= C.reviveTime) { Net.send('revived', { to: rmate.uid }); rmate.revive = 0; rmate.downed = false; p.reviving = null; SFX.play('revive'); toast('You revived ' + rmate.name + '!', '#7dff8a', 2); }
+  } else if (mate && inp.use) {
     mate.revive += dt * (p.role === 'medic' ? 2 : p.role === 'engineer' ? 1.4 : 1);
     if (mate.revive >= C.reviveTime) reviveP(mate, p.role === 'medic' ? 60 : 40);
   } else {
+    p.reviving = null; for (const id in (G.remotes || {})) if (G.remotes[id].revive > 0 && !(rmate && rmate === G.remotes[id] && inp.use)) G.remotes[id].revive = 0;
     const near = nearestFurn(p);
     if (p.search) {
       if (near !== p.search.f || p.search.f.open) p.search = null;
@@ -1138,6 +1143,7 @@ function stepPlayer(p, raw, dt) {
   }
   G.lockT -= dt;
 }
+function nearDownedFriend(p) { for (const id in (G.remotes || {})) { const r = G.remotes[id]; if (r.downed && !r.away && Math.hypot(r.x - p.x, r.y - p.y) < 80) return r; } return null; }
 function stepDowned(p, inp, dt) {
   p.bleed -= dt;
   if (p.drag) {
@@ -1145,7 +1151,7 @@ function stepDowned(p, inp, dt) {
     if (dist < 50 || d.t <= 0 || !isActive(d.by)) p.drag = null; else { p.vx = dx / dist * 520; p.vy = dy / dist * 520; moveBody(p, dt, true); }
   } else { p.vx = approach(p.vx, inp.x * 50, 600 * dt); moveBody(p, dt); }
   if (p.y > LV.h * T + 120) fellInPit(p);
-  if (p.bleed <= 0) { p.downed = false; p.dead = true; p.revive = 0; toast(p.name + ' is OUT until the next level', '#ff8a7a', 3); checkAllDown(); }
+  if (p.bleed <= 0) { p.downed = false; p.dead = true; p.revive = 0; toast(Net.online && !p.bot ? 'You are OUT. You come back when your team clears the level' : p.name + ' is OUT until the next level', '#ff8a7a', 3.5); checkAllDown(); }
 }
 function fellInPit(p) {
   const mate = G.players.find(o => o !== p && isActive(o) && o.onGround);
@@ -1297,6 +1303,7 @@ function fireGun(p, gd) {
   SFX.play(gun.id, gd.rate < 0.06 ? 0.07 : 0.03);
 }
 function hurtPlayer(p, dmg, dir, raw) {
+  if (p && p.downed && Net.online && !p.dead && screen === 'play' && !(p.inv > 0)) { p.bleed = Math.max(0.5, p.bleed - Math.max(1, dmg) * 0.25); p.inv = 0.6; numPop(p.x + p.w / 2, p.y - 10, 'HURRY!', '#ff5a5a'); SFX.play('hurt', 0.2); return; }
   if (!p || p.inv > 0 || screen !== 'play' || p.hp <= 0 || p.dead || p.downed) return;
   if (!raw) dmg *= 1 + 0.07 * (G.stage - 1); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)))); p.hp -= dmg; p.inv = CONFIG.iframes;
   if (dir) { p.vx = dir * 320; p.vy = Math.min(p.vy, -320); }
@@ -1305,11 +1312,11 @@ function hurtPlayer(p, dmg, dir, raw) {
   burst(p.x + p.w / 2, p.y + 20, 8, { colors: ['#ff4d5e', '#c22a3a'], smin: 80, smax: 240 });
   if (p.hp <= 0) {
     p.hp = 0; p.rope = p.hook = p.hang = null; p.downs++;
-    if (G.n === 1) { p.dead = true; G.deadT = 1.3; SFX.play('die'); G.cine = 1; }
-    else { p.downed = true; p.bleed = CONFIG.bleedTime; p.revive = 0; if (p.h !== STAND_H) setHeight(p, STAND_H); p.slide = 0; p.crouch = false; SFX.play('downed'); toast(p.bot ? p.name + ' is DOWN! Hold ' + (touchUI ? 'USE' : 'E') + ' next to them!' : 'You are DOWN! Your buddy is coming...', '#ff8a7a', 3); checkAllDown(); }
+    if (G.n === 1 && !Net.online) { p.dead = true; G.deadT = 1.3; SFX.play('die'); G.cine = 1; }
+    else { p.downed = true; p.bleed = CONFIG.bleedTime; p.revive = 0; if (p.h !== STAND_H) setHeight(p, STAND_H); p.slide = 0; p.crouch = false; SFX.play('downed'); toast(p.bot ? p.name + ' is DOWN! Hold ' + (touchUI ? 'HELP' : 'E') + ' next to them!' : Net.online ? 'You are DOWN! A teammate can revive you' : 'You are DOWN! Your buddy is coming...', '#ff8a7a', 3); checkAllDown(); }
   }
 }
-function checkAllDown() { if (G.n > 1 && (G.players.every(o => o.dead || o.downed) || G.players.some(o => !o.bot && o.dead)) && G.deadT <= 0) { G.deadT = 1.3; SFX.play('die'); G.cine = 1; } }
+function checkAllDown() { if (Net.online) { Net.checkTeam(); return; } if (G.n > 1 && (G.players.every(o => o.dead || o.downed) || G.players.some(o => !o.bot && o.dead)) && G.deadT <= 0) { G.deadT = 1.3; SFX.play('die'); G.cine = 1; } }
 function nearestFurn(p) {
   if (p.dead || p.downed) return null;
   const cx = p.x + p.w / 2, cy = p.y + p.h; let best = null, bd = 1e9;
@@ -1424,7 +1431,7 @@ function makeElite(z) {     // tougher glowing zombie (more of them in later sta
   if (hitTile(z)) { z.w = ow; z.h = oh; z.x += 0; z.y += z.h * 0.15; }
 }
 function zTargets() {      // who zombies can chase and hurt: you (+ bots) and, when hosting online, your friends
-  const t = G.players.filter(isActive);
+  const t = G.players.filter(p => Net.online ? !p.dead : isActive(p));
   if (Net.online && Net.isHost() && G.remotes) for (const id in G.remotes) { const r = G.remotes[id]; if (!r.away) t.push(r); }
   return t;
 }
@@ -1688,7 +1695,7 @@ function tick(dt, inputs) {
   if (G.hitStop > 0) { G.hitStop -= dt; return; }
   let wdt = dt, pdt = dt;
   if (G.slowmo > 0) { G.slowmo -= dt; wdt = dt * 0.4; pdt = dt * 0.85; }
-  if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (!LV.tutorial) Account.runEnded(G.stage, G.kills); } }
+  if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (Net.online) shopOpen = false; if (!LV.tutorial) Account.runEnded(G.stage, G.kills); } }
   ps.forEach((p, i) => { if (!p.dead) stepPlayer(p, inputs[i] || {}, pdt); else if (G.n === 1) { p.vx *= 0.9; moveBody(p, pdt); } });
   updateGates(wdt);
   if (!Net.isClient()) { G.flowT -= wdt; if (G.flowT <= 0) { G.flowT = CONFIG.flowEvery; updateFlow(); } }
@@ -1746,8 +1753,9 @@ function tick(dt, inputs) {
   if (Net.online) Net.tick(dt);
   if (CONFIG.botTeammates && G.n > 1) botLeash(dt);
   if (LV.tutorial) tutorialTick(dt);
+  if (Net.online && screen === 'play' && G.deadT <= 0 && isActive(ps[0]) && ps[0].x > LV.exitX) { Net.send('cleared', {}); Net.teamClear(); }
   const alive = ps.filter(p => !p.dead && !p.bot);      // exit: every human still in the game must reach it (bots tag along)
-  if (screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && p.x > LV.exitX)) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = 'clear'; G.clearT = 0; SFX.play('clear'); }
+  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && p.x > LV.exitX)) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = 'clear'; G.clearT = 0; SFX.play('clear'); }
 }
 function stepParts(dt) {
   for (const q of G.parts) {
@@ -2431,11 +2439,13 @@ function drawTouch() {
   circ(joy.bx, joy.by, JOY_R); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.stroke();
   circ(joy.bx + joy.x * JOY_R, joy.by + joy.y * JOY_R, 30); ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fill();
   for (const b of TBTN) {
-    const held = tHeld[b.k] !== undefined, ready = b.k === 'special' && (G.n === 2 ? G.teamMeter >= 1 : p.meter >= 1);
+    const helpNow = b.k === 'use' && (nearDownedFriend(p) || G.players.some(o => o !== p && o.downed && Math.hypot(o.x - p.x, o.y - p.y) < 80));
+    const held = tHeld[b.k] !== undefined, ready = (b.k === 'special' && (G.n === 2 ? G.teamMeter >= 1 : p.meter >= 1)) || helpNow;
     ctx.globalAlpha = held ? 0.9 : 0.6; circ(b.x, b.y, b.r);
     ctx.fillStyle = held ? 'rgba(255,224,122,0.7)' : ready ? 'rgba(255,138,90,0.75)' : 'rgba(20,12,30,0.55)'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke();
-    ctx.globalAlpha = 1; txt(b.label, b.x, b.y, b.r > 35 ? 15 : 12, '#fff', 'center', 3);
+    ctx.globalAlpha = 1; txt(helpNow ? 'HELP' : b.label, b.x, b.y, b.r > 35 ? 15 : 12, '#fff', 'center', 3);
+    if (helpNow) { ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 4; circ(b.x, b.y, b.r + 6 + Math.sin(G.t * 8) * 3); ctx.stroke(); }
   }
   circ(PAUSE_BTN.x, PAUSE_BTN.y, PAUSE_BTN.r); ctx.fillStyle = 'rgba(20,12,30,0.6)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.fillRect(PAUSE_BTN.x - 7, PAUSE_BTN.y - 9, 5, 18); ctx.fillRect(PAUSE_BTN.x + 2, PAUSE_BTN.y - 9, 5, 18);
@@ -2732,14 +2742,14 @@ function drawScreen() {
   const won = screen === 'victory';
   panel(W / 2 - 280, 64, 560, 410, { accent: won ? UI.green : UI.red });
   heading(won ? 'YOU SURVIVED' : 'GAME OVER', 112, won ? UI.green : UI.red, 40);
-  ui(won ? 'Nice run!' : Net.online ? 'You got bitten. Rejoin your friends!' : G.n === 1 ? 'You got bitten.' : 'The whole team went down.', W / 2, 148, 13, UI.dim, 'center', 700);
+  ui(won ? 'Nice run!' : Net.online ? 'The whole team went down.' : G.n === 1 ? 'You got bitten.' : 'The whole team went down.', W / 2, 148, 13, UI.dim, 'center', 700);
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60), acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0;
   const rows = [['Stage reached', G.stage], ['Best stage', Math.max(G.best, G.stage)], ['Time', m + ':' + (sec < 10 ? '0' : '') + sec], ['Zombies squashed', G.kills], ['Accuracy', acc + '%'], ['Coins', G.coins]];
   if (G.n > 1) rows.push(['Kills', G.players.map(p => p.name + ' ' + p.kills).join('   ')]);
   if (Account.profile) rows.push(['Saved to account', Account.profile.username]);
   rows.forEach((r, i) => { const y = 182 + i * 30; if (i % 2 === 0) { rr(W / 2 - 250, y - 13, 500, 26, 6); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); }
     ui(r[0], W / 2 - 236, y, 13, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 13, UI.text, 'right', 900); });
-  if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, won ? 'PLAY AGAIN' : Net.online ? 'REJOIN' : 'START OVER', { primary: true, hint: 'ENTER' }); }
+  if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); if (Net.online && !Net.isHost()) ui('Waiting for the host to play again...', OVER_RETRY_BTN[0] + OVER_RETRY_BTN[2] / 2, OVER_RETRY_BTN[1] + 23, 12, UI.text, 'center', 800); else button(OVER_RETRY_BTN, 'PLAY AGAIN', { primary: true, hint: 'ENTER' }); }
 }
 // ================= accounts + cloud saving (Supabase) =================
 // Runs still reset every time. An account only remembers your name, best stage, total kills and number of runs.
@@ -3027,8 +3037,11 @@ const Net = {
     const from = p.id; if (!from || from === this.me || !this.members[from]) return;
     const fromHost = this.order()[0] === from;
     if (ev === 'hello') { if (this.isHost() && this.playing) this.send('level', this.level); }
-    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { this.level = { stage: p.stage, idx: p.idx, seed: p.seed }; this.enterLevel(this.level); } }
+    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed }; this.enterLevel(this.level); } }
     else if (ev === 'pos') this.gotPos(from, p);
+    else if (ev === 'revived') { const me = G.players[0]; if (p.to === this.me && me && me.downed && screen === 'play') { reviveP(me, 40); toast(this.cleanName(this.members[from].name) + ' revived you!', '#7dff8a', 2.5); } }
+    else if (ev === 'cleared') { if (screen === 'play' && this.playing) this.teamClear(); }
+    else if (ev === 'teamover') { if (fromHost && screen === 'play') this.teamOver(); }
     else if (ev === 'snap') { if (fromHost && this.isClient()) this.applySnap(p); }
     else if (ev === 'hits') { if (this.isHost() && Array.isArray(p.h)) this.applyHits(from, p.h); }
     else if (ev === 'dmg') { const me = G.players[0]; if (fromHost && p.to === this.me && me && screen === 'play' && typeof p.d === 'number' && p.d > 0 && p.d < 500) hurtPlayer(me, p.d, p.dir === 1 ? 1 : p.dir === -1 ? -1 : 0); }
@@ -3094,6 +3107,18 @@ const Net = {
     if (Array.isArray(m.e)) G.eshots = m.e.slice(0, 60).filter(a => Array.isArray(a) && num(a[1]) && num(a[2])).map(a => ({ k: ES_LIST[a[0]] || 'acid', x: a[1], y: a[2], vx: +a[3] || 0, vy: +a[4] || 0, g: +a[5] || 0, w: +a[6] || 14, h: +a[7] || 14, delay: +a[8] || 0, life: 3, rot: 0, hit: [] }));
     if (Array.isArray(m.pl)) m.pl.forEach((bits, i) => { const g = G.gates[i]; if (g && typeof bits === 'string') g.plates.forEach((q, j) => { const on = bits[j] === '1'; if (on && !q.on) SFX.play('plate'); q.on = on; }); });
   },
+  teamDown() {      // is everyone in the room down or out?
+    const me = G.players[0]; if (!me || !(me.downed || me.dead)) return false;
+    for (const id of Object.keys(this.members)) { if (id === this.me) continue; const r = G.remotes[id]; if (!r || !(r.downed || r.out)) return false; }
+    return true;
+  },
+  checkTeam() { if (this.isHost() && this.playing && screen === 'play' && G.deadT <= 0 && this.teamDown()) { this.send('teamover', {}); this.teamOver(); } },
+  teamOver() { if (G.deadT > 0) return; G.deadT = 1.3; SFX.play('die'); G.cine = 1; },
+  teamClear() {
+    if (screen !== 'play' || G.deadT > 0) return;
+    const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = 'clear'; G.clearT = 0; SFX.play('clear');
+  },
+  restartRun() { if (!this.isHost()) return; this.playing = false; const lvl = { stage: 1, idx: 0, seed: (Math.random() * 4294967295) >>> 0, fresh: 1 }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   start() { if (!this.isHost()) return; const lvl = { stage: 1, idx: 0, seed: (Math.random() * 4294967295) >>> 0 }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   enterLevel(l, retry) {
     if (!this.validLevel(l)) return;
@@ -3112,7 +3137,7 @@ const Net = {
     this.sendT -= dt; if (this.sendT > 0) return; this.sendT = 1 / NET_HZ;
     const p = G.players[0]; if (!p) return; const end = p.rope ? (p.rope.mate ? null : p.rope) : p.hang ? { x: p.hang.ax, y: p.hang.ay } : null;
     this.send('pos', { st: G.stage, lv: G.level, x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, a: Math.round(p.aim * 100) / 100, h: p.h,
-      g: p.guns[p.gi].id, ho: p.hold || 'gun', og: p.onGround ? 1 : 0, sl: p.slide > 0 ? 1 : 0, d: p.downed || p.dead ? 1 : 0, hp: Math.round(p.hp), mh: maxHp(p),
+      g: p.guns[p.gi].id, ho: p.hold || 'gun', og: p.onGround ? 1 : 0, sl: p.slide > 0 ? 1 : 0, d: p.dead ? 1 : 0, dn: p.downed ? 1 : 0, bl: p.downed ? Math.ceil(p.bleed) : 0, rv: p.reviving || null, rvp: p.reviving && G.remotes[p.reviving] ? Math.round(G.remotes[p.reviving].revive * 100) / 100 : 0, hp: Math.round(p.hp), mh: maxHp(p),
       e: p.emote ? p.emote.id : -1, et: p.emote ? Math.round(p.emote.t * 10) / 10 : 0, fl: p.firedT > 0 ? 1 : 0, rx: end ? Math.round(end.x) : null, ry: end ? Math.round(end.y) : null, scr: screen === 'play' && !paused ? 0 : 1 });
     if (p.firedT > 0) p.firedT = 0;
   },
@@ -3125,10 +3150,13 @@ const Net = {
     const rank = this.rank(id); r.id = 10 + rank; r.look = LOOKS[rank % LOOKS.length]; r.name = this.cleanName(this.members[id] && this.members[id].name); r.age = 0;
     r.tx = clamp(m.x, -200, lw + 200); r.ty = clamp(m.y, -400, lh + 200);
     r.vx = num(m.vx) ? clamp(m.vx, -2000, 2000) : 0; r.vy = num(m.vy) ? m.vy : 0; r.face = m.f === -1 ? -1 : 1; r.aim = num(m.a) ? m.a : 0;
-    r.h = m.h === LOW_H ? LOW_H : STAND_H; r.slide = m.sl ? 1 : 0; r.crouch = !m.sl && r.h === LOW_H; r.onGround = !!m.og; r.downed = false; r.bleed = 0; r.revive = 0; r.hp = num(m.hp) ? m.hp : 100; r.mh = num(m.mh) ? m.mh : 100;
+    r.h = m.h === LOW_H ? LOW_H : STAND_H; r.slide = m.sl ? 1 : 0; r.crouch = !m.sl && r.h === LOW_H; r.onGround = !!m.og; const wasDown = r.downed; r.downed = !!m.dn && !m.d; r.out = !!m.d; r.bleed = num(m.bl) ? m.bl : 0; if (!r.downed || !wasDown) r.revive = r.downed ? (r.revive || 0) : 0;
+    if (m.rv === this.me && G.players[0] && G.players[0].downed && num(m.rvp)) G.players[0].revive = clamp(m.rvp, 0, CONFIG.reviveTime); r.hp = num(m.hp) ? m.hp : 100; r.mh = num(m.mh) ? m.mh : 100;
     r.guns[0].id = GUNS[m.g] ? m.g : 'pistol'; r.hold = m.ho === 'bandage' || m.ho === 'turret' ? m.ho : 'gun';
     r.emote = Number.isInteger(m.e) && m.e >= 0 && m.e < EMOTES.length ? { id: m.e, t: num(m.et) ? m.et : 0 } : null;
     r.ropeEnd = num(m.rx) && num(m.ry) ? { x: m.rx, y: m.ry } : null; r.away = !!m.scr || !!m.d;
+    if (r.downed && !wasDown) toast(r.name + ' is DOWN! Go help them!', '#ff8a7a', 2.5);
+    if (this.isHost()) this.checkTeam();
     if (m.fl && !r.away) { const sh = shoulder(r); G.parts.push({ k: 'flash', x: sh.x + Math.cos(r.aim) * 30, y: sh.y + Math.sin(r.aim) * 30, vx: 0, vy: 0, life: 0.06, max: 0.06, r: 14, c: '#fff2a8', g: 0, rot: r.aim }); }
   },
   leave() {
@@ -3148,6 +3176,7 @@ function clientWorld(dt) {      // friend's screen: glide zombies/boss to the ho
   for (const e of G.eshots) { e.rot += dt * 8; if (e.delay > 0) { e.delay -= dt; continue; } if (e.g) e.vy += e.g * dt; e.x += e.vx * dt; e.y += e.vy * dt; }
 }
 function drawRemote(r) {
+  if (r.downed && !r.away && G.players[0] && Math.hypot(r.x - G.players[0].x, r.y - G.players[0].y) < 160) pill(r.x + r.w / 2, r.y - 74, touchUI ? 'Hold HELP to revive' : 'Hold E to revive', UI.green, 'center', 10);
   if (r.away) ctx.globalAlpha = 0.45;
   if (r.ropeEnd) { const sh = shoulder(r); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(r.ropeEnd.x, r.ropeEnd.y); ctx.strokeStyle = OUT; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#f3e2b4'; ctx.lineWidth = 2.5; ctx.stroke(); }
   const pg = G.n; drawPlayer(r); G.n = pg; ctx.globalAlpha = 1;
