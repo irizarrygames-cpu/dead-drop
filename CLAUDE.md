@@ -221,7 +221,7 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   6 theme-specific zombies, 7 more bosses per theme, 8 events (Halloween/holiday maps), 9 characters + skins bought with coins,
   10 daily challenges, 12 sound settings (music / effects volume), 13 installable phone app (PWA).
   NOT doing: gun mods. Suggested order: saving -> multiplayer -> content.
-- NEW LIST (user, 2026-11-30), main focus first. User said (2026-12-01): DO ALL LISTS IN ORDER, test + deploy each. DONE: 1-7.
+- NEW LIST (user, 2026-11-30), main focus first. User said (2026-12-01): DO ALL LISTS IN ORDER, test + deploy each. DONE: 1-10 (8: no plate gates generated; 9: aimCone 1.3 + multi-point targets; 10: minigun dmg 12, mag 160, pierce 1).
   1 online death = DOWNED, not game over; no REJOIN button online; game keeps running for everyone; zombies keep attacking
   2 teammate revives you (hold HELP/REVIVE, big touch button) 3 whole team down = game over for all, back to stage 1
   4 downed players respawn when a teammate clears the level 5 online death never reloads the level (doors/cabinets stay)

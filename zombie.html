@@ -19,7 +19,7 @@ const CONFIG = {
   hookRange: 520, hookSpeed: 2600, pullSpeed: 1150, pullAccel: 5200, hookCooldown: 0.25, arriveDist: 30, ledgePop: 610,
   playerHp: 100, iframes: 0.8, pitDamage: 20, bandageHeal: 40, maxBandages: 3, searchTime: 0.5,
   lootChance: 0.05, bruteLootChance: 0.35, reviveTime: 1.6, bleedTime: 25, meterPerKill: 0.12,
-  aimCone: 0.5, aimRange: 650, flowEvery: 0.35,
+  aimCone: 1.3, aimRange: 650, flowEvery: 0.35,
   botTeammates: true,   // 2P/3P = you + bots for now (false = local players on one keyboard / gamepads)
 };
 const GUNS = {
@@ -32,7 +32,7 @@ const GUNS = {
   flamer:   { name: 'Scorcher',    dmg: 5,  rate: 0.045, mag: 90,  reload: 1.6,  spread: 0.18, pellets: 1, speed: 750,  kb: 25,  shake: 0.5, kick: 0,   ammo: 90,  price: 180, pierce: 3, life: 0.28, flame: true, blurb: 'short range fire stream' },
   launcher: { name: 'Boom Tube',   dmg: 45, rate: 0.85,  mag: 4,   reload: 1.9,  spread: 0.02, pellets: 1, speed: 900,  kb: 0,   shake: 6,   kick: 200, ammo: 6,   price: 200, boom: 95, grav: 1100, life: 2, blurb: 'exploding grenades' },
   raygun:   { name: 'Zap Ray',     dmg: 20, rate: 0.17,  mag: 20,  reload: 1.3,  spread: 0,    pellets: 1, speed: 3200, kb: 80,  shake: 2,   kick: 0,   ammo: 30,  price: 260, pierce: 99, ray: true, blurb: 'laser through everything' },
-  minigun:  { name: 'Buzzsaw Minigun', dmg: 7, rate: 0.045, mag: 120, reload: 2.4, spread: 0.13, pellets: 1, speed: 1700, kb: 50, shake: 1.5, kick: 30,  ammo: 120, price: 320, blurb: 'a wall of bullets' },
+  minigun:  { name: 'Buzzsaw Minigun', dmg: 12, rate: 0.04, mag: 160, reload: 2.0, spread: 0.07, pellets: 1, speed: 1900, kb: 80, shake: 1.5, kick: 20, ammo: 160, pierce: 1, price: 320, blurb: 'a wall of bullets' },
 };
 const SHOP_GUNS = ['revolver', 'shotgun', 'smg', 'rifle', 'sniper', 'flamer', 'launcher', 'raygun', 'minigun'];
 const magOf = g => Math.round(GUNS[g.id].mag * (1 + 0.2 * (g.lv || 0)));            // gun upgrades: bigger mag,
@@ -168,13 +168,8 @@ function genRooftops(R) {
   const freeAt = (a, b) => used.every(([u1, u2]) => b < u1 || a > u2);
   const last = segs[segs.length - 1];
   segs.forEach((s, i) => {
-    if (s.gate) {
-      const gx = s.x1 - 4; addGate(L, 1, gx, 0, s.top - 1); used.push([gx - 2, gx + 2]);
-      for (let k = 0; k < 3; k++) { addPlate(L, 1, s.x0 + 3 + k * 4, s.top); used.push([s.x0 + 2 + k * 4, s.x0 + 4 + k * 4]); }
-      addHint(L, s.x0 + 7, s.top - 3.4, '#PLATE');
-    }
     if (i === segs.length - 1) { used.push([s.x1 - 5, s.x1]); addD(L, 'hatch', s.x1 - 3, s.top); }
-    if (!s.gate && i > 0) {     // rooftop obstacles (AC units, sheds), 1-2 tiles tall
+    if (i > 0) {     // rooftop obstacles (AC units, sheds), 1-2 tiles tall
       for (let k = R.i(0, 2); k > 0; k--) {
         const ow = R.i(1, 2), oh = R.i(1, 2), ox = R.i(s.x0 + 4, s.x1 - 3 - ow);
         if (ox < s.x0 + 4 || ox + ow > s.x1 - 2 || !freeAt(ox - 2, ox + ow + 1)) continue;
@@ -225,9 +220,8 @@ function genBuilding(R, kind) {
   const res = Array.from({ length: F }, () => []);
   const free = (k, a, b) => res[k].every(([x1, x2]) => b < x1 || a > x2), reserve = (k, a, b) => res[k].push([a, b]);
   const gx = R.i(20, 25);
-  addGate(L, 1, gx, top(0), top(0) + 4); reserve(0, 1, 16); reserve(0, gx - 2, gx + 2);
-  for (let k = 0; k < 3; k++) addPlate(L, 1, 6 + k * 4, floor(0));
-  addHint(L, 10, top(0) + 1.6, '#PLATE'); addHint(L, 6, top(0) + 0.6, '#HANG');
+  reserve(0, 1, 16);        // (no pressure-plate gate any more: the first floor is open)
+  addHint(L, 6, top(0) + 0.6, '#HANG');
   const stairs = [];
   for (let k = 0; k < F - 1; k++) {           // connections from band k down to band k+1
     let sx = 0, ok = false;
@@ -1201,14 +1195,21 @@ function placeTurret(p, life) {
 function addMeter(p, amt) { if (!p) return; if (G.n === 2) G.teamMeter = Math.min(1, G.teamMeter + amt * 0.7); else p.meter = Math.min(1, p.meter + amt); }
 
 // --- aiming + grapple ---
-function aimTargets() { const t = []; for (const z of G.zs) if (!z.dead) t.push([z.x + z.w / 2, z.y + z.h * 0.45]); if (G.boss && G.boss.state !== 'dead') t.push([G.boss.x + G.boss.w / 2, G.boss.y + G.boss.h * 0.4]); return t; }
+function aimTargets() {
+  const t = []; for (const z of G.zs) if (!z.dead) t.push({ x: z.x + z.w / 2, ys: [z.y + z.h * 0.45, z.y + z.h * 0.2, z.y + z.h * 0.75] });
+  const b = G.boss; if (b && b.state !== 'dead' && b.x !== undefined) t.push({ x: b.x + b.w / 2, ys: [b.y + b.h * 0.4, b.y + b.h * 0.15, b.y + b.h * 0.7] });
+  return t;
+}
 function autoAim(p) {
   const sh = shoulder(p), base = p.face > 0 ? 0 : Math.PI; let best = null, bd = CONFIG.aimRange;
-  for (const [tx, ty] of aimTargets()) {
-    const dx = tx - sh.x, dy = ty - sh.y, d = Math.hypot(dx, dy); if (d > bd) continue;
-    const a = Math.atan2(dy, dx); if (Math.abs(angDiff(a, base)) > CONFIG.aimCone) continue;
-    const hit = castRay(sh.x, sh.y, a, d); if (hit >= 0 && hit < d - 20) continue;
-    bd = d; best = a;
+  let bs = 1e9;
+  for (const t of aimTargets()) {
+    for (const ty of t.ys) {       // try a few spots on the target (big bosses: head, chest, legs)
+      const tx = t.x, dx = tx - sh.x, dy = ty - sh.y, d = Math.hypot(dx, dy); if (d > bd) continue;
+      const a = Math.atan2(dy, dx), off = Math.abs(angDiff(a, base)); if (off > CONFIG.aimCone) continue;
+      const hit = castRay(sh.x, sh.y, a, d); if (hit >= 0 && hit < d - 20) continue;
+      const score = d * (1 + off * 0.7); if (score < bs) { bs = score; best = a; } break;
+    }
   }
   return best === null ? base : best;
 }
@@ -1643,7 +1644,7 @@ function botInput(p, dt) {
   }
   if (goalX === null && !r.use && lead !== p && !lead.dead) goalX = lead.x + lead.w / 2 - lead.face * (40 + p.id * 45);
   const sh = shoulder(p); let tgt = null, td = 600;       // fight: aim at the nearest enemy it can see
-  for (const [tx, ty] of aimTargets()) { const d = Math.hypot(tx - sh.x, ty - sh.y); if (d < td) { const a = Math.atan2(ty - sh.y, tx - sh.x), h = castRay(sh.x, sh.y, a, d); if (h < 0 || h > d - 20) { td = d; tgt = a; } } }
+  for (const { x: tx, ys: [ty] } of aimTargets()) { const d = Math.hypot(tx - sh.x, ty - sh.y); if (d < td) { const a = Math.atan2(ty - sh.y, tx - sh.x), h = castRay(sh.x, sh.y, a, d); if (h < 0 || h > d - 20) { td = d; tgt = a; } } }
   if (tgt !== null) { r.aimMode = 'stick'; r.aim = tgt; r.shoot = true; }
   const boss = G.boss && G.boss.state !== 'dead' && G.boss.state !== 'intro' ? G.boss : null;
   if (boss && !r.use) { const bdx = boss.x + boss.w / 2 - mx; if (Math.abs(bdx) < 280) goalX = mx - Math.sign(bdx || 1) * 200; }
@@ -1791,7 +1792,7 @@ function updateTurrets(dt) {
   for (const t of G.turrets) {
     t.t -= dt; t.cd -= dt; if (!t.rest) { moveBody(t, dt); if (t.onGround) t.rest = true; }
     const cx = t.x + t.w / 2, cy = t.y + 10; let best = null, bd = 520;
-    for (const [tx, ty] of aimTargets()) { const d = Math.hypot(tx - cx, ty - cy); if (d < bd) { const a = Math.atan2(ty - cy, tx - cx), h = castRay(cx, cy, a, d); if (h < 0 || h > d - 20) { bd = d; best = a; } } }
+    for (const { x: tx, ys: [ty] } of aimTargets()) { const d = Math.hypot(tx - cx, ty - cy); if (d < bd) { const a = Math.atan2(ty - cy, tx - cx), h = castRay(cx, cy, a, d); if (h < 0 || h > d - 20) { bd = d; best = a; } } }
     if (best !== null) { t.aim = best; if (t.cd <= 0) { t.cd = 0.18; G.bullets.push({ x: cx, y: cy, vx: Math.cos(best) * 1500, vy: Math.sin(best) * 1500, dmg: 7 * (1 + 0.12 * (G.stage - 1)), kb: 40, life: 0.5, hit: true, owner: null }); SFX.play('turret', 0.06); G.parts.push({ k: 'flash', x: cx + Math.cos(best) * 20, y: cy + Math.sin(best) * 20, vx: 0, vy: 0, life: 0.05, max: 0.05, r: 10, c: '#fff2a8', g: 0, rot: best }); } }
   }
   G.turrets = G.turrets.filter(t => t.t > 0);
@@ -2647,7 +2648,7 @@ function levelObjective() {
   if (LV.tutorial) return 'TUTORIAL';
   const gate = G.gates.find(g => !g.open);
   if (LV.theme === 'garage') return 'Defeat ' + (LV.boss ? LV.boss.name : 'the boss') + '!';
-  if (LV.theme === 'dusk') return gate ? 'Cross the rooftops. Open the gate with the plates.' : 'Reach the roof hatch at the end!';
+  if (LV.theme === 'dusk') return gate ? 'Open the gate: stand on the pressure plates' : 'Reach the roof hatch at the end!';
   if (gate) return 'Open the gate: stand on the pressure plates';
   if (G.doors.some(d => !d.open)) return G.keys > 0 ? 'Exit door: ground floor, far right' : 'Find the KEY: search the cabinets on the lower floors';
   return 'Get out to the street!';

@@ -305,6 +305,16 @@ D.touchUI = true; { const r = D.hotbarRects(D.hotbarSlots(p).length)[0]; touch('
 D.touchUI = false; { const rs = D.hotbarRects(12); ok(rs[0][0] >= 244 && rs[11][0] + rs[11][2] <= 948, 'a full desktop hotbar stays clear of the controls box and the screen edge'); }
 p.meter = 1; D.render(); D.G.n = 2; D.G.teamMeter = 1; D.render(); ok(true, 'HUD draws with a full special meter');
 
+// ---------- 11c. list items 8-10 ----------
+{ let gates = 0; D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 40; i++) { D.loadLevel(i % 2, false); gates += D.G.gates.length; } ok(gates === 0, 'no pressure-plate gates in rooftops or buildings any more'); }
+custom(60, 20, L => { flat(L); for (let x = 5; x < 16; x++) L.grid[8][x] = 2; L.start = [8, 8]; });
+{ D.startRun(1); const p = D.G.players[0]; p.x = 9 * T; p.y = 8 * T - 54; p.face = 1; const z = D.spawnZombie('walker', 20, 14, 1); z.hp = z.max = 9999; z.awake = false;
+  D.tick(1 / 60, [In({})]); const a = p.aim; ok(a > 0.2 && a < 1.4, 'auto-aim points DOWN at a zombie below your platform (angle ' + a.toFixed(2) + ')');
+  z.x = 12 * T; z.y = 2 * T; D.G.zs = [z]; for (let y = 0; y < 8; y++) D.LV.grid[y][12] = 0; D.tick(1 / 60, [In({})]); ok(p.aim < -0.3, 'auto-aim points UP at a zombie above you (angle ' + p.aim.toFixed(2) + ')'); }
+D.LEVELS[0] = ORIG[0]; D.startRun(1); D.loadLevel(2, false); { const G = D.G, b = G.boss, p = G.players[0]; b.state = 'walk'; let plat = null;
+  for (let y = 3; y < 14 && !plat; y++) for (let x = 2; x < D.LV.w - 2; x++) if (D.LV.grid[y][x] === 2) { plat = [x, y]; break; }
+  if (plat) { b.x = Math.min((D.LV.w - 5) * T, plat[0] * T + 320); b.y = 15 * T - b.h; p.x = plat[0] * T; p.y = plat[1] * T - 54; p.face = Math.sign(b.x - p.x) || 1; G.zs = []; D.tick(1 / 60, [In({})]); const dy = Math.sin(p.aim); ok(dy > 0.15, 'standing on a garage platform, auto-aim shoots down at the boss'); } else ok(true, 'no suitable platform in this garage layout (skipped)'); }
+ok(D.GUNS.minigun.dmg >= 12 && D.GUNS.minigun.mag >= 160 && D.GUNS.minigun.spread <= 0.07, 'Buzzsaw Minigun is stronger (more damage, bigger mag, tighter spray)');
 // ---------- 11b. online rooms (fake Realtime connection) ----------
 const onlineTests = async () => {
   const N = D.Net, A = D.Account, sig2 = () => D.LV.grid.map(r => r.join('')).join('|');
