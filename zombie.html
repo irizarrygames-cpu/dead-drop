@@ -357,7 +357,7 @@ const TUT = [
   { text: () => 'You are ready! Walk to the flag to finish', x: 101, done: p => p.x > 100 * T },
 ];
 function tutDone() { try { return localStorage.getItem('dd_tut') === '1'; } catch (e) { return false; } }
-function startTutorial() { G = newGame(1); G.tut = { step: 0, t: 0, started: false, shopped: false }; loadLevel('tut', false); screen = 'play'; paused = false; shopOpen = false; emoteMenu = false; SFX.play('start'); }
+function startTutorial() { tryFullscreen(); G = newGame(1); G.tut = { step: 0, t: 0, started: false, shopped: false }; loadLevel('tut', false); screen = 'play'; paused = false; shopOpen = false; emoteMenu = false; SFX.play('start'); }
 function tutorialTick(dt) {
   const p = G.players[0], tu = G.tut; if (!tu || screen !== 'play') return;
   if (p.hp < 40) p.hp = 40;                 // nobody dies in the tutorial
@@ -389,10 +389,31 @@ function drawTutArrow() {
 // ================= canvas =================
 const cv = document.getElementById('c'), mctx = cv.getContext('2d');
 let ctx = mctx;
-const W = 960, H = 540, OUT = '#161a33';
-function fit() { const s = Math.min(innerWidth / W, innerHeight / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; cv.style.marginTop = Math.max(0, (innerHeight - H * s) / 2) + 'px'; }
-addEventListener('resize', fit); fit();
+let W = 960, H = 540;      // the canvas size in game units: it follows the window's shape (no black bars)
+const OUT = '#161a33', MW = 960, MH = 540;      // menus are designed for 960x540 and drawn centered in "menu space"
+const VM = { s: 1, ox: 0, oy: 0 };
 const lightCv = document.createElement('canvas'); lightCv.width = W; lightCv.height = H; const lctx = lightCv.getContext('2d');
+let layoutReady = false;
+function fit() {
+  const iw = Math.max(320, innerWidth || 960), ih = Math.max(200, innerHeight || 540), touchy = layoutReady && touchUI;
+  let h = touchy ? 540 : Math.min(760, Math.max(540, ih));      // PC: bigger windows show more world and a smaller HUD
+  let w = Math.round(h * iw / ih);
+  if (w < MW) { w = MW; h = Math.round(MW * ih / iw); }            // narrow windows: keep the full width, add height
+  if (w > h * 2.4) w = Math.round(h * 2.4);                        // ultra-wide: cap it (thin side bars)
+  if (w !== W || h !== H) { W = w; H = h; cv.width = W; cv.height = H; lightCv.width = W; lightCv.height = H; if (layoutReady) relayout(); }
+  const sc = Math.min(iw / W, ih / H); cv.style.width = W * sc + 'px'; cv.style.height = H * sc + 'px'; cv.style.marginTop = Math.max(0, (ih - H * sc) / 2) + 'px';
+  VM.s = Math.min(W / MW, H / MH); VM.ox = (W - MW * VM.s) / 2; VM.oy = (H - MH * VM.s) / 2;
+}
+addEventListener('resize', fit); fit();
+function toVirt(x, y) { return [(x - VM.ox) / VM.s, (y - VM.oy) / VM.s]; }
+function inMenuSpace(fn) {      // draw a menu in the centered 960x540 space (mouse + W/H switched while it runs)
+  const rw = W, rh = H, mx = mouse.x, my = mouse.y; [mouse.x, mouse.y] = toVirt(mx, my);
+  ctx.save(); ctx.setTransform(VM.s, 0, 0, VM.s, VM.ox, VM.oy); W = MW; H = MH;
+  try { fn(); } finally { W = rw; H = rh; mouse.x = mx; mouse.y = my; ctx.restore(); }
+}
+function menuMode() { return shopOpen || screen !== 'play' || paused || emoteMenu; }
+function fillScreen(style) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = style; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
+function tryFullscreen() { try { const d = document.documentElement; if (!document.fullscreenElement && d && d.requestFullscreen) d.requestFullscreen().catch(() => {}); } catch (e) {} }
 
 // ================= audio (all generated) =================
 const SONGS = {
@@ -598,15 +619,17 @@ const TBTN = [
   { k: 'special', x: W - 42, y: H - 300, r: 28, label: 'V' }, { k: 'emote', x: W - 42, y: H - 362, r: 24, label: 'DANCE' }];
 const tHeld = {};      // button key -> finger id
 const PAUSE_BTN = { x: W - 30, y: 128, r: 20 };
+function relayout() {      // keep the touch buttons anchored to the screen corners after a resize
+  for (const b of TBTN) { if (b.dx === undefined) { b.dx = MW - b.x; b.dy = MH - b.y; } b.x = W - b.dx; b.y = H - b.dy; }
+  PAUSE_BTN.x = W - 30; if (joy.id === null) { joy.bx = 130; joy.by = H - 120; }
+}
 function touchXY(t) { const r = cv.getBoundingClientRect(), rw = +r.width || W, rh = +r.height || H; return [(t.clientX - (+r.left || 0)) * W / rw, (t.clientY - (+r.top || 0)) * H / rh]; }
 function onTouchStart(e) {
-  if (e.preventDefault) e.preventDefault(); SFX.init(); touchUI = true; aimMode = 'keys';
+  if (e.preventDefault) e.preventDefault(); SFX.init(); if (!touchUI) { touchUI = true; fit(); } aimMode = 'keys';
   try { if (!document.fullscreenElement && document.documentElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (er) {}
   for (const t of e.changedTouches) {
     const [x, y] = touchXY(t);
-    if (shopOpen) { shopClick(x, y); continue; }
-    if (screen === 'play' && paused) { pauseClick(x, y); continue; }
-    if (screen === 'play' && emoteMenu) { emoteClick(x, y); continue; }
+    if (shopOpen || (screen === 'play' && (paused || emoteMenu))) { const [vx, vy] = toVirt(x, y), rw = W, rh = H; W = MW; H = MH; try { if (shopOpen) shopClick(vx, vy); else if (paused) pauseClick(vx, vy); else emoteClick(vx, vy); } finally { W = rw; H = rh; } continue; }
     if (screen === 'play') { const hi = hotbarHit(x, y); if (hi >= 0) { pendingSlot = hi + 1; continue; } }
     if (screen !== 'play') { mouse.x = x; mouse.y = y; onClick(); continue; }
     if (Math.hypot(x - PAUSE_BTN.x, y - PAUSE_BTN.y) < PAUSE_BTN.r + 8) { paused = true; continue; }
@@ -820,7 +843,7 @@ function loadLevel(idx, retry, seed) {
   SFX.music(LV.theme);
 }
 function readInputSafe(i) { try { return readInput(i); } catch (e) { return {}; } }
-function startRun(n) { G = newGame(n); loadLevel(0, false); screen = 'play'; paused = false; SFX.play('start'); }
+function startRun(n) { tryFullscreen(); G = newGame(n); loadLevel(0, false); screen = 'play'; paused = false; SFX.play('start'); }
 function retryLevel() {      // game over = the run is over: start again from stage 1 (best stage is kept)
   if (Net.online) { if (Net.isHost()) Net.restartRun(); return; }   // online: only the host restarts the run (for everyone)
   if (G.stage > G.best) saveBest(G.stage);
@@ -886,6 +909,10 @@ function onKey(code) {
   if (screen === 'victory' && G.endT > 1 && (code === 'Enter' || code === 'Space' || code === 'Escape')) toTitle();
 }
 function onClick() {
+  if (menuMode()) { const rx = mouse.x, ry = mouse.y, rw = W, rh = H; [mouse.x, mouse.y] = toVirt(rx, ry); W = MW; H = MH; try { onClickMenu(); } finally { if (mouse.x !== rx || mouse.y !== ry) { mouse.x = rx; mouse.y = ry; } W = rw; H = rh; } return; }
+  onClickMenu();
+}
+function onClickMenu() {
   if (shopOpen) { shopClick(mouse.x, mouse.y); mouse.l = false; return; }
   if (screen === 'play') {
     if (paused) { pauseClick(mouse.x, mouse.y); mouse.l = false; } else if (emoteMenu) { emoteClick(mouse.x, mouse.y); mouse.l = mouse.r = false; }
@@ -1918,7 +1945,7 @@ const SKY = {
   dusk: [makeSkyline(0.15, '#4a2a5e', 'rgba(255,158,107,0.55)', 610, 230, false), makeSkyline(0.35, '#26162f', '#ffd36b', 720, 180, true)],
   hotel: [makeSkyline(0.15, '#1c1c3c', 'rgba(150,170,255,0.45)', 640, 230, false), makeSkyline(0.35, '#100c20', '#ffd36b', 760, 180, true)],
 };
-const STARS = Array.from({ length: 70 }, () => [srnd() * W, srnd() * H * 0.6, srnd() * 1.6 + 0.4, srnd() * 6]);
+const STARS = Array.from({ length: 160 }, () => [srnd() * 1900, srnd() * 500, srnd() * 1.6 + 0.4, srnd() * 6]);
 function drawSky() {
   const th = LV.theme;
   if (th === 'garage') { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#101418'); g.addColorStop(1, '#1d2a22'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); return; }
@@ -2505,15 +2532,15 @@ function render() {
   const bars = screen === 'play' ? Math.min(1, G.cine) * 34 : 46;
   if (bars > 0.5) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bars); ctx.fillRect(0, H - bars, W, bars); }
   if (screen === 'play') { drawHUD(); if (touchUI && !paused) drawTouch(); if (G.card > 0) drawCard(); }
-  else drawScreen();
-  if (paused && !shopOpen) {
+  else inMenuSpace(drawScreen);
+  if (paused && !shopOpen) inMenuSpace(() => {
     dim(0.62); panel(W / 2 - 150, H / 2 - 128, 300, 316, { accent: UI.accent });
     heading('PAUSED', H / 2 - 88, UI.text, 30); ui('stage ' + G.stage + '  \u00b7  ' + G.kills + ' kills', W / 2, H / 2 - 56, 12, UI.dim, 'center', 700);
     PAUSE_BTNS.forEach(([lab, by], i) => button([W / 2 - 100, by, 200, 44], lab, { primary: i === 0, hint: i === 0 ? 'P' : i === 1 ? 'B' : 'X' }));
     coinIcon(W / 2 - 40, H / 2 + 162); ui(G.coins + ' coins', W / 2 - 28, H / 2 + 163, 13, UI.gold, 'left', 900);
-  }
-  if (shopOpen) drawShop();
-  if (emoteMenu && screen === 'play' && !paused) drawEmoteMenu();
+  });
+  if (shopOpen) inMenuSpace(drawShop);
+  if (emoteMenu && screen === 'play' && !paused) inMenuSpace(drawEmoteMenu);
   if (touchUI && innerHeight > innerWidth) { dim(0.94); heading('Turn your phone sideways', H / 2 - 10, UI.gold, 34); ui('Dead Drop plays in landscape', W / 2, H / 2 + 34, 16, UI.dim, 'center', 700); }
   cv.style.cursor = screen === 'play' && aimMode === 'mouse' && !paused && !emoteMenu ? 'none' : uiHover ? 'pointer' : 'default';
 }
@@ -2595,7 +2622,7 @@ function pill(x, y, text, color, align, size) {      // navy pill, like the Mini
   rr(xx, y - 12, w, 25, 12.5); ctx.fillStyle = '#232a55'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
   const was = uiSurf; uiSurf = 'force-dark'; ui(text, xx + w / 2, y + 1, sz, color || UI.text, 'center'); uiSurf = was; return w;
 }
-function dim(a) { uiSurf = 'dark'; uiPanels = []; ctx.fillStyle = 'rgba(22,26,51,' + Math.min(0.9, (a || 0.7) * 0.85) + ')'; ctx.fillRect(0, 0, W, H); }
+function dim(a) { uiSurf = 'dark'; uiPanels = []; fillScreen('rgba(22,26,51,' + Math.min(0.9, (a || 0.7) * 0.85) + ')'); }
 function heading(text, y, color, size) { const sz = size || 34; ctx.save(); ctx.font = sz + 'px ' + UI.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = sz * 0.26; ctx.strokeStyle = INK; ctx.strokeText(text, W / 2, y + sz * 0.09); ctx.strokeText(text, W / 2, y); ctx.fillStyle = color || '#ffffff'; ctx.fillText(text, W / 2, y); ctx.restore(); }
 function drawBandageIcon() { rr(-13, -9, 26, 18, 6); fs('#fdf6ec', 2.5); ctx.fillStyle = '#e8343f'; ctx.fillRect(-2.5, -6, 5, 12); ctx.fillRect(-6, -2.5, 12, 5); }
 function drawTurretIcon() { ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-9, 14); ctx.lineTo(0, 2); ctx.lineTo(9, 14); ctx.stroke(); rr(-10, -10, 20, 14, 4); fs('#f2c032', 2.5); rr(6, -6, 14, 5, 2); fs('#4a4a55', 2); }
@@ -2775,7 +2802,7 @@ function drawCard() {
   ctx.restore();
 }
 function drawScreen() {
-  const vg = ctx.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
   if (screen === 'title') {
     ctx.save(); ctx.shadowColor = 'rgba(255,160,60,0.7)'; ctx.shadowBlur = 34; txt('DEAD DROP', W / 2, 98, 82, '#ffcf4a', 'center', 12); ctx.restore();
     ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
@@ -3395,11 +3422,12 @@ function frame(ts) {
   render();
   requestAnimationFrame(frame);
 }
+layoutReady = true; relayout(); fit();
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>
