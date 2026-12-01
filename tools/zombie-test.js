@@ -252,6 +252,30 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   ok(!bad.length, 'all ' + Object.keys(D.GUNS).length + ' guns hit zombies' + (bad.length ? ' (no damage: ' + bad.join(',') + ')' : '')); }
 D.startRun(1); p = D.G.players[0]; p.guns = [{ id: 'launcher', mag: 4, res: 9, lv: 0 }]; p.gi = 0; p.inv = 0; { const hp = p.hp; run(80, () => ({ shoot: true, aimMode: 'stick', aim: 0.7 })); ok(p.hp === hp && D.G.shots > 0, 'your own grenades never hurt you'); }
 D.startRun(1); p = D.G.players[0]; p.guns = [{ id: 'sniper', mag: 5, res: 9, lv: 0 }]; p.gi = 0; { const zs = [10, 12, 14].map(x => D.spawnZombie('walker', x, 14, 1)); zs.forEach(z => z.hp = z.max = 500); run(20, () => ({ shoot: true })); ok(zs.every(z => z.hp < 500), 'sniper bullets pierce a whole line of zombies'); }
+// ---------- 15/16. new monsters ----------
+custom(60, 20, L => { flat(L); L.start = [5, 14]; });
+{ const NEW = ['crawler', 'exploder', 'shield', 'jumper', 'flyer'];
+  ok(D.ZT_LIST.slice(0, 4).join() === 'walker,runner,spitter,brute' && NEW.every(t => D.ZT_LIST.includes(t) && D.ZTYPES[t]), '5 new monsters exist (online ids of the old ones unchanged)');
+  ok(D.BUILDING_ORDER.every(k => D.THEME_MONS[k] && D.THEME_MONS[k].every(t => D.ZTYPES[t])) && D.THEME_MONS.rooftops, 'every theme has its own special monsters');
+  D.startRun(1); let p = D.G.players[0]; D.G.zs = []; for (const t of NEW) { const z = D.spawnZombie(t, 16, 14, 1); z.awake = true; z.hp = z.max = 9999; }
+  let err = ''; try { run(300, () => { invuln(); return {}; }); D.render(); } catch (e) { err = e.message; }
+  ok(!err && D.G.zs.every(z => Number.isFinite(z.x) && Number.isFinite(z.y)), 'new monsters move + draw without errors' + (err ? ' (' + err + ')' : ''));
+  D.startRun(1); p = D.G.players[0]; D.G.zs = []; const sz = D.spawnZombie('shield', 12, 14, 1); sz.dir = -1;
+  ok(D.shieldBlock(sz, { vx: 500 }) && !D.shieldBlock(sz, { vx: -500 }) && !D.shieldBlock(sz, { vx: 500, boom: 40 }) && !D.shieldBlock(sz, { vx: 500, pierce: 1 }), 'shields block bullets from the front only (not blasts or piercing shots)');
+  const shootAt = type => { D.startRun(1); const q = D.G.players[0]; q.guns = [{ id: 'pistol', mag: 12, res: 99, lv: 0 }]; q.gi = 0; q.hold = 'gun'; D.G.zs = []; const z = D.spawnZombie(type, 12, 14, 1); z.hp = z.max = 9999; run(40, () => { invuln(); return { shoot: true }; }); return 9999 - z.hp; };
+  const dS = shootAt('shield'), dW = shootAt('walker'); ok(dS > 0 && dS < dW * 0.3, 'shooting a shield zombie head-on barely hurts it (' + Math.round(dS) + ' vs ' + Math.round(dW) + ')');
+  D.startRun(1); p = D.G.players[0]; D.G.zs = []; p.inv = 0; const hp0 = p.hp, k0 = D.G.kills, ez = D.spawnZombie('exploder', 8, 14, 1); ez.awake = true; let fused = false;
+  run(200, () => { if (ez.fuse > 0) fused = true; return {}; }); ok(fused && ez.dead && p.hp < hp0 && D.G.kills === k0, 'exploders swell up and blow up next to you (nobody gets the kill)');
+  D.G.zs = []; const e2 = D.spawnZombie('exploder', 20, 14, 1), w2 = D.spawnZombie('walker', 21, 14, 1); w2.hp = w2.max = 500; D.hurtZombie(e2, 999, 1, 0, p); ok(e2.dead && w2.hp < 500, 'shooting an exploder blasts the zombies around it');
+  D.G.zs = []; const jz = D.spawnZombie('jumper', 14, 14, 1); jz.awake = true; let leapt = false; run(150, () => { invuln(); if (jz.vy < -600) leapt = true; return {}; }); ok(leapt, 'jumpers make huge leaps at you');
+  D.G.zs = []; const cz = D.spawnZombie('crawler', 14, 14, 1); ok(cz.h < 30, 'crawlers are low to the ground');
+  custom(60, 20, L => { flat(L); L.start = [5, 14]; for (let y = 6; y < 14; y++) L.grid[y][14] = 5; });
+  D.startRun(1); p = D.G.players[0]; D.G.zs = []; p.inv = 0; const fz = D.spawnZombie('flyer', 19, 14, 1); fz.hp = fz.max = 999; const hp1 = p.hp; const tr = []; run(600, (i) => { if (i % 60 === 0) tr.push(Math.round(fz.x) + ',' + Math.round(fz.y) + (fz.awake ? 'A' : '')); return {}; }); if (!(p.hp < hp1)) console.log(tr.join(' ')); ok(p.hp < hp1, 'flyers fly over walls and dive at you');
+  custom(60, 20, L => { flat(L); L.start = [5, 14]; });
+  const seen = new Set(); for (let i = 0; i < 60; i++) { D.G.stage = 2 + 3 * (i % D.BUILDING_ORDER.length) + 9; D.loadLevel(1, false); D.G.zs.forEach(z => seen.add(z.type)); D.loadLevel(0, false); D.G.zs.forEach(z => seen.add(z.type)); }
+  ok(NEW.every(t => seen.has(t)), 'the new monsters show up in generated levels (' + NEW.filter(t => seen.has(t)).join(', ') + ')'); D.G.stage = 1;
+  const kz = { nid: 1, type: 'exploder', x: 100, y: 100, w: 34, h: 56, shirt: '#fff' }; let e3 = ''; try { D.zombieDeathFX ? D.zombieDeathFX(kz) : 0; } catch (e) { e3 = e.message; } ok(!e3, 'exploder death blast shows on friends\' screens');
+}
 D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel(); ok(D.G.stage === 4 && D.LV.theme === 'dusk', 'after the boss comes stage 4 (rooftops again)');
 { const hp4 = Math.max(...D.G.zs.map(z => z.max)); ok(hp4 > 40, 'zombies are stronger in later stages (toughest has ' + hp4 + ' HP)'); }
 for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');

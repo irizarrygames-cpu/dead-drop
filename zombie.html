@@ -78,7 +78,20 @@ const ZTYPES = {
   runner:  { hp: 24,  speed: 195, touch: 9,  w: 26, h: 50, sight: 560, climb: 160, skin: '#a3d46e', shirt: '#8a4fa8' },
   spitter: { hp: 30,  speed: 70,  touch: 8,  w: 28, h: 52, sight: 600, climb: 90,  skin: '#b6d65a', shirt: '#c27a2e' },
   brute:   { hp: 150, speed: 48,  touch: 14, w: 48, h: 74, sight: 420, climb: 0,   skin: '#8fae6a', shirt: '#3e5f8a', slam: 24 },
+  crawler: { hp: 26,  speed: 105, touch: 9,  w: 36, h: 26, sight: 480, climb: 100, skin: '#8fcf6a', shirt: '#7a5a3e' },      // low: aim down!
+  exploder:{ hp: 36,  speed: 78,  touch: 0,  w: 34, h: 56, sight: 500, climb: 60,  skin: '#a6d65a', shirt: '#d8a02e', boom: 22 },  // blows up next to you
+  shield:  { hp: 60,  speed: 55,  touch: 12, w: 32, h: 56, sight: 460, climb: 0,   skin: '#7cc46a', shirt: '#3a4a6a' },      // blocks bullets from the front
+  jumper:  { hp: 32,  speed: 115, touch: 10, w: 28, h: 52, sight: 560, climb: 140, skin: '#9ad86a', shirt: '#2fa86a' },      // huge leaps
+  flyer:   { hp: 22,  speed: 150, touch: 8,  w: 34, h: 30, sight: 520, climb: 0,   skin: '#b48ae0', shirt: '#5a3a8a', fly: true },  // flies over walls, dives
 };
+// each theme has its own special monsters (they show up more as the stages go up)
+const THEME_MONS = { rooftops: ['jumper', 'flyer'], hotel: ['crawler', 'flyer'], office: ['exploder', 'shield'], school: ['jumper', 'crawler'],
+  restaurant: ['exploder', 'crawler'], hospital: ['crawler', 'exploder'], mall: ['shield', 'jumper'], prison: ['shield', 'shield', 'jumper'],
+  subway: ['jumper', 'crawler'], sewer: ['crawler', 'exploder'], farm: ['jumper', 'flyer'], stadium: ['shield', 'jumper'] };
+function themeMon(R, kind) {      // maybe swap a normal zombie for this theme's special one
+  const m = THEME_MONS[kind], st = (typeof G !== 'undefined' && G && G.stage) || 1;
+  if (!m || R() > Math.min(0.42, 0.14 + 0.03 * (st - 1))) return null; return R.pick(m);
+}
 const FURN_DEF = { cabinet: { w: 44, h: 68 }, drawer: { w: 54, h: 36 }, fridge: { w: 38, h: 74 }, toolbox: { w: 38, h: 24 }, locker: { w: 36, h: 76 } };
 const LOOKS = [
   { name: 'ROOK', jacket: '#e0533d', dark: '#b63c2b', band: '#2f8fd8', pants: '#2c3e66', hair: '#3a2618', skin: '#f1c39b', tag: '#ff6a5a', pack: '#f2c14e' },
@@ -252,7 +265,7 @@ function genRooftops(R) {
       const zx = R.i(Math.max(s.x0 + 2, i === 0 ? 10 : 0), s.x1 - 1);
       if (solid(zx, s.top - 1) || solid(zx, s.top - 2) || solid(zx - 1, s.top - 1) || solid(zx + 1, s.top - 1) || solid(zx - 1, s.top - 2) || solid(zx + 1, s.top - 2)) continue;
       const r = R(), type = (i > 3 && r < 0.12) ? 'brute' : (i > 2 && r < 0.27) ? 'spitter' : (r < 0.45 ? 'runner' : 'walker');
-      addZ(L, type, zx, s.top);
+      addZ(L, (i > 0 && themeMon(R, 'rooftops')) || type, zx, s.top);
     }
     if (EVENT && R.ch(0.5)) addD(L, EVENT === 'winter' ? 'xmastree' : 'jackolantern', R.i(s.x0 + 1, s.x1 - 3), s.top);
     for (let k = R.i(0, 2); k > 0; k--) addD(L, R.pick(['antenna', 'dish', 'vent', 'watertower', 'billboard', 'chimney', 'solar', 'laundry', 'neon', 'skylight', 'pipes', 'flag', 'potplant', 'pigeons']), R.i(s.x0 + 1, s.x1 - 3), s.top);
@@ -330,12 +343,12 @@ function genBuilding(R, kind) {
       for (let n = R.i(1, 2); n > 0; n--) { const kind = (st === 2 || st === 14) && R.ch(0.5) ? 'fridge' : R.pick(K.furn); const x = spot(2); if (x >= 0) { addF(L, kind, x, fy, LOOT(R)); if (k > 0) furnIdx.push(L.ents.length - 1); } }
       for (let n = R.i(1, 3); n > 0; n--) { const kind = R.pick(STYLE_DECOR[st]); if (WALL_DECOR.includes(kind)) addD(L, kind, R.i(ra, rb), fy); else { const x = spot(DECOR_W[kind]); if (x >= 0) addD(L, kind, x, fy); } }
       if (!(k === 0 && ra < 16)) for (let n = R.i(0, 2) + (k > 0 ? 1 : 0); n > 0; n--) {
-        const zx = R.i(ra, rb); if (solid(zx, fy) && !solid(zx, fy - 1) && !solid(zx, fy - 2)) { const r2 = R(); addZ(L, r2 < 0.1 + k * 0.03 ? 'brute' : r2 < 0.25 ? 'spitter' : r2 < 0.45 ? 'runner' : 'walker', zx, fy); }
+        const zx = R.i(ra, rb); if (solid(zx, fy) && !solid(zx, fy - 1) && !solid(zx, fy - 2)) { const r2 = R(); addZ(L, themeMon(R, kind) || (r2 < 0.1 + k * 0.03 ? 'brute' : r2 < 0.25 ? 'spitter' : r2 < 0.45 ? 'runner' : 'walker'), zx, fy); }
       }
     }
   }
   if (furnIdx.length) L.ents[R.pick(furnIdx)].loot = [R.pick(["smg", "rifle", "revolver", "flamer", "shotgun"])];
-  for (let n = 0; n < 6; n++) { const k = n < 3 ? kf : F - 1; for (let t = 0; t < 30; t++) { const x = R.i(3, BW - 4); if (solid(x, floor(k)) && !solid(x, floor(k) - 1) && !solid(x, floor(k) - 2)) { L.horde.push([R.pick(['walker', 'runner', 'walker', 'spitter']), x, floor(k)]); break; } } }
+  for (let n = 0; n < 6; n++) { const k = n < 3 ? kf : F - 1; for (let t = 0; t < 30; t++) { const x = R.i(3, BW - 4); if (solid(x, floor(k)) && !solid(x, floor(k) - 1) && !solid(x, floor(k) - 2)) { L.horde.push([themeMon(R, kind) || R.pick(['walker', 'runner', 'walker', 'spitter']), x, floor(k)]); break; } } }
   addD(L, 'hatchc', 2, 2);
   L.start = [3, floor(0)]; L.exitX = (BW + 2) * T;
   return L;
@@ -1532,19 +1545,28 @@ function hurtZombie(z, dmg, dir, kb, owner, extra) {
 }
 function killZombie(z, owner) {
   const byFriend = Net.online && z.lastHitBy && z.lastHitBy !== Net.me;
-  z.dead = true; if (!byFriend) G.kills++; if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
-  if (Net.online && Net.isHost()) Net.kills.push([z.nid, Math.round(z.x), Math.round(z.y), ZT_LIST.indexOf(z.type), z.elite ? 1 : 0, byFriend ? z.lastHitBy : Net.me, z.w, z.h]);
+  z.dead = true; if (!byFriend && !z.selfBoom) G.kills++; if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
+  if (Net.online && Net.isHost()) Net.kills.push([z.nid, Math.round(z.x), Math.round(z.y), ZT_LIST.indexOf(z.type), z.elite ? 1 : 0, z.selfBoom ? '' : byFriend ? z.lastHitBy : Net.me, z.w, z.h]);
   zombieDeathFX(z);
+  if (z.type === 'exploder') boomDamage(z.x + z.w / 2, z.y + z.h / 2, 95, (z.selfBoom ? ZTYPES.exploder.boom : 14) * (1 + 0.07 * (G.stage - 1)) * (z.elite ? 1.3 : 1));
 }
-const ZT_LIST = ['walker', 'runner', 'spitter', 'brute'];
+const ZT_LIST = ['walker', 'runner', 'spitter', 'brute', 'crawler', 'exploder', 'shield', 'jumper', 'flyer'];     // only ever add to the end (online sends the index)
+function boomDamage(x, y, r, dmg) {      // an exploder's blast: hurts players and other zombies (chain reactions!)
+  for (const p of zTargets()) if (Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r) hitTarget(p, dmg, Math.sign(p.x + p.w / 2 - x) || 1);
+  for (const z of G.zs) if (!z.dead && Math.hypot(z.x + z.w / 2 - x, z.y + z.h / 2 - y) < r + z.w / 2) hurtZombie(z, dmg * 1.5, Math.sign(z.x + z.w / 2 - x) || 1, 260, null);
+}
+function shieldBlock(z, b) {      // shield zombies block bullets hitting the front (explosions, fire, rays, piercing shots and hits from behind get through)
+  return z.type === 'shield' && !(z.stun > 0) && !b.boom && !b.flame && !b.ray && !(b.pierce > 0) && Math.sign(b.vx) === -z.dir;
+}
 function zombieDeathFX(z) {
   G.hitStop = 0.045; shake(z.type === 'brute' ? 9 : 4); SFX.play('zDie', 0.05);
   const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
+  if (z.type === 'exploder') explode(cx, cy, 95, 0);      // just the blast look (damage is done by the host in killZombie)
   burst(cx, cy, z.type === 'brute' ? 26 : 16, { colors: ['#9be15d', '#5fae3a', '#c9ff8a', z.shirt], smin: 100, smax: 380, up: 150, rmin: 3, rmax: 7, life: 0.8 });
   ring(cx, cy, z.w, '#c9ff8a');
   G.parts.push({ k: 'splat', x: cx, y: z.y + z.h, vx: 0, vy: 0, life: 6, max: 6, r: z.w * 0.8, c: '#5fae3a', g: 0, rot: 0 });
   rollLoot(cx, z.y + z.h * 0.5, z.type === 'brute' ? CONFIG.bruteLootChance : CONFIG.lootChance);
-  dropCoins(cx, z.y + z.h * 0.4, ({ walker: 1, runner: 2, spitter: 3, brute: 8 }[z.type] || 1) * (z.elite ? 3 : 1) + Math.floor((G.stage - 1) / 3));
+  dropCoins(cx, z.y + z.h * 0.4, ({ walker: 1, runner: 2, spitter: 3, brute: 8, crawler: 2, exploder: 3, shield: 4, jumper: 2, flyer: 3 }[z.type] || 1) * (z.elite ? 3 : 1) + Math.floor((G.stage - 1) / 3));
 }
 function dropCoins(x, y, v) {
   const n = Math.min(6, Math.max(1, Math.round(v / 2)));
@@ -1552,8 +1574,8 @@ function dropCoins(x, y, v) {
 }
 const zScale = () => (1 + 0.3 * (G.n - 1)) * (1 + 0.18 * (G.stage - 1));     // zombie HP grows every stage
 function makeElite(z) {     // tougher glowing zombie (more of them in later stages)
-  z.elite = true; z.hp *= 2; z.max *= 2; const ow = z.w, oh = z.h; z.w = Math.round(z.w * 1.15); z.h = Math.round(z.h * 1.15); z.x -= (z.w - ow) / 2; z.y -= z.h - oh;
-  if (hitTile(z)) { z.w = ow; z.h = oh; z.x += 0; z.y += z.h * 0.15; }
+  z.elite = true; z.hp *= 2; z.max *= 2; const ow = z.w, oh = z.h, ox = z.x, oy = z.y; z.w = Math.round(z.w * 1.15); z.h = Math.round(z.h * 1.15); z.x -= (z.w - ow) / 2; z.y -= z.h - oh;
+  if (hitTile(z)) { z.w = ow; z.h = oh; z.x = ox; z.y = oy; }      // no room to grow: stay normal size
 }
 function zTargets() {      // who zombies can chase and hurt: you (+ bots) and, when hosting online, your friends
   const t = G.players.filter(p => Net.online ? !p.dead : isActive(p));
@@ -1580,6 +1602,12 @@ function stepZombie(z, dt) {
   const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestTarget(zx, zy);
   const dx = tg ? tg.x + tg.w / 2 - zx : 0, dy = tg ? tg.y + tg.h - zy : 0;
   if (!z.awake && Math.abs(dx) > 1400) return;
+  if (d.fly) { stepFlyer(z, d, dt, tg, dx, dy, spd, hitMul); return; }
+  if (z.type === 'exploder' && z.fuse > 0) {      // about to blow: stand still, swell, then BOOM
+    z.fuse -= dt; z.vx = approach(z.vx, 0, 900 * dt); moveBody(z, dt);
+    if (z.fuse <= 0) { z.selfBoom = true; z.hp = 0; killZombie(z, null); }
+    return;
+  }
   const nav = G.nav[d.climb ? 'light' : 'heavy'], node = bodyNode(z), dist = node >= 0 ? nav.dist[node] : -1;
   if (!z.awake && tg && ((Math.abs(dx) < d.sight && Math.abs(dy) < 170) || (dist >= 0 && dist < 26 && Math.hypot(dx, dy) < 700) || Math.hypot(dx, dy) < 260)) { z.awake = true; SFX.play('zGroan', 0.4); z.groanT = rand(3, 7); }
   if (z.awake && z.groanT <= 0) { z.groanT = rand(3, 8); if (Math.abs(dx) < 800) SFX.play('zGroan', 0.5); }
@@ -1617,6 +1645,10 @@ function stepZombie(z, dt) {
     }
     if (z.type === 'brute' && Math.abs(dx) < 80 && dy > -80 && dy < 30 && z.atkCd <= 0) { z.slam = 0.55; z.atkCd = 1.7; tv = 0; SFX.play('bruteWind'); }
     if (z.type === 'runner' && z.onGround && z.lungeCd <= 0 && Math.abs(dx) < 170 && Math.abs(dy) < 50) { z.vy = -430; z.vx = z.dir * 430; z.lungeCd = 1.4; SFX.play('lunge', 0.2); }
+    if (z.type === 'jumper' && z.onGround && z.lungeCd <= 0 && Math.abs(dx) > 60 && Math.abs(dx) < 430 && dy > -260 && dy < 120) {
+      z.dir = Math.sign(dx) || z.dir; z.vy = dy < -60 ? -880 : -720; z.vx = z.dir * Math.min(460, Math.abs(dx) * 1.5); z.leapT = 0.8; z.lungeCd = rand(1.8, 2.6); SFX.play('leap', 0.3); dust(zx, zy, 6);
+    }
+    if (z.type === 'exploder' && Math.abs(dx) < 70 && dy > -70 && dy < 50) { z.fuse = 0.75; SFX.play('bruteWind', 0.2); tv = 0; }
   } else if (z.pause > 0) z.pause -= dt;
   else {
     tv = z.dir * spd * 0.35; z.wander -= dt;
@@ -1630,11 +1662,35 @@ function stepZombie(z, dt) {
     moveBody(z, dt, true);
   } else {
     z.climbing = false;
-    z.vx = approach(z.vx, tv, (z.onGround ? 900 : 260) * dt);
+    if (z.leapT > 0) z.leapT -= dt;
+    if (!(z.leapT > 0 && !z.onGround)) z.vx = approach(z.vx, tv, (z.onGround ? 900 : 260) * dt);
     moveBody(z, dt);
   }
   z.hitWallLast = z.hitWall;
   if (z.y > LV.h * T + 100) { z.dead = true; return; }
+  zContact(z, d, hitMul, zx);
+}
+function stepFlyer(z, d, dt, tg, dx, dy, spd, hitMul) {      // flies straight at you (no paths needed), bobs, then dives
+  const zx = z.x + z.w / 2;
+  if (!z.awake && tg && Math.hypot(dx, dy) < d.sight) { z.awake = true; SFX.play('zGroan', 0.4); }
+  z.diveT = (z.diveT || 0) - dt; z.upT = (z.upT || 0) - dt; z.diveCd = (z.diveCd === undefined ? rand(1, 2) : z.diveCd) - dt;
+  let gx = 0, gy = Math.sin(z.anim * 2) * 30;
+  if (z.stun > 0) { gx = 0; gy = 80; }
+  else if (z.awake && tg) {
+    const ty = tg.y + tg.h / 2 - (z.y + z.h / 2);
+    if (z.diveT > 0) { gx = Math.sign(dx) * spd * 2.4; gy = Math.sign(ty) * spd * 1.6; }
+    else if (z.upT > 0) { gx = Math.sign(dx) * spd; gy = -spd * 1.6; }      // blocked by a wall: fly up over it
+    else { gx = Math.abs(dx) > 30 ? Math.sign(dx) * spd : 0; gy = (ty - 90) * 2 + Math.sin(z.anim * 3) * 40; if (z.diveCd <= 0 && Math.hypot(dx, ty) < 240) { z.diveT = 0.55; z.diveCd = rand(1.8, 2.8); SFX.play('lunge', 0.2); } }
+    if (Math.abs(dx) > 6) z.dir = Math.sign(dx);
+  } else { gx = z.dir * spd * 0.3; if (Math.random() < dt * 0.4) z.dir *= -1; }
+  z.vx = approach(z.vx, gx, 700 * dt); z.vy = approach(z.vy, clamp(gy, -spd * 2, spd * 2), 700 * dt);
+  z.x += z.vx * dt; if (hitTile(z)) { z.x -= z.vx * dt; z.vx = -z.vx * 0.3; if (!z.awake) z.dir *= -1; else { z.upT = 0.7; z.diveT = 0; } }
+  z.y += z.vy * dt; if (hitTile(z)) { z.y -= z.vy * dt; z.vy = -z.vy * 0.3; z.diveT = 0; }
+  z.onGround = false; z.climbing = false;
+  if (z.y > LV.h * T + 100) { z.dead = true; return; }
+  zContact(z, d, hitMul, zx);
+}
+function zContact(z, d, hitMul, zx) {      // touching players: slide kicks hurt the zombie, otherwise the zombie bites
   for (const p of zTargets()) {
     if (!overlap(z, p)) continue;
     if (!p.remote && p.slide > 0 && z.kickT <= 0) {
@@ -1642,7 +1698,7 @@ function stepZombie(z, dt) {
       if (z.type === 'brute') p.vx = -p.face * 200;
       continue;
     }
-    if (z.atkCd <= 0 && z.slam <= 0 && z.stun <= 0 && (p.inv || 0) <= 0 && !(p.hitCd > 0)) { hitTarget(p, d.touch * hitMul, Math.sign(p.x + p.w / 2 - zx) || 1); z.atkCd = 0.7; }
+    if (d.touch > 0 && z.atkCd <= 0 && z.slam <= 0 && z.stun <= 0 && (p.inv || 0) <= 0 && !(p.hitCd > 0)) { hitTarget(p, d.touch * hitMul, Math.sign(p.x + p.w / 2 - zx) || 1); z.atkCd = 0.7; if (d.fly) { z.diveT = 0; z.vy = -260; } }
   }
 }
 function spit(z, tg) {
@@ -1845,7 +1901,8 @@ function tick(dt, inputs) {
       }
       let stop = false;
       for (const z of G.zs) if (!z.dead && !hs.includes(z) && b.x > z.x && b.x < z.x + z.w && b.y > z.y && b.y < z.y + z.h) {
-        hs.push(z); hurtZombie(z, b.dmg, Math.sign(b.vx) || 1, b.kb, b.owner); if (b.flame) { z.burn = 1.2; if (Net.isClient()) Net.queueHit(z.nid, 0, 0, 0, { burn: 1 }); }
+        const blk = shieldBlock(z, b); if (blk) { numPop(z.x + z.w / 2, z.y - 18, 'BLOCK', '#cfe3ff'); burst(b.x, b.y, 5, { colors: ['#ffffff', '#cfe3ff'], smin: 80, smax: 220, life: 0.25, rmin: 1, rmax: 2.5, k: 'spark' }); SFX.play('kick', 0.08); }
+        hs.push(z); hurtZombie(z, blk ? b.dmg * 0.12 : b.dmg, Math.sign(b.vx) || 1, blk ? 0 : b.kb, b.owner); if (b.flame) { z.burn = 1.2; if (Net.isClient()) Net.queueHit(z.nid, 0, 0, 0, { burn: 1 }); }
         if (b.frost || b.poison) gunEffect(z, b);
         if (b.chain) chainZap(z, b);
         if (landed()) { stop = true; break; }
@@ -2421,20 +2478,58 @@ function drawRope(p) {
   ctx.save(); ctx.translate(end.x, end.y); ctx.rotate(Math.atan2(end.y - sh.y, end.x - sh.x));
   ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -7); ctx.lineTo(-1, 0); ctx.lineTo(-4, 7); ctx.closePath(); fs('#c9ccd6', 2.5); ctx.restore();
 }
+function zEyes(z, x1, y1, r1, x2, y2, r2) {
+  const wob = Math.sin(z.anim * 3) * 0.6, ec = z.elite ? '#ff4d4d' : '#fff6b0';
+  for (const [ex, ey, er] of [[x1, y1, r1], [x2, y2, r2]]) { circ(ex, ey, er); fs(ec, 1.8); ctx.fillStyle = OUT; circ(ex + 1 + wob, ey + 0.5, er * 0.45); ctx.fill(); ctx.fillStyle = '#fff'; circ(ex - er * 0.3, ey - er * 0.35, er * 0.25); ctx.fill(); }
+}
+function zHat(z, hx, hy, sc) { if (z.flash > 0) return; ctx.save(); ctx.translate(hx, hy); ctx.scale(sc, sc); ctx.translate(-3, 47); drawZAcc(z.acc && { hat: z.acc.hat }); ctx.restore(); }
+function drawCrawler(z, col, lw) {      // drags itself along the floor with its arms
+  const a = Math.sin(z.anim * (z.awake ? 12 : 5));
+  rr(-20, -20, 30, 17, 8); fs(col(z.shirt), lw);
+  for (const [ox, ph] of [[2, a], [8, -a]]) { ctx.save(); ctx.translate(ox, -10); ctx.rotate(0.2 + ph * 0.5); rr(0, -3, 18, 7, 3.5); fs(col(ZTYPES.crawler.skin), lw); ctx.restore(); }
+  rr(-30, -14, 13, 9, 4); fs(col('#4a3b32'), lw);
+  circ(14, -16, 12); fs(col(ZTYPES.crawler.skin), lw);
+  if (z.flash > 0) return;
+  zEyes(z, 20, -18, 4.2, 12, -19, 3.4); ctx.fillStyle = '#3a1020'; rr(12, -11, 10, 4, 2); ctx.fill();
+  zHat(z, 14, -16, 0.75);
+}
+function drawFlyer(z, col, lw) {      // a zombie bat-thing with flappy wings
+  const fl = Math.sin(z.anim * (z.diveT > 0 ? 9 : 16));
+  for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * 6, -16); ctx.scale(s, 1); ctx.rotate(-0.3 - fl * 0.55);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(14, -16, 30, -8); ctx.lineTo(24, -2); ctx.lineTo(18, 2); ctx.lineTo(10, 1); ctx.closePath(); fs(col(z.shirt), lw); ctx.restore(); }
+  circ(0, -15, 13); fs(col(ZTYPES.flyer.skin), lw);
+  if (z.flash > 0) return;
+  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.ellipse(-4, -22, 5, 3, -0.5, 0, Math.PI * 2); ctx.fill();
+  zEyes(z, 6, -17, 4.5, -2, -18, 3.6); ctx.fillStyle = '#3a1020'; rr(-2, -9, 10, 4, 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(0, -9, 2, 3); ctx.fillRect(5, -9, 2, 3);
+}
 function drawZombie(z) {
   const d = ZTYPES[z.type], cx = z.x + z.w / 2, fy = z.y + z.h, F = z.flash > 0, col = c => F ? '#ffffff' : c;
   if (z.onGround) shadow(cx, fy, z.w * 0.6);
+  if (z.type === 'crawler' || z.type === 'flyer') {
+    ctx.save(); ctx.translate(cx, fy + (z.type === 'flyer' ? Math.sin(z.anim * 4) * 2 : 0)); ctx.scale(z.dir * z.w / d.w, z.h / d.h);
+    if (z.type === 'crawler') drawCrawler(z, col, 3); else drawFlyer(z, col, 3);
+    ctx.restore();
+    if (z.stun > 0) for (let i = 0; i < 3; i++) { const a2 = G.t * 6 + i * 2.1; txt('*', cx + Math.cos(a2) * 14, z.y - 8 + Math.sin(a2) * 4, 12, '#ffe07a', 'center', 2); }
+    if (z.hp < z.max) { const bw = Math.max(30, z.w); ctx.fillStyle = OUT; ctx.fillRect(cx - bw / 2 - 2, z.y - 16, bw + 4, 8); ctx.fillStyle = '#ff5a5a'; ctx.fillRect(cx - bw / 2, z.y - 14, bw * Math.max(0, z.hp) / z.max, 4); }
+    return;
+  }
+  if (z.type === 'exploder' && z.fuse > 0 && !F) { ctx.save(); ctx.globalAlpha = 0.35 + 0.3 * Math.sin(G.t * 40); ctx.fillStyle = '#ff3a2a'; circ(cx, z.y + z.h * 0.45, z.w * 1.1); ctx.fill(); ctx.restore(); }
   if (z.elite) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const eg = ctx.createRadialGradient(cx, z.y + z.h / 2, 4, cx, z.y + z.h / 2, z.w * 1.3); eg.addColorStop(0, 'rgba(255,60,60,0.45)'); eg.addColorStop(1, 'rgba(255,60,60,0)'); ctx.fillStyle = eg; ctx.fillRect(cx - z.w * 1.3, z.y - z.w * 0.4, z.w * 2.6, z.h + z.w * 0.8); ctx.restore(); }
   ctx.save(); ctx.translate(cx, fy);
   if (z.climbing) ctx.rotate(-z.dir * 0.25);
   ctx.scale(z.dir * z.w / 30, z.h / 54);
   const sp = z.awake ? (z.type === 'runner' ? 16 : 7) : 4, moving = Math.abs(z.vx) > 10 || z.climbing, a = moving ? Math.sin(z.anim * sp) * 0.6 : 0, bob = moving ? Math.abs(Math.sin(z.anim * sp)) * -2 : 0;
   const lw = 3 * 30 / z.w;
-  for (const [lx, la] of [[-6, a], [6, -a]]) { ctx.save(); ctx.translate(lx, -20); ctx.rotate(la); rr(-5, 0, 10, 19, 4); fs(col('#4a3b32'), lw); rr(-5, 16, 13, 6, 3); fs(col('#2a2420'), lw); ctx.restore(); }
+  for (const [lx, la] of [[-6, a], [6, -a]]) { ctx.save(); ctx.translate(lx, -20); ctx.rotate(la); rr(-5, 0, 10, 19, 4); fs(col('#4a3b32'), lw); rr(-5, 16, 13, 6, 3); fs(col('#2a2420'), lw);
+    if (z.type === 'jumper' && !F) { ctx.strokeStyle = '#c9ced8'; ctx.lineWidth = 2.5; ctx.beginPath(); for (let i = 0; i < 4; i++) { ctx.moveTo(-5, 23 + i * 2.2); ctx.lineTo(8, 24 + i * 2.2); } ctx.stroke(); }
+    ctx.restore(); }
   ctx.save(); ctx.translate(0, bob); if (z.type === 'runner') ctx.rotate(0.28); if (z.stun > 0) ctx.rotate(Math.sin(z.anim * 20) * 0.15);
   rr(-13, -44, 26, 27, 8); fs(col(z.shirt), lw);
   if (!F) { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.moveTo(-13, -24); ctx.lineTo(-6, -18); ctx.lineTo(0, -24); ctx.lineTo(6, -18); ctx.lineTo(13, -24); ctx.lineTo(13, -18); ctx.lineTo(-13, -18); ctx.fill(); }
   if (z.type === 'spitter' && !F) { ctx.fillStyle = '#b6ff4a'; circ(0, -32, 6 + Math.sin(z.anim * 6) * 1.5); ctx.fill(); }
+  if (z.type === 'exploder') { const sw = z.fuse > 0 ? 1.25 + Math.sin(G.t * 30) * 0.08 : 1 + Math.sin(z.anim * 3) * 0.04; ctx.save(); ctx.translate(1, -30); ctx.scale(sw, sw); circ(0, 0, 15); fs(col(z.fuse > 0 ? '#ff7a4a' : '#c9e86a'), lw);
+    if (!F) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; circ(-5, -6, 4); ctx.fill(); ctx.fillStyle = 'rgba(120,160,40,0.5)'; circ(6, 4, 3); ctx.fill(); circ(-4, 7, 2); ctx.fill(); } ctx.restore(); }
+  if (z.type === 'jumper' && !F) { ctx.fillStyle = '#ff5a8a'; ctx.fillRect(-13, -44, 26, 4); }
   const armUp = z.slam > 0 ? -1.9 : z.climbing ? -1.4 + Math.sin(z.anim * 10) * 0.4 : -0.1 + Math.sin(z.anim * 5) * 0.12;
   ctx.save(); ctx.translate(4, -38); ctx.rotate(armUp); rr(0, -4, 24, 8, 4); fs(col(d.skin), lw); ctx.restore();
   circ(3, -55, 16); fs(col(d.skin), lw);
@@ -2447,6 +2542,7 @@ function drawZombie(z) {
     ctx.save(); ctx.translate(0, -8); drawZAcc(z.acc); ctx.restore();
   }
   ctx.save(); ctx.translate(-2, -38); ctx.rotate(armUp + (z.climbing ? 0.6 : 0.15)); rr(0, -4, 22, 8, 4); fs(col(d.skin), lw); ctx.restore();
+  if (z.type === 'shield') { rr(14, -66, 9, 58, 3); fs(col(z.stun > 0 ? '#8a97ad' : '#b9c7dd'), lw); if (!F) { ctx.fillStyle = 'rgba(120,200,255,0.55)'; ctx.fillRect(16, -60, 5, 14); ctx.fillStyle = '#ffffff'; ctx.fillRect(16, -38, 5, 2); } }
   ctx.restore(); ctx.restore();
   if (z.stun > 0) for (let i = 0; i < 3; i++) { const a2 = G.t * 6 + i * 2.1; txt('*', cx + Math.cos(a2) * 14, z.y - 8 + Math.sin(a2) * 4, 12, '#ffe07a', 'center', 2); }
   if (z.hp < z.max) { const bw = Math.max(30, z.w); ctx.fillStyle = OUT; ctx.fillRect(cx - bw / 2 - 2, z.y - 16, bw + 4, 8); ctx.fillStyle = '#ff5a5a'; ctx.fillRect(cx - bw / 2, z.y - 14, bw * Math.max(0, z.hp) / z.max, 4); }
@@ -3285,7 +3381,7 @@ const Net = {
     const rs = Object.values(G.remotes).filter(r => !r.away); if (!rs.length) { this.kills = []; return null; }
     const near = (x, y) => rs.some(r => Math.abs(r.x - x) < 1300 && Math.abs(r.y - y) < 900);
     const zs = G.zs.filter(z => !z.dead && near(z.x, z.y)).slice(0, 80).map(z => [z.nid, ZT_LIST.indexOf(z.type), Math.round(z.x), Math.round(z.y), z.dir, Math.round(z.hp), Math.round(z.max),
-      (z.climbing ? 1 : 0) | (z.stun > 0 ? 2 : 0) | (z.slam > 0 ? 4 : 0) | (z.elite ? 8 : 0) | (z.awake ? 16 : 0) | (z.onGround ? 32 : 0), Math.round(z.vx), z.w, z.h]);
+      (z.climbing ? 1 : 0) | (z.stun > 0 ? 2 : 0) | (z.slam > 0 ? 4 : 0) | (z.elite ? 8 : 0) | (z.awake ? 16 : 0) | (z.onGround ? 32 : 0) | (z.fuse > 0 ? 64 : 0), Math.round(z.vx), z.w, z.h]);
     const b = G.boss ? { x: Math.round(G.boss.x), y: Math.round(G.boss.y), dir: G.boss.dir, st: G.boss.state, hp: Math.round(G.boss.hp), max: Math.round(G.boss.max), ph: G.boss.phase } : null;
     const es = G.eshots.filter(e => near(e.x, e.y)).slice(0, 60).map(e => [ES_LIST.indexOf(e.k), Math.round(e.x), Math.round(e.y), Math.round(e.vx), Math.round(e.vy), e.g || 0, e.w, e.h, e.delay > 0 ? Math.round(e.delay * 100) / 100 : 0]);
     const pl = G.gates.map(g => g.plates.map(q => (q.on ? 1 : 0)).join(''));
@@ -3302,7 +3398,7 @@ const Net = {
       let z = byId[a[0]];
       if (!z) { const lk = zLook(a[0], d); z = { nid: a[0], type, x: a[2], y: a[3], vx: 0, vy: 0, anim: Math.random() * 10, flash: 0, kickT: 0, dead: false, shirt: lk.shirt, acc: lk.acc, proxy: true }; }
       z.tx = a[2]; z.ty = a[3]; z.dir = a[4] === -1 ? -1 : 1; z.hp = num(a[5]) ? a[5] : 1; z.max = num(a[6]) && a[6] > 0 ? a[6] : 1;
-      const fl = a[7] | 0; z.climbing = !!(fl & 1); z.stun = fl & 2 ? 0.2 : 0; z.slam = fl & 4 ? 0.3 : 0; z.elite = !!(fl & 8); z.awake = !!(fl & 16); z.onGround = !!(fl & 32);
+      const fl = a[7] | 0; z.climbing = !!(fl & 1); z.stun = fl & 2 ? 0.2 : 0; z.slam = fl & 4 ? 0.3 : 0; z.elite = !!(fl & 8); z.awake = !!(fl & 16); z.onGround = !!(fl & 32); z.fuse = fl & 64 ? 0.3 : 0;
       z.vx = num(a[8]) ? a[8] : 0; z.w = num(a[9]) ? a[9] : d.w; z.h = num(a[10]) ? a[10] : d.h; next.push(z);
     }
     G.zs = next;
@@ -3501,7 +3597,7 @@ layoutReady = true; relayout(); fit();
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
