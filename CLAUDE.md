@@ -226,6 +226,11 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   11 cuter, friendlier art (Survivor.io-style thick outlines, bouncy) - user says current look is stiff / "AI-looking".
   12 ~100 more guns 13 buff the Buzzsaw Minigun (user: "not that good").
   User said (2026-11-30): NOT working on anything right now - wait for them to pick.
+- LIST 3 (user, 2026-11-30): LEVEL CREATOR, like Geometry Dash's creator + online levels:
+  a CREATE section with a level builder (place blocks, platforms, beams, zombies, cabinets, key/door, items, start + exit)
+  b test-play your level, save drafts to your account c upload/publish levels online
+  d browse + play other players' levels (search, newest/popular) e likes/ratings + play counts
+  f (suggested) beat-your-own-level check before publishing, report button, simple moderation, featured levels.
 - User's goal (2026-11-29): the live site is just the DEMO. Plan to grow it a lot: hundreds of maps, many more monsters,
   and real online multiplayer with other people (replace bots). Multiplayer will need a server (e.g. a Render web
   service with WebSockets) feeding each player's input object into `stepPlayer`.
