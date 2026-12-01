@@ -2378,7 +2378,7 @@ function hintText(h) {
 // ================= render =================
 function worldToScreen(x, y) { return [(x - cam.x) * cam.z, (y - cam.y) * cam.z]; }
 function render() {
-  ctx = mctx; uiHover = false;
+  ctx = mctx; uiHover = false; uiSurf = 'dark';
   for (const p of G.players) furnCache.set(p, nearestFurn(p));
   const shx = (Math.random() - 0.5) * G.shake * 2, shy = (Math.random() - 0.5) * G.shake * 2, z = cam.z, vw = W / z, vh = H / z;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2457,12 +2457,14 @@ function drawTouch() {
 // ================= UI kit: every menu + the HUD share this look =================
 const INK = '#161a33';
 const UI = { font: '"Lilita One", "Arial Black", Impact, sans-serif', ink: INK, text: '#ffffff', dim: '#d3d8ff', gold: '#ffe14d', green: '#5df06a', red: '#ff5257', accent: '#ffb21e', blue: '#2f7bff', line: INK };
-let uiHover = false;
+let uiHover = false, uiSurf = 'dark';      // what the next text sits on (white panel = dark text)
 if (typeof document !== 'undefined' && document.fonts && document.fonts.load) { try { document.fonts.load('20px "Lilita One"').catch(() => {}); } catch (e) {} }
 function ui(str, x, y, size, color, align) {      // chunky text: Lilita One with an ink outline (like Mini Strikers)
   ctx.font = size + 'px ' + UI.font; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const c = color || UI.text;
-  if (c !== INK) { ctx.lineWidth = Math.max(2, size * 0.24); ctx.strokeStyle = INK; ctx.strokeText(str, x, y + 1); }
+  let c = color || UI.text;
+  if (uiSurf === 'light' && size <= 15 && (c === UI.text || c === UI.dim)) c = c === UI.dim ? '#5b6394' : INK;   // small text on white panels: plain dark, easy to read
+  else if (c === UI.dim) c = '#c9d0ff';
+  if (c !== INK && c !== '#5b6394') { ctx.lineWidth = size < 14 ? Math.max(1.6, size * 0.17) : Math.max(2.4, size * 0.22); ctx.strokeStyle = INK; ctx.strokeText(str, x, y + (size < 14 ? 0.5 : 1)); }
   ctx.fillStyle = c; ctx.fillText(str, x, y);
 }
 function uiW(str, size) { ctx.font = size + 'px ' + UI.font; return ctx.measureText(str).width || str.length * size * 0.5; }
@@ -2480,7 +2482,7 @@ function surfaceFor(fill) {      // old dark-glass colors -> Mini Strikers color
 function panel(x, y, w, h, o) {
   o = o || {}; const r = o.r === undefined ? 16 : Math.max(6, o.r + 2), S = surfaceFor(o.fill), drop = o.flat ? 4 : 7;
   if (!S.tint) { rr(x, y + drop, w, h, r); ctx.fillStyle = INK; ctx.fill(); }      // hard drop shadow
-  rr(x, y, w, h, r); ctx.fillStyle = S.c; ctx.fill();
+  rr(x, y, w, h, r); ctx.fillStyle = S.c; ctx.fill(); if (!S.tint) uiSurf = S.white ? 'light' : 'dark';
   if (S.low && h > 16) { ctx.save(); rr(x, y, w, h, r); ctx.clip(); ctx.fillStyle = S.low; ctx.fillRect(x, y + h - Math.min(7, h * 0.18), w, 7); if (!S.white) { ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x, y, w, Math.min(h * 0.42, 22)); } ctx.restore(); }
   if (o.accent) { ctx.save(); rr(x, y, w, h, r); ctx.clip(); ctx.fillStyle = o.accent; ctx.fillRect(x, y, w, 6); ctx.restore(); }
   rr(x, y, w, h, r); ctx.strokeStyle = INK; ctx.lineWidth = S.tint ? 2 : (o.flat ? 3 : 4); ctx.stroke();
@@ -2494,7 +2496,7 @@ function button(r, label, o) {
   rr(x, y + press, w, h, rad); ctx.fillStyle = on ? shade(base, 1.12) : base; ctx.fill();
   ctx.save(); rr(x, y + press, w, h, rad); ctx.clip(); ctx.fillStyle = low; ctx.fillRect(x, y + press + h - 6, w, 6); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x, y + press, w, h * 0.4); ctx.restore();
   rr(x, y + press, w, h, rad); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke();
-  ui(label, x + w / 2, y + press + h / 2, o.size || 17, '#ffffff', 'center');
+  const was = uiSurf; uiSurf = 'dark'; ui(label, x + w / 2, y + press + h / 2, o.size || 17, '#ffffff', 'center'); uiSurf = was;
   if (o.hint && !touchUI) keyChip(o.hint, x + w - 12 - uiW(o.hint, 10) - 10, y + press + h / 2, true);
 }
 function keyChip(k, x, y, small) {      // a little white keyboard key
@@ -2507,9 +2509,9 @@ function pill(x, y, text, color, align, size) {      // navy pill, like the Mini
   const sz = size || 12, w = uiW(text, sz) + 24, xx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
   rr(xx, y - 12 + 3, w, 25, 12.5); ctx.fillStyle = INK; ctx.fill();
   rr(xx, y - 12, w, 25, 12.5); ctx.fillStyle = '#232a55'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
-  ui(text, xx + w / 2, y + 1, sz, color || UI.text, 'center'); return w;
+  const was = uiSurf; uiSurf = 'dark'; ui(text, xx + w / 2, y + 1, sz, color || UI.text, 'center'); uiSurf = was; return w;
 }
-function dim(a) { ctx.fillStyle = 'rgba(22,26,51,' + Math.min(0.9, (a || 0.7) * 0.85) + ')'; ctx.fillRect(0, 0, W, H); }
+function dim(a) { uiSurf = 'dark'; ctx.fillStyle = 'rgba(22,26,51,' + Math.min(0.9, (a || 0.7) * 0.85) + ')'; ctx.fillRect(0, 0, W, H); }
 function heading(text, y, color, size) { const sz = size || 34; ctx.save(); ctx.font = sz + 'px ' + UI.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = sz * 0.26; ctx.strokeStyle = INK; ctx.strokeText(text, W / 2, y + sz * 0.09); ctx.strokeText(text, W / 2, y); ctx.fillStyle = color || '#ffffff'; ctx.fillText(text, W / 2, y); ctx.restore(); }
 function drawBandageIcon() { rr(-13, -9, 26, 18, 6); fs('#fdf6ec', 2.5); ctx.fillStyle = '#e8343f'; ctx.fillRect(-2.5, -6, 5, 12); ctx.fillRect(-6, -2.5, 12, 5); }
 function drawTurretIcon() { ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-9, 14); ctx.lineTo(0, 2); ctx.lineTo(9, 14); ctx.stroke(); rr(-10, -10, 20, 14, 4); fs('#f2c032', 2.5); rr(6, -6, 14, 5, 2); fs('#4a4a55', 2); }
@@ -2691,7 +2693,7 @@ function drawScreen() {
     ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
     if (Account.on()) button(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
     if (Account.user) { const n = Account.requests(); button(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
-    if (G.best > 1) pill(16, Account.user ? 118 : Account.on() ? 76 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
+    if (G.best > 1) pill(16, Account.user ? 128 : Account.on() ? 82 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
     for (let i = 0; i < 3; i++) {
       const x = W / 2 - 330 + i * 230, sel = menuSel === i, info = MODE_INFO[i + 1], hv = !touchUI && inRect(mouse.x, mouse.y, [x, 222, 200, 138]), o = sel ? -8 : 0;
       if (hv) uiHover = true;
@@ -2706,7 +2708,7 @@ function drawScreen() {
     lines.forEach((l, i) => { ctx.fillStyle = info.color; circ(W / 2 - 312, 389 + i * 19, 2.5); ctx.fill(); ui(l, W / 2 - 302, 389 + i * 19, 12, i === 0 ? UI.text : UI.dim, 'left', i === 0 ? 800 : 600); });
     if (Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
     const nw = !tutDone(); button(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
-    if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 13, 10, UI.green, 'center', 800);
+    if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 16, 11, UI.green, 'center');
     ui(touchUI ? 'Tap a mode, then tap it again to start' : 'Left / Right or 1-3 to pick  \u00b7  Enter or click to choose', W / 2, H - 16, 11, UI.dim, 'center', 700);
     return;
   }
@@ -2780,7 +2782,7 @@ function drawScreen() {
 // Fill these in from Supabase (Project Settings > API). The anon/public key is meant to be in the page; data is
 // protected by the row-level-security rules in supabase/setup.sql. Leave empty = accounts switched off.
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
-const ACCT_BTN = [16, 16, 170, 40], FRIENDS_BTN = [16, 62, 170, 36], ONLINE_BTN = [W - 196, 84, 180, 40];
+const ACCT_BTN = [16, 16, 170, 40], FRIENDS_BTN = [16, 66, 170, 36], ONLINE_BTN = [W - 196, 90, 180, 40];
 const LOBBY_START = [W / 2 + 10, 400, 200, 44], LOBBY_LEAVE = [W / 2 - 210, 400, 200, 44];
 const Account = {
   user: null, profile: null, session: null, busy: false, msg: '',
