@@ -55,7 +55,7 @@ D.startRun(1);
 for (let lvl = 0; lvl < 3; lvl++) for (let s = 0; s < 120; s++) {
   for (const n of [1, 3]) {
     if (s % 2 && n === 3) continue;
-    D.G.n = n; D.G.stage = lvl === 1 ? 2 + 3 * (s % 4) : 1; D.loadLevel(lvl, false); const L = D.LV, G = D.G; if (lvl === 1) kinds.add(L.kind);
+    D.G.n = n; D.G.stage = lvl === 1 ? 2 + 3 * (s % D.BUILDING_ORDER.length) : 1; D.loadLevel(lvl, false); const L = D.LV, G = D.G; if (lvl === 1) kinds.add(L.kind);
     const bad = m => genFails.push('L' + (lvl + 1) + ' #' + s + ' n' + n + ': ' + m);
     const inSolid = b => { for (let ty = Math.floor(b.y / T); ty <= Math.floor((b.y + b.h - 1) / T); ty++) for (let tx = Math.floor(b.x / T); tx <= Math.floor((b.x + b.w - 1) / T); tx++) if (D.solid(tx, ty)) return true; return false; };
     if (G.zs.some(inSolid)) bad('zombie inside wall');
@@ -78,7 +78,7 @@ for (let lvl = 0; lvl < 3; lvl++) for (let s = 0; s < 120; s++) {
     else if (!G.boss) bad('no boss');
   }
 }
-ok(kinds.size === 4, 'all 4 buildings get generated: ' + [...kinds].join(', ')); D.G.stage = 1;
+ok(kinds.size === D.BUILDING_ORDER.length, 'all ' + D.BUILDING_ORDER.length + ' buildings get generated: ' + [...kinds].join(', ')); D.G.stage = 1;
 ok(genFails.length === 0, 'all 540 generated layouts (3 levels) are beatable and clean' + (genFails.length ? ' -> ' + genFails.slice(0, 5).join(' / ') : ''));
 const sigs = new Set(); for (let i = 0; i < 8; i++) { D.loadLevel(1, false); sigs.add(sig()); }
 ok(sigs.size === 8, 'hotel layout is different every time (' + sigs.size + '/8 unique)');

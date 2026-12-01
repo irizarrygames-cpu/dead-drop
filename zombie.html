@@ -126,7 +126,39 @@ const BUILDINGS = {
   school:     { label: 'a school', names: ['MAPLE HIGH', 'RIVERSIDE ACADEMY', 'WESTFIELD MIDDLE', 'OAKWOOD SCHOOL'], styles: [11, 11, 11, 6, 2, 7], ground: 12, furn: ['locker', 'locker', 'cabinet', 'drawer'] },
   restaurant: { label: 'a restaurant', names: ['BURGER PALACE', 'THE GREASY SPOON', 'DINER 66', 'THE BLUE PLATE', 'NOODLE KING'], styles: [13, 13, 14, 13, 14, 5], ground: 13, furn: ['cabinet', 'drawer', 'locker'] },
 };
-const BUILDING_ORDER = ['hotel', 'office', 'school', 'restaurant'];
+Object.assign(BUILDINGS, {
+  hospital: { label: 'a hospital', names: ['ST. MERCY HOSPITAL', 'GENERAL HOSPITAL', 'CITY CLINIC', 'HOPE MEDICAL'], styles: [15, 15, 15, 6, 4, 2], ground: 6, furn: ['cabinet', 'locker', 'drawer'] },
+  mall:     { label: 'the mall', names: ['MEGA MALL', 'SUNNY PLAZA', 'THE GALLERIA', 'OUTLET CITY'], styles: [16, 16, 16, 13, 6], ground: 16, furn: ['drawer', 'cabinet', 'locker'] },
+  prison:   { label: 'a prison', names: ['IRON GATE PRISON', 'BLOCK D', 'ROCKWALL PEN', 'THE BIG HOUSE'], styles: [17, 17, 17, 4, 14], ground: 17, furn: ['locker', 'locker', 'cabinet'] },
+  subway:   { label: 'the subway', names: ['CENTRAL STATION', 'LINE 7 PLATFORM', 'DOWNTOWN METRO', 'UNDERGROUND HUB'], styles: [18, 18, 18, 6], ground: 18, furn: ['locker', 'drawer', 'cabinet'] },
+  sewer:    { label: 'the sewers', names: ['THE SEWERS', 'STORM DRAIN 4', 'THE PIPEWORKS', 'GUNK TUNNELS'], styles: [19, 19, 19, 4], ground: 19, furn: ['toolbox', 'locker', 'cabinet'] },
+  farm:     { label: 'a farm', names: ['SUNNYSIDE FARM', 'OLD MILL BARN', 'HAPPY ACRES', 'CORNFIELD BARN'], styles: [20, 20, 20, 2, 1], ground: 20, furn: ['toolbox', 'cabinet', 'drawer'] },
+  stadium:  { label: 'the stadium', names: ['MEGA DOME', 'CHAMPIONS ARENA', 'BIG BOWL STADIUM', 'VICTORY FIELD'], styles: [21, 21, 21, 12, 13], ground: 21, furn: ['locker', 'locker', 'cabinet'] },
+});
+const BUILDING_ORDER = ['hotel', 'office', 'school', 'restaurant', 'hospital', 'mall', 'prison', 'subway', 'sewer', 'farm', 'stadium'];
+// themed zombie outfits (same on every screen, because zLook is deterministic)
+const THEME_LOOK = {
+  office: { shirts: ['#3a3f55', '#55597a', '#2f3348'], hats: [null, null, 'headphones'], tie: 0.6 },
+  school: { shirts: ['#c0392b', '#2f7bff', '#f2c032'], hats: ['cap', 'headphones', 'beanie', null] },
+  restaurant: { shirts: ['#f4f4f8', '#e85d5d'], hats: ['chef', 'chef', null] },
+  hospital: { shirts: ['#7fd1c7', '#e8f4f4', '#9bc8e8'], hats: ['surgcap', 'surgcap', null], wrap: 0.4 },
+  mall: { shirts: ['#ff6ab0', '#46d9ff', '#ffe14d', '#8a4fa8'], hats: ['party', 'headphones', 'cap', null] },
+  prison: { shirts: ['#ff8a2a', '#ff8a2a', '#e07a20'], hats: [null, null, 'beanie'], patch: 0.3 },
+  subway: { shirts: ['#2a2f44', '#4a3a5e', '#3d5148'], hats: ['beanie', 'headphones', 'cap', null] },
+  sewer: { shirts: ['#5a6a3a', '#4a5a4e', '#6a5a3a'], hats: ['hardhat', 'bucket', null] },
+  farm: { shirts: ['#3e6fb8', '#3e6fb8', '#b8453e'], hats: ['straw', 'straw', 'cap', null] },
+  stadium: { shirts: ['#e0262c', '#2f7bff', '#ffd21e', '#3fcf4a'], hats: ['cap', 'party', null] },
+};
+// seasonal events: October = Halloween, December (to Jan 6) = winter. ?event=halloween / winter / none to try them.
+function currentEvent() {
+  let q = ''; try { q = ((location.search || '').match(/event=(\w+)/) || [])[1] || ''; } catch (e) {}
+  if (q === 'halloween' || q === 'winter') return q; if (q === 'none') return '';
+  const d = new Date(), m = d.getMonth(), day = d.getDate();
+  if (m === 9 || (m === 10 && day <= 2)) return 'halloween';
+  if (m === 11 || (m === 0 && day <= 6)) return 'winter';
+  return '';
+}
+const EVENT = currentEvent();
 const buildingKind = stage => BUILDING_ORDER[Math.floor((stage - 1) / 3) % BUILDING_ORDER.length];
 
 // ================= tiles + level helpers =================
@@ -222,6 +254,7 @@ function genRooftops(R) {
       const r = R(), type = (i > 3 && r < 0.12) ? 'brute' : (i > 2 && r < 0.27) ? 'spitter' : (r < 0.45 ? 'runner' : 'walker');
       addZ(L, type, zx, s.top);
     }
+    if (EVENT && R.ch(0.5)) addD(L, EVENT === 'winter' ? 'xmastree' : 'jackolantern', R.i(s.x0 + 1, s.x1 - 3), s.top);
     for (let k = R.i(0, 2); k > 0; k--) addD(L, R.pick(['antenna', 'dish', 'vent', 'watertower', 'billboard', 'chimney', 'solar', 'laundry', 'neon', 'skylight', 'pipes', 'flag', 'potplant', 'pigeons']), R.i(s.x0 + 1, s.x1 - 3), s.top);
   });
   const gs = segs[R.i(1, 3)]; const gxp = freeRoof(gs, 1); addI(L, 'gun', gxp >= 0 ? gxp : gs.x0 + 2, gs.top, 'shotgun');
@@ -242,9 +275,11 @@ const STYLE_DECOR = { 1: ['bed', 'flamp', 'painting', 'plant', 'table', 'rug', '
   5: ['tub', 'plant', 'painting', 'mirror'], 6: ['plant', 'painting', 'couch', 'chandelier', 'vending', 'arcade', 'trophy'], 7: ['shelf', 'shelf', 'flamp', 'desk', 'globe', 'fireplace', 'rug'],
   9: ['couch', 'plant', 'painting', 'desk', 'chandelier', 'aquarium', 'piano', 'rug'],
   10: ['cubicle', 'cubicle', 'copier', 'watercooler', 'whiteboard', 'plant', 'clock'], 11: ['schooldesk', 'schooldesk', 'chalkboard', 'shelf', 'globe', 'clock'],
+  15: ['hbed', 'hbed', 'monitor', 'curtain', 'plant', 'clock'], 16: ['rack', 'rack', 'mannequin', 'fountain', 'plant', 'vending', 'banner'], 17: ['cellbars', 'cellbars', 'bunkbed', 'toilet', 'clock'],
+  18: ['bench', 'turnstile', 'subsign', 'vending', 'subsign'], 19: ['pipes', 'grate', 'barrels', 'grate'], 20: ['hay', 'hay', 'tractor', 'crate', 'barrels'], 21: ['banner', 'bench', 'trophy', 'hoop', 'vending', 'banner'],
   12: ['hoop', 'bench', 'trophy', 'cone'], 13: ['booth', 'diningtable', 'diningtable', 'menuboard', 'plant', 'jukebox'], 14: ['stove', 'stove', 'counter', 'pots'] };
-const WALL_DECOR = ['painting', 'clock', 'mirror', 'chandelier', 'whiteboard', 'chalkboard', 'hoop', 'menuboard', 'pots'];
-const DECOR_W = { bed: 3, couch: 3, table: 2, flamp: 1, plant: 1, tv: 2, shelf: 2, tub: 3, counter: 3, desk: 2, painting: 1, clock: 1, car: 4, barrels: 1, crate: 1, pillar: 1, rug: 3, bunkbed: 3, guitar: 1, vending: 2, piano: 3, aquarium: 2, fireplace: 3, arcade: 1, globe: 1, trophy: 1, drumkit: 2, cubicle: 3, copier: 2, watercooler: 1, schooldesk: 2, bench: 3, booth: 3, diningtable: 2, jukebox: 1, stove: 2 };
+const WALL_DECOR = ['painting', 'clock', 'mirror', 'chandelier', 'whiteboard', 'chalkboard', 'hoop', 'menuboard', 'pots', 'subsign', 'banner', 'grate'];
+const DECOR_W = { bed: 3, couch: 3, table: 2, flamp: 1, plant: 1, tv: 2, shelf: 2, tub: 3, counter: 3, desk: 2, painting: 1, clock: 1, car: 4, barrels: 1, crate: 1, pillar: 1, rug: 3, bunkbed: 3, guitar: 1, vending: 2, piano: 3, aquarium: 2, fireplace: 3, arcade: 1, globe: 1, trophy: 1, drumkit: 2, hbed: 3, monitor: 1, curtain: 1, rack: 2, mannequin: 1, fountain: 3, cellbars: 2, toilet: 1, turnstile: 2, pipes: 2, hay: 2, tractor: 4, cubicle: 3, copier: 2, watercooler: 1, schooldesk: 2, bench: 3, booth: 3, diningtable: 2, jukebox: 1, stove: 2 };
 function genBuilding(R, kind) {
   kind = kind || buildingKind(G.stage); const K = BUILDINGS[kind];
   const F = R.i(3, 4), BW = R.i(78, 94), W = BW + 8, H = 6 * F + 2;
@@ -998,10 +1033,14 @@ function toast(text, color, t) { G.toasts.push({ text, color: color || '#fff', t
 
 // ================= spawning =================
 const ZHATS = ['cone', 'cap', 'beanie', 'hardhat', 'chef', 'headphones', 'party', 'bucket'];
-function zLook(nid, d) {      // same zombie id -> same shirt and hat on every screen
+function zLook(nid, d) {      // same zombie id -> same shirt and hat on every screen (themed by the building, plus event hats)
   const r = makeRng((nid * 2654435761 + G.stage * 97 + (typeof G.level === 'number' ? G.level : 0) * 7919) >>> 0);
-  return { shirt: r() < 0.5 ? d.shirt : ['#6a8f4e', '#8f5a4e', '#4e6a8f', '#8f8a4e', '#8f4e7a', '#4e8f8a'][Math.floor(r() * 6)],
-    acc: { hat: r() < 0.4 ? ZHATS[Math.floor(r() * ZHATS.length)] : null, patch: r() < 0.15, tie: r() < 0.2, wrap: r() < 0.15 } };
+  const th = LV && LV.kind && THEME_LOOK[LV.kind];
+  const look = th && r() < 0.75
+    ? { shirt: th.shirts[Math.floor(r() * th.shirts.length)], acc: { hat: th.hats[Math.floor(r() * th.hats.length)], patch: r() < (th.patch || 0.1), tie: r() < (th.tie || 0.1), wrap: r() < (th.wrap || 0.1) } }
+    : { shirt: r() < 0.5 ? d.shirt : ['#6a8f4e', '#8f5a4e', '#4e6a8f', '#8f8a4e', '#8f4e7a', '#4e8f8a'][Math.floor(r() * 6)], acc: { hat: r() < 0.4 ? ZHATS[Math.floor(r() * ZHATS.length)] : null, patch: r() < 0.15, tie: r() < 0.2, wrap: r() < 0.15 } };
+  if (EVENT && r() < 0.4) look.acc.hat = EVENT === 'winter' ? 'santa' : 'pumpkin';
+  return look;
 }
 function spawnZombie(type, tx, fy, scale) {
   const d = ZTYPES[type], hp = Math.round(d.hp * (scale || 1));
@@ -1948,6 +1987,10 @@ const SKY = {
 };
 const STARS = Array.from({ length: 160 }, () => [srnd() * 1900, srnd() * 500, srnd() * 1.6 + 0.4, srnd() * 6]);
 function drawSky() {
+  drawSkyBase();
+  if (EVENT === 'halloween' && LV.theme !== 'garage') { ctx.fillStyle = 'rgba(255,110,20,0.13)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(90,20,120,0.12)'; ctx.fillRect(0, 0, W, H * 0.5); }
+}
+function drawSkyBase() {
   const th = LV.theme;
   if (th === 'garage') { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#101418'); g.addColorStop(1, '#1d2a22'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); return; }
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -1982,7 +2025,11 @@ const ROOM_STYLES = [null,
   { base: '#6e5a32', alt: '#7c663a', low: '#4d3f22', pat: 'diamond' },
   { base: '#3c4a5e', alt: '#435369', low: '#2b3646', pat: 'block' }, { base: '#3f5a4a', alt: '#466654', low: '#7a5a3a', pat: 'stripe' },
   { base: '#8a6a44', alt: '#94744c', low: '#5a4630', pat: 'block' }, { base: '#7a2e34', alt: '#ece4d0', low: '#3a2a2a', pat: 'tile' },
-  { base: '#5e646c', alt: '#6c727a', low: '#43484e', pat: 'tile' }];
+  { base: '#5e646c', alt: '#6c727a', low: '#43484e', pat: 'tile' },
+  { base: '#e3f1ee', alt: '#d3e8e4', low: '#7fb8ae', pat: 'tile' }, { base: '#ffd6ea', alt: '#ffe9f3', low: '#c97aa0', pat: 'diamond' },
+  { base: '#6c7078', alt: '#7a7e86', low: '#4a4d54', pat: 'block' }, { base: '#e8ecf0', alt: '#2f7bff', low: '#8a90a0', pat: 'stripe' },
+  { base: '#33402c', alt: '#3c4a33', low: '#4a6a2a', pat: 'block' }, { base: '#a0442e', alt: '#8e3a26', low: '#6a4a2a', pat: 'stripe' },
+  { base: '#24356e', alt: '#2c3f80', low: '#3fcf4a', pat: 'stripe' }];
 function renderMap() {
   const mw = LV.w * T, mh = LV.h * T;
   if (!mapCanvas) mapCanvas = document.createElement('canvas');
@@ -2043,7 +2090,8 @@ function drawAllTiles() {
       const o = (ty % 2) * 10; ctx.fillRect(X + 10 + o, Y, 2, 13); ctx.fillRect(X + 30 - o, Y + 15, 2, 12); ctx.fillRect(X + 10 + o, Y + 29, 2, 11);
       const deep = isSolidDraw(tx, ty - 2) && isSolidDraw(tx, ty - 1) && isSolidDraw(tx - 1, ty) && isSolidDraw(tx + 1, ty);
       if (deep && hash(tx, ty) % 5 === 0) { rr(X + 8, Y + 6, 24, 28, 3); fs(hash(ty, tx) % 3 ? '#2a2140' : '#ffcf6b', 3); ctx.fillStyle = OUT; ctx.fillRect(X + 19, Y + 6, 2, 28); }
-      if (capTop) { ctx.fillStyle = '#d8c6a6'; ctx.fillRect(X - 2, Y, T + 4, 9); ctx.fillStyle = '#a8957a'; ctx.fillRect(X - 2, Y + 7, T + 4, 3); }
+      if (capTop && EVENT === 'winter') { ctx.fillStyle = '#ffffff'; rr(X - 3, Y - 4, T + 6, 11, 5); ctx.fill(); ctx.fillStyle = '#dfe8ff'; ctx.fillRect(X - 2, Y + 4, T + 4, 3); if (hash(tx, ty) % 3 === 0) { ctx.fillStyle = '#e8f4ff'; ctx.beginPath(); ctx.moveTo(X + 10, Y + 7); ctx.lineTo(X + 13, Y + 17); ctx.lineTo(X + 16, Y + 7); ctx.fill(); } }
+      else if (capTop) { ctx.fillStyle = '#d8c6a6'; ctx.fillRect(X - 2, Y, T + 4, 9); ctx.fillStyle = '#a8957a'; ctx.fillRect(X - 2, Y + 7, T + 4, 3); }
     } else if (v === P) {
       rr(X, Y, T, 11, 2); fs(garage ? '#6a7078' : '#c08648', 2.5); ctx.fillStyle = garage ? '#3a3f46' : '#7e5129'; ctx.fillRect(X + 4, Y + 11, 4, 8); ctx.fillRect(X + T - 8, Y + 11, 4, 8);
     } else if (v === BEAM) {
@@ -2138,6 +2186,22 @@ function drawDecor(kind, tx, fy) {
     case 'jukebox': rr(x + 2, y - 76, 36, 76, 14); fs('#c0392b', 3); rr(x + 8, y - 64, 24, 22, 8); fs('#ffd84a', 2); ctx.fillStyle = '#7ff6ff'; ctx.fillRect(x + 10, y - 36, 20, 4); LV.lights.push({ x: x + 20, y: y - 50, r: 100, a: 0.6, tv: true }); break;
     case 'stove': rr(x + 2, y - 44, 76, 44, 3); fs('#c9ccd6', 3); ctx.fillStyle = OUT; ctx.fillRect(x + 10, y - 30, 60, 22); for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(x + 22 + i * 36, y - 47, 12, 3, 0, 0, Math.PI * 2); ctx.fillStyle = '#ff8a2a'; ctx.fill(); } rr(x + 14, y - 66, 26, 18, 3); fs('#8a8f99', 2.5); LV.lights.push({ x: x + 40, y: y - 46, r: 90, a: 0.5, flick: true }); break;
     case 'pots': ctx.fillStyle = OUT; ctx.fillRect(x - 10, y - 170, 80, 4); for (let i = 0; i < 3; i++) { ctx.fillRect(x - 2 + i * 26, y - 166, 2, 14); circ(x - 1 + i * 26, y - 144, 10); fs(['#8a8f99', '#c0392b', '#d9a81c'][i], 2.5); } break;
+    case 'hbed': ctx.fillStyle = '#9aa2ad'; ctx.fillRect(x + 6, y - 22, 4, 22); ctx.fillRect(x + 108, y - 22, 4, 22); rr(x + 2, y - 34, 116, 14, 4); fs('#f4f4f8', 2.5); rr(x + 8, y - 42, 26, 10, 5); fs('#ffffff', 2); rr(x + 30, y - 40, 84, 9, 4); fs('#7fd1c7', 2); ctx.fillStyle = OUT; ctx.fillRect(x + 112, y - 60, 3, 40); break;
+    case 'monitor': ctx.fillStyle = OUT; ctx.fillRect(x + 18, y - 56, 4, 56); rr(x + 2, y - 86, 36, 30, 4); fs('#2a2a30', 2.5); ctx.strokeStyle = '#5dff7a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 6, y - 70); for (let i = 0; i < 6; i++) ctx.lineTo(x + 8 + i * 5, y - 70 + (i === 2 ? -10 : i === 3 ? 8 : 0)); ctx.stroke(); LV.lights.push({ x: x + 20, y: y - 70, r: 70, a: 0.5, tv: true }); break;
+    case 'curtain': ctx.fillStyle = '#9aa2ad'; ctx.fillRect(x - 2, y - 120, 44, 3); ctx.fillStyle = '#9bc8e8'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + i * 10, y - 117); ctx.quadraticCurveTo(x + i * 10 + 5, y - 60, x + i * 10, y - 6); ctx.lineTo(x + i * 10 + 10, y - 6); ctx.quadraticCurveTo(x + i * 10 + 15, y - 60, x + i * 10 + 10, y - 117); ctx.fill(); } ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.strokeRect(x, y - 117, 40, 111); break;
+    case 'rack': ctx.fillStyle = OUT; ctx.fillRect(x + 4, y - 80, 4, 80); ctx.fillRect(x + 72, y - 80, 4, 80); ctx.fillRect(x + 4, y - 80, 72, 4); ['#ff6ab0', '#46d9ff', '#ffe14d', '#3fcf4a'].forEach((c, i) => { rr(x + 10 + i * 16, y - 74, 14, 30, 3); fs(c, 2); }); break;
+    case 'mannequin': circ(x + 20, y - 92, 8); fs('#f2e6d8', 2.5); rr(x + 10, y - 82, 20, 34, 6); fs('#ff6ab0', 2.5); ctx.fillStyle = OUT; ctx.fillRect(x + 18, y - 48, 4, 44); rr(x + 8, y - 6, 24, 6, 2); fs('#9aa2ad', 2); break;
+    case 'fountain': rr(x, y - 26, 120, 26, 6); fs('#c9ccd6', 3); ctx.fillStyle = '#46d9ff'; ctx.fillRect(x + 8, y - 22, 104, 8); rr(x + 52, y - 66, 16, 40, 4); fs('#c9ccd6', 2.5); ctx.strokeStyle = 'rgba(70,217,255,0.8)'; ctx.lineWidth = 3; for (const s2 of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + 60, y - 66); ctx.quadraticCurveTo(x + 60 + s2 * 30, y - 90, x + 60 + s2 * 44, y - 22); ctx.stroke(); } break;
+    case 'cellbars': for (let i = 0; i < 9; i++) { ctx.fillStyle = '#5a5f69'; ctx.fillRect(x + 2 + i * 9, y - 150, 4, 150); } ctx.fillStyle = '#4a4d54'; ctx.fillRect(x, y - 152, 80, 6); ctx.fillRect(x, y - 80, 80, 5); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.strokeRect(x, y - 152, 80, 152); break;
+    case 'toilet': rr(x + 8, y - 30, 26, 30, 6); fs('#f4f4f8', 2.5); rr(x + 6, y - 54, 14, 26, 3); fs('#e8ecf0', 2.5); break;
+    case 'turnstile': rr(x + 4, y - 48, 22, 48, 3); fs('#9aa2ad', 2.5); rr(x + 54, y - 48, 22, 48, 3); fs('#9aa2ad', 2.5); ctx.fillStyle = OUT; ctx.fillRect(x + 26, y - 34, 28, 4); ctx.fillStyle = '#5dff7a'; ctx.fillRect(x + 10, y - 42, 10, 5); break;
+    case 'subsign': rr(x - 20, y - 160, 90, 30, 4); fs('#1d2a4a', 3); circ(x - 4, y - 145, 9); fs('#2f7bff', 2); txt('7', x - 4, y - 145, 12, '#fff', 'center', 2); txt('DOWNTOWN', x + 34, y - 145, 11, '#ffe14d', 'center', 2); break;
+    case 'grate': rr(x - 6, y - 150, 52, 52, 4); fs('#4a4d54', 3); ctx.fillStyle = OUT; for (let i = 0; i < 5; i++) ctx.fillRect(x - 2 + i * 10, y - 146, 4, 44); ctx.fillStyle = 'rgba(125,255,74,0.35)'; ctx.fillRect(x - 4, y - 100, 48, 4); break;
+    case 'hay': rr(x + 2, y - 40, 76, 40, 6); fs('#f2d27a', 3); ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + 4, y - 40 + i * 10); ctx.lineTo(x + 76, y - 40 + i * 10); ctx.stroke(); } ctx.fillStyle = '#b5643a'; ctx.fillRect(x + 24, y - 40, 4, 40); ctx.fillRect(x + 52, y - 40, 4, 40); break;
+    case 'tractor': rr(x + 10, y - 60, 90, 36, 6); fs('#3fcf4a', 3); rr(x + 70, y - 96, 44, 40, 4); fs('#3fcf4a', 3); ctx.fillStyle = '#bfe6ff'; ctx.fillRect(x + 78, y - 90, 28, 20); circ(x + 34, y - 22, 22); fs('#2a2a30', 3); circ(x + 34, y - 22, 8); fs('#ffd21e', 2); circ(x + 128, y - 14, 14); fs('#2a2a30', 3); ctx.fillStyle = OUT; ctx.fillRect(x + 20, y - 80, 6, 22); break;
+    case 'banner': { const c = ['#e0262c', '#2f7bff', '#ffd21e'][hash(tx, fy) % 3]; ctx.beginPath(); ctx.moveTo(x - 10, y - 170); ctx.lineTo(x + 50, y - 170); ctx.lineTo(x + 50, y - 120); ctx.lineTo(x + 20, y - 106); ctx.lineTo(x - 10, y - 120); ctx.closePath(); fs(c, 3); txt(['GO!', '#1', 'WIN', 'MVP'][hash(fy, tx) % 4], x + 20, y - 144, 14, '#fff', 'center', 3); break; }
+    case 'jackolantern': ctx.beginPath(); ctx.ellipse(x + 20, y - 16, 20, 16, 0, 0, Math.PI * 2); fs('#ff8a2a', 3); ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.moveTo(x + 9, y - 20); ctx.lineTo(x + 14, y - 26); ctx.lineTo(x + 19, y - 20); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 22, y - 20); ctx.lineTo(x + 27, y - 26); ctx.lineTo(x + 32, y - 20); ctx.fill(); rr(x + 11, y - 12, 18, 5, 2); ctx.fill(); rr(x + 18, y - 36, 4, 6, 1); fs('#3a9a4a', 1.5); LV.lights.push({ x: x + 20, y: y - 16, r: 90, a: 0.7, flick: true }); break;
+    case 'xmastree': ctx.fillStyle = '#6a4228'; ctx.fillRect(x + 16, y - 16, 8, 16); for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x + 20, y - 92 + i * 22); ctx.lineTo(x - 2 + i * -4, y - 50 + i * 18); ctx.lineTo(x + 42 + i * 4, y - 50 + i * 18); ctx.closePath(); fs('#2f9a4a', 2.5); } ['#ff4d5e', '#ffe14d', '#46d9ff', '#ff6ab0'].forEach((c, i) => { circ(x + 8 + i * 9, y - 40 - (i % 2) * 22, 3); ctx.fillStyle = c; ctx.fill(); }); ctx.fillStyle = '#ffe14d'; circ(x + 20, y - 94, 5); ctx.fill(); LV.lights.push({ x: x + 20, y: y - 50, r: 110, a: 0.7, tv: true }); break;
     case 'streetlamp': ctx.fillStyle = OUT; ctx.fillRect(x + 18, y - 170, 5, 170); ctx.fillRect(x + 18, y - 170, 30, 5); rr(x + 36, y - 168, 20, 10, 3); fs('#ffe9a8', 2); break;
   }
 }
@@ -2400,6 +2464,10 @@ function drawZAcc(a) {     // zombie hats + accessories
     case 'chef': rr(-6, -78, 18, 16, 4); fs('#ffffff', 2.5); circ(3, -80, 9); fs('#ffffff', 2.5); break;
     case 'headphones': ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(3, -54, 14, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); rr(-13, -58, 6, 10, 2); fs('#e85d8a', 2); rr(13, -58, 6, 10, 2); fs('#e85d8a', 2); break;
     case 'party': ctx.beginPath(); ctx.moveTo(-6, -61); ctx.lineTo(1, -86); ctx.lineTo(10, -62); ctx.closePath(); fs('#9b59d0', 2.5); circ(1, -87, 3); ctx.fillStyle = '#ffd84a'; ctx.fill(); break;
+    case 'santa': ctx.beginPath(); ctx.moveTo(-10, -61); ctx.quadraticCurveTo(2, -88, 20, -74); ctx.lineTo(16, -62); ctx.closePath(); fs('#e0262c', 2.5); rr(-12, -64, 28, 6, 3); fs('#ffffff', 2); circ(21, -75, 4); fs('#ffffff', 2); break;
+    case 'pumpkin': ctx.beginPath(); ctx.ellipse(3, -66, 16, 12, 0, 0, Math.PI * 2); fs('#ff8a2a', 2.5); ctx.strokeStyle = '#d0600e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(3, -77); ctx.lineTo(3, -55); ctx.moveTo(-5, -76); ctx.quadraticCurveTo(-9, -66, -5, -56); ctx.moveTo(11, -76); ctx.quadraticCurveTo(15, -66, 11, -56); ctx.stroke(); ctx.fillStyle = OUT; ctx.beginPath(); ctx.moveTo(-2, -69); ctx.lineTo(1, -73); ctx.lineTo(4, -69); ctx.fill(); ctx.beginPath(); ctx.moveTo(6, -69); ctx.lineTo(9, -73); ctx.lineTo(12, -69); ctx.fill(); rr(1, -79, 4, 5, 1); fs('#3a9a4a', 1.5); break;
+    case 'straw': ctx.beginPath(); ctx.ellipse(3, -62, 21, 5, 0, 0, Math.PI * 2); fs('#f2d27a', 2.5); ctx.beginPath(); ctx.arc(3, -63, 11, Math.PI, Math.PI * 2); ctx.closePath(); fs('#f2d27a', 2.5); ctx.fillStyle = '#c0392b'; ctx.fillRect(-8, -66, 22, 3); break;
+    case 'surgcap': ctx.beginPath(); ctx.arc(3, -58, 14, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); fs('#7fd1c7', 2.5); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-6, -68, 4, 4); ctx.fillRect(6, -66, 4, 4); break;
     case 'bucket': rr(-9, -76, 24, 16, 3); fs('#8a8f99', 2.5); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(3, -76, 9, Math.PI, Math.PI * 2); ctx.stroke(); break;
   }
 }
@@ -2525,6 +2593,7 @@ function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawLights();
   if (LV.rain) drawRain();
+  if (EVENT === 'winter') drawSnow();
   if (G.slowmo > 0) { ctx.fillStyle = 'rgba(80,140,255,0.12)'; ctx.fillRect(0, 0, W, H); }
   const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95); vg.addColorStop(0, 'rgba(10,0,20,0)'); vg.addColorStop(1, 'rgba(10,0,20,0.6)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
@@ -2690,6 +2759,10 @@ function drawEmoteMenu() {
   ui(touchUI ? 'Tap a dance  \u00b7  tap outside to close  \u00b7  moving stops dancing' : 'Click a dance or press 1-9 / 0  \u00b7  N or Esc closes  \u00b7  moving stops dancing', W / 2, H - 40, 12, UI.dim, 'center', 700);
 }
 let flashT = 0;
+function drawSnow() {
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let i = 0; i < 110; i++) { const sp = 30 + (i % 7) * 9, x = ((i * 173 + Math.sin(G.t * 0.8 + i) * 30 + G.t * 18) % (W + 40)) - 20, y = ((i * 97 + G.t * sp) % (H + 20)) - 10; circ(x, y, 1.2 + (i % 3) * 0.8); ctx.fill(); }
+}
 function drawRain() {
   ctx.strokeStyle = 'rgba(190,205,255,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath();
   for (let i = 0; i < 140; i++) { const x = ((i * 137 + G.t * 260) % (W + 120)) - 60, y = ((i * 211 + G.t * 950 + i * i) % (H + 60)) - 30; ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 20); }
@@ -2807,6 +2880,7 @@ function drawScreen() {
   if (screen === 'title') {
     ctx.save(); ctx.shadowColor = 'rgba(255,160,60,0.7)'; ctx.shadowBlur = 34; txt('DEAD DROP', W / 2, 98, 82, '#ffcf4a', 'center', 12); ctx.restore();
     ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
+    if (EVENT) pill(W / 2, 184, EVENT === 'winter' ? 'WINTER EVENT: snow + santa zombies!' : 'HALLOWEEN EVENT: pumpkin zombies!', EVENT === 'winter' ? '#bfe6ff' : '#ff8a2a', 'center', 12);
     if (Account.on()) button(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
     if (Account.user) { const n = Account.requests(); button(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
     if (G.best > 1) pill(16, Account.user ? 128 : Account.on() ? 82 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
@@ -3428,7 +3502,7 @@ G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('me
 Account.restore();
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>
