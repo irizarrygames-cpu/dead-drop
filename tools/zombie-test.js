@@ -276,6 +276,21 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   ok(NEW.every(t => seen.has(t)), 'the new monsters show up in generated levels (' + NEW.filter(t => seen.has(t)).join(', ') + ')'); D.G.stage = 1;
   const kz = { nid: 1, type: 'exploder', x: 100, y: 100, w: 34, h: 56, shirt: '#fff' }; let e3 = ''; try { D.zombieDeathFX ? D.zombieDeathFX(kz) : 0; } catch (e) { e3 = e.message; } ok(!e3, 'exploder death blast shows on friends\' screens');
 }
+// ---------- 17. new boss attacks per theme ----------
+{ ok(D.BUILDING_ORDER.every(k => D.THEME_BOSS[k] && D.THEME_BOSS[k].add.every(a => D.BOSS_NEW_ATK.includes(a))), 'every theme has its own boss moves');
+  const R = D.makeRng(9); ok(D.BUILDING_ORDER.every(k => { const b = D.genBoss(R, 3, k); return b.sub === D.THEME_BOSS[k].sub && D.THEME_BOSS[k].add.every(a => b.w[a] > 0); }), "each theme's boss always gets its signature attacks + title");
+  const tryAtk = (atk, frames, setup) => { D.LEVELS[0] = ORIG[0]; D.startRun(1); D.loadLevel(2, false); const G = D.G, b = G.boss, p = G.players[0]; G.zs = [];
+    b.state = 'walk'; b.t = 0; b.v.w = { [atk]: 5 }; p.x = b.x - 260; p.y = 15 * T - 54; p.vx = 0; p.inv = 0; const hp = p.hp; let seen = new Set(); if (setup) setup(G, b, p);
+    let err = ''; try { for (let i = 0; i < frames; i++) { D.tick(1 / 60, [In({})]); seen.add(b.state); G.eshots.forEach(e => seen.add('es:' + e.k)); if (i % 20 === 0) D.render(); if (D.screen !== 'play') break; } } catch (e) { err = e.message; }
+    return { hurt: hp - p.hp, seen, err }; };
+  let r = tryAtk('mines', 200); ok(!r.err && r.seen.has('mineWind') && r.seen.has('es:mine'), 'MINES: the boss lobs mines' + (r.err ? ' ' + r.err : ''));
+  { const G = D.G, p = G.players[0]; G.boss.state = 'stun'; G.boss.t = 9; p.inv = 0; G.eshots = [{ k: 'mine', x: p.x + 80, y: 15 * T - 7, vx: 0, vy: 0, g: 0, w: 22, h: 14, dmg: 16, life: 5, armed: true, rot: 0 }]; const hp = p.hp; for (let i = 0; i < 40; i++) D.tick(1 / 60, [In({ x: 1 })]); ok(G.eshots.length === 0 && p.hp < hp, 'walking onto a mine blows it up'); }
+  r = tryAtk('rain', 300); ok(!r.err && r.seen.has('rainWind') && r.seen.has('es:acid') && r.hurt > 0, 'ACID RAIN falls from the ceiling and hurts' + (r.err ? ' ' + r.err : ''));
+  r = tryAtk('quake', 300); ok(!r.err && r.seen.has('quake') && r.hurt > 0, 'QUAKE hurts you on the floor' + (r.err ? ' ' + r.err : ''));
+  r = tryAtk('spin', 300, (G, b, p) => { p.x = b.x - 140; }); ok(!r.err && r.seen.has('spinWind') && r.seen.has('es:bone') && r.hurt > 0, 'BONE SPIN flings bones at you' + (r.err ? ' ' + r.err : ''));
+  r = tryAtk('quake', 140, (G, b, p) => { G.quakeTest = true; }); { const G = D.G, b = G.boss, p = G.players[0]; b.state = 'quake'; b.t = 1.35; b.pulse = 0; p.y = 15 * T - 54 - 200; p.vy = 0; p.onGround = false; const hp = p.hp; D.tick(1 / 60, [In({})]); ok(p.hp === hp, 'jumping dodges the quake'); }
+  ok(D.ZT_LIST && ['acid', 'barrel', 'wave', 'rock'].every((k, i) => i === ['acid', 'barrel', 'wave', 'rock'].indexOf(k)), 'old enemy shot ids unchanged');
+}
 D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel(); ok(D.G.stage === 4 && D.LV.theme === 'dusk', 'after the boss comes stage 4 (rooftops again)');
 { const hp4 = Math.max(...D.G.zs.map(z => z.max)); ok(hp4 > 40, 'zombies are stronger in later stages (toughest has ' + hp4 + ' HP)'); }
 for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');

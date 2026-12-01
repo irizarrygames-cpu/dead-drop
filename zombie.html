@@ -82,7 +82,7 @@ const ZTYPES = {
   exploder:{ hp: 36,  speed: 78,  touch: 0,  w: 34, h: 56, sight: 500, climb: 60,  skin: '#a6d65a', shirt: '#d8a02e', boom: 22 },  // blows up next to you
   shield:  { hp: 60,  speed: 55,  touch: 12, w: 32, h: 56, sight: 460, climb: 0,   skin: '#7cc46a', shirt: '#3a4a6a' },      // blocks bullets from the front
   jumper:  { hp: 32,  speed: 115, touch: 10, w: 28, h: 52, sight: 560, climb: 140, skin: '#9ad86a', shirt: '#2fa86a' },      // huge leaps
-  flyer:   { hp: 22,  speed: 150, touch: 8,  w: 34, h: 30, sight: 520, climb: 0,   skin: '#b48ae0', shirt: '#5a3a8a', fly: true },  // flies over walls, dives
+  flyer:   { hp: 22,  speed: 150, touch: 8,  w: 34, h: 30, sight: 720, climb: 0,   skin: '#b48ae0', shirt: '#5a3a8a', fly: true },  // flies over walls, dives
 };
 // each theme has its own special monsters (they show up more as the stages go up)
 const THEME_MONS = { rooftops: ['jumper', 'flyer'], hotel: ['crawler', 'flyer'], office: ['exploder', 'shield'], school: ['jumper', 'crawler'],
@@ -124,11 +124,21 @@ const BOSS_B = ['GRUMBLE', 'ROT', 'CHOMP', 'STINK', 'MUNCH', 'GNASH', 'BLOAT', '
 const BOSS_SUB = ['the night manager', 'queen of the garage', 'he does not stop', 'eats parking tickets', 'never washes', 'the hungry one', 'king of the basement',
   'smells like old cheese', 'just woke up', 'really wants a hug', 'collects shoes', 'hates mondays', 'the last valet', 'forgot to floss', 'very, very loud'];
 const BOSS_HATS = ['cap', 'crown', 'helmet', 'chef', 'none', 'horns', 'tophat', 'cone'];
-function genBoss(R, stage) {
+const THEME_BOSS = {      // the boss at the end of each theme's loop: its own title + signature attacks
+  hotel: { sub: 'the night manager', add: ['spin'] }, office: { sub: 'the boss from accounting', add: ['mines'] },
+  school: { sub: 'the principal', add: ['spin', 'rain'] }, restaurant: { sub: 'the head chef', add: ['rain'] },
+  hospital: { sub: 'the head surgeon', add: ['rain', 'mines'] }, mall: { sub: 'the mall cop', add: ['mines', 'spin'] },
+  prison: { sub: 'the warden', add: ['quake', 'mines'] }, subway: { sub: 'the conductor', add: ['quake'] },
+  sewer: { sub: 'king of the sewers', add: ['rain', 'quake'] }, farm: { sub: 'the farmer', add: ['quake', 'spin'] },
+  stadium: { sub: 'the coach', add: ['quake', 'spin'] } };
+const BOSS_NEW_ATK = ['mines', 'rain', 'quake', 'spin'];
+function genBoss(R, stage, kind) {
   const w = {}; for (const a of ['slam', 'throw', 'charge', 'summon', 'leap', 'acid']) w[a] = R.ch(0.72) ? R.i(1, 4) : 0;
   if (!w.slam && !w.charge && !w.leap) w[R.pick(['slam', 'charge', 'leap'])] = 3;
+  const tb = THEME_BOSS[kind];
+  for (const a of BOSS_NEW_ATK) w[a] = tb && tb.add.includes(a) ? R.i(2, 4) : R.ch(0.15) ? R.i(1, 2) : 0;
   const traits = []; for (const t of ['armored', 'fast', 'tank', 'swarm']) if (R.ch(Math.min(0.5, 0.12 + stage * 0.025))) traits.push(t);
-  return { name: R.pick(BOSS_A) + ' ' + R.pick(BOSS_B), sub: R.pick(BOSS_SUB), traits, w, hat: R.pick(BOSS_HATS), scale: 0.85 + R() * 0.5,
+  return { name: R.pick(BOSS_A) + ' ' + R.pick(BOSS_B), sub: tb ? tb.sub : R.pick(BOSS_SUB), traits, w, hat: R.pick(BOSS_HATS), scale: 0.85 + R() * 0.5,
     skin: 'hsl(' + R.i(60, 140) + ',' + R.i(28, 55) + '%,' + R.i(46, 62) + '%)', suit: 'hsl(' + R.i(0, 359) + ',' + R.i(30, 60) + '%,' + R.i(26, 44) + '%)' };
 }
 const HOTEL_NAMES = ['THE GRAND HOTEL', 'HOTEL MIDNIGHT', 'THE ROYAL ARMS', 'SUNSET SUITES', 'THE PALM COURT'];
@@ -356,7 +366,7 @@ function genBuilding(R, kind) {
 
 // ---------- level 3: boss garage (new arena + random boss every time) ----------
 function genArena(R) {
-  const W = R.i(46, 58), H = 17, boss = genBoss(R, G.stage);
+  const W = R.i(46, 58), H = 17, boss = genBoss(R, G.stage, buildingKind(G.stage));
   const L = newLevel(W, H, { theme: 'garage', dark: 0.45, title: 'LEVEL 3', sub: 'BOSS: ' + boss.name, boss });
   fill(L, 0, 0, W - 1, 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, 15, W - 1, H - 1, B);
   band(L, 1, W - 2, 2, 14, 8, true);
@@ -1737,6 +1747,10 @@ function bossChoose(b) {
   else if (pick === 'charge') { b.state = 'chargeWind'; b.t = 0.9 * q; SFX.play('charge'); }
   else if (pick === 'leap') { b.state = 'leapWind'; b.t = 0.6 * q; SFX.play('leap'); }
   else if (pick === 'acid') { b.state = 'acidWind'; b.t = 0.5 * q; }
+  else if (pick === 'mines') { b.state = 'mineWind'; b.t = 0.55 * q; }
+  else if (pick === 'rain') { b.state = 'rainWind'; b.t = 0.8 * q; SFX.play('roar'); }
+  else if (pick === 'quake') { b.state = 'quakeWind'; b.t = 0.95 * q; SFX.play('bruteWind'); }
+  else if (pick === 'spin') { b.state = 'spinWind'; b.t = 0.6 * q; }
   else { b.state = 'summon'; b.t = 1; SFX.play('roar'); shake(6); }
 }
 function bossSlam(b, power) {
@@ -1772,6 +1786,26 @@ function stepBoss(b, dt) {
       const n = fast ? 7 : 5, base = tg ? Math.atan2(tg.y + tg.h / 2 - b.y, tg.x + tg.w / 2 - bx) : (b.dir > 0 ? 0 : Math.PI);
       for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.18; G.eshots.push({ k: 'acid', x: bx + b.dir * 20, y: b.y + b.h * 0.2, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560 - 260, g: 900, w: 16, h: 16, dmg: 12, life: 3, rot: 0 }); }
       SFX.play('spit'); b.state = 'recover'; b.t = 0.6; } break;
+    case 'mineWind': b.vx = 0; if (b.t <= 0) {      // lobs sticky mines that blow up when you get close
+      const ps = zTargets(), n = fast ? 4 : 3;
+      for (let i = 0; i < n; i++) { const p = ps[i % Math.max(1, ps.length)], ft = 0.8 + i * 0.12, sx = bx + b.dir * 30, sy = b.y + 20;
+        const tx = clamp((p ? p.x + p.w / 2 : bx) + rand(-220, 220), 2 * T, (LV.w - 2) * T), ty = 15 * T - 12;
+        G.eshots.push({ k: 'mine', x: sx, y: sy, vx: (tx - sx) / ft, vy: (ty - sy) / ft - 0.5 * 1500 * ft, g: 1500, w: 22, h: 14, dmg: 16, life: 7, rot: 0 }); }
+      SFX.play('throwB'); b.state = 'recover'; b.t = 0.5; } break;
+    case 'rainWind': b.vx = 0; if (b.t <= 0) {      // acid rains from the ceiling (shadows show where)
+      const n = fast ? 14 : 10, p = tg;
+      for (let i = 0; i < n; i++) { const x = i < 3 && p ? p.x + p.w / 2 + rand(-60, 60) : rand(2 * T, (LV.w - 2) * T);
+        G.eshots.push({ k: 'acid', x: clamp(x, 2 * T, (LV.w - 2) * T), y: 2 * T + 10, vx: 0, vy: 0, g: 1400, w: 16, h: 16, dmg: 10, life: 4, delay: 0.5 + i * 0.09, rot: 0 }); }
+      SFX.play('spit'); b.state = 'recover'; b.t = 0.6; } break;
+    case 'quakeWind': b.vx = 0; if (Math.random() < 0.5) shake(3); if (b.t <= 0) { b.state = 'quake'; b.t = 1.35; b.pulse = 0; } break;
+    case 'quake': b.vx = 0; if (b.t <= 1.35 - b.pulse * 0.45) {      // 3 stomps: everyone standing on the floor gets hurt (JUMP!)
+      b.pulse++; shake(12); SFX.play('slam'); for (let x = 2; x < LV.w - 2; x += 3) dust(x * T, 15 * T, 1);
+      for (const p of zTargets()) if (p.y + p.h > 15 * T - 6 && !(p.downed)) hitTarget(p, 12, Math.sign(p.x + p.w / 2 - bx) || 1);
+      if (b.pulse >= 3) { b.state = 'recover'; b.t = 0.6; } } break;
+    case 'spinWind': b.vx = 0; if (b.t <= 0) {      // spins and flings a ring of bones
+      const n = fast ? 14 : 10, sy = b.y + b.h * 0.4;
+      for (let i = 0; i < n; i++) { const a = Math.PI + (i / (n - 1)) * Math.PI; G.eshots.push({ k: 'bone', x: bx, y: sy, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, g: 380, w: 18, h: 12, dmg: 11, life: 3, rot: 0 }); }
+      SFX.play('throwB'); shake(5); b.state = 'recover'; b.t = 0.6; } break;
     case 'stun': b.vx = 0; if (b.t <= 0) { b.state = 'walk'; b.t = rand(1, 1.8); } break;
     case 'roar': b.vx = 0; if (b.t <= 0) { summonAdds(b.v.traits.includes('swarm') ? 6 : 4); b.state = 'walk'; b.t = 1; } break;
     case 'summon': b.vx = 0; if (b.t <= 0) { summonAdds(b.v.traits.includes('swarm') ? 5 : 3); b.state = 'recover'; b.t = 0.6; } break;
@@ -1831,6 +1865,7 @@ function botInput(p, dt) {
   const boss = G.boss && G.boss.state !== 'dead' && G.boss.state !== 'intro' ? G.boss : null;
   if (boss && !r.use) { const bdx = boss.x + boss.w / 2 - mx; if (Math.abs(bdx) < 280) goalX = mx - Math.sign(bdx || 1) * 200; }
   for (const e of G.eshots) if (e.k === 'wave' && Math.abs(e.x - mx) < 150 && Math.sign(e.vx) === Math.sign(mx - e.x)) wantJump = true;
+  if (G.boss && (G.boss.state === 'quake' || (G.boss.state === 'quakeWind' && G.boss.t < 0.25))) wantJump = true;
   if (goalX !== null) { const dx = goalX - mx; if (Math.abs(dx) > (B.plate ? 6 : 24)) { r.x = Math.sign(dx); r.sprint = Math.abs(dx) > 200 && !B.plate; } }
   if (r.x && !p.rope && !p.hang) {
     const ft = Math.floor((my - 2) / T), ax = Math.floor((mx + r.x * 22) / T);
@@ -1968,12 +2003,18 @@ function updateEshots(dt) {
       for (const p of zTargets()) if (overlap(box, p) && !e.hit.includes(p)) { e.hit.push(p); hitTarget(p, e.dmg, Math.sign(e.vx)); }
       continue;
     }
+    if (e.k === 'mine') {
+      if (!e.armed && solid(Math.floor(e.x / T), Math.floor((e.y + e.h / 2) / T))) { e.armed = true; e.vx = 0; e.vy = 0; e.g = 0; e.y = Math.floor((e.y + e.h / 2) / T) * T - e.h / 2; e.life = 5; SFX.play('land', 0.1); }
+      if (e.armed && (e.life < 0.05 || zTargets().some(p => Math.hypot(p.x + p.w / 2 - e.x, p.y + p.h - e.y) < 55))) { e.life = 0; explode(e.x, e.y - 10, 85, e.dmg); }
+      continue;
+    }
     let hit = solid(Math.floor(e.x / T), Math.floor((e.y + e.h / 2) / T));
     for (const p of zTargets()) if (overlap(box, p)) { hit = true; if (e.k !== 'barrel') hitTarget(p, e.dmg, Math.sign(e.vx) || 1); }
     if (hit) {
       e.life = 0;
       if (e.k === 'barrel') explode(e.x, e.y, 80, e.dmg);
       else if (e.k === 'rock') { dust(e.x, e.y, 8); SFX.play('land'); burst(e.x, e.y, 6, { colors: ['#8a8070', '#5a5048'] }); }
+      else if (e.k === 'bone') burst(e.x, e.y, 5, { colors: ['#f4efe6', '#cfc6b0'], smin: 60, smax: 180 });
       else { burst(e.x, e.y, 8, { colors: ['#b6ff4a', '#7ad12a'], smin: 60, smax: 200 }); G.parts.push({ k: 'splat', x: e.x, y: e.y + 6, vx: 0, vy: 0, life: 3, max: 3, r: 18, c: '#9ad12a', g: 0, rot: 0 }); }
     }
   }
@@ -2609,6 +2650,8 @@ function drawEshot(e) {
   ctx.save(); ctx.translate(e.x, e.y);
   if (e.k === 'wave') { ctx.beginPath(); ctx.moveTo(-18, 16); ctx.quadraticCurveTo(0, -24 + Math.sin(G.t * 30) * 4, 18, 16); ctx.closePath(); fs('#c9b89a', 3); }
   else if (e.k === 'barrel') { ctx.rotate(e.rot); rr(-12, -13, 24, 26, 4); fs('#c0392b', 3); ctx.fillStyle = OUT; ctx.fillRect(-12, -5, 24, 3); ctx.fillRect(-12, 4, 24, 3); ctx.fillStyle = '#f2c032'; ctx.fillRect(-4, -3, 8, 6); }
+  else if (e.k === 'mine') { const bl = e.armed && Math.sin(G.t * (e.life < 1.5 ? 30 : 10)) > 0; rr(-11, -7, 22, 14, 6); fs('#4a4a55', 3); circ(0, -7, 4); fs(bl ? '#ff3a3a' : '#7a2020', 2); if (bl) { ctx.fillStyle = 'rgba(255,60,60,0.25)'; circ(0, -7, 14); ctx.fill(); } }
+  else if (e.k === 'bone') { ctx.rotate(e.rot); rr(-9, -2.5, 18, 5, 2.5); fs('#f4efe6', 2); for (const s of [-1, 1]) { circ(s * 9, -2.5, 3.2); fs('#f4efe6', 2); circ(s * 9, 2.5, 3.2); fs('#f4efe6', 2); } }
   else if (e.k === 'rock') { ctx.rotate(e.rot); ctx.beginPath(); ctx.moveTo(-11, -6); ctx.lineTo(-2, -12); ctx.lineTo(10, -7); ctx.lineTo(12, 6); ctx.lineTo(0, 12); ctx.lineTo(-10, 7); ctx.closePath(); fs('#8a8070', 3); }
   else { circ(0, 0, 7); fs('#b6ff4a', 2.5); ctx.fillStyle = 'rgba(255,255,255,0.6)'; circ(-2, -2, 2); ctx.fill(); }
   ctx.restore();
@@ -2669,7 +2712,7 @@ function render() {
   for (const it of G.items) if (vis(it.x, it.w)) drawItem(it);
   for (const t of G.turrets) drawTurret(t);
   for (const zb of G.zs) if (vis(zb.x, zb.w)) drawZombie(zb);
-  if (G.boss) drawBoss(G.boss);
+  if (G.boss) { drawBoss(G.boss); const st = G.boss.state; if (st === 'quakeWind' || st === 'quake') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'JUMP!', '#ffe07a', 'center', 14); else if (st === 'rainWind') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'ACID RAIN!', '#b6ff4a', 'center', 13); }
   if (G.remotes) for (const id in G.remotes) drawRemote(G.remotes[id]);
   for (const p of G.players) { drawRope(p); drawPlayer(p); }
   ctx.lineCap = 'round';
@@ -3383,7 +3426,7 @@ const Net = {
     const zs = G.zs.filter(z => !z.dead && near(z.x, z.y)).slice(0, 80).map(z => [z.nid, ZT_LIST.indexOf(z.type), Math.round(z.x), Math.round(z.y), z.dir, Math.round(z.hp), Math.round(z.max),
       (z.climbing ? 1 : 0) | (z.stun > 0 ? 2 : 0) | (z.slam > 0 ? 4 : 0) | (z.elite ? 8 : 0) | (z.awake ? 16 : 0) | (z.onGround ? 32 : 0) | (z.fuse > 0 ? 64 : 0), Math.round(z.vx), z.w, z.h]);
     const b = G.boss ? { x: Math.round(G.boss.x), y: Math.round(G.boss.y), dir: G.boss.dir, st: G.boss.state, hp: Math.round(G.boss.hp), max: Math.round(G.boss.max), ph: G.boss.phase } : null;
-    const es = G.eshots.filter(e => near(e.x, e.y)).slice(0, 60).map(e => [ES_LIST.indexOf(e.k), Math.round(e.x), Math.round(e.y), Math.round(e.vx), Math.round(e.vy), e.g || 0, e.w, e.h, e.delay > 0 ? Math.round(e.delay * 100) / 100 : 0]);
+    const es = G.eshots.filter(e => near(e.x, e.y)).slice(0, 60).map(e => [ES_LIST.indexOf(e.k), Math.round(e.x), Math.round(e.y), Math.round(e.vx), Math.round(e.vy), e.g || 0, e.w, e.h, e.delay > 0 ? Math.round(e.delay * 100) / 100 : 0, e.armed ? Math.round(e.life * 10) / 10 : 0]);
     const pl = G.gates.map(g => g.plates.map(q => (q.on ? 1 : 0)).join(''));
     const k = this.kills; this.kills = [];
     return { st: G.stage, lv: G.level, z: zs, b, e: es, pl, k };
@@ -3416,7 +3459,7 @@ const Net = {
       if (st === 'dead' && b.state !== 'dead') { b.state = 'dead'; b.hp = 0; G.bossDeadT = 3.2; G.slowmo = 2.5; G.cine = 3; SFX.play('bossDie'); shake(20); for (const z of G.zs) zombieDeathFX(z); G.zs = []; }
       else if (b.state !== 'dead') { if (st === 'stun' && b.state !== 'stun') toast('STUNNED! Double damage!', '#ffe07a', 1.6); b.state = st; }
     }
-    if (Array.isArray(m.e)) G.eshots = m.e.slice(0, 60).filter(a => Array.isArray(a) && num(a[1]) && num(a[2])).map(a => ({ k: ES_LIST[a[0]] || 'acid', x: a[1], y: a[2], vx: +a[3] || 0, vy: +a[4] || 0, g: +a[5] || 0, w: +a[6] || 14, h: +a[7] || 14, delay: +a[8] || 0, life: 3, rot: 0, hit: [] }));
+    if (Array.isArray(m.e)) G.eshots = m.e.slice(0, 60).filter(a => Array.isArray(a) && num(a[1]) && num(a[2])).map(a => ({ k: ES_LIST[a[0]] || 'acid', x: a[1], y: a[2], vx: +a[3] || 0, vy: +a[4] || 0, g: +a[5] || 0, w: +a[6] || 14, h: +a[7] || 14, delay: +a[8] || 0, life: +a[9] || 3, armed: +a[9] > 0, rot: 0, hit: [] }));
     if (Array.isArray(m.pl)) m.pl.forEach((bits, i) => { const g = G.gates[i]; if (g && typeof bits === 'string') g.plates.forEach((q, j) => { const on = bits[j] === '1'; if (on && !q.on) SFX.play('plate'); q.on = on; }); });
   },
   teamDown() {      // is everyone in the room down or out?
@@ -3477,7 +3520,7 @@ const Net = {
     if (G) { G.remotes = {}; G.online = false; }
   },
 };
-const ES_LIST = ['acid', 'barrel', 'wave', 'rock'];
+const ES_LIST = ['acid', 'barrel', 'wave', 'rock', 'mine', 'bone'];     // only add to the end (online sends the index)
 function clientWorld(dt) {      // friend's screen: glide zombies/boss to the host's positions, move enemy shots, slide kicks
   const p = G.players[0], k = Math.min(1, dt * 12);
   for (const z of G.zs) {
@@ -3597,7 +3640,7 @@ layoutReady = true; relayout(); fit();
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
