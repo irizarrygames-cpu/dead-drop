@@ -302,6 +302,29 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   ok(html.includes('rel="manifest"') && man.icons.some(i => i.sizes === '512x512') && man.icons.some(i => i.sizes === '192x192') && man.display === 'fullscreen', 'installable: manifest with 192 + 512 icons, full screen');
   ok(['icon-192.png', 'icon-512.png', 'icon-180.png', 'sw.js'].every(n => require('fs').existsSync(__dirname + '/../app/' + n)) && /cp app\/\* site\//.test(require('fs').readFileSync(__dirname + '/../render.yaml', 'utf8')), 'app icons + offline helper get deployed');
 }
+// ---------- 19-21. skins, coin bank, daily challenges, leaderboard ----------
+{ const B = D.Bank; B.coins = 0; B.owned = ['rook']; B.skin = 'rook';
+  ok(D.SKINS.length >= 12 && new Set(D.SKINS.map(k => k.id)).size === D.SKINS.length && D.SKINS[0].price === 0, D.SKINS.length + ' skins, the first one is free');
+  D.startRun(1); let p = D.G.players[0]; D.G.items = []; D.dropItem ? 0 : 0; const c0 = B.coins;
+  D.G.items.push({ type: 'coin', val: 25, x: p.x, y: p.y + 10, w: 16, h: 16, vx: 0, vy: 0, t: 1, bob: 0 }); run(5, () => ({})); ok(B.coins === c0 + 25, 'picking up coins also fills your coin bank');
+  ok(!B.buy('goldie') && B.skin === 'rook', "can't buy a skin you can't afford");
+  B.coins = 5000; ok(B.buy('goldie') && B.skin === 'goldie' && B.coins === 5000 - D.skinById('goldie').price, 'buying a skin spends bank coins and puts it on');
+  D.startRun(1); ok(D.G.players[0].look.name === 'GOLDIE', 'your player wears your skin');
+  ok(B.equip('rook') && B.skin === 'rook' && !B.equip('shadow'), 'you can switch between skins you own (not ones you do not)');
+  B.equip('vee'); B.owned.push('vee'); B.equip('vee'); D.startRun(2); ok(D.G.players[0].look.name === 'VEE' && D.G.players[1].look.name !== 'VEE', 'bots never wear the same look as you'); B.equip('rook');
+  D.screen = 'skins'; let e1 = ''; try { D.render(); D.skinsClick(D.skinRect(1)[0] + 10, D.skinRect(1)[1] + 10); D.render(); } catch (e) { e1 = e.message; } ok(!e1 && B.skin === 'vee', 'SKINS screen draws + tapping an owned skin wears it' + (e1 ? ' ' + e1 : ''));
+  D.skinsClick(D.MENU_BACK[0] + 5, D.MENU_BACK[1] + 5); ok(D.screen === 'title', 'BACK goes to the title'); B.equip('rook');
+  const Dy = D.Daily; Dy.day = ''; Dy.check(); ok(Dy.list.length === 3 && new Set(Dy.list.map(c => c.id)).size === 3, '3 different daily challenges');
+  const a = Dy.pick('2026-12-1').map(c => c.id + c.n).join(), b = Dy.pick('2026-12-1').map(c => c.id + c.n).join(), days = new Set(); for (let d = 1; d <= 20; d++) days.add(Dy.pick('2026-12-' + d).map(c => c.id).join());
+  ok(a === b && days.size > 10, 'the same challenges for everyone on a day, different each day');
+  Dy.list = [{ id: 'kills', n: 3, pay: 100, text: 'Kill 3 zombies' }, { id: 'stage', n: 3, pay: 50, text: 'Reach stage 3' }, { id: 'dance', n: 1, pay: 10, text: 'Dance 1 times' }]; Dy.prog = [0, 0, 0]; Dy.paid = [false, false, false];
+  const bank0 = B.coins; D.startRun(1); p = D.G.players[0]; D.G.zs = []; for (let i = 0; i < 3; i++) { const z = D.spawnZombie('walker', 8, 14, 1); D.hurtZombie(z, 999, 1, 0, p); }
+  ok(Dy.paid[0] && B.coins === bank0 + 100, 'finishing a daily challenge pays bank coins');
+  D.G.stage = 3; run(2, () => ({})); ok(Dy.paid[1], '"reach stage" challenges count your stage');
+  Dy.bump('kills'); ok(B.coins === bank0 + 150, 'a challenge only pays once');
+  D.screen = 'daily'; let e2 = ''; try { D.render(); } catch (e) { e2 = e.message; } ok(!e2, 'DAILY screen draws' + (e2 ? ' ' + e2 : '')); D.screen = 'title';
+  ok(D.titleExtras().some(x => x.id === 'skins') && D.titleExtras().some(x => x.id === 'daily') && D.titleExtras().every(x => x.r[0] >= 0 && x.r[0] + x.r[2] <= 960), 'title has SKINS + DAILY buttons that fit');
+}
 D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel(); ok(D.G.stage === 4 && D.LV.theme === 'dusk', 'after the boss comes stage 4 (rooftops again)');
 { const hp4 = Math.max(...D.G.zs.map(z => z.max)); ok(hp4 > 40, 'zombies are stronger in later stages (toughest has ' + hp4 + ' HP)'); }
 for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');
@@ -536,6 +559,7 @@ const onlineTests = async () => {
     if (u.pathname === '/auth/v1/signup') { if (Object.values(users).some(x => x.email === body.email)) return reply(422, { msg: 'User already registered' }); const id = 'u' + (++n); users[id] = { id, email: body.email, pw: body.password }; return reply(200, session(users[id])); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { const x = Object.values(users).find(y => y.email === body.email && y.pw === body.password); return x ? reply(200, session(x)) : reply(400, { error: 'invalid_grant', error_description: 'Invalid login credentials' }); }
     if (u.pathname === '/auth/v1/token') { const id = tokens[body.refresh_token]; return id && users[id] ? reply(200, session(users[id])) : reply(400, { error_description: 'Invalid Refresh Token' }); }
+    if (u.pathname === '/rest/v1/rpc/leaderboard') return reply(200, Object.values(profiles).filter(x => x.best_stage > 0).sort((x, y) => y.best_stage - x.best_stage).slice(0, body.lim || 50).map(x => ({ username: x.username, best_stage: x.best_stage, total_kills: x.total_kills })));
     if (!me) return reply(401, { message: 'not signed in' });
     if (u.pathname === '/rest/v1/rpc/delete_my_account') { delete users[me]; delete profiles[me]; return reply(204); }
     const id = (u.searchParams.get('id') || '').replace('eq.', '');
@@ -560,6 +584,11 @@ const onlineTests = async () => {
   ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'wrongpw'))), 'wrong password is refused');
   ok(!(await err(() => A.signIn('Zed_Killer', 'secret1'))) && A.profile.runs === 1, 'sign in works');
   D.screen = 'title'; D.render(); D.screen = 'over'; D.render(); ok(true, 'title + game over draw with an account');
+  { const lb = await A.leaderboard(); ok(Array.isArray(lb) && lb[0].username === 'Zed_Killer' && !('id' in lb[0]), 'leaderboard lists names + best stage (no private data)');
+    D.screen = 'ranks'; await D.openRanks(); D.render(); ok(D.RANKS.rows.length >= 1 && !D.RANKS.msg, 'LEADERBOARD screen loads + draws'); D.screen = 'title';
+    D.Bank.coins = 300; D.Bank.owned = ['rook', 'vee']; D.Bank.skin = 'vee'; Object.assign(profiles[pid], { wallet: 900, skins: 'rook,camo', skin: 'camo' }); await A.loadProfile();
+    ok(D.Bank.coins === 900 && D.Bank.owned.includes('camo') && D.Bank.owned.includes('vee') && profiles[pid].wallet === 900 && profiles[pid].skins.includes('vee'), 'coin bank + skins sync with your account (best of both)');
+    D.Bank.coins = 0; D.Bank.owned = ['rook']; D.Bank.skin = 'rook'; }
   ok(!(await err(() => A.deleteAccount())) && !users[pid] && !profiles[pid] && !A.user, 'delete account removes everything');
   ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'secret1'))), 'a deleted account can no longer sign in');
   D.SUPA.url = ''; D.SUPA.key = '';
