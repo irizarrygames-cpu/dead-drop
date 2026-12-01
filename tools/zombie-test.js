@@ -423,6 +423,13 @@ const onlineTests = async () => {
   snap([], [], { st: 3, lv: 2, b: { x: bb.x, y: bb.y, dir: -1, st: 'dead', hp: 0, max: 1500, ph: 2 } }); for (let i = 0; i < 260; i++) D.tick(1 / 60, [In({})]);
   ok(D.screen === 'clear', 'when the host beats the boss, you win too');
   D.toTitle();
+  // invites
+  { const I = D.Inbox; A.user = { id: 'me1' }; A.profile = { username: 'Hosty' }; A.friends = [{ username: 'Pal', status: 'accepted', incoming: false, best_stage: 3 }, { username: 'Maybe', status: 'pending', incoming: true, best_stage: null }]; const realLoad = A.loadFriends; A.loadFriends = async () => A.friends;
+    await I.got({ from: 'Stranger', code: 'ABCDE' }); ok(!I.pending, 'invites from strangers are ignored');
+    await I.got({ from: 'Maybe', code: 'ABCDE' }); ok(!I.pending, 'invites from people who are not accepted friends are ignored');
+    await I.got({ from: 'Pal', code: 'x' }); ok(!I.pending, 'broken invite codes are ignored');
+    await I.got({ from: 'Pal', code: 'abcde' }); ok(I.pending && I.pending.from === 'Pal' && I.pending.code === 'ABCDE', 'a friend invite pops up'); I.hide(); ok(!I.pending, 'NO closes the invite');
+    A.loadFriends = realLoad; A.user = null; A.profile = null; A.friends = []; }
   N.makeRT = (u, k) => new D.RTClient(u, k);
 };
 

@@ -2799,13 +2799,13 @@ const Account = {
     if (!sess || !sess.access_token) throw new Error('Turn off "Confirm email" in Supabase first');
     this.setSession(sess); this.user = sess.user;
     const rows = await this.api('/rest/v1/profiles', { method: 'POST', prefer: 'return=representation', body: { id: sess.user.id, username: name, best_stage: G.best || 0 } });
-    this.profile = rows[0];
+    this.profile = rows[0]; Inbox.start();
   },
   async signIn(name, pass) {
     name = (name || '').trim();
     if (!this.validName(name)) throw new Error('Wrong name or password');
     const sess = await this.api('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: this.email(name), password: pass || '' } });
-    this.setSession(sess); this.user = sess.user; await this.loadProfile(); this.loadFriends().catch(() => {});
+    this.setSession(sess); this.user = sess.user; await this.loadProfile(); this.loadFriends().catch(() => {}); Inbox.start();
   },
   async restore() {
     if (!this.on()) return; let saved = null;
@@ -2813,7 +2813,7 @@ const Account = {
     if (!saved || !saved.refresh_token) return;
     try {
       const sess = await this.api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: saved.refresh_token } });
-      this.setSession(sess); this.user = sess.user; await this.loadProfile(); this.loadFriends().catch(() => {});
+      this.setSession(sess); this.user = sess.user; await this.loadProfile(); this.loadFriends().catch(() => {}); Inbox.start();
     } catch (e) { this.signOut(); }
   },
   async loadProfile() {
@@ -2846,7 +2846,7 @@ const Account = {
     if (!this.user) return;
     await this.refreshIfNeeded(); await this.api('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }); this.signOut();
   },
-  signOut() { this.friends = []; this.user = null; this.profile = null; this.session = null; try { localStorage.removeItem('dd_session'); } catch (e) {} },
+  signOut() { Inbox.stop(); this.friends = []; this.user = null; this.profile = null; this.session = null; try { localStorage.removeItem('dd_session'); } catch (e) {} },
 };
 // ---------- sign-in box (real HTML inputs over the canvas so phones get a keyboard) ----------
 let acctBox = null;
@@ -2889,7 +2889,7 @@ function renderFriends() {
     '<div class="addrow"><input id="friendName" maxlength="16" placeholder="Friend\'s player name"><button class="main sm" data-a="add">ADD</button></div>' +
     '<div class="msg">' + esc(friendsMsg) + '</div><div class="flist">';
   if (inc.length) h += '<div class="fh">Friend requests</div>' + inc.map(x => row(x, b('yes', x.username, 'ACCEPT', 'main') + b('no', x.username, 'DECLINE'))).join('');
-  h += '<div class="fh">Friends (' + fr.length + ')</div>' + (fr.length ? fr.map(x => row(x, b('rm', x.username, 'REMOVE', 'danger'))).join('') : '<div class="empty">No friends yet. Add someone above!</div>');
+  h += '<div class="fh">Friends (' + fr.length + ')</div>' + (fr.length ? fr.map(x => row(x, b('inv', x.username, 'INVITE', 'main') + b('rm', x.username, 'REMOVE', 'danger'))).join('') : '<div class="empty">No friends yet. Add someone above!</div>');
   if (out.length) h += '<div class="fh">Sent requests</div>' + out.map(x => row(x, b('rm', x.username, 'CANCEL'))).join('');
   h += '</div><button data-a="close">CLOSE</button><div class="you">Your player name: <b>' + esc(Account.profile ? Account.profile.username : '') + '</b> (tell your friends!)</div></div>';
   acctBox.innerHTML = h;
@@ -2905,6 +2905,7 @@ async function friendsAction(a, name) {
     if (a === 'add') { const r = await Account.addFriend(typed); friendsMsg = r === 'accepted' ? 'You are now friends with ' + typed.trim() + '!' : r === 'already' ? 'Request already sent' : 'Friend request sent to ' + typed.trim(); SFX.play('select'); }
     else if (a === 'yes') { await Account.answerFriend(name, true); friendsMsg = 'You are now friends with ' + name + '!'; SFX.play('select'); }
     else if (a === 'no') { await Account.answerFriend(name, false); friendsMsg = 'Request declined'; }
+    else if (a === 'inv') { await Inbox.invite(name); friendsMsg = 'Invite sent to ' + name + '! Waiting in your room (' + Net.code + ')'; SFX.play('select'); }
     else if (a === 'rm') { await Account.removeFriend(name); friendsMsg = 'Removed ' + name; }
   } catch (e) { friendsMsg = e.message; }
   finally { friendsBusy = false; }
@@ -3184,6 +3185,59 @@ function drawRemote(r) {
   pill(cx, ty - 8, r.name + (r.away ? ' (menu)' : ''), r.look.tag, 'center', 10);
   rr(cx - 18, ty + 8, 36, 4, 2); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(); rr(cx - 18, ty + 8, 36 * clamp(r.hp / (r.mh || 100), 0, 1), 4, 2); ctx.fillStyle = r.downed ? UI.red : UI.green; ctx.fill();
 }
+function enterLobby() { closeAccount(); shopOpen = false; paused = false; emoteMenu = false; G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'lobby'; Net.membersChanged(); }
+// ---------- invites: every signed-in player listens on their own inbox channel ----------
+const Inbox = {
+  rt: null, pending: null, retryT: null, realRT: (u, k) => new RTClient(u, k), makeRT: null, seen: {},
+  topic(name) { return 'dd-inbox-' + String(name || '').toLowerCase().replace(/[^a-z0-9_]/g, ''); },
+  async start() {
+    if (!Account.on() || !Account.profile || !Account.user || this.rt || (typeof WebSocket === 'undefined' && this.makeRT === Inbox.realRT)) return;
+    const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt;
+    rt.on('broadcast', p => { if (p.event === 'invite') this.got(p.payload || {}); });
+    rt.onclose = () => { if (this.rt === rt) { this.rt = null; clearTimeout(this.retryT); this.retryT = setTimeout(() => this.start(), 10000); } };
+    try { await rt.connect(); await rt.join(this.topic(Account.profile.username), Account.user.id + '-inbox', Account.session && Account.session.access_token); }
+    catch (e) { if (this.rt === rt) this.rt = null; }
+  },
+  stop() { clearTimeout(this.retryT); const rt = this.rt; this.rt = null; if (rt) rt.close(); this.hide(); },
+  async got(m) {      // only friends can invite you; ignore junk and duplicates
+    const from = Net.cleanName(m.from), code = String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 5 || (Net.online && Net.code === code)) return;
+    if (!Account.friends.some(x => x.status === 'accepted' && x.username.toLowerCase() === from.toLowerCase())) { try { await Account.loadFriends(); } catch (e) {} }
+    if (!Account.friends.some(x => x.status === 'accepted' && x.username.toLowerCase() === from.toLowerCase())) return;
+    if (this.seen[code] && Date.now() - this.seen[code] < 4000) return; this.seen[code] = Date.now();
+    this.pending = { from, code, t: Date.now() }; this.show(); SFX.play('key');
+  },
+  async invite(name) {      // make a room if needed, then knock on the friend's inbox
+    if (!Account.user) throw new Error('Sign in first');
+    if (!Net.online) { await Net.open(Net.makeCode(), true); enterLobby(); }
+    const rt = this.makeRT(SUPA.url, SUPA.key);
+    try { await rt.connect(); await rt.join(this.topic(name), Account.user.id + '-out-' + Date.now(), Account.session && Account.session.access_token); rt.broadcast('invite', { from: Account.profile.username, code: Net.code }); await new Promise(r => setTimeout(r, 600)); }
+    finally { rt.close(); }
+  },
+  box: null,
+  show() {
+    if (typeof document === 'undefined' || !document.body || !this.pending) return;
+    if (!this.box) {
+      const st = document.createElement('style');
+      st.textContent = '#invite{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:20;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:rgba(22,15,36,.97);border:1.5px solid rgba(255,255,255,.16);border-top:3px solid #7dff8a;box-shadow:0 10px 30px rgba(0,0,0,.5);font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#f4effc;font-size:15px;max-width:94vw}' +
+        '#invite b{color:#ffd36b}#invite button{padding:9px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.16);font-weight:800;cursor:pointer;background:rgba(52,38,78,.95);color:#f4effc}#invite button.go{background:#f0a43a;color:#24140a;border-color:transparent}';
+      document.head.appendChild(st);
+      this.box = document.createElement('div'); this.box.id = 'invite'; document.body.appendChild(this.box);
+    }
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    this.box.innerHTML = '<span><b>' + esc(this.pending.from) + '</b> invited you to play!</span><button class="go" data-a="join">JOIN</button><button data-a="no">NO</button>';
+    this.box.querySelectorAll('button').forEach(el => el.addEventListener('click', () => { if (el.getAttribute('data-a') === 'join') this.accept(); else this.hide(); }));
+    this.box.style.display = 'flex';
+    clearTimeout(this.hideT); this.hideT = setTimeout(() => this.hide(), 30000);
+  },
+  hide() { this.pending = null; if (this.box) this.box.style.display = 'none'; },
+  async accept() {
+    const inv = this.pending; if (!inv) return; this.hide();
+    try { if (Net.online) Net.leave(); await Net.open(inv.code, false); enterLobby(); toast('Joined ' + inv.from + "'s room!", '#7dff8a', 2.5); SFX.play('select'); }
+    catch (e) { toast(e.message, '#ff8a7a', 3); }
+  },
+};
+Inbox.makeRT = Inbox.realRT;
 // ---------- PLAY ONLINE menu (HTML overlay, same style as the account box) ----------
 let onlineMsg = '', onlineBusy = false;
 function openOnline() {
@@ -3209,7 +3263,7 @@ async function onlineAction(a) {
   onlineBusy = true; renderOnline();
   try {
     if (a === 'create') await Net.open(Net.makeCode(), true); else await Net.open(typed, false);
-    onlineBusy = false; onlineMsg = ''; closeAccount(); G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'lobby'; Net.membersChanged(); SFX.play('select');
+    onlineBusy = false; onlineMsg = ''; enterLobby(); SFX.play('select');
   } catch (e) { onlineBusy = false; onlineMsg = e.message; renderOnline(); const i2 = acctBox.querySelector('#roomCode'); if (i2) i2.value = typed; }
 }
 
@@ -3232,7 +3286,7 @@ G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('me
 Account.restore();
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>

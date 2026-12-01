@@ -209,6 +209,9 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   (`nearDownedFriend`, progress sent in pos rv/rvp, done = "revived"); bleed out = out until the next level. Host decides
   team game over (`Net.checkTeam`/`teamDown` -> "teamover"); host PLAY AGAIN = `Net.restartRun` (level msg fresh:1).
   First player to the exit clears the level for everyone ("cleared" -> `Net.teamClear`); next level respawns everyone.
+- Invites (item 7, done): `Inbox` = each signed-in player listens on Realtime topic dd-inbox-<name lowercase>; Friends
+  list INVITE button -> `Inbox.invite` (makes a room if needed, broadcasts invite {from, code}); pop-up only for accepted friends;
+  JOIN -> `Inbox.accept` -> Net.open + `enterLobby`. Inbox.makeRT is swappable for tests.
 - Middle level rotates by loop (`BUILDINGS`, `BUILDING_ORDER`, `buildingKind`): hotel, office, school, restaurant
   (all built by `genBuilding(R, kind)` with their own names, room styles 10-14 and decor).
 - Next ideas: online co-op (input objects are already separate), more zombie types, unlocks between runs.
@@ -218,7 +221,7 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   6 theme-specific zombies, 7 more bosses per theme, 8 events (Halloween/holiday maps), 9 characters + skins bought with coins,
   10 daily challenges, 12 sound settings (music / effects volume), 13 installable phone app (PWA).
   NOT doing: gun mods. Suggested order: saving -> multiplayer -> content.
-- NEW LIST (user, 2026-11-30), main focus first. User said (2026-12-01): DO ALL LISTS IN ORDER, test + deploy each. DONE: 1-6.
+- NEW LIST (user, 2026-11-30), main focus first. User said (2026-12-01): DO ALL LISTS IN ORDER, test + deploy each. DONE: 1-7.
   1 online death = DOWNED, not game over; no REJOIN button online; game keeps running for everyone; zombies keep attacking
   2 teammate revives you (hold HELP/REVIVE, big touch button) 3 whole team down = game over for all, back to stage 1
   4 downed players respawn when a teammate clears the level 5 online death never reloads the level (doors/cabinets stay)
