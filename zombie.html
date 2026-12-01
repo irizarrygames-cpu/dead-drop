@@ -1,7 +1,9 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Dead Drop</title>
-<style>html,body{margin:0;height:100%;background:#0d0a14;overflow:hidden}canvas{display:block;margin:0 auto;touch-action:none}</style>
+<style>@font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/LilitaOne-latin.woff2) format('woff2')}
+@font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/LilitaOne-latin-ext.woff2) format('woff2');unicode-range:U+0100-024F}
+html,body{margin:0;height:100%;background:#34439a;overflow:hidden}canvas{display:block;margin:0 auto;touch-action:none}</style>
 </head><body><canvas id="c" width="960" height="540"></canvas>
 <script>
 'use strict';
@@ -1827,7 +1829,7 @@ function rr(x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beg
 function fs(fill, lw) { ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = lw || 3; ctx.strokeStyle = OUT; ctx.stroke(); }
 function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2); }
 function txt(s, x, y, size, color, align, lw) {
-  ctx.font = '900 ' + size + 'px "Arial Black", Impact, sans-serif'; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.font = size + 'px "Lilita One", "Arial Black", Impact, sans-serif'; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   ctx.lineWidth = lw === undefined ? Math.max(3, size / 5) : lw; ctx.strokeStyle = OUT; if (ctx.lineWidth > 0) ctx.strokeText(s, x, y);
   ctx.fillStyle = color || '#fff'; ctx.fillText(s, x, y);
 }
@@ -2453,42 +2455,62 @@ function drawTouch() {
   ctx.restore();
 }
 // ================= UI kit: every menu + the HUD share this look =================
-const UI = { font: '"Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif', bg: 'rgba(16,11,28,0.86)', bg2: 'rgba(34,24,52,0.94)', line: 'rgba(255,255,255,0.13)',
-  text: '#f4effc', dim: '#a89fbc', gold: '#ffd36b', green: '#6fe08a', red: '#ff6b6b', accent: '#ffb347' };
+const INK = '#161a33';
+const UI = { font: '"Lilita One", "Arial Black", Impact, sans-serif', ink: INK, text: '#ffffff', dim: '#d3d8ff', gold: '#ffe14d', green: '#5df06a', red: '#ff5257', accent: '#ffb21e', blue: '#2f7bff', line: INK };
 let uiHover = false;
-function ui(str, x, y, size, color, align, weight) {
-  ctx.font = (weight || 700) + ' ' + size + 'px ' + UI.font; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(str, x + 1, y + 1.5); ctx.fillStyle = color || UI.text; ctx.fillText(str, x, y);
+if (typeof document !== 'undefined' && document.fonts && document.fonts.load) { try { document.fonts.load('20px "Lilita One"').catch(() => {}); } catch (e) {} }
+function ui(str, x, y, size, color, align) {      // chunky text: Lilita One with an ink outline (like Mini Strikers)
+  ctx.font = size + 'px ' + UI.font; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const c = color || UI.text;
+  if (c !== INK) { ctx.lineWidth = Math.max(2, size * 0.24); ctx.strokeStyle = INK; ctx.strokeText(str, x, y + 1); }
+  ctx.fillStyle = c; ctx.fillText(str, x, y);
 }
-function uiW(str, size, weight) { ctx.font = (weight || 700) + ' ' + size + 'px ' + UI.font; return ctx.measureText(str).width || str.length * size * 0.55; }
+function uiW(str, size) { ctx.font = size + 'px ' + UI.font; return ctx.measureText(str).width || str.length * size * 0.5; }
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; }
+function surfaceFor(fill) {      // old dark-glass colors -> Mini Strikers colors
+  if (!fill) return { c: '#ffffff', low: '#dfe3f5', white: true };
+  const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(fill);
+  if (!m) return { c: fill, low: fill };
+  const r = +m[1], g = +m[2], b = +m[3], a = m[4] === undefined ? 1 : +m[4];
+  if (a < 0.35) return { c: 'rgba(' + r + ',' + g + ',' + b + ',0.28)', low: null, tint: true };
+  if (g > r + 8 && g > b) return { c: '#2fb84a', low: '#1f8f37' };
+  if (r > g + 30 && r > b + 30) return { c: '#ffb21e', low: '#e08a00' };
+  return (r + g + b) / 3 < 40 ? { c: '#2a3373', low: '#1f265a' } : { c: '#2f7bff', low: '#1b56d8' };
+}
 function panel(x, y, w, h, o) {
-  o = o || {}; const r = o.r === undefined ? 12 : o.r;
-  ctx.save(); if (!o.flat) { ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6; }
-  rr(x, y, w, h, r); ctx.fillStyle = o.fill || UI.bg; ctx.fill(); ctx.restore();
-  const g = ctx.createLinearGradient(0, y, 0, y + Math.min(h, 36)); g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  rr(x + 1, y + 1, w - 2, Math.min(h - 2, 36), Math.max(0, r - 1)); ctx.fillStyle = g; ctx.fill();
-  rr(x + 0.5, y + 0.5, w - 1, h - 1, r); ctx.strokeStyle = o.border || UI.line; ctx.lineWidth = o.bw || 1.5; ctx.stroke();
-  if (o.accent) { rr(x + r, y, Math.max(0, w - r * 2), 3, 1.5); ctx.fillStyle = o.accent; ctx.fill(); }
+  o = o || {}; const r = o.r === undefined ? 16 : Math.max(6, o.r + 2), S = surfaceFor(o.fill), drop = o.flat ? 4 : 7;
+  if (!S.tint) { rr(x, y + drop, w, h, r); ctx.fillStyle = INK; ctx.fill(); }      // hard drop shadow
+  rr(x, y, w, h, r); ctx.fillStyle = S.c; ctx.fill();
+  if (S.low && h > 16) { ctx.save(); rr(x, y, w, h, r); ctx.clip(); ctx.fillStyle = S.low; ctx.fillRect(x, y + h - Math.min(7, h * 0.18), w, 7); if (!S.white) { ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x, y, w, Math.min(h * 0.42, 22)); } ctx.restore(); }
+  if (o.accent) { ctx.save(); rr(x, y, w, h, r); ctx.clip(); ctx.fillStyle = o.accent; ctx.fillRect(x, y, w, 6); ctx.restore(); }
+  rr(x, y, w, h, r); ctx.strokeStyle = INK; ctx.lineWidth = S.tint ? 2 : (o.flat ? 3 : 4); ctx.stroke();
+  if (o.border && o.border !== UI.line && !/rgba\(255,255,255/.test(o.border)) { rr(x + 4, y + 4, w - 8, h - 8, Math.max(4, r - 4)); ctx.strokeStyle = o.border; ctx.lineWidth = 2.5; ctx.stroke(); }
 }
 function button(r, label, o) {
   o = o || {}; const hv = !touchUI && inRect(mouse.x, mouse.y, r), on = o.selected || hv; if (hv) uiHover = true;
-  const fill = o.primary ? (on ? '#ffc061' : '#f0a43a') : (on ? 'rgba(78,56,112,0.96)' : UI.bg2);
-  panel(r[0], r[1], r[2], r[3], { r: Math.min(14, r[3] / 2.4), fill, border: on ? 'rgba(255,255,255,0.5)' : UI.line, flat: true });
-  ui(label, r[0] + r[2] / 2, r[1] + r[3] / 2 + 1, o.size || 15, o.primary ? '#24140a' : UI.text, 'center', 800);
-  if (o.hint && !touchUI) keyChip(o.hint, r[0] + r[2] - 12 - uiW(o.hint, 10, 800) - 10, r[1] + r[3] / 2, true);
+  const base = o.primary ? '#ffd21e' : o.danger ? '#ff3a3f' : '#2f7bff', low = o.primary ? '#e7a800' : o.danger ? '#c81f2b' : '#1b56d8', press = on ? 2 : 0;
+  const [x, y, w, h] = r, rad = Math.min(16, h / 2.6);
+  rr(x, y + 6, w, h, rad); ctx.fillStyle = INK; ctx.fill();
+  rr(x, y + press, w, h, rad); ctx.fillStyle = on ? shade(base, 1.12) : base; ctx.fill();
+  ctx.save(); rr(x, y + press, w, h, rad); ctx.clip(); ctx.fillStyle = low; ctx.fillRect(x, y + press + h - 6, w, 6); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x, y + press, w, h * 0.4); ctx.restore();
+  rr(x, y + press, w, h, rad); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke();
+  ui(label, x + w / 2, y + press + h / 2, o.size || 17, '#ffffff', 'center');
+  if (o.hint && !touchUI) keyChip(o.hint, x + w - 12 - uiW(o.hint, 10) - 10, y + press + h / 2, true);
 }
-function keyChip(k, x, y, small) {
-  const sz = small ? 10 : 11, w = Math.max(small ? 18 : 22, uiW(k, sz, 800) + 12), h = small ? 17 : 20;
-  rr(x, y - h / 2, w, h, 5); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 3, y + h / 2 - 3, w - 6, 2);
-  ui(k, x + w / 2, y, sz, UI.text, 'center', 800); return w;
+function keyChip(k, x, y, small) {      // a little white keyboard key
+  const sz = small ? 10 : 12, w = Math.max(small ? 18 : 24, uiW(k, sz) + 12), h = small ? 17 : 21;
+  rr(x, y - h / 2 + 3, w, h, 5); ctx.fillStyle = '#8a90b8'; ctx.fill();
+  rr(x, y - h / 2, w, h, 5); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  ui(k, x + w / 2, y + 1, sz, INK, 'center'); return w;
 }
-function pill(x, y, text, color, align, size) {
-  const sz = size || 12, w = uiW(text, sz, 800) + 22, xx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
-  panel(xx, y - 13, w, 26, { r: 13, flat: true }); ui(text, xx + w / 2, y + 1, sz, color || UI.text, 'center', 800); return w;
+function pill(x, y, text, color, align, size) {      // navy pill, like the Mini Strikers coin counter
+  const sz = size || 12, w = uiW(text, sz) + 24, xx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+  rr(xx, y - 12 + 3, w, 25, 12.5); ctx.fillStyle = INK; ctx.fill();
+  rr(xx, y - 12, w, 25, 12.5); ctx.fillStyle = '#232a55'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+  ui(text, xx + w / 2, y + 1, sz, color || UI.text, 'center'); return w;
 }
-function dim(a) { ctx.fillStyle = 'rgba(8,5,16,' + (a || 0.7) + ')'; ctx.fillRect(0, 0, W, H); }
-function heading(text, y, color, size) { ctx.save(); ctx.shadowColor = color || UI.gold; ctx.shadowBlur = 22; ui(text, W / 2, y, size || 34, color || UI.text, 'center', 900); ctx.restore(); }
+function dim(a) { ctx.fillStyle = 'rgba(22,26,51,' + Math.min(0.9, (a || 0.7) * 0.85) + ')'; ctx.fillRect(0, 0, W, H); }
+function heading(text, y, color, size) { const sz = size || 34; ctx.save(); ctx.font = sz + 'px ' + UI.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = sz * 0.26; ctx.strokeStyle = INK; ctx.strokeText(text, W / 2, y + sz * 0.09); ctx.strokeText(text, W / 2, y); ctx.fillStyle = color || '#ffffff'; ctx.fillText(text, W / 2, y); ctx.restore(); }
 function drawBandageIcon() { rr(-13, -9, 26, 18, 6); fs('#fdf6ec', 2.5); ctx.fillStyle = '#e8343f'; ctx.fillRect(-2.5, -6, 5, 12); ctx.fillRect(-6, -2.5, 12, 5); }
 function drawTurretIcon() { ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-9, 14); ctx.lineTo(0, 2); ctx.lineTo(9, 14); ctx.stroke(); rr(-10, -10, 20, 14, 4); fs('#f2c032', 2.5); rr(6, -6, 14, 5, 2); fs('#4a4a55', 2); }
 function drawHeldItem(p, g) {
@@ -2663,7 +2685,7 @@ function drawCard() {
   ctx.restore();
 }
 function drawScreen() {
-  const vg = ctx.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(8,5,16,0.55)'); vg.addColorStop(1, 'rgba(8,5,16,0.85)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  const vg = ctx.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   if (screen === 'title') {
     ctx.save(); ctx.shadowColor = 'rgba(255,160,60,0.7)'; ctx.shadowBlur = 34; txt('DEAD DROP', W / 2, 98, 82, '#ffcf4a', 'center', 12); ctx.restore();
     ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
@@ -2854,19 +2876,19 @@ let acctBox = null;
 function buildAccountBox() {
   if (acctBox || !document.body) return;
   const st = document.createElement('style');
-  st.textContent = '#acct{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,5,16,.72);z-index:10;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif}' +
-    '#acct .card{width:min(360px,92vw);background:rgba(22,15,36,.97);border:1.5px solid rgba(255,255,255,.14);border-top:3px solid #ffb347;border-radius:14px;padding:22px;color:#f4effc;box-shadow:0 12px 40px rgba(0,0,0,.5)}' +
-    '#acct h2{margin:0 0 4px;font-size:22px;font-weight:900}#acct p{margin:0 0 14px;color:#a89fbc;font-size:13px}' +
-    '#acct input{width:100%;box-sizing:border-box;margin:0 0 10px;padding:11px 12px;border-radius:9px;border:1.5px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font-size:15px;outline:none}' +
-    '#acct input:focus{border-color:#ffd36b}#acct button{width:100%;margin:4px 0;padding:11px;border-radius:10px;border:1.5px solid rgba(255,255,255,.16);font-size:14px;font-weight:800;cursor:pointer;background:rgba(52,38,78,.95);color:#f4effc}' +
-    '#acct button.main{background:#f0a43a;color:#24140a;border-color:transparent}#acct button:disabled{opacity:.5;cursor:default}' +
-    '#acct .msg{min-height:18px;margin:6px 0 4px;font-size:13px;color:#ff6b6b}#acct .stats{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0 16px;font-size:14px}#acct .stats b{color:#ffd36b}' +
-    '#acct button.danger{background:transparent;color:#ff8a7a;border-color:rgba(255,107,107,.45)}#acct .agree{display:flex;gap:8px;align-items:flex-start;margin:2px 0 6px;font-size:13px;color:#a89fbc;line-height:1.35;cursor:pointer}' +
-    '#acct .agree input{width:auto;margin:2px 0 0;accent-color:#f0a43a}#acct a{color:#7ab8ff}#acct a.pp{display:block;text-align:center;margin-top:10px;font-size:12px}' +
-    '#acct .addrow{display:flex;gap:8px}#acct .addrow input{margin:0}#acct button.sm{width:auto;margin:0;padding:7px 11px;font-size:12px;white-space:nowrap}' +
-    '#acct .flist{max-height:44vh;overflow:auto;margin:4px 0 10px}#acct .fh{margin:10px 0 4px;font-size:12px;font-weight:800;color:#a89fbc;text-transform:uppercase;letter-spacing:.06em}' +
-    '#acct .frow{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:9px;background:rgba(255,255,255,.05);margin-bottom:5px}#acct .fname{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis}' +
-    '#acct .fname i{font-style:normal;font-weight:600;color:#a89fbc;font-size:12px;margin-left:4px}#acct .empty{color:#a89fbc;font-size:13px;padding:6px 2px}#acct .you{margin-top:10px;font-size:12px;color:#a89fbc;text-align:center}#acct .you b{color:#ffd36b}';
+  st.textContent = '#acct{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(22,26,51,.6);z-index:10;font-family:"Lilita One","Arial Black",sans-serif;font-synthesis:none}' +
+    '#acct .card{width:min(380px,92vw);max-height:92vh;overflow:auto;background:#fff;border:4px solid #161a33;border-radius:22px;padding:20px 22px 22px;color:#161a33;box-shadow:0 8px 0 #161a33}' +
+    '#acct h2{margin:0 0 6px;font-size:30px;font-weight:400;color:#fff;text-align:center;-webkit-text-stroke:.14em #161a33;paint-order:stroke fill}#acct p{margin:0 0 14px;color:#6b7299;font-size:14px;text-align:center;font-family:system-ui,"Segoe UI",sans-serif;font-weight:600}' +
+    '#acct input{width:100%;box-sizing:border-box;margin:0 0 10px;padding:11px 12px;border-radius:12px;border:3px solid #161a33;background:#eef2ff;color:#161a33;font-size:16px;outline:none;font-family:system-ui,"Segoe UI",sans-serif;font-weight:700}' +
+    '#acct input:focus{background:#fff8d6}#acct button{width:100%;margin:6px 0 8px;padding:10px;border-radius:14px;border:3.5px solid #161a33;font-family:inherit;font-size:19px;font-weight:400;cursor:pointer;background:#2f7bff;color:#fff;-webkit-text-stroke:.12em #161a33;paint-order:stroke fill;box-shadow:inset 0 -5px 0 #1b56d8,0 5px 0 #161a33}#acct button:active{transform:translateY(4px);box-shadow:0 1px 0 #161a33}' +
+    '#acct button.main{background:#ffd21e;box-shadow:inset 0 -5px 0 #e7a800,0 5px 0 #161a33}#acct button:disabled{opacity:.55;cursor:default}' +
+    '#acct .msg{min-height:18px;margin:6px 0 4px;font-size:15px;color:#e0262c;text-align:center}#acct .stats{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0 16px;font-size:17px}#acct .stats b{color:#2f7bff;font-weight:400}' +
+    '#acct button.danger{background:#ff3a3f;box-shadow:inset 0 -5px 0 #c81f2b,0 5px 0 #161a33}#acct .agree{display:flex;gap:8px;align-items:flex-start;margin:2px 0 6px;font-size:13px;color:#6b7299;line-height:1.35;cursor:pointer;font-family:system-ui,"Segoe UI",sans-serif;font-weight:600}' +
+    '#acct .agree input{width:auto;margin:2px 0 0;accent-color:#2f7bff}#acct a{color:#1b56d8}#acct a.pp{display:block;text-align:center;margin-top:10px;font-size:14px}' +
+    '#acct .addrow{display:flex;gap:8px;align-items:center}#acct .addrow input{margin:0}#acct button.sm{width:auto;margin:0 0 5px;padding:6px 11px;font-size:14px;white-space:nowrap;border-width:3px;box-shadow:inset 0 -4px 0 #1b56d8,0 4px 0 #161a33}#acct button.sm.main{box-shadow:inset 0 -4px 0 #e7a800,0 4px 0 #161a33}#acct button.sm.danger{box-shadow:inset 0 -4px 0 #c81f2b,0 4px 0 #161a33}' +
+    '#acct .flist{max-height:40vh;overflow:auto;margin:4px 0 10px}#acct .fh{margin:12px 0 6px;font-size:15px;color:#6b7299;text-transform:uppercase;letter-spacing:.04em}' +
+    '#acct .frow{display:flex;align-items:center;gap:6px;padding:7px 8px 3px;border-radius:12px;background:#eef2ff;border:3px solid #161a33;margin-bottom:7px}#acct .fname{flex:1;font-size:17px;overflow:hidden;text-overflow:ellipsis;padding-bottom:4px}' +
+    '#acct .fname i{font-style:normal;color:#6b7299;font-size:13px;margin-left:4px}#acct .empty{color:#6b7299;font-size:15px;padding:6px 2px;text-align:center}#acct .you{margin-top:10px;font-size:14px;color:#6b7299;text-align:center}#acct .you b{color:#2f7bff;font-weight:400}';
   document.head.appendChild(st);
   acctBox = document.createElement('div'); acctBox.id = 'acct'; document.body.appendChild(acctBox);
   acctBox.addEventListener('mousedown', e => { if (e.target === acctBox) closeAccount(); });
@@ -3220,8 +3242,8 @@ const Inbox = {
     if (typeof document === 'undefined' || !document.body || !this.pending) return;
     if (!this.box) {
       const st = document.createElement('style');
-      st.textContent = '#invite{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:20;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:rgba(22,15,36,.97);border:1.5px solid rgba(255,255,255,.16);border-top:3px solid #7dff8a;box-shadow:0 10px 30px rgba(0,0,0,.5);font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#f4effc;font-size:15px;max-width:94vw}' +
-        '#invite b{color:#ffd36b}#invite button{padding:9px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.16);font-weight:800;cursor:pointer;background:rgba(52,38,78,.95);color:#f4effc}#invite button.go{background:#f0a43a;color:#24140a;border-color:transparent}';
+      st.textContent = '#invite{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:20;display:none;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;background:#fff;border:4px solid #161a33;box-shadow:0 6px 0 #161a33;font-family:"Lilita One","Arial Black",sans-serif;color:#161a33;font-size:18px;max-width:94vw}' +
+        '#invite b{color:#2f7bff;font-weight:400}#invite button{padding:7px 14px;border-radius:12px;border:3px solid #161a33;font-family:inherit;font-size:17px;cursor:pointer;background:#2f7bff;color:#fff;-webkit-text-stroke:.12em #161a33;paint-order:stroke fill;box-shadow:inset 0 -4px 0 #1b56d8,0 4px 0 #161a33}#invite button.go{background:#3fcf4a;box-shadow:inset 0 -4px 0 #23a032,0 4px 0 #161a33}';
       document.head.appendChild(st);
       this.box = document.createElement('div'); this.box.id = 'invite'; document.body.appendChild(this.box);
     }
