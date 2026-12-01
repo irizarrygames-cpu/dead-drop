@@ -221,7 +221,11 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   6 theme-specific zombies, 7 more bosses per theme, 8 events (Halloween/holiday maps), 9 characters + skins bought with coins,
   10 daily challenges, 12 sound settings (music / effects volume), 13 installable phone app (PWA).
   NOT doing: gun mods. Suggested order: saving -> multiplayer -> content.
-- NEW LIST (user, 2026-11-30), main focus first. User said (2026-12-01): DO ALL LISTS IN ORDER, test + deploy each. DONE: 1-10 (8: no plate gates generated; 9: aimCone 1.3 + multi-point targets; 10: minigun dmg 12, mag 160, pierce 1).
+- NEW LIST (user, 2026-11-30), main focus first. User said (2026-12-01): DO ALL LISTS IN ORDER, test + deploy each. DONE: 1-12 (8: no plate gates generated; 9: aimCone 1.3 + multi-point targets; 10: minigun dmg 12, mag 160, pierce 1;
+  11: Mini Strikers UI kit - Lilita One in fonts/ (render.yaml copies it), INK #161a33 outlines, white panels, chunky buttons,
+  `surfaceFor` maps old fills, `uiSurf` makes small text dark on white panels; 12: `drawCuteHead` chibi heads, googly zombie eyes).
+  NEXT: 13 (100 guns) then 14-18 content, then extras 19-23, then LIST 3 (level creator). Visual check: open the live site in the
+  built-in browser, stop the loop (window.requestAnimationFrame = () => 0) and call drawPlayer/drawZombie on a blank canvas.
   1 online death = DOWNED, not game over; no REJOIN button online; game keeps running for everyone; zombies keep attacking
   2 teammate revives you (hold HELP/REVIVE, big touch button) 3 whole team down = game over for all, back to stage 1
   4 downed players respawn when a teammate clears the level 5 online death never reloads the level (doors/cabinets stay)
