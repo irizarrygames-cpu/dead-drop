@@ -230,7 +230,18 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   FULL SCREEN (user ask, done): W/H follow the window (`fit`; PC H = clamp(innerHeight, 540, 760), touch H = 540, W >= 960),
   menus drawn in centered 960x540 menu space (`inMenuSpace`, clicks via `toVirt`), `relayout` anchors touch buttons,
   `tryFullscreen` on start. Layout consts are computed at 960x540 while loading (layoutReady). Test: tools/zombie-test-bigwindow.js.
-  NEXT: 14-18 content, then extras 19-23, then LIST 3 (level creator). Visual check: open the live site in the
+  14+18 (done): 7 more building themes (hospital, mall, prison, subway, sewer, farm, stadium = 11 in BUILDING_ORDER), THEME_LOOK
+  zombie outfits, events: currentEvent()/EVENT (October = halloween, Dec-Jan 6 = winter, ?event=halloween|winter|none): snow, santa/pumpkin hats.
+  15+16 (done): ZTYPES crawler (low), exploder (fuse -> boomDamage, death blast FX for friends), shield (shieldBlock: front bullets x0.12
+  unless boom/flame/ray/pierce), jumper (big leaps), flyer (stepFlyer: no nav, rises over walls, dives). THEME_MONS per theme via themeMon(R, kind).
+  ZT_LIST / ES_LIST: only ever append (online sends indexes). zContact = shared bite/kick code.
+  17 (done): THEME_BOSS (title + signature attacks per theme), new boss attacks mines / rain / quake (JUMP!) / spin; eshots 'mine', 'bone'.
+  22+23 (done): SFX.vol {music, fx} + SFX.fx gain, SETTINGS panel (openSettings, also in pause menu, key O). PWA: app/ folder (manifest.json,
+  sw.js network-first, icons made by PIL) copied to the site root by render.yaml; INSTALL APP title button (beforeinstallprompt / iOS steps).
+  19-21 (done): Bank (coin bank: every picked-up coin, kept forever; dd_bank + profile wallet/skins/skin), SKINS (14, screen 'skins'),
+  Daily (3 per day from the date, dd_daily, pays bank coins, screen 'daily'), leaderboard (rpc leaderboard, screen 'ranks').
+  supabase/extras.sql adds wallet/skins/skin + leaderboard(): the USER must run it in the SQL editor (auto mode blocked me) - game works without it.
+  NEXT: LIST 3 (level creator). Visual check: open the live site in the
   built-in browser, stop the loop (window.requestAnimationFrame = () => 0) and call drawPlayer/drawZombie on a blank canvas.
   1 online death = DOWNED, not game over; no REJOIN button online; game keeps running for everyone; zombies keep attacking
   2 teammate revives you (hold HELP/REVIVE, big touch button) 3 whole team down = game over for all, back to stage 1

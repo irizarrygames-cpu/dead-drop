@@ -139,7 +139,7 @@ const DAILY_POOL = [
   { id: 'kills', text: 'Kill {n} zombies', n: [80, 120, 160], pay: 150 }, { id: 'stage', text: 'Reach stage {n}', n: [3, 4, 5], pay: 200 },
   { id: 'boss', text: 'Beat {n} boss', n: [1], pay: 250 }, { id: 'coins', text: 'Pick up {n} coins', n: [200, 300, 400], pay: 150 },
   { id: 'kick', text: 'Slide-kick {n} zombies', n: [10, 15, 20], pay: 120 }, { id: 'yank', text: 'Yank {n} zombies with the grapple', n: [4, 6, 8], pay: 120 },
-  { id: 'special', text: 'Kill {n} special zombies', n: [8, 12, 16], pay: 180 }, { id: 'exploder', text: 'Pop {n} exploders', n: [3, 5], pay: 150 },
+  { id: 'special', text: 'Kill {n} new monsters (crawlers, flyers...)', n: [8, 12, 16], pay: 180 }, { id: 'exploder', text: 'Pop {n} exploders', n: [3, 5], pay: 150 },
   { id: 'runs', text: 'Play {n} runs', n: [2, 3], pay: 100 }, { id: 'dance', text: 'Dance {n} times', n: [3, 5], pay: 80 },
 ];
 const SPECIAL_Z = ['crawler', 'exploder', 'shield', 'jumper', 'flyer'];
@@ -158,7 +158,7 @@ const Daily = {
   },
   save() { try { localStorage.setItem('dd_daily', JSON.stringify({ day: this.day, prog: this.prog, paid: this.paid })); } catch (e) {} },
   bump(id, n, max) {      // progress toward today's challenges (max = "reach" style)
-    if (typeof LV !== 'undefined' && LV && LV.tutorial) return;
+    if (typeof LV !== 'undefined' && LV && (LV.tutorial || LV.custom)) return;
     this.check(); let changed = false;
     this.list.forEach((c, i) => {
       if (c.id !== id || this.paid[i]) return;
@@ -769,15 +769,17 @@ function onTouchStart(e) {
     const [x, y] = touchXY(t);
     if (shopOpen || (screen === 'play' && (paused || emoteMenu))) { const [vx, vy] = toVirt(x, y), rw = W, rh = H; W = MW; H = MH; try { if (shopOpen) shopClick(vx, vy); else if (paused) pauseClick(vx, vy); else emoteClick(vx, vy); } finally { W = rw; H = rh; } continue; }
     if (screen === 'play') { const hi = hotbarHit(x, y); if (hi >= 0) { pendingSlot = hi + 1; continue; } }
-    if (screen !== 'play') { mouse.x = x; mouse.y = y; onClick(); continue; }
+    if (screen !== 'play') { mouse.x = x; mouse.y = y; if (screen === 'create') { mouse.l = true; edTouch = t.identifier; } onClick(); continue; }
     if (Math.hypot(x - PAUSE_BTN.x, y - PAUSE_BTN.y) < PAUSE_BTN.r + 8) { paused = true; continue; }
     const b = TBTN.find(bb => Math.hypot(x - bb.x, y - bb.y) < bb.r + 10);
     if (b) { if (b.k === 'emote') emoteMenu = !emoteMenu; else tHeld[b.k] = t.identifier; continue; }
     if (x < W * 0.5 && joy.id === null) { joy.id = t.identifier; joy.bx = x; joy.by = y; joy.x = 0; joy.y = 0; }
   }
 }
+let edTouch = null;
 function onTouchMove(e) {
   if (e.preventDefault) e.preventDefault();
+  if (screen === 'create') for (const t of e.changedTouches) if (t.identifier === edTouch) [mouse.x, mouse.y] = touchXY(t);
   for (const t of e.changedTouches) if (t.identifier === joy.id) {
     const [x, y] = touchXY(t); let dx = x - joy.bx, dy = y - joy.by; const d = Math.hypot(dx, dy);
     if (d > JOY_R) { joy.bx += dx * (1 - JOY_R / d); joy.by += dy * (1 - JOY_R / d); dx = x - joy.bx; dy = y - joy.by; }   // the base follows your thumb
@@ -787,6 +789,7 @@ function onTouchMove(e) {
 function onTouchEnd(e) {
   if (e.preventDefault) e.preventDefault();
   for (const t of e.changedTouches) {
+    if (t.identifier === edTouch) { edTouch = null; mouse.l = false; }
     if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; joy.bx = 130; joy.by = H - 120; }
     for (const k in tHeld) if (tHeld[k] === t.identifier) delete tHeld[k];
   }
@@ -951,7 +954,7 @@ function newGame(n) {
 }
 function loadLevel(idx, retry, seed) {
   const R = makeRng(seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0);
-  const L = (idx === 'tut' ? genTutorial : LEVELS[idx])(R); LV = L; grid = L.grid; if (!L.tutorial) L.title = 'STAGE ' + G.stage;
+  const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : LEVELS[idx])(R); LV = L; grid = L.grid; if (!L.tutorial && !L.custom) L.title = 'STAGE ' + G.stage;
   Object.assign(G, { zid: 0, remotes: {}, level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
   G.gates = LV.gates; G.doors = LV.doors;
@@ -983,6 +986,7 @@ function loadLevel(idx, retry, seed) {
 function readInputSafe(i) { try { return readInput(i); } catch (e) { return {}; } }
 function startRun(n) { tryFullscreen(); G = newGame(n); loadLevel(0, false); screen = 'play'; paused = false; SFX.play('start'); Daily.bump('runs'); }
 function retryLevel() {      // game over = the run is over: start again from stage 1 (best stage is kept)
+  if (G.custom) { const c = G.custom; playCustom(c.data, c.mode, c.meta); return; }      // custom level: just try it again
   if (Net.online) { if (Net.isHost()) Net.restartRun(); return; }   // online: only the host restarts the run (for everyone)
   if (G.stage > G.best) saveBest(G.stage);
   startRun(G.n); toast('Back to stage 1. Good luck!', '#ffe07a', 2.5);
@@ -1023,6 +1027,14 @@ function onKey(code) {
     return;
   }
   if (screen === 'lobby') { if (code === 'Enter' && Net.isHost()) Net.start(); else if (code === 'Escape' || code === 'Backspace') toTitle(); return; }
+  if (screen === 'create') {
+    const ti = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(code);
+    if (ti >= 0) { const t = ED_TOOLS[ti]; if (EDS.tool === ti && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = ti; }
+    else if (code === 'Escape' || code === 'Backspace') { edSave(true); screen = 'mylevels'; }
+    return;
+  }
+  if (screen === 'mylevels') { if (code === 'Escape' || code === 'Backspace') screen = 'title'; else if (code === 'KeyN') myLevelsClick(MYL_NEW[0] + 5, MYL_NEW[1] + 5); return; }
+  if (screen === 'levels') { if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'skins' || screen === 'daily' || screen === 'ranks') { if (code === 'Escape' || code === 'Backspace' || code === 'Enter') screen = 'title'; return; }
   if (screen === 'controls') { if (code === 'Enter' || code === 'Space') startRun(menuSel + 1); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'play') {
@@ -1037,7 +1049,7 @@ function onKey(code) {
     if (code === 'KeyB') { openShop(); return; }
     if (code === 'KeyI') { showKeys = !showKeys; try { localStorage.setItem('dd_keys', showKeys ? '1' : '0'); } catch (e) {} return; }
     if (code === 'KeyP' || code === 'Escape') { paused = !paused; return; }
-    if (paused && (code === 'Backspace' || code === 'KeyX')) { toTitle(); return; }
+    if (paused && (code === 'Backspace' || code === 'KeyX')) { if (G.custom) leaveCustom(); else toTitle(); return; }
     if (paused && code === 'KeyO') { openSettings(); return; }
     if (paused && code === 'Enter') paused = false;
     if (!paused && code === 'KeyN' && soloControls()) { emoteMenu = true; emoteSel = 0; SFX.play('menu'); }
@@ -1045,7 +1057,8 @@ function onKey(code) {
   }
   if (screen === 'clear' && G.clearT > 0.8) { if (code === 'KeyB') { openShop(); return; } if ((code === 'Enter' || code === 'Space') && !(Net.online && !Net.isHost())) { nextLevel(); return; } }
   if (screen === 'tutdone' && G.endT > 0.6 && (code === 'Enter' || code === 'Space' || code === 'Escape')) { toTitle(); return; }
-  if (screen === 'over' && G.endT > 0.6) { if (code === 'Enter' || code === 'Space' || code === 'KeyR') retryLevel(); else if (code === 'Escape') toTitle(); return; }
+  if (screen === 'over' && G.endT > 0.6) { if (code === 'Enter' || code === 'Space' || code === 'KeyR') retryLevel(); else if (code === 'Escape') { if (G.custom) leaveCustom(); else toTitle(); } return; }
+  if (screen === 'lvdone' && G.endT > 0.6) { if (code === 'Enter' || code === 'Space') retryLevel(); else if (code === 'Escape' || code === 'Backspace') leaveCustom(); return; }
   if (screen === 'victory' && G.endT > 1 && (code === 'Enter' || code === 'Space' || code === 'Escape')) toTitle();
 }
 function onClick() {
@@ -1060,6 +1073,10 @@ function onClickMenu() {
     return;
   }
   if (screen === 'skins') { skinsClick(mouse.x, mouse.y); return; }
+  if (screen === 'create') { editorClick(mouse.x, mouse.y); return; }
+  if (screen === 'mylevels') { myLevelsClick(mouse.x, mouse.y); return; }
+  if (screen === 'levels') { levelsClick(mouse.x, mouse.y); return; }
+  if (G.custom && (screen === 'lvdone' || screen === 'over')) { customEndClick(mouse.x, mouse.y); return; }
   if (screen === 'daily') { if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
   if (screen === 'ranks') { if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; else if (inRect(mouse.x, mouse.y, [W - 174, 478, 150, 42])) openRanks(); return; }
   if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
@@ -1131,7 +1148,7 @@ function shopClick(x, y) {
 }
 const PAUSE_BTNS = [['RESUME', H / 2 - 24], ['SHOP', H / 2 + 28], ['SETTINGS', H / 2 + 80], ['QUIT TO MENU', H / 2 + 132]];
 function pauseClick(x, y) {
-  PAUSE_BTNS.forEach(([lab, by], i) => { if (inRect(x, y, [W / 2 - 100, by, 200, 44])) { if (i === 0) paused = false; else if (i === 1) openShop(); else if (i === 2) openSettings(); else toTitle(); } });
+  PAUSE_BTNS.forEach(([lab, by], i) => { if (inRect(x, y, [W / 2 - 100, by, 200, 44])) { if (i === 0) paused = false; else if (i === 1) openShop(); else if (i === 2) openSettings(); else if (G.custom) leaveCustom(); else toTitle(); } });
 }
 function emoteClick(x, y) {
   for (let i = 0; i < EMOTES.length; i++) if (inRect(x, y, emoteRect(i))) { pickEmote(i); return true; }
@@ -1591,7 +1608,7 @@ function updateGates(dt) {
 }
 function pickup(it, p) {
   const cx = it.x + 12, cy = it.y;
-  if (it.type === 'coin') { G.coins += it.val; G.coinsTotal += it.val; if (!LV.tutorial) { Bank.add(it.val); Daily.bump('coins', it.val); } numPop(cx, cy - 6, '+' + it.val, '#ffd84a'); SFX.play('coin', 0.04); return true; }
+  if (it.type === 'coin') { G.coins += it.val; G.coinsTotal += it.val; if (!LV.tutorial && !LV.custom) { Bank.add(it.val); Daily.bump('coins', it.val); } numPop(cx, cy - 6, '+' + it.val, '#ffd84a'); SFX.play('coin', 0.04); return true; }
   if (it.type === 'bandage') {
     if (p.bandages >= CONFIG.maxBandages) { if (p.hp >= maxHp(p)) return false; healPlayer(p, CONFIG.bandageHeal); SFX.play('heal'); return true; }
     p.bandages++; numPop(cx, cy, '+1 Bandage', '#ffffff'); SFX.play('bandage'); return true;
@@ -1608,7 +1625,7 @@ function pickup(it, p) {
   }
   if (it.type === 'key') {
     G.keys++; SFX.play('key'); shake(3); burst(cx, cy, 16, { colors: ['#ffd84a', '#fff'], smin: 80, smax: 260 });
-    toast('Got the KEY! The exit is on the ground floor, far right.', '#ffd84a', 3.5);
+    toast(LV.custom ? 'Got the KEY! It opens a door.' : 'Got the KEY! The exit is on the ground floor, far right.', '#ffd84a', 3.5);
     if (!G.hordeDone && Net.isClient()) { G.hordeDone = true; Net.send('horde', {}); SFX.play('horde'); shake(10); toast('...they heard that.', '#ff8a7a', 3); }
     else if (!G.hordeDone) {
       G.hordeDone = true; const sc = zScale();
@@ -2000,7 +2017,7 @@ function tick(dt, inputs) {
   if (G.hitStop > 0) { G.hitStop -= dt; return; }
   let wdt = dt, pdt = dt;
   if (G.slowmo > 0) { G.slowmo -= dt; wdt = dt * 0.4; pdt = dt * 0.85; }
-  if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (Net.online) shopOpen = false; if (!LV.tutorial) Account.runEnded(G.stage, G.kills); } }
+  if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (Net.online) shopOpen = false; if (!LV.tutorial && !LV.custom) Account.runEnded(G.stage, G.kills); } }
   ps.forEach((p, i) => { if (!p.dead) stepPlayer(p, inputs[i] || {}, pdt); else if (G.n === 1) { p.vx *= 0.9; moveBody(p, pdt); } });
   updateGates(wdt);
   if (!Net.isClient()) { G.flowT -= wdt; if (G.flowT <= 0) { G.flowT = CONFIG.flowEvery; updateFlow(); } }
@@ -2045,7 +2062,7 @@ function tick(dt, inputs) {
   }
   if (G.bossDeadT > 0) {
     G.bossDeadT -= dt; if (Math.random() < 0.3) explode(G.boss.x + rand(0, G.boss.w), G.boss.y + rand(0, G.boss.h), 40, 0);
-    if (G.bossDeadT <= 0) { const bonus = 40 + 15 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = 'clear'; G.clearT = 0; SFX.play('win'); }
+    if (G.bossDeadT <= 0) { const bonus = 40 + 15 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('win'); }
   }
   if (!Net.isClient()) updateEshots(wdt); updateTurrets(wdt);
   for (const it of G.items) {
@@ -2069,7 +2086,7 @@ function tick(dt, inputs) {
   if (LV.tutorial) tutorialTick(dt);
   if (Net.online && screen === 'play' && G.deadT <= 0 && isActive(ps[0]) && ps[0].x > LV.exitX) { Net.send('cleared', {}); Net.teamClear(); }
   const alive = ps.filter(p => !p.dead && !p.bot);      // exit: every human still in the game must reach it (bots tag along)
-  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && p.x > LV.exitX)) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = 'clear'; G.clearT = 0; SFX.play('clear'); }
+  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
 }
 function stepParts(dt) {
   for (const q of G.parts) {
@@ -3085,6 +3102,7 @@ function mateBadge(q, x, y) {
 }
 function levelObjective() {
   if (LV.tutorial) return 'TUTORIAL';
+  if (LV.custom) return G.doors.some(d => !d.open) && G.keys <= 0 ? 'Find the KEY to open the doors, then reach the flag!' : G.boss && G.boss.state !== 'dead' ? 'Reach the flag (or beat the boss)!' : 'Reach the flag!';
   const gate = G.gates.find(g => !g.open);
   if (LV.theme === 'garage') return 'Defeat ' + (LV.boss ? LV.boss.name : 'the boss') + '!';
   if (LV.theme === 'dusk') return gate ? 'Open the gate: stand on the pressure plates' : 'Reach the roof hatch at the end!';
@@ -3104,6 +3122,10 @@ function drawCard() {
 function drawScreen() {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
   if (screen === 'skins') { drawSkins(); return; }
+  if (screen === 'create') { drawEditor(); return; }
+  if (screen === 'mylevels') { drawMyLevels(); return; }
+  if (screen === 'levels') { drawLevels(); return; }
+  if (G.custom && (screen === 'lvdone' || screen === 'over')) { drawCustomEnd(screen === 'lvdone'); return; }
   if (screen === 'daily') { drawDaily(); return; }
   if (screen === 'ranks') { drawRanks(); return; }
   if (screen === 'title') {
@@ -3126,7 +3148,7 @@ function drawScreen() {
     panel(W / 2 - 330, 376, 660, 18 + lines.length * 19, { r: 12, flat: true });
     lines.forEach((l, i) => { ctx.fillStyle = info.color; circ(W / 2 - 312, 389 + i * 19, 2.5); ctx.fill(); ui(l, W / 2 - 302, 389 + i * 19, 12, i === 0 ? UI.text : UI.dim, 'left', i === 0 ? 800 : 600); });
     if (Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
-    for (const b of titleExtras()) button(b.r, b.label, { size: 13, primary: !!b.hot });
+    for (const b of titleExtras()) button(b.r, b.label, { size: 12, primary: !!b.hot });
     const nw = !tutDone(); button(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
     if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 16, 11, UI.green, 'center');
     ui(touchUI ? 'Tap a mode, then tap it again to start' : 'Left / Right or 1-3 to pick  \u00b7  Enter or click to choose', W / 2, H - 16, 11, UI.dim, 'center', 700);
@@ -3196,6 +3218,368 @@ function drawScreen() {
     ui(r[0], W / 2 - 236, y, 13, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 13, UI.text, 'right', 900); });
   if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); if (Net.online && !Net.isHost()) ui('Waiting for the host to play again...', OVER_RETRY_BTN[0] + OVER_RETRY_BTN[2] / 2, OVER_RETRY_BTN[1] + 23, 12, UI.text, 'center', 800); else button(OVER_RETRY_BTN, 'PLAY AGAIN', { primary: true, hint: 'ENTER' }); }
 }
+// ================= LEVEL CREATOR + ONLINE LEVELS (List 3) =================
+// Levels are saved as small JSON: { v, w, theme, tiles (w*18 chars: . # = - D), ents: [[kind, x, y, option]] }.
+// Anything loaded from the internet goes through cleanLevelData() first.
+const ED = { T: 24, top: 58, h: 18, minW: 30, maxW: 200, cols: 40 };
+const ED_TILES = { '.': E, '#': S, '=': P, '-': BEAM, 'D': DOOR }, ED_CH = { [E]: '.', [S]: '#', [P]: '=', [BEAM]: '-', [DOOR]: 'D' };
+const ED_TOOLS = [
+  { id: 'block', label: 'BLOCK', tile: S }, { id: 'plank', label: 'PLANK', tile: P }, { id: 'beam', label: 'BEAM', tile: BEAM }, { id: 'door', label: 'DOOR', tile: DOOR },
+  { id: 'erase', label: 'ERASE' }, { id: 'z', label: 'ZOMBIE', opts: ZT_LIST.slice() }, { id: 'b', label: 'BOSS' }, { id: 'f', label: 'CABINET', opts: ['random', 'bandage', 'ammo', 'gun', 'key'] },
+  { id: 'k', label: 'KEY' }, { id: 'i', label: 'ITEM', opts: ['bandage', 'ammo', 'gun'] }, { id: 's', label: 'START' }, { id: 'x', label: 'EXIT' },
+];
+const ED_THEMES = [{ id: 'sky', label: 'SKY' }, { id: 'rain', label: 'RAIN' }, { id: 'building', label: 'BUILDING' }, { id: 'garage', label: 'GARAGE' }];
+const ED_GUNS = ['shotgun', 'smg', 'rifle', 'revolver'];
+function newLevelData() {
+  const w = 60; let t = ''; for (let y = 0; y < ED.h; y++) t += (y >= 15 ? '#' : '.').repeat(w);
+  return { v: 1, w, theme: 'sky', tiles: t, ents: [['s', 3, 14], ['x', w - 5, 14]] };
+}
+function cleanLevelData(d) {      // checks + repairs a level (never trust data from the internet)
+  try { if (typeof d === 'string') d = JSON.parse(d); } catch (e) { return null; }
+  if (!d || typeof d !== 'object') return null;
+  const w = Math.round(+d.w); if (!(w >= ED.minW && w <= ED.maxW)) return null;
+  const t = typeof d.tiles === 'string' ? d.tiles : ''; if (t.length !== w * ED.h || /[^.#=\-D]/.test(t)) return null;
+  const theme = ED_THEMES.some(x => x.id === d.theme) ? d.theme : 'sky', ents = []; let nb = 0, nz = 0;
+  for (const e of Array.isArray(d.ents) ? d.ents.slice(0, 400) : []) {
+    if (!Array.isArray(e)) continue; const [k, x, y, o] = e;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= w || y < 0 || y >= ED.h) continue;
+    const tool = ED_TOOLS.find(q => q.id === k); if (!tool || tool.tile !== undefined || k === 'erase') continue;
+    if (tool.opts && !tool.opts.includes(o)) continue;
+    if (k === 'b' && nb++ >= 1) continue; if (k === 'z' && nz++ >= 120) continue;
+    if ((k === 's' || k === 'x') && ents.some(q => q[0] === k)) continue;
+    if (ents.some(q => q[1] === x && q[2] === y)) continue;
+    ents.push(tool.opts ? [k, x, y, o] : [k, x, y]); if (ents.length >= 250) break;
+  }
+  return { v: 1, w, theme, tiles: t, ents };
+}
+function levelHash(d) { const s = JSON.stringify(cleanLevelData(d)); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
+function buildCustom(d, meta) {      // turns level data into a playable level
+  d = cleanLevelData(d) || newLevelData(); const th = d.theme, R = makeRng(parseInt(levelHash(d), 36) || 7);
+  const L = newLevel(d.w, ED.h, { theme: th === 'building' ? 'hotel' : th === 'garage' ? 'garage' : 'dusk', dark: th === 'building' ? 0.3 : th === 'garage' ? 0.45 : 0, rain: th === 'rain',
+    title: 'CUSTOM LEVEL', sub: String((meta && meta.name) || 'MY LEVEL').toUpperCase().slice(0, 24), custom: true });
+  for (let y = 0; y < ED.h; y++) for (let x = 0; x < d.w; x++) L.grid[y][x] = ED_TILES[d.tiles[y * d.w + x]];
+  if (th === 'building' || th === 'garage') for (let y = 0; y < ED.h; y++) for (let x = 0; x < d.w; x++) L.bg[y][x] = th === 'garage' ? 8 : 9;
+  if (th === 'building') for (let x = 3; x < d.w - 1; x += 8) L.lights.push({ x: x * T + 20, y: 3 * T, r: 260, a: 0.85, flick: false });
+  for (let x = 0; x < d.w; x++) for (let y = 0; y < ED.h; y++) if (L.grid[y][x] === DOOR && (y === 0 || L.grid[y - 1][x] !== DOOR)) { let y2 = y; while (y2 + 1 < ED.h && L.grid[y2 + 1][x] === DOOR) y2++; L.doors.push({ x, y1: y, y2, open: false, anim: 0 }); }
+  L.start = [2, ED.h - 3];
+  for (const [k, x, y, o] of d.ents) {
+    const fy = y + 1;
+    if (k === 'z') addZ(L, o, x, fy);
+    else if (k === 'b') { L.boss = genBoss(R, 3, null); L.bossAt = [x, fy]; }
+    else if (k === 'f') addF(L, 'cabinet', x, fy, o === 'random' ? LOOT(R) : o === 'gun' ? [R.pick(ED_GUNS)] : [o]);
+    else if (k === 'k') addI(L, 'key', x, fy);
+    else if (k === 'i') addI(L, o, x, fy, o === 'gun' ? R.pick(ED_GUNS) : undefined);
+    else if (k === 's') L.start = [x, fy];
+    else if (k === 'x') { L.exitX = x * T; L.exitY = fy * T; addD(L, 'flag', x, fy); }
+  }
+  return L;
+}
+function atExit(p) {      // custom levels: touch the flag. Normal levels: get past the exit line
+  if (LV.exitY === undefined) return p.x > LV.exitX;
+  return Math.abs(p.x + p.w / 2 - (LV.exitX + T / 2)) < 1.6 * T && Math.abs(p.y + p.h - LV.exitY) < 2.2 * T;
+}
+function playCustom(data, mode, meta) {      // mode: 'test' (your draft) or 'online' (someone's published level)
+  tryFullscreen(); G = newGame(1); G.custom = { data: cleanLevelData(data) || newLevelData(), mode, meta: meta || {} };
+  loadLevel('custom', false); G.hordeDone = true; screen = 'play'; paused = false; shopOpen = false; emoteMenu = false; SFX.play('start');
+}
+function customWon() {
+  const c = G.custom; G.endT = 0; SFX.play('win'); G.lvMsg = '';
+  if (c.mode === 'test') { const d = Drafts.get(c.meta.draftId); if (d && levelHash(d.data) === levelHash(c.data)) { d.beaten = levelHash(d.data); Drafts.save(); } }
+  return 'lvdone';
+}
+function leaveCustom() { const c = G.custom; toTitle(); if (c && c.mode === 'test') screen = 'create'; else if (c && c.mode === 'online') { screen = 'levels'; } }
+
+// ----- drafts: always on this device, also in the cloud when signed in -----
+const Drafts = {
+  list: [],
+  load() {
+    try { const v = JSON.parse(localStorage.getItem('dd_drafts') || '[]'); if (Array.isArray(v)) this.list = v.filter(x => x && x.id && cleanLevelData(x.data)).slice(0, 60)
+      .map(x => ({ id: String(x.id), cloud: typeof x.cloud === 'string' ? x.cloud : null, name: String(x.name || 'My Level').slice(0, 24), data: cleanLevelData(x.data), beaten: String(x.beaten || ''), published: !!x.published, plays: x.plays | 0, likes: x.likes | 0, t: +x.t || 0 })); } catch (e) {}
+  },
+  save() { try { localStorage.setItem('dd_drafts', JSON.stringify(this.list)); } catch (e) {} },
+  get(id) { return this.list.find(x => x.id === id) || null; },
+  add(name, data) { const d = { id: 'L' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), cloud: null, name, data, beaten: '', published: false, plays: 0, likes: 0, t: Date.now() }; this.list.unshift(d); this.save(); return d; },
+  remove(id) { this.list = this.list.filter(x => x.id !== id); this.save(); },
+};
+Drafts.load();
+const Levels = {      // online levels (supabase/levels.sql)
+  async rpc(fn, body) {
+    if (!Account.on()) throw new Error('Online levels are not available here');
+    if (Account.user) await Account.refreshIfNeeded();
+    try { return await Account.api('/rest/v1/rpc/' + fn, { method: 'POST', body: body || {} }); }
+    catch (e) { if (/could not find the function|schema cache|does not exist/i.test(e.message)) throw new Error('Online levels are not set up yet'); throw e; }
+  },
+  list(sort, q) { return this.rpc('list_levels', { sort, q: q || '', lim: 40 }); },
+  async get(id) { const r = await this.rpc('get_level', { lid: id }); return Array.isArray(r) ? r[0] : null; },
+  play(id) { return this.rpc('play_level', { lid: id }).catch(() => {}); },
+  like(id) { return this.rpc('like_level', { lid: id }); },
+  report(id) { return this.rpc('report_level', { lid: id }); },
+  mine() { return this.rpc('my_levels', {}); },
+  async saveDraft(d) { const id = await this.rpc('save_level', { lid: d.cloud, lname: d.name, ldata: JSON.stringify(d.data) }); if (typeof id === 'string') d.cloud = id; return d.cloud; },
+  remove(id) { return this.rpc('delete_level', { lid: id }); },
+  publish(id) { return this.rpc('publish_level', { lid: id }); },
+};
+async function syncMyLevels() {      // brings your cloud levels onto this device
+  if (!Account.user) return; MYL.msg = 'Loading your online levels...';
+  try {
+    const rows = await Levels.mine(); if (!Array.isArray(rows)) { MYL.msg = ''; return; }
+    for (const r of rows) {
+      const data = cleanLevelData(r.data); if (!data) continue; let d = Drafts.list.find(x => x.cloud === r.id);
+      if (!d) { d = { id: 'C' + r.id.slice(0, 8) + Math.floor(Math.random() * 1e4), cloud: r.id, name: String(r.name).slice(0, 24), data, beaten: r.published ? levelHash(data) : '', published: !!r.published, plays: r.plays | 0, likes: r.likes | 0, t: Date.parse(r.updated_at) || 0 }; Drafts.list.push(d); }
+      else { d.published = !!r.published; d.plays = r.plays | 0; d.likes = r.likes | 0; if (d.published) { d.data = data; d.name = String(r.name).slice(0, 24); d.beaten = levelHash(data); } }
+    }
+    Drafts.save(); MYL.msg = '';
+  } catch (e) { MYL.msg = e.message; }
+}
+
+// ----- MY LEVELS screen -----
+const MYL = { page: 0, msg: '', del: null };
+const MYL_NEW = [W / 2 - 100, 98, 200, 42], MYL_PREV = [W / 2 - 160, 478, 60, 42], MYL_NEXT = [W / 2 + 100, 478, 60, 42];
+const mylRow = i => [W / 2 - 330, 152 + i * 40, 660, 34];
+function openMyLevels() { screen = 'mylevels'; MYL.page = 0; MYL.del = null; syncMyLevels(); }
+function drawMyLevels() {
+  heading('MY LEVELS', 56, UI.text, 38);
+  button(MYL_NEW, '+ NEW LEVEL', { primary: true, hint: 'N' });
+  const per = 8, pages = Math.max(1, Math.ceil(Drafts.list.length / per)); MYL.page = clamp(MYL.page, 0, pages - 1);
+  Drafts.list.slice(MYL.page * per, MYL.page * per + per).forEach((d, i) => {
+    const r = mylRow(i); panel(r[0], r[1], r[2], r[3], { r: 10 });
+    ui(d.name, r[0] + 14, r[1] + 18, 15, INK, 'left', 900);
+    const st = d.published ? 'PUBLISHED  ♥ ' + d.likes + '   ▶ ' + d.plays : d.beaten && d.beaten === levelHash(d.data) ? 'BEATEN - ready to publish' : 'DRAFT';
+    ui(st, r[0] + 300, r[1] + 18, 11, d.published ? '#2fa84a' : '#6b7299', 'left', 900);
+    button([r[0] + r[2] - 170, r[1] + 3, 84, 28], d.published ? 'COPY' : 'EDIT', { size: 12 });
+    button([r[0] + r[2] - 80, r[1] + 3, 72, 28], MYL.del === d.id ? 'SURE?' : 'DELETE', { size: 12 });
+  });
+  if (!Drafts.list.length) ui('No levels yet. Tap NEW LEVEL to build your first one!', W / 2, 260, 15, UI.dim, 'center', 800);
+  if (pages > 1) { button(MYL_PREV, '<', {}); ui((MYL.page + 1) + ' / ' + pages, W / 2, 499, 14, UI.text, 'center', 900); button(MYL_NEXT, '>', {}); }
+  ui(MYL.msg || (Account.user ? 'Your levels are saved to your account too.' : 'Levels save on this device. Sign in to publish + keep them everywhere.'), W / 2, 462, 11, MYL.msg ? UI.gold : UI.dim, 'center', 700);
+  button(MENU_BACK, 'BACK', { hint: 'Esc' });
+}
+function myLevelsClick(x, y) {
+  if (inRect(x, y, MENU_BACK)) { screen = 'title'; return; }
+  if (inRect(x, y, MYL_NEW)) { const d = Drafts.add('My Level ' + (Drafts.list.length + 1), newLevelData()); openEditor(d); return; }
+  if (inRect(x, y, MYL_PREV)) { MYL.page--; return; } if (inRect(x, y, MYL_NEXT)) { MYL.page++; return; }
+  Drafts.list.slice(MYL.page * 8, MYL.page * 8 + 8).forEach((d, i) => {
+    const r = mylRow(i);
+    if (inRect(x, y, [r[0] + r[2] - 170, r[1] + 3, 84, 28])) { if (d.published) { const c = Drafts.add((d.name + ' 2').slice(0, 24), cleanLevelData(d.data)); openEditor(c); } else openEditor(d); }
+    else if (inRect(x, y, [r[0] + r[2] - 80, r[1] + 3, 72, 28])) {
+      if (MYL.del !== d.id) { MYL.del = d.id; return; }
+      MYL.del = null; Drafts.remove(d.id); if (d.cloud && Account.user) Levels.remove(d.cloud).catch(e => { MYL.msg = e.message; });
+    }
+  });
+}
+
+// ----- the editor -----
+const EDS = { d: null, draftId: null, tool: 0, opt: { z: 0, f: 0, i: 0 }, cam: 0, msg: '', msgT: 0, busy: false };
+const ED_BAR = { back: [6, 496, 84, 40], left: [96, 496, 48, 40], right: [150, 496, 48, 40], name: [204, 496, 200, 40], minus: [410, 496, 40, 40], plus: [500, 496, 40, 40],
+  theme: [546, 496, 106, 40], test: [658, 496, 88, 40], save: [752, 496, 88, 40], publish: [846, 496, 108, 40] };
+const edToolRect = i => [6 + i * 79, 6, 74, 46];
+function openEditor(d) { EDS.d = d; EDS.draftId = d.id; EDS.cam = 0; EDS.msg = ''; screen = 'create'; }
+function edDraft() { return Drafts.get(EDS.draftId); }
+function edSay(m) { EDS.msg = m; EDS.msgT = 3; }
+function edCell(x, y) { const cx = Math.floor(x / ED.T + EDS.cam), cy = Math.floor((y - ED.top) / ED.T); return y >= ED.top && cy >= 0 && cy < ED.h && cx >= 0 && EDS.d && cx < EDS.d.data.w ? [cx, cy] : null; }
+function edChanged() { const d = EDS.d; d.t = Date.now(); d.beaten = ''; Drafts.save(); }
+function edSetTile(cx, cy, v) {
+  const d = EDS.d.data, i = cy * d.w + cx, ch = ED_CH[v]; if (d.tiles[i] === ch && !(v !== E && d.ents.some(e => e[1] === cx && e[2] === cy))) return;
+  d.tiles = d.tiles.slice(0, i) + ch + d.tiles.slice(i + 1); if (v !== E) d.ents = d.ents.filter(e => !(e[1] === cx && e[2] === cy)); edChanged();
+}
+function edPlace(cx, cy) {
+  const t = ED_TOOLS[EDS.tool], d = EDS.d.data; if (!t || t.tile !== undefined || t.id === 'erase') return;
+  if (t.id === 'z' && d.ents.filter(e => e[0] === 'z').length >= 120) { edSay('That is a lot of zombies! (max 120)'); return; }
+  if (d.ents.length >= 250) { edSay('Too many things in this level (max 250)'); return; }
+  d.ents = d.ents.filter(e => !(e[1] === cx && e[2] === cy) && !((t.id === 's' || t.id === 'x' || t.id === 'b') && e[0] === t.id));
+  if (d.tiles[cy * d.w + cx] !== '.') d.tiles = d.tiles.slice(0, cy * d.w + cx) + '.' + d.tiles.slice(cy * d.w + cx + 1);
+  d.ents.push(t.opts ? [t.id, cx, cy, t.opts[EDS.opt[t.id] || 0]] : [t.id, cx, cy]); edChanged(); SFX.play('plate', 0.05);
+}
+function edResize(dw) {
+  const d = EDS.d.data, w = clamp(d.w + dw, ED.minW, ED.maxW); if (w === d.w) return;
+  let t = ''; for (let y = 0; y < ED.h; y++) { const row = d.tiles.slice(y * d.w, y * d.w + d.w); t += w > d.w ? row + (y >= 15 ? '#' : '.').repeat(w - d.w) : row.slice(0, w); }
+  d.tiles = t; d.w = w; d.ents = d.ents.filter(e => e[1] < w); EDS.cam = clamp(EDS.cam, 0, Math.max(0, w - ED.cols)); edChanged();
+}
+function edEdit() {      // called every frame while the editor is open: paint while the mouse / finger is held
+  if (!EDS.d) return; if (EDS.msgT > 0) EDS.msgT -= 1 / 60;
+  const maxCam = Math.max(0, EDS.d.data.w - ED.cols);
+  if (mouse.l && inRect(mouse.x, mouse.y, ED_BAR.left)) EDS.cam = Math.max(0, EDS.cam - 0.5);
+  if (mouse.l && inRect(mouse.x, mouse.y, ED_BAR.right)) EDS.cam = Math.min(maxCam, EDS.cam + 0.5);
+  if (keys.ArrowLeft || keys.KeyA) EDS.cam = Math.max(0, EDS.cam - 0.4); if (keys.ArrowRight || keys.KeyD) EDS.cam = Math.min(maxCam, EDS.cam + 0.4);
+  if (wheel) { EDS.cam = clamp(EDS.cam + wheel * 2, 0, maxCam); wheel = 0; }
+  const t = ED_TOOLS[EDS.tool], c = mouse.l ? edCell(mouse.x, mouse.y) : null;
+  if (c && t && (t.tile !== undefined || t.id === 'erase')) {
+    if (t.id === 'erase') { const d = EDS.d.data, n = d.ents.length; d.ents = d.ents.filter(e => !(e[1] === c[0] && e[2] === c[1])); if (d.ents.length !== n) edChanged(); edSetTile(c[0], c[1], E); }
+    else edSetTile(c[0], c[1], t.tile);
+  }
+}
+const ED_COL = { sky: ['#2b3a78', '#3a4c92'], rain: ['#27304f', '#323d62'], building: ['#4a3a32', '#56443a'], garage: ['#2a2e36', '#323741'] };
+function edIcon(k, o, x, y, s) {      // little picture for each thing you can place
+  const c = x + s / 2, m = y + s / 2;
+  if (k === 'z') { const d = ZTYPES[o] || ZTYPES.walker; circ(c, m, s * 0.38); fs(o === 'flyer' ? d.skin : d.skin, 2); ctx.fillStyle = OUT; circ(c - s * 0.12, m - 2, 2); ctx.fill(); circ(c + s * 0.14, m - 2, 2); ctx.fill(); ui(o[0].toUpperCase(), c, m + s * 0.18, 8, INK, 'center', 900); }
+  else if (k === 'b') { circ(c, m, s * 0.46); fs('#ff5a5a', 2.5); ui('B', c, m + 1, 11, '#fff', 'center', 900); }
+  else if (k === 'f') { rr(x + 3, y + 2, s - 6, s - 3, 3); fs('#a8683a', 2); ui(o === 'key' ? 'K' : o === 'gun' ? 'G' : o === 'ammo' ? 'A' : o === 'bandage' ? '+' : '?', c, m + 1, 10, '#fff', 'center', 900); }
+  else if (k === 'k') { circ(c - 3, m, 4.5); fs('#ffd84a', 2); ctx.fillStyle = '#ffd84a'; ctx.fillRect(c, m - 2, 9, 4); }
+  else if (k === 'i') { rr(x + 4, y + 5, s - 8, s - 9, 4); fs(o === 'gun' ? '#ffb45a' : o === 'ammo' ? '#ffe07a' : '#ff8aa0', 2); ui(o === 'gun' ? 'G' : o === 'ammo' ? 'A' : '+', c, m + 1, 10, INK, 'center', 900); }
+  else if (k === 's') { ctx.fillStyle = OUT; ctx.fillRect(x + 5, y + 2, 3, s - 2); ctx.beginPath(); ctx.moveTo(x + 8, y + 3); ctx.lineTo(x + s - 2, y + 7); ctx.lineTo(x + 8, y + 12); ctx.closePath(); fs('#3fcf5a', 1.5); }
+  else if (k === 'x') { ctx.fillStyle = OUT; ctx.fillRect(x + 5, y + 2, 3, s - 2); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? '#fff' : OUT; ctx.fillRect(x + 8 + i * 3.5, y + 3 + j * 4, 3.5, 4); } }
+}
+function edTile(v, x, y, s) {
+  if (v === S) { rr(x, y, s, s, 3); fs('#8a8fa8', 1.5); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x + 2, y + 2, s - 4, 3); }
+  else if (v === P) { rr(x, y + 1, s, 7, 2); fs('#c08a4a', 1.5); }
+  else if (v === BEAM) { rr(x, y + 4, s, s - 8, 2); fs('#f2c032', 1.5); ctx.fillStyle = OUT; for (let i = 0; i < 3; i++) ctx.fillRect(x + 3 + i * 8, y + 6, 3, s - 12); }
+  else if (v === DOOR) { rr(x + 2, y, s - 4, s, 2); fs('#7a4a2a', 1.5); ctx.fillStyle = '#ffd84a'; circ(x + s - 7, y + s / 2, 2); ctx.fill(); }
+}
+function drawEditor() {
+  edEdit(); const d = EDS.d; if (!d) { screen = 'mylevels'; return; }
+  const L = d.data, s = ED.T, c0 = Math.floor(EDS.cam), off = (EDS.cam - c0) * s, col = ED_COL[L.theme] || ED_COL.sky;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, ED.top, W, ED.h * s); ctx.clip();
+  for (let cx = c0; cx <= c0 + ED.cols && cx < L.w; cx++) {
+    const x = (cx - c0) * s - off;
+    for (let cy = 0; cy < ED.h; cy++) {
+      const y = ED.top + cy * s; ctx.fillStyle = (cx + cy) % 2 ? col[0] : col[1]; ctx.fillRect(x, y, s, s);
+      const v = ED_TILES[L.tiles[cy * L.w + cx]]; if (v !== E) edTile(v, x, y, s);
+    }
+    if (cx % 10 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x, ED.top, 1, ED.h * s); ui('' + cx, x + 3, ED.top + 8, 8, 'rgba(255,255,255,0.6)', 'left', 800); }
+  }
+  for (const [k, ex, ey, o] of L.ents) { const x = (ex - EDS.cam) * s; if (x > -s && x < W) edIcon(k, o, x, ED.top + ey * s, s); }
+  const hc = edCell(mouse.x, mouse.y);
+  if (hc) { ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 2; ctx.strokeRect((hc[0] - EDS.cam) * s + 1, ED.top + hc[1] * s + 1, s - 2, s - 2); uiHover = true; }
+  ctx.restore();
+  ctx.fillStyle = OUT; ctx.fillRect(0, 0, W, ED.top - 2); ctx.fillRect(0, ED.top + ED.h * s, W, H);
+  ED_TOOLS.forEach((t, i) => {
+    const r = edToolRect(i), on = EDS.tool === i; panel(r[0], r[1], r[2], r[3], { r: 9, fill: on ? '#ffd21e' : '#ffffff', border: on ? '#ffd21e' : null });
+    if (t.tile !== undefined) edTile(t.tile, r[0] + 6, r[1] + 11, 22); else if (t.id !== 'erase') edIcon(t.id, t.opts ? t.opts[EDS.opt[t.id] || 0] : null, r[0] + 6, r[1] + 11, 22);
+    else { ctx.strokeStyle = '#e0262c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r[0] + 9, r[1] + 14); ctx.lineTo(r[0] + 25, r[1] + 30); ctx.moveTo(r[0] + 25, r[1] + 14); ctx.lineTo(r[0] + 9, r[1] + 30); ctx.stroke(); }
+    ui(t.label, r[0] + 46, r[1] + 17, 9, INK, 'center', 900);
+    if (t.opts) ui(String(t.opts[EDS.opt[t.id] || 0]).toUpperCase().slice(0, 8), r[0] + 46, r[1] + 33, 8, '#2f7bff', 'center', 900);
+  });
+  const B = ED_BAR, dr = edDraft(), beaten = dr && dr.beaten && dr.beaten === levelHash(L);
+  button(B.back, 'BACK', { size: 12 }); button(B.left, '<', {}); button(B.right, '>', {});
+  button(B.name, (dr ? dr.name : 'Level').slice(0, 18), { size: 12 }); button(B.minus, '-', {}); ui(L.w + ' wide', B.minus[0] + 70, B.minus[1] + 21, 10, '#fff', 'center', 900); button(B.plus, '+', {});
+  button(B.theme, (ED_THEMES.find(t => t.id === L.theme) || ED_THEMES[0]).label, { size: 12 });
+  button(B.test, 'TEST', { size: 13, primary: true }); button(B.save, 'SAVE', { size: 13 });
+  button(B.publish, dr && dr.published ? 'PUBLISHED' : 'PUBLISH', { size: 12, primary: !!beaten && !(dr && dr.published) });
+  const hint = EDS.msgT > 0 ? EDS.msg : hc ? 'Tile ' + hc[0] + ', ' + hc[1] + '  ·  tap a tool again to change its type' : (beaten ? 'You beat this level - you can PUBLISH it!' : 'Build, then TEST it. Beat your own level to unlock PUBLISH.');
+  pill(W / 2, ED.top + ED.h * s - 16, hint, EDS.msgT > 0 ? '#ffe07a' : UI.dim, 'center', 11);
+}
+function edValid() {
+  const L = EDS.d.data; if (!L.ents.some(e => e[0] === 's')) return 'Place a START flag first'; if (!L.ents.some(e => e[0] === 'x')) return 'Place an EXIT flag first';
+  const doors = (L.tiles.match(/D/g) || []).length, keysN = L.ents.filter(e => e[0] === 'k' || (e[0] === 'f' && e[3] === 'key')).length;
+  if (doors && !keysN) return 'You have doors but no KEY (place a key or a cabinet with a key)';
+  return '';
+}
+async function edSave(quiet) {
+  const d = edDraft(); if (!d) return false; d.data = EDS.d.data; Drafts.save();
+  if (!Account.user) { if (!quiet) edSay('Saved on this device. Sign in to save online + publish.'); return true; }
+  if (d.published) { if (!quiet) edSay('Published levels are locked. Use COPY in My Levels to change it.'); return true; }
+  try { EDS.busy = true; await Levels.saveDraft(d); Drafts.save(); if (!quiet) edSay('Saved to your account!'); return true; }
+  catch (e) { edSay('Saved on this device (online: ' + e.message + ')'); return false; } finally { EDS.busy = false; }
+}
+async function edPublish() {
+  const d = edDraft(); if (!d || EDS.busy) return;
+  if (d.published) { edSay('Already published! Find it in ONLINE LEVELS.'); return; }
+  if (!Account.user) { edSay('Sign in first to publish levels.'); return; }
+  const v = edValid(); if (v) { edSay(v); return; }
+  if (d.beaten !== levelHash(EDS.d.data)) { edSay('Beat your level first: press TEST and reach the exit flag.'); return; }
+  try { EDS.busy = true; await Levels.saveDraft(d); await Levels.publish(d.cloud); d.published = true; Drafts.save(); edSay('PUBLISHED! Everyone can play it now.'); SFX.play('win'); }
+  catch (e) { edSay('Could not publish: ' + e.message); } finally { EDS.busy = false; }
+}
+function edRename() {
+  const d = edDraft(); buildAccountBox(); if (!acctBox || !d) return;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  acctBox.innerHTML = '<div class="card"><h2>Level name</h2><p>1-24 letters, numbers or spaces.</p><input id="lvName" maxlength="24" value="' + esc(d.name) + '"><button class="main" data-a="ok">OK</button></div>';
+  const inp = acctBox.querySelector('#lvName'), ok = () => { const v = inp.value.replace(/[^A-Za-z0-9 !?'.,&-]/g, '').trim().slice(0, 24); if (v) { d.name = v; d.t = Date.now(); Drafts.save(); } closeAccount(); };
+  acctBox.querySelector('button').addEventListener('click', ok); inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  acctBox.style.display = 'flex'; try { inp.focus(); inp.select(); } catch (e) {}
+}
+function editorClick(x, y) {
+  if (!EDS.d) return; const B = ED_BAR;
+  for (let i = 0; i < ED_TOOLS.length; i++) if (inRect(x, y, edToolRect(i))) {
+    const t = ED_TOOLS[i]; if (EDS.tool === i && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = i; SFX.play('menu'); return;
+  }
+  if (inRect(x, y, B.back)) { edSave(true); screen = 'mylevels'; return; }
+  if (inRect(x, y, B.name)) { edRename(); return; }
+  if (inRect(x, y, B.minus)) { edResize(-10); return; } if (inRect(x, y, B.plus)) { edResize(10); return; }
+  if (inRect(x, y, B.theme)) { const L = EDS.d.data, i = ED_THEMES.findIndex(t => t.id === L.theme); L.theme = ED_THEMES[(i + 1) % ED_THEMES.length].id; edChanged(); return; }
+  if (inRect(x, y, B.test)) { const v = edValid(); if (v) { edSay(v); return; } edSave(true); const d = edDraft(); playCustom(EDS.d.data, 'test', { draftId: d.id, name: d.name }); return; }
+  if (inRect(x, y, B.save)) { edSave(false); return; }
+  if (inRect(x, y, B.publish)) { edPublish(); return; }
+  const c = edCell(x, y); if (c) edPlace(c[0], c[1]);
+}
+
+// ----- ONLINE LEVELS screen -----
+const OLV = { tab: 'featured', q: '', rows: null, msg: '', page: 0, busy: false };
+const OLV_TABS = [['featured', 'FEATURED'], ['new', 'NEWEST'], ['popular', 'POPULAR']];
+const olvTab = i => [W / 2 - 330 + i * 140, 92, 130, 38], OLV_SEARCH = [W / 2 + 100, 92, 230, 38];
+const olvRow = i => [W / 2 - 330, 144 + i * 40, 660, 34];
+function openLevels() { screen = 'levels'; loadLevelList(); }
+async function loadLevelList() {
+  if (OLV.busy) return; OLV.busy = true; OLV.msg = 'Loading...'; OLV.page = 0;
+  try { const r = await Levels.list(OLV.tab, OLV.q); OLV.rows = Array.isArray(r) ? r : []; OLV.msg = OLV.rows.length ? '' : OLV.q ? 'No levels match "' + OLV.q + '"' : OLV.tab === 'featured' ? 'No featured levels yet. Check NEWEST!' : 'No levels yet. Build one in CREATE!'; }
+  catch (e) { OLV.rows = []; OLV.msg = e.message; }
+  OLV.busy = false;
+}
+function drawLevels() {
+  heading('ONLINE LEVELS', 52, UI.text, 36);
+  OLV_TABS.forEach(([id, lab], i) => button(olvTab(i), lab, { size: 13, selected: OLV.tab === id, primary: OLV.tab === id }));
+  button(OLV_SEARCH, OLV.q ? 'SEARCH: ' + OLV.q.slice(0, 10) : 'SEARCH', { size: 13 });
+  const rows = (OLV.rows || []).slice(OLV.page * 8, OLV.page * 8 + 8), pages = Math.max(1, Math.ceil((OLV.rows || []).length / 8));
+  rows.forEach((r, i) => {
+    const b = olvRow(i); panel(b[0], b[1], b[2], b[3], { r: 10, fill: r.featured ? '#fff8d6' : '#ffffff' });
+    ui((r.featured ? '★ ' : '') + String(r.name).slice(0, 24), b[0] + 14, b[1] + 18, 15, INK, 'left', 900);
+    ui('by ' + String(r.owner_name).slice(0, 16), b[0] + 290, b[1] + 18, 11, '#6b7299', 'left', 800);
+    ui('♥ ' + (r.likes | 0) + '   ▶ ' + (r.plays | 0), b[0] + 440, b[1] + 18, 12, '#e0365a', 'left', 900);
+    button([b[0] + b[2] - 92, b[1] + 3, 84, 28], 'PLAY', { size: 12, primary: true });
+  });
+  if (OLV.msg) ui(OLV.msg, W / 2, 290, 15, UI.dim, 'center', 800);
+  if (pages > 1) { button(MYL_PREV, '<', {}); ui((OLV.page + 1) + ' / ' + pages, W / 2, 499, 14, UI.text, 'center', 900); button(MYL_NEXT, '>', {}); }
+  button(MENU_BACK, 'BACK', { hint: 'Esc' });
+}
+async function playOnlineLevel(r) {
+  OLV.msg = 'Loading ' + r.name + '...';
+  try { const lv = await Levels.get(r.id), data = lv && cleanLevelData(lv.data); if (!data) { OLV.msg = 'That level could not be loaded'; return; }
+    OLV.msg = ''; Levels.play(r.id); playCustom(data, 'online', { id: r.id, name: lv.name, owner: lv.owner_name }); }
+  catch (e) { OLV.msg = e.message; }
+}
+function levelsClick(x, y) {
+  if (inRect(x, y, MENU_BACK)) { screen = 'title'; return; }
+  for (let i = 0; i < OLV_TABS.length; i++) if (inRect(x, y, olvTab(i))) { OLV.tab = OLV_TABS[i][0]; loadLevelList(); return; }
+  if (inRect(x, y, OLV_SEARCH)) { openLevelSearch(); return; }
+  const n = (OLV.rows || []).length, pages = Math.max(1, Math.ceil(n / 8));
+  if (inRect(x, y, MYL_PREV)) { OLV.page = Math.max(0, OLV.page - 1); return; } if (inRect(x, y, MYL_NEXT)) { OLV.page = Math.min(pages - 1, OLV.page + 1); return; }
+  (OLV.rows || []).slice(OLV.page * 8, OLV.page * 8 + 8).forEach((r, i) => { const b = olvRow(i); if (inRect(x, y, [b[0] + b[2] - 92, b[1] + 3, 84, 28])) playOnlineLevel(r); });
+}
+function openLevelSearch() {
+  buildAccountBox(); if (!acctBox) return;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  acctBox.innerHTML = '<div class="card"><h2>Search levels</h2><p>Type a level name or a player name.</p><input id="lvQ" maxlength="24" value="' + esc(OLV.q) + '"><button class="main" data-a="go">SEARCH</button><button data-a="clear">SHOW ALL</button></div>';
+  const inp = acctBox.querySelector('#lvQ'), go = q => { OLV.q = q.replace(/[^A-Za-z0-9 _'-]/g, '').trim().slice(0, 24); closeAccount(); OLV.tab = OLV.tab === 'featured' && OLV.q ? 'new' : OLV.tab; loadLevelList(); };
+  acctBox.querySelectorAll('button').forEach(b => b.addEventListener('click', () => go(b.getAttribute('data-a') === 'go' ? inp.value : '')));
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(inp.value); });
+  acctBox.style.display = 'flex'; try { inp.focus(); } catch (e) {}
+}
+
+// ----- end screens for custom levels -----
+const LVD_A = [W / 2 - 210, 392, 200, 46], LVD_B = [W / 2 + 10, 392, 200, 46], LVD_LIKE = [W / 2 - 210, 330, 200, 46], LVD_REPORT = [W / 2 + 10, 330, 200, 46];
+function drawCustomEnd(won) {
+  const c = G.custom; panel(W / 2 - 270, 80, 540, 380, { accent: won ? UI.green : UI.red });
+  heading(won ? 'LEVEL COMPLETE!' : 'GAME OVER', 132, won ? UI.green : UI.red, 38);
+  ui(String(c.meta.name || 'Custom level') + (c.meta.owner ? '  by ' + c.meta.owner : ''), W / 2, 170, 14, UI.text, 'center', 800);
+  const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60); ui('Time ' + m + ':' + (sec < 10 ? '0' : '') + sec + '   ·   ' + G.kills + ' zombies', W / 2, 200, 13, UI.dim, 'center', 700);
+  if (c.mode === 'test') ui(won ? 'You beat your own level! Go back and PUBLISH it.' : 'Keep trying - you must beat it to publish.', W / 2, 250, 14, won ? UI.green : UI.gold, 'center', 800);
+  if (c.mode === 'online') {
+    if (Account.user) { button(LVD_LIKE, G.liked ? 'LIKED ♥' : 'LIKE ♥', { primary: !G.liked }); button(LVD_REPORT, G.reported ? 'REPORTED' : 'REPORT', {}); }
+    else ui('Sign in to like or report levels', W / 2, 352, 12, UI.dim, 'center', 700);
+    if (G.lvMsg) ui(G.lvMsg, W / 2, 296, 12, UI.gold, 'center', 800);
+  }
+  if (G.endT > 0.6) { button(LVD_A, c.mode === 'test' ? 'EDITOR' : 'BACK', { hint: 'Esc' }); button(LVD_B, won ? 'PLAY AGAIN' : 'TRY AGAIN', { primary: true, hint: 'Enter' }); }
+}
+async function customEndClick(x, y) {
+  const c = G.custom;
+  if (c.mode === 'online' && Account.user && c.meta.id) {
+    if (inRect(x, y, LVD_LIKE) && !G.liked) { G.liked = true; try { const n = await Levels.like(c.meta.id); G.lvMsg = 'Thanks! This level has ' + n + ' like' + (n === 1 ? '' : 's') + '.'; } catch (e) { G.liked = false; G.lvMsg = e.message; } return; }
+    if (inRect(x, y, LVD_REPORT) && !G.reported) { G.reported = true; try { await Levels.report(c.meta.id); G.lvMsg = 'Reported. Thanks for keeping levels fun!'; } catch (e) { G.reported = false; G.lvMsg = e.message; } return; }
+  }
+  if (G.endT <= 0.6) return;
+  if (inRect(x, y, LVD_A)) leaveCustom(); else if (inRect(x, y, LVD_B)) playCustom(c.data, c.mode, c.meta);
+}
+
 // ================= accounts + cloud saving (Supabase) =================
 // Runs still reset every time. An account only remembers your name, best stage, total kills and number of runs.
 // Sign-in uses a name + password (no email): the name becomes an internal email address that never receives mail.
@@ -3325,11 +3709,11 @@ try { addEventListener('beforeinstallprompt', e => { e.preventDefault(); install
 function isInstalled() { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } }
 function isIOS() { try { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } }
 function titleExtras() {
-  const L = [{ id: 'skins', label: 'SKINS', go: () => { screen = 'skins'; } }, { id: 'daily', label: 'DAILY ' + Daily.doneCount() + '/3', go: () => { screen = 'daily'; } }];
-  if (Account.on()) L.push({ id: 'ranks', label: 'LEADERBOARD', go: openRanks });
+  const L = [{ id: 'create', label: 'CREATE', go: openMyLevels, hot: true }].concat(Account.on() ? [{ id: 'levels', label: 'LEVELS', go: openLevels }] : []).concat([ { id: 'skins', label: 'SKINS', go: () => { screen = 'skins'; } }, { id: 'daily', label: 'DAILY ' + Daily.doneCount() + '/3', go: () => { screen = 'daily'; } }]);
+  if (Account.on()) L.push({ id: 'ranks', label: 'RANKS', go: openRanks });
   L.push({ id: 'settings', label: 'SETTINGS', go: openSettings });
   if (!isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', go: installApp, hot: true });
-  const w = L.length > 4 ? 140 : 150, gap = 10, x0 = W / 2 - (L.length * w + (L.length - 1) * gap) / 2;
+  const w = L.length > 5 ? 118 : L.length > 4 ? 140 : 150, gap = 8, x0 = W / 2 - (L.length * w + (L.length - 1) * gap) / 2;
   L.forEach((b, i) => { b.r = [x0 + i * (w + gap), 462, w, 36]; }); return L;
 }
 // ----- SKINS / DAILY / LEADERBOARD screens (drawn in the 960x540 menu space) -----
@@ -3843,7 +4227,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { SKINS, Bank, Daily, DAILY_POOL, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, DAILY_POOL, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>

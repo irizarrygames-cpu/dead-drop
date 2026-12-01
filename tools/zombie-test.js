@@ -11,7 +11,7 @@ global.requestAnimationFrame = () => {};
 let seed = 7; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
 eval(src);
-const D = window.DD, T = D.T, ORIG = D.LEVELS.slice(); let fails = 0;
+const D = window.DD, T = D.T, ORIG = D.LEVELS.slice(); let fails = 0; const LVL = { handle: null, missing: false };
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const base = () => ({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 });
 const In = o => Object.assign(base(), o || {});
@@ -325,6 +325,41 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.screen = 'daily'; let e2 = ''; try { D.render(); } catch (e) { e2 = e.message; } ok(!e2, 'DAILY screen draws' + (e2 ? ' ' + e2 : '')); D.screen = 'title';
   ok(D.titleExtras().some(x => x.id === 'skins') && D.titleExtras().some(x => x.id === 'daily') && D.titleExtras().every(x => x.r[0] >= 0 && x.r[0] + x.r[2] <= 960), 'title has SKINS + DAILY buttons that fit');
 }
+// ---------- LIST 3. level creator ----------
+{ const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
+  ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
+  const bad = D.cleanLevelData({ w: 40, tiles: '.'.repeat(40 * 18), ents: [['b', 1, 1], ['b', 2, 2], ['z', 3, 3, 'godzilla'], ['z', 4, 4, 'walker'], ['s', 99, 3], ['x', 5, -1], ['<script>', 1, 1], ['i', 6, 6, 'nuke'], ['s', 7, 7], ['s', 8, 8]] });
+  ok(bad.ents.filter(e => e[0] === 'b').length === 1 && bad.ents.some(e => e[0] === 'z' && e[3] === 'walker') && !bad.ents.some(e => e[3] === 'godzilla' || e[3] === 'nuke' || e[0] === '<script>') && bad.ents.filter(e => e[0] === 's').length === 1, 'bad things in a level get cleaned out (1 boss, real zombies only, 1 start)');
+  D.Drafts.list = []; D.Drafts.save(); D.openMyLevels(); ok(D.screen === 'mylevels', 'CREATE opens My Levels');
+  D.myLevelsClick(D.MYL_NEW[0] + 5, D.MYL_NEW[1] + 5); ok(D.screen === 'create' && D.Drafts.list.length === 1 && D.EDS.d === D.Drafts.list[0], 'NEW LEVEL opens the editor with a new draft');
+  const tool = id => { const i = D.ED_TOOLS.findIndex(t => t.id === id), r = D.edToolRect(i); D.editorClick(r[0] + 5, r[1] + 5); };
+  const cellXY = (cx, cy) => [(cx - D.EDS.cam) * D.ED.T + 5, D.ED.top + cy * D.ED.T + 5];
+  const L = () => D.EDS.d.data, tileAt = (cx, cy) => L().tiles[cy * L().w + cx];
+  tool('block'); for (const cx of [10, 11, 12]) { const [x, y] = cellXY(cx, 12); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); } D.mouse.l = false;
+  ok(tileAt(10, 12) === '#' && tileAt(12, 12) === '#', 'dragging paints blocks');
+  tool('z'); tool('z'); ok(D.EDS.opt.z === 1, 'tapping ZOMBIE again changes the zombie type'); { const [x, y] = cellXY(20, 14); D.editorClick(x, y); }
+  ok(L().ents.some(e => e[0] === 'z' && e[1] === 20 && e[2] === 14 && e[3] === 'runner'), 'tapping the grid places a zombie');
+  tool('erase'); { const [x, y] = cellXY(20, 14); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); D.mouse.l = false; } ok(!L().ents.some(e => e[1] === 20 && e[2] === 14), 'ERASE removes things');
+  tool('door'); { const [x, y] = cellXY(30, 14); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); D.mouse.l = false; } ok(/door|KEY/i.test(D.edValid()), "doors without a key can't be tested");
+  tool('k'); { const [x, y] = cellXY(25, 14); D.editorClick(x, y); } ok(D.edValid() === '', 'with a key the level is ready');
+  D.editorClick(D.ED_BAR.plus[0] + 5, D.ED_BAR.plus[1] + 5); ok(L().w === 70 && L().tiles.length === 70 * 18, 'the level can be made wider');
+  { const ex = L().ents.find(e => e[0] === 'x'); ex[1] = 40; }      // move the exit so the test run is short
+  let e1 = ''; try { D.render(); D.screen = 'mylevels'; D.render(); D.screen = 'create'; } catch (e) { e1 = e.message; } ok(!e1, 'editor + My Levels draw' + (e1 ? ' ' + e1 : ''));
+  const draft = D.Drafts.list[0]; D.editorClick(D.ED_BAR.test[0] + 5, D.ED_BAR.test[1] + 5);
+  ok(D.screen === 'play' && D.LV.custom && D.G.custom.mode === 'test', 'TEST plays your level');
+  ok(D.G.zs.length === 0 && D.G.doors.length === 1 && D.G.items.some(i => i.type === 'key'), 'your level has what you built (door + key)');
+  const p = D.G.players[0], bank0 = D.Bank.coins;
+  let t = 0; while (D.screen === 'play' && t < 60 * 30) { invuln(); run(1, () => ({ x: 1, jump: p.vx === 0 && p.onGround })); t++; }
+  ok(D.screen === 'lvdone', 'walking through the door (with the key) to the flag beats the level (' + Math.round(t / 60) + 's)');
+  ok(draft.beaten && draft.beaten === D.levelHash(draft.data), 'beating your level marks it ready to publish'); ok(D.Bank.coins === bank0, 'no bank coins from custom levels');
+  D.leaveCustom(); ok(D.screen === 'create' && D.EDS.d === draft, 'after testing you go back to the editor');
+  tool('block'); { const [x, y] = cellXY(5, 5); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); D.mouse.l = false; } ok(!draft.beaten, 'changing the level means you have to beat it again');
+  D.playCustom(draft.data, 'test', { draftId: draft.id, name: draft.name }); D.G.players[0].hp = 1; D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 50, 1); run(120, () => ({}));
+  ok(D.screen === 'over', 'you can die in your level'); D.retryLevel(); ok(D.screen === 'play' && D.LV.custom, 'TRY AGAIN restarts your level (not stage 1)');
+  D.paused = false; D.leaveCustom();
+  const big = D.newLevelData(); big.ents.push(['b', 30, 10]); let e2 = ''; try { D.playCustom(big, 'test', { name: 'boss test' }); run(30, () => { invuln(); return {}; }); D.render(); } catch (e) { e2 = e.message; } ok(!e2 && !!D.G.boss, 'a level with a boss plays' + (e2 ? ' ' + e2 : ''));
+  D.leaveCustom(); D.screen = 'title';
+}
 D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel(); ok(D.G.stage === 4 && D.LV.theme === 'dusk', 'after the boss comes stage 4 (rooftops again)');
 { const hp4 = Math.max(...D.G.zs.map(z => z.max)); ok(hp4 > 40, 'zombies are stronger in later stages (toughest has ' + hp4 + ' HP)'); }
 for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');
@@ -560,6 +595,7 @@ const onlineTests = async () => {
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { const x = Object.values(users).find(y => y.email === body.email && y.pw === body.password); return x ? reply(200, session(x)) : reply(400, { error: 'invalid_grant', error_description: 'Invalid login credentials' }); }
     if (u.pathname === '/auth/v1/token') { const id = tokens[body.refresh_token]; return id && users[id] ? reply(200, session(users[id])) : reply(400, { error_description: 'Invalid Refresh Token' }); }
     if (u.pathname === '/rest/v1/rpc/leaderboard') return reply(200, Object.values(profiles).filter(x => x.best_stage > 0).sort((x, y) => y.best_stage - x.best_stage).slice(0, body.lim || 50).map(x => ({ username: x.username, best_stage: x.best_stage, total_kills: x.total_kills })));
+    if (u.pathname.startsWith('/rest/v1/rpc/') && LVL.handle) { const r = LVL.handle(u.pathname.slice(13), body, me); if (r) return reply(r[0], r[1]); }
     if (!me) return reply(401, { message: 'not signed in' });
     if (u.pathname === '/rest/v1/rpc/delete_my_account') { delete users[me]; delete profiles[me]; return reply(204); }
     const id = (u.searchParams.get('id') || '').replace('eq.', '');
@@ -589,6 +625,43 @@ const onlineTests = async () => {
     D.Bank.coins = 300; D.Bank.owned = ['rook', 'vee']; D.Bank.skin = 'vee'; Object.assign(profiles[pid], { wallet: 900, skins: 'rook,camo', skin: 'camo' }); await A.loadProfile();
     ok(D.Bank.coins === 900 && D.Bank.owned.includes('camo') && D.Bank.owned.includes('vee') && profiles[pid].wallet === 900 && profiles[pid].skins.includes('vee'), 'coin bank + skins sync with your account (best of both)');
     D.Bank.coins = 0; D.Bank.owned = ['rook']; D.Bank.skin = 'rook'; }
+  { // ----- online levels (fake server) -----
+    const levels = {}; let nid = 0; const pubRow = l => ({ id: l.id, name: l.name, owner_name: l.owner_name, plays: l.plays, likes: l.likes, featured: l.featured, published_at: l.pt });
+    LVL.handle = (fn, b, me) => {
+      if (LVL.missing) return [404, { message: 'Could not find the function public.' + fn + ' in the schema cache' }];
+      if (fn === 'list_levels') return [200, Object.values(levels).filter(l => l.published && !l.hidden && (!b.q || l.name.toLowerCase().includes(b.q.toLowerCase())) && (b.sort !== 'featured' || l.featured)).map(pubRow)];
+      if (fn === 'get_level') { const l = levels[b.lid]; return [200, l && ((l.published && !l.hidden) || l.owner === me) ? [{ id: l.id, name: l.name, owner_name: l.owner_name, data: l.data, plays: l.plays, likes: l.likes }] : []]; }
+      if (fn === 'play_level') { const l = levels[b.lid]; if (l && l.published) l.plays++; return [204, null]; }
+      if (!['save_level', 'delete_level', 'publish_level', 'my_levels', 'like_level', 'report_level'].includes(fn)) return null;
+      if (!me) return [401, { message: 'not signed in' }];
+      if (fn === 'save_level') { if (b.lid) { const l = levels[b.lid]; if (!l || l.owner !== me || l.published) return [400, { message: 'Level not found' }]; l.name = b.lname; l.data = b.ldata; return [200, l.id]; }
+        const id = 'lv' + (++nid); levels[id] = { id, owner: me, owner_name: profiles[me].username, name: b.lname, data: b.ldata, published: false, hidden: false, plays: 0, likes: 0, reports: 0, featured: false, likers: new Set(), rep: new Set(), pt: 0 }; return [200, id]; }
+      if (fn === 'publish_level') { const l = levels[b.lid]; if (!l || l.owner !== me) return [400, { message: 'Level not found' }]; l.published = true; l.pt = ++nid; return [204, null]; }
+      if (fn === 'delete_level') { if (levels[b.lid] && levels[b.lid].owner === me) delete levels[b.lid]; return [204, null]; }
+      if (fn === 'my_levels') return [200, Object.values(levels).filter(l => l.owner === me).map(l => ({ id: l.id, name: l.name, data: l.data, published: l.published, plays: l.plays, likes: l.likes, updated_at: new Date().toISOString() }))];
+      if (fn === 'like_level') { const l = levels[b.lid]; l.likers.add(me); l.likes = l.likers.size; return [200, l.likes]; }
+      if (fn === 'report_level') { const l = levels[b.lid]; l.rep.add(me); l.reports = l.rep.size; l.hidden = l.reports >= 3; return [204, null]; }
+    };
+    const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(r => setTimeout(r, 1)); };
+    const DR = D.Drafts; DR.list = []; const d = DR.add('Roof Run', D.newLevelData()); D.openEditor(d); const PB = D.ED_BAR.publish;
+    D.editorClick(PB[0] + 5, PB[1] + 5); await settle(); ok(!d.published && /beat/i.test(D.EDS.msg), 'you must beat your level before you can publish it');
+    d.beaten = D.levelHash(d.data); D.editorClick(PB[0] + 5, PB[1] + 5); await settle(); ok(d.published && d.cloud && levels[d.cloud] && levels[d.cloud].published, 'PUBLISH puts your level online');
+    D.OLV.tab = 'new'; D.OLV.q = ''; await D.loadLevelList(); ok(D.OLV.rows.length === 1 && D.OLV.rows[0].name === 'Roof Run' && D.OLV.rows[0].owner_name === 'Zed_Killer', 'NEWEST lists published levels with the maker');
+    D.screen = 'levels'; D.render(); const r0 = D.olvRow(0); D.levelsClick(r0[0] + r0[2] - 90, r0[1] + 10); await settle();
+    ok(D.screen === 'play' && D.G.custom.mode === 'online' && levels[d.cloud].plays === 1, 'PLAY loads an online level and counts the play');
+    D.screen = 'lvdone'; D.G.endT = 1; D.render(); await D.customEndClick(D.LVD_LIKE[0] + 5, D.LVD_LIKE[1] + 5); ok(levels[d.cloud].likes === 1 && D.G.liked, 'LIKE works');
+    D.G.liked = false; await D.customEndClick(D.LVD_LIKE[0] + 5, D.LVD_LIKE[1] + 5); ok(levels[d.cloud].likes === 1, 'one like per player');
+    await D.customEndClick(D.LVD_REPORT[0] + 5, D.LVD_REPORT[1] + 5); ok(levels[d.cloud].reports === 1, 'REPORT works');
+    D.leaveCustom(); ok(D.screen === 'levels', 'after an online level you go back to the list');
+    levels.evil = { id: 'evil', owner: 'x', owner_name: 'x', name: 'evil', data: '{"w":99999,"tiles":"<img>"}', published: true, hidden: false, plays: 0, likes: 0, featured: false, pt: 0 };
+    await D.playOnlineLevel({ id: 'evil', name: 'evil' }); ok(D.screen === 'levels' && /could not/i.test(D.OLV.msg), 'broken levels from the internet are refused');
+    D.OLV.q = 'zzz'; await D.loadLevelList(); ok(D.OLV.rows.length === 0 && /match/.test(D.OLV.msg), 'search works'); D.OLV.q = '';
+    D.OLV.tab = 'featured'; await D.loadLevelList(); ok(D.OLV.rows.length === 0, 'FEATURED only shows featured levels'); levels[d.cloud].featured = true; await D.loadLevelList(); ok(D.OLV.rows.length === 1, 'featured levels show up in FEATURED');
+    DR.list = []; await D.syncMyLevels(); ok(DR.list.length === 1 && DR.list[0].published && DR.list[0].cloud === d.cloud, 'My Levels brings your online levels to a new device');
+    D.screen = 'mylevels'; D.render(); const mr = D.mylRow(0); D.myLevelsClick(mr[0] + mr[2] - 160, mr[1] + 10); ok(D.screen === 'create' && DR.list.length === 2 && !D.EDS.d.published, 'editing a published level makes a copy');
+    LVL.missing = true; await D.loadLevelList(); ok(/not set up/.test(D.OLV.msg), 'if the database is not set up yet, the game says so'); LVL.missing = false;
+    D.screen = 'title';
+  }
   ok(!(await err(() => A.deleteAccount())) && !users[pid] && !profiles[pid] && !A.user, 'delete account removes everything');
   ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'secret1'))), 'a deleted account can no longer sign in');
   D.SUPA.url = ''; D.SUPA.key = '';
