@@ -224,7 +224,13 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
 - NEW LIST (user, 2026-11-30), main focus first. User said (2026-12-01): DO ALL LISTS IN ORDER, test + deploy each. DONE: 1-12 (8: no plate gates generated; 9: aimCone 1.3 + multi-point targets; 10: minigun dmg 12, mag 160, pierce 1;
   11: Mini Strikers UI kit - Lilita One in fonts/ (render.yaml copies it), INK #161a33 outlines, white panels, chunky buttons,
   `surfaceFor` maps old fills, `uiSurf` makes small text dark on white panels; 12: `drawCuteHead` chibi heads, googly zombie eyes).
-  NEXT: 13 (100 guns) then 14-18 content, then extras 19-23, then LIST 3 (level creator). Visual check: open the live site in the
+  13 (done): 110 guns = 10 families x 10 versions (`GUN_VARIANTS`: frost slow, toxic poison, thunder `chainZap`, neon bounce,
+  shadow/royal pierce), `GUN_TIERS` rarity, `GUN_LIST`, max 8 guns (`giveGun` swaps the held one, never the pistol), shop tabs
+  GEAR/GUNS + 15-per-page (`shopPageItems`), `randomGun` by stage tier.
+  FULL SCREEN (user ask, done): W/H follow the window (`fit`; PC H = clamp(innerHeight, 540, 760), touch H = 540, W >= 960),
+  menus drawn in centered 960x540 menu space (`inMenuSpace`, clicks via `toVirt`), `relayout` anchors touch buttons,
+  `tryFullscreen` on start. Layout consts are computed at 960x540 while loading (layoutReady). Test: tools/zombie-test-bigwindow.js.
+  NEXT: 14-18 content, then extras 19-23, then LIST 3 (level creator). Visual check: open the live site in the
   built-in browser, stop the loop (window.requestAnimationFrame = () => 0) and call drawPlayer/drawZombie on a blank canvas.
   1 online death = DOWNED, not game over; no REJOIN button online; game keeps running for everyone; zombies keep attacking
   2 teammate revives you (hold HELP/REVIVE, big touch button) 3 whole team down = game over for all, back to stage 1
