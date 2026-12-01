@@ -2875,7 +2875,7 @@ function render() {
   for (const g of G.gates) drawGate(g);
   for (const d of G.doors) drawDoor(d);
   for (const f of G.furn) if (vis(f.x, f.w)) drawFurn(f);
-  if (screen === 'play') for (const h of LV.hints) if (vis(h.x - 300, 600)) txt(hintText(h), h.x, h.y, 14, '#fff3c4', 'center', 4);
+  if (screen === 'play' && !(G.card > 0) && !shopOpen && !paused) for (const h of LV.hints) if (vis(h.x - 300, 600)) txt(hintText(h), h.x, h.y, 14, '#fff3c4', 'center', 4);
   for (const it of G.items) if (vis(it.x, it.w)) drawItem(it);
   for (const t of G.turrets) drawTurret(t);
   for (const zb of G.zs) if (vis(zb.x, zb.w)) drawZombie(zb);
@@ -2907,7 +2907,7 @@ function render() {
   if (G.hurtFlash > 0 || lowHp > 0) { const hg = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.9); hg.addColorStop(0, 'rgba(255,0,30,0)'); hg.addColorStop(1, 'rgba(255,0,30,' + Math.max(G.hurtFlash, lowHp) + ')'); ctx.fillStyle = hg; ctx.fillRect(0, 0, W, H); }
   const bars = screen === 'play' ? Math.min(1, G.cine) * 34 : 46;
   if (bars > 0.5) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bars); ctx.fillRect(0, H - bars, W, bars); }
-  if (screen === 'play') { drawHUD(); if (touchUI && !paused) drawTouch(); if (G.card > 0) drawCard(); }
+  if (screen === 'play') { if (!shopOpen) drawHUD(); if (touchUI && !paused && !shopOpen) drawTouch(); if (G.card > 0 && !shopOpen) drawCard(); }
   else inMenuSpace(drawScreen);
   if (paused && !shopOpen) inMenuSpace(() => {
     dim(0.62); panel(W / 2 - 150, H / 2 - 146, 300, 362, { accent: UI.accent });
@@ -3190,7 +3190,7 @@ function drawCard() {
   const a = clamp(Math.min(G.card, 3 - G.card) * 2, 0, 1); ctx.save(); ctx.globalAlpha = a;
   ui(LV.title, W / 2, H / 2 - 52, 14, UI.dim, 'center', 900);
   ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 120, H / 2 - 38, 240, 1);
-  heading(LV.sub, H / 2 - 8, LV.theme === 'garage' ? '#ff6a5a' : UI.gold, 44);
+  { ctx.save(); ctx.font = '44px ' + UI.font; const tw = ctx.measureText(LV.sub).width || 1; ctx.restore(); heading(LV.sub, H / 2 - 8, LV.theme === 'garage' ? '#ff6a5a' : UI.gold, Math.max(20, Math.min(44, Math.floor(44 * Math.min(W - 60, 880) / tw)))); }
   ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 120, H / 2 + 22, 240, 1);
   if (LV.boss) { ui(LV.boss.sub, W / 2, H / 2 + 42, 15, UI.text, 'center', 700); if (LV.boss.traits.length) ui(LV.boss.traits.join('  \u00b7  ').toUpperCase(), W / 2, H / 2 + 66, 12, '#ff8a5a', 'center', 900); }
   ctx.restore();
