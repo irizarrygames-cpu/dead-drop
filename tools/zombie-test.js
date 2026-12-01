@@ -315,6 +315,24 @@ D.LEVELS[0] = ORIG[0]; D.startRun(1); D.loadLevel(2, false); { const G = D.G, b 
   for (let y = 3; y < 14 && !plat; y++) for (let x = 2; x < D.LV.w - 2; x++) if (D.LV.grid[y][x] === 2) { plat = [x, y]; break; }
   if (plat) { b.x = Math.min((D.LV.w - 5) * T, plat[0] * T + 320); b.y = 15 * T - b.h; p.x = plat[0] * T; p.y = plat[1] * T - 54; p.face = Math.sign(b.x - p.x) || 1; G.zs = []; D.tick(1 / 60, [In({})]); const dy = Math.sin(p.aim); ok(dy > 0.15, 'standing on a garage platform, auto-aim shoots down at the boss'); } else ok(true, 'no suitable platform in this garage layout (skipped)'); }
 ok(D.GUNS.minigun.dmg >= 12 && D.GUNS.minigun.mag >= 160 && D.GUNS.minigun.spread <= 0.07, 'Buzzsaw Minigun is stronger (more damage, bigger mag, tighter spray)');
+// ---------- 11d. 100 more guns ----------
+{ const n = Object.keys(D.GUNS).length; ok(n >= 110 && D.GUN_LIST.length === n - 1, 'there are ' + n + ' guns (' + D.GUN_LIST.length + ' to buy)');
+  const names = new Set(Object.values(D.GUNS).map(g => g.name)); ok(names.size === n, 'every gun has its own name');
+  ok(Object.values(D.GUNS).every(g => g.dmg > 0 && g.rate > 0 && g.mag >= 1 && g.price >= 0 && Number.isFinite(g.speed)), 'every gun has sane stats'); }
+custom(60, 20, L => { flat(L); L.start = [5, 14]; });
+{ D.startRun(1); const p = D.G.players[0], give = id => { p.guns = [{ id, mag: D.GUNS[id].mag, res: 99, lv: 0 }]; p.gi = 0; p.hold = 'gun'; };
+  give('frost_rifle'); const z = D.spawnZombie('walker', 12, 14, 1); z.hp = z.max = 9999; z.awake = true; run(30, () => ({ shoot: true })); ok(z.slowT > 0, 'Frost guns slow zombies down');
+  give('toxic_smg'); D.G.zs = [z]; z.burn = 0; run(20, () => ({ shoot: true })); ok(z.burn > 0 && z.poison, 'Toxic guns poison zombies');
+  give('thunder_pistol'); const z2 = D.spawnZombie('walker', 15, 14, 1); z2.hp = z2.max = 9999; D.G.zs = [z, z2]; z.x = 12 * T; run(30, () => ({ shoot: true })); ok(z2.hp < 9999, 'Thunder guns zap the next zombie too');
+  give('neon_rifle'); D.G.zs = []; for (let y = 0; y < 14; y++) D.LV.grid[y][16] = 5; p.face = 1; p.aim = 0; let bounced = false; run(60, () => { if (D.G.bullets.some(b => b.vx < 0)) bounced = true; return { shoot: true, aimMode: 'stick', aim: 0 }; }); ok(bounced, 'Neon bullets bounce off walls');
+  p.guns = [{ id: 'pistol', mag: 12, res: Infinity, lv: 0 }]; p.gi = 0; for (const id of D.GUN_LIST.slice(0, 7)) D.giveGun(p, id); ok(p.guns.length === 8, 'you can carry 8 guns');
+  p.gi = 3; const old = p.guns[3].id; D.giveGun(p, D.GUN_LIST[20]); ok(p.guns.length === 8 && p.guns[3].id === D.GUN_LIST[20] && !p.guns.some(g => g.id === old), 'a 9th gun swaps out the one you hold');
+  p.gi = 0; D.giveGun(p, D.GUN_LIST[21]); ok(p.guns[0].id === 'pistol', 'the pistol is never swapped out');
+  D.shopTab = 'guns'; D.shopPage = 0; const pg = D.shopPageItems(); ok(pg.items.length === 15 && pg.pages >= 6, 'the GUNS shop has pages (' + pg.pages + ')');
+  D.shopPage = 99; D.shopPageItems(); ok(D.shopPage === pg.pages - 1, 'page number stays in range'); D.screen = 'play'; D.render();
+  D.shopTab = 'gear'; ok(D.shopPageItems().items.every(i => !i.tier), 'GEAR tab has upgrades, turrets and bandages');
+  D.G.stage = 1; ok(Array.from({ length: 40 }, () => D.randomGun()).every(id => D.GUNS[id].tier === 0), 'early stages only drop common guns');
+  D.G.stage = 12; ok(Array.from({ length: 200 }, () => D.randomGun()).some(id => D.GUNS[id].tier === 3), 'late stages can drop legendary guns'); }
 // ---------- 11b. online rooms (fake Realtime connection) ----------
 const onlineTests = async () => {
   const N = D.Net, A = D.Account, sig2 = () => D.LV.grid.map(r => r.join('')).join('|');

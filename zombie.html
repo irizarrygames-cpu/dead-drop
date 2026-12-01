@@ -37,6 +37,39 @@ const GUNS = {
   minigun:  { name: 'Buzzsaw Minigun', dmg: 12, rate: 0.04, mag: 160, reload: 2.0, spread: 0.07, pellets: 1, speed: 1900, kb: 80, shake: 1.5, kick: 20, ammo: 160, pierce: 1, price: 320, blurb: 'a wall of bullets' },
 };
 const SHOP_GUNS = ['revolver', 'shotgun', 'smg', 'rifle', 'sniper', 'flamer', 'launcher', 'raygun', 'minigun'];
+// ---------- 100 more guns: every gun family comes in 10 versions ----------
+const GUN_FAMILIES = [['pistol', 'Pistol'], ['revolver', 'Revolver'], ['smg', 'SMG'], ['rifle', 'Rifle'], ['shotgun', 'Shotgun'], ['sniper', 'Sniper'], ['flamer', 'Flamer'], ['launcher', 'Launcher'], ['raygun', 'Ray'], ['minigun', 'Minigun']];
+const GUN_TIERS = [{ name: 'COMMON', col: '#c9d0ff' }, { name: 'RARE', col: '#46d9ff' }, { name: 'EPIC', col: '#e070ff' }, { name: 'LEGENDARY', col: '#ffd21e' }];
+const GUN_VARIANTS = [
+  { k: 'rusty', name: 'Rusty', tier: 0, dmg: 0.9, rate: 1.05, price: 0.6, tint: '#b0663a', blurb: 'cheap and cheerful' },
+  { k: 'swift', name: 'Swift', tier: 0, dmg: 0.85, rate: 0.7, mag: 1.25, price: 0.9, tint: '#46d9ff', blurb: 'fires much faster' },
+  { k: 'heavy', name: 'Heavy', tier: 1, dmg: 1.4, rate: 1.25, kb: 1.7, price: 1.2, tint: '#6b7299', blurb: 'big hits, big knockback' },
+  { k: 'frost', name: 'Frost', tier: 1, dmg: 1.0, frost: 1, price: 1.4, tint: '#9be8ff', blurb: 'freezes zombies (slows them)' },
+  { k: 'toxic', name: 'Toxic', tier: 1, dmg: 0.95, poison: 1, price: 1.4, tint: '#7dff4a', blurb: 'poisons zombies over time' },
+  { k: 'thunder', name: 'Thunder', tier: 2, dmg: 1.1, chain: 1, price: 1.9, tint: '#ffe14d', blurb: 'lightning jumps to the next zombie' },
+  { k: 'shadow', name: 'Shadow', tier: 2, dmg: 1.15, pierce: 2, price: 1.9, tint: '#7a4ab8', blurb: 'goes through 3 more zombies' },
+  { k: 'neon', name: 'Neon', tier: 2, dmg: 1.1, bounce: 2, price: 1.9, tint: '#ff4dc4', blurb: 'bullets bounce off walls' },
+  { k: 'golden', name: 'Golden', tier: 3, dmg: 1.65, mag: 1.2, price: 3, tint: '#ffd21e', blurb: 'huge damage' },
+  { k: 'royal', name: 'Royal', tier: 3, dmg: 1.5, rate: 0.8, mag: 1.4, pierce: 1, price: 3.4, tint: '#c84dff', blurb: 'fast, piercing, bigger mag' },
+];
+for (const [fam, label] of GUN_FAMILIES) for (const v of GUN_VARIANTS) {
+  const b = GUNS[fam], id = v.k + '_' + fam;
+  GUNS[id] = Object.assign({}, b, { name: v.name + ' ' + label, base: fam, tint: v.tint, tier: v.tier, dmg: Math.round(b.dmg * v.dmg * 10) / 10, rate: Math.round(b.rate * (v.rate || 1) * 1000) / 1000,
+    mag: Math.max(1, Math.round(b.mag * (v.mag || 1))), kb: Math.round(b.kb * (v.kb || 1)), ammo: b.ammo || 24, price: Math.round(Math.max(40, b.price || 40) * v.price / 5) * 5, blurb: v.blurb,
+    pierce: (b.pierce || 0) + (v.pierce || 0), frost: v.frost || 0, poison: v.poison || 0, chain: v.chain || 0, bounce: v.bounce || 0 });
+}
+for (const id of SHOP_GUNS) GUNS[id].tier = GUNS[id].price >= 250 ? 2 : GUNS[id].price >= 150 ? 1 : 0;
+GUNS.pistol.tier = 0;
+const GUN_LIST = SHOP_GUNS.concat(Object.keys(GUNS).filter(id => GUNS[id].base)).sort((a, b) => (GUNS[a].tier - GUNS[b].tier) || (GUNS[a].price - GUNS[b].price));
+const MAX_GUNS = 8;
+function giveGun(p, id, res) {      // carry up to 8 guns: a new one swaps out the gun you hold (never the pistol)
+  const gd = GUNS[id], ng = { id, mag: gd.mag, res: res === undefined ? gd.mag * 2 : res, lv: 0 };
+  if (p.guns.length >= MAX_GUNS) {
+    const i = p.gi > 0 ? p.gi : p.guns.length - 1, old = p.guns[i]; p.guns[i] = ng; p.gi = i;
+    if (!p.bot) toast('Swapped out the ' + GUNS[old.id].name + ' (max ' + MAX_GUNS + ' guns)', '#ffb36b', 2);
+  } else { p.guns.push(ng); p.gi = p.guns.length - 1; }
+  p.hold = 'gun'; p.reload = 0;
+}
 const magOf = g => Math.round(GUNS[g.id].mag * (1 + 0.2 * (g.lv || 0)));            // gun upgrades: bigger mag,
 const reloadOf = g => GUNS[g.id].reload * (1 - 0.08 * (g.lv || 0));                 // faster reload,
 const gunDmgMul = g => 1 + 0.25 * (g.lv || 0);                                       // +25% damage per level
@@ -808,12 +841,15 @@ const CTRL_BACK = [W / 2 - 210, 440, 200, 46], CTRL_START = [W / 2 + 10, 440, 20
 function onKey(code) {
   if (code === 'KeyM') { SFX.setMute(!SFX.muted); return; }
   if (shopOpen) {
-    const n = shopItems().length;
-    if (code === 'ArrowLeft' || code === 'KeyA') shopSel = Math.max(0, shopSel - 1);
-    else if (code === 'ArrowRight' || code === 'KeyD') shopSel = Math.min(n - 1, shopSel + 1);
+    const { items, pages } = shopPageItems(), n = items.length;
+    if (code === 'Tab' || code === 'KeyT') { shopTab = shopTab === 'gear' ? 'guns' : 'gear'; shopPage = 0; shopSel = 0; }
+    else if (code === 'ArrowLeft' || code === 'KeyA') { if (shopSel === 0 && shopPage > 0) { shopPage--; shopSel = SHOP_PER - 1; } else shopSel = Math.max(0, shopSel - 1); }
+    else if (code === 'ArrowRight' || code === 'KeyD') { if (shopSel >= n - 1 && shopPage < pages - 1) { shopPage++; shopSel = 0; } else shopSel = Math.min(n - 1, shopSel + 1); }
     else if (code === 'ArrowUp' || code === 'KeyW') shopSel = Math.max(0, shopSel - 3);
     else if (code === 'ArrowDown' || code === 'KeyS') shopSel = Math.min(n - 1, shopSel + 3);
-    else if (code === 'Enter' || code === 'Space') buyItem(shopItems()[shopSel]);
+    else if (code === 'PageUp' || code === 'BracketLeft') { shopPage = Math.max(0, shopPage - 1); shopSel = 0; }
+    else if (code === 'PageDown' || code === 'BracketRight') { shopPage = Math.min(pages - 1, shopPage + 1); shopSel = 0; }
+    else if (code === 'Enter' || code === 'Space') buyItem(items[shopSel]);
     else if (code === 'Escape' || code === 'KeyB' || code === 'KeyP' || code === 'Backspace') closeShop();
     return;
   }
@@ -886,11 +922,14 @@ function pollPadsMenu() {
 // ================= shop (B, or from the pause menu): spend the coins you farm =================
 let shopOpen = false, shopSel = 0;
 const snapOf = p => ({ guns: p.guns.map(g => Object.assign({}, g)), bandages: p.bandages, gi: p.gi });
-function shopItems() {
+let shopTab = 'gear', shopPage = 0;
+const SHOP_PER = 15, SHOP_TABS = [['gear', 'GEAR', [W / 2 - 445, 84, 150, 36]], ['guns', 'GUNS', [W / 2 - 285, 84, 150, 36]]], SHOP_PREV = [W / 2 + 255, 84, 46, 36], SHOP_NEXT = [W / 2 + 399, 84, 46, 36];
+function shopItems(tab) {
   const p = G.players[0], items = [], g = p.guns[p.gi], lv = g.lv || 0;
+  if (tab === 'guns') return GUN_LIST.filter(id => !p.guns.some(x => x.id === id)).map(id => ({ label: GUNS[id].name, sub: GUNS[id].blurb, price: GUNS[id].price, gun: id, tier: GUNS[id].tier, buy: () => giveGun(p, id) }));
   if (lv < 5) items.push({ label: 'Upgrade ' + GUNS[g.id].name, sub: 'Lv ' + lv + ' > ' + (lv + 1) + ': +25% damage, bigger mag', price: Math.round(30 * Math.pow(1.7, lv)), gun: g.id, buy: () => { g.lv = lv + 1; g.mag = magOf(g); } });
   else items.push({ label: GUNS[g.id].name + ' is MAXED', sub: 'level 5 - switch guns to upgrade another', price: 0, maxed: true, gun: g.id });
-  for (const id of SHOP_GUNS) if (!p.guns.some(x => x.id === id)) items.push({ label: GUNS[id].name, sub: GUNS[id].blurb, price: GUNS[id].price, gun: id, buy: () => { p.guns.push({ id, mag: GUNS[id].mag, res: GUNS[id].mag * 2, lv: 0 }); p.gi = p.guns.length - 1; p.reload = 0; } });
+  if (tab !== 'gear') items.push(...shopItems('guns'));      // no tab = everything (used by tests)
   items.push({ label: 'Turret  (have ' + p.turretInv + ')', sub: touchUI ? 'hold it in the hotbar, tap FIRE' : 'hotbar slot or Z, shoots for 35 s', price: 60, buy: () => { p.turretInv++; } });
   items.push({ label: 'Bandage', sub: 'heals 40 (Q)', price: 15, can: p.bandages < CONFIG.maxBandages, buy: () => { p.bandages++; } });
   items.push({ label: 'Ammo pack', sub: '+2 mags for every gun', price: 12, buy: () => { for (const x of p.guns) if (x.res !== Infinity) x.res += magOf(x) * 2; } });
@@ -906,12 +945,16 @@ function buyItem(it) {
   if (G.coins < it.price) { SFX.play('nope'); toast('Not enough coins - farm more zombies!', '#ff8a7a', 1.4); return; }
   G.coins -= it.price; it.buy(); p.snap = snapOf(p); SFX.play('buy'); toast('Bought: ' + it.label.replace(/ +\(.*\)/, ''), '#7dff8a', 1.4);
 }
-function shopRect(i) { return [W / 2 - 445 + (i % 3) * 300, 96 + Math.floor(i / 3) * 60, 290, 54]; }
+function shopRect(i) { return [W / 2 - 445 + (i % 3) * 300, 134 + Math.floor(i / 3) * 60, 290, 54]; }
+function shopPageItems() { const all = shopItems(shopTab), pages = Math.max(1, Math.ceil(all.length / SHOP_PER)); shopPage = clamp(shopPage, 0, pages - 1); return { all, pages, items: all.slice(shopPage * SHOP_PER, shopPage * SHOP_PER + SHOP_PER) }; }
 const inRect = (x, y, r) => x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3];
-function openShop() { if (G.tut) G.tut.shopped = true; shopOpen = true; emoteMenu = false; if (screen === 'play') paused = true; SFX.play('menu'); }
+function openShop() { if (G.tut) G.tut.shopped = true; shopOpen = true; shopSel = 0; emoteMenu = false; if (screen === 'play') paused = true; SFX.play('menu'); }
 function closeShop() { shopOpen = false; if (screen === 'play') paused = false; SFX.play('menu'); }
 function shopClick(x, y) {
-  const items = shopItems();
+  for (const [k, , r] of SHOP_TABS) if (inRect(x, y, r)) { shopTab = k; shopPage = 0; shopSel = 0; SFX.play('menu'); return; }
+  const { items, pages } = shopPageItems();
+  if (shopTab === 'guns' && inRect(x, y, SHOP_PREV)) { if (shopPage > 0) { shopPage--; shopSel = 0; SFX.play('menu'); } return; }
+  if (shopTab === 'guns' && inRect(x, y, SHOP_NEXT)) { if (shopPage < pages - 1) { shopPage++; shopSel = 0; SFX.play('menu'); } return; }
   for (let i = 0; i < items.length; i++) if (inRect(x, y, shopRect(i))) { shopSel = i; buyItem(items[i]); return; }
   if (inRect(x, y, [W / 2 - 80, H - 52, 160, 38])) closeShop();
 }
@@ -950,8 +993,8 @@ function dropItem(type, x, y, gun, still) {
   G.items.push({ type, gun, x: x - 12, y: y - 20, w: 24, h: 20, vx: still ? 0 : rand(-100, 100), vy: still ? 0 : -400, t: still ? 1 : 0, bob: Math.random() * 6 });
 }
 const hasGunAny = id => G.players.some(p => p.guns.some(g => g.id === id));
-function randomGun() {     // later stages can drop fancier guns; prefers guns you don't have yet
-  const pool = SHOP_GUNS.slice(0, Math.min(SHOP_GUNS.length, 3 + G.stage)), mine = G.players[0].guns.map(g => g.id), fresh = pool.filter(id => !mine.includes(id));
+function randomGun() {     // later stages can drop rarer guns; prefers guns you don't have yet
+  const maxTier = G.stage < 3 ? 0 : G.stage < 6 ? 1 : G.stage < 10 ? 2 : 3, pool = GUN_LIST.filter(id => GUNS[id].tier <= maxTier), mine = G.players[0].guns.map(g => g.id), fresh = pool.filter(id => !mine.includes(id));
   const list = fresh.length ? fresh : pool; return list[Math.floor(Math.random() * list.length)];
 }
 function loadBest() { try { return +localStorage.getItem('dd_best') || 0; } catch (e) { return 0; } }
@@ -1291,12 +1334,24 @@ function arrive(p, inp) {
   else if (inp.rope) { p.hang = { x: p.x, y: p.y, ax: r.x, ay: r.y }; p.vx = p.vy = 0; SFX.play('hang'); }
   else { p.vx *= 0.4; p.vy = Math.min(p.vy * 0.2, -150); }
 }
+function gunEffect(z, b) {      // Frost slows, Toxic poisons (the host applies it; friends send it along with their hit)
+  if (Net.isClient()) { Net.queueHit(z.nid, 0, 0, 0, { frost: b.frost, poison: b.poison }); if (b.frost) z.slowT = 1.6; return; }
+  if (b.frost) { z.slowT = 1.6; burst(z.x + z.w / 2, z.y + z.h * 0.4, 4, { colors: ['#9be8ff', '#fff'], smin: 40, smax: 120, life: 0.4 }); }
+  if (b.poison) { z.burn = 2.4; z.poison = true; }
+}
+function chainZap(z, b) {      // Thunder guns: lightning jumps to the closest other zombie
+  let best = null, bd = 170; const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
+  for (const o of G.zs) { if (o === z || o.dead) continue; const d = Math.hypot(o.x + o.w / 2 - cx, o.y + o.h / 2 - cy); if (d < bd) { bd = d; best = o; } }
+  if (!best) return;
+  G.parts.push({ k: 'zap', x: cx, y: cy, x2: best.x + best.w / 2, y2: best.y + best.h / 2, vx: 0, vy: 0, life: 0.18, max: 0.18, r: 0, c: '#fff59a', g: 0, rot: 0 });
+  SFX.play('raygun', 0.08); hurtZombie(best, b.dmg * 0.6, Math.sign(best.x - z.x) || 1, 60, b.owner);
+}
 function fireGun(p, gd) {
   const sh = shoulder(p), c = Math.cos(p.aim), s = Math.sin(p.aim), mx = sh.x + c * 30, my = sh.y + s * 30, gun = p.guns[p.gi], m = dmgMult(p) * gunDmgMul(gun);
   for (let i = 0; i < gd.pellets; i++) {
     const a = p.aim + rand(-gd.spread, gd.spread), sp = gd.speed * rand(0.9, 1.1);
     G.bullets.push({ x: sh.x + c * 12, y: sh.y + s * 12, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: gd.dmg * m, kb: gd.kb, life: gd.life || 0.6, max: gd.life || 0.6, hit: false, owner: p,
-      pierce: gd.pierce || 0, boom: gd.boom || 0, g: gd.grav || 0, flame: !!gd.flame, ray: !!gd.ray, hitSet: [] });
+      pierce: gd.pierce || 0, boom: gd.boom || 0, g: gd.grav || 0, flame: !!gd.flame, ray: !!gd.ray, hitSet: [], frost: gd.frost || 0, poison: gd.poison || 0, chain: gd.chain || 0, bounce: gd.bounce || 0, col: gd.frost ? '#9be8ff' : gd.poison ? '#7dff4a' : gd.chain ? '#fff59a' : gd.bounce ? '#ff7ad8' : null });
   }
   G.shots++; p.recoil = 1; p.firedT = 0.12; shake(gd.shake);
   if (gd.kick && !p.onGround && !p.hang) { p.vx -= c * gd.kick; p.vy -= s * gd.kick; p.noCut = 0.2; }
@@ -1373,7 +1428,7 @@ function pickup(it, p) {
   if (it.type === 'gun') {
     const gd = GUNS[it.gun], own = p.guns.find(g => g.id === it.gun);
     if (own) { own.res += gd.ammo * 2; numPop(cx, cy, '+' + gd.name + ' ammo', '#ffe07a'); SFX.play('pickup'); }
-    else { p.guns.push({ id: it.gun, mag: gd.mag, res: gd.mag * 2 }); p.gi = p.guns.length - 1; p.hold = 'gun'; p.reload = 0; toast(p.name + ' got the ' + gd.name + '!', '#ffe07a'); SFX.play('gun'); }
+    else { giveGun(p, it.gun); toast(p.name + ' got the ' + gd.name + '!', '#ffe07a'); SFX.play('gun'); }
     return true;
   }
   if (it.type === 'key') {
@@ -1447,12 +1502,14 @@ function nearestActive(x, y) { let best = null, bd = 1e9; for (const p of G.play
 function stepZombie(z, dt) {
   const d = ZTYPES[z.type];
   z.flash -= dt; z.atkCd -= dt; z.lungeCd -= dt; z.kickT -= dt; z.groanT -= dt; z.anim += dt; z.stun -= dt; z.spitCd -= dt;
-  if (z.burn > 0) {      // on fire from the Scorcher
+  if (z.slowT > 0) z.slowT -= dt;
+  if (z.burn > 0) {      // on fire from the Scorcher (or poisoned by a Toxic gun)
     z.burn -= dt; z.burnT = (z.burnT || 0) - dt;
-    if (Math.random() < 0.4) G.parts.push({ k: 'puff', x: z.x + rand(0, z.w), y: z.y + rand(0, z.h * 0.6), vx: 0, vy: -80, life: 0.35, max: 0.35, r: rand(2, 4), c: Math.random() < 0.5 ? '#ffb347' : '#ff6a2a', g: -60, rot: 0 });
+    if (Math.random() < 0.4) G.parts.push({ k: 'puff', x: z.x + rand(0, z.w), y: z.y + rand(0, z.h * 0.6), vx: 0, vy: -80, life: 0.35, max: 0.35, r: rand(2, 4), c: z.poison ? (Math.random() < 0.5 ? '#7dff4a' : '#3fcf4a') : Math.random() < 0.5 ? '#ffb347' : '#ff6a2a', g: -60, rot: 0 });
+    if (z.burn <= dt) z.poison = false;
     if (z.burnT <= 0) { z.burnT = 0.3; hurtZombie(z, 3 * (1 + 0.1 * (G.stage - 1)), 0, 0, null); if (z.dead) return; }
   }
-  const spd = d.speed * (1 + Math.min(0.35, 0.025 * (G.stage - 1))) * (z.elite ? 1.1 : 1), hitMul = z.elite ? 1.3 : 1;
+  const spd = d.speed * (1 + Math.min(0.35, 0.025 * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1), hitMul = z.elite ? 1.3 : 1;
   const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestTarget(zx, zy);
   const dx = tg ? tg.x + tg.w / 2 - zx : 0, dy = tg ? tg.y + tg.h - zy : 0;
   if (!z.awake && Math.abs(dx) > 1400) return;
@@ -1708,6 +1765,12 @@ function tick(dt, inputs) {
     const landed = () => { if (!b.hit) { G.hits++; b.hit = true; } if (b.boom) { explode(b.x, b.y, b.boom, b.dmg, b.owner); b.life = 0; return true; } if (b.pierce > 0) { b.pierce--; return false; } b.life = 0; return true; };
     for (let i = 0; i < n && b.life > 0; i++) {
       b.x += b.vx * wdt / n; b.y += b.vy * wdt / n;
+      if (solid(Math.floor(b.x / T), Math.floor(b.y / T)) && b.bounce > 0) {      // Neon guns: bounce off walls
+        const sx = b.vx * wdt / n, sy = b.vy * wdt / n; b.x -= sx; b.y -= sy; b.bounce--;
+        const hx = solid(Math.floor((b.x + sx) / T), Math.floor(b.y / T)), hy = solid(Math.floor(b.x / T), Math.floor((b.y + sy) / T));
+        if (hx) b.vx = -b.vx; if (hy) b.vy = -b.vy; if (!hx && !hy) { b.vx = -b.vx; b.vy = -b.vy; }
+        burst(b.x, b.y, 3, { colors: ['#ff7ad8', '#fff'], smin: 60, smax: 160, life: 0.2, rmin: 1, rmax: 2, k: 'spark' }); continue;
+      }
       if (solid(Math.floor(b.x / T), Math.floor(b.y / T))) {
         b.life = 0; if (b.boom) explode(b.x, b.y, b.boom, b.dmg, b.owner);
         else burst(b.x, b.y, 4, { colors: b.flame ? ['#ffb347', '#ff6a2a'] : b.ray ? ['#7ff6ff', '#fff'] : ['#ffe9a8', '#ffb347'], smin: 60, smax: 200, life: 0.25, rmin: 1, rmax: 2.5, k: 'spark' });
@@ -1716,6 +1779,8 @@ function tick(dt, inputs) {
       let stop = false;
       for (const z of G.zs) if (!z.dead && !hs.includes(z) && b.x > z.x && b.x < z.x + z.w && b.y > z.y && b.y < z.y + z.h) {
         hs.push(z); hurtZombie(z, b.dmg, Math.sign(b.vx) || 1, b.kb, b.owner); if (b.flame) { z.burn = 1.2; if (Net.isClient()) Net.queueHit(z.nid, 0, 0, 0, { burn: 1 }); }
+        if (b.frost || b.poison) gunEffect(z, b);
+        if (b.chain) chainZap(z, b);
         if (landed()) { stop = true; break; }
       }
       if (stop) break;
@@ -2106,6 +2171,12 @@ function drawFurn(f) {
   }
 }
 function drawGunShape(id) {
+  const g = GUNS[id]; if (!g || !g.base) { drawGunBase(id); return; }
+  drawGunBase(g.base);
+  ctx.fillStyle = g.tint; rr(9, -6, 9, 4, 1.5); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 1.2; ctx.stroke();
+  if (g.tier >= 3) { const t = (G ? G.t : 0) * 3; ctx.fillStyle = '#fff'; ctx.globalAlpha = 0.5 + Math.sin(t) * 0.5; ctx.beginPath(); ctx.moveTo(22, -12); ctx.lineTo(23.5, -9); ctx.lineTo(27, -8); ctx.lineTo(23.5, -7); ctx.lineTo(22, -4); ctx.lineTo(20.5, -7); ctx.lineTo(17, -8); ctx.lineTo(20.5, -9); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
+}
+function drawGunBase(id) {
   if (id === 'shotgun') { rr(-8, -4, 14, 9, 3); fs('#7a4a2a', 2.5); rr(4, -5, 30, 7, 2); fs('#4a4a55', 2.5); ctx.fillStyle = '#7a4a2a'; ctx.fillRect(14, 1, 10, 4); }
   else if (id === 'smg') { rr(2, -6, 24, 10, 2); fs('#3d4a5a', 2.5); rr(10, 3, 6, 10, 1); fs('#2a2f38', 2); rr(24, -3, 8, 4, 1); fs('#2a2f38', 2); }
   else if (id === 'revolver') { rr(4, -6, 26, 7, 2); fs('#8a8f99', 2.5); circ(10, -2, 5); fs('#5a5f69', 2); rr(4, 0, 7, 10, 3); fs('#7a4a2a', 2); }
@@ -2364,6 +2435,7 @@ function drawParts() {
     if (q.k === 'boom') { ctx.globalAlpha = a; ctx.fillStyle = '#fff3c0'; circ(q.x, q.y, q.r * (1.2 - a * 0.6)); ctx.fill(); ctx.globalAlpha = 1; continue; }
     if (q.k === 'flash') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.c; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(q.r * 0.4, -q.r * 0.5); ctx.lineTo(q.r * 1.4, 0); ctx.lineTo(q.r * 0.4, q.r * 0.5); ctx.closePath(); ctx.fill(); circ(0, 0, q.r * 0.45); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore(); continue; }
     if (q.k === 'shell') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.c; ctx.fillRect(-3, -1.5, 6, 3); ctx.restore(); continue; }
+    if (q.k === 'zap') { ctx.globalAlpha = a; ctx.strokeStyle = '#fff59a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(q.x, q.y); const mx = (q.x + q.x2) / 2 + rand(-12, 12), my = (q.y + q.y2) / 2 + rand(-12, 12); ctx.lineTo(mx, my); ctx.lineTo(q.x2, q.y2); ctx.stroke(); ctx.globalAlpha = 1; continue; }
     if (q.k === 'spark') { ctx.strokeStyle = q.c; ctx.lineWidth = 2; ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * 0.03, q.y - q.vy * 0.03); ctx.stroke(); ctx.globalAlpha = 1; continue; }
     ctx.globalAlpha = q.k === 'puff' ? a * 0.7 : 1; circ(q.x, q.y, q.r * (q.k === 'puff' ? 2 - a : 0.4 + a * 0.6)); ctx.fillStyle = q.c; ctx.fill(); ctx.globalAlpha = 1;
   }
@@ -2413,7 +2485,7 @@ function render() {
     if (b.flame) { const k = 1 - b.life / (b.max || 0.3); ctx.globalAlpha = 0.8 - k * 0.6; circ(b.x, b.y, 6 + k * 14); ctx.fillStyle = k < 0.4 ? '#ffe27a' : '#ff6a2a'; ctx.fill(); ctx.globalAlpha = 1; continue; }
     if (b.boom) { circ(b.x, b.y, 7); fs('#3d5a2a', 2.5); ctx.fillStyle = '#ff4d2e'; ctx.fillRect(b.x - 2, b.y - 7, 4, 3); continue; }
     if (b.ray) { ctx.strokeStyle = '#7ff6ff'; ctx.lineWidth = 6; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); continue; }
-    ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = b.pierce ? 4 : 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.018, b.y - b.vy * 0.018); ctx.stroke();
+    ctx.strokeStyle = b.col || '#fff6b0'; ctx.lineWidth = b.pierce ? 4 : 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.018, b.y - b.vy * 0.018); ctx.stroke();
   }
   for (const e of G.eshots) drawEshot(e);
   drawParts();
@@ -2556,7 +2628,10 @@ function drawShop() {
   dim(0.82);
   ui('SHOP', W / 2 - 445, 44, 30, UI.text, 'left', 900); ui('spend the coins you farm', W / 2 - 445, 70, 12, UI.dim, 'left', 700);
   panel(W / 2 + 300, 28, 145, 38, { r: 19, flat: true, accent: UI.gold }); coinIcon(W / 2 + 322, 47); ui('' + G.coins, W / 2 + 336, 48, 18, UI.gold, 'left', 900);
-  const items = shopItems(); shopSel = clamp(shopSel, 0, items.length - 1);
+  for (const [k, label, r] of SHOP_TABS) button(r, label, { primary: shopTab === k, size: 15 });
+  const { all, pages, items } = shopPageItems(); shopSel = clamp(shopSel, 0, Math.max(0, items.length - 1));
+  if (shopTab === 'guns') { button(SHOP_PREV, '<', { size: 18, selected: shopPage === 0 }); button(SHOP_NEXT, '>', { size: 18, selected: shopPage >= pages - 1 }); ui('PAGE ' + (shopPage + 1) + ' / ' + pages, (SHOP_PREV[0] + SHOP_NEXT[0] + SHOP_NEXT[2]) / 2, 102, 13, UI.text, 'center'); ui(all.length + ' guns to buy  \u00b7  you carry up to ' + MAX_GUNS, W / 2 - 125, 102, 11, UI.dim, 'left'); }
+  if (!items.length) ui('You own every gun!', W / 2, 220, 22, UI.gold, 'center');
   items.forEach((it, i) => {
     const [x, y, w, h] = shopRect(i), hv = !touchUI && inRect(mouse.x, mouse.y, [x, y, w, h]), sel = i === shopSel || hv, ok2 = !it.maxed && it.can !== false && G.coins >= it.price;
     if (hv) uiHover = true;
@@ -2565,11 +2640,12 @@ function drawShop() {
     if (it.gun) { rr(x + 8, y + 8, 56, h - 16, 8); ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill(); ctx.save(); ctx.translate(x + 20, y + 27); drawGunShape(it.gun); ctx.restore(); }
     ui(it.label, x + tx, y + 19, 13, ok2 || it.maxed ? UI.text : '#8d84a0', 'left', 800);
     ui(it.sub, x + tx, y + 37, 10, UI.dim, 'left', 600);
+    if (it.tier !== undefined) { ctx.fillStyle = GUN_TIERS[it.tier].col; rr(x + 8, y + h - 10, 56, 4, 2); ctx.fill(); }
     if (it.maxed) pill(x + w - 10, y + 19, 'MAX', UI.green, 'right', 10);
     else { const pw = uiW('' + it.price, 12, 900) + 34; panel(x + w - 10 - pw, y + 7, pw, 22, { r: 11, flat: true, fill: ok2 ? 'rgba(255,211,107,0.16)' : 'rgba(255,107,107,0.12)' }); coinIcon(x + w - pw + 2, y + 18); ui('' + it.price, x + w - 18, y + 19, 12, ok2 ? UI.gold : UI.red, 'right', 900); }
   });
   button([W / 2 - 80, H - 52, 160, 38], 'CLOSE', { hint: 'B' });
-  ui(touchUI ? 'Tap an item to buy it' : 'Arrows to pick  \u00b7  Enter to buy  \u00b7  or click an item', W / 2, H - 68, 11, UI.dim, 'center', 700);
+  ui(touchUI ? 'Tap an item to buy it' : 'Arrows to pick  \u00b7  Enter to buy  \u00b7  T switches GEAR / GUNS  \u00b7  [ ] pages', W / 2, H - 68, 11, UI.dim, 'center', 700);
 }
 function drawEmoteMenu() {
   dim(0.72); heading('DANCE', 104, '#ff8ad8', 32);
@@ -3086,17 +3162,17 @@ const Net = {
   },
   queueHit(nid, dmg, dir, kb, extra) {
     if (this.hitsQ.length > 60) return;
-    this.hitsQ.push([nid, Math.round(dmg * 10) / 10, dir > 0 ? 1 : dir < 0 ? -1 : 0, Math.round(kb || 0), extra && extra.yank ? (extra.yank > 0 ? 1 : -1) : 0, extra && extra.burn ? 1 : 0]);
+    this.hitsQ.push([nid, Math.round(dmg * 10) / 10, dir > 0 ? 1 : dir < 0 ? -1 : 0, Math.round(kb || 0), extra && extra.yank ? (extra.yank > 0 ? 1 : -1) : 0, extra && extra.burn ? 1 : 0, extra && extra.frost ? 1 : 0, extra && extra.poison ? 1 : 0]);
   },
   applyHits(from, list) {      // host: damage from a friend's shots (with sanity limits)
     for (const h of list.slice(0, 60)) {
       if (!Array.isArray(h)) continue;
-      const [nid, dmg, dir, kb, yank, burn] = h; if (typeof dmg !== 'number' || !(dmg >= 0) || dmg > 400) continue;
+      const [nid, dmg, dir, kb, yank, burn, frost, poison] = h; if (typeof dmg !== 'number' || !(dmg >= 0) || dmg > 400) continue;
       if (nid === -1) { if (G.boss && G.boss.state !== 'dead') { G.boss.lastHitBy = from; hurtBoss(G.boss, dmg, null); } continue; }
       const z = G.zs.find(q => q.nid === nid && !q.dead); if (!z) continue;
       z.lastHitBy = from;
       if (yank) { z.vx = (yank > 0 ? 1 : -1) * 620; z.vy = -320; z.stun = 0.9; z.climbing = false; }
-      if (burn) z.burn = 1.2;
+      if (burn) z.burn = 1.2; if (frost) z.slowT = 1.6; if (poison) { z.burn = 2.4; z.poison = true; }
       if (dmg > 0) hurtZombie(z, dmg, dir === 1 ? 1 : dir === -1 ? -1 : 0, clamp(kb || 0, 0, 400), null);
     }
   },
@@ -3320,7 +3396,7 @@ G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('me
 Account.restore();
 requestAnimationFrame(frame);
 window.DD = { get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>
