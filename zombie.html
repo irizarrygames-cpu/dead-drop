@@ -22,7 +22,7 @@ const CONFIG = {
   slideTime: 0.5, slideSpeed: 470, slideDamage: 14,
   hookRange: 520, hookSpeed: 2600, pullSpeed: 1150, pullAccel: 5200, hookCooldown: 0.25, arriveDist: 30, ledgePop: 610,
   playerHp: 100, iframes: 0.8, pitDamage: 20, bandageHeal: 40, maxBandages: 3, searchTime: 0.5,
-  lootChance: 0.05, bruteLootChance: 0.35, reviveTime: 1.6, bleedTime: 25, meterPerKill: 0.12,
+  randomMaps: true, lootChance: 0.05, bruteLootChance: 0.35, reviveTime: 1.6, bleedTime: 25, meterPerKill: 0.12,
   aimCone: 1.3, aimRange: 650, flowEvery: 0.35,
   botTeammates: true,   // 2P/3P = you + bots for now (false = local players on one keyboard / gamepads)
 };
@@ -134,21 +134,39 @@ const Bank = {      // your coin bank + skins, saved on this device (and on your
   equip(id) { if (!this.owned.includes(id)) return false; this.skin = id; this.save(true); return true; },
 };
 function myLook() { return skinById(Bank.skin) || LOOKS[0]; }
-// DAILY CHALLENGES: 3 new ones every day (same for everyone), finishing one pays coins into your bank
-const DAILY_POOL = [
-  { id: 'kills', text: 'Kill {n} zombies', n: [80, 120, 160], pay: 150 }, { id: 'stage', text: 'Reach stage {n}', n: [3, 4, 5], pay: 200 },
-  { id: 'boss', text: 'Beat {n} boss', n: [1], pay: 250 }, { id: 'coins', text: 'Pick up {n} coins', n: [200, 300, 400], pay: 150 },
-  { id: 'kick', text: 'Slide-kick {n} zombies', n: [10, 15, 20], pay: 120 }, { id: 'yank', text: 'Yank {n} zombies with the grapple', n: [4, 6, 8], pay: 120 },
-  { id: 'special', text: 'Kill {n} new monsters (crawlers, flyers...)', n: [8, 12, 16], pay: 180 }, { id: 'exploder', text: 'Pop {n} exploders', n: [3, 5], pay: 150 },
-  { id: 'runs', text: 'Play {n} runs', n: [2, 3], pay: 100 }, { id: 'dance', text: 'Dance {n} times', n: [3, 5], pay: 80 },
-];
+// DAILY CHALLENGES: 3 new ones every day (same for everyone), built from lots of parts so there are thousands. Finishing one pays bank coins.
 const SPECIAL_Z = ['crawler', 'exploder', 'shield', 'jumper', 'flyer'];
+const DQ_MON = [['walker', 'walkers'], ['runner', 'runners'], ['spitter', 'spitters'], ['brute', 'brutes'], ['crawler', 'crawlers'], ['exploder', 'exploders'], ['shield', 'shield zombies'], ['jumper', 'jumpers'], ['flyer', 'flyers']];
+const DQ_MODE = [[0, ''], [1, ' in SOLO'], [2, ' with PARTNERS'], [3, ' with the SQUAD']];
+let DQ_CAT = null;
+function dailyCatalog() {      // every possible daily challenge (built once)
+  if (DQ_CAT) return DQ_CAT; const out = [], places = [['rooftops', 'on the rooftops'], ['arena', 'in a boss arena']].concat(BUILDING_ORDER.map(k => [k, 'in ' + BUILDINGS[k].label]));
+  const add = (cat, id, n, text, unit, f) => { for (const [mode, ms] of DQ_MODE) out.push({ cat, id, n, f: f || {}, mode, text: text + ms, pay: Math.min(400, Math.max(60, Math.round(unit * n / 10) * 10)) + (mode ? 20 : 0) }); };
+  for (const n of [30, 50, 75, 100, 130, 160, 200, 250, 300, 350, 400, 500]) add('kills', 'kills', n, 'Kill ' + n + ' zombies', 1.2);
+  for (const n of [100, 150, 200, 300, 400, 500, 650, 800, 1000]) add('coins', 'coins', n, 'Pick up ' + n + ' coins', 0.6);
+  for (const n of [5, 8, 10, 15, 20, 30, 40]) add('kick', 'kick', n, 'Slide-kick ' + n + ' zombies', 8);
+  for (const n of [3, 4, 6, 8, 10, 15]) add('yank', 'yank', n, 'Yank ' + n + ' zombies with the grapple', 15);
+  for (const n of [1, 2]) add('boss', 'boss', n, 'Beat ' + n + ' boss' + (n > 1 ? 'es' : ''), 220);
+  for (const n of [2, 3, 4, 5]) add('runs', 'runs', n, 'Play ' + n + ' runs', 40);
+  for (const n of [3, 5, 8, 10, 15, 20]) add('dance', 'dance', n, 'Dance ' + n + ' times', 14);
+  for (let n = 2; n <= 20; n++) add('stage', 'stage', n, 'Reach stage ' + n, 12);
+  for (const n of [8, 12, 16, 24, 32, 50]) add('special', 'kills', n, 'Kill ' + n + ' new monsters (crawlers, flyers...)', 8, { special: true });
+  for (const [t, pl] of DQ_MON) for (const n of [5, 10, 15, 20, 30, 40, 60]) add('mon', 'kills', n, 'Kill ' + n + ' ' + pl, 9, { type: t });
+  for (const [p, pt] of places) for (const n of [20, 40, 60, 80, 100, 150]) add('place', 'kills', n, 'Kill ' + n + ' zombies ' + pt, 2, { place: p });
+  for (const [fam, label] of GUN_FAMILIES) for (const n of [10, 20, 30, 50, 75, 100, 150]) add('fam', 'kills', n, 'Kill ' + n + ' zombies with ' + (fam === 'pistol' ? 'the pistol' : 'any ' + label), 3, { fam });
+  for (const v of GUN_VARIANTS) for (const n of [10, 20, 30, 50, 75, 100]) add('variant', 'kills', n, 'Kill ' + n + ' zombies with ' + v.name + ' guns', 3.5, { variant: v.k });
+  for (const [t, pl] of DQ_MON) for (const [p, pt] of places) for (const n of [5, 10, 20]) add('monplace', 'kills', n, 'Kill ' + n + ' ' + pl + ' ' + pt, 12, { type: t, place: p });
+  for (const [t, pl] of DQ_MON) for (const [fam, label] of GUN_FAMILIES) for (const n of [5, 10, 20]) add('mongun', 'kills', n, 'Kill ' + n + ' ' + pl + ' with ' + (fam === 'pistol' ? 'the pistol' : 'any ' + label), 12, { type: t, fam });
+  return (DQ_CAT = out);
+}
+function gunInfo(p) { const g = p && p.guns && p.guns[p.gi], id = g && g.id; if (!id || !GUNS[id]) return {}; return { fam: GUNS[id].base || id, variant: GUNS[id].base ? id.split('_')[0] : 'plain' }; }
+function currentPlace() { return (typeof LV === 'undefined' || !LV) ? '' : LV.boss ? 'arena' : LV.kind ? LV.kind : LV.theme === 'dusk' ? 'rooftops' : ''; }
 const Daily = {
   day: '', list: [], prog: [], paid: [],
   today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); },
-  pick(day) {      // the same 3 challenges for everyone on a given day
-    const R = makeRng(day.split('-').reduce((a, v) => (a * 131 + (+v || 0)) >>> 0, 7)), pool = DAILY_POOL.slice(), out = [];
-    for (let i = 0; i < 3; i++) { const c = pool.splice(R.i(0, pool.length - 1), 1)[0], n = R.pick(c.n); out.push({ id: c.id, n, pay: c.pay, text: c.text.replace('{n}', n) }); }
+  pick(day) {      // the same 3 challenges for everyone on a given day (3 different kinds)
+    const R = makeRng(day.split('-').reduce((a, v) => (a * 131 + (+v || 0)) >>> 0, 7)), cat = dailyCatalog(), out = [], used = new Set();
+    for (let t = 0; out.length < 3 && t < 200; t++) { const c = cat[R.i(0, cat.length - 1)]; if (used.has(c.cat) || out.some(o => o.text === c.text)) continue; used.add(c.cat); out.push(c); }
     return out;
   },
   check() {      // new day = new challenges
@@ -157,11 +175,17 @@ const Daily = {
     try { const v = JSON.parse(localStorage.getItem('dd_daily') || 'null'); if (v && v.day === day && Array.isArray(v.prog) && Array.isArray(v.paid)) { this.prog = this.list.map((c, i) => Math.min(c.n, Math.max(0, +v.prog[i] || 0))); this.paid = this.list.map((c, i) => !!v.paid[i]); } } catch (e) {}
   },
   save() { try { localStorage.setItem('dd_daily', JSON.stringify({ day: this.day, prog: this.prog, paid: this.paid })); } catch (e) {} },
-  bump(id, n, max) {      // progress toward today's challenges (max = "reach" style)
+  match(c, info) {
+    const f = c.f || {}; if (c.mode && G && c.mode !== G.n) return false;
+    if (f.special && !SPECIAL_Z.includes(info.type)) return false; if (f.type && f.type !== info.type) return false;
+    if (f.place && f.place !== currentPlace()) return false; if (f.fam && f.fam !== info.fam) return false; if (f.variant && f.variant !== info.variant) return false;
+    return true;
+  },
+  bump(id, n, max, info) {      // progress toward today's challenges (max = "reach" style)
     if (typeof LV !== 'undefined' && LV && (LV.tutorial || LV.custom)) return;
-    this.check(); let changed = false;
+    this.check(); let changed = false; info = info || {};
     this.list.forEach((c, i) => {
-      if (c.id !== id || this.paid[i]) return;
+      if (c.id !== id || this.paid[i] || !this.match(c, info)) return;
       const v = max ? Math.max(this.prog[i], n) : this.prog[i] + (n === undefined ? 1 : n); if (v === this.prog[i]) return;
       this.prog[i] = Math.min(c.n, v); changed = true;
       if (this.prog[i] >= c.n) { this.paid[i] = true; Bank.add(c.pay); Bank.save(true); if (G && G.toasts) toast('DAILY DONE: ' + c.text + '!  +' + c.pay + ' bank coins', '#7dff8a', 3.5); SFX.play('key'); }
@@ -246,13 +270,26 @@ const THEME_LOOK = {
   stadium: { shirts: ['#e0262c', '#2f7bff', '#ffd21e', '#3fcf4a'], hats: ['cap', 'party', null] },
 };
 // seasonal events: October = Halloween, December (to Jan 6) = winter. ?event=halloween / winter / none to try them.
+const EVENTS = {      // one event for every part of the year (it repeats every year by itself, from the date)
+  winter:    { label: 'WINTER EVENT: snow + santa zombies!', col: '#bfe6ff', hat: 'santa', decor: 'xmastree', tint: 'rgba(160,200,255,0.06)' },
+  valentine: { label: 'VALENTINE EVENT: hearts + love-struck zombies!', col: '#ff8ac0', hat: 'heart', decor: 'heartballoon', tint: 'rgba(255,90,150,0.10)' },
+  spring:    { label: 'SPRING EVENT: flowers + bunny zombies!', col: '#9be15d', hat: 'bunny', decor: 'potplant', tint: 'rgba(150,255,150,0.07)' },
+  summer:    { label: 'SUMMER EVENT: sunshine + sunglasses zombies!', col: '#ffd84a', hat: 'shades', decor: 'umbrella', tint: 'rgba(255,200,60,0.10)' },
+  harvest:   { label: 'HARVEST EVENT: falling leaves + scarecrow zombies!', col: '#ffa13a', hat: 'straw', decor: 'hay', tint: 'rgba(255,140,40,0.09)' },
+  halloween: { label: 'HALLOWEEN EVENT: pumpkin zombies!', col: '#ff8a2a', hat: 'pumpkin', decor: 'jackolantern', tint: 'rgba(255,110,20,0.13)' },
+};
+function eventFor(m, day) {      // m = month 0-11
+  if (m === 1 && day <= 20) return 'valentine';
+  if (m === 9 || (m === 10 && day <= 2)) return 'halloween';
+  if (m === 11 || m === 0 || m === 1) return 'winter';
+  if (m >= 2 && m <= 4) return 'spring';
+  if (m >= 5 && m <= 7) return 'summer';
+  return 'harvest';      // September + the rest of November
+}
 function currentEvent() {
   let q = ''; try { q = ((location.search || '').match(/event=(\w+)/) || [])[1] || ''; } catch (e) {}
-  if (q === 'halloween' || q === 'winter') return q; if (q === 'none') return '';
-  const d = new Date(), m = d.getMonth(), day = d.getDate();
-  if (m === 9 || (m === 10 && day <= 2)) return 'halloween';
-  if (m === 11 || (m === 0 && day <= 6)) return 'winter';
-  return '';
+  if (EVENTS[q]) return q; if (q === 'none') return '';
+  const d = new Date(); return eventFor(d.getMonth(), d.getDate());
 }
 const EVENT = currentEvent();
 const buildingKind = stage => BUILDING_ORDER[Math.floor((stage - 1) / 3) % BUILDING_ORDER.length];
@@ -307,7 +344,7 @@ function genRooftops(R) {
   const H = 24, segs = [], beams = [];
   let x = 0, top = 14;
   segs.push({ x0: 0, x1: R.i(14, 17), top, t: 'start', gap: 0, from: top }); x = segs[0].x1 + 1;
-  const N = R.i(8, 10), gateAt = R.i(4, N - 3);
+  const N = R.i(8, 10) + (MAPSEL.flavor === 'long' ? 3 : MAPSEL.flavor === 'short' ? -2 : 0), gateAt = R.i(4, N - 3);
   for (let i = 1; i < N; i++) {
     let t = i === 1 ? 'jump' : i === 2 ? 'grapple' : R.pick(['jump', 'jump', 'grapple', 'grapple', 'wallUp', 'drop']);
     if (t === 'wallUp' && top < 11) t = 'drop';
@@ -324,7 +361,7 @@ function genRooftops(R) {
     segs.push({ x0: x + gap, x1: x + gap + len - 1, top: nt, t, gap, from: top, gate: i === gateAt });
     x = x + gap + len; top = nt;
   }
-  const L = newLevel(x, H, { theme: 'dusk', title: 'LEVEL 1', sub: 'ROOFTOP RUN', rain: R.ch(0.4) });
+  const L = newLevel(x, H, { theme: 'dusk', title: 'LEVEL 1', sub: MAPSEL.name || 'ROOFTOP RUN', dark: MAPSEL.flavor === 'night' ? 0.35 : 0, rain: MAPSEL.flavor ? (R(), MAPSEL.flavor === 'rain') : R.ch(0.4) });
   for (const s of segs) fill(L, s.x0, s.top, s.x1, H - 1, S);
   for (const b of beams) fill(L, b[0], b[1], b[2], b[1], BEAM);
   const used = [];  // x ranges taken on roofs (obstacles, furniture...)
@@ -350,7 +387,7 @@ function genRooftops(R) {
       const r = R(), type = (i > 3 && r < 0.12) ? 'brute' : (i > 2 && r < 0.27) ? 'spitter' : (r < 0.45 ? 'runner' : 'walker');
       addZ(L, (i > 0 && themeMon(R, 'rooftops')) || type, zx, s.top);
     }
-    if (EVENT && R.ch(0.5)) addD(L, EVENT === 'winter' ? 'xmastree' : 'jackolantern', R.i(s.x0 + 1, s.x1 - 3), s.top);
+    if (EVENT && R.ch(0.5)) addD(L, EVENTS[EVENT].decor, R.i(s.x0 + 1, s.x1 - 3), s.top);
     for (let k = R.i(0, 2); k > 0; k--) addD(L, R.pick(['antenna', 'dish', 'vent', 'watertower', 'billboard', 'chimney', 'solar', 'laundry', 'neon', 'skylight', 'pipes', 'flag', 'potplant', 'pigeons']), R.i(s.x0 + 1, s.x1 - 3), s.top);
   });
   const gs = segs[R.i(1, 3)]; const gxp = freeRoof(gs, 1); addI(L, 'gun', gxp >= 0 ? gxp : gs.x0 + 2, gs.top, 'shotgun');
@@ -377,9 +414,10 @@ const STYLE_DECOR = { 1: ['bed', 'flamp', 'painting', 'plant', 'table', 'rug', '
 const WALL_DECOR = ['painting', 'clock', 'mirror', 'chandelier', 'whiteboard', 'chalkboard', 'hoop', 'menuboard', 'pots', 'subsign', 'banner', 'grate'];
 const DECOR_W = { bed: 3, couch: 3, table: 2, flamp: 1, plant: 1, tv: 2, shelf: 2, tub: 3, counter: 3, desk: 2, painting: 1, clock: 1, car: 4, barrels: 1, crate: 1, pillar: 1, rug: 3, bunkbed: 3, guitar: 1, vending: 2, piano: 3, aquarium: 2, fireplace: 3, arcade: 1, globe: 1, trophy: 1, drumkit: 2, hbed: 3, monitor: 1, curtain: 1, rack: 2, mannequin: 1, fountain: 3, cellbars: 2, toilet: 1, turnstile: 2, pipes: 2, hay: 2, tractor: 4, cubicle: 3, copier: 2, watercooler: 1, schooldesk: 2, bench: 3, booth: 3, diningtable: 2, jukebox: 1, stove: 2 };
 function genBuilding(R, kind) {
-  kind = kind || buildingKind(G.stage); const K = BUILDINGS[kind];
-  const F = R.i(3, 4), BW = R.i(78, 94), W = BW + 8, H = 6 * F + 2;
-  const L = newLevel(W, H, { theme: 'hotel', dark: 0.52, title: 'LEVEL 2', sub: R.pick(K.names), kind });
+  kind = MAPSEL.kind || kind || buildingKind(G.stage); const K = BUILDINGS[kind];
+  let F = R.i(3, 4), BW = R.i(78, 94); if (MAPSEL.flavor === 'tall') F = 5; else if (MAPSEL.flavor === 'small') { F = 3; BW = R.i(64, 74); }
+  const W = BW + 8, H = 6 * F + 2, nm = R.pick(K.names);
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.52, title: 'LEVEL 2', sub: MAPSEL.name || nm, kind });
   const top = k => 2 + 6 * k, floor = k => 7 + 6 * k;      // band k rows top(k)..top(k)+4, standing on floor(k)
   fill(L, 0, 0, BW - 1, 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, BW - 1, 0, BW - 1, H - 1, B); fill(L, 0, H - 1, W - 1, H - 1, B);
   for (let k = 0; k < F - 1; k++) fill(L, 1, floor(k), BW - 2, floor(k), B);
@@ -439,8 +477,8 @@ function genBuilding(R, kind) {
 
 // ---------- level 3: boss garage (new arena + random boss every time) ----------
 function genArena(R) {
-  const W = R.i(46, 58), H = 17, boss = genBoss(R, G.stage, buildingKind(G.stage));
-  const L = newLevel(W, H, { theme: 'garage', dark: 0.45, title: 'LEVEL 3', sub: 'BOSS: ' + boss.name, boss });
+  const W = R.i(46, 58) + (MAPSEL.flavor === 'wide' ? 10 : MAPSEL.flavor === 'tight' ? -6 : 0), H = 17, boss = genBoss(R, G.stage, MAPSEL.kind || buildingKind(G.stage));
+  const L = newLevel(W, H, { theme: 'garage', dark: MAPSEL.flavor === 'dim' ? 0.62 : 0.45, title: 'LEVEL 3', sub: 'BOSS: ' + boss.name, boss });
   fill(L, 0, 0, W - 1, 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, 15, W - 1, H - 1, B);
   band(L, 1, W - 2, 2, 14, 8, true);
   const low = R.i(10, 11), lw = R.i(4, 6), lx = R.i(4, 8); fill(L, lx, low, lx + lw - 1, low, P);
@@ -453,6 +491,25 @@ function genArena(R) {
   addI(L, 'bandage', lx + 1, low); addI(L, 'ammo', rx + 1, ry);
   L.start = [4, 15]; L.bossAt = [W - 12, 15];
   return L;
+}
+const CITY_NAMES = ['DOWNTOWN', 'RIVERSIDE', 'OLD TOWN', 'HARBOR', 'SUNSET HILL', 'MIDTOWN', 'CHINATOWN', 'THE DOCKS', 'UPTOWN', 'FACTORY ROW', 'LAKESIDE', 'NORTH END'];
+let MAPSEL = {};      // the map being built right now (generators read its flavor)
+const MAPS = [];      // 245 maps: gen 0 = rooftops, 1 = building, 2 = boss arena
+for (const c of CITY_NAMES) for (const [fl, suf] of [['clear', ''], ['rain', ' IN THE RAIN'], ['long', ' LONG RUN'], ['short', ' QUICK HOP'], ['night', ' AFTER DARK']]) MAPS.push({ gen: 0, flavor: fl, name: c + ' ROOFTOPS' + suf });
+for (const kind of BUILDING_ORDER) for (const nm of BUILDINGS[kind].names) for (const [fl, suf] of [['normal', ''], ['tall', ' (TALL)'], ['small', ' (COMPACT)']]) MAPS.push({ gen: 1, kind, flavor: fl, name: nm + suf });
+for (const kind of BUILDING_ORDER) for (const [fl, suf] of [['normal', ''], ['wide', ' - WIDE'], ['tight', ' - TIGHT'], ['dim', ' - DARK']]) MAPS.push({ gen: 2, kind, flavor: fl, name: BUILDINGS[kind].label.replace(/^(a|an|the) /, '').toUpperCase() + ' BOSS ARENA' + suf });
+const MapBag = {      // maps come out of a shuffled bag, so none repeats until every one has been played
+  normal: [], arena: [], last: -1, reset() { this.normal = []; this.arena = []; this.last = -1; },
+};
+function pickMap(stage) {      // random map for this stage (a boss arena every 5th stage)
+  const arena = stage % 5 === 0, key = arena ? 'arena' : 'normal', bag = MapBag[key];
+  if (!bag.length) {
+    const ids = []; MAPS.forEach((m, i) => { if ((m.gen === 2) === arena) ids.push(i); });
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    if (ids[ids.length - 1] === MapBag.last && ids.length > 1) [ids[0], ids[ids.length - 1]] = [ids[ids.length - 1], ids[0]];
+    MapBag[key] = ids;
+  }
+  const id = MapBag[key].pop(); MapBag.last = id; return id;
 }
 const LEVELS = [genRooftops, genBuilding, genArena];   // the middle level rotates: hotel, office, school, restaurant
 
@@ -952,10 +1009,11 @@ function newGame(n) {
   for (let i = 0; i < n; i++) g.players.push(makePlayer(i, n));
   return g;
 }
-function loadLevel(idx, retry, seed) {
+function loadLevel(idx, retry, seed, mapId) {
+  MAPSEL = (mapId !== undefined && mapId !== null && MAPS[mapId]) || {}; if (MAPSEL.gen !== undefined) idx = MAPSEL.gen;
   const R = makeRng(seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0);
   const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : LEVELS[idx])(R); LV = L; grid = L.grid; if (!L.tutorial && !L.custom) L.title = 'STAGE ' + G.stage;
-  Object.assign(G, { zid: 0, remotes: {}, level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
+  Object.assign(G, { mapId: MAPSEL.gen !== undefined ? mapId : undefined, zid: 0, remotes: {}, level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
   G.gates = LV.gates; G.doors = LV.doors;
   const scale = zScale(), eliteP = Math.min(0.4, 0.035 * (G.stage - 1) + (G.stage > 1 ? 0.03 : 0));
@@ -984,7 +1042,7 @@ function loadLevel(idx, retry, seed) {
   SFX.music(LV.theme);
 }
 function readInputSafe(i) { try { return readInput(i); } catch (e) { return {}; } }
-function startRun(n) { tryFullscreen(); G = newGame(n); loadLevel(0, false); screen = 'play'; paused = false; SFX.play('start'); Daily.bump('runs'); }
+function startRun(n) { tryFullscreen(); G = newGame(n); let m; if (CONFIG.randomMaps) { MapBag.reset(); m = pickMap(1); } loadLevel(m === undefined ? 0 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Daily.bump('runs'); }
 function retryLevel() {      // game over = the run is over: start again from stage 1 (best stage is kept)
   if (G.custom) { const c = G.custom; playCustom(c.data, c.mode, c.meta); return; }      // custom level: just try it again
   if (Net.online) { if (Net.isHost()) Net.restartRun(); return; }   // online: only the host restarts the run (for everyone)
@@ -996,9 +1054,9 @@ function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops
   G.stage++; if (G.stage > G.best) { G.best = G.stage; saveBest(G.best); Account.saveBest(G.stage); }
   const lv = Math.min(5, Math.floor((G.stage - 1) / 2));
   for (const p of G.players) if (p.bot) for (const g of p.guns) g.lv = Math.max(g.lv || 0, lv);   // bots keep up
-  const idx = (G.stage - 1) % LEVELS.length, seed = (Math.random() * 4294967295) >>> 0;
-  loadLevel(idx, false, seed); screen = 'play'; shopOpen = false;
-  if (Net.online) { Net.level = { stage: G.stage, idx, seed }; Net.send('level', Net.level); }
+  const map = CONFIG.randomMaps ? pickMap(G.stage) : undefined, idx = map !== undefined ? MAPS[map].gen : (G.stage - 1) % LEVELS.length, seed = (Math.random() * 4294967295) >>> 0;
+  loadLevel(idx, false, seed, map); screen = 'play'; shopOpen = false;
+  if (Net.online) { Net.level = { stage: G.stage, idx, seed, map }; Net.send('level', Net.level); }
 }
 function toTitle() { Net.leave(); G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'title'; paused = false; shopOpen = false; emoteMenu = false; SFX.music('menu'); }
 const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 196, 16, 180, 40];
@@ -1164,7 +1222,7 @@ function zLook(nid, d) {      // same zombie id -> same shirt and hat on every s
   const look = th && r() < 0.75
     ? { shirt: th.shirts[Math.floor(r() * th.shirts.length)], acc: { hat: th.hats[Math.floor(r() * th.hats.length)], patch: r() < (th.patch || 0.1), tie: r() < (th.tie || 0.1), wrap: r() < (th.wrap || 0.1) } }
     : { shirt: r() < 0.5 ? d.shirt : ['#6a8f4e', '#8f5a4e', '#4e6a8f', '#8f8a4e', '#8f4e7a', '#4e8f8a'][Math.floor(r() * 6)], acc: { hat: r() < 0.4 ? ZHATS[Math.floor(r() * ZHATS.length)] : null, patch: r() < 0.15, tie: r() < 0.2, wrap: r() < 0.15 } };
-  if (EVENT && r() < 0.4) look.acc.hat = EVENT === 'winter' ? 'santa' : 'pumpkin';
+  if (EVENT && r() < 0.4) look.acc.hat = EVENTS[EVENT].hat;
   return look;
 }
 function spawnZombie(type, tx, fy, scale) {
@@ -1657,12 +1715,12 @@ function hurtZombie(z, dmg, dir, kb, owner, extra) {
 }
 function killZombie(z, owner) {
   const byFriend = Net.online && z.lastHitBy && z.lastHitBy !== Net.me;
-  z.dead = true; if (!byFriend && !z.selfBoom) { G.kills++; dailyKill(z.type); } if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
+  z.dead = true; if (!byFriend && !z.selfBoom) { G.kills++; dailyKill(z.type, owner); } if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
   if (Net.online && Net.isHost()) Net.kills.push([z.nid, Math.round(z.x), Math.round(z.y), ZT_LIST.indexOf(z.type), z.elite ? 1 : 0, z.selfBoom ? '' : byFriend ? z.lastHitBy : Net.me, z.w, z.h]);
   zombieDeathFX(z);
   if (z.type === 'exploder') boomDamage(z.x + z.w / 2, z.y + z.h / 2, 95, (z.selfBoom ? ZTYPES.exploder.boom : 14) * (1 + 0.07 * (G.stage - 1)) * (z.elite ? 1.3 : 1));
 }
-function dailyKill(type) { Daily.bump('kills'); if (SPECIAL_Z.includes(type)) Daily.bump('special'); if (type === 'exploder') Daily.bump('exploder'); }
+function dailyKill(type, killer) { Daily.bump('kills', 1, false, Object.assign({ type }, gunInfo(killer))); }
 const ZT_LIST = ['walker', 'runner', 'spitter', 'brute', 'crawler', 'exploder', 'shield', 'jumper', 'flyer'];     // only ever add to the end (online sends the index)
 function boomDamage(x, y, r, dmg) {      // an exploder's blast: hurts players and other zombies (chain reactions!)
   for (const p of zTargets()) if (Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r) hitTarget(p, dmg, Math.sign(p.x + p.w / 2 - x) || 1);
@@ -2190,7 +2248,7 @@ const SKY = {
 const STARS = Array.from({ length: 160 }, () => [srnd() * 1900, srnd() * 500, srnd() * 1.6 + 0.4, srnd() * 6]);
 function drawSky() {
   drawSkyBase();
-  if (EVENT === 'halloween' && LV.theme !== 'garage') { ctx.fillStyle = 'rgba(255,110,20,0.13)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(90,20,120,0.12)'; ctx.fillRect(0, 0, W, H * 0.5); }
+  if (EVENT && LV.theme !== 'garage') { ctx.fillStyle = EVENTS[EVENT].tint; ctx.fillRect(0, 0, W, H); if (EVENT === 'halloween') { ctx.fillStyle = 'rgba(90,20,120,0.12)'; ctx.fillRect(0, 0, W, H * 0.5); } }
 }
 function drawSkyBase() {
   const th = LV.theme;
@@ -2402,6 +2460,8 @@ function drawDecor(kind, tx, fy) {
     case 'hay': rr(x + 2, y - 40, 76, 40, 6); fs('#f2d27a', 3); ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + 4, y - 40 + i * 10); ctx.lineTo(x + 76, y - 40 + i * 10); ctx.stroke(); } ctx.fillStyle = '#b5643a'; ctx.fillRect(x + 24, y - 40, 4, 40); ctx.fillRect(x + 52, y - 40, 4, 40); break;
     case 'tractor': rr(x + 10, y - 60, 90, 36, 6); fs('#3fcf4a', 3); rr(x + 70, y - 96, 44, 40, 4); fs('#3fcf4a', 3); ctx.fillStyle = '#bfe6ff'; ctx.fillRect(x + 78, y - 90, 28, 20); circ(x + 34, y - 22, 22); fs('#2a2a30', 3); circ(x + 34, y - 22, 8); fs('#ffd21e', 2); circ(x + 128, y - 14, 14); fs('#2a2a30', 3); ctx.fillStyle = OUT; ctx.fillRect(x + 20, y - 80, 6, 22); break;
     case 'banner': { const c = ['#e0262c', '#2f7bff', '#ffd21e'][hash(tx, fy) % 3]; ctx.beginPath(); ctx.moveTo(x - 10, y - 170); ctx.lineTo(x + 50, y - 170); ctx.lineTo(x + 50, y - 120); ctx.lineTo(x + 20, y - 106); ctx.lineTo(x - 10, y - 120); ctx.closePath(); fs(c, 3); txt(['GO!', '#1', 'WIN', 'MVP'][hash(fy, tx) % 4], x + 20, y - 144, 14, '#fff', 'center', 3); break; }
+    case 'heartballoon': ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 20, y - 52); ctx.lineTo(x + 20, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 20, y - 52); ctx.bezierCurveTo(x - 6, y - 70, x + 2, y - 100, x + 20, y - 84); ctx.bezierCurveTo(x + 38, y - 100, x + 46, y - 70, x + 20, y - 52); ctx.closePath(); fs('#ff4d8a', 3); break;
+    case 'umbrella': ctx.fillStyle = '#6a4228'; ctx.fillRect(x + 18, y - 80, 4, 80); ctx.beginPath(); ctx.moveTo(x - 14, y - 78); ctx.quadraticCurveTo(x + 20, y - 124, x + 54, y - 78); ctx.closePath(); fs('#ff5a5a', 3); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x + 6, y - 92); ctx.quadraticCurveTo(x + 20, y - 112, x + 34, y - 92); ctx.lineTo(x + 20, y - 80); ctx.closePath(); ctx.fill(); break;
     case 'jackolantern': ctx.beginPath(); ctx.ellipse(x + 20, y - 16, 20, 16, 0, 0, Math.PI * 2); fs('#ff8a2a', 3); ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.moveTo(x + 9, y - 20); ctx.lineTo(x + 14, y - 26); ctx.lineTo(x + 19, y - 20); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 22, y - 20); ctx.lineTo(x + 27, y - 26); ctx.lineTo(x + 32, y - 20); ctx.fill(); rr(x + 11, y - 12, 18, 5, 2); ctx.fill(); rr(x + 18, y - 36, 4, 6, 1); fs('#3a9a4a', 1.5); LV.lights.push({ x: x + 20, y: y - 16, r: 90, a: 0.7, flick: true }); break;
     case 'xmastree': ctx.fillStyle = '#6a4228'; ctx.fillRect(x + 16, y - 16, 8, 16); for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x + 20, y - 92 + i * 22); ctx.lineTo(x - 2 + i * -4, y - 50 + i * 18); ctx.lineTo(x + 42 + i * 4, y - 50 + i * 18); ctx.closePath(); fs('#2f9a4a', 2.5); } ['#ff4d5e', '#ffe14d', '#46d9ff', '#ff6ab0'].forEach((c, i) => { circ(x + 8 + i * 9, y - 40 - (i % 2) * 22, 3); ctx.fillStyle = c; ctx.fill(); }); ctx.fillStyle = '#ffe14d'; circ(x + 20, y - 94, 5); ctx.fill(); LV.lights.push({ x: x + 20, y: y - 50, r: 110, a: 0.7, tv: true }); break;
     case 'streetlamp': ctx.fillStyle = OUT; ctx.fillRect(x + 18, y - 170, 5, 170); ctx.fillRect(x + 18, y - 170, 30, 5); rr(x + 36, y - 168, 20, 10, 3); fs('#ffe9a8', 2); break;
@@ -2706,6 +2766,9 @@ function drawZAcc(a) {     // zombie hats + accessories
     case 'headphones': ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(3, -54, 14, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); rr(-13, -58, 6, 10, 2); fs('#e85d8a', 2); rr(13, -58, 6, 10, 2); fs('#e85d8a', 2); break;
     case 'party': ctx.beginPath(); ctx.moveTo(-6, -61); ctx.lineTo(1, -86); ctx.lineTo(10, -62); ctx.closePath(); fs('#9b59d0', 2.5); circ(1, -87, 3); ctx.fillStyle = '#ffd84a'; ctx.fill(); break;
     case 'santa': ctx.beginPath(); ctx.moveTo(-10, -61); ctx.quadraticCurveTo(2, -88, 20, -74); ctx.lineTo(16, -62); ctx.closePath(); fs('#e0262c', 2.5); rr(-12, -64, 28, 6, 3); fs('#ffffff', 2); circ(21, -75, 4); fs('#ffffff', 2); break;
+    case 'heart': ctx.beginPath(); ctx.moveTo(3, -62); ctx.bezierCurveTo(-14, -74, -6, -92, 3, -80); ctx.bezierCurveTo(12, -92, 20, -74, 3, -62); ctx.closePath(); fs('#ff4d8a', 2.5); break;
+    case 'bunny': for (const sx of [-5, 9]) { ctx.beginPath(); ctx.ellipse(sx, -80, 5, 15, sx < 0 ? -0.15 : 0.15, 0, Math.PI * 2); fs('#f4efe6', 2.5); ctx.fillStyle = '#ffb6c9'; ctx.beginPath(); ctx.ellipse(sx, -79, 2.2, 10, sx < 0 ? -0.15 : 0.15, 0, Math.PI * 2); ctx.fill(); } break;
+    case 'shades': rr(-4, -62, 12, 9, 3); fs('#1a1a2a', 2); rr(9, -62, 12, 9, 3); fs('#1a1a2a', 2); ctx.fillStyle = OUT; ctx.fillRect(7, -60, 3, 2.5); break;
     case 'pumpkin': ctx.beginPath(); ctx.ellipse(3, -66, 16, 12, 0, 0, Math.PI * 2); fs('#ff8a2a', 2.5); ctx.strokeStyle = '#d0600e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(3, -77); ctx.lineTo(3, -55); ctx.moveTo(-5, -76); ctx.quadraticCurveTo(-9, -66, -5, -56); ctx.moveTo(11, -76); ctx.quadraticCurveTo(15, -66, 11, -56); ctx.stroke(); ctx.fillStyle = OUT; ctx.beginPath(); ctx.moveTo(-2, -69); ctx.lineTo(1, -73); ctx.lineTo(4, -69); ctx.fill(); ctx.beginPath(); ctx.moveTo(6, -69); ctx.lineTo(9, -73); ctx.lineTo(12, -69); ctx.fill(); rr(1, -79, 4, 5, 1); fs('#3a9a4a', 1.5); break;
     case 'straw': ctx.beginPath(); ctx.ellipse(3, -62, 21, 5, 0, 0, Math.PI * 2); fs('#f2d27a', 2.5); ctx.beginPath(); ctx.arc(3, -63, 11, Math.PI, Math.PI * 2); ctx.closePath(); fs('#f2d27a', 2.5); ctx.fillStyle = '#c0392b'; ctx.fillRect(-8, -66, 22, 3); break;
     case 'surgcap': ctx.beginPath(); ctx.arc(3, -58, 14, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); fs('#7fd1c7', 2.5); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-6, -68, 4, 4); ctx.fillRect(6, -66, 4, 4); break;
@@ -2836,7 +2899,7 @@ function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawLights();
   if (LV.rain) drawRain();
-  if (EVENT === 'winter') drawSnow();
+  if (EVENT) drawEventFx();
   if (G.slowmo > 0) { ctx.fillStyle = 'rgba(80,140,255,0.12)'; ctx.fillRect(0, 0, W, H); }
   const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95); vg.addColorStop(0, 'rgba(10,0,20,0)'); vg.addColorStop(1, 'rgba(10,0,20,0.6)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
@@ -3002,6 +3065,19 @@ function drawEmoteMenu() {
   ui(touchUI ? 'Tap a dance  \u00b7  tap outside to close  \u00b7  moving stops dancing' : 'Click a dance or press 1-9 / 0  \u00b7  N or Esc closes  \u00b7  moving stops dancing', W / 2, H - 40, 12, UI.dim, 'center', 700);
 }
 let flashT = 0;
+function drawEventFx() {      // falling / floating bits for each event
+  if (EVENT === 'winter') { drawSnow(); return; }
+  if (EVENT === 'summer') { const g = ctx.createRadialGradient(W - 60, -20, 10, W - 60, -20, 420); g.addColorStop(0, 'rgba(255,240,160,0.42)'); g.addColorStop(1, 'rgba(255,240,160,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); return; }
+  const cols = { valentine: ['#ff6aa8', '#ff9ac8'], spring: ['#ffb6d9', '#fff', '#c9f0a0'], harvest: ['#ff9a2a', '#d0601a', '#ffd04a'], halloween: ['#ffb347'] }[EVENT]; if (!cols) return;
+  const up = EVENT === 'valentine';
+  for (let i = 0; i < 38; i++) {
+    const sp = 24 + (i % 5) * 9, x = ((i * 191 + Math.sin(G.t * 0.9 + i) * 40 + (up ? 0 : G.t * 14)) % (W + 40)) - 20, y = up ? H - ((i * 83 + G.t * sp) % (H + 30)) + 10 : ((i * 97 + G.t * sp) % (H + 20)) - 10;
+    ctx.fillStyle = cols[i % cols.length]; ctx.save(); ctx.translate(x, y); ctx.rotate(G.t * 1.5 + i);
+    if (up) { ctx.beginPath(); ctx.moveTo(0, 3); ctx.bezierCurveTo(-7, -3, -4, -8, 0, -4); ctx.bezierCurveTo(4, -8, 7, -3, 0, 3); ctx.fill(); }
+    else { ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 2.4, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+}
 function drawSnow() {
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (let i = 0; i < 110; i++) { const sp = 30 + (i % 7) * 9, x = ((i * 173 + Math.sin(G.t * 0.8 + i) * 30 + G.t * 18) % (W + 40)) - 20, y = ((i * 97 + G.t * sp) % (H + 20)) - 10; circ(x, y, 1.2 + (i % 3) * 0.8); ctx.fill(); }
@@ -3131,7 +3207,7 @@ function drawScreen() {
   if (screen === 'title') {
     ctx.save(); ctx.shadowColor = 'rgba(255,160,60,0.7)'; ctx.shadowBlur = 34; txt('DEAD DROP', W / 2, 98, 82, '#ffcf4a', 'center', 12); ctx.restore();
     ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
-    if (EVENT) pill(W / 2, 184, EVENT === 'winter' ? 'WINTER EVENT: snow + santa zombies!' : 'HALLOWEEN EVENT: pumpkin zombies!', EVENT === 'winter' ? '#bfe6ff' : '#ff8a2a', 'center', 12);
+    if (EVENT) pill(W / 2, 184, EVENTS[EVENT].label, EVENTS[EVENT].col, 'center', 12);
     if (Account.on()) button(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
     if (Account.user) { const n = Account.requests(); button(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
     if (G.best > 1) pill(16, Account.user ? 128 : Account.on() ? 82 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
@@ -3200,7 +3276,7 @@ function drawScreen() {
   if (screen === 'clear') {
     panel(W / 2 - 270, 96, 540, 330, { accent: UI.green });
     ui('STAGE ' + G.stage, W / 2, 132, 12, UI.dim, 'center', 900); heading('CLEAR!', 168, UI.green, 40);
-    ui('Next: stage ' + (G.stage + 1) + '  \u00b7  ' + [BUILDINGS[buildingKind(G.stage + 1)].label, 'a BOSS fight', 'the rooftops (zombies get stronger)'][G.level], W / 2, 212, 13, UI.text, 'center', 700);
+    ui('Next: stage ' + (G.stage + 1) + '  \u00b7  ' + (CONFIG.randomMaps ? ((G.stage + 1) % 5 === 0 ? 'a BOSS fight' : 'a surprise map') : [BUILDINGS[buildingKind(G.stage + 1)].label, 'a BOSS fight', 'the rooftops (zombies get stronger)'][G.level]), W / 2, 212, 13, UI.text, 'center', 700);
     panel(W / 2 - 150, 236, 300, 64, { r: 12, flat: true, fill: 'rgba(255,211,107,0.08)' });
     coinIcon(W / 2 - 120, 258); ui(G.coins + ' coins', W / 2 - 106, 259, 18, UI.gold, 'left', 900); ui('+' + G.lastBonus + ' stage bonus', W / 2 - 106, 282, 11, UI.dim, 'left', 700);
     if (G.clearT > 0.8) { button(CLEAR_SHOP_BTN, 'SHOP', { hint: 'B' }); if (Net.online && !Net.isHost()) ui('Waiting for the host...', CLEAR_NEXT_BTN[0] + CLEAR_NEXT_BTN[2] / 2, CLEAR_NEXT_BTN[1] + 23, 13, UI.text, 'center', 800); else button(CLEAR_NEXT_BTN, 'NEXT STAGE', { primary: true, hint: 'ENTER' }); }
@@ -3973,12 +4049,12 @@ const Net = {
     this.known = {}; for (const id in this.members) this.known[id] = this.members[id].name;
     if (G && G.players && G.players[0] && this.online) { const p = G.players[0]; p.look = myLook(); p.name = Account.profile ? Account.profile.username : p.name; }
   },
-  validLevel(l) { return l && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed); },
+  validLevel(l) { return l && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed) && (l.map === undefined || l.map === null || (Number.isInteger(l.map) && l.map >= 0 && l.map < MAPS.length)); },
   onMsg(ev, p) {
     const from = p.id; if (!from || from === this.me || !this.members[from]) return;
     const fromHost = this.order()[0] === from;
     if (ev === 'hello') { if (this.isHost() && this.playing) this.send('level', this.level); }
-    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed }; this.enterLevel(this.level); } }
+    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed, map: p.map }; this.enterLevel(this.level); } }
     else if (ev === 'pos') this.gotPos(from, p);
     else if (ev === 'revived') { const me = G.players[0]; if (p.to === this.me && me && me.downed && screen === 'play') { reviveP(me, 40); toast(this.cleanName(this.members[from].name) + ' revived you!', '#7dff8a', 2.5); } }
     else if (ev === 'cleared') { if (screen === 'play' && this.playing) this.teamClear(); }
@@ -4036,7 +4112,7 @@ const Net = {
       const type = ZT_LIST[k[3]] || 'walker', d = ZTYPES[type], gone = { nid: k[0], type, x: +k[1] || 0, y: +k[2] || 0, w: k[6] || d.w, h: k[7] || d.h, elite: !!k[4], shirt: zLook(k[0], d).shirt };
       G.zs = G.zs.filter(z => z.nid !== k[0]);
       zombieDeathFX(gone);
-      if (k[5] === this.me) { G.kills++; dailyKill(type); addMeter(G.players[0], CONFIG.meterPerKill); }
+      if (k[5] === this.me) { G.kills++; dailyKill(type, G.players[0]); addMeter(G.players[0], CONFIG.meterPerKill); }
     }
     if (G.boss && m.b && num(m.b.x)) {
       const b = G.boss; b.tx = m.b.x; b.ty = m.b.y; b.dir = m.b.dir === 1 ? 1 : -1; b.hp = num(m.b.hp) ? m.b.hp : b.hp; b.max = num(m.b.max) && m.b.max > 0 ? m.b.max : b.max; b.phase = m.b.ph === 2 ? 2 : 1;
@@ -4059,13 +4135,13 @@ const Net = {
     if (screen !== 'play' || G.deadT > 0) return;
     const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = 'clear'; G.clearT = 0; SFX.play('clear');
   },
-  restartRun() { if (!this.isHost()) return; this.playing = false; const lvl = { stage: 1, idx: 0, seed: (Math.random() * 4294967295) >>> 0, fresh: 1 }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
-  start() { if (!this.isHost()) return; const lvl = { stage: 1, idx: 0, seed: (Math.random() * 4294967295) >>> 0 }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
+  restartRun() { if (!this.isHost()) return; this.playing = false; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, fresh: 1, map }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
+  start() { if (!this.isHost()) return; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, map }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   enterLevel(l, retry) {
     if (!this.validLevel(l)) return;
     if (!this.playing || !G || G.online !== this.code) { G = newGame(1); G.online = this.code; }
     this.playing = true; closeAccount(); shopOpen = false; paused = false; emoteMenu = false;
-    G.stage = l.stage; loadLevel(l.idx, !!retry, l.seed); screen = 'play'; G.clearT = 0;
+    G.stage = l.stage; loadLevel(l.idx, !!retry, l.seed, l.map); screen = 'play'; G.clearT = 0;
     this.kills = []; this.hitsQ = [];
     if (!this.isHost()) { G.zs = []; G.eshots = []; }       // friends get the zombies from the host
     this.membersChanged(); SFX.play('start');
@@ -4227,8 +4303,8 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, DAILY_POOL, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
-  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
+window.DD = { MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+  LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>

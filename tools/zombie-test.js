@@ -11,7 +11,7 @@ global.requestAnimationFrame = () => {};
 let seed = 7; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
 eval(src);
-const D = window.DD, T = D.T, ORIG = D.LEVELS.slice(); let fails = 0; const LVL = { handle: null, missing: false };
+const D = window.DD, T = D.T, ORIG = D.LEVELS.slice(); let fails = 0; D.CONFIG.randomMaps = false; const LVL = { handle: null, missing: false };
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const base = () => ({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 });
 const In = o => Object.assign(base(), o || {});
@@ -52,10 +52,11 @@ function reach(startX, startY) {
 const node = (x, y) => y * D.LV.w + x;
 let genFails = []; const kinds = new Set();
 D.startRun(1);
-for (let lvl = 0; lvl < 3; lvl++) for (let s = 0; s < 120; s++) {
-  for (const n of [1, 3]) {
-    if (s % 2 && n === 3) continue;
-    D.G.n = n; D.G.stage = lvl === 1 ? 2 + 3 * (s % D.BUILDING_ORDER.length) : 1; D.loadLevel(lvl, false); const L = D.LV, G = D.G; if (lvl === 1) kinds.add(L.kind);
+const cases = []; for (let lvl = 0; lvl < 3; lvl++) for (let s = 0; s < 120; s++) for (const n of [1, 3]) { if (s % 2 && n === 3) continue; cases.push({ lvl, s, n }); }
+for (let m = 0; m < D.MAPS.length; m++) for (const k of [0, 1]) cases.push({ lvl: D.MAPS[m].gen, s: 1000 + k, n: 1, map: m });
+for (const cs of cases) {
+  { const lvl = cs.lvl, s = cs.s, n = cs.n;
+    D.G.n = n; D.G.stage = cs.map !== undefined ? 3 + (cs.map % 9) : lvl === 1 ? 2 + 3 * (s % D.BUILDING_ORDER.length) : 1; D.loadLevel(lvl, false, undefined, cs.map); const L = D.LV, G = D.G; if (lvl === 1) kinds.add(L.kind);
     const bad = m => genFails.push('L' + (lvl + 1) + ' #' + s + ' n' + n + ': ' + m);
     const inSolid = b => { for (let ty = Math.floor(b.y / T); ty <= Math.floor((b.y + b.h - 1) / T); ty++) for (let tx = Math.floor(b.x / T); tx <= Math.floor((b.x + b.w - 1) / T); tx++) if (D.solid(tx, ty)) return true; return false; };
     if (G.zs.some(inSolid)) bad('zombie inside wall');
@@ -79,7 +80,7 @@ for (let lvl = 0; lvl < 3; lvl++) for (let s = 0; s < 120; s++) {
   }
 }
 ok(kinds.size === D.BUILDING_ORDER.length, 'all ' + D.BUILDING_ORDER.length + ' buildings get generated: ' + [...kinds].join(', ')); D.G.stage = 1;
-ok(genFails.length === 0, 'all 540 generated layouts (3 levels) are beatable and clean' + (genFails.length ? ' -> ' + genFails.slice(0, 5).join(' / ') : ''));
+ok(genFails.length === 0, 'all ' + cases.length + ' generated layouts (classic levels + every one of the ' + D.MAPS.length + ' maps) are beatable and clean' + (genFails.length ? ' -> ' + genFails.slice(0, 5).join(' / ') : ''));
 const sigs = new Set(); for (let i = 0; i < 8; i++) { D.loadLevel(1, false); sigs.add(sig()); }
 ok(sigs.size === 8, 'hotel layout is different every time (' + sigs.size + '/8 unique)');
 
@@ -314,9 +315,9 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   B.equip('vee'); B.owned.push('vee'); B.equip('vee'); D.startRun(2); ok(D.G.players[0].look.name === 'VEE' && D.G.players[1].look.name !== 'VEE', 'bots never wear the same look as you'); B.equip('rook');
   D.screen = 'skins'; let e1 = ''; try { D.render(); D.skinsClick(D.skinRect(1)[0] + 10, D.skinRect(1)[1] + 10); D.render(); } catch (e) { e1 = e.message; } ok(!e1 && B.skin === 'vee', 'SKINS screen draws + tapping an owned skin wears it' + (e1 ? ' ' + e1 : ''));
   D.skinsClick(D.MENU_BACK[0] + 5, D.MENU_BACK[1] + 5); ok(D.screen === 'title', 'BACK goes to the title'); B.equip('rook');
-  const Dy = D.Daily; Dy.day = ''; Dy.check(); ok(Dy.list.length === 3 && new Set(Dy.list.map(c => c.id)).size === 3, '3 different daily challenges');
-  const a = Dy.pick('2026-12-1').map(c => c.id + c.n).join(), b = Dy.pick('2026-12-1').map(c => c.id + c.n).join(), days = new Set(); for (let d = 1; d <= 20; d++) days.add(Dy.pick('2026-12-' + d).map(c => c.id).join());
-  ok(a === b && days.size > 10, 'the same challenges for everyone on a day, different each day');
+  const Dy = D.Daily; Dy.day = ''; Dy.check(); ok(Dy.list.length === 3 && new Set(Dy.list.map(c => c.text)).size === 3 && new Set(Dy.list.map(c => c.cat)).size === 3, '3 different daily challenges');
+  const a = Dy.pick('2026-12-1').map(c => c.text).join(), b = Dy.pick('2026-12-1').map(c => c.text).join(), days = new Set(); for (let d = 1; d <= 20; d++) days.add(Dy.pick('2026-12-' + d).map(c => c.text).join());
+  ok(a === b && days.size >= 19, 'the same challenges for everyone on a day, different each day');
   Dy.list = [{ id: 'kills', n: 3, pay: 100, text: 'Kill 3 zombies' }, { id: 'stage', n: 3, pay: 50, text: 'Reach stage 3' }, { id: 'dance', n: 1, pay: 10, text: 'Dance 1 times' }]; Dy.prog = [0, 0, 0]; Dy.paid = [false, false, false];
   const bank0 = B.coins; D.startRun(1); p = D.G.players[0]; D.G.zs = []; for (let i = 0; i < 3; i++) { const z = D.spawnZombie('walker', 8, 14, 1); D.hurtZombie(z, 999, 1, 0, p); }
   ok(Dy.paid[0] && B.coins === bank0 + 100, 'finishing a daily challenge pays bank coins');
@@ -325,6 +326,21 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.screen = 'daily'; let e2 = ''; try { D.render(); } catch (e) { e2 = e.message; } ok(!e2, 'DAILY screen draws' + (e2 ? ' ' + e2 : '')); D.screen = 'title';
   ok(D.titleExtras().some(x => x.id === 'skins') && D.titleExtras().some(x => x.id === 'daily') && D.titleExtras().every(x => x.r[0] >= 0 && x.r[0] + x.r[2] <= 960), 'title has SKINS + DAILY buttons that fit');
 }
+// ---------- seasons, 1000+ dailies, random maps ----------
+{ const evs = new Set(); for (let m = 0; m < 12; m++) for (const day of [1, 10, 15, 20, 21, 28]) evs.add(D.eventFor(m, day));
+  ok([...evs].sort().join() === 'halloween,harvest,spring,summer,valentine,winter' && Object.keys(D.EVENTS).every(k => evs.has(k)), 'every part of the year has an event (' + [...evs].join(', ') + ')');
+  ok(D.eventFor(9, 31) === 'halloween' && D.eventFor(11, 25) === 'winter' && D.eventFor(1, 14) === 'valentine' && D.eventFor(3, 5) === 'spring' && D.eventFor(6, 4) === 'summer' && D.eventFor(10, 20) === 'harvest', 'events follow the calendar (they repeat every year by themselves)');
+  const cat = D.dailyCatalog(); ok(cat.length >= 1000 && new Set(cat.map(c => c.text)).size === cat.length, cat.length + ' different daily challenges');
+  const seenT = new Set(); for (let y = 2026; y < 2036; y++) for (let m = 1; m <= 12; m++) for (let d = 1; d <= 28; d += 3) D.Daily.pick(y + '-' + m + '-' + d).forEach(c => seenT.add(c.text)); ok(seenT.size > 600, 'over 10 years of days uses ' + seenT.size + ' different challenges');
+  D.Bank.coins = 0; D.Daily.list = [{ id: 'kills', n: 2, pay: 50, text: 'x', f: { type: 'crawler', fam: 'pistol' }, mode: 0 }]; D.Daily.prog = [0]; D.Daily.paid = [false];
+  D.startRun(1); { const p0 = D.G.players[0]; p0.guns = [{ id: 'pistol', mag: 12, res: 99, lv: 0 }]; p0.gi = 0; D.Daily.bump('kills', 1, false, { type: 'walker', fam: 'pistol' }); ok(D.Daily.prog[0] === 0, 'only the right monster counts');
+    D.Daily.bump('kills', 1, false, { type: 'crawler', fam: 'rifle' }); ok(D.Daily.prog[0] === 0, 'only the right gun counts'); D.Daily.bump('kills', 1, false, { type: 'crawler', fam: 'pistol' }); D.Daily.bump('kills', 1, false, { type: 'crawler', fam: 'pistol' }); ok(D.Daily.paid[0], 'matching kills finish it'); }
+  ok(D.MAPS.length >= 100 && new Set(D.MAPS.map(m => m.name)).size === D.MAPS.length, D.MAPS.length + ' different maps');
+  D.MapBag.reset(); const first = []; const normals = D.MAPS.filter(m => m.gen !== 2).length; for (let i = 0; i < normals; i++) first.push(D.pickMap(1)); ok(new Set(first).size === normals && first.every(id => D.MAPS[id].gen !== 2), 'no map repeats until every map has been played');
+  ok(D.pickMap(5) !== undefined && D.MAPS[D.pickMap(5)].gen === 2 && D.MAPS[D.pickMap(10)].gen === 2, 'every 5th stage is a boss arena');
+  D.CONFIG.randomMaps = true; const sigs2 = new Set(), gens = new Set(); for (let i = 0; i < 12; i++) { D.startRun(1); gens.add(D.G.level); sigs2.add(D.LV.sub); } ok(sigs2.size > 6 && gens.size >= 2, 'runs start on random maps (' + sigs2.size + ' different in 12 runs)');
+  D.startRun(1); const used = [D.G.mapId]; for (let i = 0; i < 6; i++) { D.nextLevel(); used.push(D.G.mapId); } ok(new Set(used).size === used.length && D.G.stage === 7 && used.every(id => id !== undefined), 'stages 1-7 each get a different random map'); ok(D.MAPS[used[4]].gen === 2, 'stage 5 is the boss'); D.CONFIG.randomMaps = false;
+  D.render(); }
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
