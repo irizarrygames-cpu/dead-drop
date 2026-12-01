@@ -241,7 +241,14 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   19-21 (done): Bank (coin bank: every picked-up coin, kept forever; dd_bank + profile wallet/skins/skin), SKINS (14, screen 'skins'),
   Daily (3 per day from the date, dd_daily, pays bank coins, screen 'daily'), leaderboard (rpc leaderboard, screen 'ranks').
   supabase/extras.sql adds wallet/skins/skin + leaderboard(): the USER must run it in the SQL editor (auto mode blocked me) - game works without it.
-  NEXT: LIST 3 (level creator). Visual check: open the live site in the
+  LIST 3 (done 2026-12-01): level creator. Data = {v,w,theme,tiles (w*18 chars . # = - D),ents [[k,x,y,opt]]}; cleanLevelData() checks
+  everything from the internet. Screens: 'mylevels' (Drafts in dd_drafts + cloud via syncMyLevels), 'create' (editor: ED_TOOLS, ED_BAR,
+  drag paints tiles, tap places things, tap a tool twice = next type, digit keys pick tools), TEST = playCustom(data,'test') -> win
+  'lvdone' marks draft.beaten = levelHash (must match to PUBLISH), 'levels' (online: FEATURED/NEWEST/POPULAR + search), lvdone LIKE/REPORT.
+  buildCustom() makes the playable level (LV.custom, exitX/exitY flag, doors from D columns). No bank coins/daily/account stats in custom.
+  Server: supabase/levels.sql (table levels + rpc save/delete/publish/my/list/get/play/like/report; 3 reports hide a level; feature in dashboard).
+  !! PENDING (user must click Run): supabase/extras.sql + supabase/levels.sql in the Supabase SQL editor. Until then leaderboard and
+  online levels show "not set up yet"; bank + drafts still save on the device. Visual check: open the live site in the
   built-in browser, stop the loop (window.requestAnimationFrame = () => 0) and call drawPlayer/drawZombie on a blank canvas.
   1 online death = DOWNED, not game over; no REJOIN button online; game keeps running for everyone; zombies keep attacking
   2 teammate revives you (hold HELP/REVIVE, big touch button) 3 whole team down = game over for all, back to stage 1
