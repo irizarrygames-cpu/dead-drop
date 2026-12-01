@@ -291,6 +291,17 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   r = tryAtk('quake', 140, (G, b, p) => { G.quakeTest = true; }); { const G = D.G, b = G.boss, p = G.players[0]; b.state = 'quake'; b.t = 1.35; b.pulse = 0; p.y = 15 * T - 54 - 200; p.vy = 0; p.onGround = false; const hp = p.hp; D.tick(1 / 60, [In({})]); ok(p.hp === hp, 'jumping dodges the quake'); }
   ok(D.ZT_LIST && ['acid', 'barrel', 'wave', 'rock'].every((k, i) => i === ['acid', 'barrel', 'wave', 'rock'].indexOf(k)), 'old enemy shot ids unchanged');
 }
+// ---------- 22/23. sound settings + install app ----------
+{ const S = D.SFX, saved = {}, ls = global.localStorage; global.localStorage = { getItem: k => (k in saved ? saved[k] : null), setItem: (k, v) => { saved[k] = String(v); } }; S.setVol('music', 0.3); S.setVol('fx', 1.7); ok(S.vol.music === 0.3 && S.vol.fx === 1, 'music + effects volume can be set (and stay in range)');
+  ok(JSON.parse(saved.dd_vol || '{}').music === 0.3, 'volume is saved on this device'); global.localStorage = ls;
+  S.setVol('music', 0.8); S.setVol('fx', 0.8);
+  D.screen = 'title'; const ex = D.titleExtras(); ok(ex.some(b => b.id === 'settings') && ex.every(b => b.r[1] + b.r[3] < 540 - 20), 'title has a SETTINGS button above the hint line');
+  let e1 = ''; try { D.openSettings(); D.render(); } catch (e) { e1 = e.message; } ok(!e1, 'settings opens without errors' + (e1 ? ' (' + e1 + ')' : ''));
+  ok(D.PAUSE_BTNS.length === 4 && D.PAUSE_BTNS[2][0] === 'SETTINGS' && D.PAUSE_BTNS[3][1] + 44 < 540 - 40, 'pause menu has SETTINGS');
+  const html = require('fs').readFileSync(__dirname + '/../zombie.html', 'utf8'), man = JSON.parse(require('fs').readFileSync(__dirname + '/../app/manifest.webmanifest', 'utf8'));
+  ok(html.includes('rel="manifest"') && man.icons.some(i => i.sizes === '512x512') && man.icons.some(i => i.sizes === '192x192') && man.display === 'fullscreen', 'installable: manifest with 192 + 512 icons, full screen');
+  ok(['icon-192.png', 'icon-512.png', 'icon-180.png', 'sw.js'].every(n => require('fs').existsSync(__dirname + '/../app/' + n)) && /cp app\/\* site\//.test(require('fs').readFileSync(__dirname + '/../render.yaml', 'utf8')), 'app icons + offline helper get deployed');
+}
 D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel(); ok(D.G.stage === 4 && D.LV.theme === 'dusk', 'after the boss comes stage 4 (rooftops again)');
 { const hp4 = Math.max(...D.G.zs.map(z => z.max)); ok(hp4 > 40, 'zombies are stronger in later stages (toughest has ' + hp4 + ' HP)'); }
 for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');

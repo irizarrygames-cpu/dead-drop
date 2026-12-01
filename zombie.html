@@ -1,6 +1,8 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Dead Drop</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#161a33"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dead Drop">
 <style>@font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/LilitaOne-latin.woff2) format('woff2')}
 @font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/LilitaOne-latin-ext.woff2) format('woff2');unicode-range:U+0100-024F}
 html,body{margin:0;height:100%;background:#34439a;overflow:hidden}canvas{display:block;margin:0 auto;touch-action:none}</style>
@@ -482,22 +484,27 @@ const SONGS = {
   garage: { bpm: 150, root: 82.4, bass: [0, 0, 12, 0, 0, 0, 12, 0, 1, 1, 13, 1, 3, 3, 15, 3], kick: [0, 4, 8, 12, 14], snare: [4, 12], hat: 1 },
 };
 const SFX = {
-  ctx: null, master: null, mus: null, muted: false, last: {}, song: null, next: 0, step: 0,
+  ctx: null, master: null, mus: null, fx: null, vol: { music: 0.8, fx: 0.8 }, muted: false, last: {}, song: null, next: 0, step: 0,
   init() {
     if (this.ctx) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       const c = this.ctx = new AC(); this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.5; this.master.connect(c.destination);
-      this.mus = c.createGain(); this.mus.gain.value = 0.55; this.mus.connect(this.master);
+      this.fx = c.createGain(); this.fx.gain.value = this.vol.fx; this.fx.connect(this.master);
+      this.mus = c.createGain(); this.mus.gain.value = 0.55 * this.vol.music; this.mus.connect(this.master);
       const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = b;
       const wind = c.createBufferSource(); wind.buffer = b; wind.loop = true;
       const wf = c.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 380;
-      const wg = c.createGain(); wg.gain.value = 0.04; wind.connect(wf); wf.connect(wg); wg.connect(this.master); wind.start();
+      const wg = c.createGain(); wg.gain.value = 0.04; wind.connect(wf); wf.connect(wg); wg.connect(this.fx); wind.start();
       this.next = c.currentTime + 0.1;
       setInterval(() => this.tickMusic(), 60);
     } catch (e) { this.ctx = null; }
+  },
+  setVol(k, v) {      // k = 'music' or 'fx', v = 0..1 (saved on this device)
+    this.vol[k] = Math.max(0, Math.min(1, +v || 0)); if (this.fx) this.fx.gain.value = this.vol.fx; if (this.mus) this.mus.gain.value = 0.55 * this.vol.music;
+    try { localStorage.setItem('dd_vol', JSON.stringify(this.vol)); } catch (e) {}
   },
   setMute(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.5; try { localStorage.setItem('dd_mute', m ? '1' : '0'); } catch (e) {} },
   music(name) { if (this.song === name) return; this.song = name; if (this.ctx) { this.next = this.ctx.currentTime + 0.05; this.step = 0; } },
@@ -522,14 +529,14 @@ const SFX = {
     if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
     let n = o; if (lp) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); n = fl; }
-    n.connect(g); g.connect(dest || this.master); o.start(t); o.stop(t + d + 0.03);
+    n.connect(g); g.connect(dest || this.fx || this.master); o.start(t); o.stop(t + d + 0.03);
   },
   _noise(t, d, v, freq, type, f2, dest) {
     const c = this.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noiseBuf; fl.type = type || 'lowpass'; fl.frequency.setValueAtTime(freq, t);
     if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-    s.connect(fl); fl.connect(g); g.connect(dest || this.master); s.start(t, Math.random() * 1.5); s.stop(t + d + 0.03);
+    s.connect(fl); fl.connect(g); g.connect(dest || this.fx || this.master); s.start(t, Math.random() * 1.5); s.stop(t + d + 0.03);
   },
   tone(f, d, type, v, f2, delay, lp) { this._tone(this.ctx.currentTime + (delay || 0), f, d, type, v, f2, lp); },
   noise(d, v, freq, type, delay, f2) { this._noise(this.ctx.currentTime + (delay || 0), d, v, freq, type, f2); },
@@ -617,6 +624,7 @@ const SFX = {
   },
 };
 try { SFX.muted = localStorage.getItem('dd_mute') === '1'; } catch (e) {}
+try { const v = JSON.parse(localStorage.getItem('dd_vol') || 'null'); if (v) for (const k of ['music', 'fx']) if (typeof v[k] === 'number' && v[k] >= 0 && v[k] <= 1) SFX.vol[k] = v[k]; } catch (e) {}
 
 // ================= input =================
 const keys = {}, mouse = { x: W / 2, y: H / 2, l: false, r: false };
@@ -958,6 +966,7 @@ function onKey(code) {
     if (code === 'KeyI') { showKeys = !showKeys; try { localStorage.setItem('dd_keys', showKeys ? '1' : '0'); } catch (e) {} return; }
     if (code === 'KeyP' || code === 'Escape') { paused = !paused; return; }
     if (paused && (code === 'Backspace' || code === 'KeyX')) { toTitle(); return; }
+    if (paused && code === 'KeyO') { openSettings(); return; }
     if (paused && code === 'Enter') paused = false;
     if (!paused && code === 'KeyN' && soloControls()) { emoteMenu = true; emoteSel = 0; SFX.play('menu'); }
     return;
@@ -979,6 +988,7 @@ function onClickMenu() {
     return;
   }
   if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
+  if (screen === 'title') { const eb = titleExtras().find(b => inRect(mouse.x, mouse.y, b.r)); if (eb) { SFX.play('menu'); eb.go(); return; } }
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ACCT_BTN)) { openAccount(); return; }
   if (screen === 'title' && Account.user && inRect(mouse.x, mouse.y, FRIENDS_BTN)) { openFriends(); return; }
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ONLINE_BTN)) { openOnline(); return; }
@@ -1044,9 +1054,9 @@ function shopClick(x, y) {
   for (let i = 0; i < items.length; i++) if (inRect(x, y, shopRect(i))) { shopSel = i; buyItem(items[i]); return; }
   if (inRect(x, y, [W / 2 - 80, H - 52, 160, 38])) closeShop();
 }
-const PAUSE_BTNS = [['RESUME', H / 2 - 14], ['SHOP', H / 2 + 40], ['QUIT TO MENU', H / 2 + 94]];
+const PAUSE_BTNS = [['RESUME', H / 2 - 24], ['SHOP', H / 2 + 28], ['SETTINGS', H / 2 + 80], ['QUIT TO MENU', H / 2 + 132]];
 function pauseClick(x, y) {
-  PAUSE_BTNS.forEach(([lab, by], i) => { if (inRect(x, y, [W / 2 - 100, by, 200, 44])) { if (i === 0) paused = false; else if (i === 1) openShop(); else toTitle(); } });
+  PAUSE_BTNS.forEach(([lab, by], i) => { if (inRect(x, y, [W / 2 - 100, by, 200, 44])) { if (i === 0) paused = false; else if (i === 1) openShop(); else if (i === 2) openSettings(); else toTitle(); } });
 }
 function emoteClick(x, y) {
   for (let i = 0; i < EMOTES.length; i++) if (inRect(x, y, emoteRect(i))) { pickEmote(i); return true; }
@@ -2743,10 +2753,10 @@ function render() {
   if (screen === 'play') { drawHUD(); if (touchUI && !paused) drawTouch(); if (G.card > 0) drawCard(); }
   else inMenuSpace(drawScreen);
   if (paused && !shopOpen) inMenuSpace(() => {
-    dim(0.62); panel(W / 2 - 150, H / 2 - 128, 300, 316, { accent: UI.accent });
-    heading('PAUSED', H / 2 - 88, UI.text, 30); ui('stage ' + G.stage + '  \u00b7  ' + G.kills + ' kills', W / 2, H / 2 - 56, 12, UI.dim, 'center', 700);
-    PAUSE_BTNS.forEach(([lab, by], i) => button([W / 2 - 100, by, 200, 44], lab, { primary: i === 0, hint: i === 0 ? 'P' : i === 1 ? 'B' : 'X' }));
-    coinIcon(W / 2 - 40, H / 2 + 162); ui(G.coins + ' coins', W / 2 - 28, H / 2 + 163, 13, UI.gold, 'left', 900);
+    dim(0.62); panel(W / 2 - 150, H / 2 - 146, 300, 362, { accent: UI.accent });
+    heading('PAUSED', H / 2 - 106, UI.text, 30); ui('stage ' + G.stage + '  \u00b7  ' + G.kills + ' kills', W / 2, H / 2 - 74, 12, UI.dim, 'center', 700);
+    PAUSE_BTNS.forEach(([lab, by], i) => button([W / 2 - 100, by, 200, 44], lab, { primary: i === 0, hint: ['P', 'B', 'O', 'X'][i] }));
+    coinIcon(W / 2 - 40, H / 2 + 194); ui(G.coins + ' coins', W / 2 - 28, H / 2 + 195, 13, UI.gold, 'left', 900);
   });
   if (shopOpen) inMenuSpace(drawShop);
   if (emoteMenu && screen === 'play' && !paused) inMenuSpace(drawEmoteMenu);
@@ -3036,6 +3046,7 @@ function drawScreen() {
     panel(W / 2 - 330, 376, 660, 18 + lines.length * 19, { r: 12, flat: true });
     lines.forEach((l, i) => { ctx.fillStyle = info.color; circ(W / 2 - 312, 389 + i * 19, 2.5); ctx.fill(); ui(l, W / 2 - 302, 389 + i * 19, 12, i === 0 ? UI.text : UI.dim, 'left', i === 0 ? 800 : 600); });
     if (Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
+    for (const b of titleExtras()) button(b.r, b.label, { size: 13, primary: !!b.hot });
     const nw = !tutDone(); button(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
     if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 16, 11, UI.green, 'center');
     ui(touchUI ? 'Tap a mode, then tap it again to start' : 'Left / Right or 1-3 to pick  \u00b7  Enter or click to choose', W / 2, H - 16, 11, UI.dim, 'center', 700);
@@ -3225,6 +3236,42 @@ function buildAccountBox() {
   acctBox.addEventListener('mousedown', e => { if (e.target === acctBox) closeAccount(); });
 }
 function openAccount() { buildAccountBox(); if (!acctBox) return; renderAccountBox(); acctBox.style.display = 'flex'; SFX.play('menu'); }
+// ----- extras on the title screen (settings, install app, and more) -----
+let installEvt = null;
+try { addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; }); addEventListener('appinstalled', () => { installEvt = null; }); } catch (e) {}
+function isInstalled() { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } }
+function isIOS() { try { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } }
+function titleExtras() {
+  const L = [{ id: 'settings', label: 'SETTINGS', go: openSettings }];
+  if (!isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', go: installApp, hot: true });
+  const w = 150, gap = 12, x0 = W / 2 - (L.length * w + (L.length - 1) * gap) / 2;
+  L.forEach((b, i) => { b.r = [x0 + i * (w + gap), 462, w, 36]; }); return L;
+}
+function installApp() {
+  if (installEvt) { const ev = installEvt; try { ev.prompt(); (ev.userChoice || Promise.resolve()).then(() => { installEvt = null; }, () => {}); } catch (e) {} return; }
+  buildAccountBox(); if (!acctBox) return;
+  acctBox.innerHTML = '<div class="card"><h2>Install Dead Drop</h2><p>Put the game on your home screen and play it like an app (full screen).</p>' +
+    '<div class="stats" style="grid-template-columns:auto 1fr"><b>1</b><span>Tap the <b>Share</b> button in Safari</span><b>2</b><span>Tap <b>Add to Home Screen</b></span><b>3</b><span>Tap <b>Add</b>, then open Dead Drop from your home screen</span></div>' +
+    '<button class="main" data-a="done">GOT IT</button></div>';
+  acctBox.querySelectorAll('button').forEach(b => b.addEventListener('click', closeAccount)); acctBox.style.display = 'flex';
+}
+function openSettings() {      // sound settings (saved on this device)
+  buildAccountBox(); if (!acctBox) return; SFX.init();
+  if (!document.getElementById('ddSetCss')) { const st = document.createElement('style'); st.id = 'ddSetCss';
+    st.textContent = '#acct .vrow{display:flex;align-items:center;gap:10px;margin:10px 0}#acct .vrow span{width:74px;font-size:18px}#acct .vrow input{flex:1;width:auto;margin:0;padding:0;height:30px;border:0;background:none;accent-color:#2f7bff;cursor:pointer}#acct .vrow b{width:44px;text-align:right;font-weight:400;font-size:18px;color:#2f7bff}';
+    document.head.appendChild(st); }
+  const pc = v => Math.round(v * 100);
+  acctBox.innerHTML = '<div class="card"><h2>Settings</h2><p>Sound is saved on this device.</p>' +
+    '<div class="vrow"><span>Music</span><input id="vMus" type="range" min="0" max="100" step="5" value="' + pc(SFX.vol.music) + '"><b id="vMusN">' + pc(SFX.vol.music) + '%</b></div>' +
+    '<div class="vrow"><span>Effects</span><input id="vFx" type="range" min="0" max="100" step="5" value="' + pc(SFX.vol.fx) + '"><b id="vFxN">' + pc(SFX.vol.fx) + '%</b></div>' +
+    '<label class="agree"><input id="vMute" type="checkbox"' + (SFX.muted ? ' checked' : '') + '> Mute all sound (M key)</label>' +
+    '<button class="main" data-a="done">DONE</button></div>';
+  const mus = acctBox.querySelector('#vMus'), fx = acctBox.querySelector('#vFx'), mu = acctBox.querySelector('#vMute');
+  mus.addEventListener('input', () => { SFX.setVol('music', mus.value / 100); acctBox.querySelector('#vMusN').textContent = mus.value + '%'; });
+  fx.addEventListener('input', () => { SFX.setVol('fx', fx.value / 100); acctBox.querySelector('#vFxN').textContent = fx.value + '%'; SFX.play('coin', 0.12); });
+  mu.addEventListener('change', () => SFX.setMute(mu.checked));
+  acctBox.querySelector('button').addEventListener('click', closeAccount); acctBox.style.display = 'flex';
+}
 function closeAccount() { if (acctBox) acctBox.style.display = 'none'; }
 let friendsMsg = '', friendsBusy = false;
 async function openFriends() {
@@ -3637,10 +3684,11 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 layoutReady = true; relayout(); fit();
+try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
