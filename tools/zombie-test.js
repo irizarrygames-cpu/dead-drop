@@ -559,11 +559,12 @@ const onlineTests = async () => {
   fake.h.presence_diff({ leaves: { h1: meta('TheHost', t0) } }); ok(N.isHost(), 'if the host leaves, the next player becomes host');
   D.toTitle();
   N.makeRT = () => makeFake({}); let e = ''; try { await N.open('QQ2QQ', false); } catch (x) { e = x.message; } ok(/No room/.test(e) && !N.online, 'joining a code nobody is using says no room');
-  N.makeRT = () => makeFake({ a: meta('A', t0), b: meta('B', t0 + 1), c: meta('C', t0 + 2) }); e = ''; try { await N.open('FULL1', false); } catch (x) { e = x.message; } ok(/full/.test(e) && !N.online, 'a room with 3 players is full');
+  N.makeRT = () => makeFake(Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['m' + i, meta('M' + i, t0 + i)]))); e = ''; try { await N.open('FULL1', false); } catch (x) { e = x.message; } ok(/full/.test(e) && /10/.test(e) && !N.online, 'a party room with 10 players is full (the limit is 10)');
+  N.makeRT = () => makeFake(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['m' + i, meta('M' + i, t0 + i)]))); await N.open('NINE9', false); ok(N.online && N.count() === 10 && N.capNow() === 10, 'you can still join a party that has 9 players (the 10th spot)'); N.leave();
   // ----- quick play with random players + party invites + online chat -----
   { N.leave(); const mkMM = rooms => { const f = { h: {}, on(ev, fn) { this.h[ev] = fn; }, connect: async () => {}, join: async function () { setTimeout(() => this.h.presence_state(rooms), 5); }, track(m) { this.tracked = m; }, close() { this.closed = true; }, broadcast() {} }; f.join = f.join.bind(f); f.on = f.on.bind(f); return f; };
-    const room = (code, n, at) => ({ metas: [{ code, n, at: at === undefined ? Date.now() : at }] });
-    const runQP = async (rooms, roomInitial) => { let n = 0; const mm = mkMM(rooms); N.makeRT = () => (++n === 1 ? mm : makeFake(roomInitial || {})); const r = await N.quickPlay(); return { r, mm }; };
+    const room = (code, n, at, cap) => ({ metas: [{ code, n, cap: cap || 3, at: at === undefined ? Date.now() : at }] });
+    const runQP = async (rooms, roomInitial, size) => { let n = 0; const mm = mkMM(rooms); N.makeRT = () => (++n === 1 ? mm : makeFake(roomInitial || {})); const r = await N.quickPlay(size || 3); return { r, mm }; };
     let q = await runQP({});
     ok(q.r === 'hosting' && N.online && N.quick && N.isHost() && q.mm.tracked && q.mm.tracked.code === N.code && q.mm.tracked.n === 1, 'QUICK PLAY with nobody else searching: you open a public match and advertise it');
     fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5), r2: meta('RandomTwo', Date.now() + 6) } });
@@ -574,7 +575,28 @@ const onlineTests = async () => {
     ok(q.r === 'hosting', 'full, broken and stale matches are ignored (you host instead)'); N.leave();
     q = await runQP({ a: room('GONE1', 1) }, {}); ok(q.r === 'hosting' && N.code !== 'GONE1', 'if the match you picked is already gone, you host your own'); N.leave();
     ok(!N.mm && !N.quick && !N.online, 'leaving cleans everything up');
-    let e = ''; A.user = null; try { await N.quickPlay(); } catch (x) { e = x.message; } A.user = { id: 'me1' }; ok(/Sign in/.test(e), 'QUICK PLAY needs an account');
+    let e = ''; A.user = null; try { await N.quickPlay(3); } catch (x) { e = x.message; } A.user = { id: 'me1' }; ok(/Sign in/.test(e), 'QUICK PLAY needs an account');
+    // 2 or 3 players
+    q = await runQP({}, {}, 2); ok(q.r === 'hosting' && N.cap === 2 && q.mm.tracked.cap === 2 && N.capNow() === 2, 'QUICK PLAY for 2 players opens a 2-player match');
+    fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5) } }); ok(N.count() === 2 && !N.mm && q.mm.closed, 'a 2-player match is full with 2 (stops advertising)'); N.leave();
+    q = await runQP({ a: room('THREE', 1, undefined, 3) }, { a: meta('S', t0) }, 2); ok(q.r === 'hosting' && N.code !== 'THREE', 'a 2-player search ignores 3-player matches'); N.leave();
+    q = await runQP({ a: room('TWOTW', 1, undefined, 2) }, { a: { metas: [{ name: 'Stranger', at: t0, cap: 2 }] } }, 2); ok(q.r === 'joined' && N.code === 'TWOTW' && N.capNow() === 2, 'a 2-player search joins 2-player matches'); N.leave();
+    q = await runQP({ a: room('TWOTW', 1, undefined, 2) }, {}, 3); ok(q.r === 'hosting', 'a 3-player search ignores 2-player matches'); N.leave();
+    N.makeRT = () => makeFake({ a: { metas: [{ name: 'A', at: t0, cap: 2 }] }, b: meta('B', t0 + 1) }); e = ''; try { await N.open('CAP22', false, 2); } catch (x) { e = x.message; } ok(/full/.test(e) && /2/.test(e) && !N.online, 'a 3rd player cannot squeeze into a 2-player match');
+    // the match starts by itself
+    q = await runQP({}, {}, 3); N.lobbyTick(1); ok(N.cd === null, 'alone: no countdown'); fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5) } }); N.lobbyTick(1); ok(N.cd === 14, '2 of 3 here: 15 second countdown starts');
+    fake.h.presence_diff({ joins: { r2: meta('RandomTwo', Date.now() + 6) } }); N.lobbyTick(0.1); ok(N.cd <= 3, 'everyone here: it speeds up to 3 seconds');
+    sent = []; for (let i = 0; i < 40; i++) N.lobbyTick(0.1); ok(sent.some(x => x.ev === 'level') && N.playing, 'the match starts by itself when the countdown ends'); N.leave();
+    q = await runQP({}, {}, 3); fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5) } }); N.lobbyTick(5); fake.h.presence_diff({ leaves: { r1: {} } }); N.lobbyTick(0.1); ok(N.cd === null, 'if a player leaves and you are alone again, the countdown stops'); N.leave();
+    // the pick screen + the cute lobby screens
+    const realQP = N.quickPlay; let asked = 0; N.quickPlay = async s => { asked = s; N.quick = true; N.online = true; N.code = 'ZZZZZ'; N.me = 'me1'; N.members = { me1: { name: 'Hosty', at: 1, skin: 'rook', cap: s } }; N.cap = s; };
+    D.screen = 'qpick'; D.QP.busy = false; let eq = ''; try { D.render(); } catch (x) { eq = x.message; } ok(!eq, 'the "how many players" screen draws');
+    const c3 = D.qpCard(1); D.mouse.x = c3[0] + 10; D.mouse.y = c3[1] + 10; D.onClick(); await new Promise(r => setTimeout(r, 20)); ok(asked === 3 && D.screen === 'lobby', 'tapping 3 PLAYERS starts a 3-player search and opens the lobby');
+    let el = ''; try { D.render(); N.members.f1 = { name: 'Friendly', at: 2, skin: 's5' }; D.render(); } catch (x) { el = x.message; } ok(!el, 'the finding-players lobby draws (empty slots + filled slots)');
+    D.screen = 'qpick'; D.onKey('Digit2'); await new Promise(r => setTimeout(r, 20)); ok(asked === 2 && D.screen === 'lobby', 'pressing 2 starts a 2-player search'); N.leave(); N.quickPlay = realQP; N.quick = false; D.screen = 'title';
+    D.screen = 'qpick'; D.onKey('Escape'); ok(D.screen === 'title', 'Esc goes back from the pick screen');
+    N.makeRT = () => makeFake(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['m' + i, meta('M' + i, t0 + i)]))); await N.open('BIGP1', false); D.enterLobby(); D.render(); ok(N.count() === 10 && D.screen === 'lobby', 'a 10-player party lobby draws'); ok(D.teamN() === 10, 'zombies get tougher for bigger parties (' + D.teamN() + ' players)');
+    const realSend = N.send; N.send = () => {}; D.startRun(1); N.online = true; N.playing = true; N.sendT = 0; N.tick(0.01); ok(N.sendT > 0.2, 'big rooms send updates slower (keeps under the realtime message limit)'); N.send = realSend; N.leave(); D.screen = 'title';
     // party: invite friends from the lobby
     A.friends = [{ username: 'Pal', status: 'accepted' }, { username: 'Newbie', status: 'pending', incoming: true }, { username: 'Buddy', status: 'accepted' }];
     N.makeRT = () => makeFake({}); await N.open('PARTY', true); D.enterLobby(); ok(D.lobFriends().length === 2 && D.screen === 'lobby', 'the lobby lists your accepted friends');
@@ -603,7 +625,7 @@ const onlineTests = async () => {
   ok(D.zTargets().length === 2, 'your friend is a target for zombies too');
   sent = []; for (let i = 0; i < 90; i++) { pos(z.x + 4); D.tick(1 / 60, [In({})]); }
   ok(sent.some(x => x.ev === 'dmg' && x.p.to === 'f2' && x.p.d > 0), 'zombies hurt your friend (damage is sent to them)');
-  ok(sent.some(x => x.ev === 'snap' && x.p.z.length === 1 && x.p.z[0][0] === z.nid), 'the host sends the zombies to friends about 10 times a second');
+  ok(sent.some(x => x.ev === 'snap' && x.p.z.some(q => q[0] === z.nid)), 'the host sends the zombies to friends about 10 times a second');
   const k0 = G.kills; sent = []; fake.h.broadcast({ event: 'hits', payload: { id: 'f2', h: [[z.nid, 60, 1, 120, 0, 0], [z.nid, 60, 1, 120, 0, 0]] } });
   ok(z.dead && G.kills === k0, "a friend's shots kill the real zombie (and it counts as their kill)");
   for (let i = 0; i < 8; i++) D.tick(1 / 60, [In({})]);
@@ -741,7 +763,7 @@ const onlineTests = async () => {
     levels.evil = { id: 'evil', owner: 'x', owner_name: 'x', name: 'evil', data: '{"w":99999,"tiles":"<img>"}', published: true, hidden: false, plays: 0, likes: 0, featured: false, pt: 0 };
     await D.playOnlineLevel({ id: 'evil', name: 'evil' }); ok(D.screen === 'levels' && /could not/i.test(D.OLV.msg), 'broken levels from the internet are refused');
     D.OLV.q = 'zzz'; await D.loadLevelList(); ok(D.OLV.rows.length === 0 && /match/.test(D.OLV.msg), 'search works'); D.OLV.q = '';
-    D.OLV.tab = 'featured'; await D.loadLevelList(); ok(D.OLV.rows.length === 0, 'FEATURED only shows featured levels'); levels[d.cloud].featured = true; await D.loadLevelList(); ok(D.OLV.rows.length === 1, 'featured levels show up in FEATURED');
+    D.OLV.tab = 'featured'; await D.loadLevelList(); ok(D.OLV.rows.length >= 1 && /most liked/.test(D.OLV.msg), 'with no hand-picked levels, FEATURED shows the most liked ones'); levels[d.cloud].featured = true; await D.loadLevelList(); ok(D.OLV.rows.length === 1 && D.OLV.msg === '', 'featured levels show up in FEATURED'); levels[d.cloud].featured = false; D.OLV.q = 'zzz'; await D.loadLevelList(); ok(D.OLV.rows.length === 0, 'search does not use the fallback'); D.OLV.q = '';
     DR.list = []; await D.syncMyLevels(); ok(DR.list.length === 1 && DR.list[0].published && DR.list[0].cloud === d.cloud, 'My Levels brings your online levels to a new device');
     D.screen = 'mylevels'; D.render(); const mr = D.mylRow(0); D.myLevelsClick(mr[0] + mr[2] - 160, mr[1] + 10); ok(D.screen === 'create' && DR.list.length === 2 && !D.EDS.d.published, 'editing a published level makes a copy');
     LVL.missing = true; await D.loadLevelList(); ok(/not set up/.test(D.OLV.msg), 'if the database is not set up yet, the game says so'); LVL.missing = false;

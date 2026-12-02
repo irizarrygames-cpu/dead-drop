@@ -1228,7 +1228,7 @@ function loadLevel(idx, retry, seed, mapId) {
   for (const e of LV.ents) {
     if (e.k === 'z') {
       { const nz = spawnZombie(e.type, e.tx, e.fy, scale); if (Math.random() < eliteP) makeElite(nz); }
-      if (Math.random() < 0.4 * (G.n - 1) + 0.06 * (G.stage - 1) && e.type !== 'brute' && navValid(e.tx + 1, e.fy - 1)) spawnZombie(e.type, e.tx + 1, e.fy, scale);
+      if (Math.random() < 0.4 * (teamN() - 1) + 0.06 * (G.stage - 1) && e.type !== 'brute' && navValid(e.tx + 1, e.fy - 1)) spawnZombie(e.type, e.tx + 1, e.fy, scale);
     } else if (e.k === 'f') { const d = FURN_DEF[e.kind]; G.furn.push({ kind: e.kind, x: e.tx * T + ((d.w > T ? 2 * T : T) - d.w) / 2, y: e.fy * T - d.h, w: d.w, h: d.h, loot: e.loot.slice(), open: false }); }
     else if (e.k === 'i') dropItem(e.type, e.tx * T + T / 2, e.fy * T - 1, e.gun, true);
   }
@@ -1292,7 +1292,8 @@ function onKey(code) {
     else if (code === 'KeyT') startTutorial();
     return;
   }
-  if (screen === 'lobby') { if (code === 'Enter' && Net.isHost()) Net.start(); else if (code === 'Escape' || code === 'Backspace') toTitle(); return; }
+  if (screen === 'qpick') { if (code === 'Digit2' || code === 'Numpad2') startQuick(2); else if (code === 'Digit3' || code === 'Numpad3') startQuick(3); else if (code === 'Escape' || code === 'Backspace') { QP.cancelled = true; screen = 'title'; } return; }
+  if (screen === 'lobby') { if (code === 'Enter' && Net.isHost() && !Net.quick) Net.start(); else if (code === 'Escape' || code === 'Backspace') toTitle(); return; }
   if (screen === 'create') {
     const ti = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(code);
     if (ti >= 0) { const t = ED_TOOLS[ti]; if (EDS.tool === ti && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = ti; }
@@ -1346,6 +1347,7 @@ function onClickMenu() {
     else { const hi = hotbarHit(mouse.x, mouse.y); if (hi >= 0) { pendingSlot = hi + 1; mouse.l = false; } }      // clicking a slot holds it (no shot)
     return;
   }
+  if (screen === 'qpick') { if (inRect(mouse.x, mouse.y, MENU_BACK)) { QP.cancelled = true; screen = 'title'; } else [0, 1].forEach(i => { if (inRect(mouse.x, mouse.y, qpCard(i))) startQuick(i + 2); }); return; }
   if (screen === 'skins') { skinsClick(mouse.x, mouse.y); return; }
   if (screen === 'create') { editorClick(mouse.x, mouse.y); return; }
   if (screen === 'mylevels') { myLevelsClick(mouse.x, mouse.y); return; }
@@ -1360,7 +1362,8 @@ function onClickMenu() {
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ONLINE_BTN)) { openOnline(); return; }
   if (screen === 'lobby') {
     lobFriends().forEach((fr, i) => { if (inRect(mouse.x, mouse.y, lobFriend(i)) && !LOB.invited[fr.username]) { LOB.invited[fr.username] = true; LOB.msg = ''; Inbox.invite(fr.username).catch(e => { LOB.invited[fr.username] = false; LOB.msg = e.message; }); SFX.play('menu'); } });
-    if (Net.isHost() && inRect(mouse.x, mouse.y, LOBBY_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOBBY_LEAVE)) toTitle(); return;
+    if (Net.quick) { if (inRect(mouse.x, mouse.y, LOB_BOTS)) playWithBots(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_Q)) toTitle(); return; }
+    if (Net.isHost() && inRect(mouse.x, mouse.y, LOB_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_P)) toTitle(); return;
   }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
@@ -1967,7 +1970,8 @@ function dropCoins(x, y, v) {
   const n = Math.min(6, Math.max(1, Math.round(v / 2)));
   for (let i = 0; i < n; i++) { dropItem('coin', x, y); const it = G.items[G.items.length - 1]; it.val = Math.floor(v / n) + (i < v % n ? 1 : 0); it.w = 16; it.h = 16; it.vx = rand(-140, 140); it.vy = rand(-460, -260); }
 }
-const zScale = () => (1 + 0.3 * (G.n - 1)) * (1 + 0.18 * (G.stage - 1));     // zombie HP grows every stage
+const teamN = () => Math.max(G.n, typeof Net !== 'undefined' && Net.online ? Net.count() : 1);      // how many players share this level (bots or real)
+const zScale = () => (1 + 0.3 * (teamN() - 1)) * (1 + 0.18 * (G.stage - 1));     // zombie HP grows every stage
 function makeElite(z) {     // tougher glowing zombie (more of them in later stages)
   z.elite = true; z.hp *= 2; z.max *= 2; const ow = z.w, oh = z.h, ox = z.x, oy = z.y; z.w = Math.round(z.w * 1.15); z.h = Math.round(z.h * 1.15); z.x -= (z.w - ow) / 2; z.y -= z.h - oh;
   if (hitTile(z)) { z.w = ow; z.h = oh; z.x = ox; z.y = oy; }      // no room to grow: stay normal size
@@ -2114,7 +2118,7 @@ function separateZombies() {
 // ================= boss =================
 function spawnBoss(tx, fy) {
   const v = LV.boss, loop = Math.floor((G.stage - 1) / 3), sc = v.scale || 1;
-  const hp = Math.round(1500 * (1 + 0.6 * (G.n - 1)) * (1 + 0.45 * loop) * (v.traits.includes('tank') ? 1.4 : 1));
+  const hp = Math.round(1500 * (1 + 0.6 * (teamN() - 1)) * (1 + 0.45 * loop) * (v.traits.includes('tank') ? 1.4 : 1));
   const w = Math.round(110 * sc), h = Math.round(150 * sc);
   G.boss = { x: tx * T + 55 - w / 2, y: fy * T - h, w, h, vx: 0, vy: 0, hp, max: hp, dir: -1, state: 'intro', t: 3, flash: 0, phase: 1, anim: 0, last: '', v, onGround: false, hitWall: 0,
     quick: 1 - Math.min(0.35, 0.07 * loop) };     // later loops: shorter wind-ups
@@ -3555,26 +3559,8 @@ function drawScreen() {
     if (G.best > 1) ui('Your best: stage ' + G.best, W / 2, 506, 11, UI.accent, 'center', 800);
     return;
   }
-  if (screen === 'lobby') {
-    panel(W / 2 - 280, 70, 560, 416, { accent: UI.green });
-    ui(Net.quick ? 'PUBLIC MATCH' : 'PARTY ROOM', W / 2, 104, 12, UI.dim, 'center', 900);
-    panel(W / 2 + 290, 70, 172, 416, { accent: UI.accent }); ui('INVITE FRIENDS', W / 2 + 376, 100, 12, INK, 'center', 900);
-    lobFriends().forEach((fr, i) => { const r = lobFriend(i), sent = LOB.invited[fr.username]; ui(String(fr.username).slice(0, 14), r[0] + 75, r[1] - 8, 12, INK, 'center', 800); button(r, sent ? 'INVITED \u2713' : 'INVITE', { size: 11, primary: !sent }); });
-    if (!lobFriends().length) ui(Account.user ? 'No friends yet.' : 'Sign in', W / 2 + 376, 150, 11, '#6b7299', 'center', 700), ui('Add friends from the FRIENDS button.', W / 2 + 376, 168, 9, '#6b7299', 'center', 700);
-    if (LOB.msg) ui(LOB.msg, W / 2 + 376, 440, 10, '#e0262c', 'center', 800);
-    ctx.save(); ctx.shadowColor = UI.gold; ctx.shadowBlur = 20; ui(Net.code.split('').join(' '), W / 2, 146, 44, UI.gold, 'center', 900); ctx.restore();
-    ui(Net.quick ? 'Waiting for random players to join... (up to ' + ROOM_MAX + ')' : 'Invite friends on the right, or tell them this code. Up to ' + ROOM_MAX + ' players.', W / 2, 184, 12, UI.dim, 'center', 700);
-    Net.order().forEach((id, i) => { const m = Net.members[id] || {}, y = 222 + i * 46, L = skinById(m.skin) || LOOKS[i % LOOKS.length];
-      panel(W / 2 - 220, y, 440, 38, { r: 10, flat: true, fill: id === Net.me ? 'rgba(62,42,92,0.95)' : 'rgba(26,18,40,0.92)' });
-      circ(W / 2 - 196, y + 19, 12); fs(L.skin, 2); ctx.fillStyle = L.band; ctx.fillRect(W / 2 - 207, y + 12, 22, 4);
-      ui(Net.cleanName(m.name) + (id === Net.me ? '  (you)' : ''), W / 2 - 174, y + 20, 14, UI.text, 'left', 800);
-      if (i === 0) pill(W / 2 + 210, y + 19, 'HOST', UI.gold, 'right', 10); });
-    if (Net.status) ui(Net.status, W / 2, 372, 13, UI.red, 'center', 800);
-    if (Net.isHost()) { button(LOBBY_START, 'START', { primary: true, hint: 'ENTER' }); ui('Start when everyone is here (you can play alone too)', W / 2, 452, 11, UI.dim, 'center', 700); }
-    else ui('Waiting for the host to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), W / 2, 412, 14, UI.text, 'center', 800);
-    button(LOBBY_LEAVE, 'LEAVE', { hint: 'ESC' });
-    return;
-  }
+  if (screen === 'qpick') { drawQuickPick(); return; }
+  if (screen === 'lobby') { if (Net.quick) drawLobbyQuick(); else drawLobbyParty(); return; }
   if (screen === 'tutdone') {
     panel(W / 2 - 260, 140, 520, 230, { accent: UI.green });
     heading('TUTORIAL COMPLETE', 196, UI.green, 30);
@@ -3892,11 +3878,11 @@ function editorClick(x, y) {
 const OLV = { tab: 'featured', q: '', rows: null, msg: '', page: 0, busy: false };
 const OLV_TABS = [['featured', 'FEATURED'], ['new', 'NEWEST'], ['popular', 'POPULAR']];
 const olvTab = i => [W / 2 - 330 + i * 140, 92, 130, 38], OLV_SEARCH = [W / 2 + 100, 92, 230, 38];
-const olvRow = i => [W / 2 - 330, 144 + i * 40, 660, 34];
+const olvRow = i => [W / 2 - 330, 160 + i * 40, 660, 34];
 function openLevels() { screen = 'levels'; loadLevelList(); }
 async function loadLevelList() {
   if (OLV.busy) return; OLV.busy = true; OLV.msg = 'Loading...'; OLV.page = 0;
-  try { const r = await Levels.list(OLV.tab, OLV.q); OLV.rows = Array.isArray(r) ? r : []; OLV.msg = OLV.rows.length ? '' : OLV.q ? 'No levels match "' + OLV.q + '"' : OLV.tab === 'featured' ? 'No featured levels yet. Check NEWEST!' : 'No levels yet. Build one in CREATE!'; }
+  try { let r = await Levels.list(OLV.tab, OLV.q), fell = false; if (OLV.tab === 'featured' && !OLV.q && Array.isArray(r) && !r.length) { r = await Levels.list('popular', ''); fell = Array.isArray(r) && r.length > 0; } OLV.rows = Array.isArray(r) ? r : []; OLV.msg = fell ? 'No hand-picked levels yet. These are the most liked:' : OLV.rows.length ? '' : OLV.q ? 'No levels match "' + OLV.q + '"' : OLV.tab === 'featured' ? 'No featured levels yet. Check NEWEST!' : 'No levels yet. Build one in CREATE!'; }
   catch (e) { OLV.rows = []; OLV.msg = e.message; }
   OLV.busy = false;
 }
@@ -3912,7 +3898,7 @@ function drawLevels() {
     ui('♥ ' + (r.likes | 0) + '   ▶ ' + (r.plays | 0), b[0] + 440, b[1] + 18, 12, '#e0365a', 'left', 900);
     button([b[0] + b[2] - 92, b[1] + 3, 84, 28], 'PLAY', { size: 12, primary: true });
   });
-  if (OLV.msg) ui(OLV.msg, W / 2, 290, 15, UI.dim, 'center', 800);
+  if (OLV.msg) ui(OLV.msg, W / 2, rows.length ? 144 : 290, rows.length ? 12 : 15, UI.dim, 'center', 800);
   if (pages > 1) { button(MYL_PREV, '<', {}); ui((OLV.page + 1) + ' / ' + pages, W / 2, 499, 14, UI.text, 'center', 900); button(MYL_NEXT, '>', {}); }
   button(MENU_BACK, 'BACK', { hint: 'Esc' });
 }
@@ -4312,7 +4298,7 @@ async function accountAction(a) {
 // ================= online rooms (Supabase Realtime: broadcast + presence) =================
 // Step 2 of multiplayer: everyone in a room plays the same level (shared seed) and sees each other live.
 // Each player still fights their own zombies for now. The host (first to join) moves everyone to the next level.
-const ROOM_MAX = 3, NET_HZ = 10, ROOM_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const ROOM_MAX = 10, NET_HZ = 10, ROOM_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 class RTClient {      // tiny Phoenix-channel client for Supabase Realtime (no library needed)
   constructor(url, key) { this.url = url.replace(/^http/, 'ws').replace(/\/$/, '') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0'; this.ref = 0; this.handlers = {}; this.pending = {}; this.ws = null; this.topic = null; this.joinRef = null; this.hb = null; this.onclose = null; }
   on(ev, fn) { this.handlers[ev] = fn; }
@@ -4362,12 +4348,14 @@ const Net = {
   count() { return Object.keys(this.members).length; },
   isHost() { return this.online && this.order()[0] === this.me; },
   rank(id) { const i = this.order().indexOf(id); return i < 0 ? 0 : i; },
-  async open(code, create) {
+  cap: 10, cd: null,
+  capNow() { const h = this.members[this.order()[0]]; return Math.max(2, Math.min(ROOM_MAX, (h && h.cap) || this.cap || ROOM_MAX)); },
+  async open(code, create, cap) {
     if (!Account.user || !Account.profile) throw new Error('Sign in first');
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) throw new Error('Room codes have 5 letters or numbers');
     this.leave();
-    const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt; this.members = {}; this.known = {}; this.status = '';
+    this.cap = cap || ROOM_MAX; this.cd = null; const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt; this.members = {}; this.known = {}; this.status = '';
     rt.on('presence_state', p => { this.members = {}; for (const k in p) if (p[k] && p[k].metas && p[k].metas[0]) this.members[k] = p[k].metas[0]; this.membersChanged(); });
     rt.on('presence_diff', p => {
       for (const k in (p.leaves || {})) delete this.members[k];
@@ -4379,12 +4367,12 @@ const Net = {
     await rt.connect();
     await rt.join('dd-room-' + code, Account.user.id, Account.session && Account.session.access_token);
     this.code = code; this.me = Account.user.id; this.online = true; this.playing = false; this.level = null;
-    rt.track({ name: Account.profile.username, at: Date.now(), skin: Bank.skin });
+    rt.track({ name: Account.profile.username, at: Date.now(), skin: Bank.skin, cap: this.cap });
     await new Promise(r => setTimeout(r, 1500));          // let presence arrive
-    if (!this.members[this.me]) this.members[this.me] = { name: Account.profile.username, at: Date.now(), skin: Bank.skin };
+    if (!this.members[this.me]) this.members[this.me] = { name: Account.profile.username, at: Date.now(), skin: Bank.skin, cap: this.cap };
     const others = Object.keys(this.members).filter(id => id !== this.me);
     if (!create && !others.length) { this.leave(); throw new Error('No room with that code (check the letters)'); }
-    if (this.rank(this.me) >= ROOM_MAX) { this.leave(); throw new Error('That room is full (' + ROOM_MAX + ' players max)'); }
+    if (this.rank(this.me) >= this.capNow()) { const c = this.capNow(); this.leave(); throw new Error('That room is full (' + c + ' players max)'); }
     if (!create) this.send('hello', {});
   },
   send(event, payload) { if (this.rt && this.online) { payload.id = this.me; this.rt.broadcast(event, payload); } },
@@ -4393,7 +4381,7 @@ const Net = {
     for (const id in this.members) if (!this.known[id] && id !== this.me && this.online) { toast(this.cleanName(this.members[id].name) + ' joined the room', '#7dff8a', 2); if (this.isHost() && this.playing) this.send('level', this.level); }
     this.known = {}; for (const id in this.members) this.known[id] = this.members[id].name;
     if (G && G.players && G.players[0] && this.online) { const p = G.players[0]; p.look = myLook(); p.name = Account.profile ? Account.profile.username : p.name; }
-    if (this.mm) { if (this.playing || this.count() >= ROOM_MAX || !this.isHost()) this.stopAdvertising(); else this.advertise(); }
+    if (this.mm) { if (this.playing || this.count() >= this.capNow() || !this.isHost()) this.stopAdvertising(); else this.advertise(); }
   },
   validLevel(l) { return l && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed) && (l.map === undefined || l.map === null || (Number.isInteger(l.map) && l.map >= 0 && l.map < MAPS.length)); },
   onMsg(ev, p) {
@@ -4495,10 +4483,10 @@ const Net = {
   },
   tick(dt) {
     if (!this.playing || screen === 'title' || screen === 'lobby') return;
-    if (this.isHost() && screen === 'play') { this.snapT -= dt; if (this.snapT <= 0) { this.snapT = 1 / NET_HZ; const sn = this.buildSnap(); if (sn) this.send('snap', sn); } }
+    if (this.isHost() && screen === 'play') { this.snapT -= dt; if (this.snapT <= 0) { this.snapT = this.count() > 6 ? 0.18 : 1 / NET_HZ; const sn = this.buildSnap(); if (sn) this.send('snap', sn); } }
     if (this.isClient() && this.hitsQ.length) { this.hitT -= dt; if (this.hitT <= 0) { this.hitT = 0.08; this.send('hits', { h: this.hitsQ.splice(0, 60) }); } }
     for (const id in G.remotes) { const r = G.remotes[id], k = Math.min(1, dt * 12); if (r.hitCd > 0) r.hitCd -= dt; r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; r.anim += dt * (r.onGround ? Math.abs(r.vx) / 22 : 4); r.flash -= dt; r.age += dt; if (r.age > 4) delete G.remotes[id]; }
-    this.sendT -= dt; if (this.sendT > 0) return; this.sendT = 1 / NET_HZ;
+    this.sendT -= dt; if (this.sendT > 0) return; { const n = this.count(); this.sendT = n > 6 ? 0.25 : n > 3 ? 0.15 : 1 / NET_HZ; }
     const p = G.players[0]; if (!p) return; const end = p.rope ? (p.rope.mate ? null : p.rope) : p.hang ? { x: p.hang.ax, y: p.hang.ay } : null;
     this.send('pos', { st: G.stage, lv: G.level, x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, a: Math.round(p.aim * 100) / 100, h: p.h,
       g: p.guns[p.gi].id, ho: p.hold || 'gun', og: p.onGround ? 1 : 0, sl: p.slide > 0 ? 1 : 0, d: p.dead ? 1 : 0, dn: p.downed ? 1 : 0, bl: p.downed ? Math.ceil(p.bleed) : 0, rv: p.reviving || null, rvp: p.reviving && G.remotes[p.reviving] ? Math.round(G.remotes[p.reviving].revive * 100) / 100 : 0, hp: Math.round(p.hp), mh: maxHp(p),
@@ -4524,28 +4512,35 @@ const Net = {
     if (m.fl && !r.away) { const sh = shoulder(r); G.parts.push({ k: 'flash', x: sh.x + Math.cos(r.aim) * 30, y: sh.y + Math.sin(r.aim) * 30, vx: 0, vy: 0, life: 0.06, max: 0.06, r: 14, c: '#fff2a8', g: 0, rot: r.aim }); }
   },
   mm: null, mmRooms: {}, mmAt: 0, mmTimer: null, quick: false,
-  okRoom(m, now) { return !!m && typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code) && Number.isInteger(m.n) && m.n >= 1 && m.n < ROOM_MAX && typeof m.at === 'number' && now - m.at < 900000; },
-  async quickPlay() {      // join a public match with random players (or open one and wait for them)
+  okRoom(m, now, size) { return !!m && typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code) && Number.isInteger(m.cap) && m.cap === size && Number.isInteger(m.n) && m.n >= 1 && m.n < m.cap && typeof m.at === 'number' && now - m.at < 900000; },
+  async quickPlay(size) {      // size = 2 or 3 players      // join a public match with random players (or open one and wait for them)
     if (!Account.user || !Account.profile) throw new Error('Sign in first');
+    if (size !== 2 && size !== 3) size = 3;
     this.leave(); const rt = this.makeRT(SUPA.url, SUPA.key), rooms = {}, put = (k, m) => { if (m && typeof m.code === 'string') rooms[k] = m; };
     rt.on('presence_state', p => { for (const k in rooms) delete rooms[k]; for (const k in p) if (p[k] && p[k].metas) put(k, p[k].metas[0]); });
     rt.on('presence_diff', p => { for (const k in (p.leaves || {})) delete rooms[k]; for (const k in (p.joins || {})) if (p.joins[k].metas) put(k, p.joins[k].metas[0]); });
     try { await rt.connect(); await rt.join('dd-match', Account.user.id, Account.session && Account.session.access_token); } catch (e) { rt.close(); throw e; }
     await new Promise(r => setTimeout(r, 1300));
-    const now = Date.now(), pool = Object.keys(rooms).filter(k => k !== Account.user.id && this.okRoom(rooms[k], now));
-    while (pool.length) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; try { await this.open(rooms[k].code, false); rt.close(); this.quick = true; return 'joined'; } catch (e) { /* that room closed: try the next */ } }
-    try { await this.open(this.makeCode(), true); } catch (e) { rt.close(); throw e; }
+    const now = Date.now(), pool = Object.keys(rooms).filter(k => k !== Account.user.id && this.okRoom(rooms[k], now, size));
+    while (pool.length) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; try { await this.open(rooms[k].code, false, size); rt.close(); this.quick = true; return 'joined'; } catch (e) { /* that room closed: try the next */ } }
+    try { await this.open(this.makeCode(), true, size); } catch (e) { rt.close(); throw e; }
     this.quick = true; this.mm = rt; this.mmRooms = rooms; this.mmAt = Date.now(); this.advertise(); this.mmTimer = setInterval(() => this.mmCheck(), 3000); return 'hosting';
   },
-  advertise() { if (this.mm) this.mm.track({ code: this.code, n: this.count(), at: this.mmAt }); },
+  advertise() { if (this.mm) this.mm.track({ code: this.code, n: this.count(), cap: this.cap, at: this.mmAt }); },
   stopAdvertising() { if (this.mmTimer) { clearInterval(this.mmTimer); this.mmTimer = null; } if (this.mm) { const m = this.mm; this.mm = null; m.close(); } },
   mmCheck() {      // two people searching at once: the later one joins the earlier one
     if (!this.mm || this.playing || this.count() > 1 || screen !== 'lobby') return; const now = Date.now(); let best = null;
-    for (const k in this.mmRooms) { const m = this.mmRooms[k]; if (k === this.me || m.code === this.code || !this.okRoom(m, now)) continue; if ((m.at < this.mmAt || (m.at === this.mmAt && m.code < this.code)) && (!best || m.at < best.at)) best = m; }
-    if (best) { this.stopAdvertising(); this.open(best.code, false).then(() => { this.quick = true; enterLobby(); }).catch(() => this.quickPlay().then(() => enterLobby()).catch(() => toTitle())); }
+    for (const k in this.mmRooms) { const m = this.mmRooms[k]; if (k === this.me || m.code === this.code || !this.okRoom(m, now, this.cap)) continue; if ((m.at < this.mmAt || (m.at === this.mmAt && m.code < this.code)) && (!best || m.at < best.at)) best = m; }
+    if (best) { const size = this.cap; this.stopAdvertising(); this.open(best.code, false, size).then(() => { this.quick = true; enterLobby(); }).catch(() => this.quickPlay(size).then(() => enterLobby()).catch(() => toTitle())); }
+  },
+  lobbyTick(dt) {      // public match: starts by itself once enough players are here (nobody has to press anything)
+    if (!this.quick || this.playing || !this.online) return; const n = this.count(), cap = this.capNow();
+    if (n < 2) { this.cd = null; return; }
+    if (this.cd === null) this.cd = n >= cap ? 3 : 15; else if (n >= cap && this.cd > 3) this.cd = 3;
+    this.cd -= dt; if (this.cd <= 0) { this.cd = 0; if (this.isHost()) { this.cd = null; this.start(); } }
   },
   leave() {
-    this.stopAdvertising(); this.quick = false;
+    this.stopAdvertising(); this.quick = false; this.cd = null;
     if (this.rt) { const rt = this.rt; this.rt = null; rt.close(); }
     this.online = false; this.playing = false; this.kills = []; this.hitsQ = []; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
     if (G) { G.remotes = {}; G.online = false; }
@@ -4570,8 +4565,71 @@ function drawRemote(r) {
   pill(cx, ty - 8, r.name + (r.away ? ' (menu)' : ''), r.look.tag, 'center', 10);
   rr(cx - 18, ty + 8, 36, 4, 2); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(); rr(cx - 18, ty + 8, 36 * clamp(r.hp / (r.mh || 100), 0, 1), 4, 2); ctx.fillStyle = r.downed ? UI.red : UI.green; ctx.fill();
 }
-const LOB = { invited: {}, msg: '' };
-const lobFriend = i => [W / 2 + 300, 142 + i * 52, 150, 30], lobFriends = () => (Account.friends || []).filter(f => f.status === 'accepted').slice(0, 6);
+const LOB = { invited: {}, msg: '' }, QP = { busy: false, msg: '', size: 0, cancelled: false };
+const lobFriend = i => [662, 140 + i * 46, 256, 38], lobFriends = () => (Account.friends || []).filter(f => f.status === 'accepted').slice(0, 6);
+const LOB_LEAVE_Q = [W / 2 - 210, 442, 200, 46], LOB_BOTS = [W / 2 + 10, 442, 200, 46], LOB_LEAVE_P = [36, 462, 190, 46], LOB_START = [236, 462, 190, 46];
+const qpCard = i => [W / 2 - 250 + i * 280, 150, 220, 240];
+function startQuick(size) {
+  if (QP.busy) return; QP.busy = true; QP.size = size; QP.msg = ''; QP.cancelled = false;
+  Net.quickPlay(size).then(() => { QP.busy = false; if (QP.cancelled) { Net.leave(); return; } enterLobby(); SFX.play('select'); }).catch(e => { QP.busy = false; QP.msg = e.message; });
+}
+function playWithBots() { const n = Net.capNow(); Net.leave(); startRun(n === 2 ? 2 : 3); toast('Playing with bots', '#ffe07a', 2); }
+function drawQuickPick() {
+  heading('QUICK PLAY', 66, UI.gold, 46); ui('Play with real players. How many?', W / 2, 108, 14, UI.dim, 'center', 800);
+  [2, 3].forEach((n, i) => {
+    const r = qpCard(i), hv = !QP.busy && inRect(mouse.x, mouse.y, r), col = i ? '#ff9a2a' : '#46a8ff', o = hv ? -6 : 0, cx = r[0] + r[2] / 2; if (hv) uiHover = true;
+    panel(r[0], r[1] + o, r[2], r[3], { fill: 'rgba(20,14,32,0.92)', border: hv ? col : UI.line, bw: hv ? 3 : 2, accent: col });
+    for (let k = 0; k < n; k++) { const L = k === 0 ? myLook() : LOOKS[k], hx = cx + (k - (n - 1) / 2) * 62, hy = r[1] + 78 + o + Math.sin(G.t * 3 + k * 1.3) * 4; ctx.save(); ctx.translate(hx, hy); ctx.scale(1.5, 1.5); drawCuteHead(L, 0, 0, false, false); ctx.restore(); }
+    ui(n + ' PLAYERS', cx, r[1] + 150 + o, 26, '#ffffff', 'center', 900); ui('you + ' + (n - 1) + ' real player' + (n > 2 ? 's' : ''), cx, r[1] + 182 + o, 13, col, 'center', 800);
+    pill(cx, r[1] + 214 + o, touchUI ? 'TAP TO PLAY' : 'PRESS ' + n, col, 'center', 10);
+  });
+  if (QP.busy) pill(W / 2, 428, 'Finding ' + QP.size + ' players' + '...'.slice(0, 1 + Math.floor(G.t * 3) % 3), UI.gold, 'center', 14);
+  else if (QP.msg) pill(W / 2, 428, QP.msg, UI.red, 'center', 12);
+  button(MENU_BACK, QP.busy ? 'CANCEL' : 'BACK', { hint: 'Esc' });
+}
+function drawLobbyQuick() {
+  const cap = Net.capNow(), ids = Net.order(), n = ids.length;
+  heading('FINDING PLAYERS', 62, UI.gold, 42); ui(n + ' of ' + cap + ' players here', W / 2, 104, 15, UI.text, 'center', 900);
+  const cw = 190, gap = 24, x0 = W / 2 - (cap * cw + (cap - 1) * gap) / 2;
+  for (let i = 0; i < cap; i++) {
+    const x = x0 + i * (cw + gap), y = 136, id = ids[i], m = id && Net.members[id];
+    if (m) {
+      const L = skinById(m.skin) || LOOKS[i % LOOKS.length], me = id === Net.me;
+      panel(x, y, cw, 216, { fill: 'rgba(36,26,70,0.95)', border: me ? UI.gold : '#46a8ff', bw: 3, accent: me ? UI.gold : '#46a8ff' });
+      ctx.save(); ctx.translate(x + cw / 2, y + 96 + Math.sin(G.t * 3 + i) * 5); ctx.scale(2.6, 2.6); drawCuteHead(L, 0, 0, (G.t + i) % 3.2 < 0.12, false); ctx.restore();
+      ui(Net.cleanName(m.name), x + cw / 2, y + 172, 17, '#ffffff', 'center', 900); if (me) pill(x + cw / 2, y + 196, 'YOU', UI.gold, 'center', 11);
+    } else {
+      panel(x, y, cw, 216, { fill: 'rgba(20,14,32,0.55)', border: UI.line, bw: 2 });
+      ctx.save(); ctx.globalAlpha = 0.45 + 0.4 * (0.5 + 0.5 * Math.sin(G.t * 3 + i)); ui('?', x + cw / 2, y + 96, 84, '#8a93c8', 'center', 900); ctx.restore();
+      for (let d = 0; d < 3; d++) { circ(x + cw / 2 - 14 + d * 14, y + 172, 3 + (Math.floor(G.t * 3) % 3 === d ? 2.5 : 0)); ctx.fillStyle = '#8a93c8'; ctx.fill(); }
+      ui('searching', x + cw / 2, y + 196, 12, UI.dim, 'center', 800);
+    }
+  }
+  if (n >= 2 && Net.cd !== null) heading('STARTING IN ' + Math.max(0, Math.ceil(Net.cd)), 396, UI.green, 30);
+  else ui(n >= cap ? 'Everyone is here!' : 'Waiting for ' + (cap - n) + ' more player' + (cap - n > 1 ? 's' : '') + '...', W / 2, 396, 17, UI.text, 'center', 900);
+  if (Net.status) ui(Net.status, W / 2, 422, 12, UI.red, 'center', 800);
+  button(LOB_LEAVE_Q, 'LEAVE', { hint: 'ESC' }); button(LOB_BOTS, 'PLAY WITH BOTS', { primary: true });
+  ui('You are matched with real players. No codes needed.', W / 2, 508, 11, UI.dim, 'center', 700);
+}
+function drawLobbyParty() {
+  heading('PARTY', 56, UI.gold, 42); ui('Invite your friends. Up to ' + ROOM_MAX + ' players.', 330, 96, 13, UI.dim, 'center', 800);
+  Net.order().forEach((id, i) => {
+    const m = Net.members[id] || {}, L = skinById(m.skin) || LOOKS[i % LOOKS.length], x = 36 + (i % 3) * 200, y = 124 + Math.floor(i / 3) * 76, me = id === Net.me;
+    panel(x, y, 190, 66, { r: 14, fill: 'rgba(36,26,70,0.95)', border: me ? UI.gold : UI.line, bw: me ? 3 : 2 });
+    ctx.save(); ctx.translate(x + 32, y + 42 + Math.sin(G.t * 3 + i) * 1.5); ctx.scale(0.95, 0.95); drawCuteHead(L, 0, 0, false, false); ctx.restore();
+    ui(Net.cleanName(m.name), x + 62, y + 26, 14, '#ffffff', 'left', 900); if (i === 0) pill(x + 94, y + 48, 'LEADER', UI.gold, 'center', 9); else if (me) pill(x + 82, y + 48, 'YOU', UI.accent, 'center', 9);
+  });
+  panel(650, 112, 280, 330, { accent: UI.accent }); ui('INVITE FRIENDS', 790, 134, 15, INK, 'center', 900);
+  lobFriends().forEach((fr, i) => { const r = lobFriend(i), sent = LOB.invited[fr.username], hv = inRect(mouse.x, mouse.y, r); if (hv && !sent) uiHover = true;
+    panel(r[0], r[1], r[2], r[3], { r: 10, flat: true, fill: hv ? '#fff8d6' : '#f0f3ff', border: hv ? UI.gold : '#c8d0f0' });
+    ui(String(fr.username).slice(0, 12), r[0] + 12, r[1] + 20, 14, INK, 'left', 900); button([r[0] + r[2] - 98, r[1] + 5, 90, 28], sent ? 'SENT \u2713' : 'INVITE', { size: 11, primary: !sent }); });
+  if (!lobFriends().length) { ui(Account.user ? 'No friends yet.' : 'Sign in first.', 790, 200, 13, '#6b7299', 'center', 800); ui('Add friends from the FRIENDS button.', 790, 222, 10, '#6b7299', 'center', 700); }
+  if (LOB.msg) ui(LOB.msg, 790, 424, 10, '#e0262c', 'center', 800);
+  if (Net.status) ui(Net.status, 330, 440, 12, UI.red, 'center', 800);
+  button(LOB_LEAVE_P, 'LEAVE', { hint: 'ESC' });
+  if (Net.isHost()) button(LOB_START, 'START', { primary: true, hint: 'ENTER' }); else ui('Waiting for the leader to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), 330, 486, 14, UI.text, 'center', 800);
+  ui(Net.count() + ' / ' + ROOM_MAX + ' in your party', 700, 486, 13, UI.text, 'center', 800);
+}
 function enterLobby() { LOB.invited = {}; LOB.msg = ''; if (Account.user && !(Account.friends || []).length) Account.loadFriends().catch(() => {}); closeAccount(); shopOpen = false; paused = false; emoteMenu = false; G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'lobby'; Net.membersChanged(); }
 // ---------- invites: every signed-in player listens on their own inbox channel ----------
 const Inbox = {
@@ -4635,23 +4693,21 @@ function openOnline() {
 function renderOnline() {
   if (!acctBox) return;
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  acctBox.innerHTML = '<div class="card"><h2>Play online</h2><p>Play with up to ' + (ROOM_MAX - 1) + ' other players. Quick play finds random players. A party is a private room: invite friends from the lobby.</p>' +
-    '<button class="main" data-a="quick">QUICK PLAY (random players)</button><button class="main" data-a="create">CREATE A PARTY (invite friends)</button><div class="fh">Join a friend\'s code</div>' +
-    '<div class="addrow"><input id="roomCode" maxlength="5" placeholder="Room code (5 letters)" autocomplete="off" style="text-transform:uppercase"><button class="main sm" data-a="join">JOIN</button></div>' +
+  acctBox.innerHTML = '<div class="card"><h2>Play online</h2><p>Quick play matches you with real players (2 or 3). A party is a private room for up to ' + ROOM_MAX + ' friends.</p>' +
+    '<button class="main" data-a="quick">QUICK PLAY</button><button class="main" data-a="create">CREATE A PARTY</button>' +
     '<div class="msg">' + esc(onlineBusy ? 'Connecting...' : onlineMsg) + '</div><button data-a="close">BACK</button>' +
-    '<div class="you">The host runs the zombies and bosses. Coins and loot are your own.</div></div>';
+    '<div class="you">Invite friends from the party lobby or from your Friends list. Coins and loot are your own.</div></div>';
   acctBox.querySelectorAll('button').forEach(el => { el.disabled = onlineBusy; el.addEventListener('click', () => onlineAction(el.getAttribute('data-a'))); });
-  const inp = acctBox.querySelector('#roomCode'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') onlineAction('join'); });
 }
 async function onlineAction(a) {
   if (a === 'close') { closeAccount(); return; }
   if (onlineBusy) return;
-  const inp = acctBox.querySelector('#roomCode'), typed = inp ? inp.value : '';
+  if (a === 'quick') { closeAccount(); QP.busy = false; QP.msg = ''; screen = 'qpick'; SFX.play('menu'); return; }
   onlineBusy = true; renderOnline();
   try {
-    if (a === 'quick') await Net.quickPlay(); else if (a === 'create') await Net.open(Net.makeCode(), true); else await Net.open(typed, false);
+    await Net.open(Net.makeCode(), true);
     onlineBusy = false; onlineMsg = ''; enterLobby(); SFX.play('select');
-  } catch (e) { onlineBusy = false; onlineMsg = e.message; renderOnline(); const i2 = acctBox.querySelector('#roomCode'); if (i2) i2.value = typed; }
+  } catch (e) { onlineBusy = false; onlineMsg = e.message; renderOnline(); }
 }
 
 // ================= loop =================
@@ -4665,6 +4721,7 @@ function frame(ts) {
     if (screen === 'title') cam.x = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * Math.max(0, LV.w * T - W);
     if (screen !== 'play') stepParts(dt);
     if (Net.online && screen !== 'title' && screen !== 'lobby') Net.tick(dt);
+    if (screen === 'lobby') Net.lobbyTick(dt);
   }
   render();
   requestAnimationFrame(frame);
@@ -4674,7 +4731,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
 </script>
