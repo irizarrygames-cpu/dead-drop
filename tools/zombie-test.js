@@ -341,6 +341,41 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.CONFIG.randomMaps = true; const sigs2 = new Set(), gens = new Set(); for (let i = 0; i < 12; i++) { D.startRun(1); gens.add(D.G.level); sigs2.add(D.LV.sub); } ok(sigs2.size > 6 && gens.size >= 2, 'runs start on random maps (' + sigs2.size + ' different in 12 runs)');
   D.startRun(1); const used = [D.G.mapId]; for (let i = 0; i < 6; i++) { D.nextLevel(); used.push(D.G.mapId); } ok(new Set(used).size === used.length && D.G.stage === 7 && used.every(id => id !== undefined), 'stages 1-7 each get a different random map'); ok(D.MAPS[used[4]].gen === 2, 'stage 5 is the boss'); D.CONFIG.randomMaps = false;
   D.render(); }
+// ---------- cooler skins, quick chat (150), 45 dances, quick play, party ----------
+{ const B = D.Bank, pb = { c: B.coins, o: B.owned.slice(), s: B.skin, co: B.chatOwned.slice(), sl: B.chatSlots.slice() };
+  ok(D.SKINS.length >= 130 && new Set(D.SKINS.map(k => k.id)).size === D.SKINS.length && new Set(D.SKINS.map(k => k.name)).size === D.SKINS.length, D.SKINS.length + ' skins, all with their own name');
+  ok(D.SKINS.slice(14).every(k => k.hat) && D.SKINS.filter(k => k.back).length > 30 && D.SKINS.filter(k => k.aura).length >= 20, 'new skins all have hats; many have capes/wings/jetpacks; the top ones glow');
+  let e1 = ''; try { D.startRun(1); D.screen = 'play'; const p0 = D.G.players[0], keep = p0.look; for (const k of D.SKINS) { p0.look = k; D.render(); p0.emote = { id: 3, t: 1 }; D.render(); p0.emote = null; } p0.look = keep; } catch (e) { e1 = e.message; }
+  ok(!e1, 'every skin draws in a match (standing + dancing)' + (e1 ? ' ' + e1 : ''));
+  D.screen = 'skins'; D.LOCK.tab = 'skins'; let e2 = ''; try { for (let pg = 0; pg < Math.ceil(D.SKINS.length / D.SKIN_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e2 = e.message; } ok(!e2, 'every LOCKER skin page draws' + (e2 ? ' ' + e2 : ''));
+  B.coins = 99999; B.owned = ['rook']; B.skin = 'rook'; D.LOCK.page = 0; const r0 = D.skinRect(1); D.skinsClick(r0[0] + 5, r0[1] + 5); ok(B.owned.includes('vee') && B.skin === 'vee', 'tapping a skin in the LOCKER buys + wears it');
+  D.LOCK.page = 3; const r5 = D.skinRect(2), k5 = D.SKINS[3 * D.SKIN_PER + 2], cb = B.coins; D.skinsClick(r5[0] + 5, r5[1] + 5); ok(B.owned.includes(k5.id) && B.coins === cb - k5.price, 'skins on later pages can be bought');
+  ok(D.CHAT.length === 150 && D.CHAT.filter(c => c.t === 's').length === 70 && D.CHAT.filter(c => c.t === 'e').length === 80 && new Set(D.CHAT.map(c => c.v)).size === 150, '150 quick-chat items: 70 phrases + 80 emoji, all different');
+  ok(D.CHAT_FREE.length === 8 && D.CHAT_FREE.every(i => D.CHAT[i].price === 0) && D.CHAT.filter(c => c.price === 0).length === 8 && D.CHAT.every(c => c.price >= 0 && c.price < 700), '8 starter items are free, the rest cost coins');
+  B.coins = 0; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); ok(!B.buyChat(10) && !B.chatOwned.includes(10), "can't buy chat items without enough coins");
+  B.coins = 5000; B.chatSlots = D.CHAT_FREE.slice(0, 5); ok(B.buyChat(10) && B.chatOwned.includes(10) && B.chatSlots.includes(10) && B.coins === 5000 - D.CHAT[10].price, 'buying a chat item spends coins and equips it (free slot)');
+  B.chatSlots = D.CHAT_FREE.slice(); ok(B.buyChat(11) && !B.chatSlots.includes(11) && B.chatSlots.length === 8, 'you can only equip 8: a 9th bought item waits unequipped');
+  ok(B.toggleChat(11) === 'full' && B.toggleChat(0) === 'removed' && B.chatSlots.length === 7 && B.toggleChat(11) === 'added' && B.chatSlots.length === 8 && B.toggleChat(120) === 'locked', 'equip / remove / full / locked all work');
+  const pk = B.pack(); ok(pk.length < 400 && /^v2:/.test(pk), 'saved format is small (' + pk.length + ' chars)'); const up = B.unpack(pk); ok(up.skins.length === B.owned.length && up.chat.length === B.chatOwned.length && up.slots.join() === B.chatSlots.join(), 'saved format reads back exactly');
+  ok(B.unpack('rook,camo').skins.join() === 'rook,camo', 'old saved accounts (plain list) still load');
+  D.screen = 'skins'; D.LOCK.tab = 'emotes'; let e3 = ''; try { for (let pg = 0; pg < Math.ceil(D.CHAT.length / D.CHAT_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e3 = e.message; } ok(!e3, 'EMOTES shop pages draw' + (e3 ? ' ' + e3 : ''));
+  D.LOCK.page = 0; B.coins = 1000; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); const cr = D.chatCardRect(5); D.skinsClick(cr[0] + 5, cr[1] + 5); ok(B.chatOwned.includes(5) && B.coins < 1000, 'tapping an emote card buys it');
+  const sr = D.slotRect(0), first = B.chatSlots[0]; D.skinsClick(sr[0] + 5, sr[1] + 5); ok(B.chatSlots[0] !== first, 'tapping an equipped slot removes it');
+  const tb = D.LOCK_TAB(0); D.skinsClick(tb[0] + 5, tb[1] + 5); ok(D.LOCK.tab === 'skins', 'tabs switch between SKINS and EMOTES'); D.screen = 'title';
+  B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); D.startRun(2); D.screen = 'play'; const me = D.G.players[0]; D.chatCd = 0;
+  ok(D.sendChat(0) && me.chat && me.chat.i === 0, 'sending a chat item shows it over your head'); ok(!D.sendChat(1), 'chat has a 1 second cool-down'); D.chatCd = 0; ok(!D.sendChat(9), "you can't send items you don't own"); D.chatCd = 0; ok(!D.sendChat(999) && !D.sendChat(-1) && !D.sendChat('x'), 'bad item numbers are ignored');
+  let e4 = ''; try { for (const i of [0, 70, 3, 100]) { me.chat = { i, until: Date.now() + 2000 }; D.render(); } me.chat = { i: 70, until: Date.now() - 5 }; D.render(); } catch (e) { e4 = e.message; } ok(!e4, 'chat bubbles (emoji + text) draw' + (e4 ? ' ' + e4 : ''));
+  D.emoteMenu = 'chat'; let e5 = ''; try { D.render(); } catch (e) { e5 = e.message; } ok(!e5, 'QUICK CHAT menu draws'); D.chatCd = 0; const cc = D.chatRect(1); D.emoteClick(cc[0] + 5, cc[1] + 5); ok(!D.emoteMenu && me.chat.i === B.chatSlots[1], 'clicking a slot says it and closes the menu');
+  D.onKey('KeyH'); ok(D.emoteMenu === 'chat', 'H opens quick chat'); D.chatCd = 0; D.onKey('Digit3'); ok(!D.emoteMenu && me.chat.i === B.chatSlots[2], 'pressing 3 says your 3rd item'); D.onKey('KeyH'); D.onKey('Escape'); ok(!D.emoteMenu, 'Esc closes quick chat');
+  ok(D.TBTN.some(b => b.k === 'chat') && D.TBTN.every(b => b.x > 0 && b.y > 0), 'phones get a CHAT button');
+  ok(D.EMOTES.length === 45 && new Set(D.EMOTES).size === 45, '45 dances (30 new)');
+  { const bad = []; for (let id = 0; id < 45; id++) for (const t of [0, 0.3, 1.1, 2.7]) { const P = D.emotePose(id, t); if (![P.bx, P.by, P.rot, P.aL, P.aR, P.fL, P.fR, P.lL, P.lR, P.head, P.sx].every(Number.isFinite)) bad.push(id); } ok(!bad.length, 'every dance has a valid pose' + (bad.length ? ' (bad: ' + bad + ')' : '')); }
+  custom(40, 20, L => { flat(L); L.start = [5, 14]; }); D.startRun(2); { const p0 = D.G.players[0]; let seen = 0; for (let e = 0; e < 45; e++) { p0.emote = { id: e, t: 0 }; run(15, () => { invuln(); return {}; }); D.render(); if (p0.emote) seen++; } ok(seen === 45, 'all 45 dances play and draw'); }
+  D.emoteMenu = 'dance'; D.dancePage = 0; let e6 = ''; try { for (let pg = 0; pg < 3; pg++) { D.dancePage = pg; D.render(); } } catch (e) { e6 = e.message; } ok(!e6, 'dance menu pages draw'); D.dancePage = 0;
+  D.emoteClick(D.DANCE_NEXT[0] + 5, D.DANCE_NEXT[1] + 5); ok(D.dancePage === 1, 'dance menu next page'); D.onKey('Digit1'); const pe = D.G.players[0]; pe.emote = null; for (let i = 0; i < 3; i++) D.tick(1 / 60); ok(pe.emote && pe.emote.id === 15, 'page 2, key 1 = dance #16 (SHUFFLE)');
+  B.coins = pb.c; B.owned = pb.o; B.skin = pb.s; B.chatOwned = pb.co; B.chatSlots = pb.sl; D.emoteMenu = false;
+  D.screen = 'title'; ok(D.titleExtras().every(b => b.r[1] >= 478 && b.r[1] + b.r[3] <= 520), 'title buttons sit below the info panel (no overlap)');
+}
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
@@ -381,7 +416,7 @@ D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel();
 for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');
 { const names = new Set(), R = D.makeRng(5); for (let i = 0; i < 300; i++) { const b = D.genBoss(R, 3 + i); names.add(b.name + b.hat + Object.values(b.w).join('') + b.traits.join('')); } ok(names.size > 280, 'boss generator: ' + names.size + ' different bosses out of 300'); }
 custom(40, 20, L => { flat(L); L.start = [5, 14]; });
-D.startRun(2); p = D.G.players[0]; { let seen = 0; for (let e = 0; e < 15; e++) { p.emote = { id: e, t: 0 }; run(20); D.render(); if (p.emote) seen++; } ok(seen === 15 && D.EMOTES.length === 15, 'all 15 dances play and draw');
+D.startRun(2); p = D.G.players[0]; { let seen = 0; for (let e = 0; e < D.EMOTES.length; e++) { p.emote = { id: e, t: 0 }; run(20); D.render(); if (p.emote) seen++; } ok(seen === D.EMOTES.length && D.EMOTES.length === 45, 'all 45 dances play and draw');
   p.emote = { id: 3, t: 0 }; runBots(90); ok(!!D.G.players[1].emote, 'your bot joins the dance'); run(2, () => ({ x: 1 })); ok(!p.emote, 'moving stops dancing'); }
 
 // ---------- 10. game over restarts the run, tutorial can be finished ----------
@@ -519,6 +554,34 @@ const onlineTests = async () => {
   D.toTitle();
   N.makeRT = () => makeFake({}); let e = ''; try { await N.open('QQ2QQ', false); } catch (x) { e = x.message; } ok(/No room/.test(e) && !N.online, 'joining a code nobody is using says no room');
   N.makeRT = () => makeFake({ a: meta('A', t0), b: meta('B', t0 + 1), c: meta('C', t0 + 2) }); e = ''; try { await N.open('FULL1', false); } catch (x) { e = x.message; } ok(/full/.test(e) && !N.online, 'a room with 3 players is full');
+  // ----- quick play with random players + party invites + online chat -----
+  { N.leave(); const mkMM = rooms => { const f = { h: {}, on(ev, fn) { this.h[ev] = fn; }, connect: async () => {}, join: async function () { setTimeout(() => this.h.presence_state(rooms), 5); }, track(m) { this.tracked = m; }, close() { this.closed = true; }, broadcast() {} }; f.join = f.join.bind(f); f.on = f.on.bind(f); return f; };
+    const room = (code, n, at) => ({ metas: [{ code, n, at: at === undefined ? Date.now() : at }] });
+    const runQP = async (rooms, roomInitial) => { let n = 0; const mm = mkMM(rooms); N.makeRT = () => (++n === 1 ? mm : makeFake(roomInitial || {})); const r = await N.quickPlay(); return { r, mm }; };
+    let q = await runQP({});
+    ok(q.r === 'hosting' && N.online && N.quick && N.isHost() && q.mm.tracked && q.mm.tracked.code === N.code && q.mm.tracked.n === 1, 'QUICK PLAY with nobody else searching: you open a public match and advertise it');
+    fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5), r2: meta('RandomTwo', Date.now() + 6) } });
+    ok(N.count() === 3 && !N.mm && q.mm.closed, 'a full public match stops advertising'); N.leave();
+    q = await runQP({ hostA: room('ABCDE', 1) }, { hostA: meta('Stranger', t0) });
+    ok(q.r === 'joined' && N.code === 'ABCDE' && N.online && N.quick && !N.isHost() && q.mm.closed, 'QUICK PLAY joins a random open match');
+    N.leave(); q = await runQP({ a: room('FULL1', 3), b: room('bad', 1), c: room('OLD11', 1, Date.now() - 3600000), d: room('NOP22', 'x') });
+    ok(q.r === 'hosting', 'full, broken and stale matches are ignored (you host instead)'); N.leave();
+    q = await runQP({ a: room('GONE1', 1) }, {}); ok(q.r === 'hosting' && N.code !== 'GONE1', 'if the match you picked is already gone, you host your own'); N.leave();
+    ok(!N.mm && !N.quick && !N.online, 'leaving cleans everything up');
+    let e = ''; A.user = null; try { await N.quickPlay(); } catch (x) { e = x.message; } A.user = { id: 'me1' }; ok(/Sign in/.test(e), 'QUICK PLAY needs an account');
+    // party: invite friends from the lobby
+    A.friends = [{ username: 'Pal', status: 'accepted' }, { username: 'Newbie', status: 'pending', incoming: true }, { username: 'Buddy', status: 'accepted' }];
+    N.makeRT = () => makeFake({}); await N.open('PARTY', true); D.enterLobby(); ok(D.lobFriends().length === 2 && D.screen === 'lobby', 'the lobby lists your accepted friends');
+    const invited = []; const realInv = D.Inbox.invite; D.Inbox.invite = async n => { invited.push(n); }; D.render();
+    const fb = D.lobFriend(0); D.mouse.x = fb[0] + 5; D.mouse.y = fb[1] + 5; D.onClick(); await new Promise(r => setTimeout(r, 5)); D.onClick(); await new Promise(r => setTimeout(r, 5));
+    ok(invited.join() === 'Pal' && D.LOB.invited.Pal, 'INVITE sends the friend an invite (only once)'); D.render();
+    D.Inbox.invite = async () => { throw new Error('nope'); }; const fb2 = D.lobFriend(1); D.mouse.x = fb2[0] + 5; D.mouse.y = fb2[1] + 5; D.onClick(); await new Promise(r => setTimeout(r, 5)); ok(!D.LOB.invited.Buddy && /nope/.test(D.LOB.msg), 'a failed invite can be tried again'); D.Inbox.invite = realInv;
+    // online chat from a friend
+    N.leave(); N.makeRT = () => makeFake({ h1: meta('TheHost', t0) }); await N.open('CHAT1', false); D.startRun(1); D.G.remotes = { h1: { id: 11, x: 0, y: 0, w: 26, h: 54, look: D.LOOKS ? D.LOOKS[1] : {}, name: 'TheHost' } };
+    N.online = true; N.onMsg('chat', { id: 'h1', i: 70 }); ok(D.G.remotes.h1.chat && D.G.remotes.h1.chat.i === 70, "a friend's quick chat shows over their head"); const c1 = D.G.remotes.h1.chat; N.onMsg('chat', { id: 'h1', i: 71 }); ok(D.G.remotes.h1.chat === c1, 'chat spam is ignored (rate limit)');
+    D.G.remotes.h1.chatAt = 0; N.onMsg('chat', { id: 'h1', i: 9999 }); N.onMsg('chat', { id: 'h1', i: -3 }); N.onMsg('chat', { id: 'h1', i: 'x' }); N.onMsg('chat', { id: 'nobody', i: 2 }); ok(D.G.remotes.h1.chat === c1 && !D.G.remotes.nobody, 'bad chat messages are ignored');
+    sent = []; D.Bank.chatOwned = D.CHAT_FREE.slice(); D.chatCd = 0; D.G.players[0].chat = null; D.sendChat(0); ok(sent.some(x => x.ev === 'chat' && x.p.i === 0), 'your chat is sent to everyone in the room'); N.leave();
+  }
   e = ''; try { await N.open('AB', true); } catch (x) { e = x.message; } ok(/5 letters/.test(e), 'bad codes are refused');
   A.user = null; A.profile = null; A.session = null; e = ''; try { await N.open('ABCDE', true); } catch (x) { e = x.message; } ok(/Sign in/.test(e), 'you must be signed in to play online');
   // ---------- co-op (step 3): host runs the world ----------
@@ -639,7 +702,7 @@ const onlineTests = async () => {
   { const lb = await A.leaderboard(); ok(Array.isArray(lb) && lb[0].username === 'Zed_Killer' && !('id' in lb[0]), 'leaderboard lists names + best stage (no private data)');
     D.screen = 'ranks'; await D.openRanks(); D.render(); ok(D.RANKS.rows.length >= 1 && !D.RANKS.msg, 'LEADERBOARD screen loads + draws'); D.screen = 'title';
     D.Bank.coins = 300; D.Bank.owned = ['rook', 'vee']; D.Bank.skin = 'vee'; Object.assign(profiles[pid], { wallet: 900, skins: 'rook,camo', skin: 'camo' }); await A.loadProfile();
-    ok(D.Bank.coins === 900 && D.Bank.owned.includes('camo') && D.Bank.owned.includes('vee') && profiles[pid].wallet === 900 && profiles[pid].skins.includes('vee'), 'coin bank + skins sync with your account (best of both)');
+    ok(D.Bank.coins === 900 && D.Bank.owned.includes('camo') && D.Bank.owned.includes('vee') && profiles[pid].wallet === 900 && D.Bank.unpack(profiles[pid].skins).skins.includes('vee') && D.Bank.unpack(profiles[pid].skins).skins.includes('camo'), 'coin bank + skins sync with your account (best of both)');
     D.Bank.coins = 0; D.Bank.owned = ['rook']; D.Bank.skin = 'rook'; }
   { // ----- online levels (fake server) -----
     const levels = {}; let nid = 0; const pubRow = l => ({ id: l.id, name: l.name, owner_name: l.owner_name, plays: l.plays, likes: l.likes, featured: l.featured, published_at: l.pt });
