@@ -545,6 +545,65 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     ok(bad === 0 && nan === 0, 'levels at stages 6-20 load and run with the new zombies, none stuck in walls (' + n + ' zombies)'); ok(NEW.filter(k => seen.has(k)).length >= 4, 'the new types really show up in generated levels (' + NEW.filter(k => seen.has(k)).join(',') + ')'); }
   D.LEVELS[0] = keepL0; D.screen = 'title';
 }
+// ---------- CAREER, DAILY GIFT, EASIER STAGES, ELITE BOSSES, NEW MAP TYPES ----------
+{ const store = {}, ls0 = global.localStorage; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const keepL0 = D.LEVELS[0];
+  // --- easier stages ---
+  D.startRun(1); D.G.stage = 1; const zs1 = D.zScale(); D.G.stage = 11; const zs11 = D.zScale(); ok(Math.abs(zs11 / zs1 - 1.9) < 0.01, 'zombie HP grows half as fast: stage 11 is x' + (zs11 / zs1).toFixed(2) + ' (was x2.8)');
+  D.G.stage = 1; { const p = D.G.players[0]; p.inv = 0; p.up.armor = 0; const h0 = p.hp; D.hurtPlayer(p, 10); const lost1 = h0 - p.hp; D.G.stage = 11; p.inv = 0; const h1 = p.hp; D.hurtPlayer(p, 10); ok(lost1 === 10 && h1 - p.hp <= 14, 'damage grows half as fast too (stage 11: ' + (h1 - p.hp) + ' instead of 17)'); }
+  ok(D.DIFFSTEP.hp === 0.09 && D.DIFFSTEP.dmg === 0.035 && D.DIFFSTEP.spd === 0.0125, 'difficulty steps are half of the old ones');
+  // --- career ---
+  D.startRun(1); ok(!D.G.career && !store.dd_career, 'a normal run is not career and saves no career');
+  D.startCareer(false); { const G = D.G, p = G.players[0]; ok(G.career && G.n === 1 && D.screen === 'play' && G.stage === 1, 'PLAY CAREER starts a single-player run at stage 1');
+    p.guns.push({ id: 'shotgun', mag: 6, res: 20, lv: 2 }); G.coins = 77; G.stage = 6; D.nextLevel(); ok(G.stage === 7, 'career goes on to the next stage');
+    const sv = JSON.parse(store.dd_career || 'null'); ok(sv && sv.stage === 7 && sv.coins === 77 && sv.guns.some(g => g.id === 'shotgun' && g.lv === 2) && sv.guns[0].id === 'pistol', 'career saves stage, coins and guns every stage');
+    ok(!store.dd_best, 'career does not touch your normal best stage');
+    G.coins = 300; p.inv = 0; D.hurtPlayer(p, 9999); run(260); ok(D.screen === 'over', 'dying ends the attempt');
+    D.retryLevel(); ok(D.G.career && D.G.stage === 7 && D.screen === 'play', 'dying in career restarts the SAME stage (7), not stage 1');
+    ok(D.G.players[0].guns.some(g => g.id === 'shotgun' && g.lv === 2) && D.G.players[0].hp >= 100, 'guns and health are back after the retry'); ok(D.G.coins === 77, 'coins go back to how the stage started (' + D.G.coins + ')');
+    D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 9999); run(260); D.retryLevel(); ok(D.G.stage === 7, 'dying again still stays on stage 7'); }
+  D.toTitle(); D.startCareer(true); { const G = D.G, p = G.players[0]; ok(G.career && G.stage === 7 && G.coins === 77 && p.guns.some(g => g.id === 'shotgun' && g.lv === 2) && p.guns[0].res === Infinity, 'CONTINUE brings back stage 7, coins and guns'); run(60); }
+  D.toTitle(); D.startCareer(false); ok(D.G.stage === 1 && D.G.coins === 0 && JSON.parse(store.dd_career).stage === 1, 'NEW CAREER starts over at stage 1');
+  store.dd_career = '{bad json'; ok(D.Career.load() === null, 'a broken save is ignored');
+  store.dd_career = JSON.stringify({ v: 1, stage: 1e9, coins: 5, guns: [] }); ok(D.Career.load() === null, 'a save with a silly stage is ignored');
+  store.dd_career = JSON.stringify({ v: 1, stage: 5, coins: -50, bandages: 1e9, gi: 99, up: { hp: 99, evil: 5 }, guns: [{ id: 'nope' }, { id: 'shotgun', lv: 99, mag: -4, res: 'x' }, null, 5] }); { const c = D.Career.load(); ok(c && c.stage === 5 && c.coins === 0 && c.bandages === 99 && c.up.hp === 20 && !('evil' in c.up) && c.guns.length === 2 && c.guns[1].lv === 5 && c.gi <= 1, 'bad numbers and fake guns in a save are cleaned up'); D.startCareer(true); ok(D.G.stage === 5, 'a cleaned save still loads'); run(30); }
+  delete store.dd_career;
+  // career screens
+  { D.toTitle(); D.screen = 'title'; let e = ''; try { D.render(); store.dd_career = JSON.stringify({ v: 1, stage: 9, coins: 12, guns: [] }); D.render(); } catch (er) { e = er.message; } ok(!e, 'the title screen draws with the PLAY CAREER button' + (e ? ' ' + e : ''));
+    const cb = D.careerBtn(); ok(cb[0] >= 0 && cb[0] + cb[2] <= 960 && cb[1] + cb[3] < 220, 'the career button is on screen, under PLAY ONLINE');
+    D.mouse.x = cb[0] + 10; D.mouse.y = cb[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'careermenu', 'clicking PLAY CAREER with a save opens the CONTINUE / NEW CAREER menu');
+    e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the career menu draws');
+    D.mouse.x = D.CAREER_NEW[0] + 10; D.mouse.y = D.CAREER_NEW[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'careermenu' && !!store.dd_career, 'NEW CAREER asks "are you sure" first (nothing erased yet)');
+    D.mouse.x = D.CAREER_CONT[0] + 10; D.mouse.y = D.CAREER_CONT[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'play' && D.G.career && D.G.stage === 9, 'CONTINUE starts at the saved stage');
+    D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 9999); run(260); e = ''; try { D.render(); } catch (er) { e = er.message; } ok(D.screen === 'over' && !e, 'the career game-over screen draws (RETRY STAGE)'); D.toTitle(); delete store.dd_career;
+    D.screen = 'title'; D.mouse.x = cb[0] + 10; D.mouse.y = cb[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'play' && D.G.career && D.G.stage === 1, 'with no save, PLAY CAREER starts right away'); D.toTitle(); }
+  // --- daily gift ---
+  { const S = D.Streak; S.now = () => new Date(2026, 11, 1, 12); delete store.dd_streak; const c0 = D.Bank.coins;
+    ok(S.canClaim() && S.info().next === 1, 'a new player can claim day 1'); ok(S.claim() === 40 && D.Bank.coins === c0 + 40, 'day 1 pays 40 coins into your bank'); ok(!S.canClaim() && S.claim() === 0 && D.Bank.coins === c0 + 40, 'you cannot claim twice the same day');
+    const days = [[2, 60], [3, 90], [4, 130], [5, 180], [6, 250], [7, 600]]; let good = true; days.forEach(([d, amt]) => { S.now = () => new Date(2026, 11, d, 9); if (S.info().next !== days.findIndex(q => q[0] === d) + 2 || S.claim() !== amt) good = false; });
+    ok(good, 'a 7-day streak pays 40, 60, 90, 130, 180, 250 and 600 coins'); S.now = () => new Date(2026, 11, 8, 9); ok(S.info().next === 1 && S.claim() === 40, 'after day 7 it starts again at day 1');
+    S.now = () => new Date(2026, 11, 10, 9); ok(S.info().next === 1, 'missing a day resets the streak to day 1'); S.claim();
+    S.now = () => new Date(2027, 0, 1, 9); store.dd_streak = JSON.stringify({ last: '2026-12-31', day: 3 }); ok(S.info().next === 4, 'the streak carries over a new year / month');
+    store.dd_streak = '{"last":"x","day":99}'; ok(S.info().next === 1, 'a broken streak save is ignored'); store.dd_streak = 'nope'; ok(S.canClaim(), 'garbage in the streak save is ignored');
+    delete store.dd_streak; S.now = () => new Date(2026, 5, 1, 9); D.toTitle(); D.screen = 'reward'; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the daily gift screen draws'); const b0 = D.Bank.coins; D.onKey('Enter'); ok(D.Bank.coins === b0 + 40 && S.got === 40, 'ENTER claims the gift'); e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'it draws after claiming'); D.onKey('Enter'); ok(D.screen === 'title', 'ENTER again goes back to the menu');
+    D.screen = 'title'; ok(D.titleExtras().find(b => b.id === 'daily').label.startsWith('DAILY'), 'the DAILY button shows no gift once claimed'); S.now = () => new Date(2026, 5, 2, 9); ok(D.titleExtras().find(b => b.id === 'daily').label.startsWith('GIFT'), 'a new day shows GIFT! on the button');
+    D.screen = 'reward'; S.got = 0; e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'day 2 draws'); S.now = () => new Date(); D.screen = 'title'; }
+  // --- elite bosses ---
+  ok(D.bossTier(14) === 0 && D.bossTier(15) === 1 && D.bossTier(20) === 2 && D.bossTier(25) === 3 && D.bossTier(500) === 6 && D.bossTier(5) === 0, 'bosses get a tier from stage 15 (15 = 1, 20 = 2, 25 = 3)');
+  { const arena = D.MAPS.findIndex(m => m.gen === 2), hpAt = st => { D.startRun(1); D.G.stage = st; D.loadLevel(2, false, 77, arena); return D.G.boss ? D.G.boss.max : 0; };
+    const h10 = hpAt(10), h15 = hpAt(15), h20 = hpAt(20); ok(h10 > 0 && h15 > h10 * 1.15 && h20 > h15 * 1.15, 'bosses at 15 and 20 have much more HP (' + h10 + ' -> ' + h15 + ' -> ' + h20 + ')');
+    D.startRun(1); D.G.stage = 20; D.loadLevel(2, false, 77, arena); { const b = D.G.boss; ok(b.tier === 2, 'a stage-20 boss is tier 2'); b.state = 'walk'; }
+    D.startRun(1); D.G.stage = 20; D.loadLevel(2, false, 78, arena); { const b = D.G.boss, bx = b.x; b.state = 'meteorWind'; b.t = 0; D.G.eshots = []; D.stepBoss(b, 0.016); ok(D.G.eshots.filter(s => s.k === 'rock').length >= 12 && b.state === 'recover', 'the METEOR attack drops rocks from the ceiling (' + D.G.eshots.length + ')'); }
+    D.startRun(1); D.G.stage = 25; D.loadLevel(2, false, 79, arena); { const b = D.G.boss; D.G.zs = []; D.summonAdds(3); ok(D.G.zs.length >= 4 && D.G.zs.length <= 6, 'elite bosses call a few extra helpers (' + D.G.zs.length + ')'); }
+    D.startRun(1); D.G.stage = 20; D.loadLevel(2, false, 80, arena); D.screen = 'play'; D.G.card = 0; D.G.cine = 0; let e = ''; try { run(1500, () => { D.G.players[0].inv = 5; return { x: 0 }; }); D.render(); } catch (er) { e = er.message; } ok(!e && D.G.boss, 'a stage-20 boss fight runs for 25 s without errors' + (e ? ' ' + e : '')); }
+  // --- the 3 new map types ---
+  { const names = { 13: 'THE HIVE', 14: 'MINE SHAFT', 15: 'THE CATACOMBS' }; ok([13, 14, 15].every(g => D.MAPS.filter(m => m.gen === g).length === 18) && new Set(D.MAPS.filter(m => m.gen >= 13).map(m => m.name)).size === 54, 'each new type has 18 different maps (54 in all, 491 total)');
+    for (const g of [13, 14, 15]) { const m = D.MAPS.findIndex(q => q.gen === g && q.flavor === 'normal'); D.startRun(1); D.G.stage = 3; D.loadLevel(g, false, 321, m); D.screen = 'play'; D.G.card = 0; D.G.cine = 0; let e = ''; try { run(300, () => { D.G.players[0].inv = 5; return { x: 1 }; }); D.render(); } catch (er) { e = er.message; } ok(!e && D.LV.sub, names[g] + ' type plays and draws (' + D.LV.sub + ')' + (e ? ' ' + e : '')); }
+    { const m = D.MAPS.findIndex(q => q.gen === 13 && q.flavor === 'normal'); D.startRun(1); D.loadLevel(13, false, 5, m); const nests = D.G.zs.filter(z => z.type === 'nest'); ok(nests.length === 3 && D.LV.nestN === 3, 'THE HIVE has 3 nests (2 short / 5 long)'); run(3, () => ({ x: 0 })); ok(D.G.exitLock, 'the hive exit is locked while nests live'); D.G.players[0].inv = 5; for (const n of nests) D.hurtZombie(n, 9999, 1, 0, D.G.players[0]); run(12, () => ({ x: 0 })); ok(!D.G.exitLock, 'destroying all the nests unlocks it'); }
+    { const m = D.MAPS.findIndex(q => q.gen === 15 && q.flavor === 'normal'); D.startRun(1); D.loadLevel(15, false, 5, m); const L = D.LV; ok(L.portals.length === 6 && L.portals.filter(q => q.col === '#4dffd6').length === 3 && L.portals.filter(q => q.col === '#ff4d4d').length === 3, 'CATACOMBS: 3 forward (cyan) + 3 decoy (red) portals in 4 rooms'); }
+    { const m = D.MAPS.findIndex(q => q.gen === 14 && q.flavor === 'normal'); D.startRun(1); D.loadLevel(14, false, 5, m); ok(D.LV.start[1] < 12 && D.LV.exitY > D.LV.h * 40 - 6 * 40, 'MINE SHAFT starts at the top and the exit is at the bottom'); } }
+  D.LEVELS[0] = keepL0; global.localStorage = ls0; D.screen = 'title';
+}
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');

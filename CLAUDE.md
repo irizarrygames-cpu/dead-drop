@@ -326,3 +326,9 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   creator or tutorial levels; creator can place any). `heavy` flag (brute/tank/juggernaut) = slam, low knockback. Charger: windT -> chargeT (560 px/s, wall = self-stun);
   screamer `scream()` rages zombies (z.rage) + hurts close players; summoner `summonMinions` (max 8, z.minion); berserker faster/harder under 50% HP. Art in `zExtras`.
   ZT_LIST only ever appended (online sends the index).
+- CAREER + GIFT + EASIER (user ask, 2026-12-02): title button PLAY CAREER (key C, under PLAY ONLINE; `Career` saves dd_career at every stage start/shop buy; `startCareer(resume)`,
+  `careerRetry` = same stage again with a fresh layout, guns/coins as at stage start; single player only; does not touch best stage / leaderboard / daily 'stage').
+  Difficulty per stage halved (`DIFFSTEP` hp .09, dmg .035, spd .0125; elites/dupes/upgrade chance halved). Elite bosses: `bossTier` (stage 15 = 1, 20 = 2 ... max 6):
+  more HP, METEOR attack (`meteorWind`), stronger helpers (`summonAdds` uses spawnZ). DAILY GIFT: `Streak` (dd_streak, 7-day streak 40/60/90/130/180/250/600 into the Bank),
+  popup 'reward' screen on first title frame, DAILY button shows GIFT! when claimable. 3 new map types: gen 13 THE HIVE (nests lock the exit), 14 MINE SHAFT (descend),
+  15 CATACOMBS (cyan portals forward on a top ledge, red decoys send you back) = 491 maps, 15 types, all usable in the creator via existing pieces.
