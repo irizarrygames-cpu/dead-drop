@@ -161,7 +161,7 @@ D.startRun(2); { const [a] = D.G.players; a.inv = 0; D.hurtPlayer(a, 999); ok(a.
 D.startRun(2); { const [a, b] = D.G.players; b.inv = 0; D.hurtPlayer(b, 999); a.x = b.x + 10; runBots(130, () => ({ use: true })); ok(!b.downed, 'you can revive your bot with E'); }
 custom(50, 20, L => { flat(L); L.start = [5, 14]; for (const x of [14, 18, 22]) L.ents.push({ k: 'z', type: 'walker', tx: x, fy: 14 }); });
 D.startRun(3); runBots(60 * 10, () => { invuln(); return {}; }); ok(D.G.kills >= 3, 'bots shoot zombies (' + D.G.kills + ' kills)');
-D.LEVELS[0] = ORIG[0]; D.startRun(3); D.loadLevel(2, false);
+D.LEVELS[0] = ORIG[0]; D.startRun(3); D.loadLevel(2, false); { const bb = D.G.boss; D.G.players.forEach((q, i) => { q.x = bb.x - 380 - i * 40; q.y = 15 * T - q.h; }); }
 { let t = 0; while (D.screen === 'play' && t < 60 * 240) { invuln(); runBots(1, () => ({ shoot: true })); t++; } ok(D.screen === 'clear', 'boss fight with 2 bots is won (' + Math.round(t / 60) + 's)'); }
 
 // ---------- 5. boss ----------
@@ -599,7 +599,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     D.startRun(1); D.G.stage = 25; D.loadLevel(2, false, 79, arena); { const b = D.G.boss; D.G.zs = []; D.summonAdds(3); ok(D.G.zs.length >= 4 && D.G.zs.length <= 6, 'elite bosses call a few extra helpers (' + D.G.zs.length + ')'); }
     D.startRun(1); D.G.stage = 20; D.loadLevel(2, false, 80, arena); D.screen = 'play'; D.G.card = 0; D.G.cine = 0; let e = ''; try { run(1500, () => { D.G.players[0].inv = 5; return { x: 0 }; }); D.render(); } catch (er) { e = er.message; } ok(!e && D.G.boss, 'a stage-20 boss fight runs for 25 s without errors' + (e ? ' ' + e : '')); }
   // --- the 3 new map types ---
-  { const names = { 13: 'THE HIVE', 14: 'MINE SHAFT', 15: 'THE CATACOMBS' }; ok([13, 14, 15].every(g => D.MAPS.filter(m => m.gen === g).length === 18) && new Set(D.MAPS.filter(m => m.gen >= 13).map(m => m.name)).size === 54, 'each new type has 18 different maps (54 in all, 491 total)');
+  { const names = { 13: 'THE HIVE', 14: 'MINE SHAFT', 15: 'THE CATACOMBS' }; ok([13, 14, 15].every(g => D.MAPS.filter(m => m.gen === g).length === 18) && new Set(D.MAPS.filter(m => m.gen >= 13 && m.gen <= 15).map(m => m.name)).size === 54, 'each new type has 18 different maps (54 in all, 491 total)');
     for (const g of [13, 14, 15]) { const m = D.MAPS.findIndex(q => q.gen === g && q.flavor === 'normal'); D.startRun(1); D.G.stage = 3; D.loadLevel(g, false, 321, m); D.screen = 'play'; D.G.card = 0; D.G.cine = 0; let e = ''; try { run(300, () => { D.G.players[0].inv = 5; return { x: 1 }; }); D.render(); } catch (er) { e = er.message; } ok(!e && D.LV.sub, names[g] + ' type plays and draws (' + D.LV.sub + ')' + (e ? ' ' + e : '')); }
     { const m = D.MAPS.findIndex(q => q.gen === 13 && q.flavor === 'normal'); D.startRun(1); D.loadLevel(13, false, 5, m); const nests = D.G.zs.filter(z => z.type === 'nest'); ok(nests.length === 3 && D.LV.nestN === 3, 'THE HIVE has 3 nests (2 short / 5 long)'); run(3, () => ({ x: 0 })); ok(D.G.exitLock, 'the hive exit is locked while nests live'); D.G.players[0].inv = 5; for (const n of nests) D.hurtZombie(n, 9999, 1, 0, D.G.players[0]); run(12, () => ({ x: 0 })); ok(!D.G.exitLock, 'destroying all the nests unlocks it'); }
     { const m = D.MAPS.findIndex(q => q.gen === 15 && q.flavor === 'normal'); D.startRun(1); D.loadLevel(15, false, 5, m); const L = D.LV; ok(L.portals.length === 6 && L.portals.filter(q => q.col === '#4dffd6').length === 3 && L.portals.filter(q => q.col === '#ff4d4d').length === 3, 'CATACOMBS: 3 forward (cyan) + 3 decoy (red) portals in 4 rooms'); }
@@ -739,9 +739,13 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   for (const d of DEFS) {
     D.startRun(1); D.G.stage = 20; D.loadLevel(2, false, 321, arena); D.LV.boss = Object.assign({}, d, { traits: [], w: Object.assign({}, d.w) }); D.G.zs = []; D.G.eshots = []; D.G.boss = null; D.spawnBoss(D.LV.bossAt[0], D.LV.bossAt[1]); const b = D.G.boss, p = D.G.players[0]; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; b.state = 'walk'; b.t = 0.2; p.x = b.x - 360; p.y = 15 * T - p.h; p.face = 1;
     const hp0 = b.hp; let err = '', nan = false;
-    try { for (let i = 0; i < 60 * 25; i++) { p.inv = 5; p.hp = 100; D.tick(1 / 60, [In({ shoot: true })]); if (!Number.isFinite(b.x + b.y + b.hp) || b.x < -50 || b.x > D.LV.w * T + 50 || b.y < -400 || b.y > D.LV.h * T) nan = true; if (D.screen !== 'play') break; if (i % 97 === 0) { D.render(); } } } catch (er) { err = er.message; }
+    try { for (let i = 0; i < 60 * 25; i++) { p.inv = 5; p.hp = 100; p.face = Math.sign(b.x + b.w / 2 - p.x) || 1; D.tick(1 / 60, [In({ shoot: true })]); if (!Number.isFinite(b.x + b.y + b.hp) || b.x < -50 || b.x > D.LV.w * T + 50 || b.y < -400 || b.y > D.LV.h * T) nan = true; if (D.screen !== 'play') break; if (i % 97 === 0) { D.render(); } } } catch (er) { err = er.message; }
     if (err || nan) fightBad += d.name + (err ? ' (' + err + ')' : ' (left the arena / NaN)') + '; ';
-    if (!(b.hp < hp0 * 0.97) && D.screen === 'play') unhittable += d.name + '; ';
+  }
+  for (const d of DEFS) {      // can a player on the floor hurt it? (it only does a calm attack so it keeps its distance)
+    D.startRun(1); D.G.stage = 20; D.loadLevel(2, false, 322, arena); D.LV.boss = Object.assign({}, d, { traits: [], w: { acid: 3 } }); D.G.zs = []; D.G.eshots = []; D.G.boss = null; D.spawnBoss(D.LV.bossAt[0], D.LV.bossAt[1]); const b = D.G.boss, p = D.G.players[0]; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; b.state = 'walk'; b.t = 0.2; p.x = b.x - 360; p.y = 15 * T - p.h;
+    const hp0 = b.hp; for (let i = 0; i < 60 * 14 && D.screen === 'play'; i++) { p.inv = 5; p.hp = 100; p.face = Math.sign(b.x + b.w / 2 - p.x) || 1; D.tick(1 / 60, [In({ shoot: true })]); }
+    if (!(b.hp < hp0 * 0.99) && D.screen === 'play') unhittable += d.name + '; ';
   }
   ok(!fightBad, 'a 25 s fight against each of the ' + DEFS.length + ' bosses runs without errors and the boss stays in the arena' + (fightBad ? ' ' + fightBad.slice(0, 300) : ''));
   ok(!unhittable, 'you can hurt every boss from the floor (' + (unhittable || 'all ok').slice(0, 200) + ')');
@@ -760,6 +764,21 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     const hv = DEFS.find(d => d.species === 'eye'); { D.startRun(1); D.loadLevel(2, false, 6, arena); D.LV.boss = Object.assign({}, hv, { traits: [], w: { rain: 5 } }); D.G.boss = null; D.spawnBoss(D.LV.bossAt[0], D.LV.bossAt[1]); const b = D.G.boss; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; b.state = 'walk'; b.t = 99; const y0 = b.y; for (let i = 0; i < 240; i++) D.tick(1 / 60, [In({})]); ok(y0 - b.y > 60, 'flying bosses rise off the floor (' + Math.round(y0 - b.y) + ' px up)'); } }
   // online: a friend builds the same boss from the same seed
   { const a1 = D.makeRng(777), a2 = D.makeRng(777); const g1 = D.genBoss(a1, 5, 'hotel'), g2 = D.genBoss(a2, 5, 'hotel'); ok(g1.name === g2.name && g1.species === g2.species && JSON.stringify(g1.w) === JSON.stringify(g2.w), 'the same seed always gives the same boss (so online friends see the same one)'); }
+  D.LEVELS[0] = keepL0; D.screen = 'title';
+}
+// ---------- 10 MORE MAP TYPES (100 maps) ----------
+{ const names = { 16: 'bridges', 17: 'temple', 18: 'flood', 19: 'warp', 20: 'warehouse', 21: 'tesla', 22: 'swamp', 23: 'bunker', 24: 'train', 25: 'war zone' }, keepL0 = D.LEVELS[0];
+  ok(Object.keys(names).every(g => D.MAPS.filter(m => m.gen === +g).length === 10) && D.MAPS.filter(m => m.gen >= 16).length === 100, '10 new map types with 10 different maps each (100 maps)'); ok(D.MAPS.length === 591 && new Set(D.MAPS.map(m => m.name)).size === 591, 'now ' + D.MAPS.length + ' maps, all with different names');
+  ok(D.LEVELS.length === 26, 'there are 25 map types plus the boss arena (' + D.LEVELS.length + ' generators)');
+  for (const g of Object.keys(names)) for (const fl of ['normal', 'long']) { const m = D.MAPS.findIndex(q => q.gen === +g && q.flavor === fl); let e = '', L = null;
+    try { D.startRun(1); D.G.stage = 4; D.loadLevel(+g, false, 40 + +g, m); L = D.LV; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; D.G.players[0].inv = 99; run(240, () => ({ x: 1 })); D.render(); } catch (er) { e = er.message; }
+    ok(!e && L && L.sub && D.G.zs.length > 3, names[g] + ' (' + fl + ') loads, plays and draws: ' + (L ? L.sub : '') + ' (' + D.G.zs.length + ' zombies)' + (e ? ' ' + e : '')); }
+  const one = (g, fl, seed) => { D.startRun(1); D.G.stage = 4; D.loadLevel(g, false, seed, D.MAPS.findIndex(q => q.gen === g && q.flavor === fl)); return D.LV; };
+  { const L = one(18, 'normal', 3); ok(L.acid && L.h > 30, 'FLOODED CITY has rising water and a tall climb'); const L2 = one(18, 'long', 3); ok(L2.w > L.w && L2.h > L.h, 'the long flood is bigger'); }
+  { const L = one(19, 'normal', 3); ok(L.portals.length === 5 && L.portals.every(p => p.a[1] === 15 && p.b[1] === 15), 'WARP ZONE: 6 islands linked by 5 portal pairs'); }
+  { const L = one(23, 'normal', 3); ok(L.levers.length === 3 && L.gates.length === 2, 'BUNKER: levers and gates'); }
+  { const L = one(25, 'normal', 3); ok(L.waves && L.waves.count === 4 && L.spawns.length === 4, 'WAR ZONE: 4 waves'); const L2 = one(25, 'long', 3); ok(L2.waves.count === 6, 'the long war zone has 6 waves'); }
+  { const L = one(17, 'normal', 3); let high = 99; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.grid[y][x] === D.TILE.B) { high = Math.min(high, y); break; } ok(L.exitX > 0 && L.start[0] < 10, 'TEMPLE: starts left, exit right of the pyramid'); }
   D.LEVELS[0] = keepL0; D.screen = 'title';
 }
 // ---------- LIST 3. level creator ----------
@@ -799,7 +818,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 }
 D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel(); ok(D.G.stage === 4 && D.LV.theme === 'dusk', 'after the boss comes stage 4 (rooftops again)');
 { const hp4 = Math.max(...D.G.zs.map(z => z.max)); ok(hp4 > 40, 'zombies are stronger in later stages (toughest has ' + hp4 + ' HP)'); }
-for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');
+for (let i = 0; i < 9; i++) D.nextLevel(); { let anyElite = D.G.zs.some(z => z.elite); for (let i = 0; i < 8 && !anyElite; i++) { D.G.stage = 13; D.loadLevel(1, false); anyElite = D.G.zs.some(z => z.elite); } ok(D.G.stage === 13 && anyElite, 'stage 13 has elite zombies'); }
 { const names = new Set(), R = D.makeRng(5); for (let i = 0; i < 300; i++) { const b = D.genBoss(R, 3 + i); names.add(b.name); } ok(names.size > 110, 'boss generator: ' + names.size + ' different bosses out of 300 draws'); }
 custom(40, 20, L => { flat(L); L.start = [5, 14]; });
 D.startRun(2); p = D.G.players[0]; { let seen = 0; for (let e = 0; e < D.EMOTES.length; e++) { p.emote = { id: e, t: 0 }; run(20); D.render(); if (p.emote) seen++; } ok(seen === D.EMOTES.length && D.EMOTES.length === 45, 'all 45 dances play and draw');

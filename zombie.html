@@ -622,7 +622,7 @@ function genArena(R) {
 }
 const CITY_NAMES = ['DOWNTOWN', 'RIVERSIDE', 'OLD TOWN', 'HARBOR', 'SUNSET HILL', 'MIDTOWN', 'CHINATOWN', 'THE DOCKS', 'UPTOWN', 'FACTORY ROW', 'LAKESIDE', 'NORTH END'];
 let MAPSEL = {};      // the map being built right now (generators read its flavor)
-const MAPS = [];      // gen 0 = rooftops, 1 = building, 2 = boss arena, 3-15 = the new map types
+const MAPS = [];      // gen 0 = rooftops, 1 = building, 2 = boss arena, 3-25 = the new map types
 for (const c of CITY_NAMES) for (const [fl, suf] of [['clear', ''], ['rain', ' IN THE RAIN'], ['long', ' LONG RUN'], ['short', ' QUICK HOP'], ['night', ' AFTER DARK']]) MAPS.push({ gen: 0, flavor: fl, name: c + ' ROOFTOPS' + suf });
 for (const kind of BUILDING_ORDER) for (const nm of BUILDINGS[kind].names) for (const [fl, suf] of [['normal', ''], ['tall', ' (TALL)'], ['small', ' (COMPACT)']]) MAPS.push({ gen: 1, kind, flavor: fl, name: nm + suf });
 for (const kind of BUILDING_ORDER) for (const [fl, suf] of [['normal', ''], ['wide', ' - WIDE'], ['tight', ' - TIGHT'], ['dim', ' - DARK']]) MAPS.push({ gen: 2, kind, flavor: fl, name: BUILDINGS[kind].label.replace(/^(a|an|the) /, '').toUpperCase() + ' BOSS ARENA' + suf });
@@ -640,6 +640,16 @@ const NEW_MAPS = [      // [generator index, flavors, names]
   [13, ['normal', 'long', 'short'], ['THE HIVE', 'NEST CAVES', 'BROOD DEN', 'SWARM PIT', 'QUEEN\'S LAIR', 'INFECTED CAVE']],
   [14, ['normal', 'long', 'short'], ['MINE SHAFT', 'DEEP DROP', 'COAL MINE', 'THE DESCENT', 'ELEVATOR SHAFT', 'DEAD END MINE']],
   [15, ['normal', 'long', 'short'], ['THE CATACOMBS', 'BONE TUNNELS', 'CRYPT MAZE', 'MIRROR CRYPT', 'SKULL VAULT', 'GRAVE PORTALS']],
+  [16, ['normal', 'long'], ['ROPE BRIDGES', 'CANYON CROSSING', 'SKY BRIDGE', 'THE LONG DROP', 'WOBBLY WALK']],
+  [17, ['normal', 'long'], ['LOST TEMPLE', 'SUN PYRAMID', 'JUNGLE RUINS', 'THE ZIGGURAT', 'GOLDEN STEPS']],
+  [18, ['normal', 'long'], ['FLOODED CITY', 'RISING TIDE', 'STORM SURGE', 'THE DELUGE', 'HIGH WATER']],
+  [19, ['normal', 'long'], ['WARP ZONE', 'PORTAL ISLES', 'TELEPORT TRAIL', 'DIMENSION HOP', 'STAR GATES']],
+  [20, ['normal', 'long'], ['BIG WAREHOUSE', 'CRATE CANYON', 'BARREL DEPOT', 'SHIPPING HALL', 'STOCK ROOM']],
+  [21, ['normal', 'long'], ['TESLA YARD', 'POWER PLANT', 'SHOCK STATION', 'VOLT FIELD', 'THE GRID']],
+  [22, ['normal', 'long'], ['DEAD SWAMP', 'BOG LAND', 'MUDDY MARSH', 'FROG POND', 'MOSS FEN']],
+  [23, ['normal', 'long'], ['DEEP BUNKER', 'FALLOUT SHELTER', 'COMMAND POST', 'LOCKED VAULT', 'THE SILO']],
+  [24, ['normal', 'long'], ['TRAIN TOP', 'NIGHT EXPRESS', 'FREIGHT RUN', 'RAIL RIDER', 'SKY LINER']],
+  [25, ['normal', 'long'], ['WAR ZONE', 'LAST STAND', 'THE BARRICADE', 'SURVIVAL STREET', 'HOLD THE LINE']],
 ];
 for (const [gen, flavors, names] of NEW_MAPS) for (const nm of names) for (const fl2 of flavors) MAPS.push({ gen, flavor: fl2, name: nm + (fl2 === 'normal' ? '' : ' (' + fl2.toUpperCase() + ')') });
 const MapBag = {      // maps come out of a shuffled bag, so none repeats until every one has been played
@@ -663,6 +673,9 @@ function pickZ(R, extra) {      // a zombie type for the new maps (tougher ones 
 }
 function putZ(L, R, x, fy, extra) {      // place a zombie if there is floor and room
   if (x < 2 || x > L.w - 3 || !solid(x, fy) || solid(x, fy - 1) || solid(x, fy - 2)) return false; addZ(L, pickZ(R, extra), x, fy); return true;
+}
+function putP(L, R, x, fy, extra) {      // like putZ, but for a zombie standing on a plank
+  if (x < 2 || x > L.w - 3 || tileAt(x, fy) !== P || solid(x, fy - 1) || solid(x, fy - 2)) return false; addZ(L, pickZ(R, extra), x, fy); return true;
 }
 function shell(L, W, H, fy) { fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, W - 1, H - 1, B); }
 function exitFlag(L, x, fy) { L.exitX = x * T; L.exitY = fy * T; addD(L, 'flag', x, fy); }
@@ -898,7 +911,129 @@ function genCatacombs(R) {
   exitFlag(L, W - 5, fy); L.start = [3, fy]; addHint(L, 5, fy - 3, 'Cyan portals go FORWARD (climb up!). Red ones send you back.'); L.obj = 'Find the cyan portals through the crypts!';
   return L;
 }
-const LEVELS = [genRooftops, genBuilding, genArena, genTower, genSubway, genPrison, genFactory, genGraveyard, genStadium, genMoon, genLab, genIce, genStampede, genHive, genShaft, genCatacombs];   // the middle level rotates: hotel, office, school, restaurant
+// ---- 14. BRIDGES: planks over a spiky canyon ----
+function genBridges(R) {
+  const f = flav(), W = f === 'long' ? 280 : 190, fy = 15, H = fy + 5;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE BRIDGE', place: 'bridge', rain: R.ch(0.3) });
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, 9, H - 1, B); fill(L, W - 10, fy, W - 2, H - 1, B);
+  fill(L, 10, H - 2, W - 11, H - 1, B); for (let x = 10; x <= W - 11; x++) L.grid[H - 3][x] = SPIKE;
+  let x = 10; const segs = [];
+  for (;;) { const len = R.i(7, 12); if (x + len - 1 >= W - 16) { fill(L, x, fy, W - 11, fy, P); segs.push([x, W - 11]); break; } fill(L, x, fy, x + len - 1, fy, P); segs.push([x, x + len - 1]); x += len + 3; }
+  segs.forEach(([a, b], i) => { if (i === 0 || i === segs.length - 1) return;
+    putP(L, R, R.i(a + 1, b - 1), fy, ['flyer', 'jumper']); if (R.ch(0.35)) putP(L, R, R.i(a + 1, b - 1), fy, ['flyer']); if (R.ch(0.4)) putP(L, R, R.i(a + 1, b - 1), fy);
+    if (b - a > 8 && R.ch(0.4)) { fill(L, a + 2, fy - 3, a + 5, fy - 3, P); addI(L, R.pick(['bandage', 'ammo', 'shield']), a + 4, fy - 3); } else if (R.ch(0.3)) addI(L, R.pick(['bandage', 'ammo', 'shield']), a + 1, fy); });
+  addD(L, 'crystal', 5, fy); exitFlag(L, W - 5, fy); L.start = [4, fy]; addHint(L, 5, fy - 3, 'Cross the bridges! Falling in means spikes.'); L.obj = 'Cross the rope bridges!';
+  return L;
+}
+// ---- 15. TEMPLE: climb a stepped pyramid and come down the other side ----
+function genTemple(R) {
+  const f = flav(), steps = f === 'long' ? 7 : 5, sw = 7, base = 12, plat = 14, H = 2 * steps + 11, fy = H - 3, W = base * 2 + 2 * steps * sw + plat;
+  const L = newLevel(W, H, { theme: 'dusk', dark: 0.12, title: 'LEVEL', sub: MAPSEL.name || 'THE TEMPLE', place: 'temple' }); fill(L, 0, 0, W - 1, 1, B);
+  const rowAt = x => { if (x < base) return fy; const u = x - base; if (u < steps * sw) return fy - 2 * (Math.floor(u / sw) + 1); const u2 = u - steps * sw; if (u2 < plat) return fy - 2 * (steps + 1); const u3 = u2 - plat; if (u3 < steps * sw) return fy - 2 * (steps - Math.floor(u3 / sw)); return fy; };
+  for (let x = 0; x < W; x++) fill(L, x, rowAt(x), x, H - 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B);
+  for (let i = 0; i < steps * 2; i++) { const x0 = base + i * sw + (i >= steps ? plat : 0), r = rowAt(x0);
+    if (R.ch(0.5)) { L.grid[r - 1][x0 + 3] = SPIKE; L.grid[r - 1][x0 + 4] = SPIKE; }
+    putZ(L, R, x0 + 5, r, ['jumper', 'shield']); if (R.ch(0.3)) putZ(L, R, x0 + 1, r, ['crawler']); if (R.ch(0.3)) addI(L, R.pick(['bandage', 'ammo', 'shield']), x0 + 6, r); if (R.ch(0.3)) addD(L, 'crystal', x0 + 2, r); }
+  const px = base + steps * sw, pr = fy - 2 * (steps + 1); addF(L, 'cabinet', px + 3, pr, ['shield', 'bandage']); addF(L, 'cabinet', px + 8, pr, LOOT(R)); addZ(L, 'brute', px + 6, pr); addD(L, 'crystal', px + 11, pr);
+  exitFlag(L, W - 6, fy); L.start = [3, fy]; addHint(L, 5, fy - 3, 'Climb the temple, then run down the other side!'); L.obj = 'Climb the temple steps!';
+  return L;
+}
+// ---- 16. FLOODED CITY: the water rises, run uphill ----
+function genFlood(R) {
+  const f = flav(), steps = f === 'long' ? 18 : 12, sw = 9, base = 10, H = 2 * steps + 14, fy = H - 3, W = base + steps * sw + 16;
+  const L = newLevel(W, H, { theme: 'dusk', dark: 0.1, title: 'LEVEL', sub: MAPSEL.name || 'THE FLOOD', place: 'flood', rain: true }); fill(L, 0, 0, W - 1, 1, B);
+  for (let x = 0; x < W; x++) { const r = x < base ? fy : x < base + steps * sw ? fy - 2 * (Math.floor((x - base) / sw) + 1) : fy - 2 * steps; fill(L, x, r, x, H - 1, B); }
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B);
+  for (let i = 0; i < steps; i++) { const x0 = base + i * sw, r = fy - 2 * (i + 1);
+    putZ(L, R, x0 + 4, r, ['jumper', 'flyer']); if (R.ch(0.5)) putZ(L, R, x0 + 7, r, ['runner']); if (R.ch(0.3)) addZ(L, 'barrel', x0 + 2, r); if (R.ch(0.3)) addI(L, R.pick(['bandage', 'ammo', 'shield']), x0 + 6, r); if (R.ch(0.3)) addD(L, 'crate', x0 + 2, r); }
+  L.acid = { y0: (fy + 1) * T, speed: 14, delay: 8 }; exitFlag(L, W - 5, fy - 2 * steps); L.start = [3, fy]; addHint(L, 5, fy - 3, 'The flood is rising! Run uphill!'); L.obj = 'Climb to the top before the water does!';
+  return L;
+}
+// ---- 17. WARP ZONE: islands in a spiky void, linked by portals ----
+function genWarp(R) {
+  const f = flav(), n = f === 'long' ? 9 : 6, iw = 16, gap = 8, fy = 15, H = fy + 4, W = n * iw + (n - 1) * gap + 2;
+  const L = newLevel(W, H, { theme: 'dusk', dark: 0.2, title: 'LEVEL', sub: MAPSEL.name || 'THE WARP', place: 'warp', sky: 'space' }); L.portals = [];
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); const cols = ['#ff4dff', '#4dffd6', '#ffd21e', '#46a8ff', '#ff9a2a'];
+  for (let i = 0; i < n; i++) { const x0 = 1 + i * (iw + gap); fill(L, x0, fy, x0 + iw - 1, H - 1, B);
+    if (i < n - 1) { const gx = x0 + iw; fill(L, gx, H - 2, gx + gap - 1, H - 1, B); for (let g = 0; g < gap; g++) L.grid[H - 3][gx + g] = SPIKE; L.portals.push({ a: [x0 + iw - 3, fy], b: [gx + gap + 2, fy], col: cols[i % cols.length] }); }
+    if (i > 0 && i < n - 1) { putZ(L, R, x0 + 7, fy, ['shield', 'jumper']); putZ(L, R, x0 + 11, fy, ['flyer']); fill(L, x0 + 4, fy - 3, x0 + 9, fy - 3, P); addI(L, R.pick(['bandage', 'ammo', 'shield']), x0 + 6, fy - 3); if (R.ch(0.5)) addF(L, 'locker', x0 + 10, fy, LOOT(R)); addD(L, 'crystal', x0 + 3, fy); } }
+  exitFlag(L, W - 5, fy); L.start = [3, fy]; addHint(L, 5, fy - 3, 'Step into the glowing PORTAL to jump to the next island'); L.obj = 'Hop through the portals!';
+  return L;
+}
+// ---- 18. WAREHOUSE: crate stacks and lots of explosive barrels ----
+function genWarehouse(R) {
+  const f = flav(), W = f === 'long' ? 230 : 160, H = 18, fy = 14;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.25, title: 'LEVEL', sub: MAPSEL.name || 'THE WAREHOUSE', place: 'warehouse' }); shell(L, W, H, fy); fill(L, 0, 0, W - 1, 2, B); band(L, 1, W - 2, 3, fy - 1, 18, true);
+  let x = 14; while (x < W - 22) { const k = R.pick(['stack', 'stack', 'shelf', 'barrels', 'barrels', 'crates']), n = R.i(12, 17);
+    if (k === 'stack') { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); addD(L, 'crate', x + 3, fy); addZ(L, 'barrel', x + 8, fy); putZ(L, R, x + 6, fy); putZ(L, R, x + n - 2, fy, ['exploder']); }
+    else if (k === 'shelf') { fill(L, x + 3, fy - 3, x + 9, fy - 3, P); putP(L, R, x + 6, fy - 3, ['spitter']); addI(L, R.pick(['bandage', 'ammo', 'shield']), x + 8, fy - 3); putZ(L, R, x + 5, fy); putZ(L, R, x + n - 2, fy); }
+    else if (k === 'barrels') { for (let i = 0; i < 3; i++) addZ(L, 'barrel', x + 4 + i * 2, fy); putZ(L, R, x + 3, fy); putZ(L, R, x + 11, fy, ['exploder']); if (R.ch(0.5)) putZ(L, R, x + 9, fy); }
+    else { for (const cx of [x + 3, x + 9]) { addD(L, 'crate', cx, fy); fill(L, cx, fy - 1, cx, fy - 1, B); } putZ(L, R, x + 6, fy, ['shield']); putZ(L, R, x + n - 2, fy); if (R.ch(0.5)) addF(L, 'toolbox', x + 5, fy, LOOT(R)); }
+    x += n + 2; }
+  L.exitX = (W - 6) * T; L.start = [3, fy]; addHint(L, 8, fy - 3, 'Shoot the barrels from afar!'); L.obj = 'Cross the warehouse: blow up the barrels!';
+  return L;
+}
+// ---- 19. TESLA YARD: electric rails, belts and catwalks ----
+function genTesla(R) {
+  const f = flav(), W = f === 'long' ? 270 : 190, H = 18, fy = 14;
+  const L = newLevel(W, H, { theme: 'dusk', dark: 0.2, title: 'LEVEL', sub: MAPSEL.name || 'THE YARD', place: 'tesla' }); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, W - 1, H - 1, B);
+  let x = 12, dir = 1; while (x < W - 22) { const k = R.pick(['elec', 'elec', 'belt', 'pit', 'wall', 'catwalk']), n = R.i(12, 17);
+    if (k === 'elec') { const rx = x + R.i(3, 6); for (let i = 0; i < 3; i++) L.grid[fy - 1][rx + i] = ELEC; putZ(L, R, x + 1, fy, ['shield']); putZ(L, R, x + n - 2, fy, ['exploder']); }
+    else if (k === 'belt') { for (let i = 2; i < n - 1; i++) L.grid[fy][x + i] = dir > 0 ? CONV_R : CONV_L; dir = -dir; putZ(L, R, x + 3, fy, ['exploder']); putZ(L, R, x + n - 3, fy); }
+    else if (k === 'pit') { const px = x + R.i(3, 5); fill(L, px, fy, px + 2, H - 1, E); fill(L, px, H - 2, px + 2, H - 1, B); for (let i = 0; i < 3; i++) L.grid[H - 3][px + i] = SPIKE; putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, px + 6, fy); }
+    else if (k === 'wall') { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); addD(L, 'crate', x + 3, fy); putZ(L, R, x + 7, fy, ['shield']); putZ(L, R, x + n - 2, fy); }
+    else { const px = x + 2, pw = R.i(6, 9); fill(L, px, fy - 4, px + pw - 1, fy - 4, P); fill(L, px - 2, fy - 2, px - 1, fy - 2, P); putP(L, R, px + 3, fy - 4, ['spitter']); addI(L, R.pick(['bandage', 'ammo', 'shield']), px + pw - 2, fy - 4); putZ(L, R, x + n - 2, fy); }
+    x += n + 2; }
+  addD(L, 'monitor', 5, fy); L.exitX = (W - 6) * T; L.start = [3, fy]; addHint(L, 8, fy - 3, 'Electric rails zap only when they glow. Time your jump!'); L.obj = 'Cross the yard: the rails are live!';
+  return L;
+}
+// ---- 20. SWAMP: muddy islands with spiky ponds ----
+function genSwamp(R) {
+  const f = flav(), W = f === 'long' ? 260 : 180, fy = 15, H = fy + 5;
+  const L = newLevel(W, H, { theme: 'dusk', dark: 0.15, title: 'LEVEL', sub: MAPSEL.name || 'THE SWAMP', place: 'swamp', rain: true });
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, 9, H - 1, B); fill(L, W - 10, fy, W - 2, H - 1, B);
+  let x = 10; for (;;) { const iw = R.i(6, 12); if (x + iw - 1 >= W - 16) { fill(L, x, fy, W - 11, H - 1, B); break; } fill(L, x, fy, x + iw - 1, H - 1, B);
+    putZ(L, R, x + 2, fy, ['crawler', 'exploder']); if (iw > 8) putZ(L, R, x + iw - 3, fy, ['jumper', 'crawler']); if (R.ch(0.3)) addI(L, R.pick(['bandage', 'ammo', 'shield']), x + iw - 2, fy);
+    const gx = x + iw, gw = R.pick([2, 3, 3]); fill(L, gx, H - 2, gx + gw - 1, H - 1, B); for (let g = 0; g < gw; g++) L.grid[H - 3][gx + g] = SPIKE; if (R.ch(0.35)) fill(L, gx, fy, gx + gw - 1, fy, P); x = gx + gw; }
+  addD(L, 'crystal', 5, fy); exitFlag(L, W - 5, fy); L.start = [4, fy]; addHint(L, 5, fy - 3, 'Jump between the muddy islands!'); L.obj = 'Hop across the swamp!';
+  return L;
+}
+// ---- 21. BUNKER: dark rooms, lever gates, barrels ----
+function genBunker(R) {
+  const f = flav(), blocks = f === 'long' ? 5 : 3, bw = 26, W = blocks * bw + 14, H = 22, fy = 16;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.72, title: 'LEVEL', sub: MAPSEL.name || 'THE BUNKER', kind: 'sewer', place: 'bunker' }); shell(L, W, H, fy); fill(L, 0, 0, W - 1, 5, B); band(L, 1, W - 2, 6, 15, 19, true); L.levers = [];
+  for (let b = 0; b < blocks; b++) { const bx = 8 + b * bw; fill(L, bx + 2, 14, bx + 6, 14, P); fill(L, bx + 6, 12, bx + 11, 12, P); fill(L, bx + 10, 10, bx + 18, 10, P);
+    const lx = bx + R.i(12, 16); L.levers.push({ x: lx, y: 9, id: 'M' + b, on: false, col: ['#ff4d4d', '#ffd21e', '#46d9ff', '#7dff8a', '#ff9ad0'][b % 5] });
+    putZ(L, R, bx + 4, fy, ['exploder']); putZ(L, R, bx + 12, fy, ['shield', 'brute']); putZ(L, R, bx + R.i(11, 16), 10, ['spitter']); addZ(L, 'barrel', bx + 20, fy); addZ(L, 'barrel', bx + 22, fy);
+    if (R.ch(0.6)) addF(L, 'locker', bx + 8, fy, LOOT(R)); addI(L, R.pick(['bandage', 'ammo', 'shield']), bx + 17, fy);
+    const gx = bx + bw - 2; if (b < blocks - 1) { L.gates.push({ id: 'M' + b, x: gx, y1: 6, y2: fy - 1, plates: [], open: false, anim: 0 }); fill(L, gx, 6, gx, fy - 1, GATE); } }
+  L.exitX = (W - 5) * T; L.start = [3, fy]; addHint(L, 5, fy - 3, 'Locked gates: climb up and pull the lever (E)'); L.obj = 'Open every gate with its lever!';
+  return L;
+}
+// ---- 22. TRAIN TOP: run along the roofs of a moving train ----
+function genTrain(R) {
+  const f = flav(), W = f === 'long' ? 290 : 200, fy = 14, H = fy + 6;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE TRAIN', place: 'train', rain: true });
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, 9, H - 1, B); fill(L, W - 10, fy, W - 2, H - 1, B);
+  let x = 10, ry = fy; for (;;) { const len = R.i(12, 17); if (x + len - 1 >= W - 18) { fill(L, x, ry, W - 11, H - 1, B); putZ(L, R, x + 3, ry, ['jumper']); break; }
+    fill(L, x, ry, x + len - 1, H - 1, B); for (let i = 2; i < len - 1; i += 4) L.bg[ry][x + i] = 18; putZ(L, R, x + 3, ry, ['jumper', 'flyer']); putZ(L, R, x + len - 4, ry, ['runner', 'shield']); if (R.ch(0.35)) addI(L, R.pick(['bandage', 'ammo', 'shield']), x + len - 2, ry);
+    if (R.ch(0.6)) { const gx = x + len; fill(L, gx, H - 2, gx + 2, H - 1, B); for (let g = 0; g < 3; g++) L.grid[H - 3][gx + g] = SPIKE; x = gx + 3; } else { x += len; ry = ry === fy ? fy - 2 : fy; } }
+  exitFlag(L, W - 5, fy); L.start = [4, fy]; addHint(L, 5, fy - 3, 'Run along the train roofs!'); L.obj = 'Run along the train!';
+  return L;
+}
+// ---- 23. WAR ZONE: hold the street against waves of zombies ----
+function genWarZone(R) {
+  const f = flav(), W = f === 'long' ? 96 : 72, H = 19, fy = 15, waves = f === 'long' ? 6 : 4, mid = Math.floor(W / 2);
+  const L = newLevel(W, H, { theme: 'dusk', dark: 0.15, title: 'LEVEL', sub: MAPSEL.name || 'THE FRONT LINE', place: 'warzone', rain: R.ch(0.4) }); shell(L, W, H, fy); fill(L, 0, 0, W - 1, 1, B);
+  for (const sx of [14, 24, mid + 8, W - 22]) { fill(L, sx, fy - 2, sx + 1, fy - 1, B); addD(L, 'crate', sx, fy); }
+  fill(L, mid - 14, fy - 3, mid - 8, fy - 3, P); fill(L, mid + 8, fy - 3, mid + 14, fy - 3, P); fill(L, mid - 3, fy - 6, mid + 3, fy - 6, P);
+  for (const bxn of [18, W - 19, mid - 5, mid + 5]) if (solid(bxn, fy) && !solid(bxn, fy - 1)) addZ(L, 'barrel', bxn, fy);
+  L.spawns = []; for (const sx of [10, W - 11, mid - 16, mid + 16]) { let gy = 2; while (gy < H - 1 && !solid(sx, gy)) gy++; L.spawns.push([sx, gy]); }
+  L.waves = { count: waves, size: f === 'long' ? 5 : 4 }; addF(L, 'locker', mid - 1, fy, ['ammo', 'shield']); addF(L, 'locker', mid + 2, fy, LOOT(R)); addI(L, 'shield', mid - 11, fy - 3); addI(L, 'ammo', mid + 11, fy - 3);
+  exitFlag(L, W - 5, fy); L.start = [mid, fy]; addHint(L, mid - 6, fy - 4, 'Survive every wave to open the exit!'); L.obj = 'Survive every wave!';
+  return L;
+}
+const LEVELS = [genRooftops, genBuilding, genArena, genTower, genSubway, genPrison, genFactory, genGraveyard, genStadium, genMoon, genLab, genIce, genStampede, genHive, genShaft, genCatacombs, genBridges, genTemple, genFlood, genWarp, genWarehouse, genTesla, genSwamp, genBunker, genTrain, genWarZone];   // the middle level rotates: hotel, office, school, restaurant
 
 // ---------- tutorial: one hand-made level that teaches everything step by step ----------
 function genTutorial(R) {

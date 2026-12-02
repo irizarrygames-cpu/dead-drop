@@ -343,3 +343,6 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   (hover: no slam/charge/leap; static: no charge/leap; only hover dives). New attacks: `dive` (flying swoop) and `volley` (fast fan of shots). Drawing: `BOSS_DRAW[species]`
   returns a head anchor for `bossFeat`; `bossOverlay` = stun/charge/dive/volley telegraphs. Brute species still uses the old `drawBoss` body + hats. Boss HP x `hpm`, speed x `spd`.
   Tests: block "122 DIFFERENT BOSSES" (draws every boss in every state, 25 s fight vs each, attack rules). Boss tests that force an attack use a brute (`tryAtk`).
+- 100 MORE MAPS (user ask, 2026-12-02): 10 new map types gen 16-25 (BRIDGES, TEMPLE, FLOODED CITY (rising acid), WARP ZONE (portals), WAREHOUSE (barrels), TESLA YARD (electric + belts),
+  SWAMP, BUNKER (levers + gates), TRAIN TOP, WAR ZONE (waves)), 5 names x 2 flavors (normal/long) = 10 maps each = 591 maps, 25 types (+ boss arenas). All built from proven obstacle sizes
+  (2-high walls, 3-wide pits, 2-row steps) so the reach() test passes. `putP` places a zombie on a plank (putZ only works on solid floor). Tests: block "10 MORE MAP TYPES".
