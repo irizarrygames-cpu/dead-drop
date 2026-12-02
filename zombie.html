@@ -1344,7 +1344,7 @@ function onClickMenu() {
   if (shopOpen) { shopClick(mouse.x, mouse.y); mouse.l = false; return; }
   if (screen === 'play') {
     if (paused) { pauseClick(mouse.x, mouse.y); mouse.l = false; } else if (emoteMenu) { emoteClick(mouse.x, mouse.y); mouse.l = mouse.r = false; }
-    else { const hi = hotbarHit(mouse.x, mouse.y); if (hi >= 0) { pendingSlot = hi + 1; mouse.l = false; } }      // clicking a slot holds it (no shot)
+    else { const hi = hotbarHit(mouse.x, mouse.y); if (hi >= 0) { pendingSlot = hi + 1; mouse.l = false; } else if (!touchUI && !paused && soloControls()) { const hb = hudBtns().find(b => inRect(mouse.x, mouse.y, b.r)); if (hb) { emoteMenu = hb.k; emoteSel = 0; dancePage = 0; mouse.l = false; SFX.play('menu'); } } }      // clicking a slot holds it (no shot)
     return;
   }
   if (screen === 'qpick') { if (inRect(mouse.x, mouse.y, MENU_BACK)) { QP.cancelled = true; screen = 'title'; } else [0, 1].forEach(i => { if (inRect(mouse.x, mouse.y, qpCard(i))) startQuick(i + 2); }); return; }
@@ -2295,9 +2295,11 @@ function botLeash(dt) {    // bots that get stuck or left behind catch up with y
 }
 
 // ================= main update =================
+const idleInput = () => ({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0, emoteId: -1 });
 function tick(dt, inputs) {
   const ps = G.players;
-  inputs = ps.map((p, i) => inputs && inputs[i] ? inputs[i] : p.bot ? botInput(p, dt) : readInput(i));
+  const menuLive = paused && Net.online;      // a menu is open but other real players are still playing: you stand still, the zombies keep coming
+  inputs = ps.map((p, i) => inputs && inputs[i] ? inputs[i] : p.bot ? botInput(p, dt) : menuLive ? idleInput() : readInput(i));
   if (screen === 'play' && G.stage > 1) Daily.bump('stage', G.stage, true);
   G.t += dt; G.runT += dt; G.shake = Math.max(0, G.shake - dt * 30); G.hurtFlash -= dt; G.cine = Math.max(0, G.cine - dt * 0.6); G.card -= dt;
   if (G.hitStop > 0) { G.hitStop -= dt; return; }
@@ -3218,14 +3220,14 @@ function render() {
   else inMenuSpace(drawScreen);
   if (paused && !shopOpen) inMenuSpace(() => {
     dim(0.62); panel(W / 2 - 150, H / 2 - 146, 300, 362, { accent: UI.accent });
-    heading('PAUSED', H / 2 - 106, UI.text, 30); ui('stage ' + G.stage + '  \u00b7  ' + G.kills + ' kills', W / 2, H / 2 - 74, 12, UI.dim, 'center', 700);
+    { const live = Net.online && Net.playing && Net.count() > 1; heading(live ? 'MENU' : 'PAUSED', H / 2 - 106, UI.text, 30); ui(live ? 'The game keeps going for everyone!' : 'stage ' + G.stage + '  \u00b7  ' + G.kills + ' kills', W / 2, H / 2 - 74, 12, live ? '#e0262c' : UI.dim, 'center', 800); }
     PAUSE_BTNS.forEach(([lab, by], i) => button([W / 2 - 100, by, 200, 44], lab, { primary: i === 0, hint: ['P', 'B', 'O', 'X'][i] }));
     coinIcon(W / 2 - 40, H / 2 + 194); ui(G.coins + ' coins', W / 2 - 28, H / 2 + 195, 13, UI.gold, 'left', 900);
   });
-  if (shopOpen) inMenuSpace(drawShop);
+  if (shopOpen) inMenuSpace(() => { drawShop(); drawLiveNote(); });
   if (emoteMenu && screen === 'play' && !paused) inMenuSpace(emoteMenu === 'chat' ? drawChatMenu : drawEmoteMenu);
   if (touchUI && innerHeight > innerWidth) { dim(0.94); heading('Turn your phone sideways', H / 2 - 10, UI.gold, 34); ui('Dead Drop plays in landscape', W / 2, H / 2 + 34, 16, UI.dim, 'center', 700); }
-  cv.style.cursor = screen === 'play' && aimMode === 'mouse' && !paused && !emoteMenu ? 'none' : uiHover ? 'pointer' : 'default';
+  cv.style.cursor = screen === 'play' && aimMode === 'mouse' && !paused && !emoteMenu && !hudBtns().some(b => inRect(mouse.x, mouse.y, b.r)) ? 'none' : uiHover ? 'pointer' : 'default';
 }
 function drawTouch() {
   const p = G.players[0];
@@ -3360,6 +3362,12 @@ function drawShop() {
   button([W / 2 - 80, H - 52, 160, 38], 'CLOSE', { hint: 'B' });
   ui(touchUI ? 'Tap an item to buy it' : 'Arrows to pick  \u00b7  Enter to buy  \u00b7  T switches GEAR / GUNS  \u00b7  [ ] pages', W / 2, H - 68, 11, UI.dim, 'center', 700);
 }
+function drawLiveNote() {      // shop open while real players are still playing: show that the game is running + your health
+  if (!(Net.online && Net.playing && Net.count() > 1)) return; const p = G.players[0]; if (!p) return;
+  pill(W / 2, 20, 'Others are still playing: the game keeps going!', UI.gold, 'center', 12);
+  const bw = 240, bx = W / 2 - bw / 2; rr(bx, 38, bw, 14, 7); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill(); rr(bx, 38, Math.max(0, bw * clamp(p.hp / maxHp(p), 0, 1)), 14, 7); ctx.fillStyle = p.hp / maxHp(p) < 0.3 ? '#ff5a5a' : '#5adf7a'; ctx.fill();
+  ui(p.downed ? "You're down! A teammate can revive you" : 'HP ' + Math.ceil(p.hp), W / 2, 46, 10, '#ffffff', 'center', 900);
+}
 function drawEmoteMenu() {
   dim(0.72); heading('DANCE', 104, '#ff8ad8', 32);
   const pages = Math.ceil(EMOTES.length / DANCE_PER); dancePage = clamp(dancePage, 0, pages - 1);
@@ -3424,6 +3432,7 @@ function drawLights() {
   if (G.boss) hole(G.boss.x + G.boss.w / 2, G.boss.y + 40, 160, 0.5);
   ctx.drawImage(lightCv, 0, 0);
 }
+const hudBtns = () => [{ k: 'chat', label: 'CHAT', hint: 'H', r: [W - 134, H - 100, 122, 38] }, { k: 'dance', label: 'DANCE', hint: 'N', r: [W - 134, H - 56, 122, 38] }];
 function drawHUD() {
   const ps = G.players, me = ps[0];
   youCard(me);
@@ -3446,14 +3455,15 @@ function drawHUD() {
   const team = ps.filter(p => !p.dead).length, waiting = ps.filter(p => !p.dead && !p.downed && p.x > LV.exitX).length;
   if (waiting && waiting < team) pill(W / 2, H - 86, 'Waiting for the team at the exit (' + waiting + '/' + team + ')', UI.green, 'center', 12);
   if (!touchUI && showKeys) {      // tiny controls cheat sheet (I hides it)
-    const rows = [['A D', 'move'], ['W', 'jump'], ['SHIFT', 'sprint'], ['S', 'slide'], ['CLICK', 'shoot'], ['R-CLICK', 'grapple'], ['E', 'search'], ['1-9', 'hotbar'], ['Q', 'bandage'], ['B', 'shop'], ['N', 'dance'], ['P', 'pause']];
-    const bx = 12, bh = 6 * 17 + 22, byy = H - 12 - bh;
+    const rows = [['A D', 'move'], ['W', 'jump'], ['SHIFT', 'sprint'], ['S', 'slide'], ['CLICK', 'shoot'], ['R-CLICK', 'grapple'], ['E', 'search'], ['1-9', 'hotbar'], ['Q', 'bandage'], ['B', 'shop'], ['N', 'dance'], ['H', 'chat'], ['P', 'pause'], ['M', 'mute']];
+    const bx = 12, bh = Math.ceil(rows.length / 2) * 17 + 22, byy = H - 12 - bh;
     panel(bx, byy, 216, bh, { r: 10, flat: true, fill: 'rgba(16,11,28,0.72)' });
     ui('CONTROLS', bx + 10, byy + 11, 8, UI.green, 'left', 900); ui('I to hide', bx + 206, byy + 11, 8, UI.dim, 'right', 700);
     rows.forEach(([k, a], i) => { const cx = bx + 8 + (i % 2) * 104, cy = byy + 30 + Math.floor(i / 2) * 17; ctx.save(); ctx.translate(cx, cy); ctx.scale(0.8, 0.8); const kw = keyChip(k, 0, 0, true); ctx.restore(); ui(a, cx + kw * 0.8 + 5, cy, 9, UI.dim, 'left', 700); });
   }
+  if (!touchUI && soloControls()) for (const b of hudBtns()) button(b.r, b.label, { size: 12, hint: b.hint });
   if (SFX.muted) pill(W - 12, 90, 'MUTED (M)', UI.dim, 'right', 10);
-  if (Net.online) pill(W - 12, SFX.muted ? 120 : 90, 'ONLINE  \u00b7  ' + Net.code + '  \u00b7  ' + Net.count() + ' player' + (Net.count() > 1 ? 's' : '') + (Net.isHost() ? '  \u00b7  HOST' : ''), Net.status ? UI.red : UI.green, 'right', 10);
+  if (Net.online) pill(W - 12, SFX.muted ? 120 : 90, 'ONLINE  \u00b7  ' + Net.count() + ' player' + (Net.count() > 1 ? 's' : ''), Net.status ? UI.red : UI.green, 'right', 10);
   if (LV.tutorial) drawTutBanner();
   if (aimMode === 'mouse') { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4; circ(mouse.x, mouse.y, 9); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; circ(mouse.x, mouse.y, 9); ctx.stroke();
     ctx.fillStyle = '#ff4d5e'; circ(mouse.x, mouse.y, 2.2); ctx.fill(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.fillStyle = '#fff'; ctx.fillRect(mouse.x + dx * 12 - (dy ? 1 : 0) - (dx < 0 ? 4 : 0), mouse.y + dy * 12 - (dx ? 1 : 0) - (dy < 0 ? 4 : 0), dx ? 4 : 2, dy ? 4 : 2); } }
@@ -4540,7 +4550,7 @@ const Net = {
     this.cd -= dt; if (this.cd <= 0) { this.cd = 0; if (this.isHost()) { this.cd = null; this.start(); } }
   },
   leave() {
-    this.stopAdvertising(); this.quick = false; this.cd = null;
+    this.stopAdvertising(); this.quick = false; this.cd = null; this.snapT = 0; this.sendT = 0; this.hitT = 0;
     if (this.rt) { const rt = this.rt; this.rt = null; rt.close(); }
     this.online = false; this.playing = false; this.kills = []; this.hitsQ = []; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
     if (G) { G.remotes = {}; G.online = false; }
@@ -4712,10 +4722,13 @@ async function onlineAction(a) {
 
 // ================= loop =================
 let lastTs = 0;
+function worldLive() {      // alone or with bots: pause + shop stop the game. With other real players the game never stops.
+  return screen === 'play' && (!paused || (Net.online && Net.playing && Net.count() > 1));
+}
 function frame(ts) {
   const dt = Math.min(0.033, Math.max(0, (ts - lastTs) / 1000) || 0.016); lastTs = ts;
   pollPadsMenu();
-  if (screen === 'play' && !paused) tick(dt);
+  if (worldLive()) tick(dt);
   else {
     G.t += dt; G.endT += dt; G.clearT += dt;
     if (screen === 'title') cam.x = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * Math.max(0, LV.w * T - W);
@@ -4733,6 +4746,6 @@ Account.restore();
 requestAnimationFrame(frame);
 window.DD = { QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
-  onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, get shopOpen() { return shopOpen; } };
+  onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
 </body></html>

@@ -382,6 +382,27 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   B.coins = pb.c; B.owned = pb.o; B.skin = pb.s; B.chatOwned = pb.co; B.chatSlots = pb.sl; D.emoteMenu = false;
   D.screen = 'title'; ok(D.titleExtras().every(b => b.r[1] >= 478 && b.r[1] + b.r[3] <= 520), 'title buttons sit below the info panel (no overlap)');
 }
+// ---------- pause rules (bots vs real people) + on-screen emote buttons ----------
+{ const N = D.Net; custom(60, 20, L => { flat(L); L.start = [5, 14]; }); D.startRun(1); const p = D.G.players[0]; D.paused = true;
+  ok(!D.worldLive(), 'solo: pausing stops the game'); D.startRun(2); D.paused = true; ok(!D.worldLive(), 'with bots: pausing stops the game');
+  D.shopOpen === false; D.startRun(1); D.openShop(); ok(D.paused && !D.worldLive(), 'solo: opening the shop pauses the game'); D.onKey('KeyB'); D.paused = false;
+  const saved = { o: N.online, pl: N.playing, m: N.members, me: N.me };
+  N.online = true; N.playing = true; N.me = 'me1'; N.members = { me1: { name: 'Me', at: 1 } }; D.paused = true; ok(!D.worldLive(), 'online but alone in the room: pausing stops the game');
+  N.members = { me1: { name: 'Me', at: 1 }, f2: { name: 'Pal', at: 2 } }; ok(D.worldLive(), 'online with a real player: the game keeps running while you are paused');
+  D.paused = false; custom(60, 20, L => { flat(L); L.start = [5, 14]; }); D.startRun(1); const q = D.G.players[0]; N.online = true; N.playing = true; N.members = { me1: { name: 'Me', at: 1 }, f2: { name: 'Pal', at: 2 } };
+  D.paused = true; D.keys.KeyD = true; const x0 = q.x; for (let i = 0; i < 30; i++) D.tick(1 / 60); D.keys.KeyD = false; ok(Math.abs(q.x - x0) < 2, 'while a menu is open online you stand still (keys do nothing)');
+  D.G.zs = []; const z = D.spawnZombie('walker', Math.floor(q.x / T) + 1, 14, 1); z.awake = true; q.inv = 0; const hp0 = q.hp; for (let i = 0; i < 120; i++) D.tick(1 / 60);
+  ok(q.hp < hp0, 'zombies keep attacking you while you are in the pause menu online (hp ' + Math.round(hp0) + ' -> ' + Math.round(q.hp) + ')');
+  D.G.zs = []; q.inv = 0; D.paused = false; D.openShop(); D.G.coins = 50; let es = ''; try { D.render(); } catch (e) { es = e.message; } ok(!es && D.worldLive(), 'the shop draws online (with the live note + health bar) and the game still runs'); D.closeShop(); D.paused = true; let ep = ''; try { D.render(); } catch (e) { ep = e.message; } ok(!ep, 'the pause menu draws online ("The game keeps going")'); D.paused = false;
+  ok(Object.keys(D.idleInput()).every(k => k in D.readInput(0)) , 'idle input has every field a real input has');
+  N.online = saved.o; N.playing = saved.pl; N.members = saved.m; N.me = saved.me;
+  custom(60, 20, L => { flat(L); L.start = [5, 14]; }); D.startRun(1); D.screen = 'play'; D.paused = false; D.emoteMenu = false; const bs = D.hudBtns();
+  ok(bs.length === 2 && bs.every(b => b.r[0] > 0 && b.r[0] + b.r[2] <= D.W && b.r[1] + b.r[3] <= D.H), 'CHAT and DANCE buttons are on screen');
+  let eb = ''; try { D.render(); } catch (e) { eb = e.message; } ok(!eb, 'the in-game buttons draw');
+  D.mouse.x = bs[0].r[0] + 8; D.mouse.y = bs[0].r[1] + 8; D.mouse.l = true; D.onClick(); ok(D.emoteMenu === 'chat' && !D.mouse.l, 'clicking CHAT opens quick chat (and does not shoot)'); D.emoteMenu = false;
+  D.mouse.x = bs[1].r[0] + 8; D.mouse.y = bs[1].r[1] + 8; D.mouse.l = true; D.onClick(); ok(D.emoteMenu === 'dance' && !D.mouse.l, 'clicking DANCE opens the dance menu'); D.emoteMenu = false;
+  D.touchUI = true; D.mouse.x = bs[0].r[0] + 8; D.mouse.y = bs[0].r[1] + 8; D.onClick(); ok(D.emoteMenu === false, 'on phones the HUD buttons are off (the touch CHAT / DANCE buttons are used)'); D.touchUI = false; D.mouse.l = false;
+}
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
