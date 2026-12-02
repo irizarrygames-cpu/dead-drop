@@ -332,3 +332,8 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   more HP, METEOR attack (`meteorWind`), stronger helpers (`summonAdds` uses spawnZ). DAILY GIFT: `Streak` (dd_streak, 7-day streak 40/60/90/130/180/250/600 into the Bank),
   popup 'reward' screen on first title frame, DAILY button shows GIFT! when claimable. 3 new map types: gen 13 THE HIVE (nests lock the exit), 14 MINE SHAFT (descend),
   15 CATACOMBS (cyan portals forward on a top ledge, red decoys send you back) = 491 maps, 15 types, all usable in the creator via existing pieces.
+- GEAR (user ask, 2026-12-02): SHIELDS (`p.shield` up to 50, `p.shields` carried up to 9, +10 each; item type 'shield' drops from zombies/cabinets/floor, hotbar slot, key X,
+  `useShield`, absorbed first in `hurtPlayer`), 25 THROWABLES (`THROWS`, `throwItem`, `stepThrows`/`stepZones`/`throwBoom`; key G or hold the throw hotbar slot + click, press
+  the slot again to switch type; bought in shop tab THROW, stacks up to 12; never hurt players) and 30 ABILITIES (`ABILS`, equip 2: keys C and Y, touch A1/A2, shop tab SKILLS,
+  owned skills click = equip/unequip; cooldowns in `p.abil.cd`). Status effects use `zStatus` (friends send stun/slow to the host in `hitsQ` elements 8/9). All kept by
+  `snapOf` (retries) and Career save. KM_SOLO lost G (rope) and C (special) for this. Tests: block "SHIELDS, 25 THROWABLES, 30 ABILITIES" in tools/zombie-test.js.

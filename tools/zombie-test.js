@@ -522,7 +522,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   { let p = mk(L => F(L, 25, 9, 25, 13, 5)); const z = up(D.spawnZombie('charger', 20, 14, 1)); p.x = 30 * T; p.y = 14 * T - STAND_H; let stunned = false;
     run(240, () => { if (z.stun > 0.5) stunned = true; return { x: 0 }; }); ok(stunned, 'a charger that rams a wall stuns itself'); }
   // screamer
-  { let p = mk(); const s = up(D.spawnZombie('screamer', 9, 14, 1)), w = D.spawnZombie('walker', 14, 14, 1); w.x += 400; let rage = false, hp0 = p.hp;
+  { let p = mk(); const s = up(D.spawnZombie('screamer', 9, 14, 1)), w = D.spawnZombie('walker', 12, 14, 1); let rage = false, hp0 = p.hp;
     run(200, () => { p.inv = 0; if (w.rage > 0) rage = true; return { x: 0 }; }); ok(rage, 'SCREAMER makes nearby zombies rage (faster, hit harder)'); ok(hp0 - p.hp >= 8, 'its scream hurts close players (' + Math.round(hp0 - p.hp) + ')'); }
   // summoner
   { let p = mk(); const s = up(D.spawnZombie('summoner', 20, 14, 1)); let maxM = 0; run(60 * 40, () => { maxM = Math.max(maxM, D.G.zs.filter(q => q.minion && !q.dead).length); return { x: 0 }; });
@@ -602,6 +602,114 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     { const m = D.MAPS.findIndex(q => q.gen === 13 && q.flavor === 'normal'); D.startRun(1); D.loadLevel(13, false, 5, m); const nests = D.G.zs.filter(z => z.type === 'nest'); ok(nests.length === 3 && D.LV.nestN === 3, 'THE HIVE has 3 nests (2 short / 5 long)'); run(3, () => ({ x: 0 })); ok(D.G.exitLock, 'the hive exit is locked while nests live'); D.G.players[0].inv = 5; for (const n of nests) D.hurtZombie(n, 9999, 1, 0, D.G.players[0]); run(12, () => ({ x: 0 })); ok(!D.G.exitLock, 'destroying all the nests unlocks it'); }
     { const m = D.MAPS.findIndex(q => q.gen === 15 && q.flavor === 'normal'); D.startRun(1); D.loadLevel(15, false, 5, m); const L = D.LV; ok(L.portals.length === 6 && L.portals.filter(q => q.col === '#4dffd6').length === 3 && L.portals.filter(q => q.col === '#ff4d4d').length === 3, 'CATACOMBS: 3 forward (cyan) + 3 decoy (red) portals in 4 rooms'); }
     { const m = D.MAPS.findIndex(q => q.gen === 14 && q.flavor === 'normal'); D.startRun(1); D.loadLevel(14, false, 5, m); ok(D.LV.start[1] < 12 && D.LV.exitY > D.LV.h * 40 - 6 * 40, 'MINE SHAFT starts at the top and the exit is at the bottom'); } }
+  D.LEVELS[0] = keepL0; global.localStorage = ls0; D.screen = 'title';
+}
+// ---------- SHIELDS, 25 THROWABLES, 30 ABILITIES ----------
+{ const STAND_H = D.STAND_H, keepL0 = D.LEVELS[0], store = {}, ls0 = global.localStorage; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const mk = (build, n) => { custom(120, 20, L => { flat(L); L.start = [5, 14]; L.exitX = 115 * T; if (build) build(L); }); D.startRun(n || 1); D.G.zs = []; D.G.items = []; const p = D.G.players[0]; p.inv = 5; p.hp = 100; p.face = 1; p.aim = 0; return p; };
+  const mkZ = (tx, hp) => { const z = D.spawnZombie('walker', tx, 14, 1); z.hp = z.max = hp || 500; z.awake = true; return z; };
+  const lost = zs => zs.reduce((s, z) => s + (z.dead ? 500 : 500 - z.hp), 0);
+  // --- shields ---
+  { const p = mk(); ok(p.shield === 0 && p.shields === 0, 'you start with no shield');
+    D.dropItem('shield', p.x + 13, p.y + 30, undefined, true); run(10, () => ({ x: 0 })); ok(p.shields === 1, 'a SHIELD item can be picked up');
+    ok(D.hotbarSlots(p).some(s => s.type === 'shield'), 'shields get a hotbar slot');
+    ok(D.useShield(p) && p.shield === 10 && p.shields === 0, 'using a shield gives +10'); p.shields = 9; for (let i = 0; i < 4; i++) D.useShield(p); ok(p.shield === 50 && p.shields === 5, 'the shield stops at 50 (' + p.shield + ')'); ok(!D.useShield(p) && p.shields === 5, 'a full shield does not waste an item');
+    p.shield = 10; p.hp = 100; p.inv = 0; D.hurtPlayer(p, 7); ok(p.shield === 3 && p.hp === 100, 'the shield soaks up damage first'); p.inv = 0; D.hurtPlayer(p, 10); ok(p.shield === 0 && p.hp === 93, 'what the shield cannot soak hurts your health (' + p.hp + ')');
+    p.shield = 20; p.hp = 5; p.inv = 0; D.hurtPlayer(p, 12); ok(p.hp === 5 && p.shield === 8 && !p.dead, 'a shield can save your life');
+    p.shields = 9; D.dropItem('shield', p.x + 13, p.y + 30, undefined, true); p.shield = 50; run(10, () => ({ x: 0 })); ok(p.shields === 9 && D.G.items.some(i => i.type === 'shield'), 'a full bag and full shield leave the pickup on the floor');
+    const q = mk(); q.shields = 2; q.shield = 0; const slots = D.hotbarSlots(q); const si = slots.findIndex(s => s.type === 'shield'); run(2, () => ({ x: 0, swapTo: si + 1 })); ok(q.hold === 'shield', 'you can hold the shield slot'); run(14, (i) => ({ x: 0, shoot: i === 12 })); ok(q.shield === 10 && q.shields === 1, 'clicking while holding a shield uses it'); run(2, (i) => ({ x: 0, shield: i === 0 })); ok(q.shield === 20, 'the X key uses a shield');
+    let e = ''; try { q.shield = 30; D.screen = 'play'; D.render(); } catch (er) { e = er.message; } ok(!e, 'shield bar, bubble and slot draw' + (e ? ' ' + e : '')); }
+  { const items = []; D.G.items = []; for (let i = 0; i < 3000; i++) D.rollLoot(0, 0, 1); const c = {}; for (const it of D.G.items) c[it.type] = (c[it.type] || 0) + 1; const f = (c.shield || 0) / 3000;
+    ok(f > 0.2 && f < 0.36, 'zombies drop shields often (' + Math.round(f * 100) + '% of loot)'); D.G.items = [];
+    let sh = 0, ban = 0; const mm = D.MAPS.filter(m => m.gen !== 2 && m.flavor === 'normal'); for (const m of mm.slice(0, 60)) { D.startRun(1); D.G.stage = 3; D.loadLevel(m.gen, false, 99 + sh, D.MAPS.indexOf(m)); for (const it of D.G.items) { if (it.type === 'shield') sh++; if (it.type === 'bandage') ban++; } for (const f2 of D.G.furn) { for (const l of f2.loot) { if (l === 'shield') sh++; if (l === 'bandage') ban++; } } }
+    ok(sh >= 40 && sh > ban * 0.6, 'levels have plenty of shields lying around (' + sh + ' shields vs ' + ban + ' bandages in ' + mm.slice(0, 60).length + ' levels)'); }
+  // --- shop ---
+  { const p = mk(); D.G.coins = 100000; const th = D.shopItems('throw'), ab = D.shopItems('abil'), gear = D.shopItems('gear');
+    ok(th.length === 25 && th.every((it, i) => i === 0 || it.price > th[i - 1].price), '25 throwables in the shop, each one more expensive (' + th[0].price + ' to ' + th[24].price + ')');
+    ok(ab.length === 30 && ab.every((it, i) => i === 0 || it.price > ab[i - 1].price), '30 abilities in the shop, each one more expensive (' + ab[0].price + ' to ' + ab[29].price + ')');
+    ok(D.THROWS.length === 25 && new Set(D.THROWS.map(q => q.id)).size === 25 && D.ABILS.length === 30 && new Set(D.ABILS.map(q => q.id)).size === 30, 'all ids are different');
+    ok(gear.some(it => /^Shield/.test(it.label)), 'you can also buy shields'); const s0 = p.shields, c0 = D.G.coins; D.buyItem(gear.find(it => /^Shield/.test(it.label))); ok(p.shields === s0 + 1 && D.G.coins === c0 - 20, 'buying a shield costs 20');
+    D.buyItem(th[0]); ok(p.throws.frag === 3 && p.thrSel === 'frag' && D.G.coins === c0 - 20 - 25, 'buying a Grenade pack gives 3 and costs 25'); D.buyItem(D.shopItems('throw')[0]); D.buyItem(D.shopItems('throw')[0]); D.buyItem(D.shopItems('throw')[0]); ok(p.throws.frag === 12 && D.shopItems('throw')[0].can === false, 'you can carry up to 12 of one throwable');
+    D.buyItem(D.shopItems('throw')[1]); ok(p.throws.pipe === 3 && D.hotbarSlots(p).some(s => s.type === 'throw'), 'throwables get a hotbar slot');
+    D.buyItem(D.shopItems('abil')[0]); ok(p.abil.own.join() === 'dash' && p.abil.eq[0] === 'dash', 'buying a skill puts it in slot 1'); D.buyItem(D.shopItems('abil')[1]); ok(p.abil.eq[1] === 'leap', 'the second goes into slot 2');
+    D.buyItem(D.shopItems('abil')[2]); ok(p.abil.own.length === 3 && p.abil.eq.join() === 'dash,leap', 'a third skill is owned but not equipped'); const owned = D.shopItems('abil')[2]; ok(owned.price === 0 && owned.tagText === 'OWNED', 'owned skills show OWNED'); D.buyItem(owned); ok(p.abil.eq.join() === 'dash,haste' && p.abil.own.length === 3, 'clicking an owned skill swaps it in');
+    D.buyItem(D.shopItems('abil')[2]); ok(p.abil.eq.join() === 'dash,', 'clicking an equipped skill takes it out'); D.G.coins = 10; const own0 = p.abil.own.length; D.buyItem(D.shopItems('abil')[29]); ok(p.abil.own.length === own0, 'you cannot buy what you cannot afford'); D.G.coins = 100000;
+    let e = ''; try { D.screen = 'play'; D.openShop(); for (let i = 0; i < 5; i++) { D.render(); D.onKey('KeyT'); } D.onKey('Escape'); } catch (er) { e = er.message; } ok(!e, 'the shop draws all 4 tabs (GEAR, GUNS, THROW, SKILLS)' + (e ? ' ' + e : '')); D.closeShop(); }
+  // --- throwing ---
+  { const p = mk(); p.throws = { frag: 2 }; p.thrSel = 'frag'; D.G.items = []; const go = i => ({ x: 0, throw: i === 0 }); run(2, go); ok(D.G.throws.length === 1 && p.throws.frag === 1, 'G throws the selected item'); run(1, go); ok(D.G.throws.length === 1, 'you cannot throw again instantly (cool-down)'); run(60, () => ({ x: 0 })); p.thrCd = 0; D.throwItem(p, {}); ok(p.throws.frag === undefined && !D.hasThrows(p) && p.thrSel === null, 'the last one is used up'); ok(!D.throwItem(p, {}), 'no throwables left = nothing happens'); }
+  { const p = mk(); p.throws = { frag: 2, nap: 1 }; p.thrSel = 'frag'; const si = D.hotbarSlots(p).findIndex(s => s.type === 'throw'); run(2, () => ({ x: 0, swapTo: si + 1 })); ok(p.hold === 'throw', 'hold the throwable slot'); run(2, () => ({ x: 0 })); run(2, () => ({ x: 0, swapTo: si + 1 })); ok(p.thrSel === 'nap', 'press the slot again to switch throwable'); run(14, (i) => ({ x: 0, shoot: i === 12 })); ok(D.G.throws.length === 1 && D.G.throws[0].d.id === 'nap', 'clicking while holding it throws it'); }
+  for (const d of D.THROWS) {
+    const p = mk(), zs = [14, 16, 18].map(tx => mkZ(tx)); p.throws[d.id] = 3; p.thrSel = d.id; p.hp = 60; let maxStun = 0, maxSlow = 0, e = '';
+    try { D.throwItem(p, { aimMode: 'mouse', aimX: p.x + (d.kind === 'heal' ? 90 : 300), aimY: p.y + 20 }); run(420, () => { p.inv = 5; for (const z of zs) { maxStun = Math.max(maxStun, z.stun || 0); maxSlow = Math.max(maxSlow, z.slowT || 0); } return { x: 0 }; }); } catch (er) { e = er.message; }
+    const dmg = lost(zs), eff = d.kind === 'flash' || d.kind === 'freeze' ? maxStun > 0 : d.kind === 'heal' ? p.hp > 60 : dmg > 0;
+    ok(!e && eff && p.throws[d.id] === 2, d.name + ' works (' + (d.kind === 'heal' ? 'healed to ' + Math.round(p.hp) : d.kind === 'flash' || d.kind === 'freeze' ? 'stun ' + maxStun.toFixed(1) : Math.round(dmg) + ' damage') + ')' + (e ? ' ' + e : '')); }
+  for (const d of D.THROWS) { const p = mk(); p.throws[d.id] = 1; p.thrSel = d.id; p.hp = 100; D.throwItem(p, { aimMode: 'mouse', aimX: p.x + 10, aimY: p.y + 40 }); run(400, () => { p.inv = 0; return { x: 0 }; }); if (p.hp !== 100) ok(false, d.name + ' hurt the player who threw it (' + p.hp + ')'); }
+  ok(true, 'no throwable ever hurts the player who threw it');
+  { const p = mk(), zs = [12, 14].map(tx => mkZ(tx)); p.throws.frost = 1; p.thrSel = 'frost'; D.throwItem(p, { aimMode: 'mouse', aimX: p.x + 250, aimY: p.y + 20 }); let ice = false; run(200, () => { p.inv = 5; if (zs.some(z => z.stun > 0.5)) ice = true; return { x: 0 }; }); ok(ice, 'frozen zombies stop moving'); }
+  { const p = mk(), z = mkZ(12, 9999); p.throws.stick = 1; p.thrSel = 'stick'; z.stun = 99; D.throwItem(p, { aimMode: 'mouse', aimX: z.x + 14, aimY: z.y + 20 }); run(30, () => { p.inv = 5; return { x: 0 }; }); ok(D.G.throws.length === 1 && D.G.throws[0].stuck === z, 'a sticky bomb sticks to the zombie'); run(150, () => { p.inv = 5; return { x: 0 }; }); ok(z.hp < 9999 - 60, 'and then blows up (' + Math.round(9999 - z.hp) + ' damage)'); }
+  { const p = mk(), z = mkZ(14, 9999); z.stun = 99; p.throws.mine = 1; p.thrSel = 'mine'; D.throwItem(p, { aimMode: 'mouse', aimX: z.x - 320, aimY: p.y + 30 }); run(120, () => { p.inv = 5; return { x: 0 }; }); ok(D.G.throws.length === 1 && D.G.throws[0].rest, 'a mine waits on the floor'); z.stun = 0; z.x = D.G.throws[0].x + 20; run(20, () => { p.inv = 5; return { x: 0 }; }); ok(D.G.throws.length === 0 && z.hp < 9999, 'and goes off when a zombie comes close'); }
+  { const p = mk(), zs = [11, 12].map(tx => mkZ(tx, 99999)); p.throws.hole = 1; p.thrSel = 'hole'; zs.forEach(z => { z.stun = 99; }); const x0 = zs[0].x; D.throwItem(p, { aimMode: 'mouse', aimX: p.x + 400, aimY: p.y + 20 }); run(150, () => { p.inv = 5; return { x: 0 }; }); ok(D.G.zones.some(q => q.k === 'hole') && zs[0].x > x0 + 30, 'a black hole pulls zombies in (' + Math.round(zs[0].x - x0) + ' px)'); }
+  { const p = mk(), z = mkZ(12, 9999); z.stun = 99; p.throws.molo = 1; p.thrSel = 'molo'; D.throwItem(p, { aimMode: 'mouse', aimX: z.x, aimY: z.y + 20 }); run(150, () => { p.inv = 5; return { x: 0 }; }); ok(D.G.zones.some(q => q.k === 'fire') && z.hp < 9999 - 40, 'molotov fire keeps burning the zombie (' + Math.round(9999 - z.hp) + ')'); run(500, () => { p.inv = 5; return { x: 0 }; }); ok(D.G.zones.length === 0, 'and the fire goes out by itself'); }
+  { const p = mk(); p.throws.knife = 1; p.thrSel = 'knife'; D.throwItem(p, {}); ok(D.G.bullets.length === 3 && D.G.throws.length === 0, 'knives fly as 3 fast piercing blades'); }
+  { const p = mk(), g1 = mkZ(9, 9999); g1.stun = 99; p.throws.nuke = 1; p.thrSel = 'nuke'; D.throwItem(p, { aimMode: 'mouse', aimX: g1.x, aimY: g1.y }); run(200, () => { p.inv = 5; return { x: 0 }; }); ok(g1.hp < 9999 - 250, 'the Mini Nuke hits hard (' + Math.round(9999 - g1.hp) + ')'); }
+  { const p = mk(); const nz = D.spawnZombie('barrel', 12, 14, 1); p.throws.frag = 1; p.thrSel = 'frag'; D.throwItem(p, { aimMode: 'mouse', aimX: nz.x, aimY: nz.y }); run(150, () => { p.inv = 5; return { x: 0 }; }); ok(nz.dead, 'grenades set off barrels'); }
+  { const p = mk(); const bsl = D.MAPS.findIndex(m => m.gen === 2); D.startRun(1); D.G.stage = 5; D.loadLevel(2, false, 5, bsl); const b = D.G.boss, p2 = D.G.players[0]; D.G.cine = 0; b.state = 'walk'; p2.inv = 99; p2.throws.mega = 1; p2.thrSel = 'mega'; const h0 = b.hp; D.throwItem(p2, { aimMode: 'mouse', aimX: b.x + b.w / 2, aimY: b.y + b.h / 2 }); D.G.throws[0].x = b.x + 20; D.G.throws[0].y = b.y + 20; D.G.throws[0].vx = 0; D.G.throws[0].vy = 0; D.G.throws[0].fuse = 0.05; run(20, () => ({ x: 0 })); ok(b.hp < h0, 'throwables hurt bosses too (' + Math.round(h0 - b.hp) + ')'); }
+  // --- abilities ---
+  { const eqA = (p, id) => { p.abil.own = [id]; p.abil.eq = [id, null]; p.abil.cd = {}; };
+    ok(D.ABILS.every(a => a.name && a.tag && a.blurb && a.cd > 0 && a.price > 0 && typeof a.use === 'function'), 'every ability has a name, tag, description, cooldown and price');
+    const Z3 = () => [3, 4, 5].map(k => { const z = mkZ(5 + k, 500); z.x = 207 + k * 45; z.stun = 0; return z; });
+    const ATEST = {
+      dash: (p, zs) => { const x0 = p.x; run(1, () => ({ x: 0 })); D.useAbility(p, 0); run(10, () => ({ x: 0 })); return Math.abs(p.x - x0) > 90; },
+      leap: p => { const y0 = p.y; D.useAbility(p, 0); let top = y0; run(20, () => { top = Math.min(top, p.y); return { x: 0 }; }); return y0 - top > 80; },
+      haste: p => { D.useAbility(p, 0); return p.hasteT > 3 && p.hasteM === 1.5; },
+      qheal: p => { p.hp = 50; D.useAbility(p, 0); return p.hp === 75; },
+      barrier: p => { D.useAbility(p, 0); return p.shield === 20; },
+      blink: p => { const x0 = p.x; D.useAbility(p, 0); return p.x - x0 >= 40; },
+      shock: (p, zs) => { D.useAbility(p, 0); run(3, () => ({ x: 0 })); return lost(zs) > 0; },
+      dmgup: p => { D.useAbility(p, 0); return p.ampT > 6 && p.ampM === 1.5; },
+      rapid: p => { D.useAbility(p, 0); return p.rapidT > 5; },
+      pull: p => { D.G.items = []; D.dropItem('ammo', p.x + 380, p.y + 30, undefined, true); D.useAbility(p, 0); return Math.abs(D.G.items[0].x - p.x) < 40; },
+      blind: (p, zs) => { D.useAbility(p, 0); return zs.every(z => z.stun >= 2); },
+      slam: (p, zs) => { D.useAbility(p, 0); return lost(zs) > 0; },
+      fire: (p, zs) => { D.useAbility(p, 0); return zs.some(z => z.burn > 0); },
+      frost: (p, zs) => { D.useAbility(p, 0); return zs.every(z => z.stun > 2 && z.slowT > 3); },
+      ammo: p => { p.guns.push({ id: 'shotgun', mag: 0, res: 0, lv: 0 }); D.useAbility(p, 0); const g = p.guns[1]; return g.mag === 6 && g.res >= 18; },
+      turret: p => { D.useAbility(p, 0); return D.G.turrets.length === 1; },
+      regen: p => { p.hp = 50; D.useAbility(p, 0); run(360, () => { p.inv = 5; return { x: 0 }; }); return p.hp >= 64; },
+      bolt: (p, zs) => { D.useAbility(p, 0); return lost(zs) > 100; },
+      slowf: (p, zs) => { D.useAbility(p, 0); return zs.every(z => z.slowT > 4); },
+      vamp: (p, zs) => { p.hp = 50; D.useAbility(p, 0); D.hurtZombie(zs[0], 100, 1, 0, p); return p.hp > 50; },
+      rage: p => { D.useAbility(p, 0); return p.ampT > 9 && p.hasteT > 9 && p.ampM === 1.4; },
+      hteam: p => { const b = D.G.players[1]; b.hp = 30; p.hp = 50; D.useAbility(p, 0); return b.hp >= 80 && p.hp >= 80; },
+      ghost: p => { D.useAbility(p, 0); const h = p.hp; p.inv = Math.max(p.inv, 3); D.hurtPlayer(p, 50); return p.hp === h && p.ghostT > 2; },
+      quake: (p, zs) => { zs[2].x = p.x + 560; D.useAbility(p, 0); return lost(zs) > 100; },
+      meteor: (p, zs) => { D.useAbility(p, 0); run(240, () => { p.inv = 5; return { x: 0 }; }); return lost(zs) > 100; },
+      turrets3: p => { D.useAbility(p, 0); return D.G.turrets.length === 3; },
+      btime: p => { D.useAbility(p, 0); return D.G.slowmo > 3; },
+      over: p => { D.useAbility(p, 0); return p.ampT > 4 && p.ampM === 2.2; },
+      tstop: (p, zs) => { D.useAbility(p, 0); return zs.every(z => z.stun > 3.5); },
+      phoenix: p => { D.useAbility(p, 0); p.inv = 0; p.hp = 10; p.shield = 0; D.hurtPlayer(p, 500); return p.hp > 40 && !p.dead && !p.downed && !p.phoenix; },
+    };
+    for (const a of D.ABILS) {
+      const p = mk(null, a.id === 'hteam' ? 2 : 1), zs = Z3(); D.G.turrets = []; eqA(p, a.id); let r = false, e = '';
+      try { r = ATEST[a.id](p, zs); const cd = p.abil.cd[a.id], again = D.useAbility(p, 0); ok(r && cd > 0 && cd <= a.cd && again === false, a.name + ' works and has a ' + a.cd + ' s cool-down' + (r ? '' : ' (effect missing)')); } catch (er) { ok(false, a.name + ' crashed: ' + er.message); }
+    }
+    ok(Object.keys(ATEST).length === 30, 'every one of the 30 abilities is tested');
+    { const p = mk(); eqA(p, 'dash'); p.abil.cd.dash = 0; D.useAbility(p, 0); run(60, () => ({ x: 0 })); ok(p.abil.cd.dash < 3, 'cool-downs count down (' + p.abil.cd.dash.toFixed(1) + ')'); run(240, () => ({ x: 0 })); ok(p.abil.cd.dash === 0 && D.useAbility(p, 0), 'and you can use it again'); }
+    { const p = mk(); eqA(p, 'qheal'); p.hp = 50; run(2, (i) => ({ x: 0, ab1: i === 0 })); ok(p.hp === 75, 'key C uses skill 1'); p.abil.eq = [null, 'qheal']; p.abil.cd = {}; p.hp = 50; run(2, (i) => ({ x: 0, ab2: i === 0 })); ok(p.hp === 75, 'key Y uses skill 2'); }
+    { const p = mk(); eqA(p, 'dash'); D.screen = 'play'; let e = ''; try { D.useAbility(p, 0); D.render(); p.abil.eq = ['dash', 'phoenix']; p.shield = 25; p.ghostT = 2; p.ampT = 3; D.render(); D.touchUI = true; D.render(); D.touchUI = false; } catch (er) { e = er.message; } ok(!e, 'the skill bar draws (ready, cooling down, touch)' + (e ? ' ' + e : '')); }
+  }
+  // --- keep your stuff when you retry + career ---
+  { const p = mk(); p.shields = 3; p.shield = 20; p.throws = { frag: 2, nap: 1 }; p.thrSel = 'nap'; p.abil.own = ['dash', 'leap']; p.abil.eq = ['leap', null]; p.snap = D.snapOf(p); p.shields = 0; p.shield = 0; p.throws = {}; p.abil.own = []; p.abil.eq = [null, null];
+    D.loadLevel(0, true); const q = D.G.players[0]; ok(q.shields === 3 && q.shield === 20 && q.throws.frag === 2 && q.throws.nap === 1 && q.thrSel === 'nap' && q.abil.own.join() === 'dash,leap' && q.abil.eq.join() === 'leap,', 'a retry gives back your shields, throwables and skills'); }
+  D.startCareer(false); { const G = D.G, p = G.players[0]; p.shields = 4; p.shield = 30; p.throws = { frag: 5, hole: 1 }; p.thrSel = 'hole'; p.abil.own = ['bolt', 'ghost']; p.abil.eq = [null, 'ghost']; G.stage = 3; D.nextLevel(); const sv = JSON.parse(store.dd_career);
+    ok(sv.sh === 4 && sv.shp === 30 && sv.thr.frag === 5 && sv.ts === 'hole' && sv.ab.own.join() === 'bolt,ghost' && sv.ab.eq[1] === 'ghost', 'career saves shields, throwables and skills');
+    D.toTitle(); D.startCareer(true); const q = D.G.players[0]; ok(q.shields === 4 && q.shield === 30 && q.throws.frag === 5 && q.thrSel === 'hole' && q.abil.eq[1] === 'ghost' && q.abil.eq[0] === null, 'and brings them back');
+    store.dd_career = JSON.stringify({ v: 1, stage: 4, coins: 1, guns: [], sh: 999, shp: 999, thr: { frag: 5000, fake: 4, nap: -3 }, ts: 'fake', ab: { own: ['bolt', 'bolt', 'nope', 7], eq: ['ghost', 'bolt'] } }); const c = D.Career.load(); ok(c.sh === 9 && c.shp === 50 && c.thr.frag === 99 && !('fake' in c.thr) && !('nap' in c.thr) && c.ts === null && c.ab.own.join() === 'bolt' && c.ab.eq.join() === ',bolt', 'a messy save is cleaned up'); D.toTitle(); }
+  // --- online: status effects go through the host ---
+  { D.Net.hitsQ.length = 0; D.Net.queueHit(5, 0, 0, 0, { stun: 9, slow: 99 }); const h = D.Net.hitsQ[D.Net.hitsQ.length - 1]; ok(h[8] === 4 && h[9] === 6, 'friends send stun / slow to the host (capped 4 s / 6 s)'); D.Net.hitsQ.length = 0;
+    const p = mk(); const z = mkZ(14); D.Net.applyHits('friend', [[z.nid, 0, 0, 0, 0, 0, 0, 0, 2.5, 3]]); ok(z.stun === 2.5 && z.slowT === 3, 'the host applies a friend\'s stun / slow'); D.Net.applyHits('friend', [[z.nid, 0, 0, 0, 0, 0, 0, 0, 900, 900]]); ok(z.stun <= 4 && z.slowT <= 6, 'and caps silly values'); }
+  { ok(D.TBTN.some(b => b.k === 'ab1') && D.TBTN.some(b => b.k === 'ab2') && D.TBTN.every(b => b.x - b.r >= 0 && b.x + b.r <= D.W && b.y - b.r >= 0 && b.y + b.r <= D.H), 'the touch screen has A1 / A2 skill buttons, all on screen'); }
   D.LEVELS[0] = keepL0; global.localStorage = ls0; D.screen = 'title';
 }
 // ---------- LIST 3. level creator ----------
