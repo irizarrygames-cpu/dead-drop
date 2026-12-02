@@ -198,7 +198,7 @@ const DQ_MON = [['walker', 'walkers'], ['runner', 'runners'], ['spitter', 'spitt
 const DQ_MODE = [[0, ''], [1, ' in SOLO'], [2, ' with PARTNERS'], [3, ' with the SQUAD']];
 let DQ_CAT = null;
 function dailyCatalog() {      // every possible daily challenge (built once)
-  if (DQ_CAT) return DQ_CAT; const out = [], places = [['rooftops', 'on the rooftops'], ['arena', 'in a boss arena']].concat(BUILDING_ORDER.map(k => [k, 'in ' + BUILDINGS[k].label]));
+  if (DQ_CAT) return DQ_CAT; const out = [], places = [['rooftops', 'on the rooftops'], ['arena', 'in a boss arena'], ['tower', 'in a climbing tower'], ['factory', 'in a factory'], ['graveyard', 'in a graveyard'], ['moon', 'on the moon base'], ['lab', 'in a portal lab'], ['ice', 'in an ice cave'], ['stampede', 'in a stampede']].concat(BUILDING_ORDER.map(k => [k, 'in ' + BUILDINGS[k].label]));
   const add = (cat, id, n, text, unit, f) => { for (const [mode, ms] of DQ_MODE) out.push({ cat, id, n, f: f || {}, mode, text: text + ms, pay: Math.min(400, Math.max(60, Math.round(unit * n / 10) * 10)) + (mode ? 20 : 0) }); };
   for (const n of [30, 50, 75, 100, 130, 160, 200, 250, 300, 350, 400, 500]) add('kills', 'kills', n, 'Kill ' + n + ' zombies', 1.2);
   for (const n of [100, 150, 200, 300, 400, 500, 650, 800, 1000]) add('coins', 'coins', n, 'Pick up ' + n + ' coins', 0.6);
@@ -218,7 +218,7 @@ function dailyCatalog() {      // every possible daily challenge (built once)
   return (DQ_CAT = out);
 }
 function gunInfo(p) { const g = p && p.guns && p.guns[p.gi], id = g && g.id; if (!id || !GUNS[id]) return {}; return { fam: GUNS[id].base || id, variant: GUNS[id].base ? id.split('_')[0] : 'plain' }; }
-function currentPlace() { return (typeof LV === 'undefined' || !LV) ? '' : LV.boss ? 'arena' : LV.kind ? LV.kind : LV.theme === 'dusk' ? 'rooftops' : ''; }
+function currentPlace() { return (typeof LV === 'undefined' || !LV) ? '' : LV.boss ? 'arena' : LV.place ? LV.place : LV.kind ? LV.kind : LV.theme === 'dusk' ? 'rooftops' : ''; }
 const Daily = {
   day: '', list: [], prog: [], paid: [],
   today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); },
@@ -554,24 +554,215 @@ function genArena(R) {
 }
 const CITY_NAMES = ['DOWNTOWN', 'RIVERSIDE', 'OLD TOWN', 'HARBOR', 'SUNSET HILL', 'MIDTOWN', 'CHINATOWN', 'THE DOCKS', 'UPTOWN', 'FACTORY ROW', 'LAKESIDE', 'NORTH END'];
 let MAPSEL = {};      // the map being built right now (generators read its flavor)
-const MAPS = [];      // 245 maps: gen 0 = rooftops, 1 = building, 2 = boss arena
+const MAPS = [];      // gen 0 = rooftops, 1 = building, 2 = boss arena, 3-12 = the new map types
 for (const c of CITY_NAMES) for (const [fl, suf] of [['clear', ''], ['rain', ' IN THE RAIN'], ['long', ' LONG RUN'], ['short', ' QUICK HOP'], ['night', ' AFTER DARK']]) MAPS.push({ gen: 0, flavor: fl, name: c + ' ROOFTOPS' + suf });
 for (const kind of BUILDING_ORDER) for (const nm of BUILDINGS[kind].names) for (const [fl, suf] of [['normal', ''], ['tall', ' (TALL)'], ['small', ' (COMPACT)']]) MAPS.push({ gen: 1, kind, flavor: fl, name: nm + suf });
 for (const kind of BUILDING_ORDER) for (const [fl, suf] of [['normal', ''], ['wide', ' - WIDE'], ['tight', ' - TIGHT'], ['dim', ' - DARK']]) MAPS.push({ gen: 2, kind, flavor: fl, name: BUILDINGS[kind].label.replace(/^(a|an|the) /, '').toUpperCase() + ' BOSS ARENA' + suf });
+const NEW_MAPS = [      // [generator index, flavors, names]
+  [3, ['short', 'normal', 'tall', 'storm'], ['RADIO TOWER', 'CLOCK TOWER', 'SKYSCRAPER CLIMB', 'LIGHTHOUSE', 'WATER TOWER', 'CRANE TOWER']],
+  [4, ['normal', 'long', 'short'], ['LINE 7 TUNNEL', 'NIGHT TRAIN', 'THE DEPOT', 'METRO SOUTH', 'TRANSIT TUNNEL', 'RAIL YARD']],
+  [5, ['normal', 'long', 'short'], ['CELL BLOCK D', 'CELL BLOCK 9', 'MAXIMUM SECURITY', 'LOCKDOWN', 'THE HOLE', 'SOLITARY WING']],
+  [6, ['normal', 'long', 'short'], ['SPARK WORKS', 'OLD FOUNDRY', 'ROBOT PLANT', 'THE CANNERY', 'STEEL MILL', 'TOY FACTORY']],
+  [7, ['normal', 'long', 'short'], ['HAUNTED HILL', 'OLD CEMETERY', 'DEAD ACRES', 'SPOOKY HOLLOW', 'BONE YARD', 'CRYPT FIELD']],
+  [8, ['normal', 'long', 'short'], ['THE COLOSSEUM', 'CHAMPION PIT', 'SURVIVAL ARENA', 'BONE BOWL', 'THUNDERDOME', 'MEGA ARENA']],
+  [9, ['normal', 'long', 'short'], ['LUNAR BASE', 'MOON CRATERS', 'SPACE STATION', 'MARS OUTPOST', 'ASTEROID BELT', 'ORBITAL RING']],
+  [10, ['normal', 'long', 'short'], ['PORTAL LAB', 'SECRET LAB', 'TELEPORT TESTS', 'HAZMAT LAB', 'SCIENCE WING', 'QUANTUM LAB']],
+  [11, ['normal', 'long', 'short'], ['FROZEN CAVE', 'ICE CAVERNS', 'GLACIER RUN', 'CRYSTAL CAVE', 'SNOW TUNNELS', 'FROST PIT']],
+  [12, ['normal', 'long', 'short', 'fast'], ['ZOMBIE STAMPEDE', 'RUN FOR IT', 'HORDE HIGHWAY', 'THE CHASE', 'DEAD RUSH', 'ESCAPE ROUTE']],
+];
+for (const [gen, flavors, names] of NEW_MAPS) for (const nm of names) for (const fl2 of flavors) MAPS.push({ gen, flavor: fl2, name: nm + (fl2 === 'normal' ? '' : ' (' + fl2.toUpperCase() + ')') });
 const MapBag = {      // maps come out of a shuffled bag, so none repeats until every one has been played
-  normal: [], arena: [], last: -1, reset() { this.normal = []; this.arena = []; this.last = -1; },
+  normal: [], arena: [], types: [], byGen: {}, last: -1, lastGen: -1, reset() { this.normal = []; this.arena = []; this.types = []; this.byGen = {}; this.last = -1; this.lastGen = -1; },
 };
-function pickMap(stage) {      // random map for this stage (a boss arena every 5th stage)
-  const arena = stage % 5 === 0, key = arena ? 'arena' : 'normal', bag = MapBag[key];
-  if (!bag.length) {
-    const ids = []; MAPS.forEach((m, i) => { if ((m.gen === 2) === arena) ids.push(i); });
-    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-    if (ids[ids.length - 1] === MapBag.last && ids.length > 1) [ids[0], ids[ids.length - 1]] = [ids[ids.length - 1], ids[0]];
-    MapBag[key] = ids;
+function pickMap(stage) {      // random map for this stage: a boss arena every 5th stage, otherwise a RANDOM map TYPE (each type once per round, then every map of that type before it repeats)
+  if (stage % 5 === 0) {
+    if (!MapBag.arena.length) { const ids = []; MAPS.forEach((m, i) => { if (m.gen === 2) ids.push(i); }); shuffleArr(ids); if (ids[ids.length - 1] === MapBag.last && ids.length > 1) [ids[0], ids[ids.length - 1]] = [ids[ids.length - 1], ids[0]]; MapBag.arena = ids; }
+    const id = MapBag.arena.pop(); MapBag.last = id; return id;
   }
-  const id = MapBag[key].pop(); MapBag.last = id; return id;
+  if (!MapBag.types.length) { const gens = []; for (let g = 0; g < LEVELS.length; g++) if (g !== 2) gens.push(g); shuffleArr(gens); if (gens[gens.length - 1] === MapBag.lastGen && gens.length > 1) [gens[0], gens[gens.length - 1]] = [gens[gens.length - 1], gens[0]]; MapBag.types = gens; }
+  const gen = MapBag.types.pop(); MapBag.lastGen = gen;
+  if (!(MapBag.byGen[gen] && MapBag.byGen[gen].length)) { const ids = []; MAPS.forEach((m, i) => { if (m.gen === gen) ids.push(i); }); shuffleArr(ids); MapBag.byGen[gen] = ids; }
+  const id = MapBag.byGen[gen].pop(); MapBag.last = id; return id;
 }
-const LEVELS = [genRooftops, genBuilding, genArena];   // the middle level rotates: hotel, office, school, restaurant
+function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// ================= NEW MAP TYPES (each one plays completely differently) =================
+const flav = () => MAPSEL.flavor || '';
+function pickZ(R, extra) {      // a zombie type for the new maps (tougher ones later)
+  const st = G.stage, pool = ['walker', 'walker', 'runner']; if (st >= 2) pool.push('spitter'); if (st >= 4) pool.push('brute'); return R.pick(pool.concat(extra || []));
+}
+function putZ(L, R, x, fy, extra) {      // place a zombie if there is floor and room
+  if (x < 2 || x > L.w - 3 || !solid(x, fy) || solid(x, fy - 1) || solid(x, fy - 2)) return false; addZ(L, pickZ(R, extra), x, fy); return true;
+}
+function shell(L, W, H, fy) { fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, W - 1, H - 1, B); }
+function exitFlag(L, x, fy) { L.exitX = x * T; L.exitY = fy * T; addD(L, 'flag', x, fy); }
+
+// ---- 1. TOWER: climb a tall tower while ACID rises ----
+function genTower(R) {
+  const f = flav(), W = 26, H = f === 'short' ? 58 : f === 'tall' ? 98 : 78, fy = H - 3;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE CLIMB', rain: f === 'storm', place: 'tower' });
+  shell(L, W, H, fy); let y = fy - 3, x0 = 3, len = 8; const plats = [];
+  while (y > 10) {
+    len = R.i(6, 8); x0 = clamp(x0 + R.i(-len, len), 2, W - 2 - len); fill(L, x0, y, x0 + len - 1, y, P); plats.push([x0, x0 + len - 1, y]);
+    if (plats.length % 6 === 0) { const px = R.i(x0 + 1, x0 + len - 2); L.grid[y - 1][px] = PAD; }
+    y -= 3;
+  }
+  const top = plats[plats.length - 1], ty = top[2];
+  fill(L, 2, ty, W - 3, ty, P); exitFlag(L, Math.floor(W / 2), ty);
+  plats.forEach(([a, b, py], i) => {
+    if (i === 0 || i === plats.length - 1) return;
+    if (R.ch(0.5)) putZ(L, R, R.i(a + 1, b - 1), py, ['flyer', 'jumper']);
+    if (R.ch(0.22)) addF(L, 'cabinet', R.i(a + 1, Math.max(a + 1, b - 3)), py, LOOT(R));
+  });
+  for (let i = 3; i < plats.length - 1; i += 5) addI(L, R.pick(['bandage', 'ammo']), plats[i][0] + 1, plats[i][2]);
+  L.acid = { y0: (fy + 1) * T, speed: f === 'storm' ? 24 : 17, delay: 10 };
+  L.start = [3, fy]; addHint(L, 3, fy - 2, 'The acid is rising! CLIMB!');
+  return L;
+}
+
+// ---- 2. SUBWAY: a long tunnel with electric rails, train cars and spike pits ----
+function genSubway(R) {
+  const f = flav(), W = f === 'long' ? 260 : f === 'short' ? 150 : 200, H = 18, fy = 14;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.5, title: 'LEVEL', sub: MAPSEL.name || 'THE SUBWAY', kind: 'subway', place: 'subway' });
+  shell(L, W, H, fy); fill(L, 0, 0, W - 1, 2, B); band(L, 1, W - 2, 3, 13, 18, true);
+  let x = 12; while (x < W - 24) {
+    const k = R.pick(['rail', 'rail', 'train', 'pit', 'plain', 'plank']), n = R.i(10, 15);
+    if (k === 'rail') { const w3 = R.i(3, 4), rx = x + R.i(2, 5); for (let i = 0; i < w3; i++) L.grid[fy - 1][rx + i] = ELEC; putZ(L, R, x + 1, fy, ['crawler']); putZ(L, R, x + n - 2, fy, ['crawler']); }
+    else if (k === 'train') { const tw = R.i(8, 11), tx = x + 2; fill(L, tx, fy - 2, tx + tw - 1, fy - 1, B); for (let i = 1; i < tw - 1; i += 3) L.bg[fy - 2][tx + i] = 18; putZ(L, R, tx + 3, fy - 2, ['jumper']); if (R.ch(0.5)) addF(L, 'locker', tx + 5, fy - 2, LOOT(R)); putZ(L, R, x + n - 1, fy); }
+    else if (k === 'pit') { const px = x + R.i(3, 5), pw = 3; fill(L, px, fy, px + pw - 1, 17, E); fill(L, px, 16, px + pw - 1, 17, B); for (let i = 0; i < pw; i++) L.grid[15][px + i] = SPIKE; putZ(L, R, x + 1, fy, ['jumper']); }
+    else if (k === 'plank') { const px = x + 2, pw = R.i(5, 8); fill(L, px, fy - 4, px + pw - 1, fy - 4, P); fill(L, px + 1, fy - 2, px + 3, fy - 2, P); putZ(L, R, px + 2, fy - 4, ['crawler']); putZ(L, R, x + n - 2, fy); addI(L, R.pick(['bandage', 'ammo']), px + pw - 2, fy - 4); }
+    else { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy, ['crawler']); if (R.ch(0.4)) addD(L, 'bench', x + 5, fy); }
+    x += n + 2;
+  }
+  for (let k = 20; k < W - 20; k += R.i(34, 46)) { addI(L, R.pick(['bandage', 'ammo']), k, fy); }
+  addD(L, 'subsign', 6, fy); addD(L, 'turnstile', W - 12, fy); L.exitX = (W - 6) * T; L.start = [3, fy]; addHint(L, 8, fy - 3, 'Electric rails zap in pulses: jump them!'); L.obj = 'Get through the tunnel: jump the electric rails!';
+  return L;
+}
+
+// ---- 3. PRISON: cell blocks locked by gates, opened with LEVERS ----
+function genPrison(R) {
+  const f = flav(), blocks = f === 'long' ? 5 : f === 'short' ? 3 : 4, bw = 26, W = blocks * bw + 14, H = 22, fy = 16;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.55, title: 'LEVEL', sub: MAPSEL.name || 'CELL BLOCK', kind: 'prison', place: 'prison' });
+  shell(L, W, H, fy); fill(L, 0, 0, W - 1, 5, B); band(L, 1, W - 2, 6, 15, 17, true); L.levers = [];
+  for (let b = 0; b < blocks; b++) {
+    const bx = 8 + b * bw; fill(L, bx + 2, 14, bx + 6, 14, P); fill(L, bx + 6, 12, bx + 11, 12, P); fill(L, bx + 10, 10, bx + 18, 10, P);      // stairs up to the walkway
+    const lx = bx + R.i(12, 16); L.levers.push({ x: lx, y: 9, id: 'K' + b, on: false, col: ['#ff4d4d', '#ffd21e', '#46d9ff', '#7dff8a', '#ff9ad0'][b % 5] });
+    for (let c = 0; c < 3; c++) { const cx = bx + 14 + c * 4; addD(L, 'cellbars', cx, fy); }
+    putZ(L, R, bx + 4, fy, ['shield']); putZ(L, R, bx + 12, fy, ['shield', 'brute']); putZ(L, R, bx + R.i(11, 16), 10, ['spitter']); putZ(L, R, bx + 20, fy, ['shield']);
+    if (R.ch(0.6)) addF(L, 'locker', bx + 8, fy, LOOT(R)); addI(L, R.pick(['bandage', 'ammo']), bx + 22, fy);
+    const gx = bx + bw - 2; if (b < blocks - 1) { L.gates.push({ id: 'K' + b, x: gx, y1: 6, y2: fy - 1, plates: [], open: false, anim: 0 }); fill(L, gx, 6, gx, fy - 1, GATE); }
+  }
+  addD(L, 'toilet', 4, fy); L.exitX = (W - 5) * T; L.start = [3, fy]; addHint(L, 5, fy - 3, 'Gates ahead: climb up and pull the lever (E)');
+  return L;
+}
+
+// ---- 4. FACTORY: conveyor belts, explosive barrels and spikes ----
+function genFactory(R) {
+  const f = flav(), W = f === 'long' ? 240 : f === 'short' ? 140 : 190, H = 20, fy = 15;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.42, title: 'LEVEL', sub: MAPSEL.name || 'THE FACTORY', place: 'factory' });
+  shell(L, W, H, fy); fill(L, 0, 0, W - 1, 2, B); band(L, 1, W - 2, 3, 14, 14, true);
+  let x = 10, dir = 1; while (x < W - 22) {
+    const k = R.pick(['belt', 'belt', 'barrels', 'spikes', 'catwalk']), n = R.i(12, 18);
+    if (k === 'belt') { for (let i = 2; i < n - 1; i++) L.grid[fy][x + i] = dir > 0 ? CONV_R : CONV_L; dir = -dir; putZ(L, R, x + 3, fy, ['exploder']); putZ(L, R, x + n - 3, fy, ['shield']); }
+    else if (k === 'barrels') { for (let i = 0; i < 3; i++) if (solid(x + 4 + i * 2, fy)) addZ(L, 'barrel', x + 4 + i * 2, fy); putZ(L, R, x + 5, fy); putZ(L, R, x + 9, fy, ['exploder']); }
+    else if (k === 'spikes') { const sx = x + R.i(3, 6), sw = R.i(2, 3); for (let i = 0; i < sw; i++) L.grid[fy - 1][sx + i] = SPIKE; putZ(L, R, x + 1, fy); putZ(L, R, sx + sw + 2, fy); }
+    else { const px = x + 2, pw = R.i(7, 10); fill(L, px, fy - 4, px + pw - 1, fy - 4, P); fill(L, px - 2, fy - 2, px - 1, fy - 2, P); putZ(L, R, px + 3, fy - 4); addF(L, 'toolbox', px + pw - 3, fy - 4, LOOT(R)); if (R.ch(0.6)) addZ(L, 'barrel', px + pw - 1, fy - 4); }
+    x += n + 2;
+  }
+  addD(L, 'pipes', 5, fy); L.exitX = (W - 6) * T; L.start = [3, fy]; addHint(L, 8, fy - 3, 'Belts push you around. Shoot the barrels from afar!'); L.obj = 'Cross the factory: belts push you, barrels explode!';
+  return L;
+}
+
+// ---- 5. GRAVEYARD: destroy the NESTS that keep spawning zombies ----
+function genGraveyard(R) {
+  const f = flav(), W = f === 'long' ? 200 : f === 'short' ? 110 : 150, H = 18, base = 14;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.38, title: 'LEVEL', sub: MAPSEL.name || 'THE GRAVEYARD', place: 'graveyard', rain: f === 'long' });
+  const hts = []; let hgt = 0; for (let x = 0; x < W; x++) { if (x > 6 && x < W - 8 && R.ch(0.18)) hgt = clamp(hgt + R.pick([-1, 1]), -2, 2); hts.push(hgt); }
+  const nests = f === 'short' ? 2 : f === 'long' ? 5 : 3, sp = (W - 40) / nests, nxs = []; for (let n = 0; n < nests; n++) { const nx = Math.floor(28 + sp * n + R.i(0, Math.floor(sp / 2))); nxs.push(nx); for (let k = -3; k <= 3; k++) hts[nx + k] = hts[nx]; }
+  for (let x = 0; x < W; x++) fill(L, x, base - hts[x], x, H - 1, B); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B);
+  for (const nx of nxs) { addZ(L, 'nest', nx, base - hts[nx]); for (let k = 0; k < 2; k++) { const zx = nx + R.i(-8, 8); putZ(L, R, zx, base - hts[clamp(zx, 0, W - 1)], ['crawler']); } }
+  for (let x = 12; x < W - 12; x += R.i(5, 9)) addD(L, R.pick(['tombstone', 'tombstone', 'deadtree', 'barrels']), x, base - hts[x]);
+  for (let x = 18; x < W - 14; x += R.i(30, 40)) addI(L, R.pick(['bandage', 'ammo']), x, base - hts[x]);
+  exitFlag(L, W - 5, base - hts[W - 5]); L.start = [3, base - hts[3]]; addHint(L, 6, base - 3, 'Destroy every NEST to unlock the exit!');
+  return L;
+}
+
+// ---- 6. STADIUM: survive waves of zombies in an arena ----
+function genStadium(R) {
+  const f = flav(), W = f === 'long' ? 84 : f === 'short' ? 54 : 68, H = 20, fy = 16, waves = f === 'long' ? 6 : f === 'short' ? 3 : 4;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE ARENA', kind: 'stadium', place: 'stadium' });
+  shell(L, W, H, fy); fill(L, 0, 0, W - 1, 1, B);
+  for (let i = 0; i < 4; i++) { fill(L, 1 + 4 * i, fy - (4 - i), 4 + 4 * i, fy - 1, B); fill(L, W - 5 - 4 * i, fy - (4 - i), W - 2 - 4 * i, fy - 1, B); }
+  fill(L, 21, fy - 3, 27, fy - 3, P); fill(L, W - 28, fy - 3, W - 22, fy - 3, P); fill(L, Math.floor(W / 2) - 4, fy - 6, Math.floor(W / 2) + 4, fy - 6, P);
+  L.spawns = []; for (const sx of [18, W - 19, Math.floor(W / 2) - 8, Math.floor(W / 2) + 8]) { let gy = 2; while (gy < H - 1 && !solid(sx, gy)) gy++; L.spawns.push([sx, gy]); }
+  L.waves = { count: waves, size: f === 'long' ? 5 : 4 }; addF(L, 'locker', Math.floor(W / 2) - 1, fy, ['ammo', 'bandage']); addF(L, 'locker', Math.floor(W / 2) + 3, fy, LOOT(R)); addI(L, 'ammo', 24, fy - 3); addI(L, 'bandage', W - 26, fy - 3);
+  addD(L, 'banner', 8, fy - 1); addD(L, 'banner', W - 12, fy - 1); addD(L, 'hoop', Math.floor(W / 2), fy); exitFlag(L, W - 4, fy - 4); L.start = [Math.floor(W / 2), fy]; addHint(L, Math.floor(W / 2) - 6, fy - 4, 'Survive every wave to open the exit!');
+  return L;
+}
+
+// ---- 7. MOON BASE: low gravity, huge jumps between floating islands ----
+function genMoon(R) {
+  const f = flav(), W = f === 'long' ? 260 : f === 'short' ? 150 : 200, H = 36, fy = H - 3;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.25, title: 'LEVEL', sub: MAPSEL.name || 'THE MOON', place: 'moon', sky: 'space' }); L.gmul = 0.38;
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, W - 1, H - 1, B);
+  for (let x = 3; x < W - 3; x++) L.grid[fy - 1][x] = (x % 9 === 4) ? PAD : SPIKE;
+  let x = 3, y = fy - 5; const isl = [];
+  while (x < W - 30) { const len = R.i(6, 10); fill(L, x, y, x + len - 1, y, B); isl.push([x, x + len - 1, y]); x += len + R.i(4, 8); y = clamp(y + R.i(-3, 3), fy - 8, fy - 4); }
+  const last = isl[isl.length - 1]; fill(L, last[1] + 1, last[2], last[1] + 8, last[2], B);
+  isl.forEach(([a, b, iy], i) => { if (i === 0 || i === isl.length - 1) return;
+    if (R.ch(0.5)) putZ(L, R, R.i(a + 1, b - 1), iy, ['flyer', 'jumper']); if (R.ch(0.25)) { const sx = R.i(a + 2, b - 2); L.grid[iy - 1][sx] = SPIKE; } if (R.ch(0.2)) addD(L, 'dome', R.i(a + 1, b - 4), iy); if (R.ch(0.25)) addF(L, 'locker', R.i(a + 1, b - 3), iy, LOOT(R)); if (R.ch(0.3)) addI(L, R.pick(['bandage', 'ammo']), b - 1, iy); });
+  exitFlag(L, last[1] + 5, last[2]); L.start = [4, isl[0][2]]; addHint(L, 5, isl[0][2] - 3, 'Low gravity! Jump FAR. Pads in the pit bounce you back up.'); L.obj = 'Cross the moon: low gravity, huge jumps!';
+  return L;
+}
+
+// ---- 8. PORTAL LAB: sealed rooms connected only by teleporters ----
+function genLab(R) {
+  const f = flav(), rooms = f === 'long' ? 6 : f === 'short' ? 3 : 4, rw = 26, W = rooms * rw + 2, H = 24, fy = 18;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.35, title: 'LEVEL', sub: MAPSEL.name || 'THE LAB', kind: 'hospital', place: 'lab' }); shell(L, W, H, fy); fill(L, 0, 0, W - 1, 1, B); band(L, 1, W - 2, 2, 17, 15, true); L.portals = [];
+  const cols = ['#ff4dff', '#4dffd6', '#ffd21e', '#46a8ff', '#ff9a2a'];
+  for (let r = 0; r < rooms; r++) {
+    const rx = 1 + r * rw; if (r > 0) fill(L, rx, 0, rx, fy - 1, B);
+    fill(L, rx + 5, fy - 3, rx + 11, fy - 3, P); fill(L, rx + 14, fy - 6, rx + 20, fy - 6, P);
+    if (R.ch(0.6)) for (let i = 0; i < 3; i++) L.grid[fy - 1][rx + 12 + i] = R.pick([SPIKE, ELEC]);
+    putZ(L, R, rx + 8, fy - 3, ['shield']); putZ(L, R, rx + 16, fy - 6, ['jumper']); putZ(L, R, rx + 12, fy, ['exploder']); putZ(L, R, rx + 20, fy, ['shield']); if (R.ch(0.5)) addF(L, 'cabinet', rx + 7, fy, LOOT(R)); addI(L, R.pick(['bandage', 'ammo']), rx + 18, fy - 6);
+    if (r < rooms - 1) { const pa = [rx + rw - 4, fy], pb = [rx + rw + 3, fy]; L.portals.push({ a: pa, b: pb, col: cols[r % cols.length] }); }
+  }
+  addD(L, 'monitor', 5, fy); exitFlag(L, W - 4, fy); L.start = [3, fy]; addHint(L, 6, fy - 3, 'Step into the glowing PORTAL to reach the next room');
+  return L;
+}
+
+// ---- 9. ICE CAVE: slippery floors, spike pits ----
+function genIce(R) {
+  const f = flav(), W = f === 'long' ? 230 : f === 'short' ? 130 : 170, H = 22, fy = 16;
+  const L = newLevel(W, H, { theme: 'hotel', dark: 0.2, title: 'LEVEL', sub: MAPSEL.name || 'THE ICE CAVE', place: 'ice', sky: 'cave' });
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, 0, W - 1, 2, B); fill(L, 0, fy, W - 1, H - 1, ICE);
+  for (let x = 8; x < W - 10; x += R.i(18, 26)) { const k = R.pick(['pit', 'ledge', 'wall']);
+    if (k === 'pit') { const pw = 3; fill(L, x, fy, x + pw - 1, H - 1, E); fill(L, x, fy + 2, x + pw - 1, H - 1, B); for (let i = 0; i < pw; i++) L.grid[fy + 1][x + i] = SPIKE; }
+    else if (k === 'ledge') { fill(L, x, fy - 3, x + 6, fy - 3, ICE); fill(L, x + 8, fy - 6, x + 13, fy - 6, ICE); putZ(L, R, x + 3, fy - 3, ['crawler']); putZ(L, R, x + 10, fy - 6, ['flyer']); addI(L, R.pick(['bandage', 'ammo']), x + 12, fy - 6); }
+    else { fill(L, x, fy - 2, x + 1, fy - 1, ICE); }
+    putZ(L, R, x - 5, fy, ['crawler']); putZ(L, R, x + 14, fy, ['flyer', 'crawler']); }
+  for (let x = 14; x < W - 12; x += R.i(9, 14)) addD(L, 'crystal', x, fy);
+  for (let x = 20; x < W - 20; x += R.i(40, 55)) if (solid(x, fy) && solid(x, fy + 1) && !solid(x, fy - 1) && !solid(x, fy - 2) && !solid(x - 1, fy - 1) && !solid(x + 1, fy - 1) && L.grid[fy - 1][x] === E && L.grid[fy - 1][x + 1] === E && solid(x + 1, fy)) addF(L, 'locker', x, fy, LOOT(R));
+  L.exitX = (W - 6) * T; L.start = [3, fy]; addHint(L, 6, fy - 3, 'The ice is slippery! Plan your stops.'); L.obj = 'Cross the ice cave: the floor is slippery!';
+  return L;
+}
+
+// ---- 10. STAMPEDE: a zombie horde chases you down a long road ----
+function genStampede(R) {
+  const f = flav(), W = f === 'long' ? 360 : f === 'short' ? 200 : 280, H = 18, fy = 14;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE CHASE', place: 'stampede', rain: f === 'fast' }); fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, W - 1, H - 1, B);
+  let x = 16; while (x < W - 20) {
+    const k = R.pick(['wall', 'crate', 'gap', 'plank', 'open', 'open']), n = R.i(10, 14);
+    if (k === 'wall') { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); }
+    else if (k === 'crate') { addD(L, 'crate', x + 3, fy); fill(L, x + 3, fy - 1, x + 3, fy - 1, B); }
+    else if (k === 'gap') { fill(L, x + 3, fy, x + 5, H - 1, E); fill(L, x + 3, H - 2, x + 5, H - 1, B); for (let i = 0; i < 3; i++) L.grid[H - 3][x + 3 + i] = SPIKE; }
+    else if (k === 'plank') { fill(L, x + 2, fy - 4, x + 7, fy - 4, P); addI(L, R.pick(['bandage', 'ammo']), x + 5, fy - 4); }
+    if (R.ch(0.55)) putZ(L, R, x + n - 3, fy, ['jumper']); x += n;
+  }
+  for (let k = 30; k < W - 30; k += R.i(40, 60)) addI(L, R.pick(['bandage', 'ammo']), k, fy);
+  const sp = (f === 'fast' ? 96 : 78); L.chase = { x0: -260, speed: sp, delay: 3 }; L.exitX = (W - 6) * T; L.start = [3, fy]; addHint(L, 7, fy - 3, 'RUN! Do not let the horde catch you!');
+  return L;
+}
+const LEVELS = [genRooftops, genBuilding, genArena, genTower, genSubway, genPrison, genFactory, genGraveyard, genStadium, genMoon, genLab, genIce, genStampede];   // the middle level rotates: hotel, office, school, restaurant
 
 // ---------- tutorial: one hand-made level that teaches everything step by step ----------
 function genTutorial(R) {
@@ -1267,7 +1458,7 @@ function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops
   G.stage++; if (G.stage > G.best) { G.best = G.stage; saveBest(G.best); Account.saveBest(G.stage); }
   const lv = Math.min(5, Math.floor((G.stage - 1) / 2));
   for (const p of G.players) if (p.bot) for (const g of p.guns) g.lv = Math.max(g.lv || 0, lv);   // bots keep up
-  const map = CONFIG.randomMaps ? pickMap(G.stage) : undefined, idx = map !== undefined ? MAPS[map].gen : (G.stage - 1) % LEVELS.length, seed = (Math.random() * 4294967295) >>> 0;
+  const map = CONFIG.randomMaps ? pickMap(G.stage) : undefined, idx = map !== undefined ? MAPS[map].gen : (G.stage - 1) % 3, seed = (Math.random() * 4294967295) >>> 0;
   loadLevel(idx, false, seed, map); screen = 'play'; shopOpen = false;
   if (Net.online) { Net.level = { stage: G.stage, idx, seed, map }; Net.send('level', Net.level); }
 }
@@ -1302,7 +1493,7 @@ function onKey(code) {
   if (screen === 'create') {
     const ti = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(code);
     if (ti >= 0) { const t = ED_TOOLS[ti]; if (EDS.tool === ti && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = ti; }
-    else if (code === 'Escape' || code === 'Backspace') { edSave(true); screen = 'mylevels'; }
+    else if (code === 'Escape' || code === 'Backspace') { if (EDS.optOpen) EDS.optOpen = false; else { edSave(true); screen = 'mylevels'; } }
     return;
   }
   if (screen === 'mylevels') { if (code === 'Escape' || code === 'Backspace') screen = 'title'; else if (code === 'KeyN') myLevelsClick(MYL_NEW[0] + 5, MYL_NEW[1] + 5); return; }
@@ -2841,6 +3032,10 @@ function drawDecor(kind, tx, fy) {
     case 'banner': { const c = ['#e0262c', '#2f7bff', '#ffd21e'][hash(tx, fy) % 3]; ctx.beginPath(); ctx.moveTo(x - 10, y - 170); ctx.lineTo(x + 50, y - 170); ctx.lineTo(x + 50, y - 120); ctx.lineTo(x + 20, y - 106); ctx.lineTo(x - 10, y - 120); ctx.closePath(); fs(c, 3); txt(['GO!', '#1', 'WIN', 'MVP'][hash(fy, tx) % 4], x + 20, y - 144, 14, '#fff', 'center', 3); break; }
     case 'heartballoon': ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 20, y - 52); ctx.lineTo(x + 20, y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 20, y - 52); ctx.bezierCurveTo(x - 6, y - 70, x + 2, y - 100, x + 20, y - 84); ctx.bezierCurveTo(x + 38, y - 100, x + 46, y - 70, x + 20, y - 52); ctx.closePath(); fs('#ff4d8a', 3); break;
     case 'umbrella': ctx.fillStyle = '#6a4228'; ctx.fillRect(x + 18, y - 80, 4, 80); ctx.beginPath(); ctx.moveTo(x - 14, y - 78); ctx.quadraticCurveTo(x + 20, y - 124, x + 54, y - 78); ctx.closePath(); fs('#ff5a5a', 3); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x + 6, y - 92); ctx.quadraticCurveTo(x + 20, y - 112, x + 34, y - 92); ctx.lineTo(x + 20, y - 80); ctx.closePath(); ctx.fill(); break;
+    case 'tombstone': ctx.beginPath(); ctx.moveTo(x + 6, y); ctx.lineTo(x + 6, y - 32); ctx.quadraticCurveTo(x + 6, y - 50, x + 20, y - 50); ctx.quadraticCurveTo(x + 34, y - 50, x + 34, y - 32); ctx.lineTo(x + 34, y); ctx.closePath(); fs('#8a93a8', 3); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 20, y - 40); ctx.lineTo(x + 20, y - 20); ctx.moveTo(x + 13, y - 33); ctx.lineTo(x + 27, y - 33); ctx.stroke(); break;
+    case 'deadtree': ctx.strokeStyle = OUT; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + 20, y); ctx.lineTo(x + 20, y - 60); ctx.moveTo(x + 20, y - 38); ctx.lineTo(x + 2, y - 66); ctx.moveTo(x + 20, y - 46); ctx.lineTo(x + 40, y - 74); ctx.moveTo(x + 20, y - 58); ctx.lineTo(x + 14, y - 84); ctx.stroke(); ctx.strokeStyle = '#4a3a30'; ctx.lineWidth = 5; ctx.stroke(); break;
+    case 'dome': ctx.beginPath(); ctx.arc(x + 40, y, 40, Math.PI, 0); ctx.closePath(); fs('rgba(170,220,255,0.35)', 3); rr(x + 2, y - 8, 76, 8, 2); fs('#8a93a8', 2.5); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(x + 26, y - 26, 8, 14, -0.6, 0, Math.PI * 2); ctx.fill(); break;
+    case 'crystal': for (const [dx, h, c] of [[8, 44, '#9fe8ff'], [20, 66, '#c8f4ff'], [32, 36, '#7fd0f0']]) { ctx.beginPath(); ctx.moveTo(x + dx - 7, y); ctx.lineTo(x + dx - 4, y - h * 0.8); ctx.lineTo(x + dx, y - h); ctx.lineTo(x + dx + 5, y - h * 0.75); ctx.lineTo(x + dx + 8, y); ctx.closePath(); fs(c, 2.5); } break;
     case 'jackolantern': ctx.beginPath(); ctx.ellipse(x + 20, y - 16, 20, 16, 0, 0, Math.PI * 2); fs('#ff8a2a', 3); ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.moveTo(x + 9, y - 20); ctx.lineTo(x + 14, y - 26); ctx.lineTo(x + 19, y - 20); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 22, y - 20); ctx.lineTo(x + 27, y - 26); ctx.lineTo(x + 32, y - 20); ctx.fill(); rr(x + 11, y - 12, 18, 5, 2); ctx.fill(); rr(x + 18, y - 36, 4, 6, 1); fs('#3a9a4a', 1.5); LV.lights.push({ x: x + 20, y: y - 16, r: 90, a: 0.7, flick: true }); break;
     case 'xmastree': ctx.fillStyle = '#6a4228'; ctx.fillRect(x + 16, y - 16, 8, 16); for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x + 20, y - 92 + i * 22); ctx.lineTo(x - 2 + i * -4, y - 50 + i * 18); ctx.lineTo(x + 42 + i * 4, y - 50 + i * 18); ctx.closePath(); fs('#2f9a4a', 2.5); } ['#ff4d5e', '#ffe14d', '#46d9ff', '#ff6ab0'].forEach((c, i) => { circ(x + 8 + i * 9, y - 40 - (i % 2) * 22, 3); ctx.fillStyle = c; ctx.fill(); }); ctx.fillStyle = '#ffe14d'; circ(x + 20, y - 94, 5); ctx.fill(); LV.lights.push({ x: x + 20, y: y - 50, r: 110, a: 0.7, tv: true }); break;
     case 'streetlamp': ctx.fillStyle = OUT; ctx.fillRect(x + 18, y - 170, 5, 170); ctx.fillRect(x + 18, y - 170, 30, 5); rr(x + 36, y - 168, 20, 10, 3); fs('#ffe9a8', 2); break;
@@ -3663,6 +3858,7 @@ function levelObjective() {
   if (LV.nestN && G.exitLock) { const k = G.zs.filter(z => !z.dead && z.type === 'nest').length; return k ? 'Destroy the nests (' + k + ' near)' : 'Destroy all the nests!'; }
   if (LV.levers && LV.levers.length && G.gates.some(g => !g.open && g.id !== undefined && !g.plates.length)) return 'Pull the levers (E) to open the gates';
   if (LV.portals && LV.portals.length && !LV.custom) return 'Step into the portals to teleport';
+  if (LV.obj) return LV.obj;
   if (LV.custom) return G.doors.some(d => !d.open) && G.keys <= 0 ? 'Find the KEY to open the doors, then reach the flag!' : G.boss && G.boss.state !== 'dead' ? 'Reach the flag (or beat the boss)!' : 'Reach the flag!';
   const gate = G.gates.find(g => !g.open);
   if (LV.theme === 'garage') return 'Defeat ' + (LV.boss ? LV.boss.name : 'the boss') + '!';
@@ -3768,24 +3964,31 @@ function drawScreen() {
 // ================= LEVEL CREATOR + ONLINE LEVELS (List 3) =================
 // Levels are saved as small JSON: { v, w, theme, tiles (w*18 chars: . # = - D), ents: [[kind, x, y, option]] }.
 // Anything loaded from the internet goes through cleanLevelData() first.
-const ED = { T: 24, top: 58, h: 18, minW: 30, maxW: 200, cols: 40 };
-const ED_TILES = { '.': E, '#': S, '=': P, '-': BEAM, 'D': DOOR }, ED_CH = { [E]: '.', [S]: '#', [P]: '=', [BEAM]: '-', [DOOR]: 'D' };
+const ED = { T: 24, top: 66, h: 18, minW: 30, maxW: 200, cols: 40 };
+const ED_TILES = { '.': E, '#': S, '=': P, '-': BEAM, 'D': DOOR, '^': SPIKE, 'J': PAD, '<': CONV_L, '>': CONV_R, 'I': ICE, 'Z': ELEC }, ED_CH = { [E]: '.', [S]: '#', [P]: '=', [BEAM]: '-', [DOOR]: 'D', [SPIKE]: '^', [PAD]: 'J', [CONV_L]: '<', [CONV_R]: '>', [ICE]: 'I', [ELEC]: 'Z' };
+const ED_COLS = { A: '#ff4d4d', B: '#46a8ff', C: '#7dff8a', D: '#ffd21e' }, ED_LETTERS = ['A', 'B', 'C', 'D'];
 const ED_TOOLS = [
   { id: 'block', label: 'BLOCK', tile: S }, { id: 'plank', label: 'PLANK', tile: P }, { id: 'beam', label: 'BEAM', tile: BEAM }, { id: 'door', label: 'DOOR', tile: DOOR },
   { id: 'erase', label: 'ERASE' }, { id: 'z', label: 'ZOMBIE', opts: ZT_LIST.slice() }, { id: 'b', label: 'BOSS' }, { id: 'f', label: 'CABINET', opts: ['random', 'bandage', 'ammo', 'gun', 'key'] },
   { id: 'k', label: 'KEY' }, { id: 'i', label: 'ITEM', opts: ['bandage', 'ammo', 'gun'] }, { id: 's', label: 'START' }, { id: 'x', label: 'EXIT' },
+  { id: 'spike', label: 'SPIKES', tile: SPIKE }, { id: 'pad', label: 'JUMP PAD', tile: PAD }, { id: 'convl', label: 'BELT LEFT', tile: CONV_L }, { id: 'convr', label: 'BELT RIGHT', tile: CONV_R }, { id: 'ice', label: 'ICE', tile: ICE }, { id: 'elec', label: 'ELECTRIC', tile: ELEC },
+  { id: 'pt', label: 'PORTAL', opts: ED_LETTERS }, { id: 'lv', label: 'LEVER', opts: ED_LETTERS }, { id: 'gt', label: 'GATE', opts: ED_LETTERS }, { id: 'sp', label: 'SPAWN' },
+];
+const ED_OPT = [      // level-wide rules (the OPTIONS button)
+  { k: 'g', label: 'GRAVITY', vals: ['NORMAL', 'LOW', 'MOON'], gm: [1, 0.62, 0.38] }, { k: 'a', label: 'RISING ACID', vals: ['OFF', 'SLOW', 'FAST'], sp: [0, 14, 28] },
+  { k: 'c', label: 'CHASING HORDE', vals: ['OFF', 'SLOW', 'FAST'], sp: [0, 62, 98] }, { k: 'w', label: 'ZOMBIE WAVES', vals: ['OFF', '3', '4', '5', '6'], n: [0, 3, 4, 5, 6] }, { k: 'k', label: 'SKY', vals: ['AUTO', 'SPACE', 'CAVE'], sky: ['', 'space', 'cave'] },
 ];
 const ED_THEMES = [{ id: 'sky', label: 'SKY' }, { id: 'rain', label: 'RAIN' }, { id: 'building', label: 'BUILDING' }, { id: 'garage', label: 'GARAGE' }];
 const ED_GUNS = ['shotgun', 'smg', 'rifle', 'revolver'];
 function newLevelData() {
   const w = 60; let t = ''; for (let y = 0; y < ED.h; y++) t += (y >= 15 ? '#' : '.').repeat(w);
-  return { v: 1, w, theme: 'sky', tiles: t, ents: [['s', 3, 14], ['x', w - 5, 14]] };
+  return { v: 1, w, theme: 'sky', tiles: t, ents: [['s', 3, 14], ['x', w - 5, 14]], o: { g: 0, a: 0, c: 0, w: 0, k: 0 } };
 }
 function cleanLevelData(d) {      // checks + repairs a level (never trust data from the internet)
   try { if (typeof d === 'string') d = JSON.parse(d); } catch (e) { return null; }
   if (!d || typeof d !== 'object') return null;
   const w = Math.round(+d.w); if (!(w >= ED.minW && w <= ED.maxW)) return null;
-  const t = typeof d.tiles === 'string' ? d.tiles : ''; if (t.length !== w * ED.h || /[^.#=\-D]/.test(t)) return null;
+  const t = typeof d.tiles === 'string' ? d.tiles : ''; if (t.length !== w * ED.h || /[^.#=\-D^J<>IZ]/.test(t)) return null;
   const theme = ED_THEMES.some(x => x.id === d.theme) ? d.theme : 'sky', ents = []; let nb = 0, nz = 0;
   for (const e of Array.isArray(d.ents) ? d.ents.slice(0, 400) : []) {
     if (!Array.isArray(e)) continue; const [k, x, y, o] = e;
@@ -3793,11 +3996,13 @@ function cleanLevelData(d) {      // checks + repairs a level (never trust data 
     const tool = ED_TOOLS.find(q => q.id === k); if (!tool || tool.tile !== undefined || k === 'erase') continue;
     if (tool.opts && !tool.opts.includes(o)) continue;
     if (k === 'b' && nb++ >= 1) continue; if (k === 'z' && nz++ >= 120) continue;
+    if (k === 'pt' && ents.filter(q => q[0] === 'pt').length >= 8) continue; if (k === 'lv' && ents.filter(q => q[0] === 'lv').length >= 8) continue; if (k === 'gt' && ents.filter(q => q[0] === 'gt').length >= 60) continue; if (k === 'sp' && ents.filter(q => q[0] === 'sp').length >= 12) continue;
     if ((k === 's' || k === 'x') && ents.some(q => q[0] === k)) continue;
     if (ents.some(q => q[1] === x && q[2] === y)) continue;
     ents.push(tool.opts ? [k, x, y, o] : [k, x, y]); if (ents.length >= 250) break;
   }
-  return { v: 1, w, theme, tiles: t, ents };
+  const o = {}; for (const od of ED_OPT) { const v = d.o && d.o[od.k]; o[od.k] = Number.isInteger(v) && v >= 0 && v < od.vals.length ? v : 0; }
+  return { v: 1, w, theme, tiles: t, ents, o };
 }
 function levelHash(d) { const s = JSON.stringify(cleanLevelData(d)); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
 function buildCustom(d, meta) {      // turns level data into a playable level
@@ -3808,9 +4013,13 @@ function buildCustom(d, meta) {      // turns level data into a playable level
   if (th === 'building' || th === 'garage') for (let y = 0; y < ED.h; y++) for (let x = 0; x < d.w; x++) L.bg[y][x] = th === 'garage' ? 8 : 9;
   if (th === 'building') for (let x = 3; x < d.w - 1; x += 8) L.lights.push({ x: x * T + 20, y: 3 * T, r: 260, a: 0.85, flick: false });
   for (let x = 0; x < d.w; x++) for (let y = 0; y < ED.h; y++) if (L.grid[y][x] === DOOR && (y === 0 || L.grid[y - 1][x] !== DOOR)) { let y2 = y; while (y2 + 1 < ED.h && L.grid[y2 + 1][x] === DOOR) y2++; L.doors.push({ x, y1: y, y2, open: false, anim: 0 }); }
-  L.start = [2, ED.h - 3];
+  L.start = [2, ED.h - 3]; L.levers = []; L.portals = []; L.spawns = []; const gts = {}, pts = {};
   for (const [k, x, y, o] of d.ents) {
     const fy = y + 1;
+    if (k === 'gt') { L.grid[y][x] = GATE; (gts[o] = gts[o] || []).push([x, y]); continue; }
+    if (k === 'lv') { L.levers.push({ x, y, id: 'E' + o, on: false, col: ED_COLS[o] }); continue; }
+    if (k === 'pt') { (pts[o] = pts[o] || []).push([x, fy]); continue; }
+    if (k === 'sp') { L.spawns.push([x, fy]); continue; }
     if (k === 'z') addZ(L, o, x, fy);
     else if (k === 'b') { L.boss = genBoss(R, 3, null); L.bossAt = [x, fy]; }
     else if (k === 'f') addF(L, 'cabinet', x, fy, o === 'random' ? LOOT(R) : o === 'gun' ? [R.pick(ED_GUNS)] : [o]);
@@ -3819,6 +4028,14 @@ function buildCustom(d, meta) {      // turns level data into a playable level
     else if (k === 's') L.start = [x, fy];
     else if (k === 'x') { L.exitX = x * T; L.exitY = fy * T; addD(L, 'flag', x, fy); }
   }
+  for (const id in gts) { const cols = {}; for (const [x, y] of gts[id]) (cols[x] = cols[x] || []).push(y); for (const x in cols) { const ys = cols[x].sort((a, b) => a - b); let a0 = ys[0], prev = a0; for (let i = 1; i <= ys.length; i++) { if (i === ys.length || ys[i] !== prev + 1) { L.gates.push({ id: 'E' + id, x: +x, y1: a0, y2: prev, plates: [], open: false, anim: 0 }); a0 = ys[i]; } prev = ys[i]; } } }
+  for (const id in pts) if (pts[id].length === 2) L.portals.push({ a: pts[id][0], b: pts[id][1], col: ED_COLS[id] });
+  const op = d.o || {}, od = k => ED_OPT.find(q => q.k === k);
+  if (op.g) L.gmul = od('g').gm[op.g];
+  if (op.a) L.acid = { y0: ED.h * T, speed: od('a').sp[op.a], delay: 6 };
+  if (op.c) L.chase = { x0: (L.start[0] - 9) * T, speed: od('c').sp[op.c], delay: 3 };
+  if (op.k) L.sky = od('k').sky[op.k];
+  if (op.w) { L.waves = { count: od('w').n[op.w], size: 4 }; if (!L.spawns.length) for (const sx of [3, d.w - 4]) { let gy = 0; while (gy < ED.h - 1 && !solid(sx, gy)) gy++; if (solid(sx, gy) && gy > 1) L.spawns.push([sx, gy]); } }
   return L;
 }
 function atExit(p) {      // touch the flag (levels with an exit height) or get past the exit line; locked while waves / nests remain
@@ -3918,9 +4135,10 @@ function myLevelsClick(x, y) {
 
 // ----- the editor -----
 const EDS = { d: null, draftId: null, tool: 0, opt: { z: 0, f: 0, i: 0 }, cam: 0, msg: '', msgT: 0, busy: false };
-const ED_BAR = { back: [6, 496, 84, 40], left: [96, 496, 48, 40], right: [150, 496, 48, 40], name: [204, 496, 200, 40], minus: [410, 496, 40, 40], plus: [500, 496, 40, 40],
-  theme: [546, 496, 106, 40], test: [658, 496, 88, 40], save: [752, 496, 88, 40], publish: [846, 496, 108, 40] };
-const edToolRect = i => [6 + i * 79, 6, 74, 46];
+const ED_BAR = { back: [6, 503, 84, 34], left: [96, 503, 48, 34], right: [150, 503, 48, 34], name: [204, 503, 200, 34], minus: [410, 503, 40, 34], plus: [500, 503, 40, 34],
+  theme: [546, 503, 106, 34], test: [658, 503, 88, 34], save: [752, 503, 88, 34], publish: [846, 503, 108, 34] };
+const edToolRect = i => [4 + (i % 12) * 79, 4 + Math.floor(i / 12) * 30, 76, 28];
+const edOptRow = i => [W / 2 - 250, 128 + i * 50, 500, 40], ED_OPT_DONE = [W / 2 - 100, 392, 200, 44];
 function openEditor(d) { EDS.d = d; EDS.draftId = d.id; EDS.cam = 0; EDS.msg = ''; screen = 'create'; }
 function edDraft() { return Drafts.get(EDS.draftId); }
 function edSay(m) { EDS.msg = m; EDS.msgT = 3; }
@@ -3944,7 +4162,7 @@ function edResize(dw) {
   d.tiles = t; d.w = w; d.ents = d.ents.filter(e => e[1] < w); EDS.cam = clamp(EDS.cam, 0, Math.max(0, w - ED.cols)); edChanged();
 }
 function edEdit() {      // called every frame while the editor is open: paint while the mouse / finger is held
-  if (!EDS.d) return; if (EDS.msgT > 0) EDS.msgT -= 1 / 60;
+  if (!EDS.d) return; if (EDS.msgT > 0) EDS.msgT -= 1 / 60; if (EDS.optOpen) return;
   const maxCam = Math.max(0, EDS.d.data.w - ED.cols);
   if (mouse.l && inRect(mouse.x, mouse.y, ED_BAR.left)) EDS.cam = Math.max(0, EDS.cam - 0.5);
   if (mouse.l && inRect(mouse.x, mouse.y, ED_BAR.right)) EDS.cam = Math.min(maxCam, EDS.cam + 0.5);
@@ -3964,6 +4182,10 @@ function edIcon(k, o, x, y, s) {      // little picture for each thing you can p
   else if (k === 'f') { rr(x + 3, y + 2, s - 6, s - 3, 3); fs('#a8683a', 2); ui(o === 'key' ? 'K' : o === 'gun' ? 'G' : o === 'ammo' ? 'A' : o === 'bandage' ? '+' : '?', c, m + 1, 10, '#fff', 'center', 900); }
   else if (k === 'k') { circ(c - 3, m, 4.5); fs('#ffd84a', 2); ctx.fillStyle = '#ffd84a'; ctx.fillRect(c, m - 2, 9, 4); }
   else if (k === 'i') { rr(x + 4, y + 5, s - 8, s - 9, 4); fs(o === 'gun' ? '#ffb45a' : o === 'ammo' ? '#ffe07a' : '#ff8aa0', 2); ui(o === 'gun' ? 'G' : o === 'ammo' ? 'A' : '+', c, m + 1, 10, INK, 'center', 900); }
+  else if (k === 'pt') { ctx.strokeStyle = ED_COLS[o] || '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(c, m, s * 0.26, s * 0.4, 0, 0, Math.PI * 2); ctx.stroke(); ui(String(o), c, m + 1, 9, '#fff', 'center', 900); }
+  else if (k === 'lv') { ctx.strokeStyle = ED_COLS[o] || '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(c, y + s - 3); ctx.lineTo(c + 5, y + 6); ctx.stroke(); circ(c + 5, y + 6, 3); fs(ED_COLS[o] || '#fff', 1.2); ui(String(o), c - 6, y + s - 8, 8, '#fff', 'center', 900); }
+  else if (k === 'gt') { rr(x + 3, y, s - 6, s, 1); fs(ED_COLS[o] || '#fff', 1.5); ctx.strokeStyle = OUT; ctx.lineWidth = 1.2; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + 3 + i * (s - 6) / 4, y); ctx.lineTo(x + 3 + i * (s - 6) / 4, y + s); ctx.stroke(); } ui(String(o), c, m + 1, 9, INK, 'center', 900); }
+  else if (k === 'sp') { circ(c, m, s * 0.32); ctx.fillStyle = '#ff4d4d'; ctx.fill(); ui('!', c, m + 1, 11, '#fff', 'center', 900); }
   else if (k === 's') { ctx.fillStyle = OUT; ctx.fillRect(x + 5, y + 2, 3, s - 2); ctx.beginPath(); ctx.moveTo(x + 8, y + 3); ctx.lineTo(x + s - 2, y + 7); ctx.lineTo(x + 8, y + 12); ctx.closePath(); fs('#3fcf5a', 1.5); }
   else if (k === 'x') { ctx.fillStyle = OUT; ctx.fillRect(x + 5, y + 2, 3, s - 2); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? '#fff' : OUT; ctx.fillRect(x + 8 + i * 3.5, y + 3 + j * 4, 3.5, 4); } }
 }
@@ -3972,6 +4194,11 @@ function edTile(v, x, y, s) {
   else if (v === P) { rr(x, y + 1, s, 7, 2); fs('#c08a4a', 1.5); }
   else if (v === BEAM) { rr(x, y + 4, s, s - 8, 2); fs('#f2c032', 1.5); ctx.fillStyle = OUT; for (let i = 0; i < 3; i++) ctx.fillRect(x + 3 + i * 8, y + 6, 3, s - 12); }
   else if (v === DOOR) { rr(x + 2, y, s - 4, s, 2); fs('#7a4a2a', 1.5); ctx.fillStyle = '#ffd84a'; circ(x + s - 7, y + s / 2, 2); ctx.fill(); }
+  else if (v === SPIKE) { ctx.fillStyle = '#d0d6e4'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x + 2 + i * 7, y + s - 2); ctx.lineTo(x + 5.5 + i * 7, y + 5); ctx.lineTo(x + 9 + i * 7, y + s - 2); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 1; ctx.stroke(); } }
+  else if (v === PAD) { rr(x + 3, y + s - 8, s - 6, 6, 2); fs('#3fcf5a', 1.5); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 7, y + s - 8); ctx.lineTo(x + s - 7, y + s - 13); ctx.stroke(); }
+  else if (v === CONV_L || v === CONV_R) { rr(x, y + 2, s, s - 4, 3); fs('#3a3f4d', 1.5); ctx.fillStyle = '#ffd21e'; const dr = v === CONV_R ? 1 : -1; for (const cx2 of [x + 7, x + 16]) { ctx.beginPath(); ctx.moveTo(cx2 - 3 * dr, y + 7); ctx.lineTo(cx2 + 3 * dr, y + s / 2); ctx.lineTo(cx2 - 3 * dr, y + s - 7); ctx.closePath(); ctx.fill(); } }
+  else if (v === ICE) { rr(x, y, s, s, 2); fs('#bfe8ff', 1.5); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(x + 3, y + 3, 7, 2); }
+  else if (v === ELEC) { ctx.fillStyle = '#46d9ff'; ctx.fillRect(x + 2, y + s - 12, 4, 12); ctx.fillRect(x + s - 6, y + s - 12, 4, 12); ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + 6, y + s - 10); ctx.lineTo(x + 11, y + s - 15); ctx.lineTo(x + 14, y + s - 9); ctx.lineTo(x + s - 6, y + s - 12); ctx.stroke(); }
 }
 function drawEditor() {
   edEdit(); const d = EDS.d; if (!d) { screen = 'mylevels'; return; }
@@ -3991,25 +4218,37 @@ function drawEditor() {
   ctx.restore();
   ctx.fillStyle = OUT; ctx.fillRect(0, 0, W, ED.top - 2); ctx.fillRect(0, ED.top + ED.h * s, W, H);
   ED_TOOLS.forEach((t, i) => {
-    const r = edToolRect(i), on = EDS.tool === i; panel(r[0], r[1], r[2], r[3], { r: 9, fill: on ? '#ffd21e' : '#ffffff', border: on ? '#ffd21e' : null });
-    if (t.tile !== undefined) edTile(t.tile, r[0] + 6, r[1] + 11, 22); else if (t.id !== 'erase') edIcon(t.id, t.opts ? t.opts[EDS.opt[t.id] || 0] : null, r[0] + 6, r[1] + 11, 22);
-    else { ctx.strokeStyle = '#e0262c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r[0] + 9, r[1] + 14); ctx.lineTo(r[0] + 25, r[1] + 30); ctx.moveTo(r[0] + 25, r[1] + 14); ctx.lineTo(r[0] + 9, r[1] + 30); ctx.stroke(); }
-    ui(t.label, r[0] + 46, r[1] + 17, 9, INK, 'center', 900);
-    if (t.opts) ui(String(t.opts[EDS.opt[t.id] || 0]).toUpperCase().slice(0, 8), r[0] + 46, r[1] + 33, 8, '#2f7bff', 'center', 900);
+    const r = edToolRect(i), on = EDS.tool === i; panel(r[0], r[1], r[2], r[3], { r: 8, fill: on ? '#ffd21e' : '#ffffff', border: on ? '#ffd21e' : null });
+    if (t.tile !== undefined) edTile(t.tile, r[0] + 3, r[1] + 3, 22); else if (t.id !== 'erase') edIcon(t.id, t.opts ? t.opts[EDS.opt[t.id] || 0] : null, r[0] + 3, r[1] + 3, 22);
+    else { ctx.strokeStyle = '#e0262c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r[0] + 7, r[1] + 7); ctx.lineTo(r[0] + 21, r[1] + 21); ctx.moveTo(r[0] + 21, r[1] + 7); ctx.lineTo(r[0] + 7, r[1] + 21); ctx.stroke(); }
+    ui(t.label, r[0] + 51, r[1] + (t.opts ? 10 : 15), 8, INK, 'center', 900);
+    if (t.opts) ui(String(t.opts[EDS.opt[t.id] || 0]).toUpperCase().slice(0, 9), r[0] + 51, r[1] + 21, 8, '#2f7bff', 'center', 900);
   });
+  { const r = edToolRect(ED_TOOLS.length), anyOpt = (EDS.d.data.o && Object.values(EDS.d.data.o).some(v => v)); panel(r[0], r[1], r[2], r[3], { r: 8, fill: EDS.optOpen ? '#ffd21e' : '#ffffff', border: EDS.optOpen || anyOpt ? '#2f7bff' : null }); ui('OPTIONS', r[0] + r[2] / 2, r[1] + 11, 9, INK, 'center', 900); ui(anyOpt ? 'rules on' : 'gravity, acid...', r[0] + r[2] / 2, r[1] + 21, 7, '#2f7bff', 'center', 900); }
   const B = ED_BAR, dr = edDraft(), beaten = dr && dr.beaten && dr.beaten === levelHash(L);
   button(B.back, 'BACK', { size: 12 }); button(B.left, '<', {}); button(B.right, '>', {});
   button(B.name, (dr ? dr.name : 'Level').slice(0, 18), { size: 12 }); button(B.minus, '-', {}); ui(L.w + ' wide', B.minus[0] + 70, B.minus[1] + 21, 10, '#fff', 'center', 900); button(B.plus, '+', {});
   button(B.theme, (ED_THEMES.find(t => t.id === L.theme) || ED_THEMES[0]).label, { size: 12 });
   button(B.test, 'TEST', { size: 13, primary: true }); button(B.save, 'SAVE', { size: 13 });
   button(B.publish, dr && dr.published ? 'PUBLISHED' : 'PUBLISH', { size: 12, primary: !!beaten && !(dr && dr.published) });
+  if (EDS.optOpen) drawEdOptions();
   const hint = EDS.msgT > 0 ? EDS.msg : hc ? 'Tile ' + hc[0] + ', ' + hc[1] + '  ·  tap a tool again to change its type' : (beaten ? 'You beat this level - you can PUBLISH it!' : 'Build, then TEST it. Beat your own level to unlock PUBLISH.');
   pill(W / 2, ED.top + ED.h * s - 16, hint, EDS.msgT > 0 ? '#ffe07a' : UI.dim, 'center', 11);
+}
+function drawEdOptions() {
+  dim(0.6); panel(W / 2 - 280, 86, 560, 370, { accent: '#2f7bff' }); ui('LEVEL OPTIONS', W / 2, 110, 20, INK, 'center', 900);
+  const o = EDS.d.data.o || (EDS.d.data.o = {});
+  ED_OPT.forEach((od, i) => { const r = edOptRow(i), v = o[od.k] || 0, hv = inRect(mouse.x, mouse.y, r); if (hv) uiHover = true; panel(r[0], r[1], r[2], r[3], { r: 10, flat: true, fill: hv ? '#fff8d6' : '#f0f3ff', border: hv ? UI.gold : '#c8d0f0' }); ui(od.label, r[0] + 16, r[1] + 21, 14, INK, 'left', 900); button([r[0] + r[2] - 150, r[1] + 5, 140, 30], od.vals[v], { size: 12, primary: v > 0 }); });
+  button(ED_OPT_DONE, 'DONE', { primary: true }); ui('Tap a row to change it. Zombie waves + nests lock your exit until they are cleared.', W / 2, 372, 10, '#6b7299', 'center', 700);
 }
 function edValid() {
   const L = EDS.d.data; if (!L.ents.some(e => e[0] === 's')) return 'Place a START flag first'; if (!L.ents.some(e => e[0] === 'x')) return 'Place an EXIT flag first';
   const doors = (L.tiles.match(/D/g) || []).length, keysN = L.ents.filter(e => e[0] === 'k' || (e[0] === 'f' && e[3] === 'key')).length;
   if (doors && !keysN) return 'You have doors but no KEY (place a key or a cabinet with a key)';
+  for (const c of ED_LETTERS) {
+    const pts = L.ents.filter(e => e[0] === 'pt' && e[3] === c).length, lvs = L.ents.filter(e => e[0] === 'lv' && e[3] === c).length, gts = L.ents.filter(e => e[0] === 'gt' && e[3] === c).length;
+    if (pts === 1 || pts > 2) return 'PORTAL ' + c + ' needs exactly 2 portals (you placed ' + pts + ')'; if (lvs && !gts) return 'LEVER ' + c + ' has no GATE ' + c; if (gts && !lvs) return 'GATE ' + c + ' has no LEVER ' + c;
+  }
   return '';
 }
 async function edSave(quiet) {
@@ -4038,6 +4277,12 @@ function edRename() {
 }
 function editorClick(x, y) {
   if (!EDS.d) return; const B = ED_BAR;
+  if (EDS.optOpen) {
+    if (inRect(x, y, ED_OPT_DONE)) { EDS.optOpen = false; return; }
+    ED_OPT.forEach((od, i) => { if (inRect(x, y, edOptRow(i))) { const o = EDS.d.data.o || (EDS.d.data.o = {}); o[od.k] = ((o[od.k] || 0) + 1) % od.vals.length; edChanged(); SFX.play('menu'); } });
+    return;
+  }
+  if (inRect(x, y, edToolRect(ED_TOOLS.length))) { EDS.optOpen = true; SFX.play('menu'); return; }
   for (let i = 0; i < ED_TOOLS.length; i++) if (inRect(x, y, edToolRect(i))) {
     const t = ED_TOOLS[i]; if (EDS.tool === i && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = i; SFX.play('menu'); return;
   }
@@ -4913,7 +5158,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

@@ -28,15 +28,16 @@ function reach(startX, startY) {
   const v2 = (x, y) => x >= 0 && x < w && y >= 1 && y < h && !so(x, y) && !so(x, y - 1);
   const crawl = (x, y) => x >= 0 && x < w && y >= 0 && y < h && !so(x, y) && sp(x, y + 1);
   const ledges = []; for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) if (v2(x, y) && so(x, y + 1)) ledges.push([x, y]);
+  const gm = L.gmul || 1, UP = Math.max(3, Math.floor(3.2 / gm)), GAP = Math.max(4, Math.floor(4 / gm));
   const seen = new Uint8Array(w * h), q = []; const push = (x, y) => { if (!(v2(x, y) || crawl(x, y))) return; const id = y * w + x; if (!seen[id]) { seen[id] = 1; q.push(id); } };
   push(startX, startY);
-  while (q.length) {
+  const flood = () => { while (q.length) {
     const a = q.pop(), x = a % w, y = (a / w) | 0;
     if (!sp(x, y + 1)) { push(x, y + 1); push(x - 1, y + 1); push(x + 1, y + 1); continue; }
     push(x - 1, y); push(x + 1, y);
     if (!v2(x, y)) continue;
-    for (let dy = 1; dy <= 3; dy++) { if (so(x, y - dy - 1)) break; for (let dx = -3; dx <= 3; dx++) if (v2(x + dx, y - dy) && sp(x + dx, y - dy + 1)) push(x + dx, y - dy); }
-    for (const dir of [-1, 1]) for (let dx = 2; dx <= 4; dx++) {
+    for (let dy = 1; dy <= UP; dy++) { if (so(x, y - dy - 1)) break; for (let dx = -3; dx <= 3; dx++) if (v2(x + dx, y - dy) && sp(x + dx, y - dy + 1)) push(x + dx, y - dy); }
+    for (const dir of [-1, 1]) for (let dx = 2; dx <= GAP; dx++) {
       let clear = true; for (let k = 1; k <= dx && clear; k++) clear = !so(x + dir * k, y) && !so(x + dir * k, y - 1); if (!clear) break;
       for (let dd = 0; dd <= 6; dd++) if (v2(x + dir * dx, y + dd) && sp(x + dir * dx, y + dd + 1)) { push(x + dir * dx, y + dd); break; }
     }
@@ -46,7 +47,9 @@ function reach(startX, startY) {
       if (sy > (by + 2) * T && Math.abs(sx - tx) < T / 2 + 13) continue;     // directly underneath: can't pop up
       const hit = D.castRayHit(sx, sy, Math.atan2(ty - sy, tx - sx), 520); if (hit && hit.tx === bx && hit.ty === by + 1) push(bx, by);
     }
-  }
+  } };
+  flood();
+  for (let again = true; again;) { again = false; for (const pr of (L.portals || [])) for (const [a, b] of [[pr.a, pr.b], [pr.b, pr.a]]) if (seen[(a[1] - 1) * w + a[0]] && !seen[(b[1] - 1) * w + b[0]]) { push(b[0], b[1] - 1); again = true; } flood(); }
   return seen;
 }
 const node = (x, y) => y * D.LV.w + x;
@@ -60,12 +63,13 @@ for (const cs of cases) {
     const bad = m => genFails.push('L' + (lvl + 1) + ' #' + s + ' n' + n + ': ' + m);
     const inSolid = b => { for (let ty = Math.floor(b.y / T); ty <= Math.floor((b.y + b.h - 1) / T); ty++) for (let tx = Math.floor(b.x / T); tx <= Math.floor((b.x + b.w - 1) / T); tx++) if (D.solid(tx, ty)) return true; return false; };
     if (G.zs.some(inSolid)) bad('zombie inside wall');
-    if (G.furn.some(f => inSolid(f) || !D.solid(Math.floor((f.x + f.w / 2) / T), Math.floor((f.y + f.h + 2) / T)))) bad('furniture not on a floor');
+    if (G.furn.some(f => inSolid(f) || !D.solidOrPlat(Math.floor((f.x + f.w / 2) / T), Math.floor((f.y + f.h + 2) / T)))) bad('furniture not on a floor');
     if (G.players.some(inSolid)) bad('player start inside wall');
     let seen = reach(L.start[0], L.start[1] - 1);
+    const levSeen = []; { const gs = G.gates.filter(g => !g.plates.length).sort((a, b) => (a.id < b.id ? -1 : 1)); for (const l of (L.levers || [])) { const closed = gs.filter(g => g.id >= l.id), opened = gs.filter(g => g.id < l.id); for (const g of closed) for (let y = g.y1; y <= g.y2; y++) L.grid[y][g.x] = 3; for (const g of opened) for (let y = g.y1; y <= g.y2; y++) L.grid[y][g.x] = 0; const sn = reach(L.start[0], L.start[1] - 1); if (!sn[node(l.x, l.y)]) bad('lever ' + l.id + ' not reachable'); for (const g of gs) for (let y = g.y1; y <= g.y2; y++) L.grid[y][g.x] = 6; } }
     for (const g of G.gates) {
       const got = g.plates.filter(pl => seen[node(Math.floor((pl.x + 4) / T), Math.round((pl.y + pl.h) / T) - 1)]).length;
-      if (got < Math.min(3, n)) bad('only ' + got + ' plates reachable');
+      if (g.plates.length && got < Math.min(3, n)) bad('only ' + got + ' plates reachable');
       for (let y = g.y1; y <= g.y2; y++) L.grid[y][g.x] = 0;
     }
     seen = reach(L.start[0], L.start[1] - 1);
@@ -75,7 +79,8 @@ for (const cs of cases) {
       for (const d of G.doors) for (let y = d.y1; y <= d.y2; y++) L.grid[y][d.x] = 0;
       seen = reach(L.start[0], L.start[1] - 1);
     }
-    if (L.theme !== 'garage') { let ex = false; for (let i = 0; i < seen.length && !ex; i++) if (seen[i] && (i % L.w) * T > L.exitX) ex = true; if (!ex) bad('exit not reachable'); }
+    if (L.exitY !== undefined) { const ex = Math.floor(L.exitX / T), ey = Math.round(L.exitY / T); let okx = false; for (let dx = -1; dx <= 1; dx++) for (let dy = 1; dy <= 2; dy++) if (seen[node(ex + dx, ey - dy)]) okx = true; if (!okx) bad('exit flag not reachable'); if (L.exitX < 0 || L.exitX > L.w * T) bad('exit outside the level'); }
+    else if (L.theme !== 'garage') { let ex = false; for (let i = 0; i < seen.length && !ex; i++) if (seen[i] && (i % L.w) * T > L.exitX) ex = true; if (!ex) bad('exit not reachable'); }
     else if (!G.boss) bad('no boss');
   }
 }
@@ -336,7 +341,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.startRun(1); { const p0 = D.G.players[0]; p0.guns = [{ id: 'pistol', mag: 12, res: 99, lv: 0 }]; p0.gi = 0; D.Daily.bump('kills', 1, false, { type: 'walker', fam: 'pistol' }); ok(D.Daily.prog[0] === 0, 'only the right monster counts');
     D.Daily.bump('kills', 1, false, { type: 'crawler', fam: 'rifle' }); ok(D.Daily.prog[0] === 0, 'only the right gun counts'); D.Daily.bump('kills', 1, false, { type: 'crawler', fam: 'pistol' }); D.Daily.bump('kills', 1, false, { type: 'crawler', fam: 'pistol' }); ok(D.Daily.paid[0], 'matching kills finish it'); }
   ok(D.MAPS.length >= 100 && new Set(D.MAPS.map(m => m.name)).size === D.MAPS.length, D.MAPS.length + ' different maps');
-  D.MapBag.reset(); const first = []; const normals = D.MAPS.filter(m => m.gen !== 2).length; for (let i = 0; i < normals; i++) first.push(D.pickMap(1)); ok(new Set(first).size === normals && first.every(id => D.MAPS[id].gen !== 2), 'no map repeats until every map has been played');
+  D.MapBag.reset(); { const typesN = new Set(D.MAPS.filter(m => m.gen !== 2).map(m => m.gen)).size, round = [], roundIds = []; for (let i = 0; i < typesN; i++) { const id = D.pickMap(1); roundIds.push(id); round.push(D.MAPS[id].gen); } ok(new Set(round).size === typesN && !round.includes(2), 'every map TYPE appears once per round (' + typesN + ' different types)');
+    const per = {}; for (const id of roundIds) (per[D.MAPS[id].gen] = per[D.MAPS[id].gen] || []).push(id); for (let i = 0; i < 400; i++) { const id = D.pickMap(1), g = D.MAPS[id].gen; (per[g] = per[g] || []).push(id); } ok(Object.keys(per).every(g => { const n = D.MAPS.filter(m => m.gen === +g).length, seq = per[g]; for (let i = 0; i + n <= seq.length; i += n) if (new Set(seq.slice(i, i + n)).size !== n) return false; return true; }), 'inside a map type, no map repeats until all of that type were played'); }
   ok(D.pickMap(5) !== undefined && D.MAPS[D.pickMap(5)].gen === 2 && D.MAPS[D.pickMap(10)].gen === 2, 'every 5th stage is a boss arena');
   D.CONFIG.randomMaps = true; const sigs2 = new Set(), gens = new Set(); for (let i = 0; i < 12; i++) { D.startRun(1); gens.add(D.G.level); sigs2.add(D.LV.sub); } ok(sigs2.size > 6 && gens.size >= 2, 'runs start on random maps (' + sigs2.size + ' different in 12 runs)');
   D.startRun(1); const used = [D.G.mapId]; for (let i = 0; i < 6; i++) { D.nextLevel(); used.push(D.G.mapId); } ok(new Set(used).size === used.length && D.G.stage === 7 && used.every(id => id !== undefined), 'stages 1-7 each get a different random map'); ok(D.MAPS[used[4]].gen === 2, 'stage 5 is the boss'); D.CONFIG.randomMaps = false;
@@ -438,6 +444,43 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   { let e = ''; try { D.startRun(1); for (const nm of ['nest', 'barrel']) { const z = D.spawnZombie(nm, 10, 14, 1); D.G.zs.push(z); D.render(); } D.G.zs = []; custom(70, 20, L => { flat(L); L.start = [5, 14]; L.acid = { y0: 18 * T, speed: 30, delay: 0 }; L.chase = { x0: 100, speed: 20, delay: 0 }; L.portals = [{ a: [8, 14], b: [20, 14], col: '#4dffd6' }]; L.levers = [{ x: 9, y: 13, id: 'A', on: false }];
       for (let x = 12; x < 20; x++) { L.grid[13][x] = [TL.SPIKE, TL.PAD, TL.CONV_L, TL.CONV_R, TL.ICE, TL.ELEC][x % 6]; } }); D.startRun(1); for (let i = 0; i < 30; i++) { D.tick(1 / 60, [In({})]); D.render(); } } catch (x) { e = x.message; } ok(!e, 'every new tile + object draws without errors' + (e ? ' ' + e : '')); }
 }
+// ---------- CREATOR: every new piece ----------
+{ const TL = D.TILE; D.Drafts.list = []; D.openMyLevels(); D.myLevelsClick(D.MYL_NEW[0] + 5, D.MYL_NEW[1] + 5); const Ld = () => D.EDS.d.data;
+  const tool = id => { const i = D.ED_TOOLS.findIndex(q => q.id === id), r = D.edToolRect(i); D.editorClick(r[0] + 5, r[1] + 5); };
+  const cellXY = (cx, cy) => [(cx - D.EDS.cam) * D.ED.T + 5, D.ED.top + cy * D.ED.T + 5];
+  const paint = (id, cx, cy) => { tool(id); const [x, y] = cellXY(cx, cy); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); D.mouse.l = false; };
+  const place = (id, cx, cy, oi) => { tool(id); if (oi !== undefined) D.EDS.opt[id] = oi; const [x, y] = cellXY(cx, cy); D.editorClick(x, y); };
+  const tileAt = (cx, cy) => Ld().tiles[cy * Ld().w + cx];
+  ok(D.ED_TOOLS.length >= 22 && ['spike', 'pad', 'convl', 'convr', 'ice', 'elec', 'pt', 'lv', 'gt', 'sp'].every(id => D.ED_TOOLS.some(q => q.id === id)), 'the creator has every new piece (' + D.ED_TOOLS.length + ' tools)');
+  { const zt = D.ED_TOOLS.find(q => q.id === 'z'); ok(zt.opts.includes('nest') && zt.opts.includes('barrel'), 'NEST and BARREL are zombie choices'); }
+  ok(Array.from({ length: D.ED_TOOLS.length + 1 }, (_, i) => D.edToolRect(i)).every(r => r[0] >= 0 && r[0] + r[2] <= 960 && r[1] + r[3] <= D.ED.top - 2), 'all tool buttons fit on screen above the grid');
+  paint('spike', 10, 14); paint('pad', 12, 14); paint('convl', 14, 15); paint('convr', 15, 15); paint('ice', 16, 15); paint('elec', 18, 14);
+  ok(tileAt(10, 14) === '^' && tileAt(12, 14) === 'J' && tileAt(14, 15) === '<' && tileAt(15, 15) === '>' && tileAt(16, 15) === 'I' && tileAt(18, 14) === 'Z', 'you can paint spikes, pads, belts, ice and electric rails');
+  place('pt', 20, 14, 0); place('pt', 40, 14, 0); place('lv', 22, 14, 1); place('gt', 30, 12, 1); place('gt', 30, 13, 1); place('gt', 30, 14, 1); place('sp', 35, 14); place('z', 45, 14, ED_NEST()); place('z', 47, 14, ED_BARREL());
+  function ED_NEST() { return D.ED_TOOLS.find(q => q.id === 'z').opts.indexOf('nest'); } function ED_BARREL() { return D.ED_TOOLS.find(q => q.id === 'z').opts.indexOf('barrel'); }
+  ok(Ld().ents.filter(e => e[0] === 'pt').length === 2 && Ld().ents.some(e => e[0] === 'lv' && e[3] === 'B') && Ld().ents.filter(e => e[0] === 'gt' && e[3] === 'B').length === 3 && Ld().ents.some(e => e[0] === 'sp') && Ld().ents.some(e => e[0] === 'z' && e[3] === 'nest') && Ld().ents.some(e => e[0] === 'z' && e[3] === 'barrel'), 'portals, lever, gate, spawn marker, nest and barrel can be placed');
+  D.Drafts.list[0].beaten = D.levelHash(Ld());
+  { const r = D.edToolRect(D.ED_TOOLS.length); D.editorClick(r[0] + 5, r[1] + 5); ok(D.EDS.optOpen, 'OPTIONS opens the level rules'); let eo = ''; try { D.render(); } catch (e) { eo = e.message; } ok(!eo, 'the options panel draws');
+    D.ED_OPT.forEach((od, i) => { const rr2 = D.edOptRow(i); D.editorClick(rr2[0] + 5, rr2[1] + 5); if (od.k === 'w') D.editorClick(rr2[0] + 5, rr2[1] + 5); }); ok(Ld().o.g === 1 && Ld().o.a === 1 && Ld().o.c === 1 && Ld().o.w === 2 && Ld().o.k === 1, 'each rule row cycles its value'); ok(!D.Drafts.list[0].beaten, 'changing a rule means you must beat the level again');
+    D.editorClick(D.ED_OPT_DONE[0] + 5, D.ED_OPT_DONE[1] + 5); ok(!D.EDS.optOpen, 'DONE closes the options'); }
+  ok(D.edValid() === '', 'a level with all the new pieces is valid');
+  const lvl = D.buildCustom(Ld(), { name: 'x' });
+  ok(lvl.grid[14][10] === TL.SPIKE && lvl.grid[14][12] === TL.PAD && lvl.grid[15][14] === TL.CONV_L && lvl.grid[15][15] === TL.CONV_R && lvl.grid[15][16] === TL.ICE && lvl.grid[14][18] === TL.ELEC, 'the built level has the new tiles');
+  ok(lvl.portals.length === 1 && lvl.portals[0].a[0] === 20 && lvl.portals[0].b[0] === 40 && lvl.portals[0].a[1] === 15, 'two portals with the same letter become a portal pair');
+  ok(lvl.levers.length === 1 && lvl.levers[0].id === 'EB' && lvl.gates.length === 1 && lvl.gates[0].id === 'EB' && lvl.gates[0].y1 === 12 && lvl.gates[0].y2 === 14 && lvl.grid[13][30] === TL.GATE, 'a lever + gate pieces with the same letter become a working gate');
+  ok(lvl.spawns.length === 1 && lvl.gmul === 0.62 && lvl.acid && lvl.chase && lvl.waves && lvl.waves.count === 4 && lvl.sky === 'space', 'the options become rules (gravity, acid, horde, waves, sky)');
+  ok(lvl.ents.some(e => e.type === 'nest') && lvl.ents.some(e => e.type === 'barrel'), 'the nest and barrel are in the level');
+  { Ld().o = { g: 0, a: 0, c: 0, w: 0, k: 0 }; D.playCustom(Ld(), 'test', { draftId: D.Drafts.list[0].id, name: 'x' }); let ep = ''; try { run(240, () => { invuln(); return { x: 1 }; }); D.render(); } catch (e) { ep = e.message; } ok(!ep && D.screen === 'play' && D.LV.custom, 'a level with all the new pieces plays (portal, gate, nest...)' + (ep ? ' ' + ep : '')); D.leaveCustom(); }
+  place('pt', 5, 12, 2); ok(/PORTAL C/.test(D.edValid()), 'a lonely portal is refused (needs exactly 2)'); D.EDS.d.data.ents = D.EDS.d.data.ents.filter(e => !(e[0] === 'pt' && e[3] === 'C'));
+  place('lv', 6, 12, 3); ok(/LEVER D has no GATE D/.test(D.edValid()), 'a lever without a gate is refused'); D.EDS.d.data.ents = D.EDS.d.data.ents.filter(e => !(e[0] === 'lv' && e[3] === 'D'));
+  place('gt', 7, 12, 3); ok(/GATE D has no LEVER D/.test(D.edValid()), 'a gate without a lever is refused'); D.EDS.d.data.ents = D.EDS.d.data.ents.filter(e => !(e[0] === 'gt' && e[3] === 'D'));
+  ok(D.cleanLevelData({ w: 40, tiles: '.'.repeat(40 * 18), ents: [['pt', 3, 3, 'Q'], ['pt', 4, 4, 'A'], ['sp', 5, 5]], o: { g: 9, a: -1, c: 'x', w: 2, k: 99 } }).ents.length === 2 && D.cleanLevelData({ w: 40, tiles: '.'.repeat(40 * 18), ents: [], o: { g: 9, a: -1, c: 'x', w: 2, k: 99 } }).o.g === 0 && D.cleanLevelData({ w: 40, tiles: '.'.repeat(40 * 18), ents: [], o: { w: 2 } }).o.w === 2, 'online level data with bad letters / rule numbers is cleaned');
+  ok(D.cleanLevelData({ w: 40, tiles: 'X'.repeat(40 * 18), ents: [] }) === null && !!D.cleanLevelData({ w: 40, tiles: '^J<>IZ'.repeat(120), ents: [] }), 'only real tile letters are accepted');
+  ok(D.cleanLevelData({ v: 1, w: 40, theme: 'sky', tiles: '.'.repeat(40 * 18), ents: [] }).o.a === 0, 'old levels without rules still load');
+  D.screen = 'create'; let ed = ''; try { D.render(); D.EDS.optOpen = true; D.render(); D.EDS.optOpen = false; } catch (e) { ed = e.message; } ok(!ed, 'the editor draws with everything in it'); D.screen = 'title'; D.EDS.opt = { z: 0, f: 0, i: 0 }; D.EDS.tool = 0; D.EDS.optOpen = false; D.EDS.d = null; D.Drafts.list = []; D.Drafts.save();
+}
+// ---------- every map plays + draws ----------
+{ let bad = [], n = 0; D.CONFIG.randomMaps = true; for (let m = 0; m < D.MAPS.length; m++) { try { D.startRun(1); D.G.stage = 2 + (m % 9); D.loadLevel(D.MAPS[m].gen, false, 777 + m, m); D.screen = 'play'; D.G.card = 0; D.G.players[0].inv = 99; for (let i = 0; i < 25; i++) D.tick(1 / 60, [In({ x: i % 5 ? 1 : 0 })]); D.render(); n++; } catch (e) { bad.push(D.MAPS[m].name + ': ' + e.message); } } D.CONFIG.randomMaps = false; ok(!bad.length && n === D.MAPS.length, 'all ' + n + ' maps start, run and draw without errors' + (bad.length ? ' -> ' + bad.slice(0, 3).join(' / ') : '')); D.startRun(1); }
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
