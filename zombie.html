@@ -79,7 +79,7 @@ const ZTYPES = {
   walker:  { hp: 40,  speed: 62,  touch: 12, w: 30, h: 54, sight: 460, climb: 70,  skin: '#7cc46a', shirt: '#5a6f9c' },
   runner:  { hp: 24,  speed: 195, touch: 9,  w: 26, h: 50, sight: 560, climb: 160, skin: '#a3d46e', shirt: '#8a4fa8' },
   spitter: { hp: 30,  speed: 70,  touch: 8,  w: 28, h: 52, sight: 600, climb: 90,  skin: '#b6d65a', shirt: '#c27a2e' },
-  brute:   { hp: 150, speed: 48,  touch: 14, w: 48, h: 74, sight: 420, climb: 0,   skin: '#8fae6a', shirt: '#3e5f8a', slam: 24 },
+  brute:   { hp: 150, speed: 48,  touch: 14, w: 48, h: 74, sight: 420, climb: 0,   skin: '#8fae6a', shirt: '#3e5f8a', slam: 24, heavy: true },
   crawler: { hp: 26,  speed: 105, touch: 9,  w: 36, h: 26, sight: 480, climb: 100, skin: '#8fcf6a', shirt: '#7a5a3e' },      // low: aim down!
   exploder:{ hp: 36,  speed: 78,  touch: 0,  w: 34, h: 56, sight: 500, climb: 60,  skin: '#a6d65a', shirt: '#d8a02e', boom: 22 },  // blows up next to you
   shield:  { hp: 60,  speed: 55,  touch: 12, w: 32, h: 56, sight: 460, climb: 0,   skin: '#7cc46a', shirt: '#3a4a6a' },      // blocks bullets from the front
@@ -87,7 +87,23 @@ const ZTYPES = {
   nest:    { hp: 150, speed: 0,   touch: 0,  w: 58, h: 44, sight: 0,   climb: 0,   skin: '#8a6a7a', shirt: '#5a3a4a', static: true },      // spawns zombies until you destroy it
   barrel:  { hp: 18,  speed: 0,   touch: 0,  w: 30, h: 38, sight: 0,   climb: 0,   skin: '#c0392b', shirt: '#8a2a1a', static: true },      // explodes when shot
   flyer:   { hp: 22,  speed: 150, touch: 8,  w: 34, h: 30, sight: 720, climb: 0,   skin: '#b48ae0', shirt: '#5a3a8a', fly: true },  // flies over walls, dives
+  // ---- late-game types (they only start showing up at the stage in UNLOCK) ----
+  tank:      { hp: 280, speed: 42,  touch: 22, w: 54, h: 76, sight: 440, climb: 0,   skin: '#6f9a52', shirt: '#4a3a3a', slam: 34, heavy: true },       // huge muscles, ground-pound
+  charger:   { hp: 130, speed: 80,  touch: 16, w: 46, h: 66, sight: 620, climb: 0,   skin: '#c0735a', shirt: '#7a2a2a', charge: true },                 // horns: paws the ground, then rams you
+  screamer:  { hp: 80,  speed: 85,  touch: 8,  w: 30, h: 56, sight: 640, climb: 100, skin: '#c9a0e0', shirt: '#4a2a6a', scream: 9 },                   // screams: hurts close players, enrages every zombie nearby
+  summoner:  { hp: 110, speed: 52,  touch: 8,  w: 32, h: 58, sight: 560, climb: 80,  skin: '#7fd0c0', shirt: '#2a4a5a', summon: true },                 // keeps away and calls more zombies
+  berserker: { hp: 110, speed: 115, touch: 14, w: 34, h: 58, sight: 600, climb: 130, skin: '#d06a5a', shirt: '#2a1a1a', berserk: true },                // gets faster and hits harder the more hurt it is
+  juggernaut:{ hp: 600, speed: 46,  touch: 28, w: 58, h: 78, sight: 460, climb: 0,   skin: '#5a7a4a', shirt: '#2a2a3a', slam: 44, heavy: true },       // armored giant
 };
+const UNLOCK = { tank: 6, charger: 8, screamer: 9, summoner: 10, berserker: 12, juggernaut: 14 };      // the stage where each late-game zombie starts to appear
+const UP_BASE = ['walker', 'runner', 'spitter', 'brute', 'shield'];
+function upgradeType(type, st, rnd) {      // later stages swap some ordinary zombies for the nastier types
+  st = st || (typeof G !== 'undefined' && G && G.stage) || 1; if (!UP_BASE.includes(type) || st < 6) return type;
+  if (typeof LV !== 'undefined' && LV && (LV.custom || LV.tutorial)) return type;
+  const r = rnd || Math.random, pool = Object.keys(UNLOCK).filter(k => UNLOCK[k] <= st);
+  if (!pool.length || r() > Math.min(0.45, 0.12 + 0.03 * (st - 6))) return type;
+  return pool[Math.floor(r() * pool.length)];
+}
 // each theme has its own special monsters (they show up more as the stages go up)
 const THEME_MONS = { rooftops: ['jumper', 'flyer'], hotel: ['crawler', 'flyer'], office: ['exploder', 'shield'], school: ['jumper', 'crawler'],
   restaurant: ['exploder', 'crawler'], hospital: ['crawler', 'exploder'], mall: ['shield', 'jumper'], prison: ['shield', 'shield', 'jumper'],
@@ -1423,8 +1439,8 @@ function loadLevel(idx, retry, seed, mapId) {
   const scale = zScale(), eliteP = Math.min(0.4, 0.035 * (G.stage - 1) + (G.stage > 1 ? 0.03 : 0));
   for (const e of LV.ents) {
     if (e.k === 'z') {
-      { const nz = spawnZombie(e.type, e.tx, e.fy, e.type === 'barrel' ? 1 : scale); if (!ZTYPES[e.type].static && Math.random() < eliteP) makeElite(nz); }
-      if (!ZTYPES[e.type].static && Math.random() < 0.4 * (teamN() - 1) + 0.06 * (G.stage - 1) && e.type !== 'brute' && navValid(e.tx + 1, e.fy - 1)) spawnZombie(e.type, e.tx + 1, e.fy, scale);
+      { const nz = spawnZ(e.type, e.tx, e.fy, e.type === 'barrel' ? 1 : scale); if (!ZTYPES[nz.type].static && Math.random() < eliteP) makeElite(nz); }
+      if (!ZTYPES[e.type].static && Math.random() < 0.4 * (teamN() - 1) + 0.06 * (G.stage - 1) && e.type !== 'brute' && navValid(e.tx + 1, e.fy - 1)) spawnZ(e.type, e.tx + 1, e.fy, scale);
     } else if (e.k === 'f') { const d = FURN_DEF[e.kind]; G.furn.push({ kind: e.kind, x: e.tx * T + ((d.w > T ? 2 * T : T) - d.w) / 2, y: e.fy * T - d.h, w: d.w, h: d.h, loot: e.loot.slice(), open: false }); }
     else if (e.k === 'i') dropItem(e.type, e.tx * T + T / 2, e.fy * T - 1, e.gun, true);
   }
@@ -1655,12 +1671,18 @@ function spawnZombie(type, tx, fy, scale) {
     awake: false, flash: 0, atkCd: 0, lungeCd: 1, kickT: 0, anim: Math.random() * 10, wander: rand(1, 3), pause: 0, slam: 0, stun: 0,
     groanT: rand(2, 8), spitCd: rand(1, 2), onGround: false, dead: false, climbing: false, hitWall: 0, hitWallLast: 0,
     shirt: lk.shirt, acc: lk.acc };
+  if (type === 'juggernaut') z.acc = null;      // helmet already
   if (hitTile(z)) {      // nudge out of walls (big brutes next to obstacles)
     const bx = z.x, by = z.y; let okp = false;
     for (const [ox, oy] of [[0, -T], [-T / 2, 0], [T / 2, 0], [-T, 0], [T, 0], [-T, -T], [T, -T], [0, -2 * T]]) { z.x = bx + ox; z.y = by + oy; if (!hitTile(z)) { okp = true; break; } }
     if (!okp) { z.x = bx; z.y = by; }
   }
   G.zs.push(z); return z;
+}
+function spawnZ(type, tx, fy, scale) {      // like spawnZombie, but later stages may swap in a late-game type (only if it fits there)
+  const t2 = upgradeType(type); let z = spawnZombie(t2, tx, fy, scale);
+  if (t2 !== type && hitTile(z)) { G.zs.pop(); z = spawnZombie(type, tx, fy, scale); }
+  return z;
 }
 function dropItem(type, x, y, gun, still) {
   G.items.push({ type, gun, x: x - 12, y: y - 20, w: 24, h: 20, vx: still ? 0 : rand(-100, 100), vy: still ? 0 : -400, t: still ? 1 : 0, bob: Math.random() * 6 });
@@ -1969,7 +1991,7 @@ function updateHook(p, dt) {
     for (const z of G.zs) {
       if (z.dead || h.x < z.x || h.x > z.x + z.w || h.y < z.y || h.y > z.y + z.h) continue;
       p.hook = null;
-      if (z.type === 'brute') hurtZombie(z, 6, Math.sign(z.x - p.x) || 1, 40, p);
+      if (ZTYPES[z.type].heavy) hurtZombie(z, 6, Math.sign(z.x - p.x) || 1, 40, p);
       else { const dir = Math.sign(p.x - z.x) || 1; z.vx = dir * 620; z.vy = -320; z.stun = 0.9; z.climbing = false; hurtZombie(z, 6, -dir, 0, p, { yank: dir }); SFX.play('yank'); numPop(z.x + z.w / 2, z.y - 20, 'YANK!', '#ffe07a'); if (p === G.players[0]) Daily.bump('yank'); }
       return;
     }
@@ -2112,7 +2134,7 @@ function pickup(it, p) {
     if (!G.hordeDone && Net.isClient()) { G.hordeDone = true; Net.send('horde', {}); SFX.play('horde'); shake(10); toast('...they heard that.', '#ff8a7a', 3); }
     else if (!G.hordeDone) {
       G.hordeDone = true; const sc = zScale();
-      for (const z of LV.horde) spawnZombie(z[0], z[1], z[2], sc).awake = true;
+      for (const z of LV.horde) spawnZ(z[0], z[1], z[2], sc).awake = true;
       for (const z of G.zs) if (Math.abs(z.y - p.y) < 700) z.awake = true;
       SFX.play('horde'); shake(10); G.cine = 1.6; toast('...they heard that.', '#ff8a7a', 3);
     }
@@ -2131,7 +2153,7 @@ function hurtZombie(z, dmg, dir, kb, owner, extra) {
   }
   if (owner) z.lastHitBy = null;
   z.hp -= dmg; z.flash = 0.09; z.awake = true;
-  const k = z.type === 'brute' ? 0.3 : ZTYPES[z.type].static ? 0 : 1; z.vx += dir * kb * k; if (z.onGround && kb) z.vy = Math.min(z.vy, -kb * 0.6 * k);
+  const k = ZTYPES[z.type].heavy ? 0.3 : ZTYPES[z.type].static ? 0 : z.type === 'charger' ? 0.5 : 1; z.vx += dir * kb * k; if (z.onGround && kb) z.vy = Math.min(z.vy, -kb * 0.6 * k);
   if (kb > 100) z.climbing = false;
   numPop(z.x + z.w / 2, z.y - 4, '' + Math.round(dmg), '#ffffff');
   burst(z.x + z.w / 2, z.y + z.h * 0.4, 5, { colors: ['#9be15d', '#5fae3a', '#c9ff8a'], angle: dir > 0 ? 0 : Math.PI, spread: 0.9, smin: 80, smax: 260, up: 80 });
@@ -2147,7 +2169,7 @@ function killZombie(z, owner) {
   if (z.type === 'exploder') boomDamage(z.x + z.w / 2, z.y + z.h / 2, 95, (z.selfBoom ? ZTYPES.exploder.boom : 14) * (1 + 0.07 * (G.stage - 1)) * (z.elite ? 1.3 : 1));
 }
 function dailyKill(type, killer) { Daily.bump('kills', 1, false, Object.assign({ type }, gunInfo(killer))); }
-const ZT_LIST = ['walker', 'runner', 'spitter', 'brute', 'crawler', 'exploder', 'shield', 'jumper', 'flyer', 'nest', 'barrel'];     // only ever add to the end (online sends the index)
+const ZT_LIST = ['walker', 'runner', 'spitter', 'brute', 'crawler', 'exploder', 'shield', 'jumper', 'flyer', 'nest', 'barrel', 'tank', 'charger', 'screamer', 'summoner', 'berserker', 'juggernaut'];     // only ever add to the end (online sends the index)
 function boomDamage(x, y, r, dmg) {      // an exploder's blast: hurts players and other zombies (chain reactions!)
   for (const p of zTargets()) if (Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r) hitTarget(p, dmg, Math.sign(p.x + p.w / 2 - x) || 1);
   for (const z of G.zs) if (!z.dead && Math.hypot(z.x + z.w / 2 - x, z.y + z.h / 2 - y) < r + z.w / 2) hurtZombie(z, dmg * 1.5, Math.sign(z.x + z.w / 2 - x) || 1, 260, null);
@@ -2156,15 +2178,15 @@ function shieldBlock(z, b) {      // shield zombies block bullets hitting the fr
   return z.type === 'shield' && !(z.stun > 0) && !b.boom && !b.flame && !b.ray && !(b.pierce > 0) && Math.sign(b.vx) === -z.dir;
 }
 function zombieDeathFX(z) {
-  G.hitStop = 0.045; shake(z.type === 'brute' ? 9 : 4); SFX.play('zDie', 0.05);
+  const hv = ZTYPES[z.type].heavy; G.hitStop = 0.045; shake(hv ? 9 : 4); SFX.play('zDie', 0.05);
   const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
   if (z.type === 'exploder') explode(cx, cy, 95, 0);
   if (z.type === 'barrel') { explode(cx, cy, 110, 0); return; }      // just the blast look (damage is done by the host in killZombie)
-  burst(cx, cy, z.type === 'brute' ? 26 : 16, { colors: ['#9be15d', '#5fae3a', '#c9ff8a', z.shirt], smin: 100, smax: 380, up: 150, rmin: 3, rmax: 7, life: 0.8 });
+  burst(cx, cy, hv ? 26 : 16, { colors: ['#9be15d', '#5fae3a', '#c9ff8a', z.shirt], smin: 100, smax: 380, up: 150, rmin: 3, rmax: 7, life: 0.8 });
   ring(cx, cy, z.w, '#c9ff8a');
   G.parts.push({ k: 'splat', x: cx, y: z.y + z.h, vx: 0, vy: 0, life: 6, max: 6, r: z.w * 0.8, c: '#5fae3a', g: 0, rot: 0 });
-  rollLoot(cx, z.y + z.h * 0.5, z.type === 'brute' ? CONFIG.bruteLootChance : CONFIG.lootChance);
-  dropCoins(cx, z.y + z.h * 0.4, ({ walker: 1, runner: 2, spitter: 3, brute: 8, crawler: 2, exploder: 3, shield: 4, jumper: 2, flyer: 3, nest: 14 }[z.type] || 1) * (z.elite ? 3 : 1) + Math.floor((G.stage - 1) / 3));
+  rollLoot(cx, z.y + z.h * 0.5, hv ? CONFIG.bruteLootChance : UNLOCK[z.type] ? CONFIG.lootChance * 3 : CONFIG.lootChance);
+  dropCoins(cx, z.y + z.h * 0.4, ({ walker: 1, runner: 2, spitter: 3, brute: 8, crawler: 2, exploder: 3, shield: 4, jumper: 2, flyer: 3, nest: 14, tank: 12, charger: 8, screamer: 6, summoner: 8, berserker: 8, juggernaut: 30 }[z.type] || 1) * (z.elite ? 3 : 1) + Math.floor((G.stage - 1) / 3));
 }
 function dropCoins(x, y, v) {
   const n = Math.min(6, Math.max(1, Math.round(v / 2)));
@@ -2201,14 +2223,14 @@ function stepStatic(z, d, dt) {      // nests and barrels stand still
 function stepZombie(z, dt) {
   const d = ZTYPES[z.type]; if (d.static) { stepStatic(z, d, dt); return; }
   z.flash -= dt; z.atkCd -= dt; z.lungeCd -= dt; z.kickT -= dt; z.groanT -= dt; z.anim += dt; z.stun -= dt; z.spitCd -= dt;
-  if (z.slowT > 0) z.slowT -= dt;
+  if (z.slowT > 0) z.slowT -= dt; if (z.rage > 0) z.rage -= dt;
   if (z.burn > 0) {      // on fire from the Scorcher (or poisoned by a Toxic gun)
     z.burn -= dt; z.burnT = (z.burnT || 0) - dt;
     if (Math.random() < 0.4) G.parts.push({ k: 'puff', x: z.x + rand(0, z.w), y: z.y + rand(0, z.h * 0.6), vx: 0, vy: -80, life: 0.35, max: 0.35, r: rand(2, 4), c: z.poison ? (Math.random() < 0.5 ? '#7dff4a' : '#3fcf4a') : Math.random() < 0.5 ? '#ffb347' : '#ff6a2a', g: -60, rot: 0 });
     if (z.burn <= dt) z.poison = false;
     if (z.burnT <= 0) { z.burnT = 0.3; hurtZombie(z, 3 * (1 + 0.1 * (G.stage - 1)), 0, 0, null); if (z.dead) return; }
   }
-  const spd = d.speed * (1 + Math.min(0.35, 0.025 * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1), hitMul = z.elite ? 1.3 : 1;
+  const hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (1 + Math.min(0.35, 0.025 * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
   const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestTarget(zx, zy);
   const dx = tg ? tg.x + tg.w / 2 - zx : 0, dy = tg ? tg.y + tg.h - zy : 0;
   if (!z.awake && Math.abs(dx) > 1400) return;
@@ -2222,13 +2244,22 @@ function stepZombie(z, dt) {
   if (!z.awake && tg && ((Math.abs(dx) < d.sight && Math.abs(dy) < 170) || (dist >= 0 && dist < 26 && Math.hypot(dx, dy) < 700) || Math.hypot(dx, dy) < 260)) { z.awake = true; SFX.play('zGroan', 0.4); z.groanT = rand(3, 7); }
   if (z.awake && z.groanT <= 0) { z.groanT = rand(3, 8); if (Math.abs(dx) < 800) SFX.play('zGroan', 0.5); }
   let tv = 0, climbDir = 0;
-  if (z.stun > 0) tv = 0;
+  if (z.stun > 0) { tv = 0; z.chargeT = 0; z.windT = 0; z.screamW = 0; z.callW = 0; }
   else if (z.slam > 0) {
     z.slam -= dt;
     if (z.slam <= 0) {
-      for (const p of zTargets()) { const ddx = p.x + p.w / 2 - zx, ddy = p.y + p.h - zy; if (Math.abs(ddx) < 95 && ddy > -90 && ddy < 40) hitTarget(p, d.slam * hitMul, Math.sign(ddx) || 1); }
+      for (const p of zTargets()) { const ddx = p.x + p.w / 2 - zx, ddy = p.y + p.h - zy; if (Math.abs(ddx) < 95 + Math.max(0, z.w - 48) && ddy > -90 && ddy < 40) hitTarget(p, d.slam * hitMul, Math.sign(ddx) || 1); }
       shake(9); SFX.play('slam'); dust(zx + z.dir * 30, zy, 12); ring(zx + z.dir * 30, zy, 50, '#d8c8b0');
     }
+  } else if (z.windT > 0) {      // charger: paws the ground
+    z.windT -= dt; tv = 0; if (Math.abs(dx) > 6) z.dir = Math.sign(dx); if (z.windT <= 0) { z.chargeT = 0.9; SFX.play('charge'); }
+  } else if (z.chargeT > 0) {      // charger: full speed ahead (a wall stuns it)
+    z.chargeT -= dt; tv = z.dir * 560; z.vx = tv; if (Math.random() < 0.5) dust(zx - z.dir * 20, zy, 2);
+    if (z.hitWallLast && z.chargeT < 0.75) { z.chargeT = 0; z.stun = 1.3; shake(8); SFX.play('slam'); dust(zx + z.dir * 24, zy, 10); ring(zx + z.dir * 24, zy - 20, 40, '#d8c8b0'); }
+  } else if (z.screamW > 0) {      // screamer: winds up, then screams
+    z.screamW -= dt; tv = 0; if (z.screamW <= 0) scream(z, d);
+  } else if (z.callW > 0) {      // summoner: calls reinforcements
+    z.callW -= dt; tv = 0; if (z.callW <= 0) summonMinions(z);
   } else if (z.awake && tg) {
     const near = Math.abs(dx) < 60 && Math.abs(dy) < 50;
     let step = -1;      // smart pathing: follow the flow field toward the nearest player
@@ -2253,7 +2284,14 @@ function stepZombie(z, dt) {
       if (Math.abs(dx) > 6) z.dir = Math.sign(dx);
       if (z.spitCd <= 0 && Math.abs(dx) < 520 && Math.abs(dy) < 240) { spit(z, tg); z.spitCd = rand(2, 2.8); }
     }
-    if (z.type === 'brute' && Math.abs(dx) < 80 && dy > -80 && dy < 30 && z.atkCd <= 0) { z.slam = 0.55; z.atkCd = 1.7; tv = 0; SFX.play('bruteWind'); }
+    if (d.slam && Math.abs(dx) < 80 + Math.max(0, z.w - 48) / 2 && dy > -80 && dy < 30 && z.atkCd <= 0) { z.slam = 0.55; z.atkCd = z.type === 'juggernaut' ? 1.3 : 1.7; tv = 0; SFX.play('bruteWind'); }
+    if (d.charge && z.onGround && z.lungeCd <= 0 && Math.abs(dx) > 110 && Math.abs(dx) < 600 && Math.abs(dy) < 60) { z.dir = Math.sign(dx) || z.dir; z.windT = 0.6; z.lungeCd = 3.2; tv = 0; SFX.play('bruteWind'); }
+    if (d.scream && z.spitCd <= 0 && Math.abs(dx) < 560 && Math.abs(dy) < 260) { z.screamW = 0.7; z.spitCd = rand(6, 8); tv = 0; SFX.play('roar', 0.2); }
+    if (d.summon) {
+      if (Math.abs(dx) < 240 && Math.abs(dy) < 100) tv = -Math.sign(dx) * spd; else if (Math.abs(dx) < 380 && Math.abs(dy) < 100) tv = 0;
+      if (Math.abs(dx) > 6) z.dir = Math.sign(dx);
+      if (z.spitCd <= 0 && Math.abs(dx) < 620 && Math.abs(dy) < 260) { z.callW = 0.8; z.spitCd = rand(6, 8); tv = 0; SFX.play('bruteWind', 0.2); }
+    }
     if (z.type === 'runner' && z.onGround && z.lungeCd <= 0 && Math.abs(dx) < 170 && Math.abs(dy) < 50) { z.vy = -430; z.vx = z.dir * 430; z.lungeCd = 1.4; SFX.play('lunge', 0.2); }
     if (z.type === 'jumper' && z.onGround && z.lungeCd <= 0 && Math.abs(dx) > 60 && Math.abs(dx) < 430 && dy > -260 && dy < 120) {
       z.dir = Math.sign(dx) || z.dir; z.vy = dy < -60 ? -880 : -720; z.vx = z.dir * Math.min(460, Math.abs(dx) * 1.5); z.leapT = 0.8; z.lungeCd = rand(1.8, 2.6); SFX.play('leap', 0.3); dust(zx, zy, 6);
@@ -2273,12 +2311,25 @@ function stepZombie(z, dt) {
   } else {
     z.climbing = false;
     if (z.leapT > 0) z.leapT -= dt;
-    if (!(z.leapT > 0 && !z.onGround)) z.vx = approach(z.vx, tv, (z.onGround ? 900 : 260) * dt);
+    if (z.chargeT > 0) z.vx = tv; else if (!(z.leapT > 0 && !z.onGround)) z.vx = approach(z.vx, tv, (z.onGround ? 900 : 260) * dt);
     moveBody(z, dt);
   }
   z.hitWallLast = z.hitWall;
   if (z.y > LV.h * T + 100) { z.dead = true; return; }
   zContact(z, d, hitMul, zx);
+}
+function scream(z, d) {      // the screamer's cry: hurts close players and sends every zombie nearby into a rage
+  const cx = z.x + z.w / 2, cy = z.y + z.h / 2; SFX.play('roar'); shake(8); ring(cx, cy, 60, '#e0b0ff'); ring(cx, cy, 130, '#c070ff'); ring(cx, cy, 200, '#a050ff');
+  for (const q of G.zs) if (!q.dead && !ZTYPES[q.type].static && Math.hypot(q.x - z.x, q.y - z.y) < 720) { q.rage = 5; q.awake = true; }
+  for (const p of zTargets()) if (Math.hypot(p.x + p.w / 2 - cx, p.y + p.h / 2 - cy) < 230) hitTarget(p, d.scream * (z.elite ? 1.3 : 1), Math.sign(p.x + p.w / 2 - cx) || 1);
+}
+function summonMinions(z) {      // the summoner calls two zombies next to itself (never more than 8 at a time)
+  if (G.zs.filter(q => !q.dead && q.minion).length >= 8) return;
+  const fy = Math.floor((z.y + z.h + 1) / T), cx = Math.floor((z.x + z.w / 2) / T); let made = 0;
+  for (const o of [-2, 2, -3, 3, -1, 1]) { if (made >= 2) break; const tx = cx + o; if (!navValid(tx, fy - 1)) continue;
+    const q = spawnZombie(Math.random() < 0.7 ? 'walker' : 'runner', tx, fy, zScale() * 0.7); if (hitTile(q)) { G.zs.pop(); continue; } q.awake = true; q.minion = true; made++;
+    burst(q.x + q.w / 2, q.y + q.h / 2, 10, { colors: ['#7fd0c0', '#c9fff0', '#2a4a5a'], smin: 60, smax: 220 }); }
+  ring(z.x + z.w / 2, z.y + z.h / 2, 50, '#7fd0c0'); SFX.play('zGroan', 0.3);
 }
 function stepFlyer(z, d, dt, tg, dx, dy, spd, hitMul) {      // flies straight at you (no paths needed), bobs, then dives
   const zx = z.x + z.w / 2;
@@ -2305,7 +2356,7 @@ function zContact(z, d, hitMul, zx) {      // touching players: slide kicks hurt
     if (!overlap(z, p)) continue;
     if (!p.remote && p.slide > 0 && z.kickT <= 0) {
       z.kickT = 0.5; z.atkCd = Math.max(z.atkCd, 0.5); z.climbing = false; hurtZombie(z, CONFIG.slideDamage * dmgMult(p), p.face, 320, p); SFX.play('kick'); shake(3); if (p === G.players[0]) Daily.bump('kick');
-      if (z.type === 'brute') p.vx = -p.face * 200;
+      if (ZTYPES[z.type].heavy) p.vx = -p.face * 200;
       continue;
     }
     if (d.touch > 0 && z.atkCd <= 0 && z.slam <= 0 && z.stun <= 0 && (p.inv || 0) <= 0 && !(p.hitCd > 0)) { hitTarget(p, d.touch * hitMul, Math.sign(p.x + p.w / 2 - zx) || 1); z.atkCd = 0.7; if (d.fly) { z.diveT = 0; z.vy = -260; } }
@@ -2566,7 +2617,7 @@ function waveStep(dt) {      // survival levels: waves come one after another; t
   toast('WAVE ' + w.n + ' / ' + W.count, '#ffe07a', 2.5); SFX.play('horde'); shake(6);
   for (let i = 0; i < n; i++) {
     const pt = sp[i % sp.length], pool = WAVE_TYPES.slice(0, Math.min(WAVE_TYPES.length, 3 + w.n)), type = pool[Math.floor(Math.random() * pool.length)];
-    if (!navValid(pt[0], pt[1] - 1)) continue; const z = spawnZombie(type, pt[0], pt[1], sc); z.awake = true; z.wave = true;
+    if (!navValid(pt[0], pt[1] - 1)) continue; const z = spawnZ(type, pt[0], pt[1], sc); z.awake = true; z.wave = true;
   }
 }
 function exitStep(dt) {      // exit locks: waves + nests (the host decides, friends get it in the snapshot)
@@ -3381,6 +3432,7 @@ function drawZombie(z) {
     return;
   }
   if (z.type === 'exploder' && z.fuse > 0 && !F) { ctx.save(); ctx.globalAlpha = 0.35 + 0.3 * Math.sin(G.t * 40); ctx.fillStyle = '#ff3a2a'; circ(cx, z.y + z.h * 0.45, z.w * 1.1); ctx.fill(); ctx.restore(); }
+  if ((z.rage > 0 || (d.berserk && z.hp < z.max * 0.5)) && !F) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + 0.2 * Math.sin(G.t * 14); ctx.fillStyle = '#ff2a2a'; ctx.beginPath(); ctx.ellipse(cx, z.y + z.h / 2, z.w * 0.8, z.h * 0.62, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
   if (z.elite) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const eg = ctx.createRadialGradient(cx, z.y + z.h / 2, 4, cx, z.y + z.h / 2, z.w * 1.3); eg.addColorStop(0, 'rgba(255,60,60,0.45)'); eg.addColorStop(1, 'rgba(255,60,60,0)'); ctx.fillStyle = eg; ctx.fillRect(cx - z.w * 1.3, z.y - z.w * 0.4, z.w * 2.6, z.h + z.w * 0.8); ctx.restore(); }
   ctx.save(); ctx.translate(cx, fy);
   if (z.climbing) ctx.rotate(-z.dir * 0.25);
@@ -3410,9 +3462,45 @@ function drawZombie(z) {
   }
   ctx.save(); ctx.translate(-2, -38); ctx.rotate(armUp + (z.climbing ? 0.6 : 0.15)); rr(0, -4, 22, 8, 4); fs(col(d.skin), lw); ctx.restore();
   if (z.type === 'shield') { rr(14, -66, 9, 58, 3); fs(col(z.stun > 0 ? '#8a97ad' : '#b9c7dd'), lw); if (!F) { ctx.fillStyle = 'rgba(120,200,255,0.55)'; ctx.fillRect(16, -60, 5, 14); ctx.fillStyle = '#ffffff'; ctx.fillRect(16, -38, 5, 2); } }
+  zExtras(z, F, lw, col);
   ctx.restore(); ctx.restore();
   if (z.stun > 0) for (let i = 0; i < 3; i++) { const a2 = G.t * 6 + i * 2.1; txt('*', cx + Math.cos(a2) * 14, z.y - 8 + Math.sin(a2) * 4, 12, '#ffe07a', 'center', 2); }
+  if (z.windT > 0 && Math.floor(G.t * 12) % 2) txt('!', cx, z.y - 18, 20, '#ff4d4d');
   if (z.hp < z.max) { const bw = Math.max(30, z.w); ctx.fillStyle = OUT; ctx.fillRect(cx - bw / 2 - 2, z.y - 16, bw + 4, 8); ctx.fillStyle = '#ff5a5a'; ctx.fillRect(cx - bw / 2, z.y - 14, bw * Math.max(0, z.hp) / z.max, 4); }
+}
+function zExtras(z, F, lw, col) {      // the look of the late-game zombies (drawn in the 30x54 body space)
+  const t = z.type; if (!UNLOCK[t]) return;
+  if (t === 'tank') {
+    for (const sx of [-21, 9]) { rr(sx, -50, 14, 13, 6); fs(col('#7a8794'), lw); }
+    if (!F) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-12, -36, 24, 3); ctx.fillRect(-12, -29, 24, 3); ctx.fillStyle = '#c9ced8'; ctx.fillRect(-18, -46, 3, 3); ctx.fillRect(14, -46, 3, 3); ctx.fillStyle = OUT; ctx.fillRect(-1, -64, 12, 3); }
+  }
+  else if (t === 'charger') {
+    for (const [x0, x1, x2] of [[-8, -15, -2], [8, 16, 20]]) { ctx.beginPath(); ctx.moveTo(x0, -66); ctx.quadraticCurveTo(x1, -70, x1 + (x1 < 0 ? -2 : 2), -84); ctx.quadraticCurveTo(x2, -74, x2 > 0 ? x2 - 4 : x2 + 4, -64); ctx.closePath(); fs(col('#efe6d0'), lw); }
+    if (!F) { ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(13, -47, 3.5, 0, Math.PI * 2); ctx.stroke(); }
+    rr(-14, -34, 28, 6, 3); fs(col('#2a2420'), lw);
+  }
+  else if (t === 'screamer') {
+    for (const [sx, sy] of [[-6, -68], [3, -74], [12, -68]]) { ctx.beginPath(); ctx.moveTo(sx - 4, -66); ctx.lineTo(sx, sy - 10); ctx.lineTo(sx + 4, -66); ctx.closePath(); fs(col('#7a3ac0'), lw); }
+    if (!F) { const o = z.screamW > 0 ? 9 : 4 + Math.sin(z.anim * 4) * 1.5; ctx.fillStyle = '#2a0a30'; ctx.beginPath(); ctx.ellipse(8, -46, 7, o, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ff6a9a'; ctx.beginPath(); ctx.ellipse(8, -42, 4, Math.min(3, o / 2), 0, 0, Math.PI * 2); ctx.fill(); }
+    if (z.screamW > 0 && !F) for (let i = 1; i <= 3; i++) { ctx.strokeStyle = 'rgba(224,176,255,' + (0.7 - i * 0.18) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(16, -46, i * 9, -0.9, 0.9); ctx.stroke(); }
+  }
+  else if (t === 'summoner') {
+    ctx.beginPath(); ctx.moveTo(-17, -66); ctx.quadraticCurveTo(3, -86, 22, -66); ctx.lineTo(18, -44); ctx.lineTo(-13, -44); ctx.closePath(); fs(col('#1f3a46'), lw);
+    if (!F) { ctx.fillStyle = '#0a1a20'; ctx.beginPath(); ctx.ellipse(6, -57, 9, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#9fffe0'; circ(9, -58, 2.3); ctx.fill(); circ(2, -58, 2); ctx.fill(); }
+    ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(24, -4); ctx.lineTo(24, -62); ctx.stroke();
+    const pu = z.callW > 0 ? 1.7 : 1 + Math.sin(z.anim * 4) * 0.15; ctx.save(); ctx.translate(24, -66); circ(0, 0, 6 * pu); fs(col('#7fffd8'), 2); if (!F) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; circ(-2, -2, 2); ctx.fill(); } ctx.restore();
+  }
+  else if (t === 'berserker') {
+    if (!F) { ctx.fillStyle = '#e02a2a'; ctx.fillRect(-1, -60, 3, 14); ctx.fillRect(6, -62, 3, 16); ctx.fillRect(13, -60, 3, 14); }
+    for (const sx of [-14, 14]) { ctx.beginPath(); ctx.moveTo(sx - 5, -42); ctx.lineTo(sx + (sx < 0 ? -4 : 4), -58); ctx.lineTo(sx + 5, -42); ctx.closePath(); fs(col('#c9ced8'), lw); }
+    if (!F) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-12, -38, 24, 4); ctx.fillRect(-12, -30, 24, 4); }
+  }
+  else if (t === 'juggernaut') {
+    rr(-14, -44, 28, 26, 6); fs(col('#7a8794'), lw);
+    for (const sx of [-23, 9]) { rr(sx, -52, 16, 15, 6); fs(col('#9aa7b4'), lw); ctx.beginPath(); ctx.moveTo(sx + 3, -52); ctx.lineTo(sx + 8, -64); ctx.lineTo(sx + 13, -52); ctx.closePath(); fs(col('#c9ced8'), lw); }
+    ctx.beginPath(); ctx.arc(3, -57, 17, Math.PI, Math.PI * 2); ctx.lineTo(20, -50); ctx.lineTo(-14, -50); ctx.closePath(); fs(col('#8a97ad'), lw);
+    rr(-12, -57, 30, 6, 2); fs(col('#1a1a24'), lw); if (!F) { ctx.fillStyle = '#ff3a2a'; ctx.fillRect(-4, -55, 5, 3); ctx.fillRect(9, -55, 5, 3); ctx.fillStyle = '#c9ced8'; for (const [rx, ry] of [[-9, -40], [9, -40], [-9, -24], [9, -24]]) { circ(rx, ry, 1.6); ctx.fill(); } }
+  }
 }
 function drawZAcc(a) {     // zombie hats + accessories
   if (!a) return;
@@ -4822,7 +4910,7 @@ const Net = {
     else if (ev === 'lever') { const l = this.isHost() && LV.levers && LV.levers[p.i]; if (l) pullLever(l, true); }
     else if (ev === 'gate') { const g = G.gates[p.i]; if (fromHost && g && !g.open) { g.open = true; for (let y = g.y1; y <= g.y2; y++) grid[y][g.x] = E; rebuildNav(); SFX.play('gate'); toast('GATE OPEN!', '#7dff8a', 2.5); } }
     else if (ev === 'door') { const d = G.doors[p.i]; if (d && !d.open) { openDoor(d, true); toast(this.cleanName(this.members[from].name) + ' opened the exit door!', '#7dff8a', 2.5); } }
-    else if (ev === 'horde') { if (this.isHost() && !G.hordeDone) { G.hordeDone = true; const sc = zScale(); for (const z of LV.horde) spawnZombie(z[0], z[1], z[2], sc).awake = true; for (const z of G.zs) z.awake = true; SFX.play('horde'); shake(10); toast('...they heard that.', '#ff8a7a', 3); } }
+    else if (ev === 'horde') { if (this.isHost() && !G.hordeDone) { G.hordeDone = true; const sc = zScale(); for (const z of LV.horde) spawnZ(z[0], z[1], z[2], sc).awake = true; for (const z of G.zs) z.awake = true; SFX.play('horde'); shake(10); toast('...they heard that.', '#ff8a7a', 3); } }
   },
   queueHit(nid, dmg, dir, kb, extra) {
     if (this.hitsQ.length > 60) return;
@@ -5158,7 +5246,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

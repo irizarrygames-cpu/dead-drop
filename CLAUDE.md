@@ -321,3 +321,8 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
 - 2026-11-27: Endless harder stages, coins + shop (guns, gun upgrades, turrets, player upgrades), 7 new guns, generated bosses,
   elite zombies, 15 dance emotes, lots of new decor/hats/weather.
 - 2026-11-27: Smaller HUD, game over = restart from stage 1, tutorial level. Ledge pop now finishes the climb on its own.
+- 15 ZOMBIE TYPES (user ask, 2026-12-01): walker, runner, spitter, brute, crawler, exploder, shield, jumper, flyer + late-game tank (stage 6), charger (8),
+  screamer (9), summoner (10), berserker (12), juggernaut (14) (`UNLOCK`, `upgradeType`, `spawnZ` swaps ordinary zombies in generated levels/waves/horde; never in
+  creator or tutorial levels; creator can place any). `heavy` flag (brute/tank/juggernaut) = slam, low knockback. Charger: windT -> chargeT (560 px/s, wall = self-stun);
+  screamer `scream()` rages zombies (z.rage) + hurts close players; summoner `summonMinions` (max 8, z.minion); berserker faster/harder under 50% HP. Art in `zExtras`.
+  ZT_LIST only ever appended (online sends the index).

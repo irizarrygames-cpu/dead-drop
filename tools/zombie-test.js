@@ -494,6 +494,57 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   run(30, () => ({ x: 1 })); p.x = 16 * T - 20; run(2, () => ({ x: 0 })); run(40, i => ({ jump: i < 30, x: 1 })); run(60, () => ({ x: 0 })); ok(p.onGround && Math.abs(p.y + p.h - 8 * T) < 3, 'and onto the next plank, 3 tiles higher and 6 tiles over'); }
 // ---------- every map plays + draws ----------
 { let bad = [], n = 0; D.CONFIG.randomMaps = true; for (let m = 0; m < D.MAPS.length; m++) { try { D.startRun(1); D.G.stage = 2 + (m % 9); D.loadLevel(D.MAPS[m].gen, false, 777 + m, m); D.screen = 'play'; D.G.card = 0; D.G.players[0].inv = 99; for (let i = 0; i < 25; i++) D.tick(1 / 60, [In({ x: i % 5 ? 1 : 0 })]); D.render(); n++; } catch (e) { bad.push(D.MAPS[m].name + ': ' + e.message); } } D.CONFIG.randomMaps = false; ok(!bad.length && n === D.MAPS.length, 'all ' + n + ' maps start, run and draw without errors' + (bad.length ? ' -> ' + bad.slice(0, 3).join(' / ') : '')); D.startRun(1); }
+// ---------- 15 ZOMBIE TYPES ----------
+{ const STAND_H = D.STAND_H, keepL0 = D.LEVELS[0], NEW = ['tank', 'charger', 'screamer', 'summoner', 'berserker', 'juggernaut'];
+  const mk = (build) => { custom(80, 20, L => { flat(L); L.start = [5, 14]; L.exitX = 75 * T; if (build) build(L); }); D.startRun(1); D.G.zs = []; const p = D.G.players[0]; p.inv = 5; return p; };
+  const up = z => { z.awake = true; return z; };
+  const real = Object.keys(D.ZTYPES).filter(k => !D.ZTYPES[k].static);
+  ok(real.length === 15, 'there are 15 real zombie types (' + real.length + ') plus nests and barrels');
+  { const opts = D.ED_TOOLS.find(q => q.id === 'z').opts; ok(NEW.every(n => opts.includes(n)), 'the creator can place every new zombie'); }
+  ok(NEW.every(n => D.UNLOCK[n] >= 6) && NEW.map(n => D.UNLOCK[n]).every((v, i, a) => i === 0 || v > a[i - 1]), 'they unlock one after another (stage ' + NEW.map(n => D.UNLOCK[n]).join(', ') + ')');
+  D.startRun(1); D.loadLevel(1, false);
+  { const cnt = (st, base) => { D.G.stage = st; const c = {}; for (let i = 0; i < 3000; i++) { const q = D.upgradeType(base || 'walker', st); c[q] = (c[q] || 0) + 1; } return c; };
+    ok(Object.keys(cnt(5)).join() === 'walker', 'before stage 6 only the old zombies show up');
+    ok(Object.keys(cnt(6)).every(k => k === 'walker' || k === 'tank') && cnt(6).tank > 0, 'stage 6: the TANK starts showing up');
+    ok(!('berserker' in cnt(11)) && !('juggernaut' in cnt(11)) && 'summoner' in cnt(11), 'stage 11: summoners yes, berserkers and juggernauts not yet');
+    ok(NEW.every(n => n in cnt(14)), 'stage 14: all six late-game zombies are in the mix');
+    ok(cnt(30, 'walker').walker < cnt(8, 'walker').walker, 'later stages swap in more of them');
+    ok(['crawler', 'jumper', 'flyer', 'nest', 'barrel', 'exploder'].every(b => D.upgradeType(b, 20) === b), 'crawlers, jumpers, flyers, exploders, nests and barrels are never swapped');
+    D.G.stage = 1; }
+  // each one on its own
+  { let p = mk(); for (const n of NEW) { const z = up(D.spawnZombie(n, 12, 14, 1)); ok(z.w === D.ZTYPES[n].w && z.hp === D.ZTYPES[n].hp && !D.hitTile(z), n + ' spawns with its own size and HP'); }
+    let e = ''; try { D.G.zs.forEach((z, i) => { if (i % 2) z.stun = 1; if (i % 3 === 0) D.makeElite(z); z.rage = 2; z.flash = 0.1; }); D.render(); run(200, () => ({ x: 0 })); D.render(); } catch (er) { e = er.message; } ok(!e, 'all six draw and move without errors' + (e ? ' ' + e : ''));
+    ok(D.G.zs.every(z => Number.isFinite(z.x) && Number.isFinite(z.y) && Number.isFinite(z.hp)), 'no NaN positions'); }
+  // charger: paws the ground, then rams
+  { let p = mk(); const z = up(D.spawnZombie('charger', 16, 14, 1)); let maxV = 0, wound = false, hp0 = p.hp;
+    run(220, () => { p.inv = 0; maxV = Math.max(maxV, Math.abs(z.vx)); if (z.windT > 0) wound = true; return { x: 0 }; });
+    ok(wound && maxV > 400, 'CHARGER winds up then runs very fast (' + Math.round(maxV) + ' px/s)'); ok(hp0 - p.hp >= 20, 'a charge hurts a lot (' + Math.round(hp0 - p.hp) + ')'); }
+  { let p = mk(L => F(L, 25, 9, 25, 13, 5)); const z = up(D.spawnZombie('charger', 20, 14, 1)); p.x = 30 * T; p.y = 14 * T - STAND_H; let stunned = false;
+    run(240, () => { if (z.stun > 0.5) stunned = true; return { x: 0 }; }); ok(stunned, 'a charger that rams a wall stuns itself'); }
+  // screamer
+  { let p = mk(); const s = up(D.spawnZombie('screamer', 9, 14, 1)), w = D.spawnZombie('walker', 14, 14, 1); w.x += 400; let rage = false, hp0 = p.hp;
+    run(200, () => { p.inv = 0; if (w.rage > 0) rage = true; return { x: 0 }; }); ok(rage, 'SCREAMER makes nearby zombies rage (faster, hit harder)'); ok(hp0 - p.hp >= 8, 'its scream hurts close players (' + Math.round(hp0 - p.hp) + ')'); }
+  // summoner
+  { let p = mk(); const s = up(D.spawnZombie('summoner', 20, 14, 1)); let maxM = 0; run(60 * 40, () => { maxM = Math.max(maxM, D.G.zs.filter(q => q.minion && !q.dead).length); return { x: 0 }; });
+    ok(maxM >= 2, 'SUMMONER calls zombies (' + maxM + ')'); ok(maxM <= 8, 'never more than 8 helpers at once'); }
+  // berserker
+  { const speedOf = hurt => { const p = mk(); const z = up(D.spawnZombie('berserker', 20, 14, 1)); if (hurt) z.hp = z.max * 0.3; let m = 0; run(50, () => { m = Math.max(m, Math.abs(z.vx)); return { x: 0 }; }); return m; };
+    const a = speedOf(false), b = speedOf(true); ok(b > a * 1.25, 'BERSERKER gets faster when hurt (' + Math.round(a) + ' -> ' + Math.round(b) + ')'); }
+  // tank + juggernaut
+  for (const n of ['tank', 'juggernaut']) { let p = mk(); const z = up(D.spawnZombie(n, 9, 14, 1)), hp0 = p.hp; run(150, () => { p.inv = 0; return { x: 0 }; }); ok(hp0 - p.hp >= 22, n.toUpperCase() + ' pounds hard (' + Math.round(hp0 - p.hp) + ')');
+    const q = mk(), z2 = up(D.spawnZombie(n, 30, 14, 1)); z2.vx = 0; D.hurtZombie(z2, 1, 1, 300, q); ok(Math.abs(z2.vx) < 120, n + ' barely moves when shot (' + Math.round(z2.vx) + ')'); }
+  { const p = mk(); const z = up(D.spawnZombie('juggernaut', 12, 14, 1)); D.hurtZombie(z, z.max + 5, 1, 0, p); ok(z.dead && D.G.items.filter(i => i.type === 'coin').reduce((s, i) => s + (i.val || 1), 0) >= 30, 'killing a juggernaut pays a lot of coins'); }
+  // real levels at high stages
+  { let bad = 0, seen = new Set(), n = 0, nan = 0;
+    const gens = [...new Set(D.MAPS.filter(m => m.gen !== 2).map(m => m.gen))];
+    for (const st of [6, 10, 14, 20]) for (const g of gens) for (let k = 0; k < 3; k++) {
+      D.startRun(1); D.G.stage = st; const m = D.MAPS.findIndex(q => q.gen === g && q.flavor === 'normal'); try { D.loadLevel(g, false, 500 + k * 31 + st, m); } catch (e) { bad++; continue; }
+      for (const z of D.G.zs) { n++; seen.add(z.type); if (D.hitTile(z)) bad++; }
+      D.screen = 'play'; D.G.card = 0; D.G.players[0].inv = 5; try { run(90, () => { D.G.players[0].inv = 5; return { x: k - 1 }; }); } catch (e) { bad++; } if (D.G.zs.some(z => !Number.isFinite(z.x + z.y))) nan++;
+    }
+    ok(bad === 0 && nan === 0, 'levels at stages 6-20 load and run with the new zombies, none stuck in walls (' + n + ' zombies)'); ok(NEW.filter(k => seen.has(k)).length >= 4, 'the new types really show up in generated levels (' + NEW.filter(k => seen.has(k)).join(',') + ')'); }
+  D.LEVELS[0] = keepL0; D.screen = 'title';
+}
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
