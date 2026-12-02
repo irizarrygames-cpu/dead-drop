@@ -304,14 +304,65 @@ const THEME_BOSS = {      // the boss at the end of each theme's loop: its own t
   sewer: { sub: 'king of the sewers', add: ['rain', 'quake'] }, farm: { sub: 'the farmer', add: ['quake', 'spin'] },
   stadium: { sub: 'the coach', add: ['quake', 'spin'] } };
 const BOSS_NEW_ATK = ['mines', 'rain', 'quake', 'spin'];
+// ===== BOSSES: 20 body types x variants = 122 different bosses (each with its own look, movement and attacks) =====
+const BOSS_SPECIES = {      // bw x bh = the hit box before scaling; move: walk / hover (flies) / static (stands still)
+  brute:   { bw: 110, bh: 150, sc: 1.0,  move: 'walk',   pool: ['slam', 'throw', 'charge', 'leap', 'summon', 'acid'], hpm: 1 },
+  spider:  { bw: 150, bh: 80,  sc: 1.0,  move: 'walk',   pool: ['leap', 'acid', 'charge', 'mines', 'summon', 'volley'], hpm: 0.9, spd: 1.2, shot: 'acid' },
+  blob:    { bw: 130, bh: 100, sc: 1.0,  move: 'walk',   pool: ['slam', 'leap', 'acid', 'summon', 'charge'], hpm: 1.1, spd: 0.9 },
+  tank:    { bw: 160, bh: 100, sc: 1.0,  move: 'walk',   pool: ['throw', 'mines', 'charge', 'volley', 'slam', 'quake'], hpm: 1.3, spd: 0.7, shot: 'bone' },
+  worm:    { bw: 200, bh: 70,  sc: 1.0,  move: 'walk',   pool: ['charge', 'acid', 'quake', 'slam', 'summon', 'volley'], hpm: 1.1, spd: 1.1, shot: 'acid' },
+  mech:    { bw: 110, bh: 160, sc: 1.0,  move: 'walk',   pool: ['volley', 'throw', 'slam', 'charge', 'mines', 'meteors'], hpm: 1.1, shot: 'bone' },
+  golem:   { bw: 130, bh: 150, sc: 1.0,  move: 'walk',   pool: ['slam', 'quake', 'throw', 'charge', 'summon', 'meteors'], hpm: 1.3, spd: 0.75 },
+  crab:    { bw: 150, bh: 90,  sc: 1.0,  move: 'walk',   pool: ['slam', 'charge', 'acid', 'leap', 'spin', 'volley'], hpm: 1.0, spd: 1.1, shot: 'acid' },
+  king:    { bw: 110, bh: 150, sc: 1.0,  move: 'walk',   pool: ['summon', 'slam', 'throw', 'spin', 'mines', 'rain'], hpm: 1.0 },
+  tree:    { bw: 130, bh: 170, sc: 1.0,  move: 'walk',   pool: ['rain', 'slam', 'throw', 'summon', 'quake', 'acid'], hpm: 1.2, spd: 0.7 },
+  turtle:  { bw: 150, bh: 100, sc: 1.0,  move: 'walk',   pool: ['charge', 'slam', 'throw', 'quake', 'leap', 'spin'], hpm: 1.2, spd: 0.8 },
+  skull:   { bw: 100, bh: 100, sc: 1.0,  move: 'hover',  pool: ['volley', 'rain', 'summon', 'spin', 'dive', 'meteors', 'mines'], hpm: 0.9, shot: 'bone' },
+  ghost:   { bw: 90,  bh: 130, sc: 1.0,  move: 'hover',  pool: ['volley', 'rain', 'summon', 'spin', 'dive', 'mines'], hpm: 0.85, spd: 1.1, shot: 'acid' },
+  bat:     { bw: 130, bh: 80,  sc: 1.0,  move: 'hover',  pool: ['dive', 'volley', 'rain', 'summon', 'spin'], hpm: 0.8, spd: 1.3, shot: 'bone' },
+  demon:   { bw: 120, bh: 150, sc: 1.0,  move: 'hover',  pool: ['meteors', 'rain', 'volley', 'summon', 'dive', 'spin', 'mines'], hpm: 1.0, shot: 'acid' },
+  eye:     { bw: 120, bh: 120, sc: 1.0,  move: 'hover',  pool: ['volley', 'rain', 'spin', 'summon', 'meteors', 'mines'], hpm: 0.95, shot: 'acid' },
+  dragon:  { bw: 180, bh: 110, sc: 1.0,  move: 'hover',  pool: ['volley', 'dive', 'meteors', 'rain', 'spin', 'mines'], hpm: 1.1, shot: 'acid' },
+  plant:   { bw: 110, bh: 150, sc: 1.0,  move: 'static', pool: ['acid', 'throw', 'summon', 'rain', 'slam', 'spin', 'mines'], hpm: 1.1 },
+  hydra:   { bw: 160, bh: 130, sc: 1.0,  move: 'static', pool: ['acid', 'volley', 'spin', 'rain', 'summon', 'throw'], hpm: 1.2, shot: 'acid' },
+  kraken:  { bw: 150, bh: 140, sc: 1.0,  move: 'static', pool: ['slam', 'acid', 'rain', 'summon', 'spin', 'throw', 'quake'], hpm: 1.2 },
+};
+const BOSS_VARIANTS = {      // [name, title, main colour, second colour, hat (brute) or feature, favourite attack]
+  brute: [['BIG GRUMBLE', 'the night manager', '#7fae5a', '#5a3a7a', 'cap', 'slam'], ['MAD ROT', 'queen of the garage', '#8fbf6a', '#8a2a3a', 'crown', 'summon'], ['CAPTAIN CHOMP', 'he does not stop', '#6fa08a', '#2a4a7a', 'helmet', 'charge'], ['CHEF SLOBBER', 'eats parking tickets', '#a0c070', '#e8e8ee', 'chef', 'throw'],
+    ['MEGA BLOAT', 'never washes', '#7a9a4a', '#4a5a2a', 'horns', 'acid'], ['BARON BONES', 'the hungry one', '#c8c8a8', '#222233', 'tophat', 'leap'], ['UNCLE SMASH', 'king of the basement', '#9ab870', '#7a4a2a', 'cone', 'leap'], ['SERGEANT GUTS', 'loud and rude', '#86b46a', '#3a5a3a', 'none', 'slam']],
+  spider: [['BLACK WIDOW', 'her bite is final', '#3a3a48', '#d0242c', 'none', 'leap'], ['TARANTULA TED', 'hairy and huge', '#6a4a32', '#c89a5a', 'spikes', 'charge'], ['VENOM QUEEN', 'spits without warning', '#2c5a3a', '#9bff4a', 'crown', 'acid'], ['CAVE CRAWLER', 'lives in the dark', '#4a4a6a', '#9a9ad0', 'scar', 'mines'], ['FROST FANG', 'cold-blooded', '#6a9ac0', '#e8f4ff', 'frost', 'volley'], ['MAMA WEB', 'calls her babies', '#7a2a6a', '#ff8ad0', 'glow', 'summon']],
+  blob: [['GOO MONSTER', 'a puddle with plans', '#6ad84a', '#2a7a2a', 'none', 'slam'], ['SLIME BARON', 'very wobbly', '#4ad8b8', '#1a7a6a', 'crown', 'leap'], ['TOXIC TOM', 'smells terrible', '#c8e82a', '#6a8a1a', 'glow', 'acid'], ['JELLY JAMES', 'sweet but deadly', '#ff6aa8', '#c02a6a', 'none', 'summon'], ['MAGMA MUSH', 'hot and sticky', '#ff8a2a', '#c0301a', 'flame', 'charge'], ['BLUE BLOB', 'cool customer', '#4a8aff', '#1a3a9a', 'frost', 'summon']],
+  tank: [['IRON MARIA', 'a tank with a name', '#6a7a5a', '#3a4a2a', 'armor', 'throw'], ['WAR WAGON', 'built to roll over you', '#8a8a92', '#c0392b', 'spikes', 'charge'], ['THUNDER TREAD', 'loud and slow', '#5a6a8a', '#ffd84a', 'glow', 'volley'], ['RUSTY RUMBLE', 'held together by tape', '#9a6a3a', '#5a3a1a', 'scar', 'mines'], ['ARMY ANT', 'one of a thousand', '#4a6a4a', '#2a3a2a', 'none', 'slam'], ['SNOW PLOW', 'clears the road', '#cfe0f0', '#4a7ab0', 'frost', 'quake']],
+  worm: [['SAND WORM', 'from the desert', '#d8b868', '#8a6a2a', 'none', 'charge'], ['GRAVE WORM', 'digs up the dead', '#7a6a8a', '#3a2a4a', 'scar', 'quake'], ['ACID EEL', 'drips green', '#8ae04a', '#3a7a1a', 'glow', 'acid'], ['LAVA SNAKE', 'fresh from the volcano', '#ff7a3a', '#8a2a1a', 'flame', 'slam'], ['MEGA GRUB', 'just wants a snack', '#e8d8a8', '#a07a4a', 'none', 'summon'], ['ICE SERPENT', 'chills your bones', '#a8d8f0', '#4a8ab8', 'frost', 'volley']],
+  mech: [['ROBO REX', 'beep boop destroy', '#8a9ab0', '#ff3a3a', 'none', 'volley'], ['STEEL SAM', 'never rusts', '#b0b8c8', '#3a5ab0', 'armor', 'slam'], ['GEARHEAD', 'full of gears', '#c09a4a', '#5a3a1a', 'spikes', 'throw'], ['NEON BOT', 'glows in the dark', '#3a3a6a', '#4aff8a', 'glow', 'meteors'], ['DR. DRILL', 'digs everything', '#d87a2a', '#6a3a1a', 'scar', 'charge'], ['CHROME KING', 'shiny and mean', '#e0e4ec', '#ffd84a', 'crown', 'mines']],
+  golem: [['ROCK BOTTOM', 'hard as stone', '#8a8a82', '#ff8a2a', 'none', 'slam'], ['MOUNTAIN MAN', 'big. really big.', '#7a7a8a', '#4a4a5a', 'armor', 'quake'], ['LAVA LUMP', 'cracks glow hot', '#5a4a4a', '#ff5a1a', 'flame', 'meteors'], ['MOSSY MIKE', 'covered in moss', '#6a8a5a', '#3a5a2a', 'none', 'throw'], ['CRYSTAL CRUSHER', 'sparkly and angry', '#a08ae0', '#e8d8ff', 'glow', 'summon'], ['SNOW GIANT', 'a walking blizzard', '#e8f0f8', '#8ab8e0', 'frost', 'charge']],
+  crab: [['CLAW KING', 'snip snip', '#e0502a', '#8a2010', 'crown', 'slam'], ['REEF RIPPER', 'from the deep', '#d8803a', '#7a3a1a', 'spikes', 'charge'], ['BLUE SNAPPER', 'very pinchy', '#3a7ae0', '#1a3a8a', 'none', 'leap'], ['ROCK CRAB', 'looks like a rock', '#8a8070', '#4a4438', 'armor', 'acid'], ['GLOW PINCHER', 'lights up the beach', '#4ae0c8', '#1a7a6a', 'glow', 'spin'], ['SALTY STAN', 'grumpy old crab', '#c8584a', '#6a2a22', 'scar', 'volley']],
+  king: [['KING CROAK', 'the undead ruler', '#9ab87a', '#6a2a8a', 'crown', 'summon'], ['QUEEN MARROW', 'she wants your head', '#c8d0b0', '#8a1a3a', 'crown', 'spin'], ['LORD LURCH', 'walks in a slow line', '#7a9a6a', '#2a2a5a', 'cape', 'slam'], ['DUKE DECAY', 'posh and rotten', '#a0a888', '#4a3a1a', 'scar', 'throw'], ['PRINCE PUTRID', 'spoiled and smelly', '#88b870', '#c0802a', 'horns', 'mines'], ['EMPEROR ROT', 'rules everything', '#7aa080', '#1a1a2a', 'armor', 'rain']],
+  tree: [['OLD OAK', 'has seen things', '#7a5a3a', '#3a8a3a', 'none', 'rain'], ['DEAD PINE', 'spooky and bare', '#5a4a3a', '#6a5a4a', 'scar', 'slam'], ['THORN TREE', 'covered in spikes', '#6a5a3a', '#8aff4a', 'spikes', 'throw'], ['WILLOW WITCH', 'weeps and whips', '#5a6a4a', '#4a8a6a', 'none', 'summon'], ['AUTUMN ASH', 'leaves fall fast', '#8a5a2a', '#e0802a', 'flame', 'acid'], ['FROZEN FIR', 'ice on every branch', '#6a8a8a', '#cfe8f0', 'frost', 'quake']],
+  turtle: [['SHELL SHOCK', 'pulls into his shell', '#5a8a4a', '#8a6a2a', 'armor', 'charge'], ['SNAPPER SAL', 'bites hard', '#6a7a3a', '#3a4a1a', 'none', 'slam'], ['ROCKET TURTLE', 'spins very fast', '#4a8aa0', '#ff8a2a', 'glow', 'spin'], ['TOMB TORTOISE', 'a thousand years old', '#8a8a6a', '#5a5a3a', 'scar', 'quake'], ['LAVA TERRAPIN', 'shell full of fire', '#a0502a', '#ff6a1a', 'flame', 'throw'], ['ICE SHELL', 'a walking glacier', '#8ac0d8', '#e0f4ff', 'frost', 'leap']],
+  skull: [['SKULL KING', 'rules the bone yard', '#e8e4d0', '#ff4a2a', 'crown', 'spin'], ['GRIM GLARE', 'sees everything', '#d8d8e0', '#4aa8ff', 'glow', 'volley'], ['RATTLE HEAD', 'never stops talking', '#e0d8c0', '#ffd84a', 'scar', 'rain'], ['DOOM NOGGIN', 'from beyond', '#c8c0d8', '#c84aff', 'horns', 'meteors'], ['BONEY JOE', 'a friendly skull (not)', '#f0ecd8', '#7dff8a', 'none', 'summon'], ['PHANTOM SKULL', 'flickers in and out', '#b8d0e0', '#e0ffff', 'flame', 'dive']],
+  ghost: [['MISS BOO', 'scared of nothing', '#e8f0ff', '#8a9ad0', 'none', 'volley'], ['WAILING WILLIE', 'you will hear him', '#c8d8e8', '#4a6a9a', 'glow', 'rain'], ['PHANTOM CHEF', 'haunts the kitchen', '#f0f0f0', '#d83a3a', 'scar', 'summon'], ['SHADOW LADY', 'a cold shiver', '#4a4a6a', '#c84aff', 'flame', 'dive'], ['POLTERGEIST PETE', 'throws everything', '#d8e8d0', '#6aaa4a', 'none', 'mines'], ['BANSHEE', 'her scream hurts', '#e8d8f0', '#ff6aa8', 'crown', 'spin']],
+  bat: [['VAMPIRE BAT', 'thirsty', '#5a3a6a', '#e83a4a', 'none', 'dive'], ['GIANT FLAPPER', 'all wings', '#6a5a4a', '#c8a878', 'spikes', 'volley'], ['NIGHT RIDER', 'strikes at midnight', '#4a4a66', '#4a8aff', 'glow', 'dive'], ['COUNT BATULA', 'very polite', '#6a3a50', '#ff4a8a', 'cape', 'summon'], ['CAVE SCREECHER', 'deafening', '#7a6a8a', '#d8c8f0', 'scar', 'rain'], ['FIRE BAT', 'trails sparks', '#8a2a1a', '#ffb02a', 'flame', 'spin']],
+  demon: [['IMP LORD', 'small but spicy', '#d82a2a', '#4a1a1a', 'horns', 'meteors'], ['PIT FIEND', 'from the basement', '#8a1a1a', '#ff7a1a', 'flame', 'rain'], ['DARK DUCHESS', 'royalty from below', '#4a1a5a', '#ff4aff', 'crown', 'volley'], ['HELL HOUND', 'bad boy', '#5a2a1a', '#ff5a2a', 'spikes', 'dive'], ['SPARK DEVIL', 'crackles', '#c83a5a', '#ffe04a', 'glow', 'mines'], ['LORD MALICE', 'pure evil', '#5a3a5a', '#e8e8e8', 'armor', 'summon']],
+  eye: [['THE WATCHER', 'it sees you', '#f4f0e8', '#4a8aff', 'none', 'volley'], ['EVIL EYE', 'a nasty look', '#f0e8e0', '#e82a2a', 'glow', 'rain'], ['BIG BROTHER', 'always watching', '#e8e8f0', '#2a2a3a', 'scar', 'summon'], ['SEER SUE', 'knows your moves', '#f0e0f8', '#a84aff', 'crown', 'spin'], ['GAZER GREG', 'stares a lot', '#f0f0d8', '#4ac84a', 'none', 'meteors'], ['CYCLOPS CHIP', 'one eye, many tricks', '#f8e8d0', '#ffa02a', 'horns', 'mines']],
+  dragon: [['FIRE DRAKE', 'breathes flames', '#d8402a', '#ffd84a', 'flame', 'volley'], ['STORM WYRM', 'rides the thunder', '#4a6ab0', '#e8f0ff', 'glow', 'meteors'], ['FROST DRAGON', 'ice breath', '#8ac8f0', '#ffffff', 'frost', 'dive'], ['SWAMP DRAKE', 'sticky green', '#4a8a3a', '#c8ff4a', 'spikes', 'rain'], ['SHADOW WYRM', 'blends in', '#4a4a62', '#8a4aff', 'scar', 'spin'], ['GOLD DRAGON', 'loves treasure', '#e8b82a', '#fff0a0', 'crown', 'mines']],
+  plant: [['VENUS TRAP', 'hungry flower', '#e8402a', '#2a8a2a', 'none', 'acid'], ['THORN ROSE', 'pretty and pointy', '#ff6aa8', '#2a7a3a', 'spikes', 'throw'], ['SPORE LORD', 'sneezes a lot', '#a07ae0', '#5a3a8a', 'glow', 'rain'], ['SUNFLOWER SAM', 'follows the sun', '#ffd22a', '#8a5a1a', 'none', 'summon'], ['CORPSE BLOOM', 'smells like death', '#8a5a6a', '#4a7a2a', 'scar', 'spin'], ['FROST LILY', 'blooms in winter', '#bfe8ff', '#4a8aa8', 'frost', 'mines']],
+  hydra: [['LERNA', 'many heads, many problems', '#4a9a5a', '#1a5a2a', 'none', 'acid'], ['TRIPLE TROUBLE', 'three times the fun', '#6a7ae0', '#2a3a8a', 'horns', 'volley'], ['SWAMP SERPENT', 'from the bog', '#7a8a3a', '#3a4a1a', 'scar', 'spin'], ['FIRE HYDRA', 'heads full of flames', '#e0502a', '#8a1a0a', 'flame', 'rain'], ['ICE HYDRA', 'cold stare x3', '#8ad0e8', '#2a6a8a', 'frost', 'summon'], ['ROYAL HYDRA', 'wears three crowns', '#c8a82a', '#6a4a0a', 'crown', 'throw']],
+  kraken: [['THE KRAKEN', 'from the deep end', '#6a4ab8', '#3a1a7a', 'none', 'slam'], ['INK MASTER', 'squirts everywhere', '#3a3a6a', '#8a4aff', 'scar', 'acid'], ['SEA WITCH', 'tentacles and tricks', '#3a8a8a', '#ff6aa8', 'crown', 'summon'], ['TENTA-KING', 'all arms', '#c84a4a', '#6a1a1a', 'horns', 'rain'], ['GLOW SQUID', 'lights the way', '#2a6aa8', '#4affe8', 'glow', 'spin'], ['MEGA OCTO', 'eight is plenty', '#e88a4a', '#8a3a1a', 'spikes', 'throw']],
+};
+const BOSS_DEFS = [];
+for (const sp in BOSS_VARIANTS) BOSS_VARIANTS[sp].forEach((vr, i) => {
+  const S = BOSS_SPECIES[sp], w = {}; S.pool.forEach((a, j) => { if (S.pool.length <= 4 || (i + j) % 4 !== 3) w[a] = 2; });
+  w[S.pool.includes(vr[5]) ? vr[5] : S.pool[i % S.pool.length]] = 5;
+  BOSS_DEFS.push({ id: sp + i, species: sp, name: vr[0], sub: vr[1], pa: vr[2], pb: vr[3], skin: vr[2], suit: vr[3], hat: sp === 'brute' ? vr[4] : 'none', feat: sp === 'brute' ? 'none' : vr[4], bw: S.bw, bh: S.bh,
+    scale: S.sc * (0.94 + (i % 3) * 0.07), move: S.move, hpm: S.hpm || 1, spd: S.spd || 1, shot: S.shot || 'bone', w });
+});
+const bossCan = (move, atk) => !(move === 'hover' && (atk === 'slam' || atk === 'charge' || atk === 'leap')) && !(move === 'static' && (atk === 'charge' || atk === 'leap')) && !(move !== 'hover' && atk === 'dive');
 function genBoss(R, stage, kind) {
-  const w = {}; for (const a of ['slam', 'throw', 'charge', 'summon', 'leap', 'acid']) w[a] = R.ch(0.72) ? R.i(1, 4) : 0;
-  if (!w.slam && !w.charge && !w.leap) w[R.pick(['slam', 'charge', 'leap'])] = 3;
-  const tb = THEME_BOSS[kind];
-  for (const a of BOSS_NEW_ATK) w[a] = tb && tb.add.includes(a) ? R.i(2, 4) : R.ch(0.15) ? R.i(1, 2) : 0;
+  const d = BOSS_DEFS[R.i(0, BOSS_DEFS.length - 1)], w = Object.assign({}, d.w), tb = THEME_BOSS[kind];
+  if (tb) for (const a of tb.add) if (bossCan(d.move, a) && !w[a]) w[a] = R.i(1, 3);
   const traits = []; for (const t of ['armored', 'fast', 'tank', 'swarm']) if (R.ch(Math.min(0.5, 0.12 + stage * 0.025))) traits.push(t);
-  return { name: R.pick(BOSS_A) + ' ' + R.pick(BOSS_B), sub: tb ? tb.sub : R.pick(BOSS_SUB), traits, w, hat: R.pick(BOSS_HATS), scale: 0.85 + R() * 0.5,
-    skin: 'hsl(' + R.i(60, 140) + ',' + R.i(28, 55) + '%,' + R.i(46, 62) + '%)', suit: 'hsl(' + R.i(0, 359) + ',' + R.i(30, 60) + '%,' + R.i(26, 44) + '%)' };
+  return Object.assign({}, d, { w, traits, scale: d.scale * (0.92 + R() * 0.16) });
 }
 const HOTEL_NAMES = ['THE GRAND HOTEL', 'HOTEL MIDNIGHT', 'THE ROYAL ARMS', 'SUNSET SUITES', 'THE PALM COURT'];
 // Room styles: 1 bedroom 2 kitchen 3 lounge 4 office 5 bath 6 hall 7 library 9 lobby 10 cubicles 11 classroom 12 gym 13 diner 14 steel kitchen
@@ -2869,16 +2920,17 @@ function separateZombies() {
 const bossTier = st => st >= 15 ? Math.min(6, Math.floor(st / 5) - 2) : 0;      // stage 15 = 1, 20 = 2, 25 = 3 ... (tougher bosses: more HP, new METEOR attack, nastier helpers)
 function spawnBoss(tx, fy) {
   const v = LV.boss, loop = Math.floor((G.stage - 1) / 3), sc = v.scale || 1, tier = bossTier(G.stage);
-  const hp = Math.round(1500 * (1 + 0.6 * (teamN() - 1)) * (1 + 0.25 * loop) * (1 + 0.3 * tier) * (v.traits.includes('tank') ? 1.4 : 1));
-  const w = Math.round(110 * sc), h = Math.round(150 * sc);
-  G.boss = { x: tx * T + 55 - w / 2, y: fy * T - h, w, h, vx: 0, vy: 0, hp, max: hp, dir: -1, state: 'intro', t: 3, flash: 0, phase: 1, anim: 0, last: '', v, onGround: false, hitWall: 0,
+  const hp = Math.round(1500 * (v.hpm || 1) * (1 + 0.6 * (teamN() - 1)) * (1 + 0.25 * loop) * (1 + 0.3 * tier) * (v.traits.includes('tank') ? 1.4 : 1));
+  const w = Math.round((v.bw || 110) * sc), h = Math.round((v.bh || 150) * sc);
+  G.boss = { x: tx * T + 55 - w / 2, y: fy * T - h, w, h, floorY: fy * T, vx: 0, vy: 0, hp, max: hp, dir: -1, state: 'intro', t: 3, flash: 0, phase: 1, anim: 0, last: '', v, onGround: false, hitWall: 0,
     quick: 1 - Math.min(0.45, 0.07 * loop + 0.03 * tier), tier };     // later loops: shorter wind-ups
   G.cine = 3; if (G.boss.tier) toast('ELITE BOSS  (tier ' + G.boss.tier + ')', '#ff6a6a', 3);
 }
 function bossChoose(b) {
-  const w = Object.assign({}, b.v.w), swarm = b.v.traits.includes('swarm'); if (b.tier) w.meteors = 2 + b.tier;
+  const w = Object.assign({}, b.v.w), swarm = b.v.traits.includes('swarm'), mv = b.v.move || 'walk'; if (b.tier) w.meteors = 2 + b.tier;
+  for (const k in w) if (!bossCan(mv, k)) w[k] = 0;      // flying bosses do not slam / charge, bosses that stand still do not charge / leap
   if ((b.phase === 1 && !swarm) || G.zs.length > 6) w.summon = 0; if (b.last) w[b.last] = (w[b.last] || 0) * 0.3;
-  let tot = 0; for (const k in w) tot += w[k]; let r = Math.random() * tot, pick = 'slam';
+  let tot = 0; for (const k in w) tot += w[k]; let r = Math.random() * tot, pick = mv === 'hover' ? 'volley' : mv === 'static' ? 'acid' : 'slam';
   if (tot > 0) for (const k in w) { r -= w[k]; if (r <= 0 && w[k] > 0) { pick = k; break; } }
   b.last = pick; const tg = nearestTarget(b.x + b.w / 2, b.y + b.h), q = b.quick;
   if (tg) b.dir = Math.sign(tg.x + tg.w / 2 - (b.x + b.w / 2)) || b.dir;
@@ -2892,6 +2944,8 @@ function bossChoose(b) {
   else if (pick === 'quake') { b.state = 'quakeWind'; b.t = 0.95 * q; SFX.play('bruteWind'); }
   else if (pick === 'spin') { b.state = 'spinWind'; b.t = 0.6 * q; }
   else if (pick === 'meteors') { b.state = 'meteorWind'; b.t = 0.85 * q; SFX.play('roar'); shake(4); }
+  else if (pick === 'dive') { b.state = 'diveWind'; b.t = 0.7 * q; SFX.play('lunge'); }
+  else if (pick === 'volley') { b.state = 'volleyWind'; b.t = 0.7 * q; SFX.play('charge', 0.1); }
   else { b.state = 'summon'; b.t = 1; SFX.play('roar'); shake(6); }
 }
 function bossSlam(b, power) {
@@ -2902,7 +2956,7 @@ function bossSlam(b, power) {
 }
 function stepBoss(b, dt) {
   b.flash -= dt; b.t -= dt; b.anim += dt;
-  const bx = b.x + b.w / 2, by = b.y + b.h, tg = nearestTarget(bx, by), fast = b.phase === 2, spdM = b.v.traits.includes('fast') ? 1.3 : 1;
+  const bx = b.x + b.w / 2, by = b.y + b.h, tg = nearestTarget(bx, by), fast = b.phase === 2, spdM = (b.v.traits.includes('fast') ? 1.3 : 1) * (b.v.spd || 1), mv = b.v.move || 'walk', hover = mv === 'hover';
   if (b.state === 'dead') { b.vx = 0; moveBody(b, dt); return; }
   if (b.hp <= b.max * 0.5 && b.phase === 1) {
     b.phase = 2; b.state = 'roar'; b.t = 1.3; SFX.play('roar'); shake(12); toast(b.v.name + ' IS FURIOUS!', '#ff5a5a', 2.5);
@@ -2910,7 +2964,10 @@ function stepBoss(b, dt) {
   }
   switch (b.state) {
     case 'intro': b.vx = 0; if (b.t <= 0) { b.state = 'walk'; b.t = 1.5; SFX.play('roar'); shake(8); } break;
-    case 'walk': if (tg) b.dir = Math.sign(tg.x + tg.w / 2 - bx) || b.dir; b.vx = b.dir * (fast ? 115 : 75) * spdM * (1 + 0.06 * (b.tier || 0)); if (b.t <= 0) bossChoose(b); break;
+    case 'walk': if (tg) b.dir = Math.sign(tg.x + tg.w / 2 - bx) || b.dir;
+      if (mv === 'static') b.vx = 0; else if (hover) { const dxm = tg ? Math.abs(tg.x + tg.w / 2 - bx) : 0; b.vx = dxm > 170 ? b.dir * (fast ? 150 : 105) * spdM * (1 + 0.06 * (b.tier || 0)) : approach(b.vx, 0, 600 * dt); }
+      else b.vx = b.dir * (fast ? 115 : 75) * spdM * (1 + 0.06 * (b.tier || 0));
+      if (b.t <= 0) bossChoose(b); break;
     case 'slamWind': b.vx = 0; if (b.t <= 0) { bossSlam(b, 22); b.state = 'recover'; b.t = 0.6; } break;
     case 'throwWind': b.vx = 0; if (b.t <= 0) {
       const ps = zTargets();
@@ -2952,19 +3009,28 @@ function stepBoss(b, dt) {
       const n = fast ? 14 : 10, sy = b.y + b.h * 0.4;
       for (let i = 0; i < n; i++) { const a = Math.PI + (i / (n - 1)) * Math.PI; G.eshots.push({ k: 'bone', x: bx, y: sy, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, g: 380, w: 18, h: 12, dmg: 11, life: 3, rot: 0 }); }
       SFX.play('throwB'); shake(5); b.state = 'recover'; b.t = 0.6; } break;
+    case 'diveWind': b.vx = 0; if (b.t <= 0) {      // flying bosses swoop down at you
+      const tx = tg ? tg.x + tg.w / 2 : bx, ty = tg ? tg.y + tg.h / 2 : by, my = b.y + b.h / 2, dd = Math.hypot(tx - bx, ty - my) || 1, sp = fast ? 780 : 680;
+      b.vx = (tx - bx) / dd * sp; b.vy = (ty - my) / dd * sp; b.state = 'dive'; b.t = 1.1; SFX.play('lunge'); } break;
+    case 'dive': if (b.onGround || b.hitWall || b.hitHead || b.t <= 0) { b.state = 'recover'; b.t = 0.7; b.vx *= 0.2; shake(5); if (b.onGround) dust(bx, b.y + b.h, 8); } break;
+    case 'volleyWind': b.vx = 0; if (b.t <= 0) {      // a fast fan of shots straight at you
+      const n = fast ? 9 : 6, shot = b.v.shot || 'bone', sx = bx + b.dir * b.w * 0.35, sy = b.y + b.h * 0.35, tgx = tg ? tg.x + tg.w / 2 : sx + b.dir * 300, tgy = tg ? tg.y + tg.h / 2 : sy, base = Math.atan2(tgy - sy, tgx - sx);
+      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.13, sp = 560 + (i % 3) * 45; G.eshots.push({ k: shot, x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0, w: 18, h: 12, dmg: 11, life: 2.6, rot: 0 }); }
+      SFX.play('spit'); b.state = 'recover'; b.t = 0.7; } break;
     case 'stun': b.vx = 0; if (b.t <= 0) { b.state = 'walk'; b.t = rand(1, 1.8); } break;
     case 'roar': b.vx = 0; if (b.t <= 0) { summonAdds(b.v.traits.includes('swarm') ? 6 : 4); b.state = 'walk'; b.t = 1; } break;
     case 'summon': b.vx = 0; if (b.t <= 0) { summonAdds(b.v.traits.includes('swarm') ? 5 : 3); b.state = 'recover'; b.t = 0.6; } break;
     case 'recover': b.vx = 0; if (b.t <= 0) { b.state = 'walk'; b.t = (fast ? rand(0.7, 1.4) : rand(1.2, 2.2)) * b.quick; } break;
   }
-  moveBody(b, dt);
+  if (hover && b.state !== 'dive' && b.state !== 'intro') { const want = (b.floorY || 15 * T) - b.h - 130 - Math.sin(b.anim * 1.7) * 28; b.vy = clamp((want - b.y) * 3, -240, 240); }
+  moveBody(b, dt, hover);
   if (b.state === 'leap' && b.onGround && b.t < 2.35) { bossSlam(b, 24); b.state = 'recover'; b.t = 0.7; }
   else if (b.state === 'leap' && b.t <= 0) { b.state = 'recover'; b.t = 0.5; }
   if (b.state === 'charge' && (b.hitWall || b.t <= 0)) {
     b.state = 'stun'; b.t = 2.6; shake(16); SFX.play('slam'); SFX.play('stun'); toast('STUNNED! Double damage!', '#ffe07a', 1.6);
     for (let i = 0; i < (fast ? 8 : 5); i++) G.eshots.push({ k: 'rock', x: rand(2 * T, (LV.w - 2) * T), y: 2 * T + 10, vx: 0, vy: 0, g: 1600, w: 24, h: 24, dmg: 12, life: 4, delay: 0.5 + i * 0.12, rot: 0 });
   }
-  if (b.state !== 'intro') for (const p of zTargets()) if (overlap(b, p) && (p.inv || 0) <= 0 && !(p.hitCd > 0)) hitTarget(p, b.state === 'charge' || b.state === 'leap' ? 28 : 18, Math.sign(p.x + p.w / 2 - bx) || 1);
+  if (b.state !== 'intro') for (const p of zTargets()) if (overlap(b, p) && (p.inv || 0) <= 0 && !(p.hitCd > 0)) hitTarget(p, b.state === 'charge' || b.state === 'leap' || b.state === 'dive' ? 28 : 18, Math.sign(p.x + p.w / 2 - bx) || 1);
 }
 function summonAdds(n) {
   const tier = G.boss ? G.boss.tier || 0 : 0; n += Math.min(2, tier);
@@ -4022,14 +4088,201 @@ function drawZAcc(a) {     // zombie hats + accessories
     case 'bucket': rr(-9, -76, 24, 16, 3); fs('#8a8f99', 2.5); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(3, -76, 9, Math.PI, Math.PI * 2); ctx.stroke(); break;
   }
 }
+// ----- boss bodies (drawn around the feet: x forward, y up is negative) -----
+const ell = (x, y, rx, ry, rot) => { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot || 0, 0, Math.PI * 2); };
+function bEye(x, y, r, wind, c) { circ(x, y, r); fs(c || '#fff', 2.5); ctx.fillStyle = wind ? '#ff2a2a' : OUT; circ(x + r * 0.3, y + r * 0.05, r * 0.5); ctx.fill(); }
+function bMouth(x, y, w, h, teeth) { rr(x, y, w, Math.max(2, h), 3); ctx.fillStyle = '#2a0a18'; ctx.fill(); if (teeth) { ctx.fillStyle = '#fff'; for (let i = 0; i < teeth; i++) ctx.fillRect(x + 2 + i * (w - 4) / teeth, y, Math.max(2, (w - 4) / teeth - 2), Math.min(5, h)); } }
+function bLimb(x1, y1, x2, y2, w, col) { ctx.lineCap = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = w + 5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); }
+const BOSS_DRAW = {
+  spider(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), ph = t * (Math.abs(b.vx) > 5 || st === 'charge' ? 11 : 3); ctx.lineJoin = 'round';
+    for (const layer of [0, 1]) for (let i = 0; i < 4; i++) { const dir = i < 2 ? 1 : -1, hx = -24 + i * 16 + layer * 4, sw = Math.sin(ph + i * 1.7 + layer * 3) * 9; ctx.lineCap = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(hx, -40); ctx.lineTo(hx + dir * 34, -76); ctx.lineTo(hx + dir * 56 + sw, -2); ctx.stroke(); ctx.strokeStyle = layer ? P : S; ctx.lineWidth = 6; ctx.stroke(); }
+    ell(-30, -46, 40, 30, -0.1); fs(P, 4); ctx.fillStyle = S; for (const [sx, sy] of [[-40, -52], [-24, -40], [-34, -30]]) { circ(sx, sy, 5); ctx.fill(); }
+    ell(30, -42, 26, 21); fs(P, 4); for (const [ex, ey, er] of [[40, -52, 5], [30, -56, 4], [48, -44, 3.5], [22, -50, 3]]) bEye(ex, ey, er, wind);
+    ctx.fillStyle = '#f0f0f0'; ctx.beginPath(); ctx.moveTo(48, -32); ctx.lineTo(54, -18); ctx.lineTo(44, -30); ctx.fill(); ctx.beginPath(); ctx.moveTo(38, -30); ctx.lineTo(40, -16); ctx.lineTo(34, -28); ctx.fill();
+    return [30, -48, 22];
+  },
+  skull(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), bob = Math.sin(t * 3) * 4, jaw = wind ? 16 : 5 + Math.sin(t * 6) * 3;
+    for (const sx of [-62, 62]) { circ(sx, -52 + bob + Math.sin(t * 4 + sx) * 6, 13); fs(P, 3); }
+    circ(0, -62 + bob, 46); fs(P, 4); rr(-30, -26 + bob + jaw * 0.2, 60, 14 + jaw, 6); fs(P, 4); ctx.fillStyle = OUT; for (let i = -2; i <= 2; i++) ctx.fillRect(i * 11 - 1.5, -24 + bob + jaw * 0.2, 3, 14 + jaw);
+    for (const ex of [-17, 17]) { circ(ex, -66 + bob, 12); ctx.fillStyle = '#0a0a14'; ctx.fill(); circ(ex + 1, -66 + bob, wind ? 7 : 5); ctx.fillStyle = wind ? '#ff2a2a' : S; ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(0, -54 + bob); ctx.lineTo(-6, -42 + bob); ctx.lineTo(6, -42 + bob); ctx.closePath(); ctx.fillStyle = OUT; ctx.fill();
+    return [0, -62 + bob, 46];
+  },
+  blob(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), wob = Math.sin(t * 5) * 0.07, sq = st === 'leapWind' || wind ? 0.82 : 1;
+    ctx.save(); ctx.scale(1 + wob, sq - wob); ctx.beginPath(); ctx.moveTo(-64, 0); ctx.bezierCurveTo(-76, -52, -40, -100, 0, -98); ctx.bezierCurveTo(44, -98, 78, -50, 64, 0); ctx.closePath(); fs(P, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ell(-28, -70, 14, 8, -0.5); ctx.fill(); ctx.fillStyle = S; for (const [dx, dy, dr] of [[-30, -22, 6], [20, -34, 8], [38, -16, 5], [-4, -50, 4]]) { circ(dx, dy, dr); ctx.fill(); } ctx.restore();
+    bEye(-10, -62, 11, wind); bEye(24, -64, 9, wind); bMouth(-6, -40, 36, wind ? 20 : 12, 5);
+    for (const dx of [-50, 40]) { rr(dx, 0, 8, 12 + Math.sin(t * 3 + dx) * 4, 4); ctx.fillStyle = S; ctx.fill(); }
+    return [8, -70, 34];
+  },
+  tank(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), roll = t * (Math.abs(b.vx) > 5 ? 8 : 0), kick = (st === 'throwWind' || wind) ? -3 : 0;
+    rr(-76, -26, 152, 26, 13); fs(c('#2a2a33'), 4); for (let i = 0; i < 5; i++) { circ(-56 + i * 28, -13, 9); fs(c('#55555f'), 2.5); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-56 + i * 28 + Math.cos(roll + i) * 6, -13 + Math.sin(roll + i) * 6); ctx.lineTo(-56 + i * 28, -13); ctx.stroke(); }
+    rr(-66, -58, 132, 36, 10); fs(P, 4); ctx.fillStyle = S; ctx.fillRect(-56, -48, 112, 6); rr(-26, -88, 62, 34, 14); fs(P, 4); circ(12, -73, 8); fs(S, 2.5);
+    ctx.save(); ctx.translate(30, -72); ctx.rotate(wind ? -0.35 : -0.05); rr(0, -8, 78 + kick, 16, 6); fs(c('#3a3a44'), 3.5); rr(70 + kick, -11, 14, 22, 4); fs(S, 3); ctx.restore();
+    ctx.fillStyle = S; for (const sx of [-58, 50]) { ctx.beginPath(); ctx.moveTo(sx, -58); ctx.lineTo(sx + 5, -70); ctx.lineTo(sx + 10, -58); ctx.fill(); }
+    return [10, -76, 24];
+  },
+  worm(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), w = Math.abs(b.vx) > 5 ? 8 : 2.5;
+    for (let i = 7; i >= 0; i--) { const sx = -84 + i * 22, sy = -30 - Math.sin(t * w - i * 0.8) * 8 - (i > 5 ? (i - 5) * 6 : 0), r = i === 7 ? 30 : 24 - i * 0.4; circ(sx, sy, r); fs(i % 2 ? S : P, 4); }
+    circ(86, -42, 30); fs(P, 4); bMouth(86, -42, 34, wind ? 22 : 12, 4); bEye(92, -58, 8, wind); bEye(76, -60, 6, wind);
+    ctx.fillStyle = S; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(70 + i * 12, -70); ctx.lineTo(76 + i * 12, -84); ctx.lineTo(82 + i * 12, -70); ctx.fill(); }
+    return [86, -46, 28];
+  },
+  mech(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), w = Math.abs(b.vx) > 5 ? Math.sin(t * 7) * 10 : 0, arm = st === 'throwWind' || wind ? -1.3 : -0.2;
+    for (const [lx, s2] of [[-22, w], [24, -w]]) { rr(lx - 12, -62 + s2 * 0.3, 24, 52, 6); fs(c('#3a3f4a'), 3.5); rr(lx - 16, -14, 36, 14, 5); fs(S, 3); }
+    rr(-44, -128, 88, 74, 12); fs(P, 4); ctx.fillStyle = S; ctx.fillRect(-30, -112, 60, 8); ctx.fillRect(-30, -96, 60, 8); circ(0, -76, 9); fs(wind ? '#ff3a3a' : S, 2.5);
+    rr(-24, -158, 48, 34, 9); fs(P, 4); rr(-12, -148, 40, 12, 5); ctx.fillStyle = wind ? '#ff3a3a' : S; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-8, -158); ctx.lineTo(-8, -172); ctx.stroke(); circ(-8, -173, 4); fs(S, 2);
+    ctx.save(); ctx.translate(36, -112); ctx.rotate(arm); rr(0, -9, 54, 18, 6); fs(c('#4a505c'), 3.5); rr(46, -12, 22, 24, 5); fs(S, 3); ctx.restore();
+    ctx.save(); ctx.translate(-40, -112); ctx.rotate(0.3 - arm * 0.3); rr(-40, -9, 44, 18, 6); fs(c('#4a505c'), 3.5); circ(-44, 0, 11); fs(S, 3); ctx.restore();
+    return [0, -141, 24];
+  },
+  golem(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), w = Math.abs(b.vx) > 5 ? Math.sin(t * 5) * 6 : 0, arm = st === 'slamWind' || wind ? -2.4 : -0.3 + Math.sin(t * 2) * 0.08;
+    for (const lx of [-26, 26]) { rr(lx - 17, -50 + w * (lx > 0 ? 1 : -1) * 0.3, 34, 50, 8); fs(P, 4); }
+    rr(-52, -118, 104, 78, 18); fs(P, 4); ctx.strokeStyle = S; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-30, -108); ctx.lineTo(-18, -86); ctx.lineTo(-30, -66); ctx.moveTo(24, -112); ctx.lineTo(32, -90); ctx.lineTo(20, -70); ctx.moveTo(-6, -52); ctx.lineTo(6, -64); ctx.stroke();
+    rr(-26, -150, 56, 42, 14); fs(P, 4); bEye(-8, -132, 7, wind, S); bEye(16, -132, 7, wind, S); bMouth(-8, -118, 30, 6, 4);
+    ctx.save(); ctx.translate(46, -108); ctx.rotate(arm); rr(-6, -14, 62, 28, 12); fs(P, 4); circ(58, 0, 20); fs(P, 4); ctx.restore(); ctx.save(); ctx.translate(-48, -108); ctx.rotate(0.4 - arm * 0.3); rr(-58, -14, 62, 28, 12); fs(P, 4); circ(-60, 0, 19); fs(P, 4); ctx.restore();
+    return [2, -140, 28];
+  },
+  crab(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), ph = t * (Math.abs(b.vx) > 5 ? 12 : 3), cl = wind ? 0.9 : 0.35 + Math.sin(t * 4) * 0.12;
+    for (let i = 0; i < 3; i++) for (const s2 of [-1, 1]) bLimb(s2 * (16 + i * 12), -34, s2 * (40 + i * 14), -14 + Math.sin(ph + i) * 4, 5, S), bLimb(s2 * (40 + i * 14), -14 + Math.sin(ph + i) * 4, s2 * (46 + i * 14), 0, 4, S);
+    ell(0, -44, 62, 38); fs(P, 4); ctx.fillStyle = S; for (const [dx, dy] of [[-30, -52], [10, -64], [34, -44]]) { circ(dx, dy, 5); ctx.fill(); }
+    for (const s2 of [-1, 1]) { const ax = s2 * 70, ay = -50; bLimb(s2 * 50, -46, ax, ay, 8, P); ctx.save(); ctx.translate(ax, ay); ctx.scale(s2, 1); ctx.rotate(-0.4); ctx.beginPath(); ctx.arc(10, 0, 22, cl, Math.PI * 2 - cl); ctx.lineTo(10, 0); ctx.closePath(); fs(P, 4); ctx.restore(); }
+    for (const ex of [-14, 16]) { bLimb(ex, -72, ex, -88, 4, S); bEye(ex, -90, 7, wind); }
+    return [0, -76, 26];
+  },
+  king(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), w = Math.abs(b.vx) > 5 ? Math.sin(t * 5) * 6 : 0, arm = st === 'slamWind' || st === 'summon' || wind ? -2.2 : -0.5;
+    ctx.beginPath(); ctx.moveTo(-34, -100); ctx.lineTo(-50 - w, 0); ctx.lineTo(44 + w, 0); ctx.lineTo(34, -100); ctx.closePath(); fs(S, 4); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(-14, -90, 6, 88);
+    rr(-36, -108, 72, 40, 14); fs(P, 4); ctx.fillStyle = '#e8d8a0'; ctx.fillRect(-36, -92, 72, 7);
+    circ(4, -128, 22); fs(P, 4); bEye(14, -132, 5, wind, '#ffe45c'); bEye(-4, -132, 4.5, wind, '#ffe45c'); bMouth(-2, -118, 20, wind ? 12 : 6, 4);
+    ctx.save(); ctx.translate(30, -96); ctx.rotate(arm); rr(0, -7, 50, 14, 7); fs(P, 4); ctx.strokeStyle = '#d8b84a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(48, 20); ctx.lineTo(48, -34); ctx.stroke(); circ(48, -38, 8); fs(wind ? '#ff3a3a' : '#c84aff', 2.5); ctx.restore();
+    ctx.save(); ctx.translate(-30, -96); ctx.rotate(0.5); rr(-44, -7, 46, 14, 7); fs(P, 4); ctx.restore();
+    return [4, -128, 22];
+  },
+  tree(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), sw = Math.sin(t * 2) * 0.05 + (wind ? -0.12 : 0), w = Math.abs(b.vx) > 5 ? Math.sin(t * 5) * 7 : 0;
+    for (const lx of [-26, 18]) { ctx.beginPath(); ctx.moveTo(lx, -40); ctx.quadraticCurveTo(lx + (lx < 0 ? -22 : 22) + w, -14, lx + (lx < 0 ? -34 : 34) + w, 0); ctx.lineTo(lx + 16, 0); ctx.quadraticCurveTo(lx + 12, -20, lx + 16, -40); ctx.closePath(); fs(P, 4); }
+    ctx.save(); ctx.rotate(sw); ctx.beginPath(); ctx.moveTo(-34, -30); ctx.quadraticCurveTo(-30, -90, -24, -118); ctx.lineTo(24, -118); ctx.quadraticCurveTo(32, -90, 36, -30); ctx.closePath(); fs(P, 4); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-16, -40); ctx.lineTo(-18, -100); ctx.moveTo(14, -44); ctx.lineTo(18, -104); ctx.stroke();
+    bEye(-8, -88, 8, wind, '#ffe45c'); bEye(16, -88, 8, wind, '#ffe45c'); bMouth(-4, -68, 24, wind ? 16 : 8, 3);
+    for (const [bx, by, dir] of [[-24, -108, -1], [24, -108, 1], [-18, -80, -1]]) { bLimb(bx, by, bx + dir * 46, by - 40 + Math.sin(t * 3 + bx) * 6, 8, P); circ(bx + dir * 50, by - 48, 24); fs(S, 3.5); }
+    circ(0, -146, 34); fs(S, 4); circ(-20, -138, 22); fs(S, 4); circ(24, -140, 22); fs(S, 4); ctx.restore();
+    return [0, -128, 30];
+  },
+  turtle(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), w = Math.abs(b.vx) > 5 ? Math.sin(t * 8) * 5 : 0;
+    for (const lx of [-46, 28]) { rr(lx, -26 + w * (lx > 0 ? 1 : -1) * 0.4, 24, 28, 8); fs(c('#7a9a5a'), 3.5); }
+    ctx.beginPath(); ctx.moveTo(-70, -24); ctx.quadraticCurveTo(-66, -96, 0, -98); ctx.quadraticCurveTo(66, -96, 70, -24); ctx.closePath(); fs(P, 4);
+    ctx.strokeStyle = S; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-36, -30); ctx.lineTo(-30, -78); ctx.moveTo(0, -30); ctx.lineTo(0, -96); ctx.moveTo(36, -30); ctx.lineTo(30, -78); ctx.moveTo(-60, -56); ctx.lineTo(60, -56); ctx.stroke();
+    rr(60, -64, 44, 34, 14); fs(c('#7a9a5a'), 4); bEye(86, -52, 6, wind); bMouth(84, -42, 18, wind ? 12 : 6, 3);
+    ctx.fillStyle = S; for (const [sx, sy] of [[-40, -70], [0, -96], [40, -70]]) { ctx.beginPath(); ctx.moveTo(sx - 8, sy + 6); ctx.lineTo(sx, sy - 14); ctx.lineTo(sx + 8, sy + 6); ctx.fill(); }
+    return [86, -56, 18];
+  },
+  ghost(b, c, st, t, wind) {
+    const v = b.v, P = v.pa, S = c(v.pb), bob = Math.sin(t * 2.5) * 5; ctx.save(); ctx.globalAlpha = b.flash > 0 ? 1 : 0.88;
+    ctx.beginPath(); ctx.moveTo(-40, -22 + bob); ctx.quadraticCurveTo(-48, -112 + bob, 0, -120 + bob); ctx.quadraticCurveTo(48, -112 + bob, 40, -22 + bob);
+    for (let i = 0; i < 5; i++) ctx.quadraticCurveTo(40 - i * 16 - 8, -2 + bob + (i % 2 ? 10 : -4) + Math.sin(t * 5 + i) * 4, 40 - (i + 1) * 16, -18 + bob); ctx.closePath(); fs(b.flash > 0 ? '#fff' : P, 4); ctx.restore();
+    for (const ex of [-14, 14]) { ell(ex, -80 + bob, 8, wind ? 14 : 10); ctx.fillStyle = '#10101c'; ctx.fill(); circ(ex, -78 + bob, 3); ctx.fillStyle = wind ? '#ff2a2a' : S; ctx.fill(); }
+    ell(0, -52 + bob, 9, wind ? 15 : 8); ctx.fillStyle = '#10101c'; ctx.fill();
+    for (const s2 of [-1, 1]) { bLimb(s2 * 36, -64 + bob, s2 * 60 + Math.sin(t * 3 + s2) * 5, -48 + bob, 9, b.flash > 0 ? '#fff' : P); }
+    return [0, -92 + bob, 30];
+  },
+  bat(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), fl = Math.sin(t * (st === 'dive' ? 3 : 9)) * (st === 'dive' ? 0.2 : 0.55);
+    for (const s2 of [-1, 1]) { ctx.save(); ctx.translate(s2 * 14, -46); ctx.scale(s2, 1); ctx.rotate(-0.2 - fl * 0.8); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(30, -44, 86, -30); ctx.lineTo(72, -14); ctx.quadraticCurveTo(62, -2, 52, -8); ctx.quadraticCurveTo(42, 8, 30, 2); ctx.quadraticCurveTo(18, 16, 0, 12); ctx.closePath(); fs(S, 4); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(2, 2); ctx.lineTo(86, -30); ctx.moveTo(2, 6); ctx.lineTo(54, -8); ctx.moveTo(2, 9); ctx.lineTo(30, 2); ctx.stroke(); ctx.restore(); }
+    ell(0, -38, 30, 26); fs(P, 4); circ(0, -64, 22); fs(P, 4); for (const s2 of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s2 * 8, -78); ctx.lineTo(s2 * 20, -102); ctx.lineTo(s2 * 24, -72); ctx.closePath(); fs(P, 3.5); }
+    bEye(-8, -66, 5.5, wind, '#ffe45c'); bEye(10, -66, 5.5, wind, '#ffe45c'); bMouth(-8, -54, 18, wind ? 12 : 6, 4);
+    return [0, -64, 22];
+  },
+  demon(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), fl = Math.sin(t * 5) * 0.2;
+    for (const s2 of [-1, 1]) { ctx.save(); ctx.translate(s2 * 24, -104); ctx.rotate(s2 * (-0.7 - fl)); ctx.scale(s2, 1); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(40, -50, 90, -20); ctx.lineTo(70, -8); ctx.lineTo(74, 6); ctx.lineTo(48, 4); ctx.lineTo(44, 20); ctx.lineTo(0, 24); ctx.closePath(); fs(S, 4); ctx.restore(); }
+    ctx.strokeStyle = OUT; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(-20, -40); ctx.quadraticCurveTo(-70, -30 + Math.sin(t * 4) * 10, -66, -76); ctx.stroke(); ctx.strokeStyle = P; ctx.lineWidth = 4; ctx.stroke();
+    for (const lx of [-16, 18]) { rr(lx - 11, -56, 22, 40, 8); fs(P, 4); }
+    rr(-34, -120, 68, 74, 22); fs(P, 4); ctx.fillStyle = S; ctx.fillRect(-20, -86, 40, 6); circ(0, -140, 26); fs(P, 4);
+    for (const s2 of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s2 * 12, -156); ctx.quadraticCurveTo(s2 * 30, -176, s2 * 22, -196); ctx.lineTo(s2 * 10, -160); ctx.closePath(); fs('#f0e8d0', 3.5); }
+    bEye(-9, -142, 6, wind, '#ffe04a'); bEye(11, -142, 6, wind, '#ffe04a'); bMouth(-8, -128, 22, wind ? 14 : 7, 4);
+    return [0, -140, 26];
+  },
+  eye(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), bob = Math.sin(t * 2.2) * 5;
+    for (let i = 0; i < 5; i++) { const tx = -40 + i * 20; ctx.strokeStyle = OUT; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(tx, -26 + bob); ctx.quadraticCurveTo(tx + Math.sin(t * 3 + i) * 14, -10, tx + Math.sin(t * 3 + i + 1) * 18, 2); ctx.stroke(); ctx.strokeStyle = S; ctx.lineWidth = 4; ctx.stroke(); }
+    circ(0, -66 + bob, 54); fs(P, 4); ctx.strokeStyle = 'rgba(200,40,40,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); for (const a of [0.5, 2.0, 3.6, 5.0]) { ctx.moveTo(Math.cos(a) * 52, -66 + bob + Math.sin(a) * 52); ctx.lineTo(Math.cos(a) * 28, -66 + bob + Math.sin(a) * 28); } ctx.stroke();
+    circ(14, -66 + bob, 28); fs(wind ? '#ff3a3a' : S, 3.5); circ(20, -66 + bob, wind ? 16 : 11); ctx.fillStyle = '#0a0a14'; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.8)'; circ(12, -76 + bob, 5); ctx.fill();
+    return [0, -66 + bob, 54];
+  },
+  dragon(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), fl = Math.sin(t * (st === 'dive' ? 3 : 6)) * 0.45, bob = Math.sin(t * 2.4) * 4;
+    ctx.strokeStyle = OUT; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-30, -52 + bob); ctx.quadraticCurveTo(-90, -30 + Math.sin(t * 3) * 14, -110, -64 + Math.sin(t * 3) * 10); ctx.stroke(); ctx.strokeStyle = P; ctx.lineWidth = 15; ctx.stroke();
+    ctx.save(); ctx.translate(-4, -70 + bob); ctx.rotate(-0.4 - fl); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-20, -70, -76, -62); ctx.lineTo(-52, -40); ctx.lineTo(-60, -22); ctx.lineTo(-30, -20); ctx.closePath(); fs(S, 4); ctx.restore();
+    ell(0, -52 + bob, 46, 28); fs(P, 4); ell(0, -44 + bob, 34, 14); ctx.fillStyle = S; ctx.fill();
+    ctx.save(); ctx.translate(42, -66 + bob); ctx.rotate(-0.25); rr(-8, -20, 58, 38, 14); fs(P, 4); bMouth(30, -2, 24, wind ? 16 : 6, 3); bEye(14, -10, 6, wind, '#ffe04a'); ctx.restore();
+    ctx.fillStyle = S; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-30 + i * 18, -78 + bob); ctx.lineTo(-24 + i * 18, -92 + bob); ctx.lineTo(-18 + i * 18, -78 + bob); ctx.fill(); }
+    return [50, -84 + bob, 22];
+  },
+  plant(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), sw = Math.sin(t * 2) * 6, open = wind ? 1.0 : 0.35 + Math.sin(t * 3) * 0.1;
+    ctx.strokeStyle = OUT; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-26, -60, sw, -100); ctx.stroke(); ctx.strokeStyle = S; ctx.lineWidth = 14; ctx.stroke();
+    for (const [dx, dy, a] of [[-40, -24, -0.6], [38, -36, 0.5], [-34, -64, -0.9]]) { ctx.save(); ctx.translate(dx * 0.5, dy); ctx.rotate(a); ell(dx * 0.4, 0, 30, 11); fs(S, 3.5); ctx.restore(); }
+    ctx.save(); ctx.translate(sw, -112); circ(0, 0, 38); fs(P, 4); ctx.fillStyle = S; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.save(); ctx.rotate(a + t * 0.4); ell(40, 0, 14, 8); fs(S, 3); ctx.restore(); }
+    ctx.beginPath(); ctx.arc(10, 0, 26, open, Math.PI * 2 - open); ctx.lineTo(10, 0); ctx.closePath(); ctx.fillStyle = '#2a0a18'; ctx.fill(); ctx.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { const a = open + (Math.PI * 2 - open * 2) * (i + 0.5) / 5; ctx.beginPath(); ctx.moveTo(10 + Math.cos(a) * 26, Math.sin(a) * 26); ctx.lineTo(10 + Math.cos(a) * 17, Math.sin(a) * 17); ctx.lineTo(10 + Math.cos(a + 0.15) * 26, Math.sin(a + 0.15) * 26); ctx.fill(); }
+    bEye(-12, -18, 6, wind); ctx.restore();
+    return [sw, -112, 38];
+  },
+  hydra(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb); ell(-14, -34, 62, 34); fs(P, 4); ctx.fillStyle = S; for (const [dx, dy] of [[-40, -30], [-10, -50], [16, -28]]) { circ(dx, dy, 6); ctx.fill(); }
+    for (let i = 0; i < 3; i++) { const bx = -34 + i * 28, sway = Math.sin(t * 2.4 + i * 1.7) * 14, hx = bx + 18 + i * 14 + sway, hy = -108 - (i % 2) * 22 + Math.sin(t * 3 + i) * 5;
+      ctx.strokeStyle = OUT; ctx.lineWidth = 18; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, -50); ctx.quadraticCurveTo(bx - 8, (hy - 50) / 2 - 30, hx, hy); ctx.stroke(); ctx.strokeStyle = i === 1 ? P : S; ctx.lineWidth = 11; ctx.stroke();
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(0.2); rr(-12, -14, 38, 26, 10); fs(P, 4); bMouth(8, 0, 20, wind ? 12 : 5, 3); bEye(4, -6, 4.5, wind); ctx.restore(); }
+    return [-6, -108, 14];
+  },
+  kraken(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), up = wind ? -14 : 0;
+    for (let i = 0; i < 6; i++) { const bx = -56 + i * 22, tw = Math.sin(t * 3 + i * 1.1) * 18; ctx.strokeStyle = OUT; ctx.lineWidth = 17; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, -52); ctx.bezierCurveTo(bx + tw, -30 + up, bx - tw, -16, bx + tw * 1.2 + (i - 2.5) * 12, 0); ctx.stroke(); ctx.strokeStyle = i % 2 ? S : P; ctx.lineWidth = 10; ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-62, -48); ctx.quadraticCurveTo(-70, -140, 0, -140); ctx.quadraticCurveTo(70, -140, 62, -48); ctx.closePath(); fs(P, 4); ctx.fillStyle = S; for (const [dx, dy, dr] of [[-30, -100, 6], [24, -118, 5], [34, -86, 7]]) { circ(dx, dy, dr); ctx.fill(); }
+    bEye(-18, -84, 11, wind); bEye(22, -84, 11, wind); bMouth(-12, -62, 32, wind ? 14 : 6, 5);
+    return [0, -128, 40];
+  },
+};
+function bossFeat(b, c, a) {      // the variant's extra look (crown, horns, spikes, frost, flames...)
+  const f = b.v.feat, [hx, hy, hr] = a, S = c(b.v.pb), t = b.anim; if (!f || f === 'none') return;
+  if (f === 'crown') { ctx.beginPath(); ctx.moveTo(hx - hr * 0.7, hy - hr * 0.85); ctx.lineTo(hx - hr * 0.8, hy - hr * 1.55); ctx.lineTo(hx - hr * 0.35, hy - hr * 1.2); ctx.lineTo(hx, hy - hr * 1.7); ctx.lineTo(hx + hr * 0.35, hy - hr * 1.2); ctx.lineTo(hx + hr * 0.8, hy - hr * 1.55); ctx.lineTo(hx + hr * 0.7, hy - hr * 0.85); ctx.closePath(); fs(c('#ffd84a'), 3); ctx.fillStyle = c('#e8343f'); circ(hx, hy - hr * 1.25, hr * 0.12); ctx.fill(); }
+  else if (f === 'horns') { for (const s2 of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + s2 * hr * 0.4, hy - hr * 0.8); ctx.quadraticCurveTo(hx + s2 * hr * 1.1, hy - hr * 1.2, hx + s2 * hr * 0.9, hy - hr * 1.9); ctx.lineTo(hx + s2 * hr * 0.2, hy - hr * 0.95); ctx.closePath(); fs(c('#f0e8d0'), 3); } }
+  else if (f === 'spikes') { ctx.fillStyle = S; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(hx + i * hr * 0.4 - hr * 0.16, hy - hr * 0.85 + Math.abs(i) * hr * 0.1); ctx.lineTo(hx + i * hr * 0.4, hy - hr * 1.5 + Math.abs(i) * hr * 0.2); ctx.lineTo(hx + i * hr * 0.4 + hr * 0.16, hy - hr * 0.85 + Math.abs(i) * hr * 0.1); ctx.closePath(); fs(S, 2.5); } }
+  else if (f === 'glow') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -b.v.bh * 0.5, 10, 0, -b.v.bh * 0.5, b.v.bw * 0.9); g.addColorStop(0, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(-b.v.bw, -b.v.bh * 1.5, b.v.bw * 2, b.v.bh * 2); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 5); ctx.fillStyle = b.v.pb; circ(hx, hy, hr * 1.15); ctx.fill(); ctx.restore(); }
+  else if (f === 'armor') { ctx.beginPath(); ctx.arc(hx, hy - hr * 0.1, hr * 1.05, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); fs(c('#8a8f99'), 3.5); ctx.fillStyle = c('#c9ccd6'); ctx.fillRect(hx - hr * 0.8, hy - hr * 0.5, hr * 0.2, hr * 0.12); }
+  else if (f === 'scar') { ctx.strokeStyle = c('#d02a2a'); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx - hr * 0.5, hy - hr * 0.6); ctx.lineTo(hx + hr * 0.4, hy + hr * 0.3); ctx.stroke(); ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(hx - hr * 0.3 + i * hr * 0.25 - 4, hy - hr * 0.4 + i * hr * 0.25 + 3); ctx.lineTo(hx - hr * 0.3 + i * hr * 0.25 + 4, hy - hr * 0.4 + i * hr * 0.25 - 3); ctx.stroke(); } }
+  else if (f === 'frost') { ctx.fillStyle = 'rgba(200,240,255,0.85)'; for (const [dx, dy, s2] of [[-0.6, -1.0, 1], [0.1, -1.2, 1.3], [0.7, -0.9, 0.9]]) { ctx.beginPath(); ctx.moveTo(hx + dx * hr - hr * 0.15 * s2, hy + dy * hr + hr * 0.3); ctx.lineTo(hx + dx * hr, hy + dy * hr - hr * 0.5 * s2); ctx.lineTo(hx + dx * hr + hr * 0.15 * s2, hy + dy * hr + hr * 0.3); ctx.closePath(); fs('rgba(200,240,255,0.9)', 2); } ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = '#bfefff'; ell(0, -b.v.bh * 0.5, b.v.bw * 0.52, b.v.bh * 0.58); ctx.fill(); ctx.restore(); }
+  else if (f === 'flame') { for (let i = -2; i <= 2; i++) { const fl = Math.sin(t * 9 + i * 1.4); ctx.beginPath(); ctx.moveTo(hx + i * hr * 0.38 - hr * 0.2, hy - hr * 0.8); ctx.quadraticCurveTo(hx + i * hr * 0.38 + fl * 4, hy - hr * 1.5, hx + i * hr * 0.38 + fl * 6, hy - hr * (1.7 + 0.2 * fl)); ctx.quadraticCurveTo(hx + i * hr * 0.38 + hr * 0.3, hy - hr * 1.2, hx + i * hr * 0.38 + hr * 0.2, hy - hr * 0.8); ctx.closePath(); ctx.fillStyle = i % 2 ? '#ffd84a' : '#ff6a2a'; ctx.fill(); } }
+  else if (f === 'cape') { ctx.beginPath(); ctx.moveTo(hx - hr * 0.6, hy + hr * 0.9); ctx.quadraticCurveTo(hx - hr * 3.2, hy + hr * 2, hx - hr * 3.6 + Math.sin(t * 4) * 6, hy + hr * 5); ctx.lineTo(hx - hr * 0.3, hy + hr * 4.2); ctx.closePath(); fs(c('#7a1a3a'), 3.5); }
+}
+function drawBossSpecies(b, col, st) {      // everything except the brute
+  const fn = BOSS_DRAW[b.v.species]; if (!fn) return; const wind = /Wind$/.test(st) || st === 'summon' || st === 'roar';
+  const a = fn(b, col, st, b.anim, wind); if (a) bossFeat(b, col, a);
+}
+function bossOverlay(b, st) {
+  const cx = b.x + b.w / 2;
+  if (st === 'stun') { for (let i = 0; i < 4; i++) { const a2 = G.t * 5 + i * 1.6; txt('*', cx + Math.cos(a2) * 40, b.y - 30 + Math.sin(a2) * 8, 20, '#ffe07a', 'center', 3); } txt('WEAK!', cx, b.y - 60, 18, '#ffe07a'); }
+  if (st === 'chargeWind' && Math.floor(G.t * 10) % 2) { ctx.fillStyle = 'rgba(255,60,40,0.25)'; if (b.dir > 0) ctx.fillRect(b.x + b.w, b.y + b.h - 60, LV.w * T - b.x - b.w, 60); else ctx.fillRect(0, b.y + b.h - 60, b.x, 60); }
+  if (st === 'diveWind' && Math.floor(G.t * 12) % 2) txt('!', cx, b.y - 24, 26, '#ff4d4d');
+  if (st === 'volleyWind' && Math.floor(G.t * 12) % 2) { ctx.fillStyle = 'rgba(255,60,40,0.2)'; const ty = b.y + b.h * 0.35; if (b.dir > 0) ctx.fillRect(b.x + b.w * 0.6, ty - 14, LV.w * T, 28); else ctx.fillRect(0, ty - 14, b.x + b.w * 0.4, 28); }
+}
 function drawBoss(b) {
   const v = b.v, cx = b.x + b.w / 2, fy = b.y + b.h, F = b.flash > 0, col = c => F ? '#fff' : c;
-  shadow(cx, fy, 70);
+  shadow(cx, v.move === 'hover' && b.floorY ? b.floorY : fy, b.w * 0.55);
   if (b.tier) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const bg = ctx.createRadialGradient(cx, b.y + b.h / 2, 10, cx, b.y + b.h / 2, b.w * 1.1); bg.addColorStop(0, 'rgba(255,50,50,' + (0.25 + 0.05 * b.tier) + ')'); bg.addColorStop(1, 'rgba(255,50,50,0)'); ctx.fillStyle = bg; ctx.fillRect(cx - b.w * 1.2, b.y - b.h * 0.3, b.w * 2.4, b.h * 1.6); ctx.restore(); }
   const bsc = v.scale || 1; ctx.save(); ctx.translate(cx, fy); ctx.scale(b.dir * bsc, bsc);
   const st = b.state, walk = st === 'walk' || st === 'charge', a = walk ? Math.sin(b.anim * (st === 'charge' ? 18 : 6)) * 0.4 : 0;
   if (st === 'charge') ctx.rotate(0.18);
   if (st === 'dead') ctx.rotate(-0.4 * Math.min(1, 3.2 - G.bossDeadT));
+  if (v.species && v.species !== 'brute') { drawBossSpecies(b, col, st); ctx.restore(); bossOverlay(b, st); return; }
   for (const [lx, la] of [[-24, a], [24, -a]]) { ctx.save(); ctx.translate(lx, -50); ctx.rotate(la); rr(-14, 0, 28, 50, 10); fs(col('#3a3028'), 4); rr(-16, 40, 36, 14, 6); fs(col('#1d1a18'), 4); ctx.restore(); }
   rr(-55, -140, 110, 100, 40); fs(col(v.suit), 4);
   ctx.fillStyle = F ? '#fff' : 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, -70, 40, 26, 0, 0, Math.PI * 2); ctx.fill();
@@ -4047,8 +4300,7 @@ function drawBoss(b) {
   }
   ctx.save(); ctx.translate(-30, -118); ctx.rotate(armA + 0.3); rr(-10, -12, 60, 24, 12); fs(col(v.skin), 4); ctx.restore();
   ctx.restore();
-  if (st === 'stun') { for (let i = 0; i < 4; i++) { const a2 = G.t * 5 + i * 1.6; txt('*', cx + Math.cos(a2) * 40, b.y - 30 + Math.sin(a2) * 8, 20, '#ffe07a', 'center', 3); } txt('WEAK!', cx, b.y - 60, 18, '#ffe07a'); }
-  if (st === 'chargeWind' && Math.floor(G.t * 10) % 2) { ctx.fillStyle = 'rgba(255,60,40,0.25)'; if (b.dir > 0) ctx.fillRect(b.x + b.w, b.y + b.h - 60, LV.w * T - b.x - b.w, 60); else ctx.fillRect(0, b.y + b.h - 60, b.x, 60); }
+  bossOverlay(b, st);
 }
 function drawBossHat(v) {
   const h = v.hat;
@@ -5758,7 +6010,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

@@ -337,3 +337,9 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
   the slot again to switch type; bought in shop tab THROW, stacks up to 12; never hurt players) and 30 ABILITIES (`ABILS`, equip 2: keys C and Y, touch A1/A2, shop tab SKILLS,
   owned skills click = equip/unequip; cooldowns in `p.abil.cd`). Status effects use `zStatus` (friends send stun/slow to the host in `hitsQ` elements 8/9). All kept by
   `snapOf` (retries) and Career save. KM_SOLO lost G (rope) and C (special) for this. Tests: block "SHIELDS, 25 THROWABLES, 30 ABILITIES" in tools/zombie-test.js.
+- 122 BOSSES (user ask, 2026-12-02): `BOSS_SPECIES` (20 body types: brute = old look, spider, blob, tank, worm, mech, golem, crab, king, tree, turtle = walk; skull, ghost, bat, demon,
+  eye, dragon = hover (fly); plant, hydra, kraken = static) x `BOSS_VARIANTS` (name, title, 2 colours, feature crown/horns/spikes/glow/armor/scar/frost/flame/cape, favourite attack)
+  -> `BOSS_DEFS`; `genBoss(R, stage, kind)` picks one from the level seed (so online friends get the same one); `bossCan(move, atk)` decides which attacks a body can do
+  (hover: no slam/charge/leap; static: no charge/leap; only hover dives). New attacks: `dive` (flying swoop) and `volley` (fast fan of shots). Drawing: `BOSS_DRAW[species]`
+  returns a head anchor for `bossFeat`; `bossOverlay` = stun/charge/dive/volley telegraphs. Brute species still uses the old `drawBoss` body + hats. Boss HP x `hpm`, speed x `spd`.
+  Tests: block "122 DIFFERENT BOSSES" (draws every boss in every state, 25 s fight vs each, attack rules). Boss tests that force an attack use a brute (`tryAtk`).

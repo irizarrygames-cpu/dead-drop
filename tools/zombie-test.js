@@ -168,6 +168,7 @@ D.LEVELS[0] = ORIG[0]; D.startRun(3); D.loadLevel(2, false);
 for (const n of [1, 3]) {
   D.LEVELS[0] = ORIG[0]; D.startRun(n); D.loadLevel(2, false);
   const b = D.G.boss, states = new Set(); let t = 0;
+  D.G.players.forEach((q, i) => { q.x = b.x - 360 - i * 40; q.y = 15 * T - q.h; });      // walk up to the boss (some bosses stand still or fly)
   while (D.screen === 'play' && t < 60 * 240) { invuln(); for (const q of D.G.players) { q.face = Math.sign(b.x + b.w / 2 - q.x) || 1; } run(1, () => ({ shoot: true })); states.add(b.state); t++; }
   ok(D.screen === 'clear', n + 'P boss fight is won (' + Math.round(t / 60) + 's, ' + b.v.name + ')');
   ok(states.size >= 5, 'boss used its attacks: ' + [...states].join(','));
@@ -284,9 +285,10 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 }
 // ---------- 17. new boss attacks per theme ----------
 { ok(D.BUILDING_ORDER.every(k => D.THEME_BOSS[k] && D.THEME_BOSS[k].add.every(a => D.BOSS_NEW_ATK.includes(a))), 'every theme has its own boss moves');
-  const R = D.makeRng(9); ok(D.BUILDING_ORDER.every(k => { const b = D.genBoss(R, 3, k); return b.sub === D.THEME_BOSS[k].sub && D.THEME_BOSS[k].add.every(a => b.w[a] > 0); }), "each theme's boss always gets its signature attacks + title");
+  const R = D.makeRng(9); ok(D.BUILDING_ORDER.every(k => { const b = D.genBoss(R, 3, k); return D.THEME_BOSS[k].add.every(a => !D.bossCan(b.move, a) || b.w[a] > 0); }), "each theme's boss gets its signature attacks (when its body can do them)");
   const tryAtk = (atk, frames, setup) => { D.LEVELS[0] = ORIG[0]; D.startRun(1); D.loadLevel(2, false); const G = D.G, b = G.boss, p = G.players[0]; G.zs = [];
-    b.state = 'walk'; b.t = 0; b.v.w = { [atk]: 5 }; p.x = b.x - 260; p.y = 15 * T - 54; p.vx = 0; p.inv = 0; const hp = p.hp; let seen = new Set(); if (setup) setup(G, b, p);
+    b.v = Object.assign({}, D.BOSS_DEFS.find(d => d.species === 'brute'), { w: { [atk]: 5 }, traits: [] }); b.w = 110; b.h = 150; b.y = 15 * T - 150;
+    b.state = 'walk'; b.t = 0; p.x = b.x - 260; p.y = 15 * T - 54; p.vx = 0; p.inv = 0; const hp = p.hp; let seen = new Set(); if (setup) setup(G, b, p);
     let err = ''; try { for (let i = 0; i < frames; i++) { D.tick(1 / 60, [In({})]); seen.add(b.state); G.eshots.forEach(e => seen.add('es:' + e.k)); if (i % 20 === 0) D.render(); if (D.screen !== 'play') break; } } catch (e) { err = e.message; }
     return { hurt: hp - p.hp, seen, err }; };
   let r = tryAtk('mines', 200); ok(!r.err && r.seen.has('mineWind') && r.seen.has('es:mine'), 'MINES: the boss lobs mines' + (r.err ? ' ' + r.err : ''));
@@ -712,6 +714,54 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   { ok(D.TBTN.some(b => b.k === 'ab1') && D.TBTN.some(b => b.k === 'ab2') && D.TBTN.every(b => b.x - b.r >= 0 && b.x + b.r <= D.W && b.y - b.r >= 0 && b.y + b.r <= D.H), 'the touch screen has A1 / A2 skill buttons, all on screen'); }
   D.LEVELS[0] = keepL0; global.localStorage = ls0; D.screen = 'title';
 }
+// ---------- 122 DIFFERENT BOSSES ----------
+{ const DEFS = D.BOSS_DEFS, keepL0 = D.LEVELS[0], arena = D.MAPS.findIndex(m => m.gen === 2);
+  ok(DEFS.length >= 100 && new Set(DEFS.map(d => d.name)).size === DEFS.length, 'there are ' + DEFS.length + ' bosses and every name is different');
+  const species = new Set(DEFS.map(d => d.species)); ok(species.size === 20 && [...species].every(s => D.BOSS_DRAW[s] || s === 'brute'), '20 completely different body types (' + [...species].join(', ') + ')');
+  ok(DEFS.every(d => d.sub && d.pa && d.pb && d.bw > 0 && d.bh > 0 && Object.values(d.w).some(x => x > 0) && Object.keys(d.w).every(a => D.bossCan(d.move, a))), 'every boss has a title, colours, a size and attacks its body can really do');
+  ok(new Set(DEFS.map(d => d.species + Object.keys(d.w).sort().join() + d.feat + d.pa)).size === DEFS.length, 'no two bosses are the same look + attack set');
+  const kinds = { walk: 0, hover: 0, static: 0 }; DEFS.forEach(d => kinds[d.move]++); ok(kinds.walk > 50 && kinds.hover >= 30 && kinds.static >= 15, 'bosses walk (' + kinds.walk + '), fly (' + kinds.hover + ') or stand still (' + kinds.static + ')');
+  // each boss: look, attacks, fight
+  const picks = {}; let bad = 0, drawBad = '';
+  for (const d of DEFS) {
+    D.startRun(1); D.G.stage = 5; D.loadLevel(2, false, 123, arena); D.LV.boss = Object.assign({}, d, { traits: [], w: Object.assign({}, d.w) }); D.G.zs = []; D.G.eshots = []; D.G.boss = null; D.spawnBoss(D.LV.bossAt[0], D.LV.bossAt[1]); const b = D.G.boss, p = D.G.players[0];
+    if (!(b.w === Math.round(d.bw * d.scale) && b.h === Math.round(d.bh * d.scale))) bad++;
+    // draws in every state, flashing + elite glow
+    try { D.screen = 'play'; D.G.card = 0; D.G.cine = 0; for (const st of ['intro', 'walk', 'slamWind', 'throwWind', 'acidWind', 'diveWind', 'dive', 'volleyWind', 'summon', 'stun', 'recover', 'chargeWind', 'dead']) { b.state = st; b.flash = st === 'dive' ? 0.1 : 0; b.tier = st === 'walk' ? 2 : 0; b.anim += 0.3; D.render(); } } catch (er) { drawBad += d.name + ': ' + er.message + '; '; }
+    // what it picks
+    const seen = new Set(); b.tier = 0; for (let i = 0; i < 250; i++) { b.state = 'walk'; b.last = ''; b.phase = 2; D.bossChoose(b); seen.add(b.last); } picks[d.id] = seen;
+  }
+  ok(bad === 0, 'every boss spawns with its own size (' + bad + ' wrong)'); ok(!drawBad, 'all ' + DEFS.length + ' bosses draw in every state' + (drawBad ? ' ' + drawBad.slice(0, 200) : ''));
+  ok(DEFS.every(d => [...picks[d.id]].every(a => D.bossCan(d.move, a)) && picks[d.id].size >= 3), 'flying bosses never slam, still ones never charge, and every boss uses at least 3 different attacks');
+  const lonely = DEFS.filter(d => [...picks[d.id]].join() === ''); ok(lonely.length === 0, 'every boss picks attacks');
+  // each boss: a 25 s fight with every attack forced in turn, nothing breaks, it stays in the arena and the player can hurt it
+  let fightBad = '', unhittable = '';
+  for (const d of DEFS) {
+    D.startRun(1); D.G.stage = 20; D.loadLevel(2, false, 321, arena); D.LV.boss = Object.assign({}, d, { traits: [], w: Object.assign({}, d.w) }); D.G.zs = []; D.G.eshots = []; D.G.boss = null; D.spawnBoss(D.LV.bossAt[0], D.LV.bossAt[1]); const b = D.G.boss, p = D.G.players[0]; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; b.state = 'walk'; b.t = 0.2; p.x = b.x - 360; p.y = 15 * T - p.h; p.face = 1;
+    const hp0 = b.hp; let err = '', nan = false;
+    try { for (let i = 0; i < 60 * 25; i++) { p.inv = 5; p.hp = 100; D.tick(1 / 60, [In({ shoot: true })]); if (!Number.isFinite(b.x + b.y + b.hp) || b.x < -50 || b.x > D.LV.w * T + 50 || b.y < -400 || b.y > D.LV.h * T) nan = true; if (D.screen !== 'play') break; if (i % 97 === 0) { D.render(); } } } catch (er) { err = er.message; }
+    if (err || nan) fightBad += d.name + (err ? ' (' + err + ')' : ' (left the arena / NaN)') + '; ';
+    if (!(b.hp < hp0 * 0.97) && D.screen === 'play') unhittable += d.name + '; ';
+  }
+  ok(!fightBad, 'a 25 s fight against each of the ' + DEFS.length + ' bosses runs without errors and the boss stays in the arena' + (fightBad ? ' ' + fightBad.slice(0, 300) : ''));
+  ok(!unhittable, 'you can hurt every boss from the floor (' + (unhittable || 'all ok').slice(0, 200) + ')');
+  // forced special attacks per body type
+  { const tryAtkOn = (d, atk, frames) => { D.startRun(1); D.G.stage = 8; D.loadLevel(2, false, 5, arena); D.LV.boss = Object.assign({}, d, { traits: [], w: { [atk]: 5 } }); D.G.zs = []; D.G.boss = null; D.spawnBoss(D.LV.bossAt[0], D.LV.bossAt[1]); const b = D.G.boss, p = D.G.players[0]; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; b.state = 'walk'; b.t = 0; p.x = b.x - 300; p.y = 15 * T - p.h; p.inv = 0; const seen = new Set(); let hurt = 0, err = '';
+      try { for (let i = 0; i < frames; i++) { D.tick(1 / 60, [In({})]); seen.add(b.state); G_eshots(seen); if (D.screen !== 'play') break; } } catch (er) { err = er.message; } hurt = 100 - p.hp; return { seen, hurt, err, b, p }; };
+    const G_eshots = seen => D.G.eshots.forEach(e => seen.add('es:' + e.k));
+    const bat = DEFS.find(d => d.species === 'bat'), dragon = DEFS.find(d => d.species === 'dragon'), plant = DEFS.find(d => d.species === 'plant');
+    let x = tryAtkOn(bat, 'dive', 400); ok(!x.err && x.seen.has('diveWind') && x.seen.has('dive') && x.hurt > 0, 'a flying boss SWOOPS down at you (' + Math.round(x.hurt) + ' damage)' + (x.err ? ' ' + x.err : ''));
+    x = tryAtkOn(dragon, 'volley', 300); ok(!x.err && x.seen.has('volleyWind') && x.seen.has('es:acid') && x.hurt > 0, 'a dragon fires a fan of shots (' + Math.round(x.hurt) + ' damage)');
+    x = tryAtkOn(DEFS.find(d => d.species === 'skull'), 'volley', 300); ok(!x.err && x.seen.has('es:bone'), 'a skull fires bones');
+    x = tryAtkOn(plant, 'slam', 300); ok(!x.err && x.seen.has('slamWind') && Math.abs(x.b.vx) < 1, 'a plant boss stands still and slams'); ok(x.b.y + x.b.h === 15 * T || Math.abs(x.b.y + x.b.h - 15 * T) < 2, 'and stays on the floor');
+    x = tryAtkOn(DEFS.find(d => d.species === 'spider'), 'leap', 300); ok(!x.err && x.seen.has('leapWind'), 'a spider boss leaps');
+    x = tryAtkOn(DEFS.find(d => d.species === 'worm'), 'charge', 300); ok(!x.err && x.seen.has('chargeWind') && x.seen.has('charge'), 'a worm boss charges');
+    x = tryAtkOn(DEFS.find(d => d.species === 'ghost'), 'dive', 400); const gy = x.b.y; ok(x.b.floorY - (x.b.y + x.b.h) > 40 || x.seen.has('dive'), 'a ghost floats above the floor');
+    const hv = DEFS.find(d => d.species === 'eye'); { D.startRun(1); D.loadLevel(2, false, 6, arena); D.LV.boss = Object.assign({}, hv, { traits: [], w: { rain: 5 } }); D.G.boss = null; D.spawnBoss(D.LV.bossAt[0], D.LV.bossAt[1]); const b = D.G.boss; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; b.state = 'walk'; b.t = 99; const y0 = b.y; for (let i = 0; i < 240; i++) D.tick(1 / 60, [In({})]); ok(y0 - b.y > 60, 'flying bosses rise off the floor (' + Math.round(y0 - b.y) + ' px up)'); } }
+  // online: a friend builds the same boss from the same seed
+  { const a1 = D.makeRng(777), a2 = D.makeRng(777); const g1 = D.genBoss(a1, 5, 'hotel'), g2 = D.genBoss(a2, 5, 'hotel'); ok(g1.name === g2.name && g1.species === g2.species && JSON.stringify(g1.w) === JSON.stringify(g2.w), 'the same seed always gives the same boss (so online friends see the same one)'); }
+  D.LEVELS[0] = keepL0; D.screen = 'title';
+}
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
@@ -750,7 +800,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 3; i++) D.nextLevel(); ok(D.G.stage === 4 && D.LV.theme === 'dusk', 'after the boss comes stage 4 (rooftops again)');
 { const hp4 = Math.max(...D.G.zs.map(z => z.max)); ok(hp4 > 40, 'zombies are stronger in later stages (toughest has ' + hp4 + ' HP)'); }
 for (let i = 0; i < 9; i++) D.nextLevel(); ok(D.G.stage === 13 && D.G.zs.some(z => z.elite), 'stage 13 has elite zombies');
-{ const names = new Set(), R = D.makeRng(5); for (let i = 0; i < 300; i++) { const b = D.genBoss(R, 3 + i); names.add(b.name + b.hat + Object.values(b.w).join('') + b.traits.join('')); } ok(names.size > 280, 'boss generator: ' + names.size + ' different bosses out of 300'); }
+{ const names = new Set(), R = D.makeRng(5); for (let i = 0; i < 300; i++) { const b = D.genBoss(R, 3 + i); names.add(b.name); } ok(names.size > 110, 'boss generator: ' + names.size + ' different bosses out of 300 draws'); }
 custom(40, 20, L => { flat(L); L.start = [5, 14]; });
 D.startRun(2); p = D.G.players[0]; { let seen = 0; for (let e = 0; e < D.EMOTES.length; e++) { p.emote = { id: e, t: 0 }; run(20); D.render(); if (p.emote) seen++; } ok(seen === D.EMOTES.length && D.EMOTES.length === 45, 'all 45 dances play and draw');
   p.emote = { id: 3, t: 0 }; runBots(90); ok(!!D.G.players[1].emote, 'your bot joins the dance'); run(2, () => ({ x: 1 })); ok(!p.emote, 'moving stops dancing'); }
