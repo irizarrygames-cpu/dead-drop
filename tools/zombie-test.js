@@ -403,6 +403,41 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.mouse.x = bs[1].r[0] + 8; D.mouse.y = bs[1].r[1] + 8; D.mouse.l = true; D.onClick(); ok(D.emoteMenu === 'dance' && !D.mouse.l, 'clicking DANCE opens the dance menu'); D.emoteMenu = false;
   D.touchUI = true; D.mouse.x = bs[0].r[0] + 8; D.mouse.y = bs[0].r[1] + 8; D.onClick(); ok(D.emoteMenu === false, 'on phones the HUD buttons are off (the touch CHAT / DANCE buttons are used)'); D.touchUI = false; D.mouse.l = false;
 }
+// ---------- NEW LEVEL MECHANICS ----------
+{ const TL = D.TILE, STAND_H = D.STAND_H, setT = (L, x, y, v) => { L.grid[y][x] = v; }, mk = (build) => { custom(70, 20, L => { flat(L); L.start = [5, 14]; build(L); }); D.startRun(1); const p = D.G.players[0]; return p; };
+  let p = mk(L => setT(L, 10, 13, TL.SPIKE)); { const hp = p.hp; run(80, () => { p.inv = 0; return { x: 1 }; }); ok(p.hp < hp, 'SPIKES hurt you when you run into them'); }
+  p = mk(L => setT(L, 10, 13, TL.SPIKE)); { const hp = p.hp; run(60, () => ({ x: 0 })); ok(p.hp === hp, 'spikes elsewhere are harmless'); }
+  p = mk(L => setT(L, 8, 13, TL.PAD)); { let top = p.y; run(90, () => { top = Math.min(top, p.y); return { x: 1 }; }); ok(14 * T - STAND_H - top > 5 * T, 'a JUMP PAD launches you very high (' + Math.round((14 * T - STAND_H - top) / T * 10) / 10 + ' tiles)'); }
+  p = mk(L => { for (let x = 3; x < 30; x++) setT(L, x, 14, TL.CONV_R); }); { const x0 = p.x; run(60, () => ({ x: 0 })); ok(p.x - x0 > 70, 'a CONVEYOR carries you along (' + Math.round(p.x - x0) + ' px in 1s)'); }
+  p = mk(L => { for (let x = 3; x < 30; x++) setT(L, x, 14, TL.CONV_L); }); { const x0 = p.x; run(60, () => ({ x: 0 })); ok(x0 - p.x > 70, 'conveyors can run the other way'); }
+  p = mk(L => { for (let x = 0; x < 60; x++) setT(L, x, 14, TL.ICE); }); { run(30, () => ({ x: 1 })); const x1 = p.x; run(40, () => ({ x: 0 })); const slideIce = p.x - x1;
+    const q = mk(() => {}); run(30, () => ({ x: 1 })); const y1 = q.x; run(40, () => ({ x: 0 })); ok(slideIce > 4 * (q.x - y1) + 30, 'ICE is slippery: you slide ' + Math.round(slideIce) + ' px (normal floor ' + Math.round(q.x - y1) + ')'); }
+  p = mk(L => setT(L, 10, 13, TL.ELEC)); { D.G.lvT = 0; while (!D.elecOn(10, D.G.lvT)) D.G.lvT += 0.1; p.x = 10 * T + 4; p.y = 14 * T - STAND_H; p.inv = 0; const hp = p.hp; D.terrainStep(0.01); ok(p.hp < hp, 'ELECTRIC rails zap you while they are on');
+    D.G.lvT = 0; while (D.elecOn(10, D.G.lvT)) D.G.lvT += 0.1; p.inv = 0; const hp2 = p.hp; p.x = 10 * T + 4; p.y = 14 * T - STAND_H; D.terrainStep(0.01); ok(p.hp === hp2, 'electric rails are safe while they are off'); }
+  p = mk(L => { L.portals = [{ a: [8, 14], b: [40, 14], col: '#ff4dff' }]; }); { run(60, () => ({ x: 1 })); ok(p.x > 38 * T, 'a PORTAL teleports you to its partner (x ' + Math.round(p.x / T) + ')'); const px = p.x; run(30, () => ({ x: 0 })); ok(Math.abs(p.x - px) < 5 * T, 'you do not bounce straight back (cool-down)'); }
+  p = mk(L => { L.portals = [{ a: [8, 14], b: [40, 14], col: '#ff4dff' }]; }); { p.x = 40 * T + 2; p.y = 14 * T - STAND_H; p.portalCd = 0; run(4, () => ({ x: 0 })); ok(p.x < 12 * T, 'portals work both ways'); }
+  p = mk(L => { L.levers = [{ x: 8, y: 13, id: 'A', on: false, col: '#ff4d4d' }]; L.gates.push({ id: 'A', x: 20, y1: 10, y2: 13, plates: [], open: false, anim: 0 }); F(L, 20, 10, 20, 13, TL.GATE); });
+  { ok(D.G.gates.length === 1 && D.solid(20, 12), 'a lever gate starts closed'); p.x = 8 * T + 10; p.y = 14 * T - STAND_H; run(2, () => ({ x: 0 })); ok(D.solid(20, 12), 'it stays closed until the lever is pulled'); run(2, () => ({ use: true })); run(3, () => ({ x: 0 })); ok(!D.solid(20, 12) && D.G.gates[0].open && D.LV.levers[0].on, 'pulling the lever (E) opens its gate'); }
+  p = mk(L => { L.ents.push({ k: 'z', type: 'nest', tx: 30, fy: 14 }, { k: 'z', type: 'nest', tx: 50, fy: 14 }); L.exitX = 60 * T; });
+  { ok(D.G.zs.filter(z => z.type === 'nest').length === 2 && D.LV.nestN === 2, 'NESTS are placed (2)'); run(2, () => ({ x: 0 })); ok(D.G.exitLock && !D.atExit({ x: 65 * T, y: 0, w: 26, h: 54 }), 'the exit is locked while nests are alive'); p.x = 26 * T; p.y = 14 * T - STAND_H; p.inv = 5;
+    const n0 = D.G.zs.filter(z => !D.ZTYPES[z.type].static).length; run(400, () => { p.inv = 5; p.hp = 100; return { x: 0 }; }); ok(D.G.zs.filter(z => !D.ZTYPES[z.type].static).length > n0, 'a nest keeps spawning zombies');
+    for (const z of D.G.zs.filter(q => q.type === 'nest')) D.hurtZombie(z, 9999, 1, 0, p); run(12, () => ({ x: 0 })); ok(!D.G.exitLock && D.atExit({ x: 65 * T, y: 0, w: 26, h: 54 }), 'destroying every nest unlocks the exit'); }
+  p = mk(L => { L.ents.push({ k: 'z', type: 'barrel', tx: 12, fy: 14 }, { k: 'z', type: 'walker', tx: 13, fy: 14 }); });
+  { const br = D.G.zs.find(z => z.type === 'barrel'), wk = D.G.zs.find(z => z.type === 'walker'); wk.hp = wk.max = 100; wk.awake = false; p.x = 12 * T - 20; p.y = 14 * T - STAND_H; p.inv = 0; const hp = p.hp, k0 = D.G.kills; D.hurtZombie(br, 999, 1, 0, p);
+    ok(br.dead && p.hp < hp && wk.hp < 100 && D.G.kills === k0, 'a BARREL explodes: hurts you and the zombie next to it (no kill counted)'); }
+  p = mk(L => { L.acid = { y0: 19 * T, speed: 140, delay: 0 }; L.ents.push({ k: 'z', type: 'walker', tx: 30, fy: 14 }); });
+  { const hp = p.hp, wk = D.G.zs[0]; wk.awake = false; run(240, () => ({ x: 0 })); ok(D.acidY() < 14 * T, 'the ACID rises over time'); ok(p.hp < hp && wk.dead, 'rising acid hurts you and kills zombies'); }
+  p = mk(L => { L.chase = { x0: -300, speed: 420, delay: 0 }; }); { const hp = p.hp; run(120, () => ({ x: 0 })); ok(D.chaseX() > p.x && p.hp < hp, 'the CHASING HORDE hurts you if you stand still'); }
+  p = mk(L => { L.chase = { x0: -300, speed: 90, delay: 0 }; }); { const hp = p.hp; run(240, () => { return { x: 1, sprint: true }; }); ok(p.hp === hp, 'you can outrun the horde'); }
+  { const peak = (gm) => { custom(70, 20, L => { flat(L); L.start = [5, 14]; if (gm) L.gmul = gm; }); D.startRun(1); const q = D.G.players[0]; let top = q.y; run(70, i => { top = Math.min(top, q.y); return { jump: i < 12 }; }); return 14 * T - STAND_H - top; };
+    const a = peak(0), b = peak(0.4); ok(b > a * 1.8, 'LOW GRAVITY: you jump much higher (' + Math.round(a) + ' px normal, ' + Math.round(b) + ' px low)'); }
+  p = mk(L => { L.waves = { count: 2, size: 3 }; L.spawns = [[40, 14], [50, 14]]; L.exitX = 60 * T; });
+  { run(5, () => ({ x: 0 })); ok(D.G.exitLock, 'WAVES: the exit is locked'); run(260, () => { p.inv = 5; return { x: 0 }; }); ok(D.G.wave && D.G.wave.n === 1 && D.G.zs.filter(z => z.wave).length >= 3, 'wave 1 arrives (' + D.G.zs.filter(z => z.wave).length + ' zombies)');
+    for (const z of D.G.zs.filter(q => q.wave)) D.hurtZombie(z, 9999, 1, 0, p); run(300, () => { p.inv = 5; return { x: 0 }; }); ok(D.G.wave.n === 2 && D.G.zs.filter(z => z.wave).length >= 5, 'wave 2 is bigger'); D.G.wave.cd = 99;
+    for (const z of D.G.zs.filter(q => q.wave)) D.hurtZombie(z, 9999, 1, 0, p); run(10, () => ({ x: 0 })); ok(D.G.wave.done && !D.G.exitLock, 'after the last wave the exit unlocks'); }
+  { let e = ''; try { D.startRun(1); for (const nm of ['nest', 'barrel']) { const z = D.spawnZombie(nm, 10, 14, 1); D.G.zs.push(z); D.render(); } D.G.zs = []; custom(70, 20, L => { flat(L); L.start = [5, 14]; L.acid = { y0: 18 * T, speed: 30, delay: 0 }; L.chase = { x0: 100, speed: 20, delay: 0 }; L.portals = [{ a: [8, 14], b: [20, 14], col: '#4dffd6' }]; L.levers = [{ x: 9, y: 13, id: 'A', on: false }];
+      for (let x = 12; x < 20; x++) { L.grid[13][x] = [TL.SPIKE, TL.PAD, TL.CONV_L, TL.CONV_R, TL.ICE, TL.ELEC][x % 6]; } }); D.startRun(1); for (let i = 0; i < 30; i++) { D.tick(1 / 60, [In({})]); D.render(); } } catch (x) { e = x.message; } ok(!e, 'every new tile + object draws without errors' + (e ? ' ' + e : '')); }
+}
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
