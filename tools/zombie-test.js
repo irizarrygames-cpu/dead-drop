@@ -479,6 +479,19 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   ok(D.cleanLevelData({ v: 1, w: 40, theme: 'sky', tiles: '.'.repeat(40 * 18), ents: [] }).o.a === 0, 'old levels without rules still load');
   D.screen = 'create'; let ed = ''; try { D.render(); D.EDS.optOpen = true; D.render(); D.EDS.optOpen = false; } catch (e) { ed = e.message; } ok(!ed, 'the editor draws with everything in it'); D.screen = 'title'; D.EDS.opt = { z: 0, f: 0, i: 0 }; D.EDS.tool = 0; D.EDS.optOpen = false; D.EDS.d = null; D.Drafts.list = []; D.Drafts.save();
 }
+// ---------- the obstacles in the new maps can really be jumped ----------
+{ const TL = D.TILE, SH = D.STAND_H, tryJump = (build, takeoffX, sprint) => { custom(70, 20, L => { flat(L); L.start = [5, 14]; build(L); }); D.startRun(1); const p = D.G.players[0]; D.G.zs = []; p.inv = 99; D.G.lvT = 0; let t = 0, jumped = false;
+    while (t < 240 && p.x < 22 * T) { const go = p.x + p.w >= takeoffX && !jumped; if (go && p.onGround) jumped = true; run(1, () => ({ x: 1, sprint: !!sprint, jump: go && p.onGround || (jumped && !p.onGround && p.vy < 0 && t < 200) })); t++; } return p.x > 22 * T && p.y + p.h <= 14 * T + 4; };
+  ok(tryJump(L => F(L, 12, 12, 13, 13, TL.B), 11 * T - 6), 'a 2-tile wall (stampede / ice) can be jumped at running speed');
+  ok(tryJump(L => { F(L, 12, 14, 14, 19, TL.E); F(L, 12, 16, 14, 19, TL.B); for (let x = 12; x <= 14; x++) L.grid[15][x] = TL.SPIKE; }, 12 * T - 20), 'a 3-wide spike pit (subway) can be jumped at running speed');
+  ok(tryJump(L => { for (let x = 12; x <= 14; x++) L.grid[13][x] = TL.SPIKE; }, 12 * T - 24), '3 spikes in a row (factory) can be jumped');
+  ok(tryJump(L => { for (let x = 12; x <= 14; x++) L.grid[13][x] = TL.ELEC; }, 12 * T - 24), 'a 3-wide electric rail can be jumped at running speed');
+  ok(tryJump(L => { F(L, 12, 14, 13, 19, TL.E); F(L, 12, 16, 13, 19, TL.B); for (let x = 12; x <= 13; x++) L.grid[15][x] = TL.SPIKE; for (let x = 0; x < 70; x++) if (L.grid[14][x] === 0 && L.grid[15][x] === 0) {} ; for (let x = 0; x < 12; x++) L.grid[14][x] = TL.ICE; }, 12 * T - 30, true), 'a 2-wide pit on ICE can be jumped with a sprint run-up');
+}
+{ const TL = D.TILE; custom(70, 20, L => { flat(L); L.start = [12, 14]; F(L, 10, 11, 16, 11, TL.P); F(L, 16, 8, 22, 8, TL.P); }); D.startRun(1); const p = D.G.players[0]; p.inv = 99; D.G.zs = [];
+  run(30, () => ({ x: 0 })); run(40, i => ({ jump: i < 30, x: 0 })); run(40, () => ({ x: 0 })); const onFirst = p.onGround && Math.abs(p.y + p.h - 11 * T) < 3;
+  ok(onFirst, 'tower steps: you can jump straight up 3 tiles onto a plank (feet at ' + Math.round((p.y + p.h) / T * 10) / 10 + ')');
+  run(30, () => ({ x: 1 })); p.x = 16 * T - 20; run(2, () => ({ x: 0 })); run(40, i => ({ jump: i < 30, x: 1 })); run(60, () => ({ x: 0 })); ok(p.onGround && Math.abs(p.y + p.h - 8 * T) < 3, 'and onto the next plank, 3 tiles higher and 6 tiles over'); }
 // ---------- every map plays + draws ----------
 { let bad = [], n = 0; D.CONFIG.randomMaps = true; for (let m = 0; m < D.MAPS.length; m++) { try { D.startRun(1); D.G.stage = 2 + (m % 9); D.loadLevel(D.MAPS[m].gen, false, 777 + m, m); D.screen = 'play'; D.G.card = 0; D.G.players[0].inv = 99; for (let i = 0; i < 25; i++) D.tick(1 / 60, [In({ x: i % 5 ? 1 : 0 })]); D.render(); n++; } catch (e) { bad.push(D.MAPS[m].name + ': ' + e.message); } } D.CONFIG.randomMaps = false; ok(!bad.length && n === D.MAPS.length, 'all ' + n + ' maps start, run and draw without errors' + (bad.length ? ' -> ' + bad.slice(0, 3).join(' / ') : '')); D.startRun(1); }
 // ---------- LIST 3. level creator ----------

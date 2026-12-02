@@ -626,7 +626,7 @@ function genSubway(R) {
   shell(L, W, H, fy); fill(L, 0, 0, W - 1, 2, B); band(L, 1, W - 2, 3, 13, 18, true);
   let x = 12; while (x < W - 24) {
     const k = R.pick(['rail', 'rail', 'train', 'pit', 'plain', 'plank']), n = R.i(10, 15);
-    if (k === 'rail') { const w3 = R.i(3, 4), rx = x + R.i(2, 5); for (let i = 0; i < w3; i++) L.grid[fy - 1][rx + i] = ELEC; putZ(L, R, x + 1, fy, ['crawler']); putZ(L, R, x + n - 2, fy, ['crawler']); }
+    if (k === 'rail') { const w3 = 3, rx = x + R.i(2, 5); for (let i = 0; i < w3; i++) L.grid[fy - 1][rx + i] = ELEC; putZ(L, R, x + 1, fy, ['crawler']); putZ(L, R, x + n - 2, fy, ['crawler']); }
     else if (k === 'train') { const tw = R.i(8, 11), tx = x + 2; fill(L, tx, fy - 2, tx + tw - 1, fy - 1, B); for (let i = 1; i < tw - 1; i += 3) L.bg[fy - 2][tx + i] = 18; putZ(L, R, tx + 3, fy - 2, ['jumper']); if (R.ch(0.5)) addF(L, 'locker', tx + 5, fy - 2, LOOT(R)); putZ(L, R, x + n - 1, fy); }
     else if (k === 'pit') { const px = x + R.i(3, 5), pw = 3; fill(L, px, fy, px + pw - 1, 17, E); fill(L, px, 16, px + pw - 1, 17, B); for (let i = 0; i < pw; i++) L.grid[15][px + i] = SPIKE; putZ(L, R, x + 1, fy, ['jumper']); }
     else if (k === 'plank') { const px = x + 2, pw = R.i(5, 8); fill(L, px, fy - 4, px + pw - 1, fy - 4, P); fill(L, px + 1, fy - 2, px + 3, fy - 2, P); putZ(L, R, px + 2, fy - 4, ['crawler']); putZ(L, R, x + n - 2, fy); addI(L, R.pick(['bandage', 'ammo']), px + pw - 2, fy - 4); }
@@ -736,7 +736,7 @@ function genIce(R) {
   const L = newLevel(W, H, { theme: 'hotel', dark: 0.2, title: 'LEVEL', sub: MAPSEL.name || 'THE ICE CAVE', place: 'ice', sky: 'cave' });
   fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, 0, W - 1, 2, B); fill(L, 0, fy, W - 1, H - 1, ICE);
   for (let x = 8; x < W - 10; x += R.i(18, 26)) { const k = R.pick(['pit', 'ledge', 'wall']);
-    if (k === 'pit') { const pw = 3; fill(L, x, fy, x + pw - 1, H - 1, E); fill(L, x, fy + 2, x + pw - 1, H - 1, B); for (let i = 0; i < pw; i++) L.grid[fy + 1][x + i] = SPIKE; }
+    if (k === 'pit') { const pw = 2; fill(L, x, fy, x + pw - 1, H - 1, E); fill(L, x, fy + 2, x + pw - 1, H - 1, B); for (let i = 0; i < pw; i++) L.grid[fy + 1][x + i] = SPIKE; }
     else if (k === 'ledge') { fill(L, x, fy - 3, x + 6, fy - 3, ICE); fill(L, x + 8, fy - 6, x + 13, fy - 6, ICE); putZ(L, R, x + 3, fy - 3, ['crawler']); putZ(L, R, x + 10, fy - 6, ['flyer']); addI(L, R.pick(['bandage', 'ammo']), x + 12, fy - 6); }
     else { fill(L, x, fy - 2, x + 1, fy - 1, ICE); }
     putZ(L, R, x - 5, fy, ['crawler']); putZ(L, R, x + 14, fy, ['flyer', 'crawler']); }
