@@ -176,12 +176,12 @@ for (const n of [1, 3]) {
 
 // ---------- 6. level flow, death = new layout ----------
 D.LEVELS[0] = ORIG[0]; D.startRun(1); p = D.G.players[0];
-{ const L = D.LV, ex = Math.floor(L.exitX / T) + 2; let y = 0; while (!D.solid(ex, y)) y++; p.x = ex * T; p.y = y * T - 54; run(3); ok(D.screen === 'clear', 'reaching the roof hatch clears level 1'); }
+{ const L = D.LV, ex = Math.floor(L.exitX / T) + 2; let y = 0; while (!D.solid(ex, y)) y++; p.x = ex * T; p.y = y * T - 54; D.G.left = D.G.need = 0; D.G.exitLock = false; run(3); ok(D.screen === 'clear', 'reaching the roof hatch clears level 1'); }
 D.nextLevel(); ok(D.G.level === 1 && D.LV.theme === 'hotel', 'level 2 is the hotel');
 { const G = D.G, kf = G.furn.find(f => f.loot.includes('key')); p.x = kf.x + 8; p.y = kf.y + kf.h - 54; run(60, i => { invuln(); return { use: i === 2 }; }); run(90, () => { invuln(); const k = G.items.find(it => it.type === 'key'); return { x: k && Math.abs(k.x + 12 - p.x - 13) > 10 ? Math.sign(k.x + 12 - p.x - 13) : 0 }; });
   ok(G.keys === 1 && G.hordeDone, 'searching the key cabinet gives the key and starts the horde');
   const d = G.doors[0]; p.x = d.x * T - 30; p.y = (d.y2 + 1) * T - 54; p.inv = 5; run(5); ok(d.open, 'the key opens the exit door');
-  p.x = (D.LV.w - 3) * T; p.y = (D.LV.h - 1) * T - 54; run(5); ok(D.screen === 'clear', 'the street clears level 2'); }
+  p.x = (D.LV.w - 3) * T; p.y = (D.LV.h - 1) * T - 54; D.G.left = D.G.need = 0; D.G.exitLock = false; run(5); ok(D.screen === 'clear', 'the street clears level 2'); }
 D.nextLevel(); ok(D.G.level === 2 && !!D.G.boss, 'level 3 is the boss');
 D.startRun(1); { const s1 = sig(); D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 999); run(120); ok(D.screen === 'over', 'dying shows the game over screen'); D.retryLevel(); ok(D.screen === 'play' && sig() !== s1, 'retry gives a brand new layout'); }
 let drops = 0; for (let i = 0; i < 4000; i++) { const b4 = D.G.items.length; D.rollLoot(0, 0, 0.05); if (D.G.items.length > b4) drops++; } D.G.items.length = 0;
@@ -829,6 +829,36 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     SF.song = 'nope'; try { SF.tickMusic(); } catch (e) { err += ' unknown song crashes: ' + e.message; }
     SF.ctx = old.ctx; SF.muted = old.muted; SF.mus = old.mus; SF.noiseBuf = old.noiseBuf; SF._tone = old.tone; SF._noise = old.noise; ok(!err && tones > 1000 && noises > 100, 'the music player plays every song (' + tones + ' notes)' + (err ? ' ' + err : '')); }
   D.LEVELS[0] = keepL0; D.screen = 'title';
+}
+// ---------- GRAPPLE LIMIT + LOCKED EXIT ----------
+{ const keepL0 = D.LEVELS[0];
+  custom(60, 20, L => { flat(L); F(L, 0, 0, 59, 4, 5); L.start = [20, 14]; });
+  D.startRun(1); let p = D.G.players[0]; const up = () => ({ rope: true, aimMode: 'mouse', aimX: p.x + 11, aimY: 5 * T + 4 });
+  const shoot = () => { p.hookCd = 0; run(1, () => ({})); run(12, up); };
+  run(30, () => ({}));
+  ok(D.hooksOf(p) === 2, 'you start with 2 grapples');
+  shoot(); ok(D.hooksOf(p) === 1 && (p.rope || p.hang), 'a grapple that sticks uses one (ceilings still work)');
+  run(1, () => ({})); p.y = 8 * T; p.vy = 0; p.rope = p.hang = null; shoot(); ok(D.hooksOf(p) === 0, 'the second one uses the last');
+  p.rope = p.hang = p.hook = null; p.y = 8 * T; p.vy = 0; p.hookCd = 0; run(1, () => ({})); run(2, up); ok(!p.rope && !p.hook && !p.hang && p.hookFlash > 0, 'with none left the grapple does not fire and the meter flashes');
+  p.rope = p.hang = p.hook = null; p.x = 20 * T; p.y = 14 * T - p.h; p.vx = p.vy = 0; run(2, () => ({})); p.hookT = 0; run(38, () => ({})); ok(D.hooksOf(p) === 0, 'no refill before 0.7 s on the ground');
+  run(8, () => ({})); ok(D.hooksOf(p) === 2, '0.7 s on the ground refills both');
+  p.hooks = 0; p.y = 8 * T; p.vy = -50; run(20, () => ({})); ok(D.hooksOf(p) === 0, 'no refill while in the air');
+  { custom(60, 20, L => { flat(L); L.start = [5, 14]; for (const x of [20, 25, 30, 35, 40]) L.ents.push({ k: 'z', type: 'walker', tx: x, fy: 14 }); L.exitX = 50 * T; });
+    D.startRun(1); const G = D.G; p = G.players[0]; const n = G.zs.length;
+    ok(G.need === Math.ceil(n / 2) && G.left === G.need && G.exitLock, 'the exit starts locked: kill half (' + G.need + ' of ' + n + ')');
+    ok(D.levelObjective().includes('Kill ' + G.left + ' more'), 'the top of the screen counts them down');
+    p.x = 52 * T; p.inv = 9; run(3, () => ({})); ok(D.screen === 'play' && !D.atExit(p), 'you cannot leave while it is locked');
+    p.hooks = 0; D.killZombie(G.zs[0], p); ok(D.hooksOf(p) === 1, 'killing a zombie gives a grapple back, even in the air');
+    D.killZombie(G.zs[1], p); D.killZombie(G.zs[2], p); D.killZombie(G.zs[3], p); ok(D.hooksOf(p) === 2, 'never more than 2');
+    let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the lock and the meter draw' + (e ? ' ' + e : ''));
+    p.x = 52 * T; p.inv = 9; run(20, () => ({})); ok(G.left === 0 && D.screen === 'clear', 'after enough kills the exit opens'); }
+  { D.startRun(1); const G = D.G; G.zs.forEach(z => z.dead = true); G.zs = []; run(2, () => ({})); ok(G.left === 0 && !G.exitLock, 'if the zombies are lost another way the exit still opens (never stuck)'); }
+  D.LEVELS[0] = keepL0;
+  { let bad = ''; let quarter = 0, none = 0; D.startRun(1);
+    D.MAPS.forEach((m, i) => { D.G.stage = 3; D.loadLevel(m.gen, false, 11, i); const G = D.G, L = D.LV, n = G.zs.filter(z => !z.dead && z.type !== 'nest' && z.type !== 'barrel').length;
+      const free = L.boss || L.waves || L.nestN, want = free ? 0 : Math.ceil(n * (L.acid || L.chase ? 0.25 : 0.5)); if (G.need !== want) bad += m.name + ' ' + G.need + '/' + want + '; '; if (free) none++; else if (L.acid || L.chase) quarter++; });
+    ok(!bad && quarter > 0 && none > 0, 'every map has the right kill goal (quarter on running maps: ' + quarter + ', none on boss/wave/nest maps: ' + none + ')' + (bad ? ' ' + bad.slice(0, 200) : '')); D.G.stage = 1; }
+  D.screen = 'title';
 }
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');

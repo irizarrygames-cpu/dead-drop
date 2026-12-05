@@ -20,7 +20,7 @@ const CONFIG = {
   runSpeed: 240, sprintSpeed: 370, groundAccel: 2600, airAccel: 1500, friction: 2200, crouchSpeed: 110,
   jumpVel: 740, coyote: 0.1, jumpBuffer: 0.13, wallSlide: 150, wallJumpX: 340, wallJumpY: 660,
   slideTime: 0.5, slideSpeed: 470, slideDamage: 14,
-  hookRange: 520, hookSpeed: 2600, pullSpeed: 1150, pullAccel: 5200, hookCooldown: 0.25, arriveDist: 30, ledgePop: 610,
+  hookRange: 520, hookSpeed: 2600, pullSpeed: 1150, pullAccel: 5200, hookCharges: 2, hookRefill: 0.7, hookCooldown: 0.25, arriveDist: 30, ledgePop: 610,
   playerHp: 100, iframes: 0.8, pitDamage: 20, bandageHeal: 40, maxBandages: 3, searchTime: 0.5,
   randomMaps: true, lootChance: 0.05, bruteLootChance: 0.35, reviveTime: 1.6, bleedTime: 25, meterPerKill: 0.12,
   aimCone: 1.3, aimRange: 650, flowEvery: 0.35,
@@ -1742,7 +1742,7 @@ function loadLevel(idx, retry, seed, mapId) {
     else if (p.snap) { p.guns = p.snap.guns.map(g => Object.assign({}, g)); p.bandages = p.snap.bandages; p.gi = Math.min(p.snap.gi, p.guns.length - 1); p.shields = p.snap.sh || 0; p.shield = p.snap.shp || 0; p.throws = Object.assign({}, p.snap.thr || {}); p.thrSel = p.snap.ts || null; if (p.snap.ab) p.abil = { own: p.snap.ab.own.slice(), eq: p.snap.ab.eq.slice(), cd: {} }; }
     p.abil.cd = {}; p.ampT = p.rapidT = p.hasteT = p.vampT = p.regenT = p.ghostT = p.dashT = p.thrCd = 0; p.hold = 'gun';
     Object.assign(p, { x: sx * T + 7 + i * 30, y: sy * T - STAND_H, h: STAND_H, vx: 0, vy: 0, face: 1, inv: 1.5, rope: null, hook: null, hang: null, slide: 0, crouch: false,
-      downed: false, dead: false, bleed: 0, revive: 0, drag: null, search: null, reload: 0, rally: 0, boost: 0, storm: 0, offT: 0, onGround: false });
+      hooks: CONFIG.hookCharges, hookT: 0, hookFlash: 0, downed: false, dead: false, bleed: 0, revive: 0, drag: null, search: null, reload: 0, rally: 0, boost: 0, storm: 0, offT: 0, onGround: false });
     p.hp = retry || idx === 0 ? maxHp(p) : Math.max(p.hp, 60);
     for (const g of p.guns) g.mag = magOf(g);
     if (hitTile(p)) p.x = sx * T + 7;
@@ -1750,6 +1750,7 @@ function loadLevel(idx, retry, seed, mapId) {
     p.prev = readInputSafe(i);
   });
   if (LV.boss) spawnBoss(LV.bossAt[0], LV.bossAt[1]);
+  initKillGoal();
   rebuildNav(); updateFlow();
   setWorld(); renderMap(); updateCamera(0, true);
   SFX.music(songFor());
@@ -2448,6 +2449,7 @@ function stepPlayer(p, raw, dt) {
   gearTimers(p, dt);
   p.inv = Math.max(0, p.inv - dt); p.fireCd -= dt; p.wallCd -= dt; p.drop -= dt; p.noCut -= dt; p.hookCd -= dt;
   p.rally -= dt; p.boost -= dt; p.storm -= dt;
+  stepHooks(p, dt);
   p.recoil = Math.max(0, p.recoil - dt * 8); p.sx += (1 - p.sx) * Math.min(1, dt * 12); p.sy += (1 - p.sy) * Math.min(1, dt * 12);
   if (p.downed) { stepDowned(p, inp, dt); return; }
   const sh = shoulder(p);
@@ -2687,7 +2689,22 @@ function autoHookAngle(p, inp) {
   }
   return best === null ? (f > 0 ? -Math.PI / 3 : Math.PI + Math.PI / 3) : best;
 }
+// 2 grapples before you have to land; standing on the ground for 0.7 s refills them, and every zombie you kill gives 1 back
+function hooksOf(p) { return p.hooks === undefined ? CONFIG.hookCharges : p.hooks; }
+function useHook(p) { p.hooks = Math.max(0, hooksOf(p) - 1); p.hookT = 0; }
+function giveHook(p) { p.hooks = Math.min(CONFIG.hookCharges, hooksOf(p) + 1); }
+function stepHooks(p, dt) {
+  p.hookFlash = Math.max(0, (p.hookFlash || 0) - dt);
+  if (hooksOf(p) >= CONFIG.hookCharges || !p.onGround || p.rope || p.hook || p.hang) { p.hookT = 0; return; }
+  p.hookT = (p.hookT || 0) + dt; if (p.hookT >= CONFIG.hookRefill - 1e-6) { p.hooks = CONFIG.hookCharges; p.hookT = 0; if (p === G.players[0]) SFX.play('select', 0.1); }
+}
+function noHooks(p) {
+  p.hookFlash = 0.5; p.hookCd = 0.2; SFX.play('ropeMiss');
+  if (p === G.players[0] && !p.hookHint) { p.hookHint = true; toast('Out of grapples! Land, or kill a zombie', '#ffe07a', 2.6); }
+}
+function canDrag(p) { return G.n > 1 && G.players.some(o => o !== p && o.downed && !o.dead); }      // pulling a downed teammate is free
 function fireHook(p, inp) {
+  if (hooksOf(p) <= 0 && !canDrag(p)) { noHooks(p); return; }
   const sh = shoulder(p);
   const a = inp.aimMode === 'mouse' ? Math.atan2(inp.aimY - sh.y, inp.aimX - sh.x) : inp.aimMode === 'stick' ? inp.aim : autoHookAngle(p, inp);
   p.hook = { x: sh.x, y: sh.y, vx: Math.cos(a) * CONFIG.hookSpeed, vy: Math.sin(a) * CONFIG.hookSpeed, d: 0, range: hookRange(p) };
@@ -2700,6 +2717,7 @@ function updateHook(p, dt) {
     if (G.n > 1) for (const o of G.players) {
       if (o === p || o.dead || h.x < o.x || h.x > o.x + o.w || h.y < o.y || h.y > o.y + o.h) continue;
       p.hook = null;
+      if (!o.downed) { if (hooksOf(p) <= 0) { noHooks(p); return; } useHook(p); }
       if (o.downed) { o.drag = { by: p, t: 1.5 }; toast(p.name + ' is dragging ' + o.name + ' to safety!', '#5ad1ff'); SFX.play('yank'); }
       else { p.rope = { mate: o, x: h.x, y: h.y, tx: 0, ty: 0, speed: 300, t: 0, stuck: 0 }; SFX.play('ropeHit'); SFX.play('zip'); }
       return;
@@ -2707,12 +2725,14 @@ function updateHook(p, dt) {
     for (const z of G.zs) {
       if (z.dead || h.x < z.x || h.x > z.x + z.w || h.y < z.y || h.y > z.y + z.h) continue;
       p.hook = null;
+      if (hooksOf(p) <= 0) { noHooks(p); return; } useHook(p);
       if (ZTYPES[z.type].heavy) hurtZombie(z, 6, Math.sign(z.x - p.x) || 1, 40, p);
       else { const dir = Math.sign(p.x - z.x) || 1; z.vx = dir * 620; z.vy = -320; z.stun = 0.9; z.climbing = false; hurtZombie(z, 6, -dir, 0, p, { yank: dir }); SFX.play('yank'); numPop(z.x + z.w / 2, z.y - 20, 'YANK!', '#ffe07a'); if (p === G.players[0]) Daily.bump('yank'); }
       return;
     }
     const tx = Math.floor(h.x / T), ty = Math.floor(h.y / T);
     if (solid(tx, ty)) {
+      if (hooksOf(p) <= 0) { p.hook = null; noHooks(p); return; } useHook(p);
       p.rope = { x: h.x, y: h.y, tx, ty, speed: 300, t: 0, stuck: 0 }; p.hook = null; p.hang = null;
       SFX.play('ropeHit'); SFX.play('zip'); burst(h.x, h.y, 6, { colors: ['#ffe9a8', '#fff'], smin: 80, smax: 220, life: 0.3, rmin: 1, rmax: 3 }); return;
     }
@@ -2889,7 +2909,9 @@ function hurtZombie(z, dmg, dir, kb, owner, extra) {
 }
 function killZombie(z, owner) {
   const byFriend = Net.online && z.lastHitBy && z.lastHitBy !== Net.me;
-  z.dead = true; if (!byFriend && !z.selfBoom && z.type !== 'barrel') { G.kills++; dailyKill(z.type, owner); } if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
+  z.dead = true; if (!ZTYPES[z.type].static) G.got = (G.got || 0) + 1;
+  if (owner && !byFriend && !ZTYPES[z.type].static) giveHook(owner);
+  if (!byFriend && !z.selfBoom && z.type !== 'barrel') { G.kills++; dailyKill(z.type, owner); } if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
   if (Net.online && Net.isHost()) Net.kills.push([z.nid, Math.round(z.x), Math.round(z.y), ZT_LIST.indexOf(z.type), z.elite ? 1 : 0, z.selfBoom ? '' : byFriend ? z.lastHitBy : Net.me, z.w, z.h]);
   zombieDeathFX(z);
   if (z.type === 'barrel') boomDamage(z.x + z.w / 2, z.y + z.h / 2, 110, 26 * (1 + DIFFSTEP.dmg * (G.stage - 1)));
@@ -3371,8 +3393,23 @@ function waveStep(dt) {      // survival levels: waves come one after another; t
     if (!navValid(pt[0], pt[1] - 1)) continue; const z = spawnZ(type, pt[0], pt[1], sc); z.awake = true; z.wave = true;
   }
 }
-function exitStep(dt) {      // exit locks: waves + nests (the host decides, friends get it in the snapshot)
-  if (Net.isClient()) return; let lock = false;
+// kill goal: the exit stays locked until you kill half the level's zombies (a quarter when you are running from acid or a horde)
+const countsForExit = q => !q.dead && !ZTYPES[q.type].static;
+function initKillGoal() {
+  G.got = 0; G.need = 0; G.left = 0; G.exitLock = false;
+  if (LV.boss || LV.waves || LV.nestN || LV.tutorial || LV.custom) return;
+  const n = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static).length, here = Net.isClient() ? n : G.zs.filter(countsForExit).length;
+  G.need = G.left = Math.ceil(here * (LV.acid || LV.chase ? 0.25 : 0.5)); G.exitLock = G.left > 0;
+}
+function killGoalStep() {      // never impossible: if zombies were lost another way (acid, the horde, falling), you need fewer
+  if (!(G.left > 0)) return false;
+  const need = Math.min(G.need, G.got + G.zs.filter(countsForExit).length);
+  G.left = Math.max(0, need - G.got);
+  if (G.left === 0) { toast('THE EXIT IS OPEN!', '#7dff8a', 3); SFX.play('gate'); }
+  return G.left > 0;
+}
+function exitStep(dt) {      // exit locks: kill goal + waves + nests (the host decides, friends get it in the snapshot)
+  if (Net.isClient()) return; let lock = killGoalStep();
   if (LV.waves) { waveStep(dt); lock = !(G.wave && G.wave.done); }
   if (LV.nestN && G.zs.some(z => !z.dead && z.type === 'nest')) lock = true;
   G.exitLock = lock;
@@ -4783,6 +4820,29 @@ function hintText(h) {
 
 // ================= render =================
 function worldToScreen(x, y) { return [(x - cam.x) * cam.z, (y - cam.y) * cam.z]; }
+function drawHookMeter(p) {      // two little hooks under your feet: gold = ready, dark = used, ring = refilling
+  const have = hooksOf(p), n = CONFIG.hookCharges, cx = p.x + p.w / 2, y = p.y + p.h + 11, red = p.hookFlash > 0 && Math.floor(p.hookFlash * 12) % 2 === 0;
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const x = cx + (i - (n - 1) / 2) * 17, full = i < have;
+    circ(x, y, 7); ctx.fillStyle = red ? '#ff4d5e' : full ? '#ffd84a' : 'rgba(20,16,34,0.75)'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.strokeStyle = full ? OUT : '#8d84a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 4); ctx.moveTo(x - 4.5, y); ctx.quadraticCurveTo(x - 4, y + 4.5, x, y + 4); ctx.quadraticCurveTo(x + 4, y + 4.5, x + 4.5, y); ctx.moveTo(x - 2, y - 3); ctx.lineTo(x + 2, y - 3); ctx.stroke();
+    if (!full && p.hookT > 0) { ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 8.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, p.hookT / CONFIG.hookRefill)); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function drawExitLock() {      // red barrier + padlock while locked, green arrow once open
+  const flag = LV.exitY !== undefined, x = flag ? LV.exitX + T / 2 : LV.exitX, bottom = flag ? LV.exitY : null; if (!(x < 1e8)) return;
+  const locked = G.left > 0, top = flag ? bottom - 150 : cam.y - 40, h = flag ? 150 : H / cam.z + 80;
+  if (x < cam.x - 120 || x > cam.x + W / cam.z + 120) return;
+  const py = flag ? bottom - 96 : clamp(G.players[0].y - 40, cam.y + 90, cam.y + H / cam.z - 90);
+  ctx.save();
+  ctx.fillStyle = locked ? 'rgba(255,60,80,0.20)' : 'rgba(110,255,140,0.18)'; ctx.fillRect(x - 12, top, 24, h);
+  ctx.strokeStyle = locked ? '#ff4d5e' : '#7dff8a'; ctx.lineWidth = 3; ctx.setLineDash([12, 10]); ctx.lineDashOffset = -G.t * 30; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + h); ctx.stroke(); ctx.setLineDash([]);
+  if (locked) { ctx.strokeStyle = OUT; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(x, py - 8, 9, Math.PI, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#d9dbe4'; ctx.lineWidth = 4; ctx.stroke(); rr(x - 15, py - 8, 30, 24, 6); fs('#ffd84a', 3); circ(x, py + 2, 3.5); ctx.fillStyle = OUT; ctx.fill(); ctx.fillRect(x - 1.5, py + 3, 3, 7); txt('' + G.left, x, py + 32, 15, '#fff', 'center', 4); }
+  else { const b = Math.sin(G.t * 5) * 4; ctx.beginPath(); ctx.moveTo(x - 14 + b, py - 8); ctx.lineTo(x + 2 + b, py - 8); ctx.lineTo(x + 2 + b, py - 16); ctx.lineTo(x + 18 + b, py); ctx.lineTo(x + 2 + b, py + 16); ctx.lineTo(x + 2 + b, py + 8); ctx.lineTo(x - 14 + b, py + 8); ctx.closePath(); fs('#7dff8a', 3); }
+  ctx.restore();
+}
 function render() {
   ctx = mctx; uiHover = false; uiSurf = 'dark'; uiPanels = [];
   for (const p of G.players) furnCache.set(p, nearestFurn(p));
@@ -4805,7 +4865,9 @@ function render() {
   for (const zb of G.zs) if (vis(zb.x, zb.w)) { drawZombie(zb); if (zb.iceUntil > G.t) drawIce(zb); }
   if (G.boss) { drawBoss(G.boss); const st = G.boss.state; if (st === 'quakeWind' || st === 'quake') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'JUMP!', '#ffe07a', 'center', 14); else if (st === 'rainWind') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'ACID RAIN!', '#b6ff4a', 'center', 13); }
   if (G.remotes) for (const id in G.remotes) drawRemote(G.remotes[id]);
+  if (G.need > 0) drawExitLock();
   for (const p of G.players) { drawRope(p); drawPlayer(p); drawShieldFx(p); }
+  if (G.players[0] && !G.players[0].dead && !G.players[0].downed && screen === 'play') drawHookMeter(G.players[0]);
   ctx.lineCap = 'round';
   for (const b of G.bullets) {
     if (b.flame) { const k = 1 - b.life / (b.max || 0.3); ctx.globalAlpha = 0.8 - k * 0.6; circ(b.x, b.y, 6 + k * 14); ctx.fillStyle = k < 0.4 ? '#ffe27a' : '#ff6a2a'; ctx.fill(); ctx.globalAlpha = 1; continue; }
@@ -5122,6 +5184,9 @@ function mateBadge(q, x, y) {
   if (q.downed) ui('DOWN ' + Math.ceil(q.bleed) + 's', x + 140, y + 11.5, 9, Math.sin(G.t * 8) > 0 ? '#fff' : UI.red, 'center', 800);
 }
 function levelObjective() {
+  const o = baseObjective(); return G.left > 0 && !LV.tutorial ? 'Kill ' + G.left + ' more to open the exit' + (LV.acid ? '  (acid rising!)' : LV.chase ? '  (keep running!)' : LV.levers && LV.levers.length ? '  (levers: E)' : G.doors.some(d => !d.open) ? (G.keys > 0 ? '  (door: ground floor)' : '  (find the key)') : '') : o;
+}
+function baseObjective() {
   if (LV.tutorial) return 'TUTORIAL';
   if (LV.acid && !G.exitLock) return 'CLIMB! The acid is rising!';
   if (LV.chase) return 'RUN! The horde is right behind you!';
@@ -6124,11 +6189,12 @@ const Net = {
     const es = G.eshots.filter(e => near(e.x, e.y)).slice(0, 60).map(e => [ES_LIST.indexOf(e.k), Math.round(e.x), Math.round(e.y), Math.round(e.vx), Math.round(e.vy), e.g || 0, e.w, e.h, e.delay > 0 ? Math.round(e.delay * 100) / 100 : 0, e.armed ? Math.round(e.life * 10) / 10 : 0]);
     const pl = G.gates.map(g => g.plates.map(q => (q.on ? 1 : 0)).join(''));
     const k = this.kills; this.kills = [];
-    return { st: G.stage, lv: G.level, z: zs, b, e: es, pl, k, lk: G.exitLock ? 1 : 0 };
+    return { st: G.stage, lv: G.level, z: zs, b, e: es, pl, k, lk: G.exitLock ? 1 : 0, kg: [G.got || 0, G.need || 0, G.left || 0] };
   },
   applySnap(m) {      // friend: show the host's zombies, boss and enemy shots
     if (!G || m.st !== G.stage || m.lv !== G.level || !Array.isArray(m.z)) return;
     G.exitLock = !!m.lk;
+    if (Array.isArray(m.kg) && m.kg.every(v => typeof v === 'number' && v >= 0 && v < 100000)) { if (G.left > 0 && m.kg[2] === 0) { toast('THE EXIT IS OPEN!', '#7dff8a', 3); SFX.play('gate'); } [G.got, G.need, G.left] = m.kg; }
     const byId = {}; for (const z of G.zs) byId[z.nid] = z;
     const num = v => typeof v === 'number' && isFinite(v), next = [];
     for (const a of m.z) {
@@ -6146,6 +6212,7 @@ const Net = {
       const type = ZT_LIST[k[3]] || 'walker', d = ZTYPES[type], gone = { nid: k[0], type, x: +k[1] || 0, y: +k[2] || 0, w: k[6] || d.w, h: k[7] || d.h, elite: !!k[4], shirt: zLook(k[0], d).shirt };
       G.zs = G.zs.filter(z => z.nid !== k[0]);
       zombieDeathFX(gone);
+      if (k[5] === this.me && !ZTYPES[type].static) giveHook(G.players[0]);
       if (k[5] === this.me) { G.kills++; dailyKill(type, G.players[0]); addMeter(G.players[0], CONFIG.meterPerKill); }
     }
     if (G.boss && m.b && num(m.b.x)) {
@@ -6434,7 +6501,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
