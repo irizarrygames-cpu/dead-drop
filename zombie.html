@@ -1646,8 +1646,8 @@ function castRay(x, y, a, maxD) { const h = castRayHit(x, y, a, maxD); return h 
 
 // ================= zombie navigation (nav graph + flow field) =================
 // Nodes are tiles a body 2 tiles tall can occupy. "light" zombies climb walls and jump up to 3 tiles;
-// "heavy" (brutes) only walk, hop 1 tile and fall. Flow fields are BFS distances from the players.
-const NAV_PROFILES = { light: { climb: true, up: 3, gap: 4 }, heavy: { climb: false, up: 1, gap: 2 } };
+// "heavy" (brutes) only walk, hop 2 tiles and fall (no wall climbing). Flow fields are BFS distances from the players.
+const NAV_PROFILES = { light: { climb: true, up: 3, gap: 4 }, heavy: { climb: false, up: 2, gap: 4 } };
 function navValid(tx, ty) { return ty >= 1 && ty < LV.h && !solid(tx, ty) && !solid(tx, ty - 1); }
 function buildNav(prof) {
   const w = LV.w, h = LV.h, n = w * h, fwd = Array.from({ length: n }, () => []), rev = Array.from({ length: n }, () => []);
@@ -1683,6 +1683,7 @@ function buildNav(prof) {
 function rebuildNav() { G.nav = { light: buildNav(NAV_PROFILES.light), heavy: buildNav(NAV_PROFILES.heavy) }; G.flowT = 0; }
 function bodyNode(b) {   // nav node for a body (searches a little if the exact tile isn't valid)
   const tx = Math.floor((b.x + b.w / 2) / T), ty = Math.floor((b.y + b.h - 2) / T);
+  if (b.onGround && !solidOrPlat(tx, ty + 1)) for (const ex of [Math.floor((b.x + b.w - 1) / T), Math.floor((b.x + 1) / T)]) if (solidOrPlat(ex, ty + 1) && navValid(ex, ty)) return ty * LV.w + ex;
   for (const dy of [0, -1, 1, 2, 3, 4, 5, 6]) if (navValid(tx, ty + dy)) return (ty + dy) * LV.w + tx;
   for (const dx of [-1, 1]) if (navValid(tx + dx, ty)) return ty * LV.w + tx + dx;
   return -1;
@@ -3021,12 +3022,12 @@ function stepZombie(z, dt) {
       if (sdy < 0) {
         const wallSide = solid(ntx + 1, nty) ? 1 : solid(ntx - 1, nty) ? -1 : 0;
         if (d.climb && wallSide && (sdx === 0 || sdx === wallSide)) climbDir = wallSide;
-        else if (z.onGround) { z.vy = -Math.sqrt(2 * GR() * (-sdy * T + 24)); if (sdx) tv = Math.sign(sdx) * Math.max(spd, 160); }
-      } else if (Math.abs(sdx) >= 2 && z.onGround) { z.vy = -560; tv = Math.sign(sdx) * Math.max(spd, 260); }
+        else if (z.onGround) { z.vy = -Math.sqrt(2 * GR() * (-sdy * T + 24)); if (sdx) { tv = Math.sign(sdx) * Math.max(spd, 160); z.vx = z.hop = tv; } }
+      } else if (Math.abs(sdx) >= 2 && z.onGround) { z.vy = -560; tv = Math.sign(sdx) * Math.max(spd, 310); z.vx = z.hop = tv; }
     } else {
       if (Math.abs(dx) > 6) z.dir = Math.sign(dx);
       tv = z.dir * spd;
-      if (z.onGround && z.hitWallLast && !solid(Math.floor((zx + z.dir * 30) / T), Math.floor((z.y - 20) / T))) z.vy = -520;
+      if (z.onGround && z.hitWallLast && !solid(Math.floor((zx + z.dir * 30) / T), Math.floor((z.y - 20) / T))) { z.vy = -520; z.vx = z.hop = tv || z.dir * spd; }
     }
     if (z.type === 'spitter') {
       if (Math.abs(dx) < 220 && Math.abs(dy) < 80) tv = -Math.sign(dx) * spd; else if (Math.abs(dx) < 360 && Math.abs(dy) < 80) tv = 0;
@@ -3053,19 +3054,37 @@ function stepZombie(z, dt) {
     if (z.onGround) { const ax = z.dir > 0 ? z.x + z.w + 4 : z.x - 4, atx = Math.floor(ax / T);
       if (solid(atx, Math.floor((zy - 10) / T)) || !solidOrPlat(atx, Math.floor((zy + 4) / T))) { z.dir *= -1; tv = 0; } }
   }
-  if (climbDir) {     // climbing a wall
+  climbDir = mantle(z, d, dt, climbDir, spd);
+  if (z.over && z.over.top) {      // over the lip: step forward onto the ledge
+    z.climbing = false; z.leapT = 0; z.vx = z.over.dir * Math.max(spd, 110); moveBody(z, dt);
+  } else if (climbDir) {     // climbing a wall
     if (!z.climbing) SFX.play('climb', 0.3);
     z.climbing = true; z.dir = climbDir; z.vx = climbDir * 70; z.vy = -d.climb;
     moveBody(z, dt, true);
   } else {
     z.climbing = false;
     if (z.leapT > 0) z.leapT -= dt;
-    if (z.chargeT > 0) z.vx = tv; else if (!(z.leapT > 0 && !z.onGround)) z.vx = approach(z.vx, tv, (z.onGround ? 900 : 260) * dt);
+    if (z.stun > 0) z.hop = 0;
+    if (z.chargeT > 0) z.vx = tv; else if (z.hop && z.vy !== 0) z.vx = z.hop; else if (!(z.leapT > 0 && !z.onGround)) z.vx = approach(z.vx, tv, (z.onGround ? 900 : 260) * dt);
     moveBody(z, dt);
   }
-  z.hitWallLast = z.hitWall;
+  z.hitWallLast = z.hitWall; if (z.onGround) z.hop = 0;
   if (z.y > LV.h * T + 100) { z.dead = true; return; }
   zContact(z, d, hitMul, zx);
+}
+// a climbing zombie remembers its climb until it is really on top (the path finder alone gave up a few pixels short, so they hung there forever)
+function mantle(z, d, dt, climbDir, spd) {
+  if (z.stun > 0 || !d.climb || z.chargeT > 0) { z.over = null; return z.stun > 0 ? 0 : climbDir; }
+  if (!z.over && climbDir) z.over = { dir: climbDir, top: false, t: 0, step: 0 };
+  const o = z.over; if (!o) return 0;
+  o.t += dt;
+  const ax = o.dir > 0 ? z.x + z.w + 3 : z.x - 3, tx = Math.floor(ax / T);
+  let wallAhead = false; for (let ty = Math.floor(z.y / T); ty <= Math.floor((z.y + z.h - 0.01) / T); ty++) if (solid(tx, ty)) wallAhead = true;
+  if (o.top) { o.step += dt; if ((z.onGround && o.step > 0.12) || o.step > 0.6 || (z.hitWallLast && o.step > 0.1)) z.over = null; return 0; }
+  if (z.hitHead || o.t > 5) { z.over = null; return 0; }      // a ceiling: give up and try another way
+  if (wallAhead) return o.dir;
+  if (o.t < 0.08) return o.dir;
+  o.top = true; return 0;
 }
 function scream(z, d) {      // the screamer's cry: hurts close players and sends every zombie nearby into a rage
   const cx = z.x + z.w / 2, cy = z.y + z.h / 2; SFX.play('roar'); shake(8); ring(cx, cy, 60, '#e0b0ff'); ring(cx, cy, 130, '#c070ff'); ring(cx, cy, 200, '#a050ff');

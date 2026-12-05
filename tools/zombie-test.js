@@ -860,6 +860,19 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     ok(!bad && quarter > 0 && none > 0, 'every map has the right kill goal (quarter on running maps: ' + quarter + ', none on boss/wave/nest maps: ' + none + ')' + (bad ? ' ' + bad.slice(0, 200) : '')); D.G.stage = 1; }
   D.screen = 'title';
 }
+// ---------- zombies must not get stuck on blocks ----------
+{ const keepL0 = D.LEVELS[0]; let bad = [], n = 0;
+  const climbers = ['walker', 'runner', 'crawler', 'exploder', 'jumper', 'screamer', 'summoner', 'berserker'], heavies = ['brute', 'shield', 'charger', 'tank', 'juggernaut'];
+  const cases = []; for (const h of [1, 2, 3, 4]) for (const w of [1, 3]) { for (const t of climbers) cases.push([t, h, w]); if (h <= 2) for (const t of heavies) cases.push([t, h, w]); }
+  for (const [type, h, w] of cases) {
+    custom(60, 20, L => { flat(L); F(L, 25, 14 - h, 25 + w - 1, 13, 5); L.start = [40, 14]; L.ents.push({ k: 'z', type, tx: 18, fy: 14 }); });
+    D.startRun(1); const z = D.G.zs[0]; D.G.zs = [z]; z.awake = true; let got = false; n++;
+    for (let i = 0; i < 60 * 30 && !got; i++) { const p = D.G.players[0]; p.inv = 5; p.hp = 100; D.tick(1 / 60, [In()]); got = !D.G.zs.includes(z) || z.x > (25 + w) * T; }
+    if (!got) bad.push(type + ' h' + h + ' w' + w);
+  }
+  ok(!bad.length, 'every zombie gets over the blocks it should (' + n + ' races)' + (bad.length ? ' STUCK: ' + bad.slice(0, 8).join(', ') : ''));
+  D.LEVELS[0] = keepL0; D.screen = 'title';
+}
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');
