@@ -4820,14 +4820,26 @@ function hintText(h) {
 
 // ================= render =================
 function worldToScreen(x, y) { return [(x - cam.x) * cam.z, (y - cam.y) * cam.z]; }
-function drawHookMeter(p) {      // two little hooks under your feet: gold = ready, dark = used, ring = refilling
-  const have = hooksOf(p), n = CONFIG.hookCharges, cx = p.x + p.w / 2, y = p.y + p.h + 11, red = p.hookFlash > 0 && Math.floor(p.hookFlash * 12) % 2 === 0;
-  ctx.save(); ctx.lineCap = 'round';
+function drawGrappleIcon(x, y, col) {      // a grappling hook: claws that curl over and down, an eye, and the rope hanging off it
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x, y + 5);                                      // shaft
+    ctx.moveTo(x, y - 6); ctx.bezierCurveTo(x - 5, y - 11, x - 11, y - 7, x - 9, y + 1);             // left claw curls down
+    ctx.moveTo(x, y - 6); ctx.bezierCurveTo(x + 5, y - 11, x + 11, y - 7, x + 9, y + 1);             // right claw
+  };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const rope = () => { ctx.beginPath(); ctx.moveTo(x, y + 10); ctx.bezierCurveTo(x, y + 16, x - 8, y + 12, x - 11, y + 18); };
+  rope(); ctx.strokeStyle = OUT; ctx.lineWidth = 5; ctx.stroke(); rope(); ctx.strokeStyle = '#f3e2b4'; ctx.lineWidth = 2.2; ctx.stroke();
+  path(); ctx.strokeStyle = OUT; ctx.lineWidth = 7; ctx.stroke(); path(); ctx.strokeStyle = col; ctx.lineWidth = 3.4; ctx.stroke();
+  for (const [tx, d] of [[x - 9, 1], [x + 9, -1]]) { ctx.beginPath(); ctx.moveTo(tx - 3, y); ctx.lineTo(tx + d * 0.8, y + 6); ctx.lineTo(tx + 3, y); ctx.closePath(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = col; ctx.fill(); }      // sharp points
+  circ(x, y + 7.5, 3.2); ctx.strokeStyle = OUT; ctx.lineWidth = 4.5; ctx.stroke(); circ(x, y + 7.5, 3.2); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();      // eye for the rope
+}
+function drawHookMeter(p) {      // one grappling hook per grapple under your feet: gold = ready, faded = used, green ring = refilling
+  const have = hooksOf(p), n = CONFIG.hookCharges, cx = p.x + p.w / 2, y = p.y + p.h + 17, red = p.hookFlash > 0 && Math.floor(p.hookFlash * 12) % 2 === 0;
+  ctx.save();
   for (let i = 0; i < n; i++) {
-    const x = cx + (i - (n - 1) / 2) * 17, full = i < have;
-    circ(x, y, 7); ctx.fillStyle = red ? '#ff4d5e' : full ? '#ffd84a' : 'rgba(20,16,34,0.75)'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.strokeStyle = full ? OUT : '#8d84a0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 4); ctx.moveTo(x - 4.5, y); ctx.quadraticCurveTo(x - 4, y + 4.5, x, y + 4); ctx.quadraticCurveTo(x + 4, y + 4.5, x + 4.5, y); ctx.moveTo(x - 2, y - 3); ctx.lineTo(x + 2, y - 3); ctx.stroke();
-    if (!full && p.hookT > 0) { ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 8.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, p.hookT / CONFIG.hookRefill)); ctx.stroke(); }
+    const x = cx + (i - (n - 1) / 2) * 27, full = i < have;
+    ctx.globalAlpha = full || red ? 1 : 0.55; drawGrappleIcon(x, y, red ? '#ff4d5e' : full ? '#ffd84a' : '#5a5470'); ctx.globalAlpha = 1;
+    if (!full && p.hookT > 0) { ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y + 3, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, p.hookT / CONFIG.hookRefill)); ctx.stroke(); }
   }
   ctx.restore();
 }
