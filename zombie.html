@@ -358,7 +358,7 @@ for (const sp in BOSS_VARIANTS) BOSS_VARIANTS[sp].forEach((vr, i) => {
     scale: S.sc * (0.94 + (i % 3) * 0.07), move: S.move, hpm: S.hpm || 1, spd: S.spd || 1, shot: S.shot || 'bone', w });
 });
 const bossCan = (move, atk) => !(move === 'hover' && (atk === 'slam' || atk === 'charge' || atk === 'leap')) && !(move === 'static' && (atk === 'charge' || atk === 'leap')) && !(move !== 'hover' && atk === 'dive');
-const CAREER_END = 250;      // career mode: the FINAL BOSS waits at this stage
+const CAREER_END = 100;      // career mode: the FINAL BOSS waits at this stage
 const FINAL_BOSS = { id: 'final', species: 'brute', name: 'OMEGA, THE DEAD KING', sub: 'the end of the line', pa: '#8a1a3a', pb: '#1a0a22', skin: '#8a1a3a', suit: '#1a0a22', hat: 'crown', feat: 'none', bw: 110, bh: 150, scale: 2.0, move: 'walk', hpm: 2, spd: 1, shot: 'bone', final: true,
   w: { slam: 4, throw: 3, charge: 3, leap: 3, summon: 3, acid: 3, mines: 2, rain: 2, quake: 2, spin: 2, meteors: 3 } };
 function genBoss(R, stage, kind) {
