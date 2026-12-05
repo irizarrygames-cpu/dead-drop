@@ -5167,7 +5167,7 @@ function drawScreen() {
       const x = W / 2 - 330 + i * 230, sel = menuSel === i, info = MODE_INFO[i + 1], hv = !touchUI && inRect(mouse.x, mouse.y, [x, 222, 200, 138]), o = sel ? -8 : 0;
       if (hv) uiHover = true;
       panel(x, 230 + o, 200, 130, { fill: sel ? 'rgba(46,30,70,0.96)' : 'rgba(20,14,32,0.9)', border: sel || hv ? info.color : UI.line, bw: sel ? 2.5 : 1.5, accent: sel ? info.color : null });
-      for (let k = 0; k <= i; k++) { const hx = x + 100 + (k - i / 2) * 34, hy = 270 + o, LK = k === 0 ? myLook() : LOOKS[k]; circ(hx, hy, 14); fs(LK.skin, 2.5); ctx.fillStyle = LK.hair; ctx.beginPath(); ctx.arc(hx - 1, hy - 2, 14, Math.PI * 1.05, Math.PI * 1.95); ctx.fill(); ctx.fillStyle = LK.band; ctx.fillRect(hx - 13, hy - 7, 26, 4); }
+      for (let k = 0; k <= i; k++) { const hx = x + 100 + (k - i / 2) * 34, hy = 270 + o, LK = k === 0 ? myLook() : LOOKS[k]; ctx.save(); ctx.translate(hx, hy); drawCuteHead(LK, 0, 0, false, false); ctx.restore(); }
       ui((i + 1) + ' PLAYER' + (i ? 'S' : ''), x + 100, 304 + o, 11, UI.dim, 'center', 900);
       ui(info.name, x + 100, 324 + o, 17, sel ? info.color : UI.text, 'center', 900);
       ui(i === 0 ? 'just you' : i === 1 ? 'you + 1 bot' : 'you + 2 bots', x + 100, 344 + o, 10, UI.dim, 'center', 700);
