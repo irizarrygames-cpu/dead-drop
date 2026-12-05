@@ -346,3 +346,7 @@ Spawn rate and enemy HP scale smoothly with time. Max ~300 enemies on screen.
 - 100 MORE MAPS (user ask, 2026-12-02): 10 new map types gen 16-25 (BRIDGES, TEMPLE, FLOODED CITY (rising acid), WARP ZONE (portals), WAREHOUSE (barrels), TESLA YARD (electric + belts),
   SWAMP, BUNKER (levers + gates), TRAIN TOP, WAR ZONE (waves)), 5 names x 2 flavors (normal/long) = 10 maps each = 591 maps, 25 types (+ boss arenas). All built from proven obstacle sizes
   (2-high walls, 3-wide pits, 2-row steps) so the reach() test passes. `putP` places a zombie on a plank (putZ only works on solid floor). Tests: block "10 MORE MAP TYPES".
+- CAREER ENDING + MUSIC (user ask, 2026-12-05): `CAREER_END` = 250: in career, stage 250 gets `FINAL_BOSS` (OMEGA, THE DEAD KING: brute body scale 2.0, hpm 2, tank+swarm, all attacks, goes berserk at 25% = `b.p3` + 8 helpers).
+  Killing it -> `careerWin()` -> screen 'careerwin' (CAREER COMPLETE; +5000 bank coins the first time, +1000 after; `dd_career_won` star on the title; save moves to stage 251); KEEP GOING = endless
+  (`careerKeepGoing` -> nextLevel). `G.careerWon` stops it repeating. Music: `makeSong` builds a song per map type from `SONG_SPECS` (bpm, key, scale, bass/lead sounds, drums, seeded melody + 4-bar chord
+  progression); `songFor()` picks it from `currentPlace()` (boss arenas keep 'garage'). 34 songs.

@@ -781,6 +781,55 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   { const L = one(17, 'normal', 3); let high = 99; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.grid[y][x] === D.TILE.B) { high = Math.min(high, y); break; } ok(L.exitX > 0 && L.start[0] < 10, 'TEMPLE: starts left, exit right of the pyramid'); }
   D.LEVELS[0] = keepL0; D.screen = 'title';
 }
+// ---------- CAREER ENDING: the FINAL BOSS at stage 250 ----------
+{ const store = {}, ls0 = global.localStorage; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const keepL0 = D.LEVELS[0], arena = D.MAPS.findIndex(m => m.gen === 2);
+  const finalFight = (stage, career) => { D.startRun(1); const G = D.G; G.career = career; G.stage = stage; G.coinStart = G.coins; D.loadLevel(2, false, 99, arena); D.screen = 'play'; G.card = 0; G.cine = 0; G.zs = []; const p = G.players[0]; p.inv = 99; if (G.boss) { G.boss.state = 'walk'; G.boss.t = 5; } return G; };
+  ok(D.CAREER_END === 250, 'the career ending is at stage 250');
+  { const R = D.makeRng(5); D.startRun(1); D.G.career = true; const f = D.genBoss(R, 250, 'hotel'); ok(f.final && f.name === 'OMEGA, THE DEAD KING' && f.scale >= 2 && f.traits.includes('tank') && f.traits.includes('swarm'), 'in career, stage 250 gets the FINAL BOSS (a giant OMEGA)');
+    const n1 = D.genBoss(D.makeRng(5), 249, 'hotel'); D.G.career = false; const n2 = D.genBoss(D.makeRng(5), 250, 'hotel'); ok(!n1.final && !n2.final, 'other stages and non-career runs get a normal boss'); }
+  { const G = finalFight(250, true), b = G.boss; ok(b && b.v.final && b.w >= 200 && b.h >= 280 && b.max > 100000, 'the final boss is massive (' + b.w + ' x ' + b.h + ', ' + Math.round(b.max / 1000) + 'k HP)'); }
+  { const G = finalFight(249, true), b = G.boss; ok(b && !b.v.final, 'stage 249 has a normal boss'); const G2 = finalFight(250, false); ok(!G2.boss.v.final, 'a normal run at stage 250 has no final boss'); }
+  // a 30 s fight with the final boss runs fine, stays in the arena, and it uses its attacks (+ goes berserk at 25%)
+  { const G = finalFight(250, true), b = G.boss, p = G.players[0]; b.state = 'walk'; b.t = 0.2; p.x = b.x - 500; p.y = 15 * T - p.h; const seen = new Set(); let err = '', bad = false;
+    try { for (let i = 0; i < 60 * 30; i++) { p.inv = 5; p.hp = 100; p.face = Math.sign(b.x + b.w / 2 - p.x) || 1; D.tick(1 / 60, [In({ shoot: true })]); seen.add(b.state); if (!Number.isFinite(b.x + b.y + b.hp) || b.x < -80 || b.x > D.LV.w * T + 80) bad = true; if (D.screen !== 'play') break; if (i % 90 === 0) D.render(); } } catch (e) { err = e.message; }
+    ok(!err && !bad && seen.size >= 5, 'a 30 s fight with the final boss runs fine (' + [...seen].join(',') + ')' + (err ? ' ' + err : ''));
+    b.hp = b.max * 0.2; G.zs = []; run(6, () => ({ x: 0 })); ok(b.p3 && G.zs.length >= 6, 'at 25% HP OMEGA goes berserk and calls 8 helpers (' + G.zs.length + ')'); }
+  // beating it
+  { const G = finalFight(250, true), b = G.boss, p = G.players[0]; delete store.dd_career_won; const b0 = D.Bank.coins; p.guns.push({ id: 'shotgun', mag: 6, res: 30, lv: 3 }); G.coins = 1234; D.hurtBoss(b, 1e9, p); ok(b.state === 'dead', 'the final boss can be killed');
+    let steps = 0; while (D.screen === 'play' && steps < 700) { run(1, () => ({ x: 0 })); steps++; } ok(D.screen === 'careerwin' && G.careerWon, 'beating it shows the CAREER COMPLETE screen (' + steps + ' ticks)');
+    ok(D.Bank.coins === b0 + 5000 && G.careerReward === 5000 && store.dd_career_won === '1', 'first win: +5000 coins in the bank and the trophy is saved');
+    const sv = JSON.parse(store.dd_career); ok(sv.stage === 251 && sv.guns.some(g => g.id === 'shotgun'), 'the save moves on to stage 251 (with your guns) so you do not have to fight it again');
+    let e = ''; try { D.render(); G.endT = 2; D.render(); } catch (er) { e = er.message; } ok(!e, 'the ending screen draws' + (e ? ' ' + e : ''));
+    G.endT = 0.1; D.onKey('Enter'); ok(D.screen === 'careerwin', 'the buttons wait a moment so you do not skip it by accident');
+    G.endT = 2; D.onKey('Enter'); ok(D.screen === 'play' && G.stage === 251 && G.career && G.careerWon, 'KEEP GOING carries on at stage 251 (endless)');
+    run(60, () => ({ x: 0 })); ok(D.screen === 'play', 'and the game runs'); }
+  { const G = finalFight(250, true), b = G.boss; const b0 = D.Bank.coins; D.hurtBoss(b, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'careerwin' && D.Bank.coins === b0 + 1000, 'beating it again pays 1000 coins (no endless farming)');
+    G.endT = 2; D.mouse.x = D.OVER_MENU_BTN[0] + 10; D.mouse.y = D.OVER_MENU_BTN[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'title', 'the MENU button goes back to the title'); D.startCareer(true); ok(D.G.stage === 251 && D.G.career, 'CONTINUE then starts at stage 251'); }
+  { const G = finalFight(250, true); const b = G.boss; G.careerWon = true; G.stage = 255; D.loadLevel(2, false, 5, arena); G.zs = []; D.screen = 'play'; G.card = 0; G.boss.state = 'walk'; D.hurtBoss(G.boss, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'clear', 'after the ending, later bosses just clear the stage'); }
+  { const G = finalFight(250, true), p = G.players[0]; D.hurtPlayer(p, 99999); p.inv = 0; D.hurtPlayer(p, 99999); run(260); ok(D.screen === 'over', 'dying to the final boss ends the attempt'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 250 && D.G.boss && D.G.boss.v.final && D.G.boss.hp === D.G.boss.max, 'and you retry stage 250 against a fresh final boss'); }
+  { D.G.career = true; D.G.stage = 249; D.G.coins = 5; D.screen = 'clear'; D.G.clearT = 2; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the stage-249 clear screen says THE FINAL BOSS and draws'); }
+  { D.toTitle(); D.screen = 'title'; let e = ''; try { D.render(); store.dd_career = JSON.stringify({ v: 1, stage: 120, coins: 1, guns: [] }); D.render(); store.dd_career_won = '1'; D.render(); D.screen = 'careermenu'; D.render(); } catch (er) { e = er.message; } ok(!e, 'the title and career menu show the final-boss text and the star'); D.screen = 'title'; }
+  D.LEVELS[0] = keepL0; global.localStorage = ls0; D.screen = 'title';
+}
+// ---------- MUSIC: a different song for every map type ----------
+{ const keepL0 = D.LEVELS[0], S = D.SONGS, keys = new Set(), seen = new Set(), arena = D.MAPS.findIndex(m => m.gen === 2); let bad = '';
+  D.MAPS.forEach((m, idx) => { const sig = m.gen + '/' + (m.kind || ''); if (seen.has(sig)) return; seen.add(sig); try { D.startRun(1); D.G.stage = 3; D.loadLevel(m.gen, false, 7, idx); const k = D.songFor(); if (!S[k]) bad += sig + ' '; keys.add(k); if (D.SFX.song !== k) bad += 'song-not-set:' + sig + ' '; } catch (e) { bad += sig + ':' + e.message + ' '; } });
+  ok(!bad, 'every map type loads with a real song ' + bad); ok(keys.size >= 30, keys.size + ' different songs across the map types');
+  const types = new Set(D.MAPS.filter(m => m.gen >= 3).map(m => m.gen)); const placeSongs = new Set(); for (const g of types) { const idx = D.MAPS.findIndex(m => m.gen === g); D.startRun(1); D.loadLevel(g, false, 7, idx); placeSongs.add(D.songFor()); } ok(placeSongs.size >= types.size - 3, 'the 23 special map types have their own songs (' + placeSongs.size + ')');
+  ok(Object.keys(S).every(k => { const s = S[k]; return s.bpm >= 60 && s.bpm <= 170 && s.root > 40 && s.root < 300 && s.bass.length === 16 && s.bass.every(n => n === null || Number.isFinite(n)) && s.kick.every(n => n >= 0 && n < 16) && s.snare.every(n => n >= 0 && n < 16) && s.hat >= 1 && (!s.lead || (s.lead.length === 16 && s.lead.every(n => n === null || Number.isFinite(n)))) && (!s.prog || s.prog.length === 4); }), 'every song is well formed (16 steps, sane speed and notes)');
+  ok(new Set(Object.keys(S).map(k => JSON.stringify([S[k].bpm, S[k].bass, S[k].lead]))).size >= Object.keys(S).length - 3, 'the songs really sound different (different speed / notes)');
+  D.startRun(1); D.G.stage = 5; D.loadLevel(2, false, 3, arena); ok(D.songFor() === 'garage' && D.SFX.song === 'garage', 'boss arenas keep the boss song');
+  // the music player: runs every song for 8 bars with a pretend sound card, nothing crashes and notes are played
+  { const node = () => new Proxy(function () {}, { get: (tt, k) => (k === 'value' ? 0 : k === Symbol.toPrimitive ? () => 0 : node()), set: () => true, apply: () => node() });
+    const fake = { currentTime: 0, sampleRate: 44100, destination: node(), createOscillator: () => node(), createGain: () => node(), createBiquadFilter: () => node(), createBufferSource: () => node(), createBuffer: () => node() };
+    const SF = D.SFX, old = { ctx: SF.ctx, muted: SF.muted, mus: SF.mus, noiseBuf: SF.noiseBuf, tone: SF._tone, noise: SF._noise }; let tones = 0, noises = 0, err = '';
+    SF.ctx = fake; SF.muted = false; SF.mus = node(); SF.noiseBuf = {}; SF._tone = function () { tones++; }; SF._noise = function () { noises++; };
+    try { for (const k of Object.keys(S)) { SF.song = null; SF.music(k); const before = tones; for (let i = 0; i < 400; i++) { fake.currentTime += 0.06; SF.tickMusic(); } if (tones - before < 20) err += k + ' (only ' + (tones - before) + ' notes) '; } } catch (e) { err = e.message; }
+    SF.song = 'nope'; try { SF.tickMusic(); } catch (e) { err += ' unknown song crashes: ' + e.message; }
+    SF.ctx = old.ctx; SF.muted = old.muted; SF.mus = old.mus; SF.noiseBuf = old.noiseBuf; SF._tone = old.tone; SF._noise = old.noise; ok(!err && tones > 1000 && noises > 100, 'the music player plays every song (' + tones + ' notes)' + (err ? ' ' + err : '')); }
+  D.LEVELS[0] = keepL0; D.screen = 'title';
+}
 // ---------- LIST 3. level creator ----------
 { const nd = D.newLevelData(); ok(!!D.cleanLevelData(nd) && D.cleanLevelData(JSON.stringify(nd)).w === nd.w, 'a new level is valid');
   ok(D.cleanLevelData({ w: 60, tiles: 'x'.repeat(60 * 18), ents: [] }) === null && D.cleanLevelData({ w: 5000, tiles: '', ents: [] }) === null && D.cleanLevelData('not json{') === null, 'broken level data is refused');

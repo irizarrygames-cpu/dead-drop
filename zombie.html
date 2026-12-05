@@ -358,7 +358,11 @@ for (const sp in BOSS_VARIANTS) BOSS_VARIANTS[sp].forEach((vr, i) => {
     scale: S.sc * (0.94 + (i % 3) * 0.07), move: S.move, hpm: S.hpm || 1, spd: S.spd || 1, shot: S.shot || 'bone', w });
 });
 const bossCan = (move, atk) => !(move === 'hover' && (atk === 'slam' || atk === 'charge' || atk === 'leap')) && !(move === 'static' && (atk === 'charge' || atk === 'leap')) && !(move !== 'hover' && atk === 'dive');
+const CAREER_END = 250;      // career mode: the FINAL BOSS waits at this stage
+const FINAL_BOSS = { id: 'final', species: 'brute', name: 'OMEGA, THE DEAD KING', sub: 'the end of the line', pa: '#8a1a3a', pb: '#1a0a22', skin: '#8a1a3a', suit: '#1a0a22', hat: 'crown', feat: 'none', bw: 110, bh: 150, scale: 2.0, move: 'walk', hpm: 2, spd: 1, shot: 'bone', final: true,
+  w: { slam: 4, throw: 3, charge: 3, leap: 3, summon: 3, acid: 3, mines: 2, rain: 2, quake: 2, spin: 2, meteors: 3 } };
 function genBoss(R, stage, kind) {
+  if (stage === CAREER_END && typeof G !== 'undefined' && G && G.career) return Object.assign({}, FINAL_BOSS, { w: Object.assign({}, FINAL_BOSS.w), traits: ['tank', 'swarm'] });
   const d = BOSS_DEFS[R.i(0, BOSS_DEFS.length - 1)], w = Object.assign({}, d.w), tb = THEME_BOSS[kind];
   if (tb) for (const a of tb.add) if (bossCan(d.move, a) && !w[a]) w[a] = R.i(1, 3);
   const traits = []; for (const t of ['armored', 'fast', 'tank', 'swarm']) if (R.ch(Math.min(0.5, 0.12 + stage * 0.025))) traits.push(t);
@@ -1133,6 +1137,29 @@ const SONGS = {
   hotel: { bpm: 112, root: 87.3, bass: [0, null, 0, null, 1, null, 0, null, 0, null, 0, null, 6, null, 5, null], kick: [0, 3, 8, 11], snare: [4, 12], hat: 2 },
   garage: { bpm: 150, root: 82.4, bass: [0, 0, 12, 0, 0, 0, 12, 0, 1, 1, 13, 1, 3, 3, 15, 3], kick: [0, 4, 8, 12, 14], snare: [4, 12], hat: 1 },
 };
+// every map type has its own song (made from a few ingredients: speed, key, scale, sounds, drums, melody)
+const SCALES = { minor: [0, 2, 3, 5, 7, 8, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], pent: [0, 3, 5, 7, 10], major: [0, 2, 4, 5, 7, 9, 11], harm: [0, 2, 3, 5, 7, 8, 11], whole: [0, 2, 4, 6, 8, 10], blues: [0, 3, 5, 6, 7, 10] };
+const DRUMS = { steady: { kick: [0, 4, 8, 12], snare: [4, 12], hat: 2 }, half: { kick: [0, 8], snare: [8], hat: 4 }, drive: { kick: [0, 3, 6, 8, 11, 14], snare: [4, 12], hat: 1 }, sparse: { kick: [0], snare: [], hat: 4 }, brk: { kick: [0, 5, 10], snare: [4, 12], hat: 2 }, march: { kick: [0, 4, 8, 12], snare: [2, 6, 10, 14], hat: 4 }, funk: { kick: [0, 3, 10], snare: [4, 12], hat: 2 } };
+const PROGS = [[0, 0, 5, 3], [0, 5, 3, 7], [0, 3, 5, 2], [0, 0, 3, 5], [0, 7, 5, 3], [0, 5, 0, 7]];
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function makeSong(name, bpm, root, scale, wave, leadWave, drums, lead) {
+  const R = makeRng(hashStr(name)), sc = SCALES[scale], d = DRUMS[drums], bass = [], ld = [];
+  for (let i = 0; i < 16; i++) { const strong = i % 4 === 0;
+    bass.push(strong ? R.pick([sc[0], sc[0], sc[Math.min(4, sc.length - 1)], sc[2 % sc.length]]) : ((drums === 'drive' || drums === 'funk') && R.ch(0.5)) ? R.pick([0, 12, sc[1 % sc.length]]) : R.ch(0.2) ? R.pick(sc) : null);
+    ld.push(lead && R.ch(strong ? 0.6 : 0.35) ? R.pick(sc) + R.pick([12, 12, 24]) : null); }
+  return { bpm, root, bass, kick: d.kick, snare: d.snare, hat: d.hat, wave, leadWave, lead: lead ? ld : null, prog: R.pick(PROGS) };
+}
+const SONG_SPECS = { office: [108, 110, 'dorian', 'triangle', 'sine', 'steady', 1], school: [124, 98, 'major', 'triangle', 'square', 'funk', 1], restaurant: [100, 87.3, 'major', 'triangle', 'sine', 'half', 1], hospital: [84, 82.4, 'minor', 'sine', 'sine', 'sparse', 1],
+  mall: [116, 98, 'major', 'square', 'triangle', 'funk', 1], sewer: [92, 73.4, 'phrygian', 'sawtooth', 'sine', 'half', 0], farm: [104, 110, 'pent', 'triangle', 'square', 'march', 1], tower: [138, 98, 'minor', 'sawtooth', 'square', 'drive', 1],
+  subway: [122, 82.4, 'blues', 'sawtooth', 'triangle', 'steady', 0], prison: [96, 73.4, 'phrygian', 'square', 'sine', 'march', 0], factory: [130, 65.4, 'harm', 'sawtooth', 'square', 'drive', 0], graveyard: [78, 87.3, 'phrygian', 'triangle', 'sine', 'sparse', 1],
+  stadium: [126, 110, 'major', 'square', 'triangle', 'march', 1], moon: [90, 73.4, 'whole', 'sine', 'sine', 'sparse', 1], lab: [112, 98, 'whole', 'triangle', 'square', 'brk', 1], ice: [86, 110, 'pent', 'sine', 'triangle', 'sparse', 1],
+  stampede: [146, 82.4, 'minor', 'sawtooth', 'square', 'drive', 0], hive: [102, 65.4, 'phrygian', 'sawtooth', 'sine', 'brk', 0], shaft: [94, 73.4, 'minor', 'triangle', 'sine', 'half', 0], crypt: [74, 82.4, 'harm', 'triangle', 'sine', 'sparse', 1],
+  bridge: [110, 98, 'dorian', 'triangle', 'triangle', 'steady', 1], temple: [100, 87.3, 'harm', 'square', 'sine', 'march', 1], flood: [128, 110, 'minor', 'sawtooth', 'sine', 'drive', 1], warp: [120, 98, 'whole', 'square', 'sine', 'funk', 1],
+  warehouse: [106, 73.4, 'blues', 'sawtooth', 'sine', 'brk', 0], tesla: [132, 82.4, 'harm', 'square', 'triangle', 'drive', 1], swamp: [82, 65.4, 'blues', 'triangle', 'sine', 'half', 1], bunker: [90, 65.4, 'phrygian', 'sawtooth', 'sine', 'sparse', 0],
+  train: [140, 87.3, 'dorian', 'sawtooth', 'square', 'drive', 1], warzone: [134, 73.4, 'minor', 'square', 'sine', 'march', 0] };
+for (const k in SONG_SPECS) SONGS[k] = makeSong(k, ...SONG_SPECS[k]);
+SONGS.rooftops = SONGS.dusk;
+function songFor() { const p = currentPlace(); if (p === 'arena') return 'garage'; return SONGS[p] ? p : (typeof LV !== 'undefined' && LV && SONGS[LV.theme]) ? LV.theme : 'dusk'; }
 const SFX = {
   ctx: null, master: null, mus: null, fx: null, vol: { music: 0.8, fx: 0.8 }, muted: false, last: {}, song: null, next: 0, step: 0,
   init() {
@@ -1160,12 +1187,13 @@ const SFX = {
   music(name) { if (this.song === name) return; this.song = name; if (this.ctx) { this.next = this.ctx.currentTime + 0.05; this.step = 0; } },
   tickMusic() {
     const c = this.ctx; if (!c || this.muted || !this.song) return;
-    const s = SONGS[this.song], st = 60 / s.bpm / 4;
+    const s = SONGS[this.song]; if (!s) return; const st = 60 / s.bpm / 4;
     if (this.next < c.currentTime) this.next = c.currentTime + 0.02;
     while (this.next < c.currentTime + 0.2) {
-      const i = this.step % 16, n = s.bass[i], t = this.next;
+      const i = this.step % 16, n = s.bass[i], t = this.next, pr = s.prog ? s.prog[Math.floor(this.step / 16) % 4] : 0, bw = s.wave || 'triangle';
       try {
-        if (n !== null) this._tone(t, s.root * Math.pow(2, n / 12), st * 0.9, 'triangle', 0.1, 0, 900, this.mus);
+        if (n !== null) this._tone(t, s.root * Math.pow(2, (n + pr) / 12), st * 0.9, bw, bw === 'sawtooth' || bw === 'square' ? 0.06 : bw === 'sine' ? 0.13 : 0.1, 0, 900, this.mus);
+        if (s.lead && s.lead[i] !== null && s.lead[i] !== undefined) this._tone(t, s.root * 2 * Math.pow(2, (s.lead[i] + pr) / 12), st * 1.5, s.leadWave || 'sine', 0.045, 0, 2200, this.mus);
         if (s.kick.includes(i)) this._tone(t, 120, 0.14, 'sine', 0.3, 40, 0, this.mus);
         if (s.snare.includes(i)) this._noise(t, 0.12, 0.12, 1800, 'bandpass', 0, this.mus);
         if (i % s.hat === 0) this._noise(t, 0.03, 0.04, 7000, 'highpass', 0, this.mus);
@@ -1716,7 +1744,7 @@ function loadLevel(idx, retry, seed, mapId) {
   if (LV.boss) spawnBoss(LV.bossAt[0], LV.bossAt[1]);
   rebuildNav(); updateFlow();
   renderMap(); updateCamera(0, true);
-  SFX.music(LV.theme);
+  SFX.music(songFor());
   if (G.career) Career.save();
 }
 function readInputSafe(i) { try { return readInput(i); } catch (e) { return {}; } }
@@ -1741,6 +1769,7 @@ const Career = {
     try { localStorage.setItem(this.KEY, JSON.stringify({ v: 1, stage: G.stage, coins: G.coins | 0, gi: s.gi, bandages: s.bandages, sh: s.sh || 0, shp: s.shp || 0, thr: s.thr || {}, ts: s.ts || null, ab: s.ab || { own: [], eq: [null, null] }, up: p.up, guns: s.guns.map(g => ({ id: g.id, lv: g.lv || 0, mag: g.mag, res: isFinite(g.res) ? g.res : 0 })) })); } catch (e) {}
   },
   clear() { try { localStorage.removeItem(this.KEY); } catch (e) {} },
+  beaten() { try { return localStorage.getItem('dd_career_won') === '1'; } catch (e) { return false; } },
 };
 const CAREER_UI = { sure: false };
 const careerBtn = () => [W - 196, Account.on() ? 134 : 90, 180, 40];
@@ -1758,13 +1787,27 @@ function careerRetry() {      // died: same stage again with a fresh layout; gun
   G.attempts++; G.coins = G.coinStart; loadLevel(G.level, true, undefined, G.mapId); screen = 'play'; paused = false; shopOpen = false;
   toast('STAGE ' + G.stage + ' again. Everything is reset!', '#ffe07a', 2.5); Career.save();
 }
+function careerWin() {      // the final boss is dead: ending screen + a big reward in the coin bank (the first time; smaller after)
+  const first = !Career.beaten(); G.careerWon = true; G.careerReward = first ? 5000 : 1000; Bank.add(G.careerReward); Bank.save(true);
+  try { localStorage.setItem('dd_career_won', '1'); } catch (e) {}
+  const p = G.players[0]; p.snap = snapOf(p); G.coinStart = G.coins; G.stage++; Career.save(); G.stage--;      // quitting now continues at the next stage
+  G.endT = 0; return 'careerwin';
+}
+function careerKeepGoing() { if (screen === 'careerwin' && G.career) nextLevel(); }
+function drawCareerWin() {
+  heading('CAREER COMPLETE!', 80, UI.gold, 44); ui('\u2605  \u2605  \u2605', W / 2, 116, 24, UI.gold, 'center', 900); ui('You beat ' + FINAL_BOSS.name + '. The dead are finished!', W / 2, 146, 13, UI.dim, 'center', 700);
+  panel(W / 2 - 280, 168, 560, 220, { accent: UI.gold });
+  const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);
+  [['Final stage', CAREER_END], ['Zombies squashed', G.kills], ['Time', m + ':' + (sec < 10 ? '0' : '') + sec], ['Coins in hand', G.coins], ['Reward (coin bank)', '+' + (G.careerReward || 0)]].forEach((r, i) => { const y = 198 + i * 34; if (i % 2 === 0) { rr(W / 2 - 250, y - 14, 500, 28, 6); ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill(); } ui(r[0], W / 2 - 236, y, 14, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 15, i === 4 ? UI.gold : UI.text, 'right', 900); });
+  if (G.endT > 0.8) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, 'KEEP GOING', { primary: true, hint: 'ENTER' }); ui('Keep going: stage ' + (CAREER_END + 1) + ' and beyond, it keeps getting harder', W / 2, 474, 11, UI.dim, 'center', 700); }
+}
 function drawCareerMenu() {
   const sv = Career.load() || { stage: 1, coins: 0 };
   heading('CAREER', 84, UI.green, 42); ui('Single player  \u00b7  die and you replay the SAME stage, not stage 1', W / 2, 124, 13, UI.dim, 'center', 700);
   panel(W / 2 - 250, 160, 500, 210, { accent: UI.green });
   ui('SAVED PROGRESS', W / 2, 192, 12, UI.dim, 'center', 900); heading('STAGE ' + sv.stage, 246, UI.text, 46);
   coinIcon(W / 2 - 40, 300); ui('' + sv.coins, W / 2 - 26, 301, 18, UI.gold, 'left', 900);
-  ui('Your guns and upgrades are saved too.', W / 2, 340, 12, UI.dim, 'center', 700);
+  ui('Your guns and upgrades are saved too.', W / 2, 338, 12, UI.dim, 'center', 700); ui('Beat the FINAL BOSS at stage ' + CAREER_END + ' to win!' + (Career.beaten() ? '  (you already did \u2605)' : ''), W / 2, 356, 11, UI.gold, 'center', 800);
   button(CAREER_CONT, 'CONTINUE', { primary: true, hint: 'ENTER' }); button(CAREER_NEW, CAREER_UI.sure ? 'SURE? ERASES SAVE' : 'NEW CAREER', { size: CAREER_UI.sure ? 11 : 16 });
   button(MENU_BACK, 'BACK', { hint: 'Esc' });
 }
@@ -1850,6 +1893,7 @@ function onKey(code) {
     else if (code === 'KeyC') openCareer();
     return;
   }
+  if (screen === 'careerwin') { if (G.endT > 0.8) { if (code === 'Enter' || code === 'Space') careerKeepGoing(); else if (code === 'Escape') toTitle(); } return; }
   if (screen === 'careermenu') { if (code === 'Enter' || code === 'Space') startCareer(true); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'reward') { if (code === 'Enter' || code === 'Space') rewardAct(); else if (code === 'Escape' || code === 'Backspace') { Streak.got = 0; screen = 'title'; } return; }
   if (screen === 'qpick') { if (code === 'Digit2' || code === 'Numpad2') startQuick(2); else if (code === 'Digit3' || code === 'Numpad3') startQuick(3); else if (code === 'Escape' || code === 'Backspace') { QP.cancelled = true; screen = 'title'; } return; }
@@ -1914,6 +1958,7 @@ function onClickMenu() {
   if (screen === 'levels') { levelsClick(mouse.x, mouse.y); return; }
   if (G.custom && (screen === 'lvdone' || screen === 'over')) { customEndClick(mouse.x, mouse.y); return; }
   if (screen === 'daily') { if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
+  if (screen === 'careerwin') { if (G.endT > 0.8) { if (inRect(mouse.x, mouse.y, OVER_RETRY_BTN)) careerKeepGoing(); else if (inRect(mouse.x, mouse.y, OVER_MENU_BTN)) toTitle(); } return; }
   if (screen === 'careermenu') { if (inRect(mouse.x, mouse.y, CAREER_CONT)) startCareer(true); else if (inRect(mouse.x, mouse.y, CAREER_NEW)) { if (CAREER_UI.sure) startCareer(false); else CAREER_UI.sure = true; } else if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
   if (screen === 'reward') { if (inRect(mouse.x, mouse.y, REW_BTN)) rewardAct(); else if (inRect(mouse.x, mouse.y, MENU_BACK)) { Streak.got = 0; screen = 'daily'; } return; }
   if (screen === 'title' && inRect(mouse.x, mouse.y, careerBtn())) { openCareer(); return; }
@@ -3059,7 +3104,7 @@ function spawnBoss(tx, fy) {
   const w = Math.round((v.bw || 110) * sc), h = Math.round((v.bh || 150) * sc);
   G.boss = { x: tx * T + 55 - w / 2, y: fy * T - h, w, h, floorY: fy * T, vx: 0, vy: 0, hp, max: hp, dir: -1, state: 'intro', t: 3, flash: 0, phase: 1, anim: 0, last: '', v, onGround: false, hitWall: 0,
     quick: 1 - Math.min(0.45, 0.07 * loop + 0.03 * tier), tier };     // later loops: shorter wind-ups
-  G.cine = 3; if (G.boss.tier) toast('ELITE BOSS  (tier ' + G.boss.tier + ')', '#ff6a6a', 3);
+  G.cine = 3; if (G.boss.v.final) toast('THE FINAL BOSS!', '#ff3a3a', 4); else if (G.boss.tier) toast('ELITE BOSS  (tier ' + G.boss.tier + ')', '#ff6a6a', 3);
 }
 function bossChoose(b) {
   const w = Object.assign({}, b.v.w), swarm = b.v.traits.includes('swarm'), mv = b.v.move || 'walk'; if (b.tier) w.meteors = 2 + b.tier;
@@ -3097,6 +3142,7 @@ function stepBoss(b, dt) {
     b.phase = 2; b.state = 'roar'; b.t = 1.3; SFX.play('roar'); shake(12); toast(b.v.name + ' IS FURIOUS!', '#ff5a5a', 2.5);
     dropItem('ammo', bx, b.y + 30); dropItem('bandage', bx, b.y + 30);
   }
+  if (b.v.final && !b.p3 && b.hp <= b.max * 0.25 && b.hp > 0) { b.p3 = true; b.quick *= 0.75; toast('OMEGA GOES BERSERK!', '#ff3a3a', 3); SFX.play('roar'); shake(16); summonAdds(8); }
   switch (b.state) {
     case 'intro': b.vx = 0; if (b.t <= 0) { b.state = 'walk'; b.t = 1.5; SFX.play('roar'); shake(8); } break;
     case 'walk': if (tg) b.dir = Math.sign(tg.x + tg.w / 2 - bx) || b.dir;
@@ -3379,7 +3425,7 @@ function tick(dt, inputs) {
   exitStep(wdt);
   if (G.bossDeadT > 0) {
     G.bossDeadT -= dt; if (Math.random() < 0.3) explode(G.boss.x + rand(0, G.boss.w), G.boss.y + rand(0, G.boss.h), 40, 0);
-    if (G.bossDeadT <= 0) { const bonus = 40 + 15 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('win'); }
+    if (G.bossDeadT <= 0) { const bonus = 40 + 15 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = G.custom ? customWon() : (G.career && G.stage === CAREER_END && !G.careerWon) ? careerWin() : 'clear'; G.clearT = 0; SFX.play('win'); }
   }
   if (!Net.isClient()) updateEshots(wdt); updateTurrets(wdt); stepThrows(wdt); stepZones(wdt); if (G.flashW > 0) G.flashW -= dt;
   for (const it of G.items) {
@@ -4887,7 +4933,7 @@ function drawScreen() {
     panel(W / 2 - 330, 376, 660, 18 + lines.length * 19, { r: 12, flat: true });
     lines.forEach((l, i) => { ctx.fillStyle = info.color; circ(W / 2 - 312, 389 + i * 19, 2.5); ctx.fill(); ui(l, W / 2 - 302, 389 + i * 19, 12, i === 0 ? UI.text : UI.dim, 'left', i === 0 ? 800 : 600); });
     if (Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
-    { const cb = careerBtn(), sv = Career.load(); button(cb, 'PLAY CAREER', { hint: 'C' }); ui(sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'No restarts from stage 1', cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, UI.green, 'center'); }
+    { const cb = careerBtn(), sv = Career.load(); button(cb, 'PLAY CAREER', { hint: 'C' }); ui((Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, UI.green, 'center'); }
     for (const b of titleExtras()) button(b.r, b.label, { size: 12, primary: !!b.hot });
     const nw = !tutDone(); button(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
     if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 16, 11, UI.green, 'center');
@@ -4915,6 +4961,7 @@ function drawScreen() {
     return;
   }
   if (screen === 'careermenu') { drawCareerMenu(); return; }
+  if (screen === 'careerwin') { drawCareerWin(); return; }
   if (screen === 'reward') { drawReward(); return; }
   if (screen === 'qpick') { drawQuickPick(); return; }
   if (screen === 'lobby') { if (Net.quick) drawLobbyQuick(); else drawLobbyParty(); return; }
@@ -4928,7 +4975,7 @@ function drawScreen() {
   if (screen === 'clear') {
     panel(W / 2 - 270, 96, 540, 330, { accent: UI.green });
     ui('STAGE ' + G.stage, W / 2, 132, 12, UI.dim, 'center', 900); heading('CLEAR!', 168, UI.green, 40);
-    ui('Next: stage ' + (G.stage + 1) + '  \u00b7  ' + (CONFIG.randomMaps ? ((G.stage + 1) % 5 === 0 ? 'a BOSS fight' : 'a surprise map') : [BUILDINGS[buildingKind(G.stage + 1)].label, 'a BOSS fight', 'the rooftops (zombies get stronger)'][G.level]), W / 2, 212, 13, UI.text, 'center', 700);
+    ui('Next: stage ' + (G.stage + 1) + '  \u00b7  ' + (CONFIG.randomMaps ? ((G.stage + 1) % 5 === 0 ? (G.career && G.stage + 1 === CAREER_END ? 'THE FINAL BOSS!' : 'a BOSS fight') : 'a surprise map') : [BUILDINGS[buildingKind(G.stage + 1)].label, 'a BOSS fight', 'the rooftops (zombies get stronger)'][G.level]), W / 2, 212, 13, UI.text, 'center', 700);
     panel(W / 2 - 150, 236, 300, 64, { r: 12, flat: true, fill: 'rgba(255,211,107,0.08)' });
     coinIcon(W / 2 - 120, 258); ui(G.coins + ' coins', W / 2 - 106, 259, 18, UI.gold, 'left', 900); ui('+' + G.lastBonus + ' stage bonus', W / 2 - 106, 282, 11, UI.dim, 'left', 700);
     if (G.clearT > 0.8) { button(CLEAR_SHOP_BTN, 'SHOP', { hint: 'B' }); if (Net.online && !Net.isHost()) ui('Waiting for the host...', CLEAR_NEXT_BTN[0] + CLEAR_NEXT_BTN[2] / 2, CLEAR_NEXT_BTN[1] + 23, 13, UI.text, 'center', 800); else button(CLEAR_NEXT_BTN, 'NEXT STAGE', { primary: true, hint: 'ENTER' }); }
@@ -6145,7 +6192,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
