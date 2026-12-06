@@ -15,6 +15,6 @@ const D = window.DD; let bad = 0; const chk = (c, m) => { console.log((c ? 'PASS
 chk(D.W > 960 && D.H === 760, 'loaded in a big window: the game is ' + D.W + 'x' + D.H + ' (fills the screen, smaller HUD)');
 const click = (x, y) => { D.mouse.x = x * D.VM.s + D.VM.ox; D.mouse.y = y * D.VM.s + D.VM.oy; D.onClick(); };
 for (const sc of ['title', 'controls', 'over', 'clear', 'lobby']) { D.screen = sc; D.render(); } chk(true, 'every menu draws');
-D.screen = 'title'; D.render(); click(960 - 196 + 90, 16 + 20); chk(D.screen === 'play' && D.G.tut, 'HOW TO PLAY (top right) works');
+D.screen = 'title'; D.render(); click(D.TUT_BTN[0] + 90, D.TUT_BTN[1] + 20); chk(D.screen === 'play' && D.G.tut, 'HOW TO PLAY (top bar) works');
 D.onKey('KeyP'); chk(D.paused, 'P pauses'); D.render(); click(480, 270 - 14 + 22); chk(!D.paused, 'pause menu RESUME button lines up');
 console.log(bad ? bad + ' FAILED' : 'ALL PASSED'); process.exit(bad ? 1 : 0);

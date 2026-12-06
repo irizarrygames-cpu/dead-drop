@@ -1792,7 +1792,7 @@ const Career = {
   beaten() { try { return localStorage.getItem('dd_career_won') === '1'; } catch (e) { return false; } },
 };
 const CAREER_UI = { sure: false };
-const careerBtn = () => [W - 206, Account.on() ? 160 : 100, 190, 44];
+const careerBtn = () => [W - 176, 14, 160, 42];
 const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46];
 function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
 function startCareer(resume) {
@@ -1887,7 +1887,7 @@ function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops
   if (Net.online) { Net.level = { stage: G.stage, idx, seed, map }; Net.send('level', Net.level); }
 }
 function toTitle() { Net.leave(); G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'title'; paused = false; shopOpen = false; emoteMenu = false; SFX.music('menu'); }
-const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 206, 16, 190, 44];
+const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 516, 14, 170, 42];
 const CTRL_BACK = [W / 2 - 210, 440, 200, 46], CTRL_START = [W / 2 + 10, 440, 200, 46], OVER_MENU_BTN = [W / 2 - 210, 408, 200, 46], OVER_RETRY_BTN = [W / 2 + 10, 408, 200, 46];
 function onKey(code) {
   if (code === 'KeyM') { SFX.setMute(!SFX.muted); return; }
@@ -5366,7 +5366,7 @@ function drawCard() {
   ctx.restore();
 }
 // ===== main menu: a night rooftop. Your hero swings on a grapple above the zombies. =====
-const PLAY_BTN = [48, 262, 270, 66], modeChip = i => [48 + i * 92, 346, 86, 56], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
+const PLAY_BTN = [48, 284, 270, 62], modeChip = i => [48 + i * 92, 358, 86, 52], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
 let titleCity = null;
 function tbtn(r, label, o) {      // menu button: dark slab with a colour strip (not the chunky blue pills used in-game)
   o = o || {}; const hv = !touchUI && inRect(mouse.x, mouse.y, r), on = o.selected || hv; if (hv) uiHover = true;
@@ -5392,16 +5392,10 @@ function drawTitleLogo() {
     ctx.restore(); return tw;
   };
   const x0 = 214;
-  word('DEAD', x0, 82, 92, '#fff1d0', '#ffffff', -0.045);
-  const tw = word('DROP', x0 + 8, 172, 100, '#ff8a2a', '#ffd9a0', -0.045);
-  // slime dripping off the bottom of DROP
-  ctx.save(); ctx.translate(x0 + 8, 172); ctx.rotate(-0.045);
-  for (const [dx, len, ph] of [[36, 24, 0], [104, 34, 1.7], [182, 20, 3.1], [236, 30, 4.4]]) { const l = len + Math.sin(G.t * 1.6 + ph) * 9, yy = 52;
-    ctx.fillStyle = '#9be15d'; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(dx - 7, yy); ctx.lineTo(dx - 5, yy + l); ctx.arc(dx, yy + l, 5, Math.PI, 0, true); ctx.lineTo(dx + 7, yy); ctx.closePath(); ctx.stroke(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(dx - 3, yy + 2, 2, l - 4); }
-  ctx.restore();
+  word('DEAD', x0, 112, 92, '#fff1d0', '#ffffff', -0.045);
+  const tw = word('DROP', x0 + 8, 196, 100, '#ff8a2a', '#ffd9a0', -0.045);
   // little ribbon under the logo
-  ctx.save(); ctx.translate(x0 + 8, 236); ctx.rotate(-0.045); const tg = 'GRAPPLE  \u00b7  RUN  \u00b7  SURVIVE', rw = uiW(tg, 12) + 34;
+  ctx.save(); ctx.translate(x0 + 8, 256); ctx.rotate(-0.045); const tg = 'GRAPPLE  \u00b7  RUN  \u00b7  SURVIVE', rw = uiW(tg, 12) + 34;
   rr(0, -13, rw, 26, 6); ctx.fillStyle = INK; ctx.fill(); rr(2, -15, rw - 4, 26, 6); ctx.fillStyle = '#c0283c'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
   const was = uiSurf; uiSurf = 'force-dark'; ui(tg, rw / 2, -1, 12, '#fff3d6', 'center'); uiSurf = was; ctx.restore();
 }
@@ -5423,18 +5417,19 @@ function drawTitleScene() {
   zs.forEach(([x, type], i) => { const d = ZTYPES[type], lk = zLook(i + 3, d), hop = Math.max(0, Math.sin(t * 2.6 + i * 1.7)) * 12; ctx.save(); ctx.translate(x, 452); ctx.scale(1.45, 1.45); ctx.translate(-x, -452);
     drawZombie({ type, x: x - d.w / 2, y: 452 - d.h - hop, w: d.w, h: d.h, dir: 1, anim: t * 3 + i, flash: 0, stun: 0, onGround: hop < 1, elite: false, awake: true, hp: 1, max: 1, acc: lk.acc, shirt: lk.shirt, fuse: 0, windT: 0, slam: 1, rage: 0, vx: 0, screamW: 0, callW: 0, climbing: false, hitWall: 0 }); ctx.restore(); });
   // the hero swinging on the grapple
-  const ax = 708, L = 262, ang = Math.sin(t * 1.25) * 0.36, hx = ax + Math.sin(ang) * L, hy = Math.cos(ang) * L - 8;
-  ctx.fillStyle = '#3a3f66'; rr(ax - 78, -30, 156, 40, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(ax - 70, -24, 140, 8);
-  ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(ax, 14); ctx.lineTo(hx, hy); ctx.stroke(); ctx.strokeStyle = '#f3e2b4'; ctx.lineWidth = 4; ctx.stroke();
-  drawHookHead(ax, 10, -Math.PI / 2);
+  const ax = 700, ay = 118, L = 190, ang = Math.sin(t * 1.25) * 0.36, hx = ax + Math.sin(ang) * L, hy = ay + Math.cos(ang) * L;
+  ctx.fillStyle = '#3a3f66'; rr(ax - 90, 84, 1200, 26, 6); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(ax - 84, 88, 1180, 6);
+  ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); for (let x = ax - 80; x < 1300; x += 60) { ctx.moveTo(x, 110); ctx.lineTo(x + 30, 84); ctx.lineTo(x + 60, 110); } ctx.stroke();
+  ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(ax, ay - 2); ctx.lineTo(hx, hy); ctx.stroke(); ctx.strokeStyle = '#f3e2b4'; ctx.lineWidth = 4; ctx.stroke();
+  drawHookHead(ax, ay - 8, -Math.PI / 2);
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(-ang * 0.55); circ(0, 2, 9); fs(myLook().jacket, 3); drawAvatar(myLook(), 0, 118, 2.1); ctx.restore();
 }
 function drawTitleScreen() {
   drawTitleScene(); drawTitleLogo();
-  if (EVENT) pill(W / 2 + 10, 22, EVENTS[EVENT].label, EVENTS[EVENT].col, 'center', 11);
+  if (EVENT) pill(W - 16, 436, EVENTS[EVENT].label, EVENTS[EVENT].col, 'right', 11);
   if (Account.on()) tbtn(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
   if (Account.user) { const n = Account.requests(); tbtn(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
-  if (G.best > 1) pill(16, Account.user ? 146 : Account.on() ? 84 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
+  if (G.best > 1) pill(16, 84, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
   // PLAY + who is playing
   { const [x, y, w, h] = PLAY_BTN, hv = !touchUI && inRect(mouse.x, mouse.y, PLAY_BTN), up = hv ? -3 : 0; if (hv) uiHover = true;
     rr(x, y + up + 7, w, h, 18); ctx.fillStyle = INK; ctx.fill(); rr(x, y + up, w, h, 18); ctx.fillStyle = hv ? '#ffe04a' : '#ffd21e'; ctx.fill();
@@ -5448,7 +5443,7 @@ function drawTitleScreen() {
     for (let k = 0; k <= i; k++) { ctx.save(); ctx.translate(x + w / 2 + (k - i / 2) * 22, y + o + 20); ctx.scale(0.66, 0.66); drawCuteHead(k === 0 ? myLook() : LOOKS[k], 0, 0, false, false); ctx.restore(); }
     const was = uiSurf; uiSurf = 'force-dark'; ui(MODE_SHORT[i], x + w / 2, y + o + h - 12, 10, sel ? info.color : '#c8c4ee', 'center', 900); uiSurf = was;
   }
-  { const info = MODE_INFO[menuSel + 1]; ctx.fillStyle = info.color; circ(52, 424, 3); ctx.fill(); const was = uiSurf; uiSurf = 'force-dark'; ui(info.lines[0], 62, 424, 12, '#ffffff', 'left'); if (info.lines[1]) ui(info.lines[1].length > 44 ? info.lines[1].slice(0, 42) + '...' : info.lines[1], 62, 442, 11, '#b9b4e6', 'left'); uiSurf = was; }
+  { const info = MODE_INFO[menuSel + 1]; ctx.fillStyle = info.color; circ(52, 430, 3); ctx.fill(); const was = uiSurf; uiSurf = 'force-dark'; ui(info.lines[0], 62, 430, 12, '#ffffff', 'left'); if (info.lines[1]) ui(info.lines[1].length > 44 ? info.lines[1].slice(0, 42) + '...' : info.lines[1], 62, 447, 11, '#b9b4e6', 'left'); uiSurf = was; }
   if (Account.on()) tbtn(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
   { const cb = careerBtn(), sv = Career.load(); tbtn(cb, 'PLAY CAREER', { hint: 'C' }); ui((Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 17, 11, UI.green, 'center'); }
   for (const b of titleExtras()) tbtn(b.r, b.label, { size: 12, primary: !!b.hot });
@@ -5964,7 +5959,7 @@ async function customEndClick(x, y) {
 // Fill these in from Supabase (Project Settings > API). The anon/public key is meant to be in the page; data is
 // protected by the row-level-security rules in supabase/setup.sql. Leave empty = accounts switched off.
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
-const ACCT_BTN = [16, 16, 176, 44], FRIENDS_BTN = [16, 76, 176, 40], ONLINE_BTN = [W - 206, 100, 190, 44];
+const ACCT_BTN = [16, 14, 150, 42], FRIENDS_BTN = [176, 14, 124, 42], ONLINE_BTN = [W - 336, 14, 150, 42];
 const LOBBY_START = [W / 2 + 10, 400, 200, 44], LOBBY_LEAVE = [W / 2 - 210, 400, 200, 44];
 const Account = {
   user: null, profile: null, session: null, busy: false, msg: '',
