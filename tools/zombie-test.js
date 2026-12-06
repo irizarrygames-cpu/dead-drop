@@ -1302,7 +1302,7 @@ const onlineTests = async () => {
   A.user = null; A.profile = null; A.session = null; D.G.best = 0; await A.restore();
   ok(A.profile && A.profile.username === 'Zed_Killer' && D.G.best === 5, 'reloading the page keeps you signed in and brings back your best stage');
   A.signOut(); ok(!store.dd_session && !A.user, 'sign out forgets you on this device');
-  ok(/already taken/.test(await err(() => A.signUp('zed_killer', 'other99', true))), 'names are unique (not case sensitive)');
+  delete store.dd_su; ok(/already taken/.test(await err(() => A.signUp('zed_killer', 'other99', true))), 'names are unique (not case sensitive)');
   ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'wrongpw'))), 'wrong password is refused');
   ok(!(await err(() => A.signIn('Zed_Killer', 'secret1'))) && A.profile.runs === 1, 'sign in works');
   D.screen = 'title'; D.render(); D.screen = 'over'; D.render(); ok(true, 'title + game over draw with an account');
@@ -1351,6 +1351,12 @@ const onlineTests = async () => {
   ok(!(await err(() => A.deleteAccount())) && !users[pid] && !profiles[pid] && !A.user, 'delete account removes everything');
   ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'secret1'))), 'a deleted account can no longer sign in');
   D.SUPA.url = ''; D.SUPA.key = '';
+  // ---------- ONLINE CO-OP IS SWITCHED OFF FOR LAUNCH ----------
+  { ok(D.CONFIG.online === false && D.CONFIG.quickPlay === false, 'online co-op + quick play are switched off (CONFIG.online = false)');
+    D.toTitle(); const oc = D.Account.user; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; D.screen = 'title'; D.render();
+    let errT = ''; try { D.render(); } catch (e) { errT = e.message; } ok(!errT, 'the title draws without the online buttons');
+    D.mouse.x = 9999; D.screen = 'title'; const before = D.screen; D.openFriends(); D.openOnline && D.openOnline(); ok(D.screen === before && !D.Inbox.rt, 'Friends and Play Online do nothing while online is off, and no invite connection opens');
+    D.Account.user = oc; D.Account.profile = null; D.CONFIG.online = true; ok(D.CONFIG.online === true, 'the switch can bring online play back'); D.CONFIG.online = false; }
   // ---------- 12 LANGUAGES ----------
   { const L = D.LANGS, ids = L.map(l => l[0]); ok(L.length === 12 && ids.join() === 'en,zh,hi,es,fr,ar,bn,pt,ru,ur,id,de', '12 languages: ' + ids.join(' '));
     const rows = D.TR_ROWS; ok(rows.length > 900 && rows.every(r => r.length === 12 && r.every(c => typeof c === 'string' && c.trim())), 'every translation row has all 12 languages (' + rows.length + ' rows)');

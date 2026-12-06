@@ -24,6 +24,9 @@ const CONFIG = {
   playerHp: 100, iframes: 0.8, pitDamage: 20, bandageHeal: 40, maxBandages: 3, searchTime: 0.5,
   randomMaps: true, lootChance: 0.05, bruteLootChance: 0.35, reviveTime: 1.6, bleedTime: 25, meterPerKill: 0.12,
   aimCone: 1.3, aimRange: 650, flowEvery: 0.35,
+  online: false,          // MASTER SWITCH: playing together online (PLAY ONLINE, party rooms, Friends, invites). OFF for launch: set true to bring it back.
+  quickPlay: false,       // random matchmaking is OFF for now (set true when the game has players + servers). Party rooms with a code stay on.
+  inboxAlways: false,     // invites: every signed-in player listening all the time (true) or only on the Friends / Online screens (false = fewer connections)
   botTeammates: true,   // 2P/3P = you + bots for now (false = local players on one keyboard / gamepads)
 };
 const GUNS = {
@@ -3118,7 +3121,9 @@ TR_ROWS.push(
 ["LAKESIDE","湖畔","झील किनारा","ORILLA DEL LAGO","BORD DE LAC","ضفة البحيرة","হ্রদের ধার","BEIRA DO LAGO","У ОЗЕРА","جھیل کنارہ","TEPI DANAU","SEEUFER"],
 ["NORTH END","北端","उत्तरी छोर","EXTREMO NORTE","BOUT NORD","الطرف الشمالي","উত্তর প্রান্ত","EXTREMO NORTE","СЕВЕРНЫЙ КРАЙ","شمالی سرا","UJUNG UTARA","NORDENDE"],
 ["Max HP  #/#","最大生命  #/#","अधिकतम HP  #/#","PV máx.  #/#","PV max  #/#","أقصى صحة  #/#","সর্বোচ্চ HP  #/#","PV máx.  #/#","Макс. HP  #/#","زیادہ سے زیادہ HP  #/#","HP maks  #/#","Max. LP  #/#"],
-["Nice run!","跑得漂亮！","बढ़िया दौड़!","¡Buena carrera!","Belle course !","جولة رائعة!","দারুণ দৌড়!","Boa corrida!","Отличный забег!","شاندار دوڑ!","Larian bagus!","Toller Lauf!"]);
+["Nice run!","跑得漂亮！","बढ़िया दौड़!","¡Buena carrera!","Belle course !","جولة رائعة!","দারুণ দৌড়!","Boa corrida!","Отличный забег!","شاندار دوڑ!","Larian bagus!","Toller Lauf!"],
+["Please wait a minute before making another account","请等一分钟再创建新账号","दूसरा खाता बनाने से पहले एक मिनट रुकें","Espera un minuto antes de crear otra cuenta","Attends une minute avant de créer un autre compte","انتظر دقيقة قبل إنشاء حساب آخر","আরেকটি অ্যাকাউন্ট বানানোর আগে এক মিনিট অপেক্ষা করুন","Espere um minuto antes de criar outra conta","Подожди минуту, прежде чем создавать другой аккаунт","دوسرا اکاؤنٹ بنانے سے پہلے ایک منٹ انتظار کریں","Tunggu semenit sebelum membuat akun lain","Warte eine Minute, bevor du ein weiteres Konto erstellst"],
+["Please wait a little before publishing another level","请稍等一会儿再发布另一个关卡","दूसरा स्तर प्रकाशित करने से पहले थोड़ा रुकें","Espera un poco antes de publicar otro nivel","Attends un peu avant de publier un autre niveau","انتظر قليلًا قبل نشر مرحلة أخرى","আরেকটি লেভেল প্রকাশের আগে একটু অপেক্ষা করুন","Espere um pouco antes de publicar outra fase","Подожди немного, прежде чем публиковать другой уровень","دوسرا لیول شائع کرنے سے پہلے تھوڑا انتظار کریں","Tunggu sebentar sebelum menerbitkan level lain","Warte etwas, bevor du ein weiteres Level veröffentlichst"]);
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
 let TR_EXACT = new Map(), TR_PATS = [], TR_CACHE = new Map();
@@ -3463,8 +3468,8 @@ function onClickMenu() {
   if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
   if (screen === 'title') { const eb = titleExtras().find(b => inRect(mouse.x, mouse.y, b.r)); if (eb) { SFX.play('menu'); eb.go(); return; } }
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ACCT_BTN)) { openAccount(); return; }
-  if (screen === 'title' && Account.user && inRect(mouse.x, mouse.y, FRIENDS_BTN)) { openFriends(); return; }
-  if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ONLINE_BTN)) { openOnline(); return; }
+  if (CONFIG.online && screen === 'title' && Account.user && inRect(mouse.x, mouse.y, FRIENDS_BTN)) { openFriends(); return; }
+  if (CONFIG.online && screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ONLINE_BTN)) { openOnline(); return; }
   if (screen === 'lobby') {
     lobFriends().forEach((fr, i) => { if (inRect(mouse.x, mouse.y, lobFriend(i)) && !LOB.invited[fr.username]) { LOB.invited[fr.username] = true; LOB.msg = ''; Inbox.invite(fr.username).catch(e => { LOB.invited[fr.username] = false; LOB.msg = e.message; }); SFX.play('menu'); } });
     if (Net.quick) { if (inRect(mouse.x, mouse.y, LOB_BOTS)) playWithBots(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_Q)) toTitle(); return; }
@@ -7167,7 +7172,7 @@ function drawTitleScreen() {
   drawTitleScene(); drawTitleLogo();
   if (EVENT) pill(W - 16, 436, EVENTS[EVENT].label, EVENTS[EVENT].col, 'right', 11);
   if (Account.on()) tbtn(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
-  if (Account.user) { const n = Account.requests(); tbtn(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
+  if (CONFIG.online && Account.user) { const n = Account.requests(); tbtn(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
   if (G.best > 1) pill(16, 84, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
   // PLAY + who is playing
   { const [x, y, w, h] = PLAY_BTN, hv = !touchUI && inRect(mouse.x, mouse.y, PLAY_BTN), up = hv ? -3 : 0; if (hv) uiHover = true;
@@ -7183,7 +7188,7 @@ function drawTitleScreen() {
     const was = uiSurf; uiSurf = 'force-dark'; ui(MODE_SHORT[i], x + w / 2, y + o + h - 12, 10, sel ? info.color : '#c8c4ee', 'center', 900); uiSurf = was;
   }
   { const info = MODE_INFO[menuSel + 1]; ctx.fillStyle = info.color; circ(52, 430, 3); ctx.fill(); const was = uiSurf; uiSurf = 'force-dark'; ui(info.lines[0], 62, 430, 12, '#ffffff', 'left'); if (info.lines[1]) ui(info.lines[1].length > 44 ? info.lines[1].slice(0, 42) + '...' : info.lines[1], 62, 447, 11, '#b9b4e6', 'left'); uiSurf = was; }
-  if (Account.on()) tbtn(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
+  if (CONFIG.online && Account.on()) tbtn(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
   { const cb = careerBtn(), sv = Career.load(); tbtn(cb, 'PLAY CAREER', { hint: 'C' }); ui((Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 17, 11, UI.green, 'center'); }
   for (const b of titleExtras()) tbtn(b.r, b.label, { size: 12, primary: !!b.hot });
   const nw = !tutDone(); tbtn(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
@@ -7213,7 +7218,7 @@ function drawScreen() {
     ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
     if (EVENT) pill(W / 2, 184, EVENTS[EVENT].label, EVENTS[EVENT].col, 'center', 12);
     if (Account.on()) button(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
-    if (Account.user) { const n = Account.requests(); button(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
+    if (CONFIG.online && Account.user) { const n = Account.requests(); button(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
     if (G.best > 1) pill(16, Account.user ? 128 : Account.on() ? 82 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
     for (let i = 0; i < 3; i++) {
       const x = W / 2 - 330 + i * 230, sel = menuSel === i, info = MODE_INFO[i + 1], hv = !touchUI && inRect(mouse.x, mouse.y, [x, 222, 200, 138]), o = sel ? -8 : 0;
@@ -7227,7 +7232,7 @@ function drawScreen() {
     const info = MODE_INFO[menuSel + 1], lines = info.lines;
     panel(W / 2 - 330, 376, 660, 18 + lines.length * 19, { r: 12, flat: true });
     lines.forEach((l, i) => { ctx.fillStyle = info.color; circ(W / 2 - 312, 389 + i * 19, 2.5); ctx.fill(); ui(l, W / 2 - 302, 389 + i * 19, 12, i === 0 ? UI.text : UI.dim, 'left', i === 0 ? 800 : 600); });
-    if (Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
+    if (CONFIG.online && Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
     { const cb = careerBtn(), sv = Career.load(); button(cb, 'PLAY CAREER', { hint: 'C' }); ui((Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, UI.green, 'center'); }
     for (const b of titleExtras()) button(b.r, b.label, { size: 12, primary: !!b.hot });
     const nw = !tutDone(); button(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
@@ -7607,7 +7612,8 @@ async function edPublish() {
   if (!Account.user) { edSay('Sign in first to publish levels.'); return; }
   const v = edValid(); if (v) { edSay(v); return; }
   if (d.beaten !== levelHash(EDS.d.data)) { edSay('Beat your level first: press TEST and reach the exit flag.'); return; }
-  try { EDS.busy = true; await Levels.saveDraft(d); await Levels.publish(d.cloud); d.published = true; Drafts.save(); edSay('PUBLISHED! Everyone can play it now.'); SFX.play('win'); }
+  try { if (Date.now() - (+localStorage.getItem('dd_pub') || 0) < 30000) { edSay('Please wait a little before publishing another level'); return; } } catch (e) {}
+  try { EDS.busy = true; await Levels.saveDraft(d); await Levels.publish(d.cloud); try { localStorage.setItem('dd_pub', String(Date.now())); } catch (e) {} d.published = true; Drafts.save(); edSay('PUBLISHED! Everyone can play it now.'); SFX.play('win'); }
   catch (e) { edSay('Could not publish: ' + e.message); } finally { EDS.busy = false; }
 }
 function edRename() {
@@ -7756,13 +7762,14 @@ const Account = {
     }
   },
   async signUp(name, pass, agreed) {
+    try { const last = +localStorage.getItem('dd_su') || 0; if (Date.now() - last < 60000) throw new Error('Please wait a minute before making another account'); } catch (e) { if (/wait a minute/.test(e.message)) throw e; }
     name = (name || '').trim();
     if (!agreed) throw new Error('Please tick the box to accept the Privacy Policy');
     if (!this.validName(name)) throw new Error('Name: 3-16 letters, numbers or _');
     if ((pass || '').length < 6) throw new Error('Password: at least 6 characters');
     const sess = await this.api('/auth/v1/signup', { method: 'POST', auth: false, body: { email: this.email(name), password: pass } });
     if (!sess || !sess.access_token) throw new Error('Turn off "Confirm email" in Supabase first');
-    this.setSession(sess); this.user = sess.user;
+    this.setSession(sess); this.user = sess.user; try { localStorage.setItem('dd_su', String(Date.now())); } catch (e) {}
     const rows = await this.api('/rest/v1/profiles', { method: 'POST', prefer: 'return=representation', body: { id: sess.user.id, username: name, best_stage: G.best || 0 } });
     this.profile = rows[0]; Inbox.start();
   },
@@ -8025,10 +8032,11 @@ function openSettings() {      // sound settings (saved on this device)
   acctBox.querySelector('#vLang').addEventListener('change', e => setLang(e.target.value));
   acctBox.querySelector('button').addEventListener('click', closeAccount); acctBox.style.display = 'flex';
 }
-function closeAccount() { if (acctBox) acctBox.style.display = 'none'; }
+function closeAccount() { if (acctBox) acctBox.style.display = 'none'; if (!CONFIG.inboxAlways && Inbox.want && !Net.online && screen !== 'lobby') { Inbox.want = false; Inbox.stop(); } }
 let friendsMsg = '', friendsBusy = false;
 async function openFriends() {
-  buildAccountBox(); if (!acctBox || !Account.user) return;
+  if (!CONFIG.online) return;
+  buildAccountBox(); if (!acctBox || !Account.user) return; Inbox.want = true; Inbox.start();
   friendsMsg = 'Loading...'; renderFriends(); acctBox.style.display = 'flex'; SFX.play('menu');
   try { await Account.loadFriends(); friendsMsg = ''; } catch (e) { friendsMsg = e.message; }
   renderFriends();
@@ -8105,7 +8113,7 @@ async function accountAction(a) {
 // ================= online rooms (Supabase Realtime: broadcast + presence) =================
 // Step 2 of multiplayer: everyone in a room plays the same level (shared seed) and sees each other live.
 // Each player still fights their own zombies for now. The host (first to join) moves everyone to the next level.
-const ROOM_MAX = 10, NET_HZ = 10, ROOM_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const ROOM_MAX = 10, NET_HZ = 7, ROOM_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 class RTClient {      // tiny Phoenix-channel client for Supabase Realtime (no library needed)
   constructor(url, key) { this.url = url.replace(/^http/, 'ws').replace(/\/$/, '') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(key) + '&vsn=1.0.0'; this.ref = 0; this.handlers = {}; this.pending = {}; this.ws = null; this.topic = null; this.joinRef = null; this.hb = null; this.onclose = null; }
   on(ev, fn) { this.handlers[ev] = fn; }
@@ -8445,10 +8453,10 @@ function drawLobbyParty() {
 function enterLobby() { LOB.invited = {}; LOB.msg = ''; if (Account.user && !(Account.friends || []).length) Account.loadFriends().catch(() => {}); closeAccount(); shopOpen = false; paused = false; emoteMenu = false; G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'lobby'; Net.membersChanged(); }
 // ---------- invites: every signed-in player listens on their own inbox channel ----------
 const Inbox = {
-  rt: null, pending: null, retryT: null, realRT: (u, k) => new RTClient(u, k), makeRT: null, seen: {},
+  want: false, rt: null, pending: null, retryT: null, realRT: (u, k) => new RTClient(u, k), makeRT: null, seen: {},
   topic(name) { return 'dd-inbox-' + String(name || '').toLowerCase().replace(/[^a-z0-9_]/g, ''); },
   async start() {
-    if (!Account.on() || !Account.profile || !Account.user || this.rt || (typeof WebSocket === 'undefined' && this.makeRT === Inbox.realRT)) return;
+    if (!CONFIG.online || !Account.on() || !Account.profile || !Account.user || this.rt || (!CONFIG.inboxAlways && !this.want) || (typeof WebSocket === 'undefined' && this.makeRT === Inbox.realRT)) return;
     const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt;
     rt.on('broadcast', p => { if (p.event === 'invite') this.got(p.payload || {}); });
     rt.onclose = () => { if (this.rt === rt) { this.rt = null; clearTimeout(this.retryT); this.retryT = setTimeout(() => this.start(), 10000); } };
@@ -8498,15 +8506,16 @@ Inbox.makeRT = Inbox.realRT;
 // ---------- PLAY ONLINE menu (HTML overlay, same style as the account box) ----------
 let onlineMsg = '', onlineBusy = false;
 function openOnline() {
+  if (!CONFIG.online) return;
   buildAccountBox(); if (!acctBox) return;
   if (!Account.user) { openAccount(); renderAccountBox('Sign in to play online with friends'); return; }
   onlineMsg = ''; renderOnline(); acctBox.style.display = 'flex'; SFX.play('menu');
 }
 function renderOnline() {
-  if (!acctBox) return;
+  if (!acctBox) return; Inbox.want = true; Inbox.start();
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  acctBox.innerHTML = '<div class="card"><h2>Play online</h2><p>Quick play matches you with real players (2 or 3). A party is a private room for up to ' + ROOM_MAX + ' friends.</p>' +
-    '<button class="main" data-a="quick">QUICK PLAY</button><button class="main" data-a="create">CREATE A PARTY</button>' +
+  acctBox.innerHTML = '<div class="card"><h2>Play online (beta)</h2><p>' + (CONFIG.quickPlay ? 'Quick play matches you with real players (2 or 3). A party is a private room for up to ' + ROOM_MAX + ' friends.' : 'Make a private party and share the 5-letter code with your friends. Up to ' + ROOM_MAX + ' friends. Online play is in beta.') + '</p>' +
+    (CONFIG.quickPlay ? '<button class="main" data-a="quick">QUICK PLAY</button>' : '') + '<button class="main" data-a="create">CREATE A PARTY</button>' +
     '<div class="msg">' + esc(onlineBusy ? 'Connecting...' : onlineMsg) + '</div><button data-a="close">BACK</button>' +
     '<div class="you">Invite friends from the party lobby or from your Friends list. Coins and loot are your own.</div></div>';
   acctBox.querySelectorAll('button').forEach(el => { el.disabled = onlineBusy; el.addEventListener('click', () => onlineAction(el.getAttribute('data-a'))); });
@@ -8514,7 +8523,7 @@ function renderOnline() {
 async function onlineAction(a) {
   if (a === 'close') { closeAccount(); return; }
   if (onlineBusy) return;
-  if (a === 'quick') { closeAccount(); QP.busy = false; QP.msg = ''; screen = 'qpick'; SFX.play('menu'); return; }
+  if (a === 'quick' && CONFIG.quickPlay) { closeAccount(); QP.busy = false; QP.msg = ''; screen = 'qpick'; SFX.play('menu'); return; }
   onlineBusy = true; renderOnline();
   try {
     await Net.open(Net.makeCode(), true);
