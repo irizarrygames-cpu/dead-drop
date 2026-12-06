@@ -1351,6 +1351,24 @@ const onlineTests = async () => {
   ok(!(await err(() => A.deleteAccount())) && !users[pid] && !profiles[pid] && !A.user, 'delete account removes everything');
   ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'secret1'))), 'a deleted account can no longer sign in');
   D.SUPA.url = ''; D.SUPA.key = '';
+  // ---------- 12 LANGUAGES ----------
+  { const L = D.LANGS, ids = L.map(l => l[0]); ok(L.length === 12 && ids.join() === 'en,zh,hi,es,fr,ar,bn,pt,ru,ur,id,de', '12 languages: ' + ids.join(' '));
+    const rows = D.TR_ROWS; ok(rows.length > 900 && rows.every(r => r.length === 12 && r.every(c => typeof c === 'string' && c.trim())), 'every translation row has all 12 languages (' + rows.length + ' rows)');
+    ok(new Set(rows.map(r => r[0])).size === rows.length, 'no English text is listed twice');
+    ok(rows.every(r => r.every((c, i) => (c.match(/#/g) || []).length === (r[0].match(/#/g) || []).length && (c.match(/\{s\}/g) || []).length === (r[0].match(/\{s\}/g) || []).length)), 'numbers and names slots survive in every language');
+    const key = ['PLAY', 'SETTINGS', 'FRIENDS', 'LOCKER', 'CRATES', 'GAME OVER', 'PAUSED', 'HOW TO PLAY', 'BACK', 'SHOP'];
+    for (const id of ids.slice(1)) { D.setLang(id); const diff = key.filter(k => D.tr(k) !== k).length; ok(diff >= 8 && D.LANG === id, id + ': the main words are translated (' + diff + '/10)'); }
+    D.setLang('es'); ok(D.tr('PLAY') === 'JUGAR' && D.tr('Kill 8 more to open the exit') === 'Elimina 8 más para abrir la salida', 'numbers go into the sentence (Spanish)');
+    ok(D.tr('Defeat BIG GRUMBLE!') === '¡Derrota a BIG GRUMBLE!' && D.tr('ZZZ not in the table') === 'ZZZ not in the table', 'names inside sentences stay, unknown text stays English');
+    ok(D.tr('Kill 25 brutes in a boss arena with PARTNERS') === 'Elimina 25 brutos en una arena de jefe con PAREJA', 'daily challenges build from parts: ' + D.tr('Kill 25 brutes in a boss arena with PARTNERS'));
+    D.setLang('ru'); ok(D.tr('Kill 8 more to open the exit') === 'Убей ещё 8, чтобы открыть выход', 'Russian sentence with a number'); D.setLang('ar'); ok(D.tr('RUN!') === 'اركض!', 'Arabic');
+    // every screen draws in every language without errors
+    let bad = ''; D.startRun(1); D.loadLevel(1, false, 5);
+    for (const id of ids) { D.setLang(id); try { for (const s of ['lang', 'title', 'controls', 'daily', 'ranks', 'careermenu', 'qpick', 'mylevels', 'levels', 'create']) { D.screen = s; D.render(); } D.screen = 'skins'; for (const tb of ['skins', 'emotes', 'crates']) { D.LOCK.tab = tb; D.LOCK.page = 0; D.render(); } D.startRun(1); D.loadLevel(1, false, 5); D.screen = 'play'; for (let i = 0; i < 30; i++) D.tick(1 / 60, [In()]); D.render(); D.openShop(); D.render(); D.closeShop && D.closeShop(); } catch (e) { bad += id + ': ' + e.message + '; '; } }
+    ok(!bad, 'every main screen draws in all 12 languages ' + bad);
+    D.setLang('en'); D.screen = 'title';
+    // picker
+    D.screen = 'lang'; D.render(); const b5 = D.LANG_BTN(5); D.langClick(b5[0] + 5, b5[1] + 5); ok(D.LANG === 'ar' && D.screen === 'title', 'the first-time language picker sets the language (Arabic = button 6)'); D.setLang('en'); }
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })();
