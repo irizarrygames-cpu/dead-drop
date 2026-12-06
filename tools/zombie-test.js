@@ -520,6 +520,18 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   { let p = mk(); for (const n of NEW) { const z = up(D.spawnZombie(n, 12, 14, 1)); ok(z.w === D.ZTYPES[n].w && z.hp === D.ZTYPES[n].hp && !D.hitTile(z), n + ' spawns with its own size and HP'); }
     let e = ''; try { D.G.zs.forEach((z, i) => { if (i % 2) z.stun = 1; if (i % 3 === 0) D.makeElite(z); z.rage = 2; z.flash = 0.1; }); D.render(); run(200, () => ({ x: 0 })); D.render(); } catch (er) { e = er.message; } ok(!e, 'all six draw and move without errors' + (e ? ' ' + e : ''));
     ok(D.G.zs.every(z => Number.isFinite(z.x) && Number.isFinite(z.y) && Number.isFinite(z.hp)), 'no NaN positions'); }
+  // the 50 newest zombies: each one lives, acts, draws, dies without errors
+  { const ids = D.NEWZ_IDS; ok(ids.length === 50 && ids.every(n => D.ZTYPES[n] && D.UNLOCK[n] >= 4), '50 new zombie types are registered');
+    ok(ids.every(n => D.ZT_LIST.includes(n)), 'all 50 are in the online list');
+    let bad = '';
+    for (const n of ids) { try {
+      let p = mk(); p.inv = 0; const z = up(D.spawnZombie(n, 14, 14, 1)); if (D.ZTYPES[n].fly) z.y -= 60; const others = D.G.zs.length;
+      for (let k = 0; k < 2; k++) { run(180, () => { p.inv = 5; p.hp = 100; return { x: 0 }; }); D.render(); }
+      if (![z.x, z.y, z.hp].every(Number.isFinite)) bad += n + ' NaN; ';
+      z.elite = false; D.hurtZombie(z, 9999, 1, p); run(30, () => ({ x: 0 })); D.render();
+      D.G.zs.forEach(q => { if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) bad += n + ' child NaN; '; });
+    } catch (er) { bad += n + ': ' + er.message + '; '; } }
+    ok(!bad, 'every new zombie spawns, acts for 6 s, draws and dies cleanly ' + bad); }
   // charger: paws the ground, then rams
   { let p = mk(); const z = up(D.spawnZombie('charger', 16, 14, 1)); let maxV = 0, wound = false, hp0 = p.hp;
     run(220, () => { p.inv = 0; maxV = Math.max(maxV, Math.abs(z.vx)); if (z.windT > 0) wound = true; return { x: 0 }; });
@@ -720,7 +732,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 // ---------- 122 DIFFERENT BOSSES ----------
 { const DEFS = D.BOSS_DEFS, keepL0 = D.LEVELS[0], arena = D.MAPS.findIndex(m => m.gen === 2);
   ok(DEFS.length >= 100 && new Set(DEFS.map(d => d.name)).size === DEFS.length, 'there are ' + DEFS.length + ' bosses and every name is different');
-  const species = new Set(DEFS.map(d => d.species)); ok(species.size === 20 && [...species].every(s => D.BOSS_DRAW[s] || s === 'brute'), '20 completely different body types (' + [...species].join(', ') + ')');
+  const species = new Set(DEFS.map(d => d.species)); ok(species.size === 24 && DEFS.length === 142 && [...species].every(s => D.BOSS_DRAW[s] || s === 'brute'), '24 completely different body types (' + [...species].join(', ') + ')');
   ok(DEFS.every(d => d.sub && d.pa && d.pb && d.bw > 0 && d.bh > 0 && Object.values(d.w).some(x => x > 0) && Object.keys(d.w).every(a => D.bossCan(d.move, a))), 'every boss has a title, colours, a size and attacks its body can really do');
   ok(new Set(DEFS.map(d => d.species + Object.keys(d.w).sort().join() + d.feat + d.pa)).size === DEFS.length, 'no two bosses are the same look + attack set');
   const kinds = { walk: 0, hover: 0, static: 0 }; DEFS.forEach(d => kinds[d.move]++); ok(kinds.walk > 50 && kinds.hover >= 30 && kinds.static >= 15, 'bosses walk (' + kinds.walk + '), fly (' + kinds.hover + ') or stand still (' + kinds.static + ')');

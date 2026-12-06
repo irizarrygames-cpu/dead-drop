@@ -409,6 +409,19 @@ const BOSS_VARIANTS = {      // [name, title, main colour, second colour, hat (b
   hydra: [['LERNA', 'many heads, many problems', '#4a9a5a', '#1a5a2a', 'none', 'acid'], ['TRIPLE TROUBLE', 'three times the fun', '#6a7ae0', '#2a3a8a', 'horns', 'volley'], ['SWAMP SERPENT', 'from the bog', '#7a8a3a', '#3a4a1a', 'scar', 'spin'], ['FIRE HYDRA', 'heads full of flames', '#e0502a', '#8a1a0a', 'flame', 'rain'], ['ICE HYDRA', 'cold stare x3', '#8ad0e8', '#2a6a8a', 'frost', 'summon'], ['ROYAL HYDRA', 'wears three crowns', '#c8a82a', '#6a4a0a', 'crown', 'throw']],
   kraken: [['THE KRAKEN', 'from the deep end', '#6a4ab8', '#3a1a7a', 'none', 'slam'], ['INK MASTER', 'squirts everywhere', '#3a3a6a', '#8a4aff', 'scar', 'acid'], ['SEA WITCH', 'tentacles and tricks', '#3a8a8a', '#ff6aa8', 'crown', 'summon'], ['TENTA-KING', 'all arms', '#c84a4a', '#6a1a1a', 'horns', 'rain'], ['GLOW SQUID', 'lights the way', '#2a6aa8', '#4affe8', 'glow', 'spin'], ['MEGA OCTO', 'eight is plenty', '#e88a4a', '#8a3a1a', 'spikes', 'throw']],
 };
+// ----- 4 newer body types x 5 = 20 more bosses -----
+Object.assign(BOSS_SPECIES, {
+  scorpion: { bw: 160, bh: 90,  sc: 1.0, move: 'walk',   pool: ['charge', 'acid', 'slam', 'leap', 'mines', 'volley'], hpm: 1.0, spd: 1.15, shot: 'acid' },
+  yeti:     { bw: 120, bh: 160, sc: 1.0, move: 'walk',   pool: ['slam', 'throw', 'quake', 'charge', 'leap', 'summon'], hpm: 1.25, spd: 0.85 },
+  phoenix:  { bw: 150, bh: 100, sc: 1.0, move: 'hover',  pool: ['meteors', 'dive', 'volley', 'rain', 'spin', 'summon'], hpm: 0.95, spd: 1.15, shot: 'acid' },
+  totem:    { bw: 100, bh: 170, sc: 1.0, move: 'static', pool: ['summon', 'rain', 'mines', 'volley', 'spin', 'acid', 'throw'], hpm: 1.2, shot: 'bone' },
+});
+Object.assign(BOSS_VARIANTS, {
+  scorpion: [['DESERT STINGER', 'one sting is plenty', '#d8a84a', '#7a4a1a', 'none', 'charge'], ['EMPEROR CLAW', 'rules the dunes', '#3a3a4a', '#ffd84a', 'crown', 'slam'], ['TOXIC TAIL', 'drips green', '#6ac84a', '#2a5a1a', 'glow', 'acid'], ['RED REAPER', 'quick and cruel', '#c83a2a', '#3a0a0a', 'spikes', 'leap'], ['IRON PINCER', 'plated all over', '#8a9ab0', '#3a4a5a', 'armor', 'volley']],
+  yeti: [['ABOMINABLE ABE', 'cold and grumpy', '#e8f0f8', '#6a9ac8', 'frost', 'slam'], ['SNOW BEAST', 'comes with the blizzard', '#d0e0ee', '#4a6a8a', 'none', 'quake'], ['BIGFOOT BOB', 'only seen once', '#7a5a3a', '#4a3a22', 'scar', 'throw'], ['FROST KING', 'his throne is ice', '#b8e0f8', '#2a5aa8', 'crown', 'summon'], ['MAMMOTH MAC', 'tusks and all', '#a88a6a', '#e8e0c8', 'horns', 'charge']],
+  phoenix: [['EMBER BIRD', 'burns bright', '#ff7a2a', '#ffd84a', 'flame', 'meteors'], ['ASH WING', 'rises again', '#7a6a6a', '#ff5a2a', 'scar', 'dive'], ['SOLAR HAWK', 'comes from the sun', '#ffd84a', '#ff8a2a', 'crown', 'volley'], ['STORM EAGLE', 'rides lightning', '#4a6ab0', '#fff06a', 'glow', 'rain'], ['FROST FALCON', 'a bird of ice', '#a8e0f8', '#ffffff', 'frost', 'spin']],
+  totem: [['TIKI TERROR', 'carved to scare', '#a8683a', '#2a8a4a', 'none', 'summon'], ['SKULL POLE', 'a stack of bones', '#e0d8c0', '#8a2a2a', 'spikes', 'volley'], ['STONE ELDER', 'older than the town', '#8a8a82', '#4aa8ff', 'glow', 'rain'], ['VOODOO POST', 'full of curses', '#7a4a8a', '#ffd84a', 'scar', 'mines'], ['GOLDEN IDOL', 'worth a fortune', '#e8c84a', '#8a2a1a', 'crown', 'spin']],
+});
 const BOSS_DEFS = [];
 for (const sp in BOSS_VARIANTS) BOSS_VARIANTS[sp].forEach((vr, i) => {
   const S = BOSS_SPECIES[sp], w = {}; S.pool.forEach((a, j) => { if (S.pool.length <= 4 || (i + j) % 4 !== 3) w[a] = 2; });
@@ -5205,6 +5218,45 @@ function bEye(x, y, r, wind, c) { circ(x, y, r); fs(c || '#fff', 2.5); ctx.fillS
 function bMouth(x, y, w, h, teeth) { rr(x, y, w, Math.max(2, h), 3); ctx.fillStyle = '#2a0a18'; ctx.fill(); if (teeth) { ctx.fillStyle = '#fff'; for (let i = 0; i < teeth; i++) ctx.fillRect(x + 2 + i * (w - 4) / teeth, y, Math.max(2, (w - 4) / teeth - 2), Math.min(5, h)); } }
 function bLimb(x1, y1, x2, y2, w, col) { ctx.lineCap = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = w + 5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); }
 const BOSS_DRAW = {
+  scorpion(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), ph = t * (Math.abs(b.vx) > 5 || st === 'charge' ? 11 : 3), sting = wind ? -0.5 : Math.sin(t * 2) * 0.12; ctx.lineJoin = 'round';
+    for (const layer of [0, 1]) for (let i = 0; i < 4; i++) { const hx = -22 + i * 18 + layer * 4, sw = Math.sin(ph + i * 1.7 + layer * 3) * 8; bLimb(hx, -28, hx + (i - 1.5) * 6 + sw, 0, 8, layer ? c(v.pb) : S); }
+    let tx0 = 0, ty0 = 0; for (let i = 0; i < 6; i++) { const a = i / 5 * 2.3, tx = -50 - 26 * Math.sin(a) + 34 * (a / 2.3) * (a / 2.3) + (wind ? 10 * a : 0), ty = -34 - 30 * a * 0.95 - (wind ? 8 * a : 0); circ(tx, ty, 12 - i * 0.9); fs(i % 2 ? S : P, 3); tx0 = tx; ty0 = ty; }
+    ctx.beginPath(); ctx.moveTo(tx0 - 4, ty0 - 4); ctx.lineTo(tx0 + 12, ty0 + 14); ctx.lineTo(tx0 + 5, ty0 - 12); ctx.closePath(); ctx.fillStyle = '#f0f0f0'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
+    ell(-10, -38, 48, 28, -0.05); fs(P, 4); ctx.fillStyle = S; for (let i = -2; i <= 1; i++) ctx.fillRect(i * 16 - 6, -64, 6, 40);
+    for (const sy of [-1, 1]) { const ay = -34 + sy * 12, k = wind ? -1 : 0; bLimb(30, ay, 56, ay - 8 + k * 6, 9, P); circ(62, ay - 8 + k * 6, 14); fs(S, 3.5); ctx.fillStyle = OUT; ctx.beginPath(); ctx.moveTo(66, ay - 14 + k * 6); ctx.lineTo(80, ay - 8 + k * 6); ctx.lineTo(66, ay - 2 + k * 6); ctx.fill(); }
+    ell(34, -42, 20, 17); fs(P, 4); bEye(42, -50, 5, wind); bEye(32, -52, 4, wind); bMouth(36, -38, 14, 6, 3);
+    return [34, -44, 20];
+  },
+  yeti(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), w = Math.abs(b.vx) > 5 ? Math.sin(t * 6) * 12 : 0, arm = st === 'slamWind' || wind ? -2.5 : -0.4 + Math.sin(t * 2) * 0.1;
+    teeFoot2(-30 + w, -14, S);
+    ctx.save(); ctx.translate(-34, -96); ctx.rotate(0.4 - arm * 0.2); rr(-52, -12, 56, 26, 12); fs(P, 4); circ(-54, 0, 17); fs(S, 3.5); ctx.restore();
+    ell(0, -80, 56, 64); fs(P, 4); ctx.fillStyle = 'rgba(255,255,255,0.35)'; for (const [fx, fy] of [[-22, -62], [10, -40], [-4, -86], [26, -60]]) { ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + 6, fy + 14); ctx.lineTo(fx - 6, fy + 14); ctx.fill(); }
+    teeFoot2(30 - w, -14, S);
+    ell(10, -128, 34, 30); fs(S, 4); ell(14, -122, 24, 20); fs(c('#e8d8c8'), 3); bEye(8, -128, 6, wind); bEye(24, -128, 6, wind); bMouth(6, -112, 24, wind ? 16 : 8, 4);
+    ctx.save(); ctx.translate(34, -100); ctx.rotate(arm); rr(0, -13, 62, 26, 12); fs(P, 4); circ(64, 0, 19); fs(S, 3.5); ctx.restore();
+    return [10, -126, 32];
+  },
+  phoenix(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), fl = Math.sin(t * (st === 'dive' || wind ? 14 : 7)) * 26, bob = Math.sin(t * 3) * 4;
+    for (const k of [0, 1, 2]) { const tx = -40 - k * 22, ty = -40 + bob + k * 12 + Math.sin(t * 5 + k) * 5; ctx.beginPath(); ctx.moveTo(-30, -44 + bob); ctx.quadraticCurveTo(tx - 20, ty - 14, tx - 52, ty + 16); ctx.quadraticCurveTo(tx - 24, ty + 14, -26, -36 + bob); ctx.closePath(); fs(k % 2 ? P : S, 3.5); }
+    for (const dir of [1, 0]) { ctx.save(); ctx.translate(-6, -56 + bob); ctx.rotate((dir ? -0.5 : 0.1) - fl * 0.025 * (dir ? 1 : 0.6)); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-20, -70, -66, -78); ctx.quadraticCurveTo(-48, -44, -56, -26); ctx.quadraticCurveTo(-30, -26, 8, 10); ctx.closePath(); fs(dir ? P : S, 4); ctx.restore(); }
+    ell(-4, -42 + bob, 46, 28, -0.1); fs(P, 4); ell(0, -34 + bob, 28, 14, -0.1); fs(S, 2.5);
+    circ(40, -60 + bob, 22); fs(P, 4); ctx.beginPath(); ctx.moveTo(58, -62 + bob); ctx.lineTo(84, -54 + bob + (wind ? 4 : 0)); ctx.lineTo(58, -50 + bob); ctx.closePath(); fs('#f0b840', 3); bEye(44, -66 + bob, 6, wind);
+    ctx.beginPath(); ctx.moveTo(28, -78 + bob); ctx.quadraticCurveTo(24, -98 + bob, 38, -102 + bob); ctx.quadraticCurveTo(36, -88 + bob, 46, -78 + bob); ctx.closePath(); fs(S, 3);
+    return [40, -62 + bob, 22];
+  },
+  totem(b, c, st, t, wind) {
+    const v = b.v, P = c(v.pa), S = c(v.pb), sh = wind ? Math.sin(t * 40) * 2 : 0;
+    rr(-44 + sh, -30, 88, 30, 8); fs(c('#5a4a3a'), 4);
+    rr(-38 + sh, -90, 76, 64, 8); fs(P, 4); ctx.fillStyle = S; ctx.fillRect(-38 + sh, -66, 76, 6);
+    bEye(-14 + sh, -62, 10, wind, '#f4e8c8'); bEye(16 + sh, -62, 10, wind, '#f4e8c8'); bMouth(-16 + sh, -42, 32, wind ? 14 : 8, 6);
+    rr(-34 + sh, -150, 68, 60, 8); fs(S, 4); ctx.fillStyle = P; ctx.fillRect(-34 + sh, -122, 68, 6);
+    bEye(-12 + sh, -128, 8, wind); bEye(14 + sh, -128, 8, wind); ctx.fillStyle = OUT; ctx.beginPath(); ctx.moveTo(-8 + sh, -112); ctx.lineTo(8 + sh, -112); ctx.lineTo(0 + sh, -100); ctx.closePath(); ctx.fill();
+    for (const sx of [-1, 1]) { ctx.save(); ctx.translate(sx * 40 + sh, -112); ctx.rotate(sx * (wind ? -1.3 : 0.4 + Math.sin(t * 2 + sx) * 0.12)); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(sx * 34, -18, sx * 54, -4); ctx.quadraticCurveTo(sx * 34, 12, 0, 14); ctx.closePath(); fs(P, 3.5); ctx.restore(); }
+    return [sh, -120, 36];
+  },
   spider(b, c, st, t, wind) {
     const v = b.v, P = c(v.pa), S = c(v.pb), ph = t * (Math.abs(b.vx) > 5 || st === 'charge' ? 11 : 3); ctx.lineJoin = 'round';
     for (const layer of [0, 1]) for (let i = 0; i < 4; i++) { const dir = i < 2 ? 1 : -1, hx = -24 + i * 16 + layer * 4, sw = Math.sin(ph + i * 1.7 + layer * 3) * 9; ctx.lineCap = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(hx, -40); ctx.lineTo(hx + dir * 34, -76); ctx.lineTo(hx + dir * 56 + sw, -2); ctx.stroke(); ctx.strokeStyle = layer ? P : S; ctx.lineWidth = 6; ctx.stroke(); }
