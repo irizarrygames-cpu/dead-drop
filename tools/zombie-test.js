@@ -226,7 +226,7 @@ ok(!bad2, 'bot fuzz ' + ticks2 + ' ticks (you random, bots on their own): no err
 const touch = (fn, id, x, y) => D[fn]({ preventDefault() {}, changedTouches: [{ identifier: id, clientX: x, clientY: y }] });
 const tapAt = (x, y) => { touch('onTouchStart', 9, x, y); touch('onTouchEnd', 9, x, y); };
 D.LEVELS[0] = ORIG[0]; D.startRun(1); D.screen = 'title';
-tapAt(480, 290); ok(D.screen === 'title', 'tap a mode card selects it'); tapAt(480, 290); ok(D.screen === 'controls', 'tapping it again opens the controls screen');
+tapAt(183, 374); ok(D.screen === 'title', 'tap a mode card selects it'); tapAt(183, 295); ok(D.screen === 'controls', 'tapping PLAY opens the controls screen');
 D.render(); tapAt(480, 300); ok(D.screen === 'play' && D.G.n === 2 && D.touchUI, 'tap starts the game (2P picked by touch)');
 custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 D.startRun(1); p = D.G.players[0]; { const x0 = p.x;
@@ -1004,8 +1004,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   ok(D.VM.s > 1.3 && D.VM.s < 1.5, 'menus scale to fit the bigger screen');
   ok(D.TBTN[0].x === D.W - 80 && D.PAUSE_BTN.x === D.W - 30, 'touch buttons stay in the screen corners');
   D.LEVELS[0] = ORIG[0]; D.startRun(1); for (let i = 0; i < 30; i++) D.tick(1 / 60, [In({ x: 1 })]); D.render(); for (const sc of ['title', 'controls', 'clear', 'over', 'lobby', 'tutdone']) { D.screen = sc; D.render(); } ok(true, 'every screen draws at the big size');
-  D.screen = 'title'; const card = [960 / 2 - 330 + 230 + 100, 290], real = [card[0] * D.VM.s + D.VM.ox, card[1] * D.VM.s + D.VM.oy]; D.mouse.x = real[0]; D.mouse.y = real[1]; D.onClick(); if (D.screen === 'title') { D.mouse.x = real[0]; D.mouse.y = real[1]; D.onClick(); }
-  ok(D.screen === 'controls', 'clicking a mode card works at the big size'); D.screen = 'title';
+  D.screen = 'title'; const card = [183, 295], real = [card[0] * D.VM.s + D.VM.ox, card[1] * D.VM.s + D.VM.oy]; D.mouse.x = real[0]; D.mouse.y = real[1]; D.onClick(); if (D.screen === 'title') { D.mouse.x = real[0]; D.mouse.y = real[1]; D.onClick(); }
+  ok(D.screen === 'controls', 'clicking PLAY works at the big size'); D.screen = 'title';
   global.innerWidth = 2340; global.innerHeight = 1080; D.touchUI = true; D.fit(); ok(D.H === 540 && D.W > 1100, 'phones keep the bigger touch-friendly size and use the full width (' + D.W + 'x' + D.H + ')');
   global.innerWidth = 1024; global.innerHeight = 768; D.touchUI = false; D.fit(); ok(D.W >= 960, 'a 4:3 window keeps the full menu width (' + D.W + 'x' + D.H + ')');
   global.innerWidth = 960; global.innerHeight = 540; D.fit(); ok(D.W === 960 && D.H === 540, 'back to normal size'); }

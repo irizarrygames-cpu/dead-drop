@@ -1995,7 +1995,8 @@ function onClickMenu() {
   }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
-    for (let i = 0; i < 3; i++) { const x = W / 2 - 330 + i * 230; if (mouse.x > x && mouse.x < x + 200 && mouse.y > 222 && mouse.y < 360) { if (menuSel === i) { screen = 'controls'; SFX.play('select'); } else { menuSel = i; SFX.play('menu'); } } }
+    if (inRect(mouse.x, mouse.y, PLAY_BTN)) { screen = 'controls'; SFX.play('select'); }
+    for (let i = 0; i < 3; i++) if (inRect(mouse.x, mouse.y, modeChip(i))) { if (menuSel === i && touchUI) { screen = 'controls'; SFX.play('select'); } else { menuSel = i; SFX.play('menu'); } }
   } else if (screen === 'controls') { if (inRect(mouse.x, mouse.y, CTRL_BACK)) screen = 'title'; else startRun(menuSel + 1); }
   else if (screen === 'clear' && G.clearT > 0.8) { if (inRect(mouse.x, mouse.y, CLEAR_SHOP_BTN)) openShop(); else if (!(Net.online && !Net.isHost())) nextLevel(); }
   else if (screen === 'over' && G.endT > 0.6) { if (inRect(mouse.x, mouse.y, OVER_MENU_BTN)) toTitle(); else if (inRect(mouse.x, mouse.y, OVER_RETRY_BTN)) retryLevel(); }
@@ -3869,7 +3870,7 @@ function drawWallArt() {
 
 // ---------- 2.5D: every block gets a top face, a side face and a soft shadow ----------
 const DEPTH = 12;
-function shade(hex, k) { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)))); return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; }
+function tint(hex, k) { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)))); return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; }
 function drawDepth() {
   const D = DEPTH, quad = (p, c) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); };
   const solidAt = (tx, ty) => isSolidDraw(tx, ty) || tileAt(tx, ty) === GATE || tileAt(tx, ty) === DOOR;
@@ -3882,7 +3883,7 @@ function drawDepth() {
   const capTopCol = WORLD.cap[1], capSide = WORLD.block[1], line = 'rgba(15,12,30,0.65)';
   each((tx, ty, v, X, Y) => {
     const plank = v === P, thick = plank ? 11 : T, ice = v === ICE, beam = v === BEAM;
-    const top = shade(ice ? '#d8f4ff' : beam ? '#ffd56b' : plank ? WORLD.plank[0] : capTopCol, 0.18), side = shade(ice ? '#6ab0d8' : beam ? '#a36d10' : plank ? WORLD.plank[1] : capSide, -0.38);
+    const top = tint(ice ? '#d8f4ff' : beam ? '#ffd56b' : plank ? WORLD.plank[0] : capTopCol, 0.18), side = tint(ice ? '#6ab0d8' : beam ? '#a36d10' : plank ? WORLD.plank[1] : capSide, -0.38);
     const openR = plank ? tileAt(tx + 1, ty) !== P && !solidAt(tx + 1, ty) : !solidAt(tx + 1, ty) && tx < LV.w - 1;
     const openT = !solidAt(tx, ty - 1) && ty > 0, y0 = beam ? Y + 6 : Y, h = beam ? T - 12 : thick;
     if (openR) { quad([X + T, y0, X + T + D, y0 - D, X + T + D, y0 + h - D, X + T, y0 + h], side); ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.stroke(); }
@@ -3930,7 +3931,7 @@ function drawCap(X, Y, tx, garage) {
   const [style, main, light] = WORLD.cap;
   const r = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(X + x, Y + y, w, h); };
   if (EVENT === 'winter' && !WORLD.indoor) { r(0, 0, T, 9, '#ffffff'); r(0, 8, T, 3, '#dfe8ff'); return; }
-  if (style === 'grass' || style === 'moss' || style === 'slime') { ctx.fillStyle = shade(main, -0.3); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + T, Y); ctx.lineTo(X + T, Y + 9); for (let i = 3; i >= 0; i--) ctx.quadraticCurveTo(X + i * 10 + 5, Y + (style === 'grass' ? 17 : 22) - (hash(tx, i) % (style === 'grass' ? 4 : 9)), X + i * 10, Y + 9); ctx.closePath(); ctx.fill(); r(0, 0, T, 7, main); r(0, 0, T, 3, light); }
+  if (style === 'grass' || style === 'moss' || style === 'slime') { ctx.fillStyle = tint(main, -0.3); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + T, Y); ctx.lineTo(X + T, Y + 9); for (let i = 3; i >= 0; i--) ctx.quadraticCurveTo(X + i * 10 + 5, Y + (style === 'grass' ? 17 : 22) - (hash(tx, i) % (style === 'grass' ? 4 : 9)), X + i * 10, Y + 9); ctx.closePath(); ctx.fill(); r(0, 0, T, 7, main); r(0, 0, T, 3, light); }
   else if (style === 'snow') { r(0, 0, T, 8, main); for (let i = 0; i < 4; i++) { circ(X + 5 + i * 10, Y + 7, 4 + hash(tx, i) % 3); ctx.fillStyle = main; ctx.fill(); } r(0, 8, T, 2, light); }
   else if (style === 'hazard') { r(0, 0, T, 9, main); ctx.fillStyle = light; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(X + i * 10 + 4, Y); ctx.lineTo(X + i * 10 + 10, Y); ctx.lineTo(X + i * 10 + 6, Y + 9); ctx.lineTo(X + i * 10, Y + 9); ctx.fill(); } }
   else if (style === 'neon') { r(0, 0, T, 5, main); r(0, 0, T, 2, light); ctx.globalAlpha = 0.35; r(0, 5, T, 7, main); ctx.globalAlpha = 1; }
@@ -5364,7 +5365,99 @@ function drawCard() {
   if (LV.boss) { ui(LV.boss.sub, W / 2, H / 2 + 42, 15, UI.text, 'center', 700); if (LV.boss.traits.length) ui(LV.boss.traits.join('  \u00b7  ').toUpperCase(), W / 2, H / 2 + 66, 12, '#ff8a5a', 'center', 900); }
   ctx.restore();
 }
+// ===== main menu: a night rooftop. Your hero swings on a grapple above the zombies. =====
+const PLAY_BTN = [48, 262, 270, 66], modeChip = i => [48 + i * 92, 346, 86, 56], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
+let titleCity = null;
+function tbtn(r, label, o) {      // menu button: dark slab with a colour strip (not the chunky blue pills used in-game)
+  o = o || {}; const hv = !touchUI && inRect(mouse.x, mouse.y, r), on = o.selected || hv; if (hv) uiHover = true;
+  const [x, y, w, h] = r, up = on ? -2 : 0, acc = o.primary ? '#ffd21e' : o.accent || '#7a8cff';
+  rr(x, y + up + 4, w, h, 10); ctx.fillStyle = INK; ctx.fill();
+  rr(x, y + up, w, h, 10); ctx.fillStyle = on ? '#3b3580' : '#272258'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  ctx.save(); rr(x, y + up, w, h, 10); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(x, y + up, w, h * 0.45); ctx.fillStyle = acc; ctx.fillRect(x, y + up + h - 6, w, 6); ctx.restore();
+  const was = uiSurf; uiSurf = 'force-dark'; ui(label, x + w / 2, y + up + h / 2 - 2, o.size || 14, o.primary ? '#ffe680' : '#ffffff', 'center'); uiSurf = was;
+  if (o.hint && !touchUI) keyChip(o.hint, x + w - 12 - uiW(o.hint, 10) - 10, y + up + h / 2 - 2, true);
+}
+function drawTitleLogo() {
+  const bounce = (i, k) => Math.sin(G.t * 2.2 + i * 0.9 + k) * 2.2;
+  const word = (s, x, y, size, col, hi, tilt) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.font = size + 'px ' + UI.font; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+    let cx = 0; const tw = ctx.measureText(s).width;
+    for (let i = 0; i < s.length; i++) { const ch = s[i], cw = ctx.measureText(ch).width, by = bounce(i, y) , rot = Math.sin(i * 2.3 + y) * 0.05;
+      ctx.save(); ctx.translate(cx + cw / 2, by); ctx.rotate(rot);
+      ctx.lineWidth = 15; ctx.strokeStyle = INK; ctx.strokeText(ch, -cw / 2, 5); ctx.strokeText(ch, -cw / 2, 0);      // thick ink + drop edge
+      ctx.fillStyle = '#5a1a4a'; ctx.fillText(ch, -cw / 2, 5);
+      ctx.fillStyle = col; ctx.fillText(ch, -cw / 2, 0);
+      ctx.save(); ctx.beginPath(); ctx.rect(-cw, -size, cw * 2, size * 0.5); ctx.clip(); ctx.fillStyle = hi; ctx.globalAlpha = 0.55; ctx.fillText(ch, -cw / 2, 0); ctx.restore();
+      ctx.restore(); cx += cw; }
+    ctx.restore(); return tw;
+  };
+  const x0 = 214;
+  word('DEAD', x0, 82, 92, '#fff1d0', '#ffffff', -0.045);
+  const tw = word('DROP', x0 + 8, 172, 100, '#ff8a2a', '#ffd9a0', -0.045);
+  // slime dripping off the bottom of DROP
+  ctx.save(); ctx.translate(x0 + 8, 172); ctx.rotate(-0.045);
+  for (const [dx, len, ph] of [[36, 24, 0], [104, 34, 1.7], [182, 20, 3.1], [236, 30, 4.4]]) { const l = len + Math.sin(G.t * 1.6 + ph) * 9, yy = 52;
+    ctx.fillStyle = '#9be15d'; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(dx - 7, yy); ctx.lineTo(dx - 5, yy + l); ctx.arc(dx, yy + l, 5, Math.PI, 0, true); ctx.lineTo(dx + 7, yy); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(dx - 3, yy + 2, 2, l - 4); }
+  ctx.restore();
+  // little ribbon under the logo
+  ctx.save(); ctx.translate(x0 + 8, 236); ctx.rotate(-0.045); const tg = 'GRAPPLE  \u00b7  RUN  \u00b7  SURVIVE', rw = uiW(tg, 12) + 34;
+  rr(0, -13, rw, 26, 6); ctx.fillStyle = INK; ctx.fill(); rr(2, -15, rw - 4, 26, 6); ctx.fillStyle = '#c0283c'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+  const was = uiSurf; uiSurf = 'force-dark'; ui(tg, rw / 2, -1, 12, '#fff3d6', 'center'); uiSurf = was; ctx.restore();
+}
+function drawTitleScene() {
+  const t = G.t, g = ctx.createLinearGradient(0, -400, 0, 462); g.addColorStop(0, '#150c38'); g.addColorStop(0.5, '#4d2475'); g.addColorStop(0.82, '#c4467a'); g.addColorStop(1, '#ff9a5a');
+  ctx.fillStyle = g; ctx.fillRect(-3000, -1600, 7000, 2070);
+  for (const s of STARS) { ctx.globalAlpha = 0.35 + Math.sin(t * 2 + s[3]) * 0.3; ctx.fillStyle = '#fff'; ctx.fillRect(s[0] - 470, s[1] * 0.75 - 90, s[2], s[2]); } ctx.globalAlpha = 1;
+  const mx = 790, my = 124; circ(mx, my, 96); ctx.fillStyle = 'rgba(255,230,190,0.16)'; ctx.fill(); circ(mx, my, 66); ctx.fillStyle = '#ffe9b8'; ctx.fill(); ctx.fillStyle = 'rgba(210,170,140,0.5)'; circ(mx - 18, my - 12, 11); ctx.fill(); circ(mx + 16, my + 14, 8); ctx.fill(); circ(mx + 22, my - 22, 6); ctx.fill();
+  if (!titleCity) titleCity = [makeScene(['city', '#4a2a78'], 71, 0.1, 0, 1), makeScene(['city', '#24153f'], 83, 0.2, 0, 0.85)];
+  titleCity.forEach((L, i) => { const off = -((t * (4 + i * 5)) % 2400); for (let x = off - 2400; x < 3400; x += 2400) ctx.drawImage(L.c, x, 462 - L.hh + (i ? 4 : -26)); });
+  const hz = ctx.createLinearGradient(0, 330, 0, 462); hz.addColorStop(0, 'rgba(255,150,90,0)'); hz.addColorStop(1, 'rgba(255,150,90,0.32)'); ctx.fillStyle = hz; ctx.fillRect(-3000, 330, 7000, 132);
+  // the rooftop
+  ctx.fillStyle = '#2a1d4a'; ctx.fillRect(-3000, 452, 7000, 900);
+  ctx.fillStyle = '#4a3a7a'; ctx.fillRect(-3000, 452, 7000, 12); ctx.fillStyle = '#6a58a0'; ctx.fillRect(-3000, 452, 7000, 4); ctx.fillStyle = INK; ctx.fillRect(-3000, 462, 7000, 3);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 474; y < 700; y += 22) { ctx.fillRect(-3000, y, 7000, 2); for (let x = -300 + ((y / 22) % 2) * 24; x < 1300; x += 48) ctx.fillRect(x, y, 2, 22); }
+  for (let x = -250; x < 1300; x += 96) for (const y of [484, 548]) { const k = Math.abs((x * 7 + y * 13) | 0) % 5; rr(x, y, 24, 32, 3); ctx.fillStyle = k < 2 ? '#ffd36b' : '#171030'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); if (k < 2) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x + 4, y + 4, 6, 10); } }
+  // zombies waiting below: hands up, looking at the hero
+  const zs = [[408, 'walker'], [486, 'walker'], [566, 'runner'], [646, 'walker']];
+  zs.forEach(([x, type], i) => { const d = ZTYPES[type], lk = zLook(i + 3, d), hop = Math.max(0, Math.sin(t * 2.6 + i * 1.7)) * 12; ctx.save(); ctx.translate(x, 452); ctx.scale(1.45, 1.45); ctx.translate(-x, -452);
+    drawZombie({ type, x: x - d.w / 2, y: 452 - d.h - hop, w: d.w, h: d.h, dir: 1, anim: t * 3 + i, flash: 0, stun: 0, onGround: hop < 1, elite: false, awake: true, hp: 1, max: 1, acc: lk.acc, shirt: lk.shirt, fuse: 0, windT: 0, slam: 1, rage: 0, vx: 0, screamW: 0, callW: 0, climbing: false, hitWall: 0 }); ctx.restore(); });
+  // the hero swinging on the grapple
+  const ax = 708, L = 262, ang = Math.sin(t * 1.25) * 0.36, hx = ax + Math.sin(ang) * L, hy = Math.cos(ang) * L - 8;
+  ctx.fillStyle = '#3a3f66'; rr(ax - 78, -30, 156, 40, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(ax - 70, -24, 140, 8);
+  ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(ax, 14); ctx.lineTo(hx, hy); ctx.stroke(); ctx.strokeStyle = '#f3e2b4'; ctx.lineWidth = 4; ctx.stroke();
+  drawHookHead(ax, 10, -Math.PI / 2);
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(-ang * 0.55); circ(0, 2, 9); fs(myLook().jacket, 3); drawAvatar(myLook(), 0, 118, 2.1); ctx.restore();
+}
+function drawTitleScreen() {
+  drawTitleScene(); drawTitleLogo();
+  if (EVENT) pill(48, 236, EVENTS[EVENT].label, EVENTS[EVENT].col, 'left', 11);
+  if (Account.on()) tbtn(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
+  if (Account.user) { const n = Account.requests(); tbtn(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
+  if (G.best > 1) pill(16, Account.user ? 128 : Account.on() ? 82 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
+  // PLAY + who is playing
+  { const [x, y, w, h] = PLAY_BTN, hv = !touchUI && inRect(mouse.x, mouse.y, PLAY_BTN), up = hv ? -3 : 0; if (hv) uiHover = true;
+    rr(x, y + up + 7, w, h, 18); ctx.fillStyle = INK; ctx.fill(); rr(x, y + up, w, h, 18); ctx.fillStyle = hv ? '#ffe04a' : '#ffd21e'; ctx.fill();
+    ctx.save(); rr(x, y + up, w, h, 18); ctx.clip(); ctx.fillStyle = '#e29a00'; ctx.fillRect(x, y + up + h - 9, w, 9); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(x, y + up, w, h * 0.36); ctx.restore();
+    rr(x, y + up, w, h, 18); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 36, y + up + 20); ctx.lineTo(x + 36, y + up + h - 22); ctx.lineTo(x + 58, y + up + h / 2 - 1); ctx.closePath(); ctx.fillStyle = '#7a2a10'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    txt('PLAY', x + w / 2 + 14, y + up + h / 2 - 3, 40, '#fffbe8', 'center', 9); if (!touchUI) keyChip('ENTER', x + w - 70, y + up + h - 14, true); }
+  for (let i = 0; i < 3; i++) {
+    const r = modeChip(i), sel = menuSel === i, hv = !touchUI && inRect(mouse.x, mouse.y, r), info = MODE_INFO[i + 1], o = sel ? -3 : hv ? -1 : 0; if (hv) uiHover = true;
+    const [x, y, w, h] = r; rr(x, y + o + 4, w, h, 12); ctx.fillStyle = INK; ctx.fill(); rr(x, y + o, w, h, 12); ctx.fillStyle = sel ? '#3a3290' : '#241f55'; ctx.fill(); ctx.strokeStyle = sel ? info.color : INK; ctx.lineWidth = sel ? 4 : 3; ctx.stroke();
+    for (let k = 0; k <= i; k++) { ctx.save(); ctx.translate(x + w / 2 + (k - i / 2) * 22, y + o + 20); ctx.scale(0.66, 0.66); drawCuteHead(k === 0 ? myLook() : LOOKS[k], 0, 0, false, false); ctx.restore(); }
+    const was = uiSurf; uiSurf = 'force-dark'; ui(MODE_SHORT[i], x + w / 2, y + o + h - 12, 10, sel ? info.color : '#c8c4ee', 'center', 900); uiSurf = was;
+  }
+  { const info = MODE_INFO[menuSel + 1]; ctx.fillStyle = info.color; circ(52, 424, 3); ctx.fill(); const was = uiSurf; uiSurf = 'force-dark'; ui(info.lines[0], 62, 424, 12, '#ffffff', 'left'); if (info.lines[1]) ui(info.lines[1].length > 44 ? info.lines[1].slice(0, 42) + '...' : info.lines[1], 62, 442, 11, '#b9b4e6', 'left'); uiSurf = was; }
+  if (Account.on()) tbtn(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
+  { const cb = careerBtn(), sv = Career.load(); tbtn(cb, 'PLAY CAREER', { hint: 'C' }); ui((Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 17, 11, UI.green, 'center'); }
+  for (const b of titleExtras()) tbtn(b.r, b.label, { size: 12, primary: !!b.hot });
+  const nw = !tutDone(); tbtn(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
+  if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 17, 11, UI.green, 'center');
+  ui(touchUI ? 'Pick who plays, then tap PLAY' : 'Left / Right or 1-3 to pick  \u00b7  Enter or PLAY to start', W / 2, H - 9, 11, '#d8d4ff', 'center', 700);
+}
 function drawScreen() {
+  if (screen === 'title') { drawTitleScreen(); return; }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
   if (screen === 'skins') { drawSkins(); return; }
   if (screen === 'create') { drawEditor(); return; }
@@ -6653,7 +6746,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
