@@ -777,7 +777,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   { const L = one(18, 'normal', 3); ok(L.acid && L.h > 30, 'FLOODED CITY has rising water and a tall climb'); const L2 = one(18, 'long', 3); ok(L2.w > L.w && L2.h > L.h, 'the long flood is bigger'); }
   { const L = one(19, 'normal', 3); ok(L.portals.length === 5 && L.portals.every(p => p.a[1] === 15 && p.b[1] === 15), 'WARP ZONE: 6 islands linked by 5 portal pairs'); }
   { const L = one(23, 'normal', 3); ok(L.levers.length === 3 && L.gates.length === 2, 'BUNKER: levers and gates'); }
-  { const L = one(25, 'normal', 3); ok(L.waves && L.waves.count === 4 && L.spawns.length === 4, 'WAR ZONE: 4 waves'); const L2 = one(25, 'long', 3); ok(L2.waves.count === 6, 'the long war zone has 6 waves'); }
+  { const zc = L => L.ents.filter(e => e.k === 'z' && e.type !== 'barrel').length; for (const gen of [25, 8]) { const L = one(gen, 'normal', 3), n = zc(L); ok(!L.waves && n >= 14 && D.G.need === Math.ceil(D.G.zs.filter(q => q.type !== 'barrel').length / 2) && D.G.exitLock && L.ents.every(e => e.k !== 'z' || e.type === 'barrel' || Math.abs(e.tx - L.start[0]) >= 8), (gen === 25 ? 'WAR ZONE' : 'STADIUM') + ': no waves, ' + n + ' zombies to hunt and a kill goal'); } }
   { const L = one(17, 'normal', 3); let high = 99; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.grid[y][x] === D.TILE.B) { high = Math.min(high, y); break; } ok(L.exitX > 0 && L.start[0] < 10, 'TEMPLE: starts left, exit right of the pyramid'); }
   D.LEVELS[0] = keepL0; D.screen = 'title';
 }
@@ -840,8 +840,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   shoot(); ok(D.hooksOf(p) === 1 && (p.rope || p.hang), 'a grapple that sticks uses one (ceilings still work)');
   run(1, () => ({})); p.y = 8 * T; p.vy = 0; p.rope = p.hang = null; shoot(); ok(D.hooksOf(p) === 0, 'the second one uses the last');
   p.rope = p.hang = p.hook = null; p.y = 8 * T; p.vy = 0; p.hookCd = 0; run(1, () => ({})); run(2, up); ok(!p.rope && !p.hook && !p.hang && p.hookFlash > 0, 'with none left the grapple does not fire and the meter flashes');
-  p.rope = p.hang = p.hook = null; p.x = 20 * T; p.y = 14 * T - p.h; p.vx = p.vy = 0; run(2, () => ({})); p.hookT = 0; run(38, () => ({})); ok(D.hooksOf(p) === 0, 'no refill before 0.7 s on the ground');
-  run(8, () => ({})); ok(D.hooksOf(p) === 2, '0.7 s on the ground refills both');
+  p.rope = p.hang = p.hook = null; p.x = 20 * T; p.y = 14 * T - p.h; p.vx = p.vy = 0; run(2, () => ({})); p.hookT = 0; run(26, () => ({})); ok(D.hooksOf(p) === 0, 'no refill before 0.5 s on the ground');
+  run(8, () => ({})); ok(D.hooksOf(p) === 2, '0.5 s on the ground refills both');
   p.hooks = 0; p.y = 8 * T; p.vy = -50; run(20, () => ({})); ok(D.hooksOf(p) === 0, 'no refill while in the air');
   { custom(60, 20, L => { flat(L); L.start = [5, 14]; for (const x of [20, 25, 30, 35, 40]) L.ents.push({ k: 'z', type: 'walker', tx: x, fy: 14 }); L.exitX = 50 * T; });
     D.startRun(1); const G = D.G; p = G.players[0]; const n = G.zs.length;
@@ -871,6 +871,16 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     if (!got) bad.push(type + ' h' + h + ' w' + w);
   }
   ok(!bad.length, 'every zombie gets over the blocks it should (' + n + ' races)' + (bad.length ? ' STUCK: ' + bad.slice(0, 8).join(', ') : ''));
+  D.LEVELS[0] = keepL0; D.screen = 'title';
+}
+// ---------- bots find their way (stairs, drops, ledges) instead of grappling at the floor above ----------
+{ const keepL0 = D.LEVELS[0];
+  // floor above with one opening far to the right, planks as stairs
+  const two = L => { flat(L); F(L, 0, 0, 0, 13, 5); F(L, 59, 0, 59, 13, 5); F(L, 1, 8, 59, 8, 5); F(L, 40, 8, 44, 8, 0); F(L, 40, 11, 42, 11, 2); L.start = [5, 14]; };
+  const reach2 = (setLead, secs) => { D.startRun(2); const [a, b] = D.G.players; D.G.zs = []; let through = 0; const put = () => { setLead(a); a.vx = a.vy = 0; a.inv = b.inv = 9; };
+    for (let i = 0; i < 60 * secs; i++) { put(); D.tick(1 / 60, [In()]); if (b.hook && b.hook.vy < -2000 && Math.abs(b.x - 5 * T) < 20 * T) through++; if (Math.abs(b.x - a.x) < 170 && Math.abs(b.y + b.h - a.y - a.h) < 45) return { t: i / 60, tele: b.bot.tele, through }; } return { t: -1, tele: b.bot.tele, through, at: Math.round(b.x / T) + ',' + Math.round((b.y + b.h) / T) }; };
+  custom(60, 20, two); let r = reach2(a => { a.x = 10 * T; a.y = 8 * T - a.h; }, 40); ok(r.t >= 0 && r.tele === 0 && r.through === 0, 'a bot walks to the opening and climbs up to you on the floor above (' + JSON.stringify(r) + ')');
+  custom(60, 20, L => { two(L); L.start = [10, 8]; }); r = reach2(a => { a.x = 10 * T; a.y = 14 * T - a.h; }, 40); ok(r.t >= 0 && r.tele === 0, 'and goes down through the opening to reach you below (' + JSON.stringify(r) + ')');
   D.LEVELS[0] = keepL0; D.screen = 'title';
 }
 // ---------- LIST 3. level creator ----------
@@ -958,7 +968,7 @@ run(3, i => ({ swap: i === 1 })); ok(D.activeSlot(p) === 3 && p.hold === 'bandag
 { const r = D.hotbarRects(D.hotbarSlots(p).length)[1]; D.mouse.x = r[0] + r[2] / 2; D.mouse.y = r[1] + r[3] / 2; D.mouse.l = true; D.onClick(); ok(!D.mouse.l, 'clicking a slot does not fire a shot'); D.tick(1 / 60); D.tick(1 / 60); ok(p.gi === 1 && p.hold === 'gun', 'clicking a slot holds it'); }
 D.touchUI = true; { const r = D.hotbarRects(D.hotbarSlots(p).length)[0]; touch('onTouchStart', 7, r[0] + r[2] / 2, r[1] + r[3] / 2); touch('onTouchEnd', 7, 0, 0); D.tick(1 / 60); D.tick(1 / 60); ok(p.gi === 0 && p.hold === 'gun', 'tapping a slot on a phone holds it'); }
 { const rs = D.hotbarRects(12); ok(rs[11][0] + rs[11][2] <= 715 && rs[0][0] >= 150, 'a full phone hotbar stays clear of the FIRE button'); }
-D.touchUI = false; { const rs = D.hotbarRects(12); ok(rs[0][0] >= 244 && rs[11][0] + rs[11][2] <= 948, 'a full desktop hotbar stays clear of the controls box and the screen edge'); }
+D.touchUI = false; { const rs = D.hotbarRects(12); ok(rs[0][0] >= 12 + 216 * 0.72 + 8 && rs[11][0] + rs[11][2] <= 948, 'a full desktop hotbar stays clear of the controls box and the screen edge'); }
 p.meter = 1; D.render(); D.G.n = 2; D.G.teamMeter = 1; D.render(); ok(true, 'HUD draws with a full special meter');
 
 // ---------- 11c. list items 8-10 ----------
