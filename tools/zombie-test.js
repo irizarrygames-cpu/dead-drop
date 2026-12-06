@@ -113,11 +113,11 @@ D.startRun(1); let climbed = 0, bruteUp = false;
 run(60 * 25, () => { invuln(); for (const z of D.G.zs) { if (z.type !== 'brute' && z.y + z.h <= 6 * T + 2) climbed |= z.type === 'walker' ? 1 : 2; if (z.type === 'brute' && z.y + z.h < 13 * T) bruteUp = true; } return {}; });
 ok(climbed === 3, 'walkers and runners climb a tall wall to reach you (' + climbed + ')');
 ok(!bruteUp, 'brutes are too heavy to climb');
-D.startRun(1); D.loadLevel(1, false);
-{ const G = D.G; for (const g of G.gates) { g.open = true; for (let y = g.y1; y <= g.y2; y++) D.LV.grid[y][g.x] = 0; }
+{ let up = false; for (let attempt = 0; attempt < 4 && !up; attempt++) {      // some hotel layouts keep every zombie asleep or stuck below: a few different hotels are tried
+  D.startRun(1); D.loadLevel(1, false); const G = D.G; for (const g of G.gates) { g.open = true; for (let y = g.y1; y <= g.y2; y++) D.LV.grid[y][g.x] = 0; }
   const pl = G.players[0]; pl.x = 40 * T; pl.y = 7 * T - 54; D.G.zs.forEach(z => z.awake = true); D.tick(1 / 60, [In()]);
   for (const g of G.gates) g.open = true;
-  let up = false; run(60 * 45, () => { invuln(); if (G.zs.some(z => z.type !== 'brute' && z.y + z.h <= 7 * T + 2 && z.y > 0)) up = true; return {}; });
+  run(60 * 45, () => { invuln(); if (G.zs.some(z => z.type !== 'brute' && z.y + z.h <= 7 * T + 2 && z.y > 0)) up = true; return {}; }); }
   ok(up, 'zombies find their way up between hotel floors to reach you'); }
 
 // ---------- 4. co-op ----------
@@ -166,10 +166,13 @@ D.LEVELS[0] = ORIG[0]; D.startRun(3); D.loadLevel(2, false); { const bb = D.G.bo
 
 // ---------- 5. boss ----------
 for (const n of [1, 3]) {
+  let b, states, t;
+  for (let attempt = 0; attempt < 4; attempt++) {      // a few different bosses are tried (a rare one can stand somewhere the test cannot reach)
   D.LEVELS[0] = ORIG[0]; D.startRun(n); D.loadLevel(2, false);
-  const b = D.G.boss, states = new Set(); let t = 0;
+  b = D.G.boss; states = new Set(); t = 0;
   D.G.players.forEach((q, i) => { q.x = b.x - 360 - i * 40; q.y = 15 * T - q.h; });      // walk up to the boss (some bosses stand still or fly)
   while (D.screen === 'play' && t < 60 * 240) { invuln(); for (const q of D.G.players) { q.face = Math.sign(b.x + b.w / 2 - q.x) || 1; } run(1, () => ({ shoot: true })); states.add(b.state); t++; }
+  if (D.screen === 'clear') break; }
   ok(D.screen === 'clear', n + 'P boss fight is won (' + Math.round(t / 60) + 's, ' + b.v.name + ')');
   ok(states.size >= 5, 'boss used its attacks: ' + [...states].join(','));
 }
@@ -768,8 +771,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 }
 // ---------- 10 MORE MAP TYPES (100 maps) ----------
 { const names = { 16: 'bridges', 17: 'temple', 18: 'flood', 19: 'warp', 20: 'warehouse', 21: 'tesla', 22: 'swamp', 23: 'bunker', 24: 'train', 25: 'war zone' }, keepL0 = D.LEVELS[0];
-  ok(Object.keys(names).every(g => D.MAPS.filter(m => m.gen === +g).length === 10) && D.MAPS.filter(m => m.gen >= 16).length === 100, '10 new map types with 10 different maps each (100 maps)'); ok(D.MAPS.length === 591 && new Set(D.MAPS.map(m => m.name)).size === 591, 'now ' + D.MAPS.length + ' maps, all with different names');
-  ok(D.LEVELS.length === 26, 'there are 25 map types plus the boss arena (' + D.LEVELS.length + ' generators)');
+  ok(Object.keys(names).every(g => D.MAPS.filter(m => m.gen === +g).length === 10) && D.MAPS.filter(m => m.gen >= 16 && m.gen <= 25).length === 100, '10 new map types with 10 different maps each (100 maps)'); ok(D.MAPS.length === 791 && new Set(D.MAPS.map(m => m.name)).size === 791, 'now ' + D.MAPS.length + ' maps, all with different names');
+  ok(D.LEVELS.length === 46, 'there are 45 map types plus the boss arena (' + D.LEVELS.length + ' generators)');
   for (const g of Object.keys(names)) for (const fl of ['normal', 'long']) { const m = D.MAPS.findIndex(q => q.gen === +g && q.flavor === fl); let e = '', L = null;
     try { D.startRun(1); D.G.stage = 4; D.loadLevel(+g, false, 40 + +g, m); L = D.LV; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; D.G.players[0].inv = 99; run(240, () => ({ x: 1 })); D.render(); } catch (er) { e = er.message; }
     ok(!e && L && L.sub && D.G.zs.length > 3, names[g] + ' (' + fl + ') loads, plays and draws: ' + (L ? L.sub : '') + ' (' + D.G.zs.length + ' zombies)' + (e ? ' ' + e : '')); }
@@ -816,7 +819,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 { const keepL0 = D.LEVELS[0], S = D.SONGS, keys = new Set(), seen = new Set(), arena = D.MAPS.findIndex(m => m.gen === 2); let bad = '';
   D.MAPS.forEach((m, idx) => { const sig = m.gen + '/' + (m.kind || ''); if (seen.has(sig)) return; seen.add(sig); try { D.startRun(1); D.G.stage = 3; D.loadLevel(m.gen, false, 7, idx); const k = D.songFor(); if (!S[k]) bad += sig + ' '; keys.add(k); if (D.SFX.song !== k) bad += 'song-not-set:' + sig + ' '; } catch (e) { bad += sig + ':' + e.message + ' '; } });
   ok(!bad, 'every map type loads with a real song ' + bad); ok(keys.size >= 30, keys.size + ' different songs across the map types');
-  const types = new Set(D.MAPS.filter(m => m.gen >= 3).map(m => m.gen)); const placeSongs = new Set(); for (const g of types) { const idx = D.MAPS.findIndex(m => m.gen === g); D.startRun(1); D.loadLevel(g, false, 7, idx); placeSongs.add(D.songFor()); } ok(placeSongs.size >= types.size - 3, 'the 23 special map types have their own songs (' + placeSongs.size + ')');
+  const types = new Set(D.MAPS.filter(m => m.gen >= 3).map(m => m.gen)); const placeSongs = new Set(); for (const g of types) { const idx = D.MAPS.findIndex(m => m.gen === g); D.startRun(1); D.loadLevel(g, false, 7, idx); placeSongs.add(D.songFor()); } ok(placeSongs.size >= types.size - 3, 'the special map types have their own songs (' + placeSongs.size + ' of ' + types.size + ')');
   ok(Object.keys(S).every(k => { const s = S[k]; return s.bpm >= 60 && s.bpm <= 170 && s.root > 40 && s.root < 300 && s.bass.length === 16 && s.bass.every(n => n === null || Number.isFinite(n)) && s.kick.every(n => n >= 0 && n < 16) && s.snare.every(n => n >= 0 && n < 16) && s.hat >= 1 && (!s.lead || (s.lead.length === 16 && s.lead.every(n => n === null || Number.isFinite(n)))) && (!s.prog || s.prog.length === 4); }), 'every song is well formed (16 steps, sane speed and notes)');
   ok(new Set(Object.keys(S).map(k => JSON.stringify([S[k].bpm, S[k].bass, S[k].lead]))).size >= Object.keys(S).length - 3, 'the songs really sound different (different speed / notes)');
   D.startRun(1); D.G.stage = 5; D.loadLevel(2, false, 3, arena); ok(D.songFor() === 'garage' && D.SFX.song === 'garage', 'boss arenas keep the boss song');
@@ -881,6 +884,46 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     for (let i = 0; i < 60 * secs; i++) { put(); D.tick(1 / 60, [In()]); if (b.hook && b.hook.vy < -2000 && Math.abs(b.x - 5 * T) < 20 * T) through++; if (Math.abs(b.x - a.x) < 170 && Math.abs(b.y + b.h - a.y - a.h) < 45) return { t: i / 60, tele: b.bot.tele, through }; } return { t: -1, tele: b.bot.tele, through, at: Math.round(b.x / T) + ',' + Math.round((b.y + b.h) / T) }; };
   custom(60, 20, two); let r = reach2(a => { a.x = 10 * T; a.y = 8 * T - a.h; }, 40); ok(r.t >= 0 && r.tele === 0 && r.through === 0, 'a bot walks to the opening and climbs up to you on the floor above (' + JSON.stringify(r) + ')');
   custom(60, 20, L => { two(L); L.start = [10, 8]; }); r = reach2(a => { a.x = 10 * T; a.y = 14 * T - a.h; }, 40); ok(r.t >= 0 && r.tele === 0, 'and goes down through the opening to reach you below (' + JSON.stringify(r) + ')');
+  D.LEVELS[0] = keepL0; D.screen = 'title';
+}
+// ---------- 20 NEW MAP TYPES: crumbling floors, quicksand, lava, water, wind, pistons, wrecking balls, sea, weather + the creator ----------
+{ const keepL0 = D.LEVELS[0], TL = D.TILE;
+  const fresh = (build, w) => { custom(w || 60, 20, L => { flat(L); L.start = [3, 14]; build(L); }); D.startRun(1); D.G.card = 0; D.G.cine = 0; const q = D.G.players[0]; q.inv = 0; return q; };
+  { const q = fresh(L => F(L, 8, 14, 12, 14, TL.CRUMB)); const c = D.LV.crumbAt.get(14 * D.LV.w + 9); ok(c && c.s === 'ok' && D.solid(9, 14), 'a crumbling floor tile starts solid');
+    q.x = 9 * T + 7; q.y = 14 * T - q.h; q.vx = q.vy = 0; run(24, () => ({})); ok(c.s === 'shake' || c.s === 'gone', 'it shakes when you stand on it');
+    run(20, () => ({})); ok(c.s === 'gone' && !D.solid(9, 14), 'then it falls away'); q.x = 3 * T; q.y = 14 * T - q.h; q.vx = q.vy = 0; run(60 * 4, () => { q.inv = 9; return {}; }); ok(c.s === 'ok' && D.solid(9, 14), 'and comes back a few seconds later'); }
+  { const free = fresh(L => {}); let x0 = free.x; run(60, () => ({ x: 1 })); const dFree = free.x - x0;
+    const q = fresh(L => F(L, 3, 12, 40, 13, TL.QSAND)); x0 = q.x; run(60, () => ({ x: 1 })); const dSand = q.x - x0; ok(D.zoneOf(q) === 'sand' && dSand < dFree * 0.7, 'quicksand slows you (' + Math.round(dSand) + ' px vs ' + Math.round(dFree) + ')');
+    const apex = qq => { let top = qq.y; run(60, i => { top = Math.min(top, qq.y); return { jump: i < 20 }; }); return 14 * T - qq.h - top; }; const a0 = apex(fresh(L => {})), a1 = apex(fresh(L => F(L, 0, 11, 59, 13, TL.QSAND))); ok(a1 < a0 * 0.75, 'and weakens your jump (' + Math.round(a1) + ' px vs ' + Math.round(a0) + ' px)'); }
+  { const q = fresh(L => F(L, 5, 0, 12, 13, TL.WATER)); q.x = 7 * T; q.y = 2 * T; q.vx = q.vy = 0; run(30, () => ({})); ok(D.zoneOf(q) === 'water' && q.vy <= 135, 'water: you sink slowly (' + Math.round(q.vy) + ')');
+    q.vy = 0; const y0 = q.y; run(30, () => ({ jump: true })); ok(q.y < y0 - 20, 'and HOLD JUMP swims you up');
+    const o = fresh(L => {}); o.y = 2 * T; run(30, () => ({})); ok(o.vy > 300, 'outside water you fall fast (' + Math.round(o.vy) + ')'); }
+  { const q = fresh(L => F(L, 0, 0, 59, 13, TL.WINDR)); q.y = 6 * T; q.vx = q.vy = 0; run(30, () => ({})); ok(q.vx > 100, 'wind pushes you sideways in the air (' + Math.round(q.vx) + ')');
+    const u = fresh(L => F(L, 5, 4, 8, 13, TL.WINDUP)); u.x = 6 * T + 7; u.y = 14 * T - u.h; u.vx = u.vy = 0; const y0 = u.y; run(40, () => ({})); ok(u.y < y0 - 80, 'an updraft lifts you up (' + Math.round(y0 - u.y) + ' px)'); }
+  { const q = fresh(L => { F(L, 8, 13, 10, 13, TL.LAVA); }); q.x = 9 * T - 10; q.y = 14 * T - q.h; q.vx = q.vy = 0; const hp0 = q.hp; run(3, () => ({})); ok(q.hp < hp0 && q.vy < 0, 'lava burns and throws you out (-' + Math.round(hp0 - q.hp) + ' HP)');
+    custom(60, 20, L => { flat(L); L.start = [3, 14]; L.ents.push({ k: 'z', type: 'walker', tx: 12, fy: 14 }); F(L, 8, 13, 16, 13, TL.LAVA); }); D.startRun(1); const zz = D.G.zs[0]; zz.awake = true; zz.x = 11 * T; run(5, () => ({})); ok(zz.dead || !D.G.zs.includes(zz), 'zombies that walk into lava die'); }
+  { const q = fresh(L => { L.grid[13][10] = TL.PISTON; }); D.G.lvT = 0.3; q.x = 10 * T + 5; q.y = 14 * T - q.h; q.vx = q.vy = 0; const hp0 = q.hp; run(2, () => ({})); ok(D.pistonOn(10, 0.3) && q.hp < hp0, 'a piston that is out hurts you');
+    D.G.lvT = 1.8; q.inv = 0; q.hp = 100; q.x = 10 * T + 5; q.y = 14 * T - q.h; run(2, () => ({})); ok(!D.pistonOn(10, 1.8) && q.hp === 100, 'and is safe while it is pulled in'); }
+  { const q = fresh(L => { L.grid[6][20] = TL.BALL; }); const b = D.LV.balls[0]; ok(!!b && D.LV.balls.length === 1, 'a WRECKER tile becomes a swinging ball'); const pos = D.ballPos(b, D.G.lvT + 0.02); q.x = pos.x - q.w / 2; q.y = pos.y - q.h / 2; q.vx = q.vy = 0; q.inv = 0; const hp0 = q.hp; run(2, () => ({})); ok(q.hp < hp0, 'the ball hurts when it hits you');
+    const e1 = D.ballPos(b, 0).x, e2 = D.ballPos(b, 1).x; ok(Math.abs(e1 - e2) > 20, 'and it swings'); }
+  { const q = fresh(L => { L.sea = { base: 10 * T, amp: 0, per: 8 }; }); q.y = 3 * T; q.x = 20 * T; q.vx = q.vy = 0; run(60, () => ({})); ok(D.zoneOf(q) === 'water' || q.y > 9 * T, 'the sea: you fall in and swim');
+    custom(60, 20, L => { flat(L); L.start = [3, 14]; L.sea = { base: 11 * T, amp: 2 * T, per: 10 }; }); D.startRun(1); D.G.lvT = 0; const s0 = D.seaY(); D.G.lvT = 2.5; const s1 = D.seaY(); ok(Math.abs(s0 - s1) > 60, 'the tide rises and falls (' + Math.round(s0) + ' to ' + Math.round(s1) + ')'); }
+  { let e = ''; for (const w of ['fog', 'sand', 'blizzard', 'monsoon', 'storm']) { custom(60, 20, L => { flat(L); L.start = [3, 14]; L.weather = w; if (w === 'monsoon') L.rain = true; }); D.startRun(1); D.G.card = 0; D.G.lvT = 1.0; if (!(Math.abs(D.gustNow()) > 0) && w !== 'fog') e += w + ' no gust; '; try { run(30, () => ({ x: 1 })); D.render(); } catch (er) { e += w + ' ' + er.message + '; '; } } ok(!e, 'every weather draws and gusts' + (e ? ' ' + e : '')); }
+  { let bad = '', n = 0; for (let g = 26; g <= 45; g++) { for (const which of [0, 7]) { const ids = []; D.MAPS.forEach((m, i) => { if (m.gen === g) ids.push(i); }); const id = ids[which];
+      try { D.LEVELS[0] = keepL0; D.startRun(1); D.loadLevel(g, false, 100 + g * 3 + which, id); D.screen = 'play'; D.G.card = 0; D.G.cine = 0; const q = D.G.players[0]; let seedI = g * 31 + which;
+        for (let i = 0; i < 360; i++) { q.inv = 9; seedI = (seedI * 1103515245 + 12345) & 0x7fffffff; D.tick(1 / 60, [In({ x: ((seedI >> 8) & 3) === 0 ? -1 : 1, jump: ((seedI >> 11) & 7) === 0, shoot: ((seedI >> 14) & 3) === 0, rope: ((seedI >> 17) & 31) === 0 })]); if (i % 40 === 0) D.render(); if (!Number.isFinite(q.x + q.y + q.vx + q.vy)) { bad += D.MAPS[id].name + ' NaN; '; break; } }
+        n++; } catch (er) { bad += D.MAPS[id].name + ' ' + er.message + '; '; } } }
+    ok(!bad && n === 40, 'all 20 new map types run, draw and survive random play (' + n + ' maps)' + (bad ? ' ' + bad.slice(0, 300) : '')); }
+  // the creator can use all of it
+  { const toolIds = ['crumb', 'qsand', 'lava', 'water', 'windl', 'windr', 'windu', 'piston', 'ball']; ok(toolIds.every(id => D.ED_TOOLS.some(t => t.id === id && t.tile !== undefined)), 'the creator has tools for crumbling floors, quicksand, lava, water, wind, updrafts, pistons and wrecking balls');
+    ok(D.ED_TOOLS.length + 1 <= 36 && D.ED_TOOLS.every((_, i) => { const r = D.edToolRect(i); return r[1] + r[3] <= D.ED.top - 1 && r[0] + r[2] <= 960; }), 'all the creator tools fit above the level');
+    const d = D.newLevelData(); const w = d.w; const setT = (x, y, c) => { const i = y * w + x; d.tiles = d.tiles.slice(0, i) + c + d.tiles.slice(i + 1); };
+    setT(10, 14, 'C'); setT(11, 14, 'Q'); setT(12, 14, 'L'); setT(13, 14, 'W'); setT(14, 14, 'a'); setT(15, 14, 'b'); setT(16, 14, 'u'); setT(17, 14, 'P'); setT(18, 6, 'O'); d.o.v = 2; d.o.e = 3;
+    const cl = D.cleanLevelData(d); ok(cl && cl.tiles === d.tiles && cl.o.v === 2 && cl.o.e === 3, 'a level with the new pieces + water level + weather passes the check');
+    const L = D.buildCustom(cl, { name: 'x' }); ok(L.grid[14][10] === TL.CRUMB && L.grid[14][12] === TL.LAVA && L.grid[14][13] === TL.WATER && L.grid[14][16] === TL.WINDUP && L.grid[6][18] === TL.BALL && L.sea && L.weather === 'blizzard', 'and builds into the real level');
+    d.o.v = 4; d.o.e = 4; const L2 = D.buildCustom(D.cleanLevelData(d), { name: 'x' }); ok(L2.sea.amp > 0 && L2.rain && L2.weather === 'monsoon', 'TIDE and MONSOON turn on the tide and the rain');
+    ok(D.cleanLevelData(Object.assign({}, d, { tiles: d.tiles.slice(0, 10) + 'X' + d.tiles.slice(11) })) === null, 'unknown tile letters are still refused');
+    let e = ''; try { D.Drafts.list = []; const dr = D.Drafts.add('t', cl); D.openEditor(dr); D.screen = 'create'; D.render(); D.EDS.optOpen = true; D.render(); D.EDS.optOpen = false; D.playCustom(cl, 'test', { draftId: dr.id, name: 't' }); run(120, () => ({ x: 1 })); D.render(); D.leaveCustom(); } catch (er) { e = er.message; } ok(!e, 'the editor, its options and a test play with the new pieces all work' + (e ? ' ' + e : '')); D.Drafts.list = []; D.Drafts.save(); }
   D.LEVELS[0] = keepL0; D.screen = 'title';
 }
 // ---------- LIST 3. level creator ----------

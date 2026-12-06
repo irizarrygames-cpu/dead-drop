@@ -426,8 +426,8 @@ const buildingKind = stage => BUILDING_ORDER[Math.floor((stage - 1) / 3) % BUILD
 
 // ================= tiles + level helpers =================
 const T = 40, STAND_H = 54, LOW_H = 30;
-const E = 0, S = 1, P = 2, BEAM = 3, DOOR = 4, B = 5, GATE = 6, SPIKE = 7, PAD = 8, CONV_L = 9, CONV_R = 10, ICE = 11, ELEC = 12;      // 7, 8 and 12 are hazard/launch tiles you walk through; 9, 10, 11 are solid floors
-const isSolidV = v => v === S || v === B || v === BEAM || v === DOOR || v === GATE || v === CONV_L || v === CONV_R || v === ICE;
+const E = 0, S = 1, P = 2, BEAM = 3, DOOR = 4, B = 5, GATE = 6, SPIKE = 7, PAD = 8, CONV_L = 9, CONV_R = 10, ICE = 11, ELEC = 12, CRUMB = 13, QSAND = 14, LAVA = 15, WATER = 16, WINDL = 17, WINDR = 18, WINDUP = 19, PISTON = 20, BALL = 21;      // 7, 8, 12 and 14-21 are hazards / zones you walk through; 9, 10, 11 and 13 are solid floors (13 crumbles)
+const isSolidV = v => v === S || v === B || v === BEAM || v === DOOR || v === GATE || v === CONV_L || v === CONV_R || v === ICE || v === CRUMB;
 const GR = () => CONFIG.gravity * ((typeof LV !== 'undefined' && LV && LV.gmul) || 1);      // low-gravity levels (moon base)
 const groundTile = b => tileAt(Math.floor((b.x + b.w / 2) / T), Math.floor((b.y + b.h + 2) / T));
 let LV = null, grid = [];
@@ -659,6 +659,17 @@ const NEW_MAPS = [      // [generator index, flavors, names]
   [24, ['normal', 'long'], ['TRAIN TOP', 'NIGHT EXPRESS', 'FREIGHT RUN', 'RAIL RIDER', 'SKY LINER']],
   [25, ['normal', 'long'], ['WAR ZONE', 'LAST STAND', 'THE BARRICADE', 'SURVIVAL STREET', 'HOLD THE LINE']],
 ];
+NEW_MAPS.push(
+  [26, ['normal', 'long'], ['QUICKSAND BAY', 'DUNE DROWN', 'SINKING SANDS', 'SAND TRAP', 'DESERT BOG']], [27, ['normal', 'long'], ['CRUMBLE CANYON', 'FALLING FLOORS', 'ROTTEN BRIDGES', 'COLLAPSE ROW', 'DUSTY DROPS']],
+  [28, ['normal', 'long'], ['CONVEYOR CITY', 'BELT BOULEVARD', 'MOVING MILE', 'ROLLER ROW', 'TREADMILL TOWN']], [29, ['normal', 'long'], ['UPDRAFT TOWER', 'WIND SHAFT', 'FAN FORTRESS', 'SKY LIFT', 'GUST TOWER']],
+  [30, ['normal', 'long'], ['ZIPLINE CANYON', 'HOOK HOP', 'CLIFF SWING', 'GRAPPLE GORGE', 'ROPE RAIDERS']], [31, ['normal', 'long'], ['BOULDER RUN', 'ROLLING DOOM', 'STONE CHASE', 'TEMPLE ROLL', 'CRUSH CANYON']],
+  [32, ['normal', 'long'], ['SPRING PARK', 'BOUNCE BAY', 'POGO PLAZA', 'TRAMPOLINE TOWN', 'JUMP JUNCTION']], [33, ['normal', 'long'], ['PISTON FACTORY', 'SMASH SHOP', 'PRESS ROOM', 'HAMMER HALL', 'STAMP WORKS']],
+  [34, ['normal', 'long'], ['MINE CART RAILS', 'RAIL RUSH', 'COAL CARTS', 'TUNNEL TRACKS', 'CART CANYON']], [35, ['normal', 'long'], ['WRECKING YARD', 'BALL AND CHAIN', 'DEMOLITION DAY', 'SCRAP SWING', 'JUNK SWING']],
+  [36, ['normal', 'long'], ['SUNKEN SHIP', 'DEEP DECK', 'PIRATE WRECK', 'ANCHOR ABYSS', 'COVE OF BONES']], [37, ['normal', 'long'], ['WATERFALL CLIFFS', 'SPLASH FALLS', 'RIVER RISE', 'MIST MOUNTAIN', 'CASCADE CLIMB']],
+  [38, ['normal', 'long'], ['ICE FLOES', 'FROZEN BAY', 'BERG HOPPER', 'POLAR POOL', 'CHILLY CROSSING']], [39, ['normal', 'long'], ['LAVA CAVES', 'MAGMA MAZE', 'EMBER DEEP', 'FIRE PIT RUN', 'VOLCANO FLOOR']],
+  [40, ['normal', 'long'], ['TORNADO ALLEY', 'TWISTER TOWN', 'CYCLONE FIELDS', 'DUST DEVILS', 'STORM CHASE']], [41, ['normal', 'long'], ['BLIZZARD PASS', 'WHITEOUT', 'SNOWDRIFT RUN', 'FROSTBITE RIDGE', 'ARCTIC GALE']],
+  [42, ['normal', 'long'], ['SANDSTORM RUINS', 'DUST BOWL', 'BURIED CITY', 'DESERT GALE', 'MIRAGE MARKET']], [43, ['normal', 'long'], ['MONSOON ROOFTOPS', 'RAIN SLICK ROOFS', 'STORM SURGE ROOFS', 'DRIZZLE DISTRICT', 'SLIPPERY SKYLINE']],
+  [44, ['normal', 'long'], ['FOG MARSH', 'MISTY MIRE', 'GHOST BOG', 'HAZE HOLLOW', 'GREY SWAMP']], [45, ['normal', 'long'], ['TIDE POOLS', 'LOW TIDE', 'COAST CRAWL', 'ROCKY SHORE', 'HIGH TIDE RUN']]);
 for (const [gen, flavors, names] of NEW_MAPS) for (const nm of names) for (const fl2 of flavors) MAPS.push({ gen, flavor: fl2, name: nm + (fl2 === 'normal' ? '' : ' (' + fl2.toUpperCase() + ')') });
 const MapBag = {      // maps come out of a shuffled bag, so none repeats until every one has been played
   normal: [], arena: [], types: [], byGen: {}, last: -1, lastGen: -1, reset() { this.normal = []; this.arena = []; this.types = []; this.byGen = {}; this.last = -1; this.lastGen = -1; },
@@ -1054,7 +1065,208 @@ function genWarZone(R) {
   arenaZombies(L, R, count, mid, ['jumper', 'shield', 'crawler']);
   return L;
 }
-const LEVELS = [genRooftops, genBuilding, genArena, genTower, genSubway, genPrison, genFactory, genGraveyard, genStadium, genMoon, genLab, genIce, genStampede, genHive, genShaft, genCatacombs, genBridges, genTemple, genFlood, genWarp, genWarehouse, genTesla, genSwamp, genBunker, genTrain, genWarZone];   // the middle level rotates: hotel, office, school, restaurant
+// ================= 20 MORE MAP TYPES (gens 26-45): movement tricks + weather =================
+const pitSp = (L, x, pw, fy, H) => { fill(L, x, fy, x + pw - 1, H - 1, E); fill(L, x, H - 2, x + pw - 1, H - 1, B); for (let i = 0; i < pw; i++) L.grid[H - 3][x + i] = SPIKE; };
+const pickI = R => R.pick(['bandage', 'ammo', 'shield']);
+function roadGen(R, o) {      // a long road of random chunks (every chunk = one obstacle idea); each map type gives its own chunks
+  const f = flav(), W = f === 'long' ? o.W[1] : o.W[0], H = o.H, fy = o.fy;
+  const L = newLevel(W, H, { theme: o.theme || 'dusk', dark: o.dark || 0, title: 'LEVEL', sub: MAPSEL.name || o.sub, place: o.place, sky: o.sky, rain: !!o.rain, weather: o.weather });
+  shell(L, W, H, fy); if (o.ceil !== undefined) fill(L, 0, 0, W - 1, o.ceil, B); if (o.setup) o.setup(L, W, H, fy);
+  let x = 10; while (x < W - 22) { const k = R.pick(o.pick), n = (o.len && o.len[k]) || R.i(12, 16); o.kinds[k](L, R, x, n, fy, W, H); x += n + 2; }
+  for (let k = 22; k < W - 22; k += R.i(34, 46)) if (solid(k, fy) && !solid(k, fy - 1) && L.grid[fy - 1][k] === E) addI(L, pickI(R), k, fy);
+  if (o.fin) o.fin(L, W, H, fy, R); exitFlag(L, W - 5, fy); L.start = [4, fy]; addHint(L, 6, fy - 3, o.hint); L.obj = o.obj; return L;
+}
+function genQuicksand(R) {
+  return roadGen(R, { place: 'quicksand', sub: 'THE QUICKSAND', W: [170, 240], H: 18, fy: 14, sky: undefined, pick: ['field', 'field', 'field', 'rocks', 'pit', 'dune'], len: { field: 15 }, hint: 'Sand slows you and weakens your jump. Do not stop!', obj: 'Wade through the quicksand!',
+    kinds: {
+      field: (L, R, x, n, fy) => { const sx = x + 2, sw = n - 4; fill(L, sx, fy - 2, sx + sw - 1, fy - 1, QSAND); putZ(L, R, sx + 2, fy, ['crawler']); putZ(L, R, sx + sw - 3, fy, ['crawler', 'jumper']); if (R.ch(0.4)) putZ(L, R, x + 1, fy); },
+      rocks: (L, R, x, n, fy) => { mound(L, x + 2, fy, 2); putZ(L, R, x + 10, fy); putZ(L, R, x + 1, fy); },
+      pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy); },
+      dune: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); fill(L, x + 6, fy - 1, x + n - 3, fy - 1, QSAND); putZ(L, R, x + 8, fy, ['crawler']); putZ(L, R, x + n - 2, fy); },
+    } });
+}
+function genCrumble(R) {
+  return roadGen(R, { place: 'crumble', sub: 'CRUMBLE CANYON', W: [170, 250], H: 18, fy: 14, pick: ['cbridge', 'cbridge', 'cbridge', 'csteps', 'plain', 'spikes'], len: { cbridge: 17 }, hint: 'The floor CRUMBLES when you stand on it. Keep moving!', obj: 'Cross before the floor falls!',
+    kinds: {
+      cbridge: (L, R, x, n, fy, W, H) => { pitSp(L, x + 1, n - 2, fy, H); fill(L, x + 1, fy, x + n - 2, fy, CRUMB); for (const gx of [x + 6, x + 11]) if (R.ch(0.7)) L.grid[fy][gx] = E; putZ(L, R, x + 3, fy); putZ(L, R, x + n - 4, fy, ['jumper']); },
+      csteps: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2, CRUMB); putZ(L, R, x + 8, fy, ['spitter']); putZ(L, R, x + n - 2, fy); },
+      plain: (L, R, x, n, fy) => { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy, ['shield']); if (R.ch(0.4)) addF(L, 'locker', x + 6, fy, LOOT(R)); },
+      spikes: (L, R, x, n, fy) => { const sx = x + R.i(3, 6); for (let i = 0; i < 3; i++) L.grid[fy - 1][sx + i] = SPIKE; putZ(L, R, x + 1, fy); putZ(L, R, sx + 5, fy); },
+    } });
+}
+function genConveyor(R) {
+  let dir = 1;
+  return roadGen(R, { place: 'conveyor', sub: 'CONVEYOR CITY', W: [190, 270], H: 20, fy: 15, pick: ['belts', 'belts', 'deck', 'wall', 'pit'], len: { deck: 18 }, hint: 'Belts push you. Run WITH them to speed up!', obj: 'Cross the conveyor city!',
+    kinds: {
+      belts: (L, R, x, n, fy) => { dir = -dir; fill(L, x + 1, fy, x + n - 2, fy, dir > 0 ? CONV_R : CONV_L); putZ(L, R, x + 3, fy, ['exploder']); putZ(L, R, x + n - 4, fy, ['shield']); },
+      deck: (L, R, x, n, fy) => { dir = -dir; fill(L, x + 1, fy - 2, x + 3, fy - 2, P); fill(L, x + 3, fy - 4, x + n - 2, fy - 4, dir > 0 ? CONV_R : CONV_L); putZ(L, R, x + 9, fy - 4, ['spitter']); putZ(L, R, x + 5, fy); addI(L, pickI(R), x + n - 3, fy - 4); },
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); dir = -dir; fill(L, x + 6, fy, x + n - 2, fy, dir > 0 ? CONV_R : CONV_L); putZ(L, R, x + 8, fy); },
+      pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy, ['exploder']); },
+    } });
+}
+function genUpdraft(R) {      // a tall tower: climb the ledges, or ride the wind columns
+  const f = flav(), W = 26, H = f === 'long' ? 86 : 64, fy = H - 3;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE UPDRAFT', place: 'updraft' }); shell(L, W, H, fy);
+  let y = fy - 3, x0 = 3; const plats = [];
+  while (y > 10) { const len = R.i(6, 8); x0 = clamp(x0 + R.i(-len, len), 2, W - 2 - len); fill(L, x0, y, x0 + len - 1, y, P); plats.push([x0, x0 + len - 1, y]); y -= 3; }
+  const top = plats[plats.length - 1], ty = top[2]; fill(L, 2, ty, W - 3, ty, P); exitFlag(L, Math.floor(W / 2), ty);
+  for (const cx of [R.i(3, 8), R.i(15, 21)]) for (let yy = ty + 1; yy < fy; yy++) for (let k = 0; k < 2; k++) if (L.grid[yy][cx + k] === E) L.grid[yy][cx + k] = WINDUP;
+  plats.forEach(([a, b, py], i) => { if (i === 0 || i === plats.length - 1) return; if (R.ch(0.5)) putP(L, R, R.i(a + 1, b - 1), py, ['flyer', 'jumper']); if (R.ch(0.2)) addF(L, 'cabinet', R.i(a + 1, Math.max(a + 1, b - 3)), py, LOOT(R)); });
+  for (let i = 3; i < plats.length - 1; i += 5) addI(L, pickI(R), plats[i][0] + 1, plats[i][2]);
+  L.start = [3, fy]; addHint(L, 3, fy - 2, 'Step into a WIND column to float up!'); L.obj = 'Ride the wind up the tower!'; return L;
+}
+function genZipline(R) {      // islands in the sky: grapple from one to the next (every hop goes up or stays level)
+  const f = flav(), W = f === 'long' ? 270 : 200, H = 26, ly = 19;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE ZIPLINE', place: 'zipline' });
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, H - 2, W - 1, H - 1, B); for (let x = 1; x < W - 1; x++) L.grid[H - 3][x] = SPIKE;
+  let x = 1, y = ly; fill(L, 1, y, 10, y + 2, B); const isl = [[1, 10, y]]; x = 10 + R.i(6, 9);
+  while (x < W - 40) { const dy = R.pick([0, 0, -1, -2, -3]), len = R.i(5, 8), gap = R.ch(0.25) ? 4 : 0; y = clamp(y + dy, 8, ly); fill(L, x, y, x + len - 1, y + 2, B); isl.push([x, x + len - 1, y]); x += len + (gap || R.i(6, 9)); }
+  const lastY = y; fill(L, x, lastY, W - 2, lastY + 2, B); isl.push([x, W - 2, lastY]);
+  isl.forEach(([a, b, iy], i) => { if (i === 0) return; if (b - a >= 5 && R.ch(0.7)) putZ(L, R, R.i(a + 1, b - 1), iy, ['flyer', 'jumper']); if (R.ch(0.3)) addI(L, pickI(R), b - 1, iy); if (R.ch(0.2)) addF(L, 'locker', a + 2, iy, LOOT(R)); });
+  exitFlag(L, W - 5, lastY); L.start = [3, ly]; addHint(L, 3, ly - 3, 'Gaps too wide? GRAPPLE the next island (right-click)!'); L.obj = 'Grapple across the canyon!'; return L;
+}
+function genBoulder(R) {
+  return roadGen(R, { place: 'boulder', sub: 'THE BOULDER', W: [280, 380], H: 18, fy: 14, pick: ['wall', 'crate', 'gap', 'plank', 'hill', 'open', 'open'], len: { hill: 14 }, hint: 'A giant BOULDER is rolling after you. RUN!', obj: 'Outrun the boulder!',
+    kinds: {
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); putZ(L, R, x + n - 3, fy, ['jumper']); },
+      crate: (L, R, x, n, fy) => { addD(L, 'crate', x + 3, fy); fill(L, x + 3, fy - 1, x + 3, fy - 1, B); putZ(L, R, x + n - 3, fy); },
+      gap: (L, R, x, n, fy, W, H) => { pitSp(L, x + 3, 3, fy, H); },
+      plank: (L, R, x, n, fy) => { fill(L, x + 2, fy - 4, x + 7, fy - 4, P); addI(L, pickI(R), x + 5, fy - 4); },
+      hill: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2); },
+      open: (L, R, x, n, fy) => { if (R.ch(0.55)) putZ(L, R, x + n - 3, fy, ['jumper']); },
+    }, fin: (L, W, H, fy) => { L.chase = { x0: -300, speed: flav() === 'long' ? 86 : 78, delay: 3, boulder: true, fy }; } });
+}
+function genSpring(R) {
+  return roadGen(R, { place: 'spring', sub: 'SPRING PARK', W: [180, 260], H: 20, fy: 15, pick: ['springs', 'springs', 'tower', 'plain', 'pit'], len: { tower: 16 }, hint: 'GREEN PADS launch you sky-high!', obj: 'Bounce across the park!',
+    kinds: {
+      springs: (L, R, x, n, fy, W, H) => { pitSp(L, x + 4, 4, fy, H); L.grid[fy - 1][x + 3] = PAD; L.grid[fy - 1][x + 8] = PAD; putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy, ['flyer']); },
+      tower: (L, R, x, n, fy) => { L.grid[fy - 1][x + 2] = PAD; fill(L, x + 4, fy - 3, x + 8, fy - 3, P); fill(L, x + 8, fy - 6, x + 13, fy - 6, P); addI(L, pickI(R), x + 11, fy - 6); putP(L, R, x + 6, fy - 3, ['spitter']); putZ(L, R, x + 14, fy); },
+      plain: (L, R, x, n, fy) => { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy, ['shield', 'jumper']); if (R.ch(0.4)) addF(L, 'locker', x + 6, fy, LOOT(R)); },
+      pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); L.grid[fy - 1][x + 2] = PAD; putZ(L, R, x + n - 2, fy); },
+    } });
+}
+function genPiston(R) {
+  return roadGen(R, { place: 'piston', sub: 'THE PISTONS', W: [190, 270], H: 18, fy: 14, theme: 'hotel', dark: 0.3, pick: ['pistons', 'pistons', 'belt', 'wall', 'pit'], len: { pistons: 16 }, hint: 'Pistons slam up and down. Watch the rhythm!', obj: 'Slip past the pistons!',
+    kinds: {
+      pistons: (L, R, x, n, fy) => { for (const px of [x + 3, x + 7, x + 11]) L.grid[fy - 1][px] = PISTON; putZ(L, R, x + 1, fy); putZ(L, R, x + 14, fy, ['shield']); },
+      belt: (L, R, x, n, fy) => { const d = R.ch(0.5) ? CONV_R : CONV_L; fill(L, x + 2, fy, x + n - 3, fy, d); L.grid[fy - 1][x + 7] = PISTON; putZ(L, R, x + 4, fy, ['exploder']); putZ(L, R, x + n - 4, fy); },
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); L.grid[fy - 1][x + 8] = PISTON; putZ(L, R, x + 6, fy); putZ(L, R, x + n - 2, fy, ['shield']); },
+      pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); L.grid[fy - 1][x + n - 3] = PISTON; putZ(L, R, x + 1, fy, ['jumper']); },
+    }, setup: (L, W) => { band(L, 1, W - 2, 3, 13, 14, true); fill(L, 0, 0, W - 1, 2, B); } });
+}
+function genMinecart(R) {
+  let dir = 1;
+  return roadGen(R, { place: 'minecart', sub: 'THE MINE CARTS', W: [190, 270], H: 18, fy: 14, dark: 0.25, sky: 'cave', pick: ['rails', 'rails', 'railsb', 'pit', 'mound', 'wall'], hint: 'Ride the rails, but watch the spikes!', obj: 'Race down the mine rails!',
+    kinds: {
+      rails: (L, R, x, n, fy) => { fill(L, x + 1, fy, x + n - 2, fy, CONV_R); putZ(L, R, x + 4, fy, ['crawler']); putZ(L, R, x + n - 4, fy, ['exploder']); addD(L, 'crystal', x + 2, fy); },
+      railsb: (L, R, x, n, fy) => { fill(L, x + 1, fy, x + n - 2, fy, CONV_L); putZ(L, R, x + 4, fy); L.grid[fy - 1][x + 7] = SPIKE; },
+      pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy, ['crawler']); },
+      mound: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2, S); putZ(L, R, x + 8, fy, ['spitter']); },
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); fill(L, x + 6, fy, x + n - 2, fy, CONV_R); putZ(L, R, x + 9, fy); },
+    }, setup: (L, W) => { fill(L, 0, 0, W - 1, 2, B); } });
+}
+function genWreck(R) {
+  return roadGen(R, { place: 'wreck', sub: 'THE WRECKING YARD', W: [190, 270], H: 18, fy: 14, pick: ['balls', 'balls', 'ballwall', 'pit', 'plain'], len: { balls: 17 }, hint: 'Time your run past the swinging balls!', obj: 'Dodge the wrecking balls!',
+    kinds: {
+      balls: (L, R, x, n, fy) => { for (const bx of [x + 4, x + 11]) { fill(L, bx - 1, fy - 7, bx + 1, fy - 7, B); L.grid[fy - 6][bx] = BALL; } putZ(L, R, x + 1, fy); putZ(L, R, x + n - 2, fy, ['shield']); },
+      ballwall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); fill(L, x + 6, fy - 7, x + 8, fy - 7, B); L.grid[fy - 6][x + 7] = BALL; putZ(L, R, x + 10, fy); },
+      pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy, ['jumper']); },
+      plain: (L, R, x, n, fy) => { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy); addD(L, 'crate', x + 6, fy); },
+    } });
+}
+function genShipwreck(R) {
+  return roadGen(R, { place: 'shipwreck', sub: 'THE SUNKEN SHIP', W: [170, 240], H: 20, fy: 16, pick: ['hull', 'hull', 'crates', 'wall', 'pit'], len: { hull: 15 }, hint: 'Underwater! HOLD JUMP to swim up.', obj: 'Swim through the wreck!',
+    kinds: {
+      hull: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2, B); putZ(L, R, x + 11, fy, ['crawler']); putZ(L, R, x + 13, fy); addI(L, pickI(R), x + 5, fy - 4); },
+      crates: (L, R, x, n, fy) => { for (const cx of [x + 3, x + 9]) { addD(L, 'crate', cx, fy); fill(L, cx, fy - 1, cx, fy - 1, B); } putZ(L, R, x + 6, fy, ['crawler']); putZ(L, R, x + n - 2, fy); },
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); putZ(L, R, x + 8, fy); putZ(L, R, x + n - 2, fy, ['flyer']); },
+      pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy, ['crawler']); putZ(L, R, x + n - 2, fy); },
+    }, setup: L => { L.sea = { base: 9 * T, amp: 6, per: 7 }; }, fin: L => { L.sea = { base: 9 * T, amp: 6, per: 7 }; } });
+}
+function genWaterfall(R) {
+  return roadGen(R, { place: 'waterfall', sub: 'THE WATERFALLS', W: [180, 260], H: 20, fy: 14, pick: ['falls', 'falls', 'cliff', 'pool', 'plain'], len: { falls: 16, cliff: 14 }, hint: 'Water slows you, but you can swim: HOLD JUMP.', obj: 'Climb past the waterfalls!',
+    kinds: {
+      falls: (L, R, x, n, fy, W, H) => { const px = x + R.i(3, 5); fill(L, px, fy, px + 2, fy + 3, WATER); fill(L, x + 1, fy - 6, x + 1, fy - 1, WATER); putZ(L, R, x + 1, fy, ['crawler']); putZ(L, R, x + n - 2, fy); },
+      cliff: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 6, fy - 1, B); fill(L, x + 7, fy - 6, x + 7, fy - 1, WATER); putZ(L, R, x + 5, fy - 2, ['spitter']); putZ(L, R, x + 11, fy); },
+      pool: (L, R, x, n, fy) => { fill(L, x + 3, fy - 1, x + n - 4, fy - 1, WATER); putZ(L, R, x + 5, fy, ['crawler']); putZ(L, R, x + n - 3, fy, ['jumper']); },
+      plain: (L, R, x, n, fy) => { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy); if (R.ch(0.4)) addF(L, 'locker', x + 6, fy, LOOT(R)); },
+    } });
+}
+function genFloes(R) {      // floating ice over freezing water
+  const f = flav(), W = f === 'long' ? 250 : 180, H = 20, fy = 13;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE ICE FLOES', place: 'floes' });
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, H - 2, W - 1, H - 1, B); fill(L, 0, fy, 10, H - 1, B); fill(L, W - 12, fy, W - 2, H - 1, B);
+  L.sea = { base: fy * T + 10, amp: 4, per: 6 };
+  let x = 11; while (x < W - 22) { const len = R.i(5, 9), gap = R.i(2, 4), k = R.pick(['floe', 'floe', 'berg']);
+    fill(L, x, fy, x + len - 1, fy, ICE); if (k === 'berg') { fill(L, x + 1, fy - 2, x + 2, fy - 1, ICE); putZ(L, R, x + len - 2, fy, ['crawler']); } else { putZ(L, R, x + 2, fy, ['crawler', 'jumper']); if (R.ch(0.3)) addI(L, pickI(R), x + len - 2, fy); }
+    x += len + gap; }
+  exitFlag(L, W - 5, fy); L.start = [4, fy]; addHint(L, 6, fy - 3, 'Hop the ice floes! The water slows you (HOLD JUMP to swim).'); L.obj = 'Hop across the ice!'; return L;
+}
+function genLavaCave(R) {
+  return roadGen(R, { place: 'lava', sub: 'THE LAVA CAVES', W: [180, 260], H: 18, fy: 14, dark: 0.3, sky: 'cave', ceil: 2, pick: ['pool', 'pool', 'bridge', 'rocks', 'wall'], len: { bridge: 17 }, hint: 'LAVA burns! Crumbling bridges cross the big pools.', obj: 'Cross the lava caves!',
+    kinds: {
+      pool: (L, R, x, n, fy, W, H) => { const px = x + R.i(3, 5); fill(L, px, fy, px + 2, fy + 1, E); fill(L, px, fy + 1, px + 2, fy + 1, LAVA); putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy, ['crawler']); },
+      bridge: (L, R, x, n, fy, W, H) => { fill(L, x + 1, fy, x + n - 2, fy + 1, E); fill(L, x + 1, fy + 1, x + n - 2, fy + 1, LAVA); fill(L, x + 1, fy, x + n - 2, fy, CRUMB); L.grid[fy][x + 8] = E; putZ(L, R, x + 4, fy, ['jumper']); putZ(L, R, x + n - 4, fy); },
+      rocks: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2, S); putZ(L, R, x + 8, fy, ['spitter']); putZ(L, R, x + n - 2, fy); },
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, S); putZ(L, R, x + 7, fy, ['crawler']); putZ(L, R, x + n - 2, fy); },
+    } });
+}
+function genTornado(R) {
+  return roadGen(R, { place: 'tornado', sub: 'TORNADO ALLEY', W: [190, 270], H: 22, fy: 17, weather: 'storm', pick: ['twister', 'twister', 'gap', 'wall', 'hill'], len: { twister: 17 }, hint: 'Gusts push you around. Twisters LIFT you up!', obj: 'Cross the storm!',
+    kinds: {
+      twister: (L, R, x, n, fy) => { for (let yy = fy - 9; yy < fy; yy++) for (let k = 0; k < 3; k++) L.grid[yy][x + 5 + k] = WINDUP; fill(L, x + 3, fy - 3, x + 5, fy - 3, P); fill(L, x + 6, fy - 6, x + 9, fy - 6, P); fill(L, x + 9, fy - 9, x + 13, fy - 9, P); addI(L, pickI(R), x + 11, fy - 9); putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + 14, fy); },
+      gap: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy); putZ(L, R, x + n - 2, fy, ['flyer']); },
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); putZ(L, R, x + 7, fy, ['jumper']); putZ(L, R, x + n - 2, fy); },
+      hill: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2); putZ(L, R, x + 9, fy); },
+    } });
+}
+function genBlizzard(R) {
+  return roadGen(R, { place: 'blizzard', sub: 'BLIZZARD PASS', W: [190, 270], H: 18, fy: 14, weather: 'blizzard', pick: ['ice', 'ice', 'hill', 'wall', 'pit'], hint: 'Icy floors and howling wind. Careful near the edges!', obj: 'Cross the blizzard!',
+    kinds: {
+      ice: (L, R, x, n, fy) => { putZ(L, R, x + 3, fy, ['crawler']); putZ(L, R, x + n - 3, fy, ['flyer']); if (R.ch(0.4)) addF(L, 'locker', x + 7, fy, LOOT(R)); },
+      hill: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2, ICE); putZ(L, R, x + 9, fy, ['crawler']); },
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, ICE); putZ(L, R, x + 7, fy); putZ(L, R, x + n - 2, fy, ['flyer']); },
+      pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy); },
+    }, setup: (L, W, H, fy) => { fill(L, 1, fy, W - 2, fy, ICE); } });
+}
+function genSandstorm(R) {
+  return roadGen(R, { place: 'sandstorm', sub: 'SANDSTORM RUINS', W: [190, 270], H: 18, fy: 14, weather: 'sand', pick: ['pillars', 'pillars', 'ruins', 'gap', 'plain'], len: { pillars: 16 }, hint: 'Sand gusts push you sideways. Hide behind the ruins!', obj: 'Cross the sandstorm!',
+    kinds: {
+      pillars: (L, R, x, n, fy) => { for (const px of [x + 3, x + 8, x + 13]) fill(L, px, fy - 2, px + 1, fy - 1, B); putZ(L, R, x + 5, fy, ['crawler']); putZ(L, R, x + 10, fy, ['jumper']); },
+      ruins: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2); fill(L, x + 8, fy - 3, x + 12, fy - 3, P); putP(L, R, x + 10, fy - 3, ['spitter']); putZ(L, R, x + 14, fy); },
+      gap: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy); putZ(L, R, x + n - 2, fy, ['crawler']); },
+      plain: (L, R, x, n, fy) => { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy, ['jumper']); if (R.ch(0.4)) addF(L, 'locker', x + 6, fy, LOOT(R)); },
+    } });
+}
+function genMonsoon(R) {
+  const f = flav(), W = f === 'long' ? 270 : 190, fy = 14, H = fy + 6;
+  const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'MONSOON ROOFTOPS', place: 'monsoon', rain: true, weather: 'monsoon' });
+  fill(L, 0, 0, 0, H - 1, B); fill(L, W - 1, 0, W - 1, H - 1, B); fill(L, 0, fy, 9, H - 1, B); fill(L, W - 10, fy, W - 2, H - 1, B);
+  let x = 10, ry = fy; for (;;) { const len = R.i(11, 15); if (x + len - 1 >= W - 18) { fill(L, x, ry, W - 11, H - 1, B); putZ(L, R, x + 3, ry, ['jumper']); break; }
+    fill(L, x, ry, x + len - 1, H - 1, B); if (R.ch(0.6)) for (let i = x + 1; i < x + len - 1; i++) L.grid[ry][i] = ICE;
+    putZ(L, R, x + 3, ry, ['jumper', 'flyer']); putZ(L, R, x + len - 4, ry, ['runner', 'shield']); if (R.ch(0.35)) addI(L, pickI(R), x + len - 2, ry);
+    const gx = x + len; fill(L, gx, H - 2, gx + 2, H - 1, B); for (let g = 0; g < 3; g++) L.grid[H - 3][gx + g] = SPIKE; x = gx + 3; ry = R.pick([fy, fy - 2, fy]); }
+  exitFlag(L, W - 5, fy); L.start = [4, fy]; addHint(L, 5, fy - 3, 'Wet roofs are SLIPPERY. Gusts push you!'); L.obj = 'Cross the rainy rooftops!'; return L;
+}
+function genFogMarsh(R) {
+  return roadGen(R, { place: 'fogmarsh', sub: 'THE FOG MARSH', W: [180, 260], H: 20, fy: 14, weather: 'fog', pick: ['pond', 'pond', 'mud', 'stump', 'plain'], len: { mud: 15 }, hint: 'You can barely see! Ponds slow you, but you can swim.', obj: 'Find your way through the fog!',
+    kinds: {
+      pond: (L, R, x, n, fy, W, H) => { const px = x + R.i(3, 5); fill(L, px, fy, px + 2, fy + 2, WATER); putZ(L, R, x + 1, fy, ['crawler']); putZ(L, R, x + n - 2, fy, ['jumper']); },
+      mud: (L, R, x, n, fy) => { fill(L, x + 2, fy - 1, x + n - 3, fy - 1, QSAND); putZ(L, R, x + 5, fy, ['crawler']); putZ(L, R, x + n - 4, fy); },
+      stump: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); putZ(L, R, x + 7, fy, ['crawler']); putZ(L, R, x + n - 2, fy, ['exploder']); },
+      plain: (L, R, x, n, fy) => { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy, ['jumper']); if (R.ch(0.4)) addF(L, 'locker', x + 6, fy, LOOT(R)); },
+    } });
+}
+function genTide(R) {
+  return roadGen(R, { place: 'tide', sub: 'THE TIDE POOLS', W: [180, 260], H: 20, fy: 15, pick: ['rocks', 'rocks', 'pool', 'wall', 'plain'], len: { rocks: 15 }, hint: 'The tide comes in and out. HOLD JUMP to swim when it is high.', obj: 'Beat the tide!',
+    kinds: {
+      rocks: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2, S); putZ(L, R, x + 10, fy, ['crawler']); putZ(L, R, x + 1, fy); },
+      pool: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy, ['crawler']); putZ(L, R, x + n - 2, fy); },
+      wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, S); putZ(L, R, x + 7, fy, ['crawler']); putZ(L, R, x + n - 2, fy, ['jumper']); },
+      plain: (L, R, x, n, fy) => { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy); if (R.ch(0.4)) addF(L, 'locker', x + 6, fy, LOOT(R)); },
+    }, setup: L => { L.sea = { base: 13.8 * T, amp: 2 * T, per: 11 }; } });
+}
+const LEVELS = [genRooftops, genBuilding, genArena, genTower, genSubway, genPrison, genFactory, genGraveyard, genStadium, genMoon, genLab, genIce, genStampede, genHive, genShaft, genCatacombs, genBridges, genTemple, genFlood, genWarp, genWarehouse, genTesla, genSwamp, genBunker, genTrain, genWarZone, genQuicksand, genCrumble, genConveyor, genUpdraft, genZipline, genBoulder, genSpring, genPiston, genMinecart, genWreck, genShipwreck, genWaterfall, genFloes, genLavaCave, genTornado, genBlizzard, genSandstorm, genMonsoon, genFogMarsh, genTide];   // the middle level rotates: hotel, office, school, restaurant
 
 // ---------- tutorial: one hand-made level that teaches everything step by step ----------
 function genTutorial(R) {
@@ -1173,7 +1385,12 @@ const SONG_SPECS = { office: [108, 110, 'dorian', 'triangle', 'sine', 'steady', 
   stampede: [146, 82.4, 'minor', 'sawtooth', 'square', 'drive', 0], hive: [102, 65.4, 'phrygian', 'sawtooth', 'sine', 'brk', 0], shaft: [94, 73.4, 'minor', 'triangle', 'sine', 'half', 0], crypt: [74, 82.4, 'harm', 'triangle', 'sine', 'sparse', 1],
   bridge: [110, 98, 'dorian', 'triangle', 'triangle', 'steady', 1], temple: [100, 87.3, 'harm', 'square', 'sine', 'march', 1], flood: [128, 110, 'minor', 'sawtooth', 'sine', 'drive', 1], warp: [120, 98, 'whole', 'square', 'sine', 'funk', 1],
   warehouse: [106, 73.4, 'blues', 'sawtooth', 'sine', 'brk', 0], tesla: [132, 82.4, 'harm', 'square', 'triangle', 'drive', 1], swamp: [82, 65.4, 'blues', 'triangle', 'sine', 'half', 1], bunker: [90, 65.4, 'phrygian', 'sawtooth', 'sine', 'sparse', 0],
-  train: [140, 87.3, 'dorian', 'sawtooth', 'square', 'drive', 1], warzone: [134, 73.4, 'minor', 'square', 'sine', 'march', 0] };
+  train: [140, 87.3, 'dorian', 'sawtooth', 'square', 'drive', 1], warzone: [134, 73.4, 'minor', 'square', 'sine', 'march', 0],
+  quicksand: [96, 87.3, 'phrygian', 'triangle', 'sine', 'half', 1], crumble: [120, 82.4, 'harm', 'sawtooth', 'triangle', 'drive', 1], conveyor: [124, 98, 'dorian', 'square', 'triangle', 'steady', 1], updraft: [112, 110, 'major', 'triangle', 'sine', 'funk', 1],
+  zipline: [118, 87.3, 'pent', 'triangle', 'square', 'march', 1], boulder: [142, 73.4, 'minor', 'sawtooth', 'square', 'drive', 0], spring: [126, 98, 'major', 'square', 'triangle', 'funk', 1], piston: [128, 65.4, 'blues', 'sawtooth', 'sine', 'brk', 0],
+  minecart: [136, 82.4, 'dorian', 'triangle', 'square', 'drive', 1], wreck: [104, 73.4, 'minor', 'square', 'sine', 'brk', 0], shipwreck: [80, 82.4, 'phrygian', 'sine', 'sine', 'sparse', 1], waterfall: [100, 110, 'pent', 'triangle', 'sine', 'half', 1],
+  floes: [88, 98, 'whole', 'sine', 'triangle', 'sparse', 1], lava: [108, 65.4, 'phrygian', 'sawtooth', 'square', 'march', 0], tornado: [132, 82.4, 'harm', 'square', 'sine', 'drive', 1], blizzard: [92, 87.3, 'minor', 'triangle', 'sine', 'half', 1],
+  sandstorm: [114, 73.4, 'phrygian', 'sawtooth', 'triangle', 'brk', 1], monsoon: [98, 82.4, 'blues', 'triangle', 'sine', 'steady', 1], fogmarsh: [76, 65.4, 'whole', 'triangle', 'sine', 'sparse', 1], tide: [102, 98, 'dorian', 'triangle', 'triangle', 'half', 1] };
 for (const k in SONG_SPECS) SONGS[k] = makeSong(k, ...SONG_SPECS[k]);
 SONGS.rooftops = SONGS.dusk;
 function songFor() { const p = currentPlace(); if (p === 'arena') return 'garage'; return SONGS[p] ? p : (typeof LV !== 'undefined' && LV && SONGS[LV.theme]) ? LV.theme : 'dusk'; }
@@ -1626,9 +1843,42 @@ function hitTile(b) {
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (solid(tx, ty)) return [tx, ty];
   return null;
 }
+// ---------- zones (water, quicksand, wind), sea level and weather gusts ----------
+function seaY() { const s = LV && LV.sea; return s ? s.base + (s.amp || 0) * Math.sin(G.lvT * Math.PI * 2 / (s.per || 8)) : 1e9; }
+function zoneOf(b) {
+  const cx = b.x + b.w / 2, cy = b.y + b.h * 0.55, v = tileAt(Math.floor(cx / T), Math.floor(cy / T)), v2 = tileAt(Math.floor(cx / T), Math.floor((b.y + b.h - 3) / T));
+  if (v === WATER || v2 === WATER || cy > seaY()) return 'water'; if (v === QSAND || v2 === QSAND) return 'sand'; if (v === WINDUP || v2 === WINDUP) return 'up'; if (v === WINDL) return 'windL'; if (v === WINDR) return 'windR'; return '';
+}
+function gustNow() {      // weather gusts: every 7 s a push to one side, switching direction each time
+  const w = LV && LV.weather; if (!w || w === 'fog') return 0; const t = G.lvT, k = Math.floor(t / 7), ph = (t % 7) / 7;
+  return ph < 0.45 ? (k % 2 ? 1 : -1) * Math.sin(Math.PI * ph / 0.45) * (w === 'monsoon' ? 0.62 : 1) : 0;
+}
+const pistonOn = (tx, t) => ((t + (tx % 5) * 0.55) % 2.8) < 1.2, pistonWarn = (tx, t) => { const m = (t + (tx % 5) * 0.55) % 2.8; return m > 2.45; };
+function ballPos(b, t) { const a = b.amp * Math.sin(t * b.w + b.ph); return { x: b.ax + Math.sin(a) * b.len, y: b.ay + Math.cos(a) * b.len, a }; }
+function setupHazards() {      // scans the level for crumbling floors + wrecking-ball anchors (also used by the level creator)
+  LV.crumbs = []; LV.balls = []; LV.hasZones = !!LV.sea || !!LV.weather; LV.crumbAt = new Map();
+  for (let y = 0; y < LV.h; y++) for (let x = 0; x < LV.w; x++) {
+    const v = LV.grid[y][x];
+    if (v === WATER || v === QSAND || v === LAVA || v === WINDUP || v === WINDL || v === WINDR) LV.hasZones = true;
+    if (v === CRUMB) { const c = { x, y, s: 'ok', t: 0 }; LV.crumbs.push(c); LV.crumbAt.set(y * LV.w + x, c); }
+    else if (v === BALL) LV.balls.push({ ax: x * T + T / 2, ay: y * T + T / 2, len: 4.5 * T, amp: 1.0, w: 1.5 + (x % 3) * 0.12, ph: (x * 0.9 + y) % 6.28, r: 24 });
+  }
+}
+function stepCrumbs(dt) {
+  const cs = LV.crumbs; if (!cs || !cs.length) return;
+  const on = G.players.filter(p => !p.dead && !p.downed && p.onGround).concat(Object.values(G.remotes || {}).filter(r => r.onGround && !r.away));
+  for (const c of cs) {
+    const rect = { x: c.x * T, y: c.y * T, w: T, h: T };
+    if (c.s === 'gone') { c.t -= dt; if (c.t <= 0 && !G.players.some(b => overlap(b, rect)) && !G.zs.some(b => !b.dead && overlap(b, rect))) { c.s = 'ok'; c.t = 0; grid[c.y][c.x] = CRUMB; } continue; }
+    const standing = on.some(b => b.x + b.w > rect.x + 4 && b.x < rect.x + T - 4 && Math.abs(b.y + b.h - rect.y) < 6);
+    if (standing) { c.t += dt; if (c.t > 0.12) c.s = 'shake'; if (c.t > 0.5) { c.s = 'gone'; c.t = 3.4; grid[c.y][c.x] = E; burst(rect.x + T / 2, rect.y + T / 2, 8, { colors: ['#b9a888', '#8a7a5a'], smin: 40, smax: 160, up: 40 }); SFX.play('kick', 0.12); } }
+    else if (c.t > 0) { c.t = Math.max(0, c.t - dt * 0.6); if (c.t < 0.08) { c.t = 0; c.s = 'ok'; } }
+  }
+}
+
 // Moves a box with (optional) gravity and tile collision. Sets onGround / hitWall / hitHead.
 function moveBody(b, dt, noGrav) {
-  if (!noGrav) b.vy = Math.min(b.vy + GR() * dt, CONFIG.maxFall);
+  if (!noGrav) b.vy = Math.min(b.vy + GR() * (b.gs || 1) * dt, b.fallCap || CONFIG.maxFall);
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b.vx), Math.abs(b.vy)) * dt / 16)), sdt = dt / steps;
   b.onGround = false; b.hitWall = 0; b.hitHead = false;
   for (let i = 0; i < steps; i++) {
@@ -1763,7 +2013,7 @@ function loadLevel(idx, retry, seed, mapId) {
   if (LV.boss) spawnBoss(LV.bossAt[0], LV.bossAt[1]);
   initKillGoal();
   rebuildNav(); updateFlow();
-  setWorld(); renderMap(); updateCamera(0, true);
+  setupHazards(); setWorld(); renderMap(); updateCamera(0, true);
   SFX.music(songFor());
   if (G.career) Career.save();
 }
@@ -2495,7 +2745,7 @@ function stepPlayer(p, raw, dt) {
     } else if (p.onGround && inp.down && !p.crouch && p.h === STAND_H) { p.crouch = true; setHeight(p, LOW_H); }
     else if (p.crouch && (!inp.down || !p.onGround) && canStand(p)) { p.crouch = false; setHeight(p, STAND_H); }
     if (inp.down && p.jumpBuf > 0 && p.onGround && onPlank(p)) { p.drop = 0.25; p.jumpBuf = 0; p.onGround = false; p.coyote = 0; }
-    const spMul = (p.rally > 0 ? 1.25 : 1) * (p.boost > 0 ? 1.3 : 1) * (p.hasteT > 0 ? (p.hasteM || 1) : 1);
+    const zn = zoneOf(p); p.zone = zn; const spMul = (p.rally > 0 ? 1.25 : 1) * (p.boost > 0 ? 1.3 : 1) * (p.hasteT > 0 ? (p.hasteM || 1) : 1) * (zn === 'water' ? 0.7 : zn === 'sand' ? 0.5 : 1);
     if (p.slide > 0) p.vx = approach(p.vx, 0, (p.onGround ? 700 : 150) * dt);
     else {
       const target = inp.x * (p.crouch ? C.crouchSpeed : inp.sprint ? C.sprintSpeed : C.runSpeed) * spMul;
@@ -2515,7 +2765,7 @@ function stepPlayer(p, raw, dt) {
       if (p.coyote > 0 && (p.h === STAND_H || canStand(p))) {
         const slideJump = p.slide > 0;
         if (p.h !== STAND_H) setHeight(p, STAND_H);
-        p.crouch = false; p.slide = 0; p.vy = -C.jumpVel * (slideJump ? 0.92 : 1); if (slideJump) p.vx *= 1.08;
+        p.crouch = false; p.slide = 0; p.vy = -C.jumpVel * (slideJump ? 0.92 : 1) * (zn === 'sand' ? 0.62 : zn === 'water' ? 0.55 : 1); if (slideJump) p.vx *= 1.08;
         p.coyote = 0; p.jumpBuf = 0; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); dust(p.x + p.w / 2, p.y + p.h, 4);
       } else if (p.wall && p.wallCd <= 0) {
         p.vy = -C.wallJumpY; p.vx = -p.wall * C.wallJumpX; p.face = -p.wall; p.wallCd = 0.15; p.jumpBuf = 0;
@@ -2524,6 +2774,11 @@ function stepPlayer(p, raw, dt) {
     }
     if (!inp.jump && p.vy < 0 && p.noCut <= 0) p.vy += GR() * 1.3 * dt;
     if (p.dashT > 0) { p.dashT -= dt; p.vx = p.dashDir * 700; p.vy = 0; }
+    p.gs = zn === 'water' ? 0.32 : zn === 'sand' ? 0.5 : zn === 'up' ? 0.4 : 1; p.fallCap = zn === 'water' ? 130 : zn === 'sand' ? 95 : 0;
+    if (zn === 'water' && inp.jump) p.vy = Math.max(p.vy - 3200 * dt, -250);
+    if (zn === 'up') p.vy = Math.max(p.vy - 4200 * dt, -340);
+    { const wind = ((zn === 'windL' ? -1100 : zn === 'windR' ? 1100 : 0) + gustNow() * 650) * (p.onGround ? 1.7 : 1); if (wind && p.slide <= 0) p.vx += wind * dt; }
+    if (zn === 'sand' && p.onGround) { p.sandT = (p.sandT || 0) + dt; if (p.sandT > 2.2 && p.inv <= 0) { hurtPlayer(p, 5, 0, true); p.sandT = 1.6; } } else p.sandT = 0;
     moveBody(p, dt);
     if (G.n > 1 && p.vy >= 0) for (const o of G.players) {      // stand on a teammate's head
       if (o === p || o.dead || o.downed) continue;
@@ -2991,7 +3246,7 @@ function stepZombie(z, dt) {
     if (z.burn <= dt) z.poison = false;
     if (z.burnT <= 0) { z.burnT = 0.3; hurtZombie(z, 3 * (1 + 0.05 * (G.stage - 1)), 0, 0, null); if (z.dead) return; }
   }
-  const hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (1 + Math.min(0.2, DIFFSTEP.spd * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
+  const zzn = LV.hasZones ? zoneOf(z) : '', hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (1 + Math.min(0.2, DIFFSTEP.spd * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1) * (zzn === 'water' ? 0.6 : zzn === 'sand' ? 0.5 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
   const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestTarget(zx, zy);
   const dx = tg ? tg.x + tg.w / 2 - zx : 0, dy = tg ? tg.y + tg.h - zy : 0;
   if (!z.awake && Math.abs(dx) > 1400) return;
@@ -3296,24 +3551,25 @@ function hurtBoss(b, dmg, owner) {
 // ---------- bot path finding: bots know the stairs, jumps, drops, portals and grapple ledges of the level ----------
 const BW = 1, BJ = 2, BGAP = 3, BDROP = 4, BHOOK = 5, BFALL = 6, BPORT = 7;      // kinds of move
 function buildBotNav() {
+  const BAD = new Set([SPIKE, ELEC, LAVA, PISTON, QSAND, WATER, WINDUP]), nv = (x, y) => navValid(x, y) && !BAD.has(tileAt(x, y)) && !BAD.has(tileAt(x, y - 1)) && !(LV.sea && y * T > LV.sea.base - 4);      // bots keep out of hazards
   const w = LV.w, h = LV.h, n = w * h, rev = Array.from({ length: n }, () => []);
-  const stand = (x, y) => x >= 0 && x < w && navValid(x, y) && solidOrPlat(x, y + 1);
+  const stand = (x, y) => x >= 0 && x < w && nv(x, y) && solidOrPlat(x, y + 1);
   const add = (a, b, k, cost) => rev[b].push([a, k, cost]);
   const gm = LV.gmul || 1, UP = Math.max(3, Math.floor(3.2 / gm)), GAP = Math.max(4, Math.floor(4 / gm));
-  const ledges = []; for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) if (navValid(x, y) && solid(x, y + 1)) ledges.push([x, y]);
+  const ledges = []; for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) if (nv(x, y) && solid(x, y + 1)) ledges.push([x, y]);
   const byCol = Array.from({ length: w }, () => []); for (const l of ledges) byCol[l[0]].push(l[1]);
   for (let ty = 1; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
-    if (!navValid(tx, ty)) continue; const a = ty * w + tx;
+    if (!nv(tx, ty)) continue; const a = ty * w + tx;
     if (!solidOrPlat(tx, ty + 1)) {      // in the air: fall (you can steer a little)
-      for (const dx of [0, -1, 1]) if (navValid(tx + dx, ty + 1)) add(a, (ty + 1) * w + tx + dx, BFALL, dx ? 1.2 : 1);
+      for (const dx of [0, -1, 1]) if (nv(tx + dx, ty + 1)) add(a, (ty + 1) * w + tx + dx, BFALL, dx ? 1.2 : 1);
       continue;
     }
-    for (const d of [-1, 1]) if (navValid(tx + d, ty)) add(a, ty * w + tx + d, BW, 1);
-    if (!solid(tx, ty + 1) && navValid(tx, ty + 1)) add(a, (ty + 1) * w + tx, BDROP, 2);      // drop through a plank
+    for (const d of [-1, 1]) if (nv(tx + d, ty)) add(a, ty * w + tx + d, BW, 1);
+    if (!solid(tx, ty + 1) && nv(tx, ty + 1)) add(a, (ty + 1) * w + tx, BDROP, 2);      // drop through a plank
     for (let dy = 1; dy <= UP; dy++) {      // jump up: straight up first, then across
       if (solid(tx, ty - dy - 1)) break;
       for (let dx = -2; dx <= 2; dx++) { const bx = tx + dx, by = ty - dy; if (!stand(bx, by)) continue;
-        let clear = true; for (let k = 1; k <= Math.abs(dx) && clear; k++) clear = navValid(tx + Math.sign(dx) * k, by); if (clear) add(a, by * w + bx, BJ, 2 + dy * 0.5 + Math.abs(dx)); }
+        let clear = true; for (let k = 1; k <= Math.abs(dx) && clear; k++) clear = nv(tx + Math.sign(dx) * k, by); if (clear) add(a, by * w + bx, BJ, 2 + dy * 0.5 + Math.abs(dx)); }
     }
     for (const dir of [-1, 1]) for (let dx = 2; dx <= GAP; dx++) {      // jump a hole
       if (solidOrPlat(tx + dir, ty + 1)) break;
@@ -3485,8 +3741,10 @@ function terrainStep(dt) {
     p.padCd = (p.padCd || 0) - dt; p.portalCd = (p.portalCd || 0) - dt;
     const x0 = Math.floor(p.x / T), x1 = Math.floor((p.x + p.w - 0.01) / T), y0 = Math.floor(p.y / T), y1 = Math.floor((p.y + p.h - 0.01) / T);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      const v = tileAt(tx, ty); if (v !== SPIKE && v !== PAD && v !== ELEC) continue; const X = tx * T, Y = ty * T, side = p.x + p.w / 2 < X + T / 2 ? -1 : 1;
-      if (v === SPIKE) { if (overlap(p, { x: X + 5, y: Y + T - 22, w: T - 10, h: 22 })) hurtPlayer(p, 16, side, true); }
+      const v = tileAt(tx, ty); if (v !== SPIKE && v !== PAD && v !== ELEC && v !== LAVA && v !== PISTON) continue; const X = tx * T, Y = ty * T, side = p.x + p.w / 2 < X + T / 2 ? -1 : 1;
+      if (v === LAVA) { if (overlap(p, { x: X + 3, y: Y + 8, w: T - 6, h: T - 8 })) { if (p.inv <= 0) { hurtPlayer(p, 22, side, true); } if (p.vy > -300 && !p.downed) { p.vy = -650; p.onGround = false; } } }
+      else if (v === PISTON) { if (pistonOn(tx, t) && overlap(p, { x: X + 2, y: Y, w: T - 4, h: T })) { hurtPlayer(p, 18, side, true); if (!p.downed) p.vy = -380; } }
+      else if (v === SPIKE) { if (overlap(p, { x: X + 5, y: Y + T - 22, w: T - 10, h: 22 })) hurtPlayer(p, 16, side, true); }
       else if (v === ELEC) { if (elecOn(tx, t) && overlap(p, { x: X + 4, y: Y + 6, w: T - 8, h: T - 6 })) hurtPlayer(p, 15, side, true); }
       else if (p.padCd <= 0 && p.vy >= 0 && p.y + p.h > Y + T * 0.5) {
         p.vy = -CONFIG.jumpVel * 1.62 * Math.sqrt(LV.gmul || 1); p.onGround = false; p.coyote = 0; p.padCd = 0.25; p.noCut = 1.1; p.sy = 1.35; p.sx = 0.75; p.slide = 0; if (p.rope) { p.rope = null; p.hook = null; }
@@ -3501,12 +3759,15 @@ function terrainStep(dt) {
         SFX.play('ropeRelease'); ring(px, py, 40, pr.col); ring(b[0] * T + T / 2, b[1] * T - 36, 40, pr.col); burst(b[0] * T + T / 2, b[1] * T - 36, 10, { colors: [pr.col, '#fff'], smin: 60, smax: 220 }); updateCamera(0, true);
       }
     }
+    for (const b of (LV.balls || [])) { const q = ballPos(b, t), cx = p.x + p.w / 2, cy = p.y + p.h / 2; if (Math.hypot(q.x - cx, q.y - cy) < b.r + 16 && p.inv <= 0) { hurtPlayer(p, 20, Math.sign(cx - q.x) || 1, true); if (!p.downed) { p.vy = -420; p.vx = (Math.sign(cx - q.x) || 1) * 320; } } }
     if (ay !== null && p.y + p.h > ay + 8) { hurtPlayer(p, 14, 0, true); if (Math.random() < 0.5) burst(p.x + p.w / 2, ay, 2, { colors: ['#b6ff4a', '#7ad12a'], smin: 30, smax: 120, up: 120 }); }
     if (cx !== null && p.x + p.w / 2 < cx) hurtPlayer(p, 26, 1, true);
   }
+  stepCrumbs(dt);
   if (Net.isClient()) return;
   for (const z of G.zs) {
     if (z.dead || ZTYPES[z.type].static) continue;
+    if (LV.hasZones && tileAt(Math.floor((z.x + z.w / 2) / T), Math.floor((z.y + z.h - 4) / T)) === LAVA) { z.dead = true; burst(z.x + z.w / 2, z.y + z.h / 2, 10, { colors: ['#ff9a2a', '#ffd04a', '#ff4a1a'], smin: 60, smax: 220, up: 120 }); continue; }
     if (z.onGround) { const gt = groundTile(z); if (gt === CONV_L || gt === CONV_R) { const d = (gt === CONV_R ? 1 : -1) * 95 * dt; z.x += d; if (hitTile(z)) z.x -= d; } }
     if ((ay !== null && z.y + z.h > ay + 10) || (cx !== null && z.x + z.w / 2 < cx)) { z.dead = true; burst(z.x + z.w / 2, z.y + z.h / 2, 8, { colors: ['#9be15d', '#5fae3a'], smin: 60, smax: 200 }); }
   }
@@ -3747,6 +4008,26 @@ const WORLDS = {
   bunker: mkW(['#0e1408', '#1c2610', '#2a3818'], ['pillars', '#18220c'], ['pipes', '#101808'], ['concrete', '#6a7058', '#464c38', '#8c9478'], ['hazard', '#f2c032', '#22260e'], ['#7a8060', '#48503a'], { indoor: true, wall: wall('#46502e', '#505c36', '#2c341c', 'block'), art: 'warning', amb: ['dust', '#d0e8a0'] }),
   train: mkW(['#ff7a5a', '#ffb46a', '#fff0b0'], ['mesas', '#c86a5a'], ['cacti', '#7a3a3a'], ['wagon', '#c8362e', '#8a201c', '#f06a52'], ['plain', '#7a7e8a', '#c8ccd8'], ['#7a7e8a', '#3c404a'], { orb: 'sun', fog: '200,120,80', amb: ['wind', '#ffffff'], scroll: 220 }),
   warzone: mkW(['#2a2a30', '#6a5a52', '#c08a5a'], ['ruins', '#4a4246'], ['ruins', '#2c2628'], ['sandbag', '#a89466', '#786842', '#c8b486'], ['plain', '#8a7c52', '#b8a876'], ['#7a6a48', '#483c24'], { orb: 'sun', fog: '90,70,60', fg: 'wire', amb: ['ash', '#ffa060'] }),
+  quicksand: mkW(['#f6b96a', '#f8d79a', '#fff0c8'], ['mesas', '#c8905a'], ['cacti', '#8a5a3a'], ['sandblk', '#d9b968', '#a8873a', '#f0d890'], ['plain', '#e8cd85', '#fff0b0'], ['#b8884a', '#6a4a22'], { orb: 'sun', fog: '240,190,110', amb: ['dust', '#f4d49a'] }),
+  crumble: mkW(['#2a1a40', '#c0524a', '#ffb070'], ['mesas', '#7a3a4a'], ['mesas', '#4a2038'], ['strata', '#a87050', '#6e4630', '#d09870'], ['plain', '#d8b890', '#f4dcc0'], ['#a06a36', '#5c3a1a'], { orb: 'sun', fog: '200,90,60', amb: ['ash', '#ffb070'] }),
+  conveyor: mkW(['#222a44', '#3a4466', '#5a6a92'], ['city', '#2c3454'], ['city', '#1c2238'], ['metal', '#7a8498', '#4e566a', '#a8b2c8'], ['hazard', '#f2c032', '#22262e'], ['#a0a8bc', '#5a6278'], { orb: 'moon', amb: ['spark', '#ffd070'] }),
+  updraft: mkW(['#6ac0f8', '#bfe6ff', '#ffffff'], ['mountains', '#a0c8f0'], ['hills', '#7ab8e0'], ['panel', '#cfd8e8', '#98a6c0', '#f4f8ff'], ['neon', '#4dd8ff', '#e8fbff'], ['#e8eefc', '#8a98b8'], { orb: 'sun', amb: ['leaf', '#ffffff'] }),
+  zipline: mkW(['#ffb15a', '#ffd89a', '#fff0cc'], ['mesas', '#d08050'], ['mesas', '#a05a38'], ['strata', '#c87a44', '#9a5428', '#e89c62'], ['wood', '#a8783c', '#d0a060'], ['#a06a36', '#5c3a1a'], { orb: 'sun', fog: '240,170,100', amb: ['wind', '#ffffff'] }),
+  boulder: mkW(['#3a8a5a', '#8ad0a0', '#f0f0b0'], ['jungle', '#2a6a40'], ['jungle', '#1a4a2a'], ['moss', '#6a7a4a', '#44522c', '#8a9c60'], ['moss', '#58b030', '#a8e060'], ['#8a6a3a', '#4a3418'], { orb: 'sun', fg: 'fern', amb: ['leaf', '#c8ff70'] }),
+  spring: mkW(['#ff9ad0', '#ffd0ec', '#fff0fa'], ['hills', '#ffb8d8'], ['hills', '#ff8ac0'], ['neonblk', '#8a40c8', '#5a2a90', '#ff7ae0'], ['neon', '#ff5ac8', '#ffd0f4'], ['#ffd84a', '#c89a10'], { orb: 'sun', amb: ['confetti', '#ffffff'] }),
+  piston: mkW(['#1c1c28', '#2c2c44', '#444468'], ['pipes', '#242438'], ['pipes', '#16162a'], ['metal', '#8890a4', '#585e74', '#b8c0d8'], ['hazard', '#ff8a1e', '#241810'], ['#7a8098', '#444a60'], { indoor: true, wall: wall('#3c4054', '#454a60', '#2a2c3c', 'block'), art: 'gears', amb: ['spark', '#ffb040'] }),
+  minecart: mkW(['#140e08', '#2a1e12', '#3e2c1a'], ['stalactites', '#241a10'], ['beams', '#5a3a20'], ['rock', '#7a5c42', '#52402e', '#9c7c5c'], ['wood', '#a8783c', '#d0a060'], ['#a8783c', '#6a4a22'], { amb: ['dust', '#e0c090'], art: 'ore' }),
+  wreck: mkW(['#8a98a8', '#bcc6d0', '#e8ecf0'], ['city', '#7a8696'], ['cranes', '#4a5360'], ['concrete', '#7e8a8e', '#565f64', '#a6b0b4'], ['hazard', '#f2c032', '#2a2a30'], ['#8a7a5a', '#52462e'], { orb: 'sun', fg: 'wire', amb: ['dust', '#ffffff'] }),
+  shipwreck: mkW(['#0c4a7a', '#1a78a8', '#3ab0d0'], ['mountains', '#14608a'], ['jungle', '#0e4a6a'], ['hull', '#7a5a3a', '#4e3820', '#a88458'], ['plain', '#c8b888', '#f0e8c0'], ['#9a7a4a', '#5a421e'], { fog: '10,80,120', amb: ['bubble', '#bff4ff'] }),
+  waterfall: mkW(['#6ad0f0', '#bff0ff', '#fffbe8'], ['mountains', '#7ab0d0'], ['jungle', '#2a8a5a'], ['stone', '#8a9ab0', '#5a6a80', '#b8c8dc'], ['moss', '#58c050', '#a8f070'], ['#b0a070', '#6a5a30'], { orb: 'sun', fg: 'fern', amb: ['splash', '#cfeaff'] }),
+  floes: mkW(['#5a8ac8', '#a8d0f0', '#f0faff'], ['mountains', '#c0d8f0'], ['mountains', '#8ab0d8'], ['crystalblk', '#6ab0e0', '#3a80b8', '#b8e8ff'], ['snow', '#ffffff', '#e0f0ff'], ['#c8ecff', '#6aa8d0'], { amb: ['snow', '#ffffff'] }),
+  lava: mkW(['#2a0808', '#6a1a0a', '#c8421a'], ['mountains', '#4a1408'], ['stalactites', '#2a0a06'], ['lavarock', '#4a3a40', '#2a1e24', '#ff7a2a'], ['plain', '#5a4850', '#8a7078'], ['#6a5a50', '#3a2e28'], { amb: ['ash', '#ff9a4a'] }),
+  tornado: mkW(['#3a3a58', '#6a6a8a', '#a8a8c0'], ['mountains', '#4a4a68'], ['barns', '#6a4a4a'], ['dirt', '#7a6a4a', '#5a4a2e', '#9a8a62'], ['grass', '#6a9a3a', '#a0c860'], ['#9a7a4a', '#5a421e'], { fog: '70,60,90', amb: ['leaf', '#c8b070'] }),
+  blizzard: mkW(['#c8d8e8', '#e8f0f8', '#ffffff'], ['mountains', '#a8c0d8'], ['pines', '#7a98b8'], ['crystalblk', '#7ab8e8', '#4a88c0', '#c8eaff'], ['snow', '#ffffff', '#e0f0ff'], ['#c8ecff', '#6aa8d0'], { fog: '210,225,245' }),
+  sandstorm: mkW(['#d8a050', '#eac47a', '#f8e0a8'], ['pyramids', '#c09050'], ['ruins', '#8a6a3a'], ['sandstone', '#e0b44a', '#a87c26', '#ffd878'], ['plain', '#e8cd85', '#fff0b0'], ['#b8884a', '#6a4a22'], { orb: 'sun', fog: '230,180,100' }),
+  monsoon: mkW(['#2a3a58', '#4a5a7a', '#7a8aa8'], ['city', '#3a4864'], ['city', '#222c44'], ['brick', '#8a5a4a', '#5e3a30', '#b07a68'], ['stone', '#a8a4b4', '#cac6d8'], ['#8a7a5a', '#52462e'], { fog: '50,70,110' }),
+  fogmarsh: mkW(['#8aa89a', '#b8d0c0', '#dcecdc'], ['jungle', '#6a8a70'], ['deadtrees', '#3a5a48'], ['dirt', '#56462a', '#3a2e1a', '#6e5c38'], ['moss', '#7a9a24', '#a8c840'], ['#6a5230', '#3a2c18'], { fg: 'reeds', amb: ['firefly', '#e8ff80'] }),
+  tide: mkW(['#ffb08a', '#ffd8b0', '#fff2d8'], ['hills', '#ffc0a0'], ['jungle', '#4a8a7a'], ['rock', '#8a8a98', '#5a5a68', '#b0b0c0'], ['moss', '#4a9a6a', '#8ad8a0'], ['#8a7a5a', '#52462e'], { orb: 'sun', amb: ['splash', '#ffffff'] }),
   garage: mkW(['#101418', '#182018', '#1d2a22'], ['pillars', '#161e1a'], ['pipes', '#101612'], ['concrete', '#555962', '#383b42', '#747984'], ['hazard', '#f2c032', '#1d1d22'], ['#6a7078', '#3a3f46'], { indoor: true, amb: ['dust', '#a0ffc0'] }),
 };
 const VARIANTS = [{ id: 'day', tint: null, block: null }, { id: 'sunset', tint: 'rgba(255,110,50,0.30)', block: 'rgba(255,120,40,0.16)' }, { id: 'night', tint: 'rgba(8,10,60,0.52)', block: 'rgba(30,40,130,0.28)' }, { id: 'mist', tint: 'rgba(215,230,240,0.34)', block: 'rgba(190,225,220,0.16)' }];
@@ -3920,6 +4201,9 @@ function drawBlockFront(X, Y, tx, ty, capTop) {
     case 'concrete': r(0, T - 3, T, 3, dark); r(0, 0, 2, T, dark); for (let i = 0; i < 3; i++) el(6 + h(i) % 28, 6 + (h(i) >> 5) % 28, 1.8, 1.8, dark); if (h(7) % 5 === 0) ln([T, 8, 24, 18, 28, 32], dark, 2); if (h(8) % 9 === 0) r(6, 14, 28, 10, light); break;
     case 'neonblk': ctx.strokeStyle = light; ctx.globalAlpha = 0.85; ctx.lineWidth = 2.5; ctx.strokeRect(X + 5, Y + 5, T - 10, T - 10); ctx.globalAlpha = 0.35; ctx.strokeRect(X + 12, Y + 12, T - 24, T - 24); ctx.globalAlpha = 1; if (h(1) % 4 === 0) el(20, 20, 4, 4, '#4dffd6'); break;
     case 'crate': ctx.strokeStyle = dark; ctx.lineWidth = 4; ctx.strokeRect(X + 3, Y + 3, T - 6, T - 6); ln(h(1) % 2 ? [4, 4, T - 4, T - 4] : [T - 4, 4, 4, T - 4], dark, 5); r(5, 5, T - 10, 2, light); break;
+    case 'sandblk': { r(0, 12, T, 2, dark); r(0, 27, T, 2, dark); r(3, 4, 14, 3, light); r(22, 18, 12, 3, light); for (let i = 0; i < 3; i++) el(6 + h(i) % 28, 8 + (h(i) >> 5) % 26, 2, 1.4, dark); break; }
+    case 'lavarock': { r(0, T - 4, T, 4, dark); ln([4, 6, 14, 18, 10, 30], light, 2.4); ln([26, 4, 30, 16, 22, 34], light, 2); if (h(3) % 4 === 0) el(24, 24, 6, 4, 'rgba(255,140,40,0.55)'); r(2, 2, 10, 3, 'rgba(255,255,255,0.12)'); break; }
+    case 'hull': { for (let i = 0; i < 4; i++) { r(0, i * 10, T, 2, dark); } for (const [x, y] of [[6, 5], [33, 15], [6, 25], [33, 35]]) el(x, y, 1.8, 1.8, light); r(0, 0, 2, T, dark); break; }
     case 'wagon': r(0, 4, T, 3, light); r(0, T - 8, T, 8, dark); r(0, 0, 2, T, dark); if (ty % 2 === 0 && tx % 2 === 0) { rr(X + 8, Y + 10, 26, 18, 4); fs('#ffe9a0', 2.5); } else for (let i = 0; i < 3; i++) el(8 + i * 12, T - 14, 2, 2, light); break;
     case 'sandbag': for (let i = 0; i < 2; i++) { const y = i * 20, o = ((ty + i) % 2) * 20; for (const x of [o - 20, o + 20]) { ctx.save(); ctx.beginPath(); ctx.rect(X, Y, T, T); ctx.clip(); rr(X + x - 19, Y + y + 1, 38, 18, 8); ctx.fillStyle = main; ctx.fill(); ctx.strokeStyle = dark; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = light; ctx.fillRect(X + x - 10, Y + y + 4, 18, 2.5); ctx.restore(); } } break;
   }
@@ -4039,10 +4323,102 @@ function drawInterior() {
   }
 }
 const isSolidDraw = (tx, ty) => { const v = tileAt(tx, ty); return v === S || v === B || v === BEAM || v === CONV_L || v === CONV_R || v === ICE; };
+// ---------- the new tiles: crumbling floor, quicksand, lava, water, wind, pistons, wrecking balls ----------
+function drawNewTile(v, tx, ty, t) {
+  const X = tx * T, Y = ty * T, topOpen = tileAt(tx, ty - 1) !== v;
+  const wave = (x, amp, sp) => Math.sin(x * 0.18 + t * sp) * amp;
+  if (v === CRUMB) {
+    const c = LV.crumbAt && LV.crumbAt.get(ty * LV.w + tx), shake = c && c.s === 'shake' ? Math.sin(t * 80 + tx) * 1.8 : 0, capTop = !isSolidDraw(tx, ty - 1) && tileAt(tx, ty - 1) !== CRUMB, D = DEPTH;
+    ctx.save(); ctx.translate(shake, 0);
+    if (!solid(tx + 1, ty)) { ctx.fillStyle = tint(WORLD.block[1], -0.38); ctx.beginPath(); ctx.moveTo(X + T, Y); ctx.lineTo(X + T + D, Y - D); ctx.lineTo(X + T + D, Y + T - D); ctx.lineTo(X + T, Y + T); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(15,12,30,0.65)'; ctx.lineWidth = 2; ctx.stroke(); }
+    if (capTop) { ctx.fillStyle = tint(WORLD.cap[1], 0.18); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + D, Y - D); ctx.lineTo(X + T + D, Y - D); ctx.lineTo(X + T, Y); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(15,12,30,0.65)'; ctx.lineWidth = 2; ctx.stroke(); }
+    drawBlockFront(X, Y, tx, ty, capTop); if (capTop) drawCap(X, Y, tx, false);
+    ctx.strokeStyle = 'rgba(30,20,10,0.6)'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(X + 6, Y + 3); ctx.lineTo(X + 15, Y + 17); ctx.lineTo(X + 10, Y + 25); ctx.lineTo(X + 22, Y + 37); ctx.moveTo(X + 31, Y + 4); ctx.lineTo(X + 25, Y + 15); ctx.stroke();
+    ctx.strokeRect(X + 1.5, Y + 1.5, T - 3, T - 3);
+    if (c && c.s === 'shake') { ctx.fillStyle = 'rgba(255,230,160,0.18)'; ctx.fillRect(X, Y, T, T); }
+    ctx.restore(); return;
+  }
+  if (v === LAVA) {
+    ctx.save(); const y0 = Y + (topOpen ? 7 : 0);
+    ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.moveTo(X, Y + T); ctx.lineTo(X, y0 + wave(X, 3, 3)); for (let x = 0; x <= T; x += 8) ctx.lineTo(X + x, y0 + (topOpen ? wave(X + x, 3, 3) : 0)); ctx.lineTo(X + T, Y + T); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffb02a'; for (let i = 0; i < 3; i++) { const bx = X + ((i * 14 + t * (8 + i * 3) + tx * 5) % T), by = Y + 14 + ((i * 17 + ty * 9) % 22) + Math.sin(t * 2 + i + tx) * 3; ctx.globalAlpha = 0.6; circ(bx, by, 3 + (i % 2) * 2); ctx.fill(); } ctx.globalAlpha = 1;
+    if (topOpen) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = 0; x <= T; x += 8) { const yy = y0 + wave(X + x, 3, 3); x ? ctx.lineTo(X + x, yy) : ctx.moveTo(X, yy); } ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(X + T / 2, y0, 2, X + T / 2, y0, 46); g.addColorStop(0, 'rgba(255,140,40,0.35)'); g.addColorStop(1, 'rgba(255,140,40,0)'); ctx.fillStyle = g; ctx.fillRect(X - 10, y0 - 46, T + 20, 46); }
+    ctx.restore(); return;
+  }
+  if (v === WATER) {
+    ctx.fillStyle = 'rgba(60,150,255,0.30)'; ctx.fillRect(X, Y, T, T);
+    if (topOpen) { ctx.strokeStyle = 'rgba(200,235,255,0.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); for (let x = 0; x <= T; x += 8) { const yy = Y + 2 + wave(X + x, 2, 2.4); x ? ctx.lineTo(X + x, yy) : ctx.moveTo(X, yy); } ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 2; i++) { const by = Y + T - ((t * 18 + i * 20 + tx * 7) % T); circ(X + 8 + i * 20 + Math.sin(t * 2 + i) * 3, by, 1.8); ctx.fill(); }
+    return;
+  }
+  if (v === QSAND) {
+    ctx.fillStyle = '#d9b968'; ctx.fillRect(X, Y + (topOpen ? 5 : 0), T, T - (topOpen ? 5 : 0));
+    ctx.strokeStyle = 'rgba(150,110,40,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 2; k++) { const yy = Y + 14 + k * 14; for (let x = 0; x <= T; x += 6) { const y2 = yy + Math.sin((X + x) * 0.2 + t * 0.9 + k) * 2; x ? ctx.lineTo(X + x, y2) : ctx.moveTo(X, y2); } } ctx.stroke();
+    if (topOpen) { ctx.fillStyle = '#f0d890'; ctx.fillRect(X, Y + 5, T, 4); ctx.fillStyle = 'rgba(0,0,0,0.12)'; for (let i = 0; i < 3; i++) { const bx = X + (i * 14 + 5 + t * 6) % T; circ(bx, Y + 8, 2 + (i % 2)); ctx.fill(); } }
+    return;
+  }
+  if (v === WINDL || v === WINDR || v === WINDUP) {
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      if (v === WINDUP) { const x = X + 8 + i * 12, yy = Y + T - ((t * 70 + i * 17 + ty * 11) % T); ctx.moveTo(x, yy); ctx.lineTo(x, yy - 14); }
+      else { const d = v === WINDR ? 1 : -1, yy = Y + 8 + i * 12, xx = X + (((t * 90 * d + i * 23 + tx * 13) % T) + T) % T; ctx.moveTo(xx, yy); ctx.lineTo(xx + d * 16, yy); }
+    }
+    ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); const c = v === WINDUP ? [X + T / 2, Y + T / 2] : [X + T / 2, Y + T / 2], a = v === WINDL ? Math.PI : v === WINDR ? 0 : -Math.PI / 2; ctx.translate(c[0], c[1]); ctx.rotate(a); ctx.moveTo(10, 0); ctx.lineTo(-4, -9); ctx.lineTo(-4, 9); ctx.closePath(); ctx.fill(); ctx.restore(); return;
+  }
+  if (v === PISTON) {
+    const on = pistonOn(tx, t), warn = pistonWarn(tx, t), ext = on ? 1 : 0.18, shake = warn ? Math.sin(t * 70) * 1.3 : 0;
+    ctx.fillStyle = '#5a6078'; rr(X + 2, Y + T - 12, T - 4, 12, 3); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#9aa0b8'; rr(X + 12 + shake, Y + T - 12 - (T - 12) * ext, T - 24, (T - 12) * ext + 2, 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = on ? '#ff6a3a' : '#c8ccd8'; rr(X + 5 + shake, Y + T - 18 - (T - 14) * ext, T - 10, 10, 3); ctx.fill(); ctx.stroke();
+    if (warn) { ctx.fillStyle = 'rgba(255,200,60,0.9)'; ctx.fillRect(X + T - 8, Y + T - 8, 4, 4); }
+    return;
+  }
+  if (v === BALL) { ctx.fillStyle = '#6a7088'; rr(X + 6, Y + 4, T - 12, 14, 4); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = '#c8ccd8'; circ(X + T / 2, Y + 11, 3); ctx.fill(); }
+}
+function drawBalls(ox, vw) {
+  for (const b of (LV.balls || [])) {
+    if (b.ax < ox - 260 || b.ax > ox + vw + 260) continue; const q = ballPos(b, G.lvT);
+    ctx.lineCap = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(b.ax, b.ay); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.strokeStyle = '#a8aec0'; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a * 2 + G.t);
+    ctx.fillStyle = '#c8ccd8'; for (let i = 0; i < 8; i++) { ctx.save(); ctx.rotate(i * Math.PI / 4); ctx.beginPath(); ctx.moveTo(b.r - 4, -6); ctx.lineTo(b.r + 11, 0); ctx.lineTo(b.r - 4, 6); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
+    circ(0, 0, b.r); fs('#4a4f68', 3.5); ctx.fillStyle = 'rgba(255,255,255,0.28)'; circ(-8, -9, 7); ctx.fill(); ctx.restore();
+  }
+}
+function drawSea(ox, oy, vw, vh) {      // sea level: translucent water with waves, bubbles and foam
+  if (!LV.sea) return; const y = seaY(), bot = oy + vh + 10; if (y > bot) return; const t = G.t, x0 = ox - 20, x1 = ox + vw + 20;
+  const g = ctx.createLinearGradient(0, y, 0, Math.max(y + 60, bot)); g.addColorStop(0, 'rgba(70,170,255,0.38)'); g.addColorStop(1, 'rgba(20,70,160,0.62)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0, bot); for (let x = x0; x <= x1; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.045 + t * 2) * 4 + Math.sin(x * 0.11 - t * 1.4) * 2); ctx.lineTo(x1, bot); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(220,245,255,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = x0; x <= x1; x += 16) { const yy = y + Math.sin(x * 0.045 + t * 2) * 4 + Math.sin(x * 0.11 - t * 1.4) * 2; x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (let i = 0; i < 26; i++) { const bx = x0 + ((i * 97 + 31) % Math.max(1, vw + 40)), by = y + 20 + ((i * 53 + 400 - t * (24 + i % 5 * 8)) % Math.max(40, bot - y - 20)); if (by > y + 10 && by < bot) { circ(bx, by, 1.6 + (i % 3)); ctx.fill(); } }
+}
+function drawBoulder(cx, ox, oy, vw, vh) {      // the giant rolling boulder that chases you
+  const fy = ((LV.chase && LV.chase.fy) || LV.h - 4) * T, r = 190, x = cx - 150, y = fy - r + 8;
+  if (x < ox - r - 100) return;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, fy + 2, r * 0.9, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(cx / r);
+  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, 20, 0, 0, r); g.addColorStop(0, '#a89a86'); g.addColorStop(1, '#4e4438'); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(30,22,14,0.7)'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.2); ctx.lineTo(-r * 0.2, -r * 0.05); ctx.lineTo(-r * 0.1, r * 0.35); ctx.moveTo(r * 0.3, -r * 0.6); ctx.lineTo(r * 0.1, -r * 0.25); ctx.lineTo(r * 0.5, r * 0.05); ctx.moveTo(-r * 0.3, r * 0.6); ctx.lineTo(0, r * 0.4); ctx.stroke();
+  ctx.fillStyle = 'rgba(30,22,14,0.35)'; for (const [a, b, s] of [[0.5, -0.6, 22], [-0.55, 0.3, 28], [0.2, 0.55, 18], [-0.2, -0.65, 16]]) { circ(a * r, b * r, s); ctx.fill(); }
+  ctx.restore();
+  for (let i = 0; i < 10; i++) { ctx.fillStyle = 'rgba(180,160,130,' + (0.5 - i * 0.04) + ')'; circ(x + r * 0.75 + (i * 21) % 90 + Math.sin(G.t * 6 + i) * 6, fy - 6 - (i * 13) % 50, 6 + (i % 4) * 3); ctx.fill(); }
+}
+function drawWeather() {      // fog, sandstorm, blizzard, monsoon, storm: tint + drifting bits (screen space)
+  const w = LV.weather; if (!w || screen !== 'play') return; const t = G.t, gu = gustNow(), dir = gu >= 0 ? 1 : -1, wild = Math.abs(gu);
+  if (w === 'fog') {
+    ctx.fillStyle = 'rgba(185,205,200,0.30)'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 8; i++) { const x = ((i * 233 + t * (12 + i * 3) * (i % 2 ? 1 : -1)) % (W + 500) + W + 500) % (W + 500) - 250, y = H * 0.35 + (i % 4) * 70, g = ctx.createRadialGradient(x, y, 10, x, y, 230); g.addColorStop(0, 'rgba(225,238,232,0.30)'); g.addColorStop(1, 'rgba(225,238,232,0)'); ctx.fillStyle = g; ctx.fillRect(x - 230, y - 230, 460, 460); }
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.15, W / 2, H / 2, H * 0.75); vg.addColorStop(0, 'rgba(180,200,195,0)'); vg.addColorStop(1, 'rgba(160,185,178,0.55)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); return;
+  }
+  if (w === 'sand') { ctx.fillStyle = 'rgba(214,150,70,' + (0.2 + wild * 0.14) + ')'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(245,205,130,0.55)'; for (let i = 0; i < 70; i++) { const sp = 420 + (i % 5) * 90 + wild * 700, x = (((i * 211 + t * sp * dir) % (W + 100)) + W + 100) % (W + 100) - 50, y = (i * 97) % H; ctx.fillRect(x, y, 14 + wild * 22, 2); } return; }
+  if (w === 'blizzard') { ctx.fillStyle = 'rgba(225,238,255,' + (0.14 + wild * 0.14) + ')'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let i = 0; i < 150; i++) { const sp = 90 + (i % 6) * 26, x = (((i * 173 + t * (60 + wild * 520) * dir) % (W + 80)) + W + 80) % (W + 80) - 40, y = ((i * 97 + t * sp) % (H + 20)) - 10; circ(x, y, 1.5 + (i % 3)); ctx.fill(); } return; }
+  if (w === 'monsoon') { ctx.fillStyle = 'rgba(15,25,55,0.2)'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(200,215,255,0.4)'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let i = 0; i < 120; i++) { const x = (((i * 149 + t * 380 * (0.4 + wild * dir)) % (W + 160)) + W + 160) % (W + 160) - 80, y = ((i * 179 + t * 1100) % (H + 60)) - 30; ctx.moveTo(x, y); ctx.lineTo(x - 10 - wild * 12 * dir, y + 24); } ctx.stroke(); return; }
+  if (w === 'storm') { ctx.fillStyle = 'rgba(60,50,75,' + (0.2 + wild * 0.14) + ')'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(40,30,30,0.7)'; for (let i = 0; i < 40; i++) { const sp = 300 + (i % 5) * 80 + wild * 700, x = (((i * 233 + t * sp * dir) % (W + 100)) + W + 100) % (W + 100) - 50, y = (i * 83 + Math.sin(t * 2 + i) * 40 + H) % H; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 6 + i); ctx.fillRect(-4, -2, 8, 4); ctx.restore(); } }
+}
 function drawAnimWorld(ox, oy, vw, vh) {      // moving conveyor stripes, electric arcs, portals, levers
   const t = G.t, x0 = Math.max(0, Math.floor(ox / T) - 1), x1 = Math.min(LV.w - 1, Math.ceil((ox + vw) / T) + 1), y0 = Math.max(0, Math.floor(oy / T) - 1), y1 = Math.min(LV.h - 1, Math.ceil((oy + vh) / T) + 1);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    const v = grid[ty][tx]; if (v !== CONV_L && v !== CONV_R && v !== ELEC) continue; const X = tx * T, Y = ty * T;
+    const v = grid[ty][tx]; if (v >= CRUMB) { drawNewTile(v, tx, ty, t); continue; } if (v !== CONV_L && v !== CONV_R && v !== ELEC) continue; const X = tx * T, Y = ty * T;
     if (v === ELEC) {
       const on = elecOn(tx, G.lvT), warn = !on && ((G.lvT + (tx % 7) * 0.4) % 3.4) > 3.1;
       ctx.save(); ctx.lineCap = 'round'; if (on || warn) { ctx.strokeStyle = on ? '#bff6ff' : 'rgba(255,200,80,0.7)'; ctx.lineWidth = on ? 3 : 1.5; for (let k = 0; k < (on ? 2 : 1); k++) { ctx.beginPath(); ctx.moveTo(X + 8, Y + T - 24); for (let i = 1; i <= 5; i++) ctx.lineTo(X + 8 + i * ((T - 16) / 5), Y + T - 24 + (Math.random() - 0.5) * (on ? 16 : 6) - (i % 2) * 2); ctx.stroke(); }
@@ -4054,6 +4430,7 @@ function drawAnimWorld(ox, oy, vw, vh) {      // moving conveyor stripes, electr
       ctx.restore();
     }
   }
+  drawBalls(ox, vw);
   for (const [i, pr] of (LV.portals || []).entries()) for (const a of [pr.a, pr.b]) {
     const px = a[0] * T + T / 2, py = a[1] * T - 36; if (px < ox - 80 || px > ox + vw + 80) continue;
     ctx.save(); ctx.translate(px, py); ctx.globalCompositeOperation = 'lighter'; const gg = ctx.createRadialGradient(0, 0, 4, 0, 0, 46); gg.addColorStop(0, pr.col + 'aa'); gg.addColorStop(1, pr.col + '00'); ctx.fillStyle = gg; ctx.fillRect(-50, -50, 100, 100); ctx.globalCompositeOperation = 'source-over';
@@ -4075,7 +4452,7 @@ function drawAcidChase(ox, oy, vw, vh) {      // rising acid + the chasing horde
       ctx.fillStyle = 'rgba(220,255,140,0.7)'; for (let i = 0; i < 14; i++) { const bx = ox + ((i * 97 + G.t * 20) % vw), by = y + 14 + ((i * 53 + G.t * 40) % 140); circ(bx, by, 2 + (i % 3)); ctx.fill(); }
     }
   }
-  const cx = chaseX(); if (cx !== null && cx > ox - 200) {
+  const cx = chaseX(); if (cx !== null && LV.chase.boulder) drawBoulder(cx, ox, oy, vw, vh); else if (cx !== null && cx > ox - 200) {
     const g = ctx.createLinearGradient(cx - 260, 0, cx + 20, 0); g.addColorStop(0, 'rgba(30,0,10,0.95)'); g.addColorStop(1, 'rgba(120,20,40,0.85)'); ctx.fillStyle = g; ctx.fillRect(ox - 20, oy - 20, cx - ox + 40, vh + 40);
     ctx.fillStyle = '#2a0a14'; ctx.strokeStyle = OUT; ctx.lineWidth = 3;
     for (let i = 0; i < 9; i++) { const yy = oy + 30 + i * (vh / 9) + Math.sin(G.t * 5 + i) * 8, xx = cx - 10 + Math.sin(G.t * 6 + i * 1.7) * 10; ctx.beginPath(); ctx.ellipse(xx, yy, 34, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); circ(xx + 16, yy - 4, 4); ctx.fillStyle = '#ff4d4d'; ctx.fill(); circ(xx + 22, yy + 4, 3.4); ctx.fill(); ctx.fillStyle = '#2a0a14'; ctx.beginPath(); ctx.moveTo(xx + 20, yy + 12); ctx.lineTo(xx + 46, yy + 8 + Math.sin(G.t * 9 + i) * 6); ctx.lineTo(xx + 22, yy + 18); ctx.closePath(); ctx.fill(); ctx.stroke(); }
@@ -5024,6 +5401,7 @@ function render() {
   drawParts();
   if (LV.tutorial) drawTutArrow();
   drawAcidChase(ox, oy, vw, vh);
+  drawSea(ox, oy, vw, vh);
   if (LV.theme === 'dusk' && !LV.acid && WORLD.fog) {       // fog in the pits
     const fy = (LV.h - 4) * T, fg = ctx.createLinearGradient(0, fy, 0, LV.h * T + 200); fg.addColorStop(0, 'rgba(' + WORLD.fog + ',0)'); fg.addColorStop(0.5, 'rgba(' + WORLD.fog + ',0.75)'); fg.addColorStop(1, 'rgba(' + WORLD.fog + ',1)');
     ctx.fillStyle = fg; ctx.fillRect(ox, fy, vw, LV.h * T + 200 - fy);
@@ -5033,6 +5411,7 @@ function render() {
   drawAmbient();
   drawForeground();
   if (LV.rain) drawRain();
+  drawWeather();
   if (EVENT) drawEventFx();
   if (G.slowmo > 0) { ctx.fillStyle = 'rgba(80,140,255,0.12)'; ctx.fillRect(0, 0, W, H); }
   if (G.flashW > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.8, G.flashW * 1.6) + ')'; ctx.fillRect(0, 0, W, H); }
@@ -5544,8 +5923,8 @@ function drawScreen() {
 // ================= LEVEL CREATOR + ONLINE LEVELS (List 3) =================
 // Levels are saved as small JSON: { v, w, theme, tiles (w*18 chars: . # = - D), ents: [[kind, x, y, option]] }.
 // Anything loaded from the internet goes through cleanLevelData() first.
-const ED = { T: 24, top: 66, h: 18, minW: 30, maxW: 200, cols: 40 };
-const ED_TILES = { '.': E, '#': S, '=': P, '-': BEAM, 'D': DOOR, '^': SPIKE, 'J': PAD, '<': CONV_L, '>': CONV_R, 'I': ICE, 'Z': ELEC }, ED_CH = { [E]: '.', [S]: '#', [P]: '=', [BEAM]: '-', [DOOR]: 'D', [SPIKE]: '^', [PAD]: 'J', [CONV_L]: '<', [CONV_R]: '>', [ICE]: 'I', [ELEC]: 'Z' };
+const ED = { T: 24, top: 70, h: 18, minW: 30, maxW: 200, cols: 40 };
+const ED_TILES = { '.': E, '#': S, '=': P, '-': BEAM, 'D': DOOR, '^': SPIKE, 'J': PAD, '<': CONV_L, '>': CONV_R, 'I': ICE, 'Z': ELEC, 'C': CRUMB, 'Q': QSAND, 'L': LAVA, 'W': WATER, 'a': WINDL, 'b': WINDR, 'u': WINDUP, 'P': PISTON, 'O': BALL }, ED_CH = { [E]: '.', [S]: '#', [P]: '=', [BEAM]: '-', [DOOR]: 'D', [SPIKE]: '^', [PAD]: 'J', [CONV_L]: '<', [CONV_R]: '>', [ICE]: 'I', [ELEC]: 'Z', [CRUMB]: 'C', [QSAND]: 'Q', [LAVA]: 'L', [WATER]: 'W', [WINDL]: 'a', [WINDR]: 'b', [WINDUP]: 'u', [PISTON]: 'P', [BALL]: 'O' };
 const ED_COLS = { A: '#ff4d4d', B: '#46a8ff', C: '#7dff8a', D: '#ffd21e' }, ED_LETTERS = ['A', 'B', 'C', 'D'];
 const ED_TOOLS = [
   { id: 'block', label: 'BLOCK', tile: S }, { id: 'plank', label: 'PLANK', tile: P }, { id: 'beam', label: 'BEAM', tile: BEAM }, { id: 'door', label: 'DOOR', tile: DOOR },
@@ -5553,22 +5932,25 @@ const ED_TOOLS = [
   { id: 'k', label: 'KEY' }, { id: 'i', label: 'ITEM', opts: ['bandage', 'ammo', 'gun', 'shield'] }, { id: 's', label: 'START' }, { id: 'x', label: 'EXIT' },
   { id: 'spike', label: 'SPIKES', tile: SPIKE }, { id: 'pad', label: 'JUMP PAD', tile: PAD }, { id: 'convl', label: 'BELT LEFT', tile: CONV_L }, { id: 'convr', label: 'BELT RIGHT', tile: CONV_R }, { id: 'ice', label: 'ICE', tile: ICE }, { id: 'elec', label: 'ELECTRIC', tile: ELEC },
   { id: 'pt', label: 'PORTAL', opts: ED_LETTERS }, { id: 'lv', label: 'LEVER', opts: ED_LETTERS }, { id: 'gt', label: 'GATE', opts: ED_LETTERS }, { id: 'sp', label: 'SPAWN' },
+  { id: 'crumb', label: 'CRUMBLE', tile: CRUMB }, { id: 'qsand', label: 'QUICKSAND', tile: QSAND }, { id: 'lava', label: 'LAVA', tile: LAVA }, { id: 'water', label: 'WATER', tile: WATER },
+  { id: 'windl', label: 'WIND LEFT', tile: WINDL }, { id: 'windr', label: 'WIND RIGHT', tile: WINDR }, { id: 'windu', label: 'UPDRAFT', tile: WINDUP }, { id: 'piston', label: 'PISTON', tile: PISTON }, { id: 'ball', label: 'WRECKER', tile: BALL },
 ];
 const ED_OPT = [      // level-wide rules (the OPTIONS button)
   { k: 'g', label: 'GRAVITY', vals: ['NORMAL', 'LOW', 'MOON'], gm: [1, 0.62, 0.38] }, { k: 'a', label: 'RISING ACID', vals: ['OFF', 'SLOW', 'FAST'], sp: [0, 14, 28] },
   { k: 'c', label: 'CHASING HORDE', vals: ['OFF', 'SLOW', 'FAST'], sp: [0, 62, 98] }, { k: 'w', label: 'ZOMBIE WAVES', vals: ['OFF', '3', '4', '5', '6'], n: [0, 3, 4, 5, 6] }, { k: 'k', label: 'SKY', vals: ['AUTO', 'SPACE', 'CAVE'], sky: ['', 'space', 'cave'] },
+  { k: 'v', label: 'WATER LEVEL', vals: ['OFF', 'LOW', 'MEDIUM', 'HIGH', 'TIDE'] }, { k: 'e', label: 'WEATHER', vals: ['OFF', 'FOG', 'SANDSTORM', 'BLIZZARD', 'MONSOON', 'STORM'], w: ['', 'fog', 'sand', 'blizzard', 'monsoon', 'storm'] },
 ];
 const ED_THEMES = [{ id: 'sky', label: 'SKY' }, { id: 'rain', label: 'RAIN' }, { id: 'building', label: 'BUILDING' }, { id: 'garage', label: 'GARAGE' }];
 const ED_GUNS = ['shotgun', 'smg', 'rifle', 'revolver'];
 function newLevelData() {
   const w = 60; let t = ''; for (let y = 0; y < ED.h; y++) t += (y >= 15 ? '#' : '.').repeat(w);
-  return { v: 1, w, theme: 'sky', tiles: t, ents: [['s', 3, 14], ['x', w - 5, 14]], o: { g: 0, a: 0, c: 0, w: 0, k: 0 } };
+  return { v: 1, w, theme: 'sky', tiles: t, ents: [['s', 3, 14], ['x', w - 5, 14]], o: { g: 0, a: 0, c: 0, w: 0, k: 0, v: 0, e: 0 } };
 }
 function cleanLevelData(d) {      // checks + repairs a level (never trust data from the internet)
   try { if (typeof d === 'string') d = JSON.parse(d); } catch (e) { return null; }
   if (!d || typeof d !== 'object') return null;
   const w = Math.round(+d.w); if (!(w >= ED.minW && w <= ED.maxW)) return null;
-  const t = typeof d.tiles === 'string' ? d.tiles : ''; if (t.length !== w * ED.h || /[^.#=\-D^J<>IZ]/.test(t)) return null;
+  const t = typeof d.tiles === 'string' ? d.tiles : ''; if (t.length !== w * ED.h || /[^.#=\-D^J<>IZCQLWabuPO]/.test(t)) return null;
   const theme = ED_THEMES.some(x => x.id === d.theme) ? d.theme : 'sky', ents = []; let nb = 0, nz = 0;
   for (const e of Array.isArray(d.ents) ? d.ents.slice(0, 400) : []) {
     if (!Array.isArray(e)) continue; const [k, x, y, o] = e;
@@ -5615,6 +5997,8 @@ function buildCustom(d, meta) {      // turns level data into a playable level
   if (op.a) L.acid = { y0: ED.h * T, speed: od('a').sp[op.a], delay: 6 };
   if (op.c) L.chase = { x0: (L.start[0] - 9) * T, speed: od('c').sp[op.c], delay: 3 };
   if (op.k) L.sky = od('k').sky[op.k];
+  if (op.v) L.sea = op.v === 4 ? { base: 11.5 * T, amp: 2.2 * T, per: 10 } : { base: [0, 14.2, 11.6, 8.4][op.v] * T, amp: 4, per: 7 };
+  if (op.e) { L.weather = od('e').w[op.e]; if (op.e === 4) L.rain = true; }
   if (op.w) { L.waves = { count: od('w').n[op.w], size: 4 }; if (!L.spawns.length) for (const sx of [3, d.w - 4]) { let gy = 0; while (gy < ED.h - 1 && !solid(sx, gy)) gy++; if (solid(sx, gy) && gy > 1) L.spawns.push([sx, gy]); } }
   return L;
 }
@@ -5717,8 +6101,8 @@ function myLevelsClick(x, y) {
 const EDS = { d: null, draftId: null, tool: 0, opt: { z: 0, f: 0, i: 0 }, cam: 0, msg: '', msgT: 0, busy: false };
 const ED_BAR = { back: [6, 503, 84, 34], left: [96, 503, 48, 34], right: [150, 503, 48, 34], name: [204, 503, 200, 34], minus: [410, 503, 40, 34], plus: [500, 503, 40, 34],
   theme: [546, 503, 106, 34], test: [658, 503, 88, 34], save: [752, 503, 88, 34], publish: [846, 503, 108, 34] };
-const edToolRect = i => [4 + (i % 12) * 79, 4 + Math.floor(i / 12) * 30, 76, 28];
-const edOptRow = i => [W / 2 - 250, 128 + i * 50, 500, 40], ED_OPT_DONE = [W / 2 - 100, 392, 200, 44];
+const edToolRect = i => [4 + (i % 12) * 79, 3 + Math.floor(i / 12) * 22, 76, 20];
+const edOptRow = i => [W / 2 - 250, 114 + i * 42, 500, 36], ED_OPT_DONE = [W / 2 - 100, 420, 200, 42];
 function openEditor(d) { EDS.d = d; EDS.draftId = d.id; EDS.cam = 0; EDS.msg = ''; screen = 'create'; }
 function edDraft() { return Drafts.get(EDS.draftId); }
 function edSay(m) { EDS.msg = m; EDS.msgT = 3; }
@@ -5770,6 +6154,7 @@ function edIcon(k, o, x, y, s) {      // little picture for each thing you can p
   else if (k === 'x') { ctx.fillStyle = OUT; ctx.fillRect(x + 5, y + 2, 3, s - 2); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? '#fff' : OUT; ctx.fillRect(x + 8 + i * 3.5, y + 3 + j * 4, 3.5, 4); } }
 }
 function edTile(v, x, y, s) {
+  if (v >= CRUMB) { edTileNew(v, x, y, s); return; }
   if (v === S) { rr(x, y, s, s, 3); fs('#8a8fa8', 1.5); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x + 2, y + 2, s - 4, 3); }
   else if (v === P) { rr(x, y + 1, s, 7, 2); fs('#c08a4a', 1.5); }
   else if (v === BEAM) { rr(x, y + 4, s, s - 8, 2); fs('#f2c032', 1.5); ctx.fillStyle = OUT; for (let i = 0; i < 3; i++) ctx.fillRect(x + 3 + i * 8, y + 6, 3, s - 12); }
@@ -5779,6 +6164,16 @@ function edTile(v, x, y, s) {
   else if (v === CONV_L || v === CONV_R) { rr(x, y + 2, s, s - 4, 3); fs('#3a3f4d', 1.5); ctx.fillStyle = '#ffd21e'; const dr = v === CONV_R ? 1 : -1; for (const cx2 of [x + 7, x + 16]) { ctx.beginPath(); ctx.moveTo(cx2 - 3 * dr, y + 7); ctx.lineTo(cx2 + 3 * dr, y + s / 2); ctx.lineTo(cx2 - 3 * dr, y + s - 7); ctx.closePath(); ctx.fill(); } }
   else if (v === ICE) { rr(x, y, s, s, 2); fs('#bfe8ff', 1.5); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(x + 3, y + 3, 7, 2); }
   else if (v === ELEC) { ctx.fillStyle = '#46d9ff'; ctx.fillRect(x + 2, y + s - 12, 4, 12); ctx.fillRect(x + s - 6, y + s - 12, 4, 12); ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + 6, y + s - 10); ctx.lineTo(x + 11, y + s - 15); ctx.lineTo(x + 14, y + s - 9); ctx.lineTo(x + s - 6, y + s - 12); ctx.stroke(); }
+}
+function edTileNew(v, x, y, s) {
+  const k = s / 24;
+  if (v === CRUMB) { rr(x, y, s, s, 3); fs('#a8957a', 1.5); ctx.strokeStyle = 'rgba(40,28,16,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 5 * k, y + 2 * k); ctx.lineTo(x + 10 * k, y + 11 * k); ctx.lineTo(x + 7 * k, y + 16 * k); ctx.lineTo(x + 15 * k, y + 22 * k); ctx.stroke(); }
+  else if (v === QSAND) { rr(x, y + 3 * k, s, s - 3 * k, 2); fs('#d9b968', 1.5); ctx.strokeStyle = 'rgba(150,110,40,0.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x + 2 * k, y + 12 * k); ctx.quadraticCurveTo(x + 9 * k, y + 8 * k, x + 14 * k, y + 12 * k); ctx.quadraticCurveTo(x + 18 * k, y + 15 * k, x + 22 * k, y + 12 * k); ctx.stroke(); }
+  else if (v === LAVA) { rr(x, y + 3 * k, s, s - 3 * k, 2); fs('#ff5a1a', 1.5); ctx.fillStyle = '#ffd04a'; circ(x + 7 * k, y + 13 * k, 2.5 * k); ctx.fill(); circ(x + 16 * k, y + 17 * k, 2 * k); ctx.fill(); }
+  else if (v === WATER) { rr(x, y, s, s, 2); fs('rgba(70,150,255,0.7)', 1.5); ctx.strokeStyle = '#d8f0ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 2 * k, y + 8 * k); ctx.quadraticCurveTo(x + 7 * k, y + 4 * k, x + 12 * k, y + 8 * k); ctx.quadraticCurveTo(x + 17 * k, y + 12 * k, x + 22 * k, y + 8 * k); ctx.stroke(); }
+  else if (v === WINDL || v === WINDR || v === WINDUP) { rr(x, y, s, s, 3); fs('rgba(160,200,255,0.55)', 1.2); ctx.save(); ctx.translate(x + s / 2, y + s / 2); ctx.rotate(v === WINDL ? Math.PI : v === WINDR ? 0 : -Math.PI / 2); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(8 * k, 0); ctx.lineTo(-3 * k, -7 * k); ctx.lineTo(-3 * k, 7 * k); ctx.closePath(); ctx.fill(); ctx.fillRect(-9 * k, -2 * k, 7 * k, 4 * k); ctx.restore(); }
+  else if (v === PISTON) { rr(x + 2 * k, y + 16 * k, s - 4 * k, 7 * k, 2); fs('#5a6078', 1.2); rr(x + 8 * k, y + 3 * k, s - 16 * k, 14 * k, 2); fs('#9aa0b8', 1.2); rr(x + 4 * k, y + 1 * k, s - 8 * k, 6 * k, 2); fs('#ff6a3a', 1.2); }
+  else if (v === BALL) { ctx.strokeStyle = '#a8aec0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + s / 2, y + 1); ctx.lineTo(x + s / 2, y + 12 * k); ctx.stroke(); circ(x + s / 2, y + 16 * k, 6.5 * k); fs('#4a4f68', 1.5); ctx.fillStyle = '#c8ccd8'; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.arc(x + s / 2 + Math.cos(a) * 8 * k, y + 16 * k + Math.sin(a) * 8 * k, 1.4 * k, 0, 7); ctx.fill(); } }
 }
 function drawEditor() {
   edEdit(); const d = EDS.d; if (!d) { screen = 'mylevels'; return; }
@@ -5799,12 +6194,12 @@ function drawEditor() {
   ctx.fillStyle = OUT; ctx.fillRect(0, 0, W, ED.top - 2); ctx.fillRect(0, ED.top + ED.h * s, W, H);
   ED_TOOLS.forEach((t, i) => {
     const r = edToolRect(i), on = EDS.tool === i; panel(r[0], r[1], r[2], r[3], { r: 8, fill: on ? '#ffd21e' : '#ffffff', border: on ? '#ffd21e' : null });
-    if (t.tile !== undefined) edTile(t.tile, r[0] + 3, r[1] + 3, 22); else if (t.id !== 'erase') edIcon(t.id, t.opts ? t.opts[EDS.opt[t.id] || 0] : null, r[0] + 3, r[1] + 3, 22);
-    else { ctx.strokeStyle = '#e0262c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r[0] + 7, r[1] + 7); ctx.lineTo(r[0] + 21, r[1] + 21); ctx.moveTo(r[0] + 21, r[1] + 7); ctx.lineTo(r[0] + 7, r[1] + 21); ctx.stroke(); }
-    ui(t.label, r[0] + 51, r[1] + (t.opts ? 10 : 15), 8, INK, 'center', 900);
-    if (t.opts) ui(String(t.opts[EDS.opt[t.id] || 0]).toUpperCase().slice(0, 9), r[0] + 51, r[1] + 21, 8, '#2f7bff', 'center', 900);
+    if (t.tile !== undefined) edTile(t.tile, r[0] + 3, r[1] + 2, 16); else if (t.id !== 'erase') edIcon(t.id, t.opts ? t.opts[EDS.opt[t.id] || 0] : null, r[0] + 3, r[1] + 2, 16);
+    else { ctx.strokeStyle = '#e0262c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r[0] + 6, r[1] + 5); ctx.lineTo(r[0] + 16, r[1] + 15); ctx.moveTo(r[0] + 16, r[1] + 5); ctx.lineTo(r[0] + 6, r[1] + 15); ctx.stroke(); }
+    ui(t.label, r[0] + 47, r[1] + (t.opts ? 7 : 10.5), 8, INK, 'center', 900);
+    if (t.opts) ui(String(t.opts[EDS.opt[t.id] || 0]).toUpperCase().slice(0, 9), r[0] + 47, r[1] + 15, 7, '#2f7bff', 'center', 900);
   });
-  { const r = edToolRect(ED_TOOLS.length), anyOpt = (EDS.d.data.o && Object.values(EDS.d.data.o).some(v => v)); panel(r[0], r[1], r[2], r[3], { r: 8, fill: EDS.optOpen ? '#ffd21e' : '#ffffff', border: EDS.optOpen || anyOpt ? '#2f7bff' : null }); ui('OPTIONS', r[0] + r[2] / 2, r[1] + 11, 9, INK, 'center', 900); ui(anyOpt ? 'rules on' : 'gravity, acid...', r[0] + r[2] / 2, r[1] + 21, 7, '#2f7bff', 'center', 900); }
+  { const r = edToolRect(ED_TOOLS.length), anyOpt = (EDS.d.data.o && Object.values(EDS.d.data.o).some(v => v)); panel(r[0], r[1], r[2], r[3], { r: 8, fill: EDS.optOpen ? '#ffd21e' : '#ffffff', border: EDS.optOpen || anyOpt ? '#2f7bff' : null }); ui('OPTIONS', r[0] + r[2] / 2, r[1] + 7, 9, INK, 'center', 900); ui(anyOpt ? 'rules on' : 'water, weather...', r[0] + r[2] / 2, r[1] + 15, 7, '#2f7bff', 'center', 900); }
   const B = ED_BAR, dr = edDraft(), beaten = dr && dr.beaten && dr.beaten === levelHash(L);
   button(B.back, 'BACK', { size: 12 }); button(B.left, '<', {}); button(B.right, '>', {});
   button(B.name, (dr ? dr.name : 'Level').slice(0, 18), { size: 12 }); button(B.minus, '-', {}); ui(L.w + ' wide', B.minus[0] + 70, B.minus[1] + 21, 10, '#fff', 'center', 900); button(B.plus, '+', {});
@@ -5813,13 +6208,13 @@ function drawEditor() {
   button(B.publish, dr && dr.published ? 'PUBLISHED' : 'PUBLISH', { size: 12, primary: !!beaten && !(dr && dr.published) });
   if (EDS.optOpen) drawEdOptions();
   const hint = EDS.msgT > 0 ? EDS.msg : hc ? 'Tile ' + hc[0] + ', ' + hc[1] + '  ·  tap a tool again to change its type' : (beaten ? 'You beat this level - you can PUBLISH it!' : 'Build, then TEST it. Beat your own level to unlock PUBLISH.');
-  pill(W / 2, ED.top + ED.h * s - 16, hint, EDS.msgT > 0 ? '#ffe07a' : UI.dim, 'center', 11);
+  if (!EDS.optOpen) pill(W / 2, ED.top + ED.h * s - 16, hint, EDS.msgT > 0 ? '#ffe07a' : UI.dim, 'center', 11);
 }
 function drawEdOptions() {
-  dim(0.6); panel(W / 2 - 280, 86, 560, 370, { accent: '#2f7bff' }); ui('LEVEL OPTIONS', W / 2, 110, 20, INK, 'center', 900);
+  dim(0.6); panel(W / 2 - 280, 76, 560, 440, { accent: '#2f7bff' }); ui('LEVEL OPTIONS', W / 2, 98, 20, INK, 'center', 900);
   const o = EDS.d.data.o || (EDS.d.data.o = {});
-  ED_OPT.forEach((od, i) => { const r = edOptRow(i), v = o[od.k] || 0, hv = inRect(mouse.x, mouse.y, r); if (hv) uiHover = true; panel(r[0], r[1], r[2], r[3], { r: 10, flat: true, fill: hv ? '#fff8d6' : '#f0f3ff', border: hv ? UI.gold : '#c8d0f0' }); ui(od.label, r[0] + 16, r[1] + 21, 14, INK, 'left', 900); button([r[0] + r[2] - 150, r[1] + 5, 140, 30], od.vals[v], { size: 12, primary: v > 0 }); });
-  button(ED_OPT_DONE, 'DONE', { primary: true }); ui('Tap a row to change it. Zombie waves + nests lock your exit until they are cleared.', W / 2, 372, 10, '#6b7299', 'center', 700);
+  ED_OPT.forEach((od, i) => { const r = edOptRow(i), v = o[od.k] || 0, hv = inRect(mouse.x, mouse.y, r); if (hv) uiHover = true; panel(r[0], r[1], r[2], r[3], { r: 10, flat: true, fill: hv ? '#fff8d6' : '#f0f3ff', border: hv ? UI.gold : '#c8d0f0' }); ui(od.label, r[0] + 16, r[1] + 21, 14, INK, 'left', 900); button([r[0] + r[2] - 150, r[1] + 3, 140, 28], od.vals[v], { size: 12, primary: v > 0 }); });
+  button(ED_OPT_DONE, 'DONE', { primary: true }); ui('Tap a row to change it. Zombie waves + nests lock your exit until they are cleared.', W / 2, 482, 10, '#6b7299', 'center', 700);
 }
 function edValid() {
   const L = EDS.d.data; if (!L.ents.some(e => e[0] === 's')) return 'Place a START flag first'; if (!L.ents.some(e => e[0] === 'x')) return 'Place an EXIT flag first';
@@ -6741,7 +7136,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC }, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
