@@ -359,15 +359,15 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   let e1 = ''; try { D.startRun(1); D.screen = 'play'; const p0 = D.G.players[0], keep = p0.look; for (const k of D.SKINS) { p0.look = k; D.render(); p0.emote = { id: 3, t: 1 }; D.render(); p0.emote = null; } p0.look = keep; } catch (e) { e1 = e.message; }
   ok(!e1, 'every skin draws in a match (standing + dancing)' + (e1 ? ' ' + e1 : ''));
   D.screen = 'skins'; D.LOCK.tab = 'skins'; let e2 = ''; try { for (let pg = 0; pg < Math.ceil(D.SKINS.length / D.SKIN_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e2 = e.message; } ok(!e2, 'every LOCKER skin page draws' + (e2 ? ' ' + e2 : ''));
-  B.coins = 99999; B.owned = ['rook']; B.skin = 'rook'; D.LOCK.page = 0; const r0 = D.skinRect(1); D.skinsClick(r0[0] + 5, r0[1] + 5); ok(B.owned.includes('vee') && B.skin === 'vee', 'tapping a skin in the LOCKER buys + wears it');
-  D.LOCK.page = 3; const r5 = D.skinRect(2), k5 = D.SKINS[3 * D.SKIN_PER + 2], cb = B.coins; D.skinsClick(r5[0] + 5, r5[1] + 5); ok(B.owned.includes(k5.id) && B.coins === cb - k5.price, 'skins on later pages can be bought');
-  ok(D.CHAT.length === 150 && D.CHAT.filter(c => c.t === 's').length === 70 && D.CHAT.filter(c => c.t === 'e').length === 80 && new Set(D.CHAT.map(c => c.v)).size === 150, '150 quick-chat items: 70 phrases + 80 drawn emotes, all different');
+  B.coins = 99999; B.owned = ['rook']; B.skin = 'rook'; D.LOCK.page = 0; const r0 = D.skinRect(1); D.skinsClick(r0[0] + 5, r0[1] + 5); ok(!B.owned.includes('vee') && B.coins === 99999, 'tapping a skin you do not own does NOT buy it (crates only)'); B.owned = ['rook', 'vee']; D.skinsClick(r0[0] + 5, r0[1] + 5); ok(B.skin === 'vee', 'tapping a skin you own wears it');
+  D.LOCK.page = 3; const r5 = D.skinRect(2), k5 = D.SKINS[3 * D.SKIN_PER + 2], cb = B.coins; D.skinsClick(r5[0] + 5, r5[1] + 5); ok(!B.owned.includes(k5.id) && B.coins === cb, 'skins on later pages cannot be bought either');
+  ok(D.CHAT.length === 200 && D.CHAT.filter(c => c.t === 's').length === 70 && D.CHAT.filter(c => c.t === 'e').length === 130 && new Set(D.CHAT.map(c => c.v)).size === 200, '200 quick-chat items: 70 phrases + 130 drawn emotes, all different');
   ok(D.CHAT_FREE.length === 8 && D.CHAT_FREE.every(i => D.CHAT[i].price === 0) && D.CHAT.filter(c => c.price === 0).length === 8 && D.CHAT.every(c => c.price >= 0 && c.price < 3000), '8 starter items are free, the rest cost coins');
   B.coins = 0; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); ok(!B.buyChat(10) && !B.chatOwned.includes(10), "can't buy chat items without enough coins");
   B.coins = 5000; B.chatSlots = D.CHAT_FREE.slice(0, 5); ok(B.buyChat(10) && B.chatOwned.includes(10) && B.chatSlots.includes(10) && B.coins === 5000 - D.CHAT[10].price, 'buying a chat item spends coins and equips it (free slot)');
   B.chatSlots = D.CHAT_FREE.slice(); ok(B.buyChat(11) && !B.chatSlots.includes(11) && B.chatSlots.length === 8, 'you can only equip 8: a 9th bought item waits unequipped');
   ok(B.toggleChat(11) === 'full' && B.toggleChat(0) === 'removed' && B.chatSlots.length === 7 && B.toggleChat(11) === 'added' && B.chatSlots.length === 8 && B.toggleChat(120) === 'locked', 'equip / remove / full / locked all work');
-  { const ks = Object.keys(D.ICONS), want = D.EMOTE_LIST.map(e => e[0]); ok(ks.length === 80 && want.length === 80 && want.every(k => D.ICONS[k]) && new Set(want).size === 80, '80 hand-drawn game emotes (no emoji)');
+  { const ks = Object.keys(D.ICONS), want = D.EMOTE_LIST.map(e => e[0]); ok(ks.length === 130 && want.length === 130 && want.every(k => D.ICONS[k]) && new Set(want).size === 130, '130 hand-drawn game emotes (no emoji)');
     ok(D.CHAT.filter(c => c.t === 'e').every(c => c.ic && D.ICONS[c.ic]), 'every emote item points to a drawn icon');
     const bad = []; for (const k of ks) { try { D.drawIcon(k, 50, 50, 40); D.drawIcon(k, 50, 50, 58); } catch (e) { bad.push(k + ': ' + e.message); } } ok(!bad.length, 'every emote icon draws' + (bad.length ? ' (' + bad.join('; ') + ')' : ''));
     const ms = new Set(D.CHAT.map(c => c.mult)); ok([1, 2, 3, 4, 5].every(m => ms.has(m)), 'some items cost 2x, 3x, 4x and 5x more (' + [...ms].sort().join(',') + ')');
@@ -376,7 +376,30 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   const pk = B.pack(); ok(pk.length < 400 && /^v2:/.test(pk), 'saved format is small (' + pk.length + ' chars)'); const up = B.unpack(pk); ok(up.skins.length === B.owned.length && up.chat.length === B.chatOwned.length && up.slots.join() === B.chatSlots.join(), 'saved format reads back exactly');
   ok(B.unpack('rook,camo').skins.join() === 'rook,camo', 'old saved accounts (plain list) still load');
   D.screen = 'skins'; D.LOCK.tab = 'emotes'; let e3 = ''; try { for (let pg = 0; pg < Math.ceil(D.CHAT.length / D.CHAT_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e3 = e.message; } ok(!e3, 'EMOTES shop pages draw' + (e3 ? ' ' + e3 : ''));
-  D.LOCK.page = 0; B.coins = 1000; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); const cr = D.chatCardRect(5); D.skinsClick(cr[0] + 5, cr[1] + 5); ok(B.chatOwned.includes(5) && B.coins < 1000, 'tapping an emote card buys it');
+  D.LOCK.page = 0; B.coins = 1000; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); const cr = D.chatCardRect(5); D.skinsClick(cr[0] + 5, cr[1] + 5); ok(!B.chatOwned.includes(5) && B.coins === 1000, 'tapping an emote you do not own does not buy it');
+  // ---- RARITIES + 20 CRATES ----
+  { const R = D.RARITY; ok(R.length === 5 && D.SKINS.length === 184 && D.SKINS.every(k => k.rar >= 0 && k.rar <= 4) && D.CHAT.every(c => c.rar >= 0 && c.rar <= 4), 'every skin (184) and emote (200) has a rarity');
+    for (let q = 0; q < 5; q++) ok(D.SKINS.some(k => k.rar === q) && D.CHAT.some(c => c.rar === q), R[q].name + ' skins and emotes exist');
+    ok(new Set(D.SKINS.map(k => k.id)).size === 184 && D.SKINS.slice(134).every(k => k.hat && k.aura && k.rar >= 2), '50 new better skins (all epic or better, all with hats + glow)');
+    ok(D.CRATES.length === 20 && D.CRATES.every((c, i) => i === 0 || c.price > D.CRATES[i - 1].price) && D.CRATES.every(c => Math.abs(c.odds.reduce((a, b) => a + b, 0) - 1) < 1e-9), '20 crates, each one costs more, odds add up to 100%');
+    ok(D.CRATES.every((c, i) => i === 0 || c.odds[3] + c.odds[4] > D.CRATES[i - 1].odds[3] + D.CRATES[i - 1].odds[4]) && D.CRATES[0].odds[0] > 0.5 && D.CRATES[19].odds[4] > 0.5, 'better crates give better odds');
+    B.coins = 50; B.owned = ['rook']; B.chatOwned = D.CHAT_FREE.slice(); ok(B.openCrate(0) === null && B.coins === 50, 'a crate you cannot afford does not open');
+    // opening: skin or emote of the rolled rarity, duplicates pay coins back
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let cnt = [0, 0, 0, 0, 0], newN = 0, dupN = 0, bad = '';
+    for (let i = 0; i < 400; i++) { B.coins = 100000; const res = B.openCrate(i % 20, rnd); if (!res) { bad += 'null '; continue; } cnt[res.rar]++;
+      const item = res.kind === 'skin' ? D.SKINS.find(k => k.id === res.id) : D.CHAT[res.i]; if (!item || item.rar !== res.rar && !res.fallback) bad += 'rar ';
+      const spent = 100000 - B.coins + res.refund; if (spent !== D.CRATES[i % 20].price) bad += 'price ';
+      if (res.dup) { dupN++; if (res.refund !== D.CRATE_DUP[res.rar]) bad += 'refund '; } else { newN++; if (res.refund) bad += 'norefund '; if (res.kind === 'skin' ? !B.owned.includes(res.id) : !B.chatOwned.includes(res.i)) bad += 'notgiven '; } }
+    ok(!bad && newN > 0 && dupN > 0 && cnt.every(n => n > 0), 'crates give a skin or emote of the rolled rarity, charge the price, refund duplicates (' + cnt.join('/') + ' new ' + newN + ' dup ' + dupN + ' ' + bad + ')');
+    B.coins = 100000; let lo = 0, hi = 0; for (let i = 0; i < 300; i++) { B.coins = 100000; lo += B.openCrate(0, rnd).rar <= 1 ? 1 : 0; B.coins = 100000; hi += B.openCrate(19, rnd).rar >= 3 ? 1 : 0; } ok(lo > 250 && hi > 250, 'the first crate is mostly common/rare, the last mostly legendary/mythic (' + lo + ', ' + hi + ' of 300)');
+    // the screen: tab, tap a crate, shake + reveal, tap to continue
+    B.coins = 5000; D.screen = 'skins'; D.LOCK.tab = 'crates'; D.LOCK.page = 0; let e4 = ''; try { for (let pg = 0; pg < 2; pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e4 = e.message; } ok(!e4, 'CRATES pages draw' + (e4 ? ' ' + e4 : ''));
+    D.LOCK.page = 0; const c0 = D.crateRect(0), c0b = B.coins; D.skinsClick(c0[0] + 5, c0[1] + 5); ok(D.CR && B.coins !== c0b - 100 + 1e9 && B.coins <= c0b - 100 + 700, 'tapping a crate opens it');
+    let e5 = ''; try { for (let i = 0; i < 160; i++) D.render(); } catch (e) { e5 = e.message; } ok(!e5, 'the opening animation draws (shake, burst, reveal)' + (e5 ? ' ' + e5 : ''));
+    D.skinsClick(10, 10); ok(!D.CR, 'tap to continue closes the reveal');
+    B.coins = 0; D.skinsClick(c0[0] + 5, c0[1] + 5); ok(!D.CR, 'no coins: the crate stays shut');
+    for (const tab of [0, 1, 2]) { const tb = D.LOCK_TAB(tab); D.skinsClick(tb[0] + 5, tb[1] + 5); ok(D.LOCK.tab === D.LOCK_TABS[tab], 'tab ' + D.LOCK_TABS[tab] + ' opens'); }
+    const old = B.pack(); const B2 = B.unpack(old); ok(old.length < 400 && B2.skins.length >= 1, 'the save string still fits in 400 characters (' + old.length + ')');  B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); D.LOCK.tab = 'emotes'; D.LOCK.page = 0; }
   const sr = D.slotRect(0), first = B.chatSlots[0]; D.skinsClick(sr[0] + 5, sr[1] + 5); ok(B.chatSlots[0] !== first, 'tapping an equipped slot removes it');
   const tb = D.LOCK_TAB(0); D.skinsClick(tb[0] + 5, tb[1] + 5); ok(D.LOCK.tab === 'skins', 'tabs switch between SKINS and EMOTES'); D.screen = 'title';
   B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); D.startRun(2); D.screen = 'play'; const me = D.G.players[0]; D.chatCd = 0;

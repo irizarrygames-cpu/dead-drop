@@ -203,7 +203,9 @@ const EMOTE_LIST = [['hero', 'HAPPY HERO'], ['zlaugh', 'ZOMBIE LOL'], ['thumbsup
   ['medkit', 'MEDKIT'], ['key', 'KEY'], ['door', 'DOOR'], ['coin', 'COIN'], ['coins', 'COIN STACK'], ['chest', 'LOOT CHEST'], ['ammo', 'AMMO BOX'], ['turret', 'TURRET'], ['shield', 'SHIELD'], ['fire', 'FIRE'],
   ['bolt', 'LIGHTNING'], ['snow', 'SNOWFLAKE'], ['sparkle', 'SPARKLE'], ['boom', 'BOOM'], ['target', 'BULLSEYE'], ['brute', 'BRUTE'], ['spitter', 'SPITTER'], ['crawler', 'CRAWLER'], ['exploder', 'EXPLODER'], ['shieldz', 'RIOT ZOMBIE'],
   ['jumper', 'JUMPER'], ['flyer', 'BAT ZOMBIE'], ['boss', 'BIG BOSS'], ['pizza', 'PIZZA'], ['cake', 'CAKE'], ['flagc', 'FINISH FLAG'], ['flagw', 'WHITE FLAG'], ['hourglass', 'HURRY'], ['note', 'MUSIC'], ['disco', 'DISCO BALL'],
-  ['rocket', 'ROCKET'], ['gem', 'GEM'], ['magnet', 'MAGNET'], ['clover', 'LUCKY'], ['rainbow', 'RAINBOW'], ['crown', 'CROWN'], ['trophy', 'TROPHY'], ['medal', 'MEDAL'], ['fist', 'FIST BUMP'], ['gg', 'GG SIGN']];
+  ['rocket', 'ROCKET'], ['gem', 'GEM'], ['magnet', 'MAGNET'], ['clover', 'LUCKY'], ['rainbow', 'RAINBOW'], ['crown', 'CROWN'], ['trophy', 'TROPHY'], ['medal', 'MEDAL'], ['fist', 'FIST BUMP'], ['gg', 'GG SIGN'],
+  ['cat', 'CAT'], ['dog', 'DOG'], ['panda', 'PANDA'], ['bear', 'BEAR'], ['bunny', 'BUNNY'], ['fox', 'FOX'], ['frog', 'FROG'], ['pig', 'PIG'], ['alien', 'ALIEN'], ['robot', 'ROBOT'], ['unicorn', 'UNICORN'], ['dragon', 'DRAGON'], ['penguin', 'PENGUIN'], ['owl', 'OWL'], ['bee', 'BEE'], ['butterfly', 'BUTTERFLY'], ['snail', 'SNAIL'], ['sword', 'SWORD'], ['axe', 'AXE'], ['bow', 'BOW'], ['potion', 'POTION'], ['scroll', 'SCROLL'], ['wand', 'MAGIC WAND'], ['ring', 'RING'], ['diamond', 'DIAMOND'], ['moon', 'MOON'], ['sun', 'SUN'], ['cloud', 'CLOUD'], ['umbrella', 'UMBRELLA'], ['flower', 'FLOWER'], ['mushroom', 'MUSHROOM'], ['cactus', 'CACTUS'], ['tree', 'TREE'], ['ufo', 'UFO'], ['planet', 'PLANET'], ['comet', 'COMET'], ['tornado', 'TORNADO'], ['wave', 'BIG WAVE'], ['volcano', 'VOLCANO'], ['anchor', 'ANCHOR'], ['compass', 'COMPASS'], ['lantern', 'LANTERN'], ['lock', 'LOCK'], ['gift', 'GIFT'], ['balloon', 'BALLOON'], ['donut', 'DONUT'], ['icecream', 'ICE CREAM'], ['burger', 'BURGER'], ['coffee', 'COFFEE'], ['controller', 'GAMER']];
+const NEWE_RAR = [1,1,2,1,1,2,1,1,2,2,3,4,2,2,1,2,1,2,2,2,3,2,3,3,4,2,2,1,1,1,1,1,1,3,3,3,3,2,3,2,2,2,2,3,1,1,1,2,1,3];      // rarity of each of the 50 newest emotes (0 common ... 4 mythic)
 const CHAT_MULT = {      // premium items cost 2x / 3x / 4x / 5x more
   'Thanks for the revive!': 2, 'Great teamwork!': 2, 'Boss is down!': 3, "You're the best!": 3, 'Zombie party!': 4, 'Eat lead!': 4, 'Too easy!': 5,
   SHOTGUN: 2, RIFLE: 2, GRAPPLE: 2, TURRET: 2, 'LAND MINE': 2, MEDKIT: 2, 'LOOT CHEST': 2, 'DISCO BALL': 2, ROCKET: 2, MAGNET: 2,
@@ -232,7 +234,32 @@ const SKIN_ROLES = [['KING', 'crown', '', 'cape'], ['WIZARD', 'wizard', '', 'cap
       hair: hairs[n % 6], skin: tones[(n * 5 + k) % 6], tag: mixHex(c, '#ffffff', 0.45), pack: SKIN_PALETTES[(pi + 3) % 36][1], hat, face: face || undefined, back: back || undefined, aura: n >= 100 ? c : undefined });
   });
 }
+// 50 newer, fancier skins: always a hat + face item + back item + a glowing aura
+{
+  const NEWS = [['SOLAR KING', '#ffb41e', '#ff5a1a', 'crown', 'shades', 'cape'], ['LUNAR QUEEN', '#c8d8ff', '#6a7ae0', 'crown', '', 'wings'], ['STAR PILOT', '#2f7bff', '#ffd21e', 'helmet', 'visor', 'jetpack'], ['COSMIC WIZARD', '#5a2a9a', '#ff6aff', 'wizard', 'monocle', 'cape'], ['STORM KNIGHT', '#6a7a99', '#46d9ff', 'knight', 'visor', 'cape'],
+    ['LAVA LORD', '#ff4a1a', '#ffd21e', 'horns', '', 'batwings'], ['FROST QUEEN', '#a8e8ff', '#ffffff', 'crown', '', 'wings'], ['SHADOW NINJA', '#1a1a26', '#ff3a3f', 'hood', 'mask', 'cape'], ['GOLDEN PIRATE', '#ffd21e', '#7a3a1a', 'pirate', 'eyepatch', 'cape'], ['NEON RACER', '#ff2fa8', '#2fe0ff', 'helmet', 'visor', 'jetpack'],
+    ['DRAGON RIDER', '#3aa85a', '#ff8a2a', 'viking', '', 'wings'], ['ROYAL CHEF', '#ffffff', '#c0143c', 'chef', 'mustache', ''], ['MIDNIGHT SPY', '#1f2a4a', '#9b59d0', 'tophat', 'monocle', 'cape'], ['ANGEL OF DAWN', '#fff0d0', '#ffd21e', 'halo', '', 'wings'], ['DEMON PRINCE', '#8a1a2a', '#ff5a1a', 'horns', '', 'batwings'],
+    ['CYBER PUNK', '#2fe0c8', '#ff2fa8', 'antenna', 'visor', 'jetpack'], ['JADE EMPEROR', '#2fb37a', '#ffd21e', 'crown', '', 'cape'], ['RUBY ROCKER', '#e0143c', '#ffd21e', 'mohawk', 'shades', ''], ['OCEAN CAPTAIN', '#1a7aa0', '#f4efe6', 'pirate', 'mustache', 'cape'], ['DESERT SULTAN', '#d0a060', '#7a2a8a', 'crown', 'mustache', 'cape'],
+    ['THUNDER VIKING', '#4a6ab0', '#fff06a', 'viking', '', 'cape'], ['CANDY QUEEN', '#ff9ad0', '#8fe0ff', 'party', '', 'wings'], ['TOXIC SCIENTIST', '#9be15d', '#9b59d0', 'antenna', 'goggles', ''], ['IRON KNIGHT', '#8a9ab0', '#c0392b', 'knight', 'visor', 'cape'], ['PHOENIX', '#ff7a2a', '#ffd21e', 'flame', '', 'wings'],
+    ['ICE SORCERER', '#6ab8e8', '#e8f4ff', 'wizard', '', 'cape'], ['MOON BUNNY', '#f4f0ea', '#ff9ab8', 'bunny', '', ''], ['SUPER KITTY', '#ffb04a', '#ff4d5e', 'catears', 'mask', 'cape'], ['DJ NEON', '#2f7bff', '#ff2fa8', 'headphones', 'shades', ''], ['BLACK KNIGHT', '#2a2a3a', '#c0c8e0', 'knight', 'visor', 'cape'],
+    ['COWBOY GOLD', '#d0a050', '#8a2a1a', 'cowboy', 'mustache', ''], ['PARTY KING', '#ff6aa8', '#ffd21e', 'party', 'shades', ''], ['GHOST HUNTER', '#4a5a7a', '#9fe8ff', 'hood', 'goggles', 'jetpack'], ['ALIEN COMMANDER', '#7ae05a', '#2a2a3a', 'antenna', 'visor', 'jetpack'], ['TREASURE KING', '#e8c84a', '#2fcf6a', 'crown', 'monocle', 'cape'],
+    ['STORM WIZARD', '#3a4a8a', '#46d9ff', 'wizard', '', 'cape'], ['SAMURAI', '#c0143c', '#1a1a26', 'hood', 'mask', ''], ['SPACE QUEEN', '#7a3ac0', '#ffd21e', 'halo', 'visor', 'wings'], ['ELECTRIC EEL', '#2fe0ff', '#ffd21e', 'mohawk', 'goggles', ''], ['FOREST KING', '#2a6a3a', '#ffd21e', 'crown', '', 'cape'],
+    ['SUNSET SURFER', '#ff8a4a', '#2fe0ff', 'straw', 'shades', ''], ['CRYSTAL MAGE', '#d060d0', '#9fe8ff', 'wizard', 'monocle', 'wings'], ['ROBO KING', '#9aa8c0', '#ff3a3a', 'crown', 'visor', 'jetpack'], ['HELLFIRE', '#a02a1a', '#ff9a2a', 'flame', 'mask', 'batwings'], ['PLATINUM PRINCE', '#e8eef8', '#7a8ab0', 'crown', 'monocle', 'cape'],
+    ['GALAXY CAT', '#5a2a9a', '#ff6aff', 'catears', 'visor', 'wings'], ['OMEGA GUARD', '#1a1a2a', '#ffd21e', 'helmet', 'visor', 'cape'], ['RAINBOW HERO', '#ff6aa8', '#46d9ff', 'party', 'shades', 'wings'], ['MYTHIC DRAGON', '#2fcf6a', '#ffd21e', 'horns', '', 'batwings'], ['THE DEAD KING', '#8a1a3a', '#ffd21e', 'crown', 'eyepatch', 'cape']];
+  const hairs = ['#3a2618', '#1b1b2a', '#7a3a1a', '#e8d080', '#c0300a', '#2a1a10'], tones = ['#f1c39b', '#c98d62', '#e8b48c', '#f4c8a0', '#8a5a3a', '#ffd8c0'];
+  NEWS.forEach(([name, c, band, hat, face, back], n) => SKINS.push({ id: 'n' + n, name, price: 4000 + n * 60, jacket: c, dark: mixHex(c, '#000000', 0.28), band, pants: mixHex(band, '#000000', 0.6), hair: hairs[n % 6], skin: tones[(n * 5 + 2) % 6], tag: mixHex(c, '#ffffff', 0.45), pack: band, hat, face: face || undefined, back: back || undefined, aura: c }));
+}
 const skinById = id => SKINS.find(k => k.id === id) || null;
+// ----- RARITY: every skin and every emote has one -----
+const RARITY = [{ name: 'COMMON', col: '#8a94c8' }, { name: 'RARE', col: '#2fb0e8' }, { name: 'EPIC', col: '#c050f0' }, { name: 'LEGENDARY', col: '#f0b000' }, { name: 'MYTHIC', col: '#ff3a6a' }];
+SKINS.forEach((k, i) => { k.rar = i < 40 ? 0 : i < 80 ? 1 : i < 110 ? 2 : i < 128 ? 3 : i < 134 ? 4 : (i - 134 < 8 ? 2 : i - 134 < 28 ? 3 : 4); });
+{ const nOld = CHAT_TEXT.slice(0, 70).length; CHAT.forEach((c, i) => { c.rar = CHAT_FREE.includes(i) ? 0 : c.t === 's' ? Math.min(4, Math.max(0, (c.mult || 1) - 1)) : i >= nOld + 80 ? NEWE_RAR[i - nOld - 80] : (c.mult > 1 ? Math.min(4, c.mult - 1) : (i % 3 === 0 ? 1 : 0)); }); }
+// ----- 20 CRATES: each one costs more and gives better odds. Skins and emotes can only be won in crates. -----
+const CRATE_NAMES = ['WOODEN', 'TIN', 'COPPER', 'BRONZE', 'IRON', 'SILVER', 'COBALT', 'JADE', 'GOLD', 'RUBY', 'SAPPHIRE', 'EMERALD', 'AMETHYST', 'CRYSTAL', 'PLATINUM', 'OBSIDIAN', 'ROYAL', 'COSMIC', 'DIVINE', 'OMEGA'];
+const CRATE_COLS = ['#a8783a', '#a8b0c0', '#c8703a', '#b8844a', '#8a94a8', '#d0d8e8', '#3a6ae0', '#2fb37a', '#f0b000', '#e0143c', '#2f7bff', '#2fcf6a', '#9b59d0', '#7ae0ff', '#e8eef8', '#3a2a55', '#7a3ac0', '#4a2aa0', '#ffe9a0', '#ff3a6a'];
+const CRATE_PRICE = [100, 200, 350, 500, 750, 1000, 1400, 1900, 2500, 3200, 4000, 5000, 6200, 7600, 9200, 11000, 13500, 16500, 20000, 25000];
+const CRATES = CRATE_NAMES.map((n, i) => { const t = i / 19, w = [0, 1, 2, 3, 4].map(r => Math.exp(-Math.pow(r - (0.1 + t * 3.9), 2) / (2 * 0.75 * 0.75))), s = w.reduce((a, b) => a + b, 0); return { id: i, name: n + ' CRATE', col: CRATE_COLS[i], price: CRATE_PRICE[i], odds: w.map(x => x / s) }; });
+const CRATE_DUP = [10, 30, 90, 250, 700];      // coins you get back when the crate gives you something you already own
 const bitsHex = arr => { let o = ''; for (let i = 0; i < arr.length; i += 4) o += ((arr[i] ? 8 : 0) | (arr[i + 1] ? 4 : 0) | (arr[i + 2] ? 2 : 0) | (arr[i + 3] ? 1 : 0)).toString(16); return o; };
 const hexBit = (str, i) => ((parseInt(str[i >> 2], 16) || 0) >> (3 - (i & 3))) & 1;
 const Bank = {      // your coin bank + skins + chat items, saved on this device (and on your account when signed in)
@@ -258,6 +285,16 @@ const Bank = {      // your coin bank + skins + chat items, saved on this device
   save(sync) { try { localStorage.setItem('dd_bank', JSON.stringify({ coins: this.coins, owned: this.owned, skin: this.skin, chatOwned: this.chatOwned, chatSlots: this.chatSlots })); } catch (e) {} if (sync) Account.saveBank(); },
   add(n) { if (!(n > 0)) return; this.coins += Math.floor(n); this.save(false); },
   buy(id) { const k = skinById(id); if (!k || this.owned.includes(id) || this.coins < k.price) return false; this.coins -= k.price; this.owned.push(id); this.skin = id; this.save(true); return true; },
+  openCrate(ci, rnd) {      // pay for a crate, roll a rarity, then a random skin or emote of that rarity. Duplicates give coins back.
+    rnd = rnd || Math.random; const cr = CRATES[ci]; if (!cr || this.coins < cr.price) return null; this.coins -= cr.price;
+    let x = rnd(), r = 0; for (; r < 4; r++) { x -= cr.odds[r]; if (x < 0) break; }
+    const poolOf = q => SKINS.filter(k => k.rar === q && k.price > 0).map(k => ({ kind: 'skin', id: k.id })).concat(CHAT.map((c, i) => ({ kind: 'chat', i, rar: c.rar })).filter(e => e.rar === q && !CHAT_FREE.includes(e.i)));
+    let pool = poolOf(r); for (let d = 1; !pool.length && d < 5; d++) pool = poolOf(Math.max(0, r - d)).length ? poolOf(Math.max(0, r - d)) : poolOf(Math.min(4, r + d));
+    const pick = pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))]; let dup = false, refund = 0;
+    if (pick.kind === 'skin') { dup = this.owned.includes(pick.id); if (!dup) this.owned.push(pick.id); } else { dup = this.chatOwned.includes(pick.i); if (!dup) { this.chatOwned.push(pick.i); if (this.chatSlots.length < CHAT_SLOTS) this.chatSlots.push(pick.i); } }
+    const got = pick.kind === 'skin' ? skinById(pick.id) : CHAT[pick.i]; if (dup) { refund = CRATE_DUP[got.rar]; this.coins += refund; }
+    this.save(true); return { crate: ci, kind: pick.kind, id: pick.id, i: pick.i, rar: got.rar, dup, refund };
+  },
   equip(id) { if (!this.owned.includes(id)) return false; this.skin = id; this.save(true); return true; },
   buyChat(i) { const c = CHAT[i]; if (!c || this.chatOwned.includes(i) || this.coins < c.price) return false; this.coins -= c.price; this.chatOwned.push(i); if (this.chatSlots.length < CHAT_SLOTS) this.chatSlots.push(i); this.save(true); return true; },
   toggleChat(i) {      // put it in one of your 8 slots, or take it out
@@ -1765,6 +1802,66 @@ const ICONS = {
   fist: () => { for (const sd of [-1, 1]) { ctx.save(); ctx.scale(sd, 1); rr(-2, -8, 15, 16, 6); fs('#ffd0a0', 2.5); for (let i = 0; i < 3; i++) icLine([[2, -4 + i * 5], [8, -4 + i * 5]], OUT, 1.4); ctx.restore(); } icStar(0, -14, 4.5, '#fff5a0'); },
   gg: () => { rr(-18, -10, 36, 20, 6); fs('#2f7bff', 2.6); icTxt('GG', 0, 1, 18, '#fff'); icLine([[0, 10], [0, 18]], OUT, 3); },
 };
+// ---- 50 newer emotes (all drawn in code) ----
+function icPet(col, kind) {
+  if (kind === 'cat' || kind === 'fox') for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 13, -3); ctx.lineTo(s * 11, -17); ctx.lineTo(s * 3, -10); ctx.closePath(); fs(col, 2.4); }
+  if (kind === 'dog') for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 14, 0, 5, 11, s * 0.3, 0, Math.PI * 2); fs('#7a4a2a', 2.4); }
+  if (kind === 'panda' || kind === 'bear') for (const s of [-1, 1]) { circ(s * 11, -10, 5); fs(kind === 'panda' ? '#2a2a33' : col, 2.4); }
+  if (kind === 'bunny') for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 6, -13, 4, 9, s * 0.15, 0, Math.PI * 2); fs(col, 2.4); ctx.beginPath(); ctx.ellipse(s * 6, -13, 1.8, 6, s * 0.15, 0, Math.PI * 2); ctx.fillStyle = '#ff9ab8'; ctx.fill(); }
+  if (kind === 'pig') for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, -5); ctx.lineTo(s * 12, -15); ctx.lineTo(s * 4, -10); ctx.closePath(); fs(col, 2.4); }
+  circ(0, 3, 13); fs(col, 2.4);
+  if (kind === 'panda') for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 5.5, 1, 3.5, 4.5, s * 0.4, 0, Math.PI * 2); ctx.fillStyle = '#2a2a33'; ctx.fill(); }
+  if (kind === 'fox') { ctx.beginPath(); ctx.moveTo(-13, 5); ctx.lineTo(0, 16); ctx.lineTo(13, 5); ctx.lineTo(0, 8); ctx.closePath(); fs('#ffffff', 2); }
+  if (kind === 'frog') { for (const s of [-1, 1]) { circ(s * 7, -8, 5); fs('#ffffff', 2.2); ctx.fillStyle = OUT; circ(s * 7, -8, 2); ctx.fill(); } icLine([[-8, 9], [0, 12], [8, 9]], OUT, 2); return; }
+  ctx.fillStyle = OUT; for (const s of [-1, 1]) { circ(s * 5, 0, 2); ctx.fill(); }
+  if (kind === 'pig') { ctx.beginPath(); ctx.ellipse(0, 7, 6, 4.5, 0, 0, Math.PI * 2); fs('#ff9ab0', 2); ctx.fillStyle = OUT; circ(-2, 7, 1); ctx.fill(); circ(2, 7, 1); ctx.fill(); } else { ctx.fillStyle = OUT; circ(0, 6, 2); ctx.fill(); icLine([[-3, 9], [0, 11], [3, 9]], OUT, 1.6); }
+}
+const icStar5 = (cx, cy, r, col) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * 0.45 : r; ctx.lineTo(cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2); } ctx.closePath(); fs(col, 2); };
+Object.assign(ICONS, {
+  cat: () => icPet('#ffb04a', 'cat'), dog: () => icPet('#d8a870', 'dog'), panda: () => icPet('#ffffff', 'panda'), bear: () => icPet('#a8683a', 'bear'), bunny: () => icPet('#f4f0ea', 'bunny'), fox: () => icPet('#ff8a2a', 'fox'), frog: () => icPet('#5fd04a', 'frog'), pig: () => icPet('#ffb0c8', 'pig'),
+  alien: () => { ctx.beginPath(); ctx.ellipse(0, 2, 13, 15, 0, 0, Math.PI * 2); fs('#7ae05a', 2.5); ctx.fillStyle = OUT; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 6, 0, 3.6, 6, s * -0.5, 0, Math.PI * 2); ctx.fill(); } icLine([[-3, 11], [0, 12], [3, 11]], OUT, 1.6); },
+  robot: () => { rr(-13, -9, 26, 23, 5); fs('#9aa8c0', 2.5); ctx.fillStyle = '#46d9ff'; ctx.fillRect(-8, -3, 5, 6); ctx.fillRect(3, -3, 5, 6); icLine([[-6, 9], [6, 9]], OUT, 2); icLine([[0, -9], [0, -16]], OUT, 2); circ(0, -17, 3); fs('#ff4d5e', 1.6); },
+  unicorn: () => { circ(0, 3, 12); fs('#ffffff', 2.5); ctx.beginPath(); ctx.moveTo(-3, -8); ctx.lineTo(1, -20); ctx.lineTo(4, -8); ctx.closePath(); fs('#ffd21e', 2); for (const [x, c] of [[-12, '#ff6aa8'], [-14, '#9b59d0']]) { circ(x, 0 + (x === -14 ? 6 : -2), 5); fs(c, 2); } ctx.fillStyle = OUT; circ(3, 2, 2); ctx.fill(); icLine([[-1, 9], [2, 10]], OUT, 1.6); },
+  dragon: () => { circ(0, 3, 13); fs('#4fd05a', 2.5); for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 8, -7); ctx.lineTo(s * 13, -18); ctx.lineTo(s * 3, -9); ctx.closePath(); fs('#f4efe6', 2); } ctx.fillStyle = '#ffd21e'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 5, 0, 3, 3.6, 0, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = OUT; ctx.fillRect(-5.6, -2, 1.4, 4); ctx.fillRect(4.2, -2, 1.4, 4); ctx.beginPath(); ctx.ellipse(0, 9, 6, 3.6, 0, 0, Math.PI * 2); fs('#2a9a3a', 2); ctx.fillStyle = OUT; circ(-2, 9, 0.9); ctx.fill(); circ(2, 9, 0.9); ctx.fill(); },
+  penguin: () => { ctx.beginPath(); ctx.ellipse(0, 2, 12, 15, 0, 0, Math.PI * 2); fs('#2a2f45', 2.5); ctx.beginPath(); ctx.ellipse(0, 5, 7.5, 10, 0, 0, Math.PI * 2); fs('#ffffff', 1.5); ctx.fillStyle = '#fff'; for (const s of [-1, 1]) { circ(s * 4.5, -4, 3); ctx.fill(); } ctx.fillStyle = OUT; for (const s of [-1, 1]) { circ(s * 4.5, -4, 1.4); ctx.fill(); } ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.lineTo(0, 5); ctx.closePath(); fs('#ff9a2a', 1.6); },
+  owl: () => { ctx.beginPath(); ctx.ellipse(0, 2, 13, 15, 0, 0, Math.PI * 2); fs('#a8683a', 2.5); for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, -8); ctx.lineTo(s * 12, -17); ctx.lineTo(s * 4, -12); ctx.closePath(); fs('#a8683a', 2); circ(s * 5.5, -2, 6); fs('#ffffff', 2); ctx.fillStyle = OUT; circ(s * 5.5, -2, 2.4); ctx.fill(); } ctx.beginPath(); ctx.moveTo(-3, 4); ctx.lineTo(3, 4); ctx.lineTo(0, 10); ctx.closePath(); fs('#ffb01e', 1.6); },
+  bee: () => { for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 7, -9, 6, 8, s * 0.4, 0, Math.PI * 2); ctx.globalAlpha = 0.85; fs('#cdeeff', 2); ctx.globalAlpha = 1; } ctx.beginPath(); ctx.ellipse(0, 3, 13, 10, 0, 0, Math.PI * 2); fs('#ffd21e', 2.5); ctx.fillStyle = OUT; ctx.fillRect(-4, -6, 3.5, 18); ctx.fillRect(3, -6, 3.5, 18); circ(-8, 1, 1.8); ctx.fill(); ctx.beginPath(); ctx.moveTo(13, 3); ctx.lineTo(18, 3); ctx.lineTo(13, 6); ctx.fill(); },
+  butterfly: () => { for (const [x, y, rx, ry, c] of [[-9, -6, 9, 11, '#ff6aa8'], [9, -6, 9, 11, '#ff6aa8'], [-7, 8, 6, 8, '#ffb0d8'], [7, 8, 6, 8, '#ffb0d8']]) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); fs(c, 2.2); } rr(-1.8, -12, 3.6, 24, 1.8); fs('#3a2a55', 1.5); icLine([[0, -12], [-4, -18]], OUT, 1.6); icLine([[0, -12], [4, -18]], OUT, 1.6); },
+  snail: () => { ctx.beginPath(); ctx.ellipse(2, 13, 16, 4.5, 0, 0, Math.PI * 2); fs('#e8c89a', 2.2); circ(2, 2, 11); fs('#b56a3a', 2.4); ctx.strokeStyle = OUT; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(2, 2, 6, 0, Math.PI * 1.6); ctx.stroke(); icLine([[-12, 10], [-14, 1]], OUT, 1.8); icLine([[-9, 10], [-9, 2]], OUT, 1.8); },
+  sword: () => { ctx.save(); ctx.rotate(0.7); ctx.beginPath(); ctx.moveTo(-3, 6); ctx.lineTo(-3, -14); ctx.lineTo(0, -19); ctx.lineTo(3, -14); ctx.lineTo(3, 6); ctx.closePath(); fs('#dfe6f2', 2.2); rr(-9, 5, 18, 4, 2); fs('#ffd21e', 2); rr(-2, 9, 4, 9, 2); fs('#8a5a3a', 2); ctx.restore(); },
+  axe: () => { ctx.save(); ctx.rotate(0.5); rr(-2, -14, 4, 32, 2); fs('#8a5a3a', 2); ctx.beginPath(); ctx.moveTo(2, -14); ctx.quadraticCurveTo(16, -16, 14, -3); ctx.lineTo(2, -3); ctx.closePath(); fs('#c8d0e0', 2.2); ctx.restore(); },
+  bow: () => { ctx.strokeStyle = OUT; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(-6, 0, 17, -1.2, 1.2); ctx.stroke(); ctx.strokeStyle = '#a8683a'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(-6, 0, 17, -1.2, 1.2); ctx.stroke(); icLine([[0, -15], [0, 15]], '#f4efe6', 1.4); icLine([[-14, 0], [16, 0]], OUT, 2); ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(11, -4); ctx.lineTo(11, 4); ctx.closePath(); fs('#c8d0e0', 1.6); },
+  potion: () => { ctx.beginPath(); ctx.moveTo(-4, -16); ctx.lineTo(4, -16); ctx.lineTo(4, -7); ctx.quadraticCurveTo(15, -1, 12, 10); ctx.quadraticCurveTo(10, 17, 0, 17); ctx.quadraticCurveTo(-10, 17, -12, 10); ctx.quadraticCurveTo(-15, -1, -4, -7); ctx.closePath(); fs('#c070ff', 2.4); rr(-5, -19, 10, 5, 2); fs('#a8683a', 2); ctx.fillStyle = 'rgba(255,255,255,0.5)'; circ(-5, 6, 2.2); ctx.fill(); circ(3, 10, 1.6); ctx.fill(); },
+  scroll: () => { rr(-12, -13, 24, 26, 3); fs('#f4e2b0', 2.4); for (const y of [-15, 13]) { rr(-15, y - 3, 30, 6, 3); fs('#d8b070', 2.2); } icLine([[-7, -6], [7, -6]], '#8a6a3a', 1.6); icLine([[-7, 0], [7, 0]], '#8a6a3a', 1.6); icLine([[-7, 6], [3, 6]], '#8a6a3a', 1.6); },
+  wand: () => { ctx.save(); ctx.rotate(0.7); rr(-2, -6, 4, 24, 2); fs('#3a2a55', 2); ctx.restore(); icStar5(8, -9, 9, '#ffd21e'); icLine([[-14, -12], [-14, -6]], '#ffffff', 1.6); icLine([[-17, -9], [-11, -9]], '#ffffff', 1.6); },
+  ring: () => { circ(0, 5, 10); ctx.strokeStyle = OUT; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#ffd21e'; ctx.lineWidth = 3.6; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(6, -8); ctx.lineTo(9, -14); ctx.lineTo(0, -19); ctx.lineTo(-9, -14); ctx.closePath(); fs('#6ae0ff', 2.2); },
+  diamond: () => { ctx.beginPath(); ctx.moveTo(-15, -4); ctx.lineTo(-9, -13); ctx.lineTo(9, -13); ctx.lineTo(15, -4); ctx.lineTo(0, 16); ctx.closePath(); fs('#6ae0ff', 2.5); icLine([[-15, -4], [15, -4]], OUT, 1.6); icLine([[-5, -4], [0, 16], [5, -4]], OUT, 1.4); icLine([[-9, -13], [-5, -4]], OUT, 1.4); icLine([[9, -13], [5, -4]], OUT, 1.4); },
+  moon: () => { ctx.beginPath(); ctx.arc(0, 0, 15, 0.6, Math.PI * 2 - 0.6); ctx.arc(7, 0, 12, Math.PI * 2 - 1.0, 1.0, true); ctx.closePath(); fs('#ffe9a0', 2.5); icStar5(10, -9, 4, '#ffffff'); },
+  sun: () => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; icLine([[Math.cos(a) * 12, Math.sin(a) * 12], [Math.cos(a) * 18, Math.sin(a) * 18]], '#ff9a2a', 3.4); } circ(0, 0, 11); fs('#ffd21e', 2.5); ctx.fillStyle = OUT; circ(-4, -2, 1.6); ctx.fill(); circ(4, -2, 1.6); ctx.fill(); icLine([[-4, 4], [0, 6], [4, 4]], OUT, 1.6); },
+  cloud: () => { circ(-8, 4, 8); fs('#eaf4ff', 2.4); circ(3, -2, 11); fs('#eaf4ff', 2.4); circ(11, 6, 7); fs('#eaf4ff', 2.4); rr(-14, 3, 28, 10, 5); ctx.fillStyle = '#eaf4ff'; ctx.fill(); },
+  umbrella: () => { ctx.beginPath(); ctx.arc(0, 0, 17, Math.PI, 0); ctx.closePath(); fs('#ff4d5e', 2.5); icLine([[0, 0], [0, 15]], OUT, 2.6); ctx.beginPath(); ctx.arc(5, 15, 4, Math.PI, 0.2, true); ctx.strokeStyle = OUT; ctx.lineWidth = 2.4; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 17, Math.PI * 1.3, Math.PI * 1.6); ctx.lineTo(0, 0); ctx.fill(); },
+  flower: () => { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; circ(Math.cos(a) * 9, Math.sin(a) * 9 - 3, 6); fs('#ff7ab8', 2); } circ(0, -3, 6); fs('#ffd21e', 2); icLine([[0, 5], [0, 17]], '#3fa03a', 3); },
+  mushroom: () => { rr(-6, 0, 12, 16, 4); fs('#f4efe6', 2.4); ctx.beginPath(); ctx.arc(0, 2, 17, Math.PI, 0); ctx.closePath(); fs('#ff4d5e', 2.5); ctx.fillStyle = '#ffffff'; for (const [x, y, r] of [[-8, -5, 3], [4, -9, 3.4], [9, -2, 2.4]]) { circ(x, y, r); ctx.fill(); } },
+  cactus: () => { rr(-5, -16, 10, 32, 5); fs('#3fb050', 2.4); rr(-14, -6, 6, 14, 3); fs('#3fb050', 2.2); rr(-14, 4, 12, 5, 2.5); fs('#3fb050', 2.2); rr(8, -10, 6, 12, 3); fs('#3fb050', 2.2); rr(2, -2, 12, 5, 2.5); fs('#3fb050', 2.2); icLine([[0, -12], [0, 12]], '#2a8a3a', 1.2); icLine([[-8, 8], [-8, 8]], OUT, 1); circ(0, -16, 2.4); fs('#ff7ab8', 1.4); },
+  tree: () => { rr(-3.5, 4, 7, 14, 2); fs('#8a5a3a', 2.2); circ(0, -4, 12); fs('#3fb050', 2.4); circ(-8, 3, 8); fs('#3fb050', 2.4); circ(8, 3, 8); fs('#3fb050', 2.4); circ(0, -4, 8); ctx.fillStyle = '#3fb050'; ctx.fill(); ctx.fillStyle = '#ff4d5e'; circ(-3, -1, 1.8); ctx.fill(); circ(5, 4, 1.8); ctx.fill(); },
+  ufo: () => { ctx.beginPath(); ctx.arc(0, -3, 9, Math.PI, 0); ctx.closePath(); fs('#9fe8ff', 2.2); ctx.beginPath(); ctx.ellipse(0, 3, 17, 6.5, 0, 0, Math.PI * 2); fs('#9aa8c0', 2.5); ctx.fillStyle = '#ffd21e'; for (const x of [-9, 0, 9]) { circ(x, 3.4, 1.8); ctx.fill(); } ctx.fillStyle = 'rgba(255,240,150,0.5)'; ctx.beginPath(); ctx.moveTo(-6, 9); ctx.lineTo(6, 9); ctx.lineTo(11, 18); ctx.lineTo(-11, 18); ctx.fill(); },
+  planet: () => { circ(0, 0, 11); fs('#ff9a4a', 2.5); ctx.fillStyle = 'rgba(180,60,20,0.35)'; ctx.fillRect(-9, -3, 18, 3); ctx.beginPath(); ctx.ellipse(0, 1, 19, 5.5, -0.35, 0, Math.PI * 2); ctx.strokeStyle = OUT; ctx.lineWidth = 4.6; ctx.stroke(); ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 2.2; ctx.stroke(); },
+  comet: () => { ctx.beginPath(); ctx.moveTo(-16, -14); ctx.lineTo(6, 2); ctx.lineTo(-6, 10); ctx.closePath(); ctx.fillStyle = 'rgba(255,160,60,0.8)'; ctx.fill(); ctx.beginPath(); ctx.moveTo(-17, -4); ctx.lineTo(3, 5); ctx.lineTo(-10, 12); ctx.closePath(); ctx.fillStyle = 'rgba(255,220,120,0.7)'; ctx.fill(); circ(8, 6, 9); fs('#ffe9a0', 2.5); },
+  tornado: () => { for (let i = 0; i < 5; i++) { rr(-15 + i * 3, -15 + i * 7, 30 - i * 6, 6, 3); fs(i % 2 ? '#aab4c8' : '#c8d0e0', 2); } },
+  wave: () => { ctx.beginPath(); ctx.moveTo(-17, 16); ctx.lineTo(-17, 2); ctx.quadraticCurveTo(-14, -16, 4, -14); ctx.quadraticCurveTo(16, -12, 10, -2); ctx.quadraticCurveTo(6, -8, 2, -4); ctx.quadraticCurveTo(10, 6, 17, 4); ctx.lineTo(17, 16); ctx.closePath(); fs('#46a8ff', 2.5); ctx.fillStyle = '#ffffff'; circ(8, -9, 1.8); ctx.fill(); circ(12, -4, 1.4); ctx.fill(); },
+  volcano: () => { ctx.beginPath(); ctx.moveTo(-17, 17); ctx.lineTo(-6, -6); ctx.lineTo(6, -6); ctx.lineTo(17, 17); ctx.closePath(); fs('#8a6a5a', 2.5); ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(-9, -12); ctx.lineTo(-3, -9); ctx.lineTo(0, -16); ctx.lineTo(3, -9); ctx.lineTo(9, -12); ctx.lineTo(6, -6); ctx.closePath(); fs('#ff5a1a', 2); icLine([[0, -6], [-2, 8]], '#ff9a2a', 2.4); },
+  anchor: () => { circ(0, -12, 4); ctx.strokeStyle = OUT; ctx.lineWidth = 2.6; ctx.stroke(); icLine([[0, -8], [0, 14]], '#9aa8c0', 3.6); icLine([[-6, -3], [6, -3]], '#9aa8c0', 3.2); ctx.strokeStyle = '#9aa8c0'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.arc(0, 6, 12, 0.2, Math.PI - 0.2); ctx.stroke(); },
+  compass: () => { circ(0, 0, 16); fs('#f4efe6', 2.6); ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(4, 0); ctx.lineTo(-4, 0); ctx.closePath(); fs('#ff4d5e', 1.6); ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(4, 0); ctx.lineTo(-4, 0); ctx.closePath(); fs('#46a8ff', 1.6); circ(0, 0, 1.8); ctx.fillStyle = OUT; ctx.fill(); },
+  lantern: () => { rr(-8, -14, 16, 4, 2); fs('#5a4a3a', 2); rr(-10, -10, 20, 24, 6); fs('#ffb82a', 2.4); rr(-10, 12, 20, 4, 2); fs('#5a4a3a', 2); ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.ellipse(0, 2, 4, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -14, 6, Math.PI, 0); ctx.stroke(); },
+  lock: () => { ctx.strokeStyle = OUT; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, -4, 8, Math.PI, 0); ctx.stroke(); ctx.strokeStyle = '#c8d0e0'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(0, -4, 8, Math.PI, 0); ctx.stroke(); rr(-12, -3, 24, 20, 4); fs('#ffd21e', 2.5); circ(0, 5, 3); ctx.fillStyle = OUT; ctx.fill(); rr(-1.2, 5, 2.4, 7, 1); ctx.fill(); },
+  gift: () => { rr(-14, -4, 28, 20, 3); fs('#ff4d5e', 2.5); rr(-16, -10, 32, 8, 3); fs('#ff7a8a', 2.5); rr(-3, -10, 6, 26, 1); fs('#ffd21e', 1.6); ctx.beginPath(); ctx.ellipse(-6, -14, 6, 4, -0.4, 0, Math.PI * 2); fs('#ffd21e', 2); ctx.beginPath(); ctx.ellipse(6, -14, 6, 4, 0.4, 0, Math.PI * 2); fs('#ffd21e', 2); },
+  balloon: () => { ctx.beginPath(); ctx.ellipse(0, -4, 11, 13, 0, 0, Math.PI * 2); fs('#ff4d5e', 2.5); ctx.beginPath(); ctx.moveTo(-3, 9); ctx.lineTo(3, 9); ctx.lineTo(0, 13); ctx.closePath(); fs('#ff4d5e', 1.6); icLine([[0, 13], [3, 18]], OUT, 1.4); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(-4, -9, 2.4, 4, 0.5, 0, Math.PI * 2); ctx.fill(); },
+  donut: () => { circ(0, 0, 15); fs('#e0a860', 2.5); ctx.beginPath(); ctx.arc(0, -1, 14, 0, Math.PI * 2); ctx.fillStyle = '#ff9ac8'; ctx.fill(); circ(0, 0, 5); fs('#e8e4f8', 2); for (const [x, y, c] of [[-8, -6, '#fff'], [7, -8, '#46d9ff'], [9, 4, '#ffd21e'], [-4, 9, '#9b59d0'], [-10, 3, '#3fcf5a']]) { icLine([[x, y], [x + 3, y + 1]], c, 2.4); } },
+  icecream: () => { ctx.beginPath(); ctx.moveTo(-8, -2); ctx.lineTo(8, -2); ctx.lineTo(0, 18); ctx.closePath(); fs('#e0a860', 2.4); circ(0, -6, 9); fs('#ff9ac8', 2.4); circ(-4, -14, 6); fs('#ffffff', 2.2); circ(5, -13, 5); fs('#a0e0ff', 2.2); },
+  burger: () => { ctx.beginPath(); ctx.arc(0, -2, 15, Math.PI, 0); ctx.closePath(); fs('#e0a860', 2.5); rr(-16, -2, 32, 5, 2.5); fs('#3fb050', 2); rr(-15, 3, 30, 6, 3); fs('#8a4a2a', 2.2); rr(-14, 9, 28, 7, 3.5); fs('#e0a860', 2.4); ctx.fillStyle = '#fff'; for (const x of [-7, 0, 7]) { circ(x, -9, 1.2); ctx.fill(); } },
+  coffee: () => { rr(-12, -6, 22, 22, 5); fs('#f4efe6', 2.5); ctx.strokeStyle = OUT; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(11, 4, 6, -1.4, 1.4); ctx.stroke(); ctx.strokeStyle = '#f4efe6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(11, 4, 6, -1.4, 1.4); ctx.stroke(); ctx.fillStyle = '#6a3a1a'; ctx.fillRect(-10, -4, 18, 4); icLine([[-5, -10], [-3, -14], [-5, -18]], '#c8d0e0', 1.8); icLine([[3, -10], [5, -14], [3, -18]], '#c8d0e0', 1.8); },
+  controller: () => { rr(-17, -8, 34, 20, 9); fs('#5a6a8a', 2.5); icLine([[-10, -1], [-4, -1]], '#ffffff', 2.8); icLine([[-7, -4], [-7, 2]], '#ffffff', 2.8); circ(6, 0, 2.4); ctx.fillStyle = '#ff4d5e'; ctx.fill(); circ(11, -3, 2.4); ctx.fillStyle = '#46d9ff'; ctx.fill(); circ(11, 3, 2.4); ctx.fillStyle = '#ffd21e'; ctx.fill(); },
+});
 function drawIcon(key, x, y, size) {      // draws one of the 80 game emotes, centred at x,y, about size px wide
   const f = ICONS[key]; if (!f) return; ctx.save(); ctx.translate(x, y); const k = size / 40; ctx.scale(k, k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   try { f(); } finally { ctx.restore(); }
@@ -6689,59 +6786,101 @@ function titleExtras() {
 }
 // ----- SKINS / DAILY / LEADERBOARD screens (drawn in the 960x540 menu space) -----
 const MENU_BACK = [24, 478, 150, 42];
-const LOCK = { tab: 'skins', page: 0 }, SKIN_PER = 14, CHAT_PER = 30;
+const LOCK = { tab: 'skins', page: 0 }, SKIN_PER = 14, CHAT_PER = 30, CRATE_PER = 10;
 const skinRect = i => [W / 2 - 451 + (i % 7) * 130, 118 + Math.floor(i / 7) * 146, 122, 138];
 const chatCardRect = i => [W / 2 - 455 + (i % 10) * 92, 112 + Math.floor(i / 10) * 94, 86, 88];
-const LOCK_TAB = n => [W / 2 - 150 + n * 160, 56, 140, 34], LOCK_PREV = [W / 2 - 120, 478, 70, 42], LOCK_NEXT = [W / 2 + 50, 478, 70, 42];
+const crateRect = i => [W / 2 - 455 + (i % 5) * 184, 112 + Math.floor(i / 5) * 178, 176, 168];
+const LOCK_TAB = n => [W / 2 - 240 + n * 165, 56, 150, 34], LOCK_PREV = [W / 2 - 120, 478, 70, 42], LOCK_NEXT = [W / 2 + 50, 478, 70, 42];
+const LOCK_TABS = ['skins', 'emotes', 'crates'];
 const slotRect = i => [W / 2 - 248 + i * 62, 398, 54, 42];
-let skinMsg = '', skinMsgT = 0;
+let skinMsg = '', skinMsgT = 0, CR = null;      // CR = the crate that is being opened right now
 const lockSay = m => { skinMsg = m; skinMsgT = 2.4; };
+const lockList = () => LOCK.tab === 'skins' ? SKINS : LOCK.tab === 'emotes' ? CHAT : CRATES, lockPer = () => LOCK.tab === 'skins' ? SKIN_PER : LOCK.tab === 'emotes' ? CHAT_PER : CRATE_PER;
 function drawBankPill() { coinIcon(W - 150, 40); ui('BANK  ' + Bank.coins, W - 136, 41, 16, UI.gold, 'left', 900); }
+function drawCrateBox(cx, cy, col, s, shake) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(shake || 0); ctx.scale(s, s);
+  rr(-30, -10, 60, 40, 6); fs(col, 3.5); rr(-33, -26, 66, 20, 6); fs(mixHex(col, '#ffffff', 0.3), 3.5); ctx.fillStyle = mixHex(col, '#000000', 0.3); ctx.fillRect(-5, -24, 10, 52);
+  circ(0, -4, 6); fs('#ffd21e', 2.4); ctx.fillStyle = OUT; ctx.fillRect(-1.2, -5, 2.4, 6); ctx.restore();
+}
 function drawSkins() {
-  const isSkins = LOCK.tab === 'skins', list = isSkins ? SKINS : CHAT, per = isSkins ? SKIN_PER : CHAT_PER, pages = Math.ceil(list.length / per); LOCK.page = clamp(LOCK.page, 0, pages - 1);
+  const list = lockList(), per = lockPer(), pages = Math.ceil(list.length / per); LOCK.page = clamp(LOCK.page, 0, pages - 1);
   heading('LOCKER', 36, UI.text, 32); drawBankPill();
-  ['SKINS', 'EMOTES'].forEach((lab, n) => button(LOCK_TAB(n), lab, { size: 13, primary: (n === 0) === isSkins }));
+  ['SKINS', 'EMOTES', 'CRATES'].forEach((lab, n) => button(LOCK_TAB(n), lab, { size: 13, primary: LOCK_TABS[n] === LOCK.tab }));
   const base = LOCK.page * per;
-  if (isSkins) SKINS.slice(base, base + per).forEach((k, j) => {
-    const r = skinRect(j), own = Bank.owned.includes(k.id), on = Bank.skin === k.id, hv = inRect(mouse.x, mouse.y, r); if (hv) uiHover = true;
-    const rare = k.price >= 2500 ? '#e070ff' : k.price >= 1200 ? '#46d9ff' : null;
-    panel(r[0], r[1] - (hv ? 3 : 0), r[2], r[3], { fill: on ? '#fff8d6' : '#ffffff', border: on ? UI.gold : rare, accent: on ? UI.gold : rare });
+  if (LOCK.tab === 'skins') SKINS.slice(base, base + per).forEach((k, j) => {
+    const r = skinRect(j), own = Bank.owned.includes(k.id), on = Bank.skin === k.id, hv = inRect(mouse.x, mouse.y, r) && !CR; if (hv) uiHover = true;
+    const rc = RARITY[k.rar].col;
+    panel(r[0], r[1] - (hv ? 3 : 0), r[2], r[3], { fill: on ? '#fff8d6' : '#ffffff', border: rc, accent: rc });
     const cx = r[0] + r[2] / 2, cy = r[1] + 52 - (hv ? 3 : 0);
     if (k.aura) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const ag = ctx.createRadialGradient(cx, cy + 10, 4, cx, cy + 10, 44); ag.addColorStop(0, k.aura + '66'); ag.addColorStop(1, k.aura + '00'); ctx.fillStyle = ag; ctx.fillRect(cx - 50, cy - 40, 100, 100); ctx.restore(); }
-    drawAvatar(k, cx, cy + 30, 1);
+    ctx.save(); if (!own) ctx.globalAlpha = 0.55; drawAvatar(k, cx, cy + 30, 1); ctx.restore();
+    ui(RARITY[k.rar].name, cx, r[1] + 11, 9, rc, 'center', 900);
     ui(k.name, cx, r[1] + 108, k.name.length > 12 ? 10 : k.name.length > 9 ? 12 : 14, INK, 'center', 900);
     if (on) pill(cx, r[1] + 126, 'WEARING', UI.green, 'center', 10);
     else if (own) pill(cx, r[1] + 126, 'TAP TO WEAR', UI.accent, 'center', 9);
-    else { coinIcon(cx - 24, r[1] + 126); ui('' + k.price, cx - 10, r[1] + 127, 14, Bank.coins >= k.price ? '#c08a00' : '#e0262c', 'left', 900); }
+    else pill(cx, r[1] + 126, 'IN CRATES', '#8a94c8', 'center', 9);
   });
-  else {
+  else if (LOCK.tab === 'emotes') {
     CHAT.slice(base, base + per).forEach((it, j) => {
-      const i = base + j, r = chatCardRect(j), own = Bank.chatOwned.includes(i), eq = Bank.chatSlots.includes(i), hv = inRect(mouse.x, mouse.y, r); if (hv) uiHover = true;
-      panel(r[0], r[1] - (hv ? 2 : 0), r[2], r[3], { r: 12, fill: eq ? '#fff8d6' : '#ffffff', border: eq ? UI.gold : null });
-      drawChatItem(it, r[0] + r[2] / 2, r[1] + 34 - (hv ? 2 : 0), false);
-      if (it.mult > 1) pill(r[0] + r[2] - 16, r[1] + 10, 'x' + it.mult, ['', '', '#46a8ff', '#c070ff', '#ff9a2a', '#ffd21e'][it.mult], 'center', 9);
+      const i = base + j, r = chatCardRect(j), own = Bank.chatOwned.includes(i), eq = Bank.chatSlots.includes(i), hv = inRect(mouse.x, mouse.y, r) && !CR; if (hv) uiHover = true; const rc = RARITY[it.rar].col;
+      panel(r[0], r[1] - (hv ? 2 : 0), r[2], r[3], { r: 12, fill: eq ? '#fff8d6' : '#ffffff', border: rc });
+      ctx.save(); if (!own) ctx.globalAlpha = 0.5; drawChatItem(it, r[0] + r[2] / 2, r[1] + 36 - (hv ? 2 : 0), false); ctx.restore();
+      ui(RARITY[it.rar].name, r[0] + r[2] / 2, r[1] + 10, 8, rc, 'center', 900);
       if (eq) pill(r[0] + r[2] / 2, r[1] + 72, 'EQUIPPED', UI.green, 'center', 8);
       else if (own) pill(r[0] + r[2] / 2, r[1] + 72, 'OWNED', UI.accent, 'center', 8);
-      else { coinIcon(r[0] + r[2] / 2 - 18, r[1] + 72); ui('' + it.price, r[0] + r[2] / 2 - 6, r[1] + 73, 12, Bank.coins >= it.price ? '#c08a00' : '#e0262c', 'left', 900); }
+      else pill(r[0] + r[2] / 2, r[1] + 72, 'IN CRATES', '#8a94c8', 'center', 7);
     });
     ui('EQUIPPED ' + Bank.chatSlots.length + '/' + CHAT_SLOTS, W / 2 - 330, 414, 12, UI.text, 'right', 900); ui('tap to remove', W / 2 - 330, 430, 10, UI.dim, 'right', 700);
     for (let i = 0; i < CHAT_SLOTS; i++) { const r = slotRect(i), it = CHAT[Bank.chatSlots[i]]; panel(r[0], r[1], r[2], r[3], { r: 9, fill: it ? '#ffffff' : 'rgba(255,255,255,0.3)' }); if (it) drawChatItem(it, r[0] + r[2] / 2, r[1] + r[3] / 2, false); }
+  } else {
+    CRATES.slice(base, base + per).forEach((c, j) => {
+      const r = crateRect(j), hv = inRect(mouse.x, mouse.y, r) && !CR, can = Bank.coins >= c.price; if (hv) uiHover = true;
+      panel(r[0], r[1] - (hv ? 3 : 0), r[2], r[3], { fill: '#ffffff', border: c.col, accent: c.col });
+      const cx = r[0] + r[2] / 2, y0 = r[1] - (hv ? 3 : 0);
+      drawCrateBox(cx, y0 + 50, c.col, 1, hv ? Math.sin(G ? G.t * 18 : 0) * 0.05 : 0);
+      ui(c.name, cx, y0 + 92, 13, INK, 'center', 900);
+      for (let q = 0; q < 5; q++) { const hgt = Math.max(2, c.odds[q] * 22); ctx.fillStyle = RARITY[q].col; ctx.fillRect(cx - 40 + q * 17, y0 + 141 - hgt, 13, hgt); }
+      ui('C  R  E  L  M', cx, y0 + 147, 7, UI.dim, 'center', 700);
+      coinIcon(cx - 22, y0 + 110); ui('' + c.price, cx - 8, y0 + 111, 14, can ? '#c08a00' : '#e0262c', 'left', 900);
+      ui(Math.round(c.odds[3] * 100 + c.odds[4] * 100) + '% LEGENDARY+', cx, y0 + 159, 8, c.odds[3] + c.odds[4] > 0.2 ? RARITY[3].col : UI.dim, 'center', 900);
+    });
   }
   if (skinMsgT > 0) { skinMsgT -= 1 / 60; pill(W / 2, 458, skinMsg, '#ffe07a', 'center', 13); }
   if (pages > 1) { button(LOCK_PREV, '<', {}); ui((LOCK.page + 1) + ' / ' + pages, W / 2, 499, 14, UI.text, 'center', 900); button(LOCK_NEXT, '>', {}); }
   button(MENU_BACK, 'BACK', { hint: 'Esc' });
+  if (CR) drawCrateOpen();
+}
+function drawCrateOpen() {      // the crate shakes, then bursts open and shows what you won
+  CR.t += 1 / 60; const t = CR.t, res = CR.res, c = CRATES[res.crate], rc = RARITY[res.rar].col; dim(0.9);
+  if (t < 1.1) { drawCrateBox(W / 2, H / 2 + 10, c.col, 1.8 + t * 0.2, Math.sin(t * 40) * (0.04 + t * 0.12)); ui('OPENING...', W / 2, H / 2 + 120, 20, '#ffffff', 'center', 900); return; }
+  const k = Math.min(1, (t - 1.1) * 4), cx = W / 2, cy = H / 2 - 10;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7 + t * 0.5; ctx.fillStyle = rc + '33'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 260 * k, a, a + 0.16); ctx.closePath(); ctx.fill(); } ctx.restore();
+  panel(cx - 130, cy - 130 * k, 260, 260 * k, { fill: '#ffffff', border: rc, accent: rc });
+  if (k < 1) return;
+  ui(RARITY[res.rar].name, cx, cy - 106, 20, rc, 'center', 900);
+  if (res.kind === 'skin') { const sk = skinById(res.id); if (sk.aura) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const ag = ctx.createRadialGradient(cx, cy, 8, cx, cy, 90); ag.addColorStop(0, sk.aura + '88'); ag.addColorStop(1, sk.aura + '00'); ctx.fillStyle = ag; ctx.fillRect(cx - 100, cy - 100, 200, 200); ctx.restore(); } drawAvatar(sk, cx, cy + 40, 2); ui(sk.name, cx, cy + 90, 18, INK, 'center', 900); }
+  else { const it = CHAT[res.i]; drawChatItem(it, cx, cy - 10, true); ui(it.t === 'e' ? it.v : 'QUICK CHAT', cx, cy + 90, 16, INK, 'center', 900); }
+  if (res.dup) { pill(cx, cy + 116, 'DUPLICATE  +' + res.refund + ' COINS', '#c08a00', 'center', 11); } else pill(cx, cy + 116, 'NEW!', UI.green, 'center', 13);
+  ui('tap to continue', cx, cy + 150, 11, '#ffffff', 'center', 700);
 }
 function skinsClick(x, y) {
+  if (CR) { if (CR.t > 1.6) CR = null; return; }
   if (inRect(x, y, MENU_BACK)) { screen = 'title'; return; }
-  for (let n = 0; n < 2; n++) if (inRect(x, y, LOCK_TAB(n))) { LOCK.tab = n ? 'emotes' : 'skins'; LOCK.page = 0; SFX.play('menu'); return; }
-  const isSkins = LOCK.tab === 'skins', per = isSkins ? SKIN_PER : CHAT_PER, pages = Math.ceil((isSkins ? SKINS : CHAT).length / per);
+  for (let n = 0; n < 3; n++) if (inRect(x, y, LOCK_TAB(n))) { LOCK.tab = LOCK_TABS[n]; LOCK.page = 0; SFX.play('menu'); return; }
+  const per = lockPer(), pages = Math.ceil(lockList().length / per);
   if (inRect(x, y, LOCK_PREV)) { LOCK.page = (LOCK.page + pages - 1) % pages; return; } if (inRect(x, y, LOCK_NEXT)) { LOCK.page = (LOCK.page + 1) % pages; return; }
-  if (isSkins) {
+  if (LOCK.tab === 'crates') {
+    CRATES.slice(LOCK.page * per, LOCK.page * per + per).forEach((c, j) => {
+      if (!inRect(x, y, crateRect(j))) return; const res = Bank.openCrate(c.id);
+      if (res) { CR = { t: 0, res }; SFX.play('key'); } else { SFX.play('menu'); lockSay('You need ' + (c.price - Bank.coins) + ' more coins in your bank'); }
+    });
+    return;
+  }
+  if (LOCK.tab === 'skins') {
     SKINS.slice(LOCK.page * per, LOCK.page * per + per).forEach((k, j) => {
       if (!inRect(x, y, skinRect(j))) return;
       if (Bank.owned.includes(k.id)) { Bank.equip(k.id); SFX.play('select'); lockSay(k.name + ' equipped!'); }
-      else if (Bank.buy(k.id)) { SFX.play('key'); lockSay('Bought ' + k.name + '!'); }
-      else { SFX.play('menu'); lockSay('You need ' + (k.price - Bank.coins) + ' more coins in your bank'); }
+      else { SFX.play('menu'); lockSay('Win it in a crate (CRATES tab)'); }
       if (G && G.players && G.players[0] && screen !== 'play') G.players[0].look = myLook();
     });
     return;
@@ -6750,8 +6889,7 @@ function skinsClick(x, y) {
   CHAT.slice(LOCK.page * per, LOCK.page * per + per).forEach((it, j) => {
     const i = LOCK.page * per + j; if (!inRect(x, y, chatCardRect(j))) return;
     if (Bank.chatOwned.includes(i)) { const r = Bank.toggleChat(i); SFX.play('select'); lockSay(r === 'full' ? 'All 8 slots are full: tap one below to remove it' : r === 'added' ? 'Equipped!' : 'Removed from your 8'); }
-    else if (Bank.buyChat(i)) { SFX.play('key'); lockSay('Bought!' + (Bank.chatSlots.includes(i) ? ' (equipped)' : ' Your 8 slots are full: tap one below to swap')); }
-    else { SFX.play('menu'); lockSay('You need ' + (it.price - Bank.coins) + ' more coins in your bank'); }
+    else { SFX.play('menu'); lockSay('Win it in a crate (CRATES tab)'); }
   });
 }
 function drawDaily() {
@@ -7339,7 +7477,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = 'title'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
