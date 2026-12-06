@@ -1792,7 +1792,7 @@ const Career = {
   beaten() { try { return localStorage.getItem('dd_career_won') === '1'; } catch (e) { return false; } },
 };
 const CAREER_UI = { sure: false };
-const careerBtn = () => [W - 196, Account.on() ? 134 : 90, 180, 40];
+const careerBtn = () => [W - 206, Account.on() ? 160 : 100, 190, 44];
 const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46];
 function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
 function startCareer(resume) {
@@ -1887,7 +1887,7 @@ function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops
   if (Net.online) { Net.level = { stage: G.stage, idx, seed, map }; Net.send('level', Net.level); }
 }
 function toTitle() { Net.leave(); G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'title'; paused = false; shopOpen = false; emoteMenu = false; SFX.music('menu'); }
-const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 196, 16, 180, 40];
+const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 206, 16, 190, 44];
 const CTRL_BACK = [W / 2 - 210, 440, 200, 46], CTRL_START = [W / 2 + 10, 440, 200, 46], OVER_MENU_BTN = [W / 2 - 210, 408, 200, 46], OVER_RETRY_BTN = [W / 2 + 10, 408, 200, 46];
 function onKey(code) {
   if (code === 'KeyM') { SFX.setMute(!SFX.muted); return; }
@@ -5431,10 +5431,10 @@ function drawTitleScene() {
 }
 function drawTitleScreen() {
   drawTitleScene(); drawTitleLogo();
-  if (EVENT) pill(48, 236, EVENTS[EVENT].label, EVENTS[EVENT].col, 'left', 11);
+  if (EVENT) pill(W / 2 + 10, 22, EVENTS[EVENT].label, EVENTS[EVENT].col, 'center', 11);
   if (Account.on()) tbtn(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
   if (Account.user) { const n = Account.requests(); tbtn(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
-  if (G.best > 1) pill(16, Account.user ? 128 : Account.on() ? 82 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
+  if (G.best > 1) pill(16, Account.user ? 146 : Account.on() ? 84 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
   // PLAY + who is playing
   { const [x, y, w, h] = PLAY_BTN, hv = !touchUI && inRect(mouse.x, mouse.y, PLAY_BTN), up = hv ? -3 : 0; if (hv) uiHover = true;
     rr(x, y + up + 7, w, h, 18); ctx.fillStyle = INK; ctx.fill(); rr(x, y + up, w, h, 18); ctx.fillStyle = hv ? '#ffe04a' : '#ffd21e'; ctx.fill();
@@ -5964,7 +5964,7 @@ async function customEndClick(x, y) {
 // Fill these in from Supabase (Project Settings > API). The anon/public key is meant to be in the page; data is
 // protected by the row-level-security rules in supabase/setup.sql. Leave empty = accounts switched off.
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
-const ACCT_BTN = [16, 16, 170, 40], FRIENDS_BTN = [16, 66, 170, 36], ONLINE_BTN = [W - 196, 90, 180, 40];
+const ACCT_BTN = [16, 16, 176, 44], FRIENDS_BTN = [16, 76, 176, 40], ONLINE_BTN = [W - 206, 100, 190, 44];
 const LOBBY_START = [W / 2 + 10, 400, 200, 44], LOBBY_LEAVE = [W / 2 - 210, 400, 200, 44];
 const Account = {
   user: null, profile: null, session: null, busy: false, msg: '',
@@ -6091,8 +6091,8 @@ function titleExtras() {
   if (Account.on()) L.push({ id: 'ranks', label: 'RANKS', go: openRanks });
   L.push({ id: 'settings', label: 'SETTINGS', go: openSettings });
   if (!isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', go: installApp, hot: true });
-  const w = L.length > 5 ? 118 : L.length > 4 ? 140 : 150, gap = 8, x0 = W / 2 - (L.length * w + (L.length - 1) * gap) / 2;
-  L.forEach((b, i) => { b.r = [x0 + i * (w + gap), 482, w, 34]; }); return L;
+  const w = L.length > 6 ? 118 : L.length > 5 ? 132 : L.length > 4 ? 150 : 164, gap = L.length > 6 ? 10 : 14, x0 = W / 2 - (L.length * w + (L.length - 1) * gap) / 2;
+  L.forEach((b, i) => { b.r = [x0 + i * (w + gap), 480, w, 38]; }); return L;
 }
 // ----- SKINS / DAILY / LEADERBOARD screens (drawn in the 960x540 menu space) -----
 const MENU_BACK = [24, 478, 150, 42];
