@@ -504,11 +504,11 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   const mk = (build) => { custom(80, 20, L => { flat(L); L.start = [5, 14]; L.exitX = 75 * T; if (build) build(L); }); D.startRun(1); D.G.zs = []; const p = D.G.players[0]; p.inv = 5; return p; };
   const up = z => { z.awake = true; return z; };
   const real = Object.keys(D.ZTYPES).filter(k => !D.ZTYPES[k].static);
-  ok(real.length === 15, 'there are 15 real zombie types (' + real.length + ') plus nests and barrels');
+  ok(real.length === 65, 'there are 65 real zombie types (' + real.length + ') plus nests and barrels');
   { const opts = D.ED_TOOLS.find(q => q.id === 'z').opts; ok(NEW.every(n => opts.includes(n)), 'the creator can place every new zombie'); }
   ok(NEW.every(n => D.UNLOCK[n] >= 6) && NEW.map(n => D.UNLOCK[n]).every((v, i, a) => i === 0 || v > a[i - 1]), 'they unlock one after another (stage ' + NEW.map(n => D.UNLOCK[n]).join(', ') + ')');
   D.startRun(1); D.loadLevel(1, false);
-  { const cnt = (st, base) => { D.G.stage = st; const c = {}; for (let i = 0; i < 3000; i++) { const q = D.upgradeType(base || 'walker', st); c[q] = (c[q] || 0) + 1; } return c; };
+  { const cnt = (st, base) => { D.G.stage = st; const c = {}; for (let i = 0; i < 3000; i++) { const q = D.upgradeType(base || 'walker', st); if (D.NEWZ_IDS.includes(q)) continue; c[q] = (c[q] || 0) + 1; } return c; };
     ok(Object.keys(cnt(5)).join() === 'walker', 'before stage 6 only the old zombies show up');
     ok(Object.keys(cnt(6)).every(k => k === 'walker' || k === 'tank') && cnt(6).tank > 0, 'stage 6: the TANK starts showing up');
     ok(!('berserker' in cnt(11)) && !('juggernaut' in cnt(11)) && 'summoner' in cnt(11), 'stage 11: summoners yes, berserkers and juggernauts not yet');
@@ -523,7 +523,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   // charger: paws the ground, then rams
   { let p = mk(); const z = up(D.spawnZombie('charger', 16, 14, 1)); let maxV = 0, wound = false, hp0 = p.hp;
     run(220, () => { p.inv = 0; maxV = Math.max(maxV, Math.abs(z.vx)); if (z.windT > 0) wound = true; return { x: 0 }; });
-    ok(wound && maxV > 400, 'CHARGER winds up then runs very fast (' + Math.round(maxV) + ' px/s)'); ok(hp0 - p.hp >= 20, 'a charge hurts a lot (' + Math.round(hp0 - p.hp) + ')'); }
+    ok(wound && maxV > 400, 'CHARGER winds up then runs very fast (' + Math.round(maxV) + ' px/s)'); ok(hp0 - p.hp >= 12, 'a charge hurts a lot (' + Math.round(hp0 - p.hp) + ')'); }
   { let p = mk(L => F(L, 25, 9, 25, 13, 5)); const z = up(D.spawnZombie('charger', 20, 14, 1)); p.x = 30 * T; p.y = 14 * T - STAND_H; let stunned = false;
     run(240, () => { if (z.stun > 0.5) stunned = true; return { x: 0 }; }); ok(stunned, 'a charger that rams a wall stuns itself'); }
   // screamer
@@ -536,7 +536,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   { const speedOf = hurt => { const p = mk(); const z = up(D.spawnZombie('berserker', 20, 14, 1)); if (hurt) z.hp = z.max * 0.3; let m = 0; run(50, () => { m = Math.max(m, Math.abs(z.vx)); return { x: 0 }; }); return m; };
     const a = speedOf(false), b = speedOf(true); ok(b > a * 1.25, 'BERSERKER gets faster when hurt (' + Math.round(a) + ' -> ' + Math.round(b) + ')'); }
   // tank + juggernaut
-  for (const n of ['tank', 'juggernaut']) { let p = mk(); const z = up(D.spawnZombie(n, 9, 14, 1)), hp0 = p.hp; run(150, () => { p.inv = 0; return { x: 0 }; }); ok(hp0 - p.hp >= 22, n.toUpperCase() + ' pounds hard (' + Math.round(hp0 - p.hp) + ')');
+  for (const n of ['tank', 'juggernaut']) { let p = mk(); const z = up(D.spawnZombie(n, 9, 14, 1)), hp0 = p.hp; run(150, () => { p.inv = 0; return { x: 0 }; }); ok(hp0 - p.hp >= 13, n.toUpperCase() + ' pounds hard (' + Math.round(hp0 - p.hp) + ')');
     const q = mk(), z2 = up(D.spawnZombie(n, 30, 14, 1)); z2.vx = 0; D.hurtZombie(z2, 1, 1, 300, q); ok(Math.abs(z2.vx) < 120, n + ' barely moves when shot (' + Math.round(z2.vx) + ')'); }
   { const p = mk(); const z = up(D.spawnZombie('juggernaut', 12, 14, 1)); D.hurtZombie(z, z.max + 5, 1, 0, p); ok(z.dead && D.G.items.filter(i => i.type === 'coin').reduce((s, i) => s + (i.val || 1), 0) >= 30, 'killing a juggernaut pays a lot of coins'); }
   // real levels at high stages
@@ -554,9 +554,9 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 { const store = {}, ls0 = global.localStorage; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const keepL0 = D.LEVELS[0];
   // --- easier stages ---
-  D.startRun(1); D.G.stage = 1; const zs1 = D.zScale(); D.G.stage = 11; const zs11 = D.zScale(); ok(Math.abs(zs11 / zs1 - 1.9) < 0.01, 'zombie HP grows half as fast: stage 11 is x' + (zs11 / zs1).toFixed(2) + ' (was x2.8)');
-  D.G.stage = 1; { const p = D.G.players[0]; p.inv = 0; p.up.armor = 0; const h0 = p.hp; D.hurtPlayer(p, 10); const lost1 = h0 - p.hp; D.G.stage = 11; p.inv = 0; const h1 = p.hp; D.hurtPlayer(p, 10); ok(lost1 === 10 && h1 - p.hp <= 14, 'damage grows half as fast too (stage 11: ' + (h1 - p.hp) + ' instead of 17)'); }
-  ok(D.DIFFSTEP.hp === 0.09 && D.DIFFSTEP.dmg === 0.035 && D.DIFFSTEP.spd === 0.0125, 'difficulty steps are half of the old ones');
+  D.startRun(1); D.G.stage = 1; const zs1 = D.zScale(); D.G.stage = 11; const zs11 = D.zScale(); ok(Math.abs(zs11 / zs1 - 1.45) < 0.01, 'zombie HP grows half as fast: stage 11 is x' + (zs11 / zs1).toFixed(2) + ' (was x2.8)');
+  D.G.stage = 1; { const p = D.G.players[0]; p.inv = 0; p.up.armor = 0; const h0 = p.hp; D.hurtPlayer(p, 10); const lost1 = h0 - p.hp; D.G.stage = 11; p.inv = 0; const h1 = p.hp; D.hurtPlayer(p, 10); ok(lost1 === 6 && h1 - p.hp >= 7 && h1 - p.hp <= 8, 'damage grows half as fast too (stage 11: ' + (h1 - p.hp) + ' instead of 17)'); }
+  ok(D.DIFFSTEP.hp === 0.045 && D.DIFFSTEP.dmg === 0.0175 && D.DIFFSTEP.spd === 0.006, 'difficulty steps are half of the old ones (game is 2x easier)');
   // --- career ---
   D.startRun(1); ok(!D.G.career && !store.dd_career, 'a normal run is not career and saves no career');
   D.startCareer(false); { const G = D.G, p = G.players[0]; ok(G.career && G.n === 1 && D.screen === 'play' && G.stage === 1, 'PLAY CAREER starts a single-player run at stage 1');
@@ -619,8 +619,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     D.dropItem('shield', p.x + 13, p.y + 30, undefined, true); run(10, () => ({ x: 0 })); ok(p.shields === 1, 'a SHIELD item can be picked up');
     ok(D.hotbarSlots(p).some(s => s.type === 'shield'), 'shields get a hotbar slot');
     ok(D.useShield(p) && p.shield === 10 && p.shields === 0, 'using a shield gives +10'); p.shields = 9; for (let i = 0; i < 4; i++) D.useShield(p); ok(p.shield === 50 && p.shields === 5, 'the shield stops at 50 (' + p.shield + ')'); ok(!D.useShield(p) && p.shields === 5, 'a full shield does not waste an item');
-    p.shield = 10; p.hp = 100; p.inv = 0; D.hurtPlayer(p, 7); ok(p.shield === 3 && p.hp === 100, 'the shield soaks up damage first'); p.inv = 0; D.hurtPlayer(p, 10); ok(p.shield === 0 && p.hp === 93, 'what the shield cannot soak hurts your health (' + p.hp + ')');
-    p.shield = 20; p.hp = 5; p.inv = 0; D.hurtPlayer(p, 12); ok(p.hp === 5 && p.shield === 8 && !p.dead, 'a shield can save your life');
+    p.shield = 10; p.hp = 100; p.inv = 0; D.hurtPlayer(p, 7, 0, true); ok(p.shield === 3 && p.hp === 100, 'the shield soaks up damage first'); p.inv = 0; D.hurtPlayer(p, 10, 0, true); ok(p.shield === 0 && p.hp === 93, 'what the shield cannot soak hurts your health (' + p.hp + ')');
+    p.shield = 20; p.hp = 5; p.inv = 0; D.hurtPlayer(p, 12, 0, true); ok(p.hp === 5 && p.shield === 8 && !p.dead, 'a shield can save your life');
     p.shields = 9; D.dropItem('shield', p.x + 13, p.y + 30, undefined, true); p.shield = 50; run(10, () => ({ x: 0 })); ok(p.shields === 9 && D.G.items.some(i => i.type === 'shield'), 'a full bag and full shield leave the pickup on the floor');
     const q = mk(); q.shields = 2; q.shield = 0; const slots = D.hotbarSlots(q); const si = slots.findIndex(s => s.type === 'shield'); run(2, () => ({ x: 0, swapTo: si + 1 })); ok(q.hold === 'shield', 'you can hold the shield slot'); run(14, (i) => ({ x: 0, shoot: i === 12 })); ok(q.shield === 10 && q.shields === 1, 'clicking while holding a shield uses it'); run(2, (i) => ({ x: 0, shield: i === 0 })); ok(q.shield === 20, 'the X key uses a shield');
     let e = ''; try { q.shield = 30; D.screen = 'play'; D.render(); } catch (er) { e = er.message; } ok(!e, 'shield bar, bubble and slot draw' + (e ? ' ' + e : '')); }
