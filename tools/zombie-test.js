@@ -781,34 +781,34 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   { const L = one(17, 'normal', 3); let high = 99; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.grid[y][x] === D.TILE.B) { high = Math.min(high, y); break; } ok(L.exitX > 0 && L.start[0] < 10, 'TEMPLE: starts left, exit right of the pyramid'); }
   D.LEVELS[0] = keepL0; D.screen = 'title';
 }
-// ---------- CAREER ENDING: the FINAL BOSS at stage 100 ----------
+// ---------- CAREER ENDING: the FINAL BOSS at stage 150 ----------
 { const store = {}, ls0 = global.localStorage; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const keepL0 = D.LEVELS[0], arena = D.MAPS.findIndex(m => m.gen === 2);
   const finalFight = (stage, career) => { D.startRun(1); const G = D.G; G.career = career; G.stage = stage; G.coinStart = G.coins; D.loadLevel(2, false, 99, arena); D.screen = 'play'; G.card = 0; G.cine = 0; G.zs = []; const p = G.players[0]; p.inv = 99; if (G.boss) { G.boss.state = 'walk'; G.boss.t = 5; } return G; };
-  ok(D.CAREER_END === 100, 'the career ending is at stage 100');
-  { const R = D.makeRng(5); D.startRun(1); D.G.career = true; const f = D.genBoss(R, 100, 'hotel'); ok(f.final && f.name === 'OMEGA, THE DEAD KING' && f.scale >= 2 && f.traits.includes('tank') && f.traits.includes('swarm'), 'in career, stage 100 gets the FINAL BOSS (a giant OMEGA)');
-    const n1 = D.genBoss(D.makeRng(5), 99, 'hotel'); D.G.career = false; const n2 = D.genBoss(D.makeRng(5), 100, 'hotel'); ok(!n1.final && !n2.final, 'other stages and non-career runs get a normal boss'); }
-  { const G = finalFight(100, true), b = G.boss; ok(b && b.v.final && b.w >= 200 && b.h >= 280 && b.max > 100000, 'the final boss is massive (' + b.w + ' x ' + b.h + ', ' + Math.round(b.max / 1000) + 'k HP)'); }
-  { const G = finalFight(99, true), b = G.boss; ok(b && !b.v.final, 'stage 99 has a normal boss'); const G2 = finalFight(100, false); ok(!G2.boss.v.final, 'a normal run at stage 100 has no final boss'); }
+  ok(D.CAREER_END === 150, 'the career ending is at stage 150');
+  { const R = D.makeRng(5); D.startRun(1); D.G.career = true; const f = D.genBoss(R, 150, 'hotel'); ok(f.final && f.name === 'OMEGA, THE DEAD KING' && f.scale >= 2 && f.traits.includes('tank') && f.traits.includes('swarm'), 'in career, stage 150 gets the FINAL BOSS (a giant OMEGA)');
+    const n1 = D.genBoss(D.makeRng(5), 149, 'hotel'); D.G.career = false; const n2 = D.genBoss(D.makeRng(5), 150, 'hotel'); ok(!n1.final && !n2.final, 'other stages and non-career runs get a normal boss'); }
+  { const G = finalFight(150, true), b = G.boss; ok(b && b.v.final && b.w >= 200 && b.h >= 280 && b.max > 100000, 'the final boss is massive (' + b.w + ' x ' + b.h + ', ' + Math.round(b.max / 1000) + 'k HP)'); }
+  { const G = finalFight(149, true), b = G.boss; ok(b && !b.v.final, 'stage 149 has a normal boss'); const G2 = finalFight(150, false); ok(!G2.boss.v.final, 'a normal run at stage 150 has no final boss'); }
   // a 30 s fight with the final boss runs fine, stays in the arena, and it uses its attacks (+ goes berserk at 25%)
-  { const G = finalFight(100, true), b = G.boss, p = G.players[0]; b.state = 'walk'; b.t = 0.2; p.x = b.x - 500; p.y = 15 * T - p.h; const seen = new Set(); let err = '', bad = false;
+  { const G = finalFight(150, true), b = G.boss, p = G.players[0]; b.state = 'walk'; b.t = 0.2; p.x = b.x - 500; p.y = 15 * T - p.h; const seen = new Set(); let err = '', bad = false;
     try { for (let i = 0; i < 60 * 30; i++) { p.inv = 5; p.hp = 100; p.face = Math.sign(b.x + b.w / 2 - p.x) || 1; D.tick(1 / 60, [In({ shoot: true })]); seen.add(b.state); if (!Number.isFinite(b.x + b.y + b.hp) || b.x < -80 || b.x > D.LV.w * T + 80) bad = true; if (D.screen !== 'play') break; if (i % 90 === 0) D.render(); } } catch (e) { err = e.message; }
     ok(!err && !bad && seen.size >= 5, 'a 30 s fight with the final boss runs fine (' + [...seen].join(',') + ')' + (err ? ' ' + err : ''));
     b.hp = b.max * 0.2; G.zs = []; run(6, () => ({ x: 0 })); ok(b.p3 && G.zs.length >= 6, 'at 25% HP OMEGA goes berserk and calls 8 helpers (' + G.zs.length + ')'); }
   // beating it
-  { const G = finalFight(100, true), b = G.boss, p = G.players[0]; delete store.dd_career_won; const b0 = D.Bank.coins; p.guns.push({ id: 'shotgun', mag: 6, res: 30, lv: 3 }); G.coins = 1234; D.hurtBoss(b, 1e9, p); ok(b.state === 'dead', 'the final boss can be killed');
+  { const G = finalFight(150, true), b = G.boss, p = G.players[0]; delete store.dd_career_won; const b0 = D.Bank.coins; p.guns.push({ id: 'shotgun', mag: 6, res: 30, lv: 3 }); G.coins = 1234; D.hurtBoss(b, 1e9, p); ok(b.state === 'dead', 'the final boss can be killed');
     let steps = 0; while (D.screen === 'play' && steps < 700) { run(1, () => ({ x: 0 })); steps++; } ok(D.screen === 'careerwin' && G.careerWon, 'beating it shows the CAREER COMPLETE screen (' + steps + ' ticks)');
     ok(D.Bank.coins === b0 + 5000 && G.careerReward === 5000 && store.dd_career_won === '1', 'first win: +5000 coins in the bank and the trophy is saved');
-    const sv = JSON.parse(store.dd_career); ok(sv.stage === 101 && sv.guns.some(g => g.id === 'shotgun'), 'the save moves on to stage 101 (with your guns) so you do not have to fight it again');
+    const sv = JSON.parse(store.dd_career); ok(sv.stage === 151 && sv.guns.some(g => g.id === 'shotgun'), 'the save moves on to stage 151 (with your guns) so you do not have to fight it again');
     let e = ''; try { D.render(); G.endT = 2; D.render(); } catch (er) { e = er.message; } ok(!e, 'the ending screen draws' + (e ? ' ' + e : ''));
     G.endT = 0.1; D.onKey('Enter'); ok(D.screen === 'careerwin', 'the buttons wait a moment so you do not skip it by accident');
-    G.endT = 2; D.onKey('Enter'); ok(D.screen === 'play' && G.stage === 101 && G.career && G.careerWon, 'KEEP GOING carries on at stage 101 (endless)');
+    G.endT = 2; D.onKey('Enter'); ok(D.screen === 'play' && G.stage === 151 && G.career && G.careerWon, 'KEEP GOING carries on at stage 151 (endless)');
     run(60, () => ({ x: 0 })); ok(D.screen === 'play', 'and the game runs'); }
-  { const G = finalFight(100, true), b = G.boss; const b0 = D.Bank.coins; D.hurtBoss(b, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'careerwin' && D.Bank.coins === b0 + 1000, 'beating it again pays 1000 coins (no endless farming)');
-    G.endT = 2; D.mouse.x = D.OVER_MENU_BTN[0] + 10; D.mouse.y = D.OVER_MENU_BTN[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'title', 'the MENU button goes back to the title'); D.startCareer(true); ok(D.G.stage === 101 && D.G.career, 'CONTINUE then starts at stage 101'); }
-  { const G = finalFight(100, true); const b = G.boss; G.careerWon = true; G.stage = 105; D.loadLevel(2, false, 5, arena); G.zs = []; D.screen = 'play'; G.card = 0; G.boss.state = 'walk'; D.hurtBoss(G.boss, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'clear', 'after the ending, later bosses just clear the stage'); }
-  { const G = finalFight(100, true), p = G.players[0]; D.hurtPlayer(p, 99999); p.inv = 0; D.hurtPlayer(p, 99999); run(260); ok(D.screen === 'over', 'dying to the final boss ends the attempt'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 100 && D.G.boss && D.G.boss.v.final && D.G.boss.hp === D.G.boss.max, 'and you retry stage 100 against a fresh final boss'); }
-  { D.G.career = true; D.G.stage = 99; D.G.coins = 5; D.screen = 'clear'; D.G.clearT = 2; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the stage-99 clear screen says THE FINAL BOSS and draws'); }
+  { const G = finalFight(150, true), b = G.boss; const b0 = D.Bank.coins; D.hurtBoss(b, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'careerwin' && D.Bank.coins === b0 + 1000, 'beating it again pays 1000 coins (no endless farming)');
+    G.endT = 2; D.mouse.x = D.OVER_MENU_BTN[0] + 10; D.mouse.y = D.OVER_MENU_BTN[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'title', 'the MENU button goes back to the title'); D.startCareer(true); ok(D.G.stage === 151 && D.G.career, 'CONTINUE then starts at stage 151'); }
+  { const G = finalFight(150, true); const b = G.boss; G.careerWon = true; G.stage = 155; D.loadLevel(2, false, 5, arena); G.zs = []; D.screen = 'play'; G.card = 0; G.boss.state = 'walk'; D.hurtBoss(G.boss, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'clear', 'after the ending, later bosses just clear the stage'); }
+  { const G = finalFight(150, true), p = G.players[0]; D.hurtPlayer(p, 99999); p.inv = 0; D.hurtPlayer(p, 99999); run(260); ok(D.screen === 'over', 'dying to the final boss ends the attempt'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 150 && D.G.boss && D.G.boss.v.final && D.G.boss.hp === D.G.boss.max, 'and you retry stage 150 against a fresh final boss'); }
+  { D.G.career = true; D.G.stage = 149; D.G.coins = 5; D.screen = 'clear'; D.G.clearT = 2; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the stage-149 clear screen says THE FINAL BOSS and draws'); }
   { D.toTitle(); D.screen = 'title'; let e = ''; try { D.render(); store.dd_career = JSON.stringify({ v: 1, stage: 120, coins: 1, guns: [] }); D.render(); store.dd_career_won = '1'; D.render(); D.screen = 'careermenu'; D.render(); } catch (er) { e = er.message; } ok(!e, 'the title and career menu show the final-boss text and the star'); D.screen = 'title'; }
   D.LEVELS[0] = keepL0; global.localStorage = ls0; D.screen = 'title';
 }
