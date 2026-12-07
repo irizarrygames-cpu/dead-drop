@@ -1395,12 +1395,10 @@ const onlineTests = async () => {
     D.P2P.send = () => false; N.send('hits', { h: [] }); ok(rt.sent.length === 1 && Number.isFinite(rt.sent[0][1].n), 'if someone was not reached, the message also goes through Supabase (with a number for de-duplication)');
     N.send('rtc', { to: 'B', k: 'offer', d: {} }); ok(rt.sent.length === 2 && rt.sent[1][0] === 'rtc', 'the handshake always goes through Supabase');
     D.P2P.send = old; D.P2P.usable = oldU; N.rt = saved.rt; N.online = saved.on; N.me = saved.me; N.members = saved.m; }
-  // ---------- ONLINE CO-OP IS SWITCHED OFF FOR LAUNCH ----------
-  { ok(D.CONFIG.online === false && D.CONFIG.quickPlay === false, 'online co-op + quick play are switched off (CONFIG.online = false)');
-    D.toTitle(); const oc = D.Account.user; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; D.screen = 'title'; D.render();
-    let errT = ''; try { D.render(); } catch (e) { errT = e.message; } ok(!errT, 'the title draws without the online buttons');
-    D.mouse.x = 9999; D.screen = 'title'; const before = D.screen; D.openFriends(); D.openOnline && D.openOnline(); ok(D.screen === before && !D.Inbox.rt, 'Friends and Play Online do nothing while online is off, and no invite connection opens');
-    D.Account.user = oc; D.Account.profile = null; D.CONFIG.online = true; ok(D.CONFIG.online === true, 'the switch can bring online play back'); D.CONFIG.online = false; }
+  // ---------- ONLINE PLAY IS ON ----------
+  { ok(D.CONFIG.online === true && D.CONFIG.p2p === true && D.CONFIG.quickPlay === true, 'online play, direct links and quick play are all switched on');
+    D.toTitle(); const oc = D.Account.user, op = D.Account.profile; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; D.screen = 'title'; let errT = ''; try { D.render(); D.render(); } catch (e) { errT = e.message; } ok(!errT, 'the title draws with the PLAY ONLINE and FRIENDS buttons');
+    D.Account.user = oc; D.Account.profile = op; D.CONFIG.online = false; D.screen = 'title'; const sc = D.screen; D.openFriends(); ok(D.screen === sc && !D.Inbox.rt, 'with the master switch off, Friends does nothing and no invite connection opens'); D.CONFIG.online = true; }
   // ---------- 12 LANGUAGES ----------
   { const L = D.LANGS, ids = L.map(l => l[0]); ok(L.length === 12 && ids.join() === 'en,zh,hi,es,fr,ar,bn,pt,ru,ur,id,de', '12 languages: ' + ids.join(' '));
     const rows = D.TR_ROWS; ok(rows.length > 900 && rows.every(r => r.length === 12 && r.every(c => typeof c === 'string' && c.trim())), 'every translation row has all 12 languages (' + rows.length + ' rows)');
