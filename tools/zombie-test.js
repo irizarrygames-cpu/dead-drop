@@ -1351,6 +1351,50 @@ const onlineTests = async () => {
   ok(!(await err(() => A.deleteAccount())) && !users[pid] && !profiles[pid] && !A.user, 'delete account removes everything');
   ok(/Wrong name or password/.test(await err(() => A.signIn('Zed_Killer', 'secret1'))), 'a deleted account can no longer sign in');
   D.SUPA.url = ''; D.SUPA.key = '';
+  // ---------- DIRECT PLAYER-TO-PLAYER LINKS (fake WebRTC) ----------
+  { // a tiny fake of RTCPeerConnection: two fakes connect when the offer/answer have been exchanged
+    const REG = {}; let pcId = 0, linkOk = true;
+    class FDC { constructor(label) { this.label = label; this.readyState = 'connecting'; this.bufferedAmount = 0; this.peer = null; this.sent = 0; }
+      send(m) { this.sent++; const p = this.peer; if (p) queueMicrotask(() => p.onmessage && p.onmessage({ data: m })); } }
+    class FPC { constructor() { this.id = ++pcId; REG[this.id] = this; this.iceGatheringState = 'complete'; this.chans = {}; this.remote = null; this.closed = false; }
+      createDataChannel(label) { const c = new FDC(label); this.chans[label] = c; return c; }
+      async createOffer() { return { type: 'offer', sdp: 'F:' + this.id }; } async createAnswer() { return { type: 'answer', sdp: 'F:' + this.id }; }
+      async setLocalDescription(d) { this.localDescription = d; }
+      async setRemoteDescription(d) { this.remote = REG[+d.sdp.slice(2)];
+        if (d.type === 'answer' && linkOk) { const o = this.remote; for (const label in this.chans) { const mine = this.chans[label], theirs = new FDC(label); mine.peer = theirs; theirs.peer = mine; if (o.ondatachannel) o.ondatachannel({ channel: theirs }); } for (const label in this.chans) { const m = this.chans[label]; m.readyState = 'open'; m.peer.readyState = 'open'; m.onopen && m.onopen(); m.peer.onopen && m.peer.onopen(); } } }
+      close() { this.closed = true; } addEventListener() {} }
+    const mkNet = (me, members) => { const n = { me, members, got: [], onMsg(ev, p) { n.got.push([ev, p]); }, signal(to, k, d) { n.out.push({ to, k, d }); }, out: [] }; return n; };
+    const meta = { A: { at: 1 }, B: { at: 2 }, C: { at: 3 } };
+    const mk = me => { const net = mkNet(me, meta), m = new D.P2PMesh(net); m.makePC = () => new FPC(); return { net, m }; };
+    const tick = async () => { for (let i = 0; i < 6; i++) await new Promise(r => setTimeout(r, 0)); };
+    const wire = (...ps) => { for (const p of ps) p.net.signal = (to, k, d) => { const q = ps.find(x => x.net.me === to); if (q) q.m.onSignal(p.net.me, { to, k, d }); }; };
+    ok(D.CONFIG.p2p === true, 'direct links are on by default (when online play is on)');
+    const A = mk('A'), B = mk('B'), C = mk('C'); wire(A, B, C); for (const p of [A, B, C]) p.m.sync(); await tick();
+    ok(A.m.count() === 2 && B.m.count() === 2 && C.m.count() === 2, 'three players all get a direct link to each other (3 pairs)');
+    ok(!!D.P2P && !!D.P2PMesh, 'the game has its own mesh object');
+    let reached = A.m.send('hits', { id: 'A', n: 1, h: [1] }, false); await tick(); ok(reached === true && B.net.got.length === 1 && C.net.got.length === 1 && B.net.got[0][0] === 'hits', 'a message sent directly reaches everyone (no Supabase needed)');
+    reached = A.m.send('pos', { id: 'A', x: 5 }, true); await tick(); ok(reached && B.net.got.length === 2 && B.net.got[1][1].x === 5, 'position updates use the fast channel');
+    // spoofing: a message that says it is from someone else is ignored
+    const before = B.net.got.length; B.m.got('A', JSON.stringify({ e: 'dmg', p: { id: 'C', to: 'B', d: 9 } })); B.m.got('A', 'not json'); B.m.got('A', JSON.stringify({ e: 5, p: {} })); B.m.got('A', 'x'.repeat(70000)); ok(B.net.got.length === before, 'forged, broken and giant messages are ignored');
+    // de-duplication: the same numbered message from the direct link and from Supabase is used once
+    ok(B.m.fresh('A', 777) === true && B.m.fresh('A', 777) === false && B.m.fresh('A', 778) === true && B.m.fresh('Z', 777) === true, 'a message that arrives twice is only used once');
+    for (let i = 0; i < 400; i++) B.m.fresh('Q', 1000 + i); ok(B.m.seen.Q.set.size <= 300, 'the memory of seen messages stays small');
+    // a player whose direct link failed still gets messages (the caller then uses Supabase)
+    linkOk = false; const D2 = mk('D'); const meta2 = { A: { at: 1 }, D: { at: 5 } }; D2.net.members = meta2; A.net.members = meta2; wire(A, D2); A.m.sync(); D2.m.sync(); await tick();
+    reached = A.m.send('hits', { id: 'A', n: 2, h: [] }, false); ok(reached === false, 'if a player has no direct link, send() says so, so the game also uses Supabase');
+    // a failed link gets a fresh try (the 'heal' step runs every few seconds in the game)
+    linkOk = true; for (const id of Object.keys(A.m.peers)) A.m.peers[id].born = 0; for (const id of Object.keys(D2.m.peers)) D2.m.peers[id].born = 0; A.m.heal(); D2.m.heal(); await tick();
+    ok(A.m.count() === 1 && D2.m.count() === 1 && (A.m.fails.D || 0) >= 0, 'a link that failed is tried again and then works');
+    for (let k = 0; k < 6; k++) { linkOk = false; A.m.peers.D && (A.m.peers.D.born = 0, A.m.peers.D.open = false); A.m.heal(); } ok((A.m.fails.D || 0) <= 4, 'retries stop after a few failed tries (no endless loop)');
+    linkOk = true;
+    // leaving
+    A.net.members = { A: { at: 1 } }; A.m.sync(); ok(A.m.count() === 0 && Object.keys(A.m.peers).length === 0, 'players who leave are dropped');
+    // Net uses the mesh: with a mesh that reaches everyone, Supabase gets nothing; otherwise it still gets the message
+    const N = D.Net, rt = { sent: [], broadcast(ev, p) { rt.sent.push([ev, p]); } }; const saved = { rt: N.rt, on: N.online, me: N.me, m: N.members }; N.rt = rt; N.online = true; N.me = 'A'; N.members = { A: { at: 1 }, B: { at: 2 } };
+    const old = D.P2P.send, oldU = D.P2P.usable; D.P2P.usable = () => true; D.P2P.send = () => true; N.send('hits', { h: [] }); ok(rt.sent.length === 0, 'when everyone is reached directly, nothing goes through Supabase');
+    D.P2P.send = () => false; N.send('hits', { h: [] }); ok(rt.sent.length === 1 && Number.isFinite(rt.sent[0][1].n), 'if someone was not reached, the message also goes through Supabase (with a number for de-duplication)');
+    N.send('rtc', { to: 'B', k: 'offer', d: {} }); ok(rt.sent.length === 2 && rt.sent[1][0] === 'rtc', 'the handshake always goes through Supabase');
+    D.P2P.send = old; D.P2P.usable = oldU; N.rt = saved.rt; N.online = saved.on; N.me = saved.me; N.members = saved.m; }
   // ---------- ONLINE CO-OP IS SWITCHED OFF FOR LAUNCH ----------
   { ok(D.CONFIG.online === false && D.CONFIG.quickPlay === false, 'online co-op + quick play are switched off (CONFIG.online = false)');
     D.toTitle(); const oc = D.Account.user; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; D.screen = 'title'; D.render();
