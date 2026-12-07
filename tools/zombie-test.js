@@ -1411,6 +1411,12 @@ const onlineTests = async () => {
     D.toTitle();
     // not in endless (non-career) runs
     A.own = []; A.best = 0; D.startRun(1); D.G.stage = 199; D.nextLevel(); ok(!A.has('c100') && !A.has('c200'), 'normal endless runs do not count (career only)');
+    // saved on the account too: the account string carries the achievements, a new device gets them back
+    A.own = ['c100', 'c300', 'c1000'.replace('c1000', 'c1000')]; A.best = 1234; const packed = B.pack(); ok(packed.length < 400 && /:[0-9a-f]{1,3}-1234$/.test(packed), 'the account string carries the achievements and your best career stage (' + packed.length + ' characters)');
+    const u = B.unpack(packed); ok(u && /^[0-9a-f]{1,3}-1234$/.test(u.ach), 'the account string reads back');
+    A.own = []; A.best = 0; B.merge(0, packed, 'rook'); ok(A.own.join() === 'c100,c300,c1000' && A.best === 1234, 'signing in on a new device brings your achievements back');
+    A.own = ['c200']; B.merge(0, packed, 'rook'); ok(A.has('c200') && A.has('c100') && A.has('c300') && A.has('c1000'), 'device + account achievements are combined (nothing is lost)');
+    ok(!/c200|undefined|NaN/.test(packed) && B.unpack('v2:00:00:01') !== null && B.unpack('rook,vee').skins.length === 2, 'old account strings (without achievements) still load');
     // the locker tab
     let eA = ''; try { D.screen = 'skins'; D.LOCK.tab = 'awards'; D.LOCK.page = 0; A.own = ['c100', 'c200']; D.render(); const tb = D.LOCK_TAB(3); D.skinsClick(tb[0] + 5, tb[1] + 5); D.render(); D.skinsClick(D.awardRect(0)[0] + 5, D.awardRect(0)[1] + 5); D.render(); } catch (e) { eA = e.message; } ok(!eA && D.LOCK.tab === 'awards', 'the AWARDS tab draws and opens ' + eA);
     // the game works at huge stages (zombies, bosses, maps, numbers)

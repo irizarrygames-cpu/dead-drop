@@ -268,10 +268,10 @@ const bitsHex = arr => { let o = ''; for (let i = 0; i < arr.length; i += 4) o +
 const hexBit = (str, i) => ((parseInt(str[i >> 2], 16) || 0) >> (3 - (i & 3))) & 1;
 const Bank = {      // your coin bank + skins + chat items, saved on this device (and on your account when signed in)
   coins: 0, owned: ['rook'], skin: 'rook', chatOwned: CHAT_FREE.slice(), chatSlots: CHAT_FREE.slice(0, CHAT_SLOTS),
-  pack() { return 'v2:' + bitsHex(SKINS.map(k => this.owned.includes(k.id))) + ':' + bitsHex(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join(''); },
+  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} return 'v2:' + bitsHex(SKINS.map(k => this.owned.includes(k.id))) + ':' + bitsHex(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + (ap ? ':' + ap : ''); },
   unpack(str) {      // old accounts saved a plain list of skin names ('rook,vee'); new ones save compact bits
     if (typeof str !== 'string' || str.length > 400) return null; if (!str.startsWith('v2:')) return { skins: str.split(','), chat: null, slots: null };
-    const [, a, b, c] = str.split(':'); return { skins: SKINS.filter((k, i) => hexBit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => hexBit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
+    const [, a, b, c, d] = str.split(':'); return { ach: d || '', skins: SKINS.filter((k, i) => hexBit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => hexBit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
   },
   load() {
     try { const v = JSON.parse(localStorage.getItem('dd_bank') || 'null'); if (v) { this.merge(v.coins, v.owned, v.skin);
@@ -281,6 +281,7 @@ const Bank = {      // your coin bank + skins + chat items, saved on this device
   merge(coins, owned, skin) {      // keeps the best of both (this device + account)
     if (typeof coins === 'number' && coins > this.coins && coins <= 1e8) this.coins = Math.floor(coins);
     const u = Array.isArray(owned) ? { skins: owned, chat: null, slots: null } : this.unpack(owned) || { skins: [], chat: null, slots: null };
+    if (u.ach) { try { Ach.mergeFrom(u.ach); } catch (e) { this.achIn = u.ach; } }      // (Ach is defined a bit later when the page first loads)
     for (const id of u.skins) if (skinById(id) && !this.owned.includes(id)) this.owned.push(id);
     if (u.chat) for (const i of u.chat) if (!this.chatOwned.includes(i)) this.chatOwned.push(i);
     if (u.slots && u.slots.length) this.chatSlots = u.slots.filter(i => this.chatOwned.includes(i)).slice(0, CHAT_SLOTS);
@@ -3297,6 +3298,12 @@ const ACH_NAMES = ['ROOKIE SURVIVOR', 'ZOMBIE SLAYER', 'HORDE BREAKER', 'CITY CL
 const ACH = ACH_NAMES.map((name, i) => ({ id: 'c' + (i + 1) * 100, stage: (i + 1) * 100, name, reward: (i + 1) * 500 }));      // 500, 1000 ... 5000 coins
 const Ach = {
   KEY: 'dd_ach', own: [], best: 0,
+  pack() { return this.ACH_ORDER.map(id => this.has(id) ? 1 : 0).reduce((n, b, i) => n | (b << i), 0).toString(16) + '-' + Math.min(99999, this.best); },
+  mergeFrom(s) {      // from the account: keep the best of both
+    const m = /^([0-9a-f]{1,3})-(\d{1,5})$/.exec(String(s || '')); if (!m) return; const mask = parseInt(m[1], 16); let ch = false;
+    ACH.forEach((a, i) => { if ((mask >> i) & 1 && !this.has(a.id)) { this.own.push(a.id); ch = true; } }); if (+m[2] > this.best) { this.best = +m[2]; ch = true; } if (ch) this.save();
+  },
+  get ACH_ORDER() { return ACH.map(a => a.id); },
   load() { try { const d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (d) { this.own = (Array.isArray(d.own) ? d.own : []).filter(id => ACH.some(a => a.id === id)); this.best = clamp(Math.floor(+d.best || 0), 0, 99999); } } catch (e) {} },
   save() { try { localStorage.setItem(this.KEY, JSON.stringify({ own: this.own, best: this.best })); } catch (e) {} },
   has(id) { return this.own.includes(id); },
@@ -3306,7 +3313,7 @@ const Ach = {
     if (changed) this.save();
   },
 };
-Ach.load();
+Ach.load(); if (Bank.achIn) { Ach.mergeFrom(Bank.achIn); Bank.achIn = null; }
 const CAREER_UI = { sure: false };
 const careerBtn = () => [W - 176, 14, 160, 42];
 const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46];
