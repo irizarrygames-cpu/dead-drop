@@ -1399,6 +1399,25 @@ const onlineTests = async () => {
   { ok(D.CONFIG.online === true && D.CONFIG.p2p === true && D.CONFIG.quickPlay === true, 'online play, direct links and quick play are all switched on');
     D.toTitle(); const oc = D.Account.user, op = D.Account.profile; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; D.screen = 'title'; let errT = ''; try { D.render(); D.render(); } catch (e) { errT = e.message; } ok(!errT, 'the title draws with the PLAY ONLINE and FRIENDS buttons');
     D.Account.user = oc; D.Account.profile = op; D.CONFIG.online = false; D.screen = 'title'; const sc = D.screen; D.openFriends(); ok(D.screen === sc && !D.Inbox.rt, 'with the master switch off, Friends does nothing and no invite connection opens'); D.CONFIG.online = true; }
+  // ---------- 10 CAREER ACHIEVEMENTS (stage 100 ... 1000) ----------
+  { const A = D.Ach, B = D.Bank; const keep = { own: A.own.slice(), best: A.best, coins: B.coins };
+    ok(D.ACH.length === 10 && D.ACH.every((x, i) => x.stage === (i + 1) * 100 && x.reward === (i + 1) * 500 && x.name && x.id === 'c' + x.stage), '10 achievements: reach stage 100, 200 ... 1000 (reward 500 ... 5000 coins)');
+    A.own = []; A.best = 0; B.coins = 0; A.check(99); ok(A.own.length === 0 && B.coins === 0, 'stage 99 earns nothing');
+    A.check(100); ok(A.own.join() === 'c100' && B.coins === 500, 'reaching stage 100 unlocks the first one and pays 500 coins');
+    A.check(100); A.check(150); ok(A.own.length === 1 && B.coins === 500, 'an achievement is only paid once');
+    A.check(1000); ok(A.own.length === 10 && B.coins === 500 + 1000 + 1500 + 2000 + 2500 + 3000 + 3500 + 4000 + 4500 + 5000 - 0 && A.best === 1000, 'reaching stage 1000 unlocks all 10 (27,500 coins in total)');
+    // a real career run: arriving at stage 100 through nextLevel
+    A.own = []; A.best = 0; B.coins = 0; D.startCareer(false); D.G.stage = 99; D.nextLevel(); ok(D.G.stage === 100 && A.has('c100') && A.best === 100, 'a career run that arrives at stage 100 gets the achievement');
+    D.toTitle();
+    // not in endless (non-career) runs
+    A.own = []; A.best = 0; D.startRun(1); D.G.stage = 199; D.nextLevel(); ok(!A.has('c100') && !A.has('c200'), 'normal endless runs do not count (career only)');
+    // the locker tab
+    let eA = ''; try { D.screen = 'skins'; D.LOCK.tab = 'awards'; D.LOCK.page = 0; A.own = ['c100', 'c200']; D.render(); const tb = D.LOCK_TAB(3); D.skinsClick(tb[0] + 5, tb[1] + 5); D.render(); D.skinsClick(D.awardRect(0)[0] + 5, D.awardRect(0)[1] + 5); D.render(); } catch (e) { eA = e.message; } ok(!eA && D.LOCK.tab === 'awards', 'the AWARDS tab draws and opens ' + eA);
+    // the game works at huge stages (zombies, bosses, maps, numbers)
+    let bad = ''; for (const st of [100, 250, 500, 777, 1000, 1001, 2500]) { for (const seed of [11, 12, 13]) { try { D.startRun(1); D.G.stage = st; const gen = [0, 1, 2][seed % 3]; D.loadLevel(gen, false, seed * 77, undefined); const p = D.G.players[0]; for (let i = 0; i < 100; i++) { p.inv = 9; p.hp = 100; D.tick(1 / 60, [In()]); } D.render();
+      for (const z of D.G.zs) if (![z.x, z.y, z.hp, z.max].every(Number.isFinite)) bad += st + ' zombie NaN; '; if (D.G.boss && ![D.G.boss.x, D.G.boss.hp].every(Number.isFinite)) bad += st + ' boss NaN; '; } catch (e) { bad += st + ': ' + e.message + '; '; } } }
+    ok(!bad, 'levels, zombies and bosses work at stages 100 to 2500 ' + bad);
+    A.own = keep.own; A.best = keep.best; B.coins = keep.coins; D.toTitle(); }
   // ---------- 12 LANGUAGES ----------
   { const L = D.LANGS, ids = L.map(l => l[0]); ok(L.length === 12 && ids.join() === 'en,zh,hi,es,fr,ar,bn,pt,ru,ur,id,de', '12 languages: ' + ids.join(' '));
     const rows = D.TR_ROWS; ok(rows.length > 900 && rows.every(r => r.length === 12 && r.every(c => typeof c === 'string' && c.trim())), 'every translation row has all 12 languages (' + rows.length + ' rows)');
