@@ -27,7 +27,7 @@ const CONFIG = {
   online: true,           // MASTER SWITCH: playing together online (PLAY ONLINE, party rooms, Friends, invites). ON.
   p2p: true,              // when online play is on: players connect DIRECTLY to each other (WebRTC). Supabase only introduces them and carries messages for anyone whose direct link failed.
   quickPlay: true,        // random matchmaking (QUICK PLAY)
-  inboxAlways: true,      // invites pop up anywhere (every signed-in player listens). false = only on the Friends/Online screens (fewer connections)
+  inboxAlways: false,     // invites: false = a player listens for invites only while the Friends / Play Online screens (or a room) are open, so idle players hold NO connection. true = every signed-in player listens all the time (uses 1 connection each)
   botTeammates: true,   // 2P/3P = you + bots for now (false = local players on one keyboard / gamepads)
 };
 const GUNS = {
@@ -8227,7 +8227,7 @@ class P2PMesh {
     try { pc = this.newPC(); } catch (e) { return null; }
     rec.pc = pc; this.peers[id] = rec; if (!this.timer) this.timer = setInterval(() => this.heal(), 4000);
     pc.ondatachannel = ev => this.attach(rec, ev.channel);
-    pc.onconnectionstatechange = () => { const s = pc.connectionState; if ((s === 'failed' || s === 'closed' || s === 'disconnected') && this.peers[id] === rec) { rec.open = false; } };
+    pc.onconnectionstatechange = () => { const s = pc.connectionState; if ((s === 'failed' || s === 'closed' || s === 'disconnected') && this.peers[id] === rec && rec.open) { rec.open = false; if (this.net.linkChanged) this.net.linkChanged(id, false); } };
     if (rec.initiator) {
       this.attach(rec, pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })); this.attach(rec, pc.createDataChannel('safe'));
       (async () => { try { const o = await pc.createOffer(); await pc.setLocalDescription(o); await this.gathered(pc); this.net.signal(id, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp }); } catch (e) { rec.open = false; } })();
@@ -8237,7 +8237,7 @@ class P2PMesh {
   gathered(pc) { return new Promise(res => { if (pc.iceGatheringState === 'complete') { res(); return; } const to = setTimeout(res, 2500); pc.addEventListener && pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(to); res(); } }); }); }
   attach(rec, ch) {
     if (ch.label === 'fast') rec.fast = ch; else if (ch.label === 'safe') rec.safe = ch; else return;
-    const upd = () => { rec.open = !!(rec.fast && rec.fast.readyState === 'open' && rec.safe && rec.safe.readyState === 'open'); if (rec.open) this.fails[rec.id] = 0; };
+    const upd = () => { const was = rec.open; rec.open = !!(rec.fast && rec.fast.readyState === 'open' && rec.safe && rec.safe.readyState === 'open'); if (rec.open) this.fails[rec.id] = 0; if (was !== rec.open && this.net.linkChanged) this.net.linkChanged(rec.id, rec.open); };
     ch.onopen = upd; ch.onclose = upd; ch.onerror = upd; ch.onmessage = ev => this.got(rec.id, ev.data); upd();
   }
   async onSignal(from, p) {      // the handshake arrives through Supabase
@@ -8270,18 +8270,25 @@ class P2PMesh {
   }
   heal() {      // a link that never came up, or died, gets a fresh try (a few times); until then Supabase carries the messages
     const m = this.net.members || {};
-    for (const id of Object.keys(this.peers)) { const r = this.peers[id]; if (r.open || Date.now() - r.born < 9000 || (this.fails[id] || 0) >= 4) continue; this.fails[id] = (this.fails[id] || 0) + 1; this.drop(id); if (m[id] && this.net.members[id]) this.start(id); }
+    for (const id of Object.keys(this.peers)) { const r = this.peers[id]; if (r.open || Date.now() - r.born < 16000 || (this.fails[id] || 0) >= 4) continue; this.fails[id] = (this.fails[id] || 0) + 1; this.drop(id); if (m[id] && this.net.members[id]) this.start(id); }
+    if (this.net.housekeeping) this.net.housekeeping();
     if (!Object.keys(this.peers).length && this.timer) { clearInterval(this.timer); this.timer = null; }
   }
   drop(id) { const r = this.peers[id]; delete this.peers[id]; delete this.seen[id]; if (r) { try { r.pc.close(); } catch (e) {} } }
   closeAll() { for (const id of Object.keys(this.peers)) this.drop(id); this.peers = {}; this.seen = {}; this.fails = {}; if (this.timer) { clearInterval(this.timer); this.timer = null; } }
   count() { return Object.values(this.peers).filter(r => r.open).length; }
+  isOpen(id) { const r = this.peers[id]; return !!(r && r.open && r.safe && r.safe.readyState === 'open'); }
+  sendTo(id, ev, payload) { const r = this.peers[id]; if (!r || !r.open || !r.safe || r.safe.readyState !== 'open') return false; try { r.safe.send(JSON.stringify({ e: ev, p: payload })); return true; } catch (e) { return false; } }
 }
 const Net = {
   kills: [], hitsQ: [], snapT: 0, hitT: 0,
   isClient() { return this.online && this.playing && !this.isHost(); },
   rt: null, online: false, code: '', me: '', members: {}, playing: false, level: null, sendT: 0, status: '', known: {}, makeRT: (u, k) => new RTClient(u, k),
-  signal(to, kind, data) { if (this.rt && this.online) this.rt.broadcast('rtc', { id: this.me, to, k: kind, d: data }); },
+  signal(to, kind, data) {
+    const pl = { id: this.me, to, k: kind, d: data };
+    if (this.rt && this.online) this.rt.broadcast('rtc', pl);
+    else if (this.online) { const h = this.order()[0]; if (h && h !== this.me) P2P.sendTo(h, 'relayout', { id: this.me, payload: pl }); }
+  },
   makeCode() { let c = ''; for (let i = 0; i < 5; i++) c += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)]; return c; },
   cleanName(n) { n = String(n || 'player').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); return n || 'player'; },
   order() { return Object.keys(this.members).sort((a, b) => ((this.members[a].at || 0) - (this.members[b].at || 0)) || (a < b ? -1 : 1)); },
@@ -8295,46 +8302,86 @@ const Net = {
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) throw new Error('Room codes have 5 letters or numbers');
     this.leave();
-    this.cap = cap || ROOM_MAX; this.cd = null; P2P.reset(); const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt; this.members = {}; this.known = {}; this.status = '';
-    rt.on('presence_state', p => { this.members = {}; for (const k in p) if (p[k] && p[k].metas && p[k].metas[0]) this.members[k] = p[k].metas[0]; this.membersChanged(); });
-    rt.on('presence_diff', p => {
-      for (const k in (p.leaves || {})) delete this.members[k];
-      for (const k in (p.joins || {})) if (p.joins[k].metas && p.joins[k].metas[0]) this.members[k] = p.joins[k].metas[0];
-      this.membersChanged();
-    });
-    rt.on('broadcast', p => this.onMsg(p.event, p.payload || {}));
-    rt.onclose = () => { if (this.rt === rt) { this.status = 'Disconnected from the room'; toast('Lost connection to the room', '#ff8a7a', 3); } };
+    this.cap = cap || ROOM_MAX; this.cd = null; P2P.reset(); const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt; this.members = {}; this.presence = {}; this.extra = {}; this.extraUntil = {}; this.known = {}; this.status = '';
+    this.bind(rt);
     await rt.connect();
     await rt.join('dd-room-' + code, Account.user.id, Account.session && Account.session.access_token);
     this.code = code; this.me = Account.user.id; this.online = true; this.playing = false; this.level = null;
-    rt.track({ name: Account.profile.username, at: Date.now(), skin: Bank.skin, cap: this.cap });
+    this.myMeta = { name: Account.profile.username, at: Date.now(), skin: Bank.skin, cap: this.cap };
+    rt.track(this.myMeta);
     await new Promise(r => setTimeout(r, 1500));          // let presence arrive
-    if (!this.members[this.me]) this.members[this.me] = { name: Account.profile.username, at: Date.now(), skin: Bank.skin, cap: this.cap };
+    if (!this.members[this.me]) this.members[this.me] = this.myMeta;
     const others = Object.keys(this.members).filter(id => id !== this.me);
     if (!create && !others.length) { this.leave(); throw new Error('No room with that code (check the letters)'); }
     if (this.rank(this.me) >= this.capNow()) { const c = this.capNow(); this.leave(); throw new Error('That room is full (' + c + ' players max)'); }
     if (!create) this.send('hello', {});
   },
+  bind(rt) {
+    rt.on('presence_state', p => { this.presence = {}; for (const k in p) if (p[k] && p[k].metas && p[k].metas[0]) this.presence[k] = p[k].metas[0]; this.rebuildMembers(); });
+    rt.on('presence_diff', p => {
+      for (const k in (p.leaves || {})) { const m = this.members[k]; if (m && k !== this.me && P2P.isOpen(k)) this.extra[k] = m; delete this.presence[k]; }      // someone who only left Supabase but is still linked directly stays in the room
+      for (const k in (p.joins || {})) if (p.joins[k].metas && p.joins[k].metas[0]) this.presence[k] = p.joins[k].metas[0];
+      this.rebuildMembers();
+    });
+    rt.on('broadcast', p => this.onMsg(p.event, p.payload || {}));
+    rt.onclose = () => { if (this.rt === rt) { this.rt = null; this.presence = {}; if (!P2P.count()) { this.status = 'Disconnected from the room'; toast('Lost connection to the room', '#ff8a7a', 3); } this.rebuildMembers(); } };
+  },
+  cleanMeta(m) { if (!m || typeof m !== 'object') return null; return { name: this.cleanName(m.name), at: Number.isFinite(m.at) ? m.at : Date.now(), skin: typeof m.skin === 'string' ? m.skin.slice(0, 24) : 'rook', cap: Number.isInteger(m.cap) ? clamp(m.cap, 2, ROOM_MAX) : ROOM_MAX }; },
+  rebuildMembers() {      // the room = everyone on Supabase + everyone we are linked to directly (or were just told about)
+    if (!this.online && !this.rt) return; const m = {}, now = Date.now();
+    for (const id in this.extra) { if (id !== this.me && (P2P.isOpen(id) || (this.extraUntil[id] || 0) > now)) m[id] = this.extra[id]; else { delete this.extra[id]; delete this.extraUntil[id]; } }
+    for (const id in this.presence) m[id] = this.presence[id];
+    if (this.me && !m[this.me] && this.myMeta) m[this.me] = this.myMeta;
+    this.members = m; this.membersChanged();
+  },
+  linkChanged(id, open) {      // a direct link came up or went down
+    if (!this.online) return;
+    if (open) { P2P.sendTo(id, 'meta', { id: this.me, meta: this.myMeta }); this.scheduleDetach(); }
+    else if (!this.presence[id]) { delete this.extra[id]; delete this.extraUntil[id]; }
+    this.rebuildMembers();
+  },
+  scheduleDetach() {      // when everyone is linked directly, we leave Supabase (the host stays: it is the doorbell new players ring)
+    if (!this.rt || this.isHost() || this.detachT || this.count() < 2) return;
+    this.detachT = setTimeout(() => {
+      this.detachT = null; if (!this.online || !this.rt || this.isHost()) return;
+      const others = Object.keys(this.members).filter(i => i !== this.me); if (!others.length || !others.every(i => P2P.isOpen(i))) return;
+      const rt = this.rt; this.rt = null; this.presence = {}; try { rt.close(); } catch (e) {}
+    }, 4000);
+  },
+  async attach() {      // go back on Supabase (the host after a change of host, or anyone who can no longer reach someone directly)
+    if (this.rt || this.attaching || !this.online || !this.code || !Account.user) return; this.attaching = true;
+    try {
+      const rt = this.makeRT(SUPA.url, SUPA.key); this.bind(rt); await rt.connect(); await rt.join('dd-room-' + this.code, Account.user.id, Account.session && Account.session.access_token);
+      if (!this.online) { rt.close(); return; } this.rt = rt; rt.track(this.myMeta);
+    } catch (e) {} finally { this.attaching = false; }
+  },
+  housekeeping() { if (!this.online) return; if (!this.rt) { if (this.isHost() || Object.keys(this.members).some(i => i !== this.me && !P2P.isOpen(i))) this.attach(); } else this.scheduleDetach(); },
   send(event, payload) {
-    if (!(this.rt && this.online)) return; payload.id = this.me;
-    if (event !== 'rtc' && P2P.usable()) { const fast = event === 'pos' || event === 'snap'; payload.n = ++P2P.seq; if (P2P.send(event, payload, fast)) return; }      // everyone reached directly: Supabase is not used at all
-    this.rt.broadcast(event, payload);
+    if (!this.online) return; payload.id = this.me;
+    if (event === 'rtc') { if (this.rt) this.rt.broadcast(event, payload); return; }
+    if (P2P.usable()) { const fast = event === 'pos' || event === 'snap'; payload.n = ++P2P.seq; if (P2P.send(event, payload, fast)) return; }      // everyone reached directly: Supabase is not used at all
+    if (this.rt) this.rt.broadcast(event, payload); else this.attach();
   },
   membersChanged() {
     for (const id in this.known) if (!this.members[id] && id !== this.me) { toast(this.cleanName(this.known[id]) + ' left the room', '#ffb36b', 2); if (G && G.remotes) delete G.remotes[id]; }
     for (const id in this.members) if (!this.known[id] && id !== this.me && this.online) { toast(this.cleanName(this.members[id].name) + ' joined the room', '#7dff8a', 2); if (this.isHost() && this.playing) this.send('level', this.level); }
     this.known = {}; for (const id in this.members) this.known[id] = this.members[id].name;
-    if (this.online) P2P.sync();
+    if (this.online) { P2P.sync(); if (this.isHost() && !this.rt) this.attach(); }
     if (G && G.players && G.players[0] && this.online) { const p = G.players[0]; p.look = myLook(); p.name = Account.profile ? Account.profile.username : p.name; }
     if (this.mm) { if (this.playing || this.count() >= this.capNow() || !this.isHost()) this.stopAdvertising(); else this.advertise(); }
   },
   validLevel(l) { return l && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed) && (l.map === undefined || l.map === null || (Number.isInteger(l.map) && l.map >= 0 && l.map < MAPS.length)); },
   onMsg(ev, p) {
     const from = p.id; if (!from || from === this.me || !this.members[from]) return;
-    if (ev === 'rtc') { P2P.onSignal(from, p); return; }
+    if (ev === 'rtc') { if (p.to === this.me) P2P.onSignal(from, p); else if (this.isHost() && p.to && !this.presence[p.to] && P2P.isOpen(p.to)) P2P.sendTo(p.to, 'relay', { id: this.me, fwd: p }); return; }
+    if (ev === 'relay') { const f = p.fwd; if (this.order()[0] === from && f && f.to === this.me && typeof f.id === 'string') P2P.onSignal(f.id, f); return; }
+    if (ev === 'relayout') { const pl = p.payload; if (this.isHost() && pl && pl.id === from && typeof pl.to === 'string') { if (this.rt && this.presence[pl.to]) this.rt.broadcast('rtc', pl); else P2P.sendTo(pl.to, 'relay', { id: this.me, fwd: pl }); } return; }
+    if (ev === 'meta') { const mm = this.cleanMeta(p.meta); if (mm && !this.presence[from]) { this.extra[from] = mm; this.extraUntil[from] = Date.now() + 15000; this.rebuildMembers(); } return; }
+    if (ev === 'roster') { if (this.order()[0] === from && Array.isArray(p.r)) { for (const e of p.r.slice(0, ROOM_MAX)) { if (!Array.isArray(e) || typeof e[0] !== 'string' || e[0] === this.me || this.members[e[0]]) continue; const mm = this.cleanMeta(e[1]); if (mm) { this.extra[e[0]] = mm; this.extraUntil[e[0]] = Date.now() + 15000; } } this.rebuildMembers(); } return; }
+    if (ev === 'full') { if (p.to === this.me && this.order()[0] === from) { toast('That room is full', '#ff8a7a', 3); this.leave(); if (screen === 'lobby') toTitle(); } return; }
     if (p.n !== undefined && !P2P.fresh(from, p.n)) return;      // the same message came twice (direct + Supabase)
     const fromHost = this.order()[0] === from;
-    if (ev === 'hello') { if (this.isHost() && this.playing) this.send('level', this.level); }
+    if (ev === 'hello') { if (this.isHost()) { if (this.count() > this.capNow()) { this.send('full', { to: from }); return; } this.send('roster', { r: Object.keys(this.members).map(i => [i, this.members[i]]) }); if (this.playing) this.send('level', this.level); } }
     else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed, map: p.map }; this.enterLevel(this.level); } }
     else if (ev === 'pos') this.gotPos(from, p);
     else if (ev === 'chat') { const r = G && G.remotes && G.remotes[from]; if (r && Number.isInteger(p.i) && p.i >= 0 && p.i < CHAT.length && Date.now() - (r.chatAt || 0) > 700) { r.chatAt = Date.now(); r.chat = { i: p.i, until: Date.now() + 3000 }; } }
@@ -8493,7 +8540,7 @@ const Net = {
   },
   leave() {
     this.stopAdvertising(); this.quick = false; this.cd = null; this.snapT = 0; this.sendT = 0; this.hitT = 0;
-    P2P.closeAll(); if (this.rt) { const rt = this.rt; this.rt = null; rt.close(); }
+    P2P.closeAll(); clearTimeout(this.detachT); this.detachT = null; this.presence = {}; this.extra = {}; this.extraUntil = {}; if (this.rt) { const rt = this.rt; this.rt = null; rt.close(); }
     this.online = false; this.playing = false; this.kills = []; this.hitsQ = []; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
     if (G) { G.remotes = {}; G.online = false; }
   },

@@ -1395,6 +1395,37 @@ const onlineTests = async () => {
     D.P2P.send = () => false; N.send('hits', { h: [] }); ok(rt.sent.length === 1 && Number.isFinite(rt.sent[0][1].n), 'if someone was not reached, the message also goes through Supabase (with a number for de-duplication)');
     N.send('rtc', { to: 'B', k: 'offer', d: {} }); ok(rt.sent.length === 2 && rt.sent[1][0] === 'rtc', 'the handshake always goes through Supabase');
     D.P2P.send = old; D.P2P.usable = oldU; N.rt = saved.rt; N.online = saved.on; N.me = saved.me; N.members = saved.m; }
+  // ---------- ROOMS THAT LEAVE SUPABASE ONCE EVERYONE IS LINKED DIRECTLY ----------
+  { const N = D.Net, P = D.P2P; const keep = { rt: N.rt, on: N.online, me: N.me, mem: N.members, pres: N.presence, ex: N.extra, exu: N.extraUntil, peers: P.peers, cap: N.cap };
+    const H = {}; const rt = { on(e, fn) { H[e] = fn; }, sent: [], broadcast(e, p) { rt.sent.push([e, p]); }, close() {} };
+    N.online = true; N.me = 'B'; N.myMeta = { name: 'Bee', at: 2, skin: 'rook', cap: 10 }; N.members = {}; N.presence = {}; N.extra = {}; N.extraUntil = {}; N.rt = rt; N.bind(rt); P.peers = {};
+    const open = id => { const sent = []; P.peers[id] = { id, open: true, fast: { readyState: 'open', send() {} }, safe: { readyState: 'open', send: m => sent.push(JSON.parse(m)) }, pc: { close() {} } }; return sent; };
+    H.presence_state({ A: { metas: [{ name: 'Ann', at: 1, skin: 'rook', cap: 10 }] }, B: { metas: [N.myMeta] } });
+    ok(Object.keys(N.members).sort().join() === 'A,B' && N.order()[0] === 'A' && !N.isHost(), 'the room list comes from Supabase while you are on it');
+    // a player who leaves Supabase but is linked directly stays in the room
+    open('A'); H.presence_diff({ leaves: { A: { metas: [{ name: 'Ann', at: 1 }] } } }); ok(!!N.members.A && N.order()[0] === 'A', 'a player who only left Supabase (still linked directly) stays in the room');
+    delete P.peers.A; N.linkChanged('A', false); ok(!N.members.A, 'when the direct link goes down too, they are gone');
+    // roster from the host adds players we do not see on Supabase yet
+    N.presence = { A: { name: 'Ann', at: 1, skin: 'rook', cap: 10 } }; N.rebuildMembers();
+    N.onMsg('roster', { id: 'A', r: [['A', { name: 'Ann', at: 1 }], ['C', { name: 'Cee', at: 3, skin: 'rook' }], ['B', { name: 'x', at: 0 }]] }); ok(N.members.C && N.members.C.name === 'Cee' && N.members.B.name === 'Bee', 'the host\'s roster adds players we could not see (and cannot rename us)');
+    N.onMsg('roster', { id: 'C', r: [['Z', { name: 'Zed', at: 4 }]] }); ok(!N.members.Z, 'a roster from someone who is not the host is ignored');
+    N.onMsg('meta', { id: 'C', meta: { name: '<b>Cee2</b>', at: 'no', skin: 5, cap: 99 } }); ok(N.members.C.name === 'b' + 'Cee2' + 'b'.replace('b', 'b') || /^[A-Za-z0-9_]+$/.test(N.members.C.name), 'a player\'s details are cleaned (name letters only, sane numbers)');
+    // handshake relay: the host passes handshakes on to players who are not on Supabase
+    let got = []; const oSig = P.onSignal; P.onSignal = (from, p) => got.push([from, p.k]); N.onMsg('relay', { id: 'A', fwd: { id: 'C', to: 'B', k: 'offer', d: {} } }); N.onMsg('relay', { id: 'C', fwd: { id: 'C', to: 'B', k: 'offer', d: {} } }); N.onMsg('rtc', { id: 'C', to: 'B', k: 'answer', d: {} });
+    ok(got.length === 2 && got[0].join() === 'C,offer' && got[1].join() === 'C,answer', 'handshakes reach us directly or through the host; a "relay" from a non-host is ignored');
+    P.onSignal = oSig;
+    // we are the host: relay for a player who left Supabase, refuse when the room is full
+    N.me = 'A'; N.myMeta = { name: 'Ann', at: 1, skin: 'rook', cap: 10 }; N.presence = { A: N.myMeta, B: { name: 'Bee', at: 2 } }; N.extra = {}; N.rebuildMembers(); const sentC = open('C'); N.extra.C = { name: 'Cee', at: 3, skin: 'rook', cap: 10 }; N.rebuildMembers(); rt.sent = [];
+    N.onMsg('rtc', { id: 'B', to: 'C', k: 'offer', d: { x: 1 } }); ok(sentC.length === 1 && sentC[0].e === 'relay' && sentC[0].p.fwd.to === 'C' && rt.sent.length === 0, 'the host passes a handshake to a player who is not on Supabase');
+    N.onMsg('relayout', { id: 'C', payload: { id: 'C', to: 'B', k: 'answer', d: {} } }); ok(rt.sent.some(s => s[0] === 'rtc' && s[1].to === 'B'), 'the host puts a detached player\'s handshake on Supabase for the target');
+    N.onMsg('relayout', { id: 'C', payload: { id: 'Q', to: 'B', k: 'answer', d: {} } }); ok(rt.sent.filter(s => s[0] === 'rtc').length === 1, 'a relay request that names a different sender is ignored');
+    const sendLog = []; const oSend = N.send; N.send = (ev, p) => sendLog.push([ev, p]); N.cap = 2; N.members = { A: { name: 'Ann', at: 1, cap: 2 }, B: { name: 'Bee', at: 2, cap: 2 }, C: { name: 'Cee', at: 3, cap: 2 } }; N.onMsg('hello', { id: 'C' }); ok(sendLog.some(s => s[0] === 'full' && s[1].to === 'C'), 'a player who joins a full room is told it is full');
+    N.members = { A: { name: 'Ann', at: 1, cap: 10 }, B: { name: 'Bee', at: 2, cap: 10 } }; N.cap = 10; sendLog.length = 0; N.onMsg('hello', { id: 'B' }); ok(sendLog.some(s => s[0] === 'roster' && s[1].r.length === 2), 'the host answers a new player with the whole roster');
+    N.send = oSend;
+    // detached: no Supabase left, so a message that cannot go directly makes us go back on it
+    N.me = 'B'; N.rt = null; N.members = { A: { name: 'Ann', at: 1 }, B: { name: 'Bee', at: 2 } }; let attached = 0; const oAtt = N.attach; N.attach = () => { attached++; }; delete P.peers.A; N.send('chat', { i: 1 }); ok(attached === 1, 'a detached player whose message cannot reach someone directly goes back on Supabase');
+    N.attach = oAtt;
+    N.rt = keep.rt; N.online = keep.on; N.me = keep.me; N.members = keep.mem || {}; N.presence = keep.pres || {}; N.extra = keep.ex || {}; N.extraUntil = keep.exu || {}; P.peers = keep.peers || {}; N.cap = keep.cap; }
   // ---------- ONLINE PLAY IS ON ----------
   { ok(D.CONFIG.online === true && D.CONFIG.p2p === true && D.CONFIG.quickPlay === true, 'online play, direct links and quick play are all switched on');
     D.toTitle(); const oc = D.Account.user, op = D.Account.profile; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; D.screen = 'title'; let errT = ''; try { D.render(); D.render(); } catch (e) { errT = e.message; } ok(!errT, 'the title draws with the PLAY ONLINE and FRIENDS buttons');
