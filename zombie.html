@@ -2968,7 +2968,7 @@ TR_ROWS.push(
 ["Could not join the room","无法加入房间","कमरे में शामिल नहीं हो सके","No se pudo entrar en la sala","Impossible de rejoindre la salle","تعذّر دخول الغرفة","ঘরে যোগ দেওয়া যায়নি","Não foi possível entrar na sala","Не удалось войти в комнату","کمرے میں شامل نہیں ہو سکے","Tidak bisa masuk ruangan","Raum konnte nicht betreten werden"],
 ["Sign in first","请先登录","पहले साइन इन करें","Inicia sesión primero","Connecte-toi d'abord","سجّل الدخول أولًا","আগে সাইন ইন করুন","Entre primeiro","Сначала войди","پہلے سائن ان کریں","Masuk dulu","Melde dich zuerst an"],
 ["Room codes have 5 letters or numbers","房间代码为 5 个字母或数字","कमरे के कोड में 5 अक्षर या अंक होते हैं","Los códigos de sala tienen 5 letras o números","Les codes de salle ont 5 lettres ou chiffres","رموز الغرف تتكون من 5 أحرف أو أرقام","ঘরের কোডে ৫টি অক্ষর বা সংখ্যা থাকে","Códigos de sala têm 5 letras ou números","Код комнаты — 5 букв или цифр","کمرے کے کوڈ میں 5 حروف یا اعداد ہوتے ہیں","Kode ruangan terdiri dari 5 huruf atau angka","Raumcodes haben 5 Buchstaben oder Zahlen"],
-["No room with that code (check the letters)","没有该代码的房间（请检查字母）","इस कोड का कोई कमरा नहीं (अक्षर जाँचें)","No hay sala con ese código (revisa las letras)","Aucune salle avec ce code (vérifie les lettres)","لا توجد غرفة بهذا الرمز (تحقق من الأحرف)","এই কোডের কোনো ঘর নেই (অক্ষরগুলো দেখুন)","Nenhuma sala com esse código (confira as letras)","Нет комнаты с таким кодом (проверь буквы)","اس کوڈ والا کوئی کمرہ نہیں (حروف چیک کریں)","Tidak ada ruangan dengan kode itu (periksa hurufnya)","Kein Raum mit diesem Code (prüfe die Buchstaben)"],
+["No room with that code (check the letters), or that game already started","没有该代码的房间（请检查字母），或该游戏已经开始","इस कोड का कोई कमरा नहीं (अक्षर जाँचें), या वह गेम शुरू हो चुका है","No hay sala con ese código (revisa las letras), o esa partida ya empezó","Aucune salle avec ce code (vérifie les lettres), ou la partie a déjà commencé","لا توجد غرفة بهذا الرمز (تحقق من الأحرف)، أو أن تلك اللعبة بدأت بالفعل","এই কোডের কোনো ঘর নেই (অক্ষরগুলো দেখুন), অথবা খেলাটি ইতিমধ্যে শুরু হয়েছে","Nenhuma sala com esse código (confira as letras), ou esse jogo já começou","Нет комнаты с таким кодом (проверь буквы), или игра уже началась","اس کوڈ والا کوئی کمرہ نہیں (حروف چیک کریں)، یا وہ گیم شروع ہو چکی ہے","Tidak ada ruangan dengan kode itu (periksa hurufnya), atau permainan itu sudah dimulai","Kein Raum mit diesem Code (prüfe die Buchstaben), oder das Spiel hat schon begonnen"],
 ["Loading your online levels...","正在加载你的在线关卡……","आपके ऑनलाइन स्तर लोड हो रहे हैं...","Cargando tus niveles en línea...","Chargement de tes niveaux en ligne...","جارٍ تحميل مراحلك عبر الإنترنت...","আপনার অনলাইন লেভেল লোড হচ্ছে...","Carregando suas fases online...","Загрузка твоих онлайн-уровней...","آپ کے آن لائن لیولز لوڈ ہو رہے ہیں...","Memuat level onlinemu...","Deine Online-Levels werden geladen..."],
 ["Loading...","加载中……","लोड हो रहा है...","Cargando...","Chargement...","جارٍ التحميل...","লোড হচ্ছে...","Carregando...","Загрузка...","لوڈ ہو رہا ہے...","Memuat...","Lädt..."],
 ["That level could not be loaded","无法加载该关卡","वह स्तर लोड नहीं हो सका","No se pudo cargar ese nivel","Ce niveau n'a pas pu être chargé","تعذّر تحميل تلك المرحلة","ওই লেভেল লোড করা যায়নি","Não foi possível carregar essa fase","Не удалось загрузить этот уровень","وہ لیول لوڈ نہیں ہو سکا","Level itu tidak bisa dimuat","Dieses Level konnte nicht geladen werden"],
@@ -8312,7 +8312,7 @@ const Net = {
     await new Promise(r => setTimeout(r, 1500));          // let presence arrive
     if (!this.members[this.me]) this.members[this.me] = this.myMeta;
     const others = Object.keys(this.members).filter(id => id !== this.me);
-    if (!create && !others.length) { this.leave(); throw new Error('No room with that code (check the letters)'); }
+    if (!create && !others.length) { this.leave(); throw new Error('No room with that code (check the letters), or that game already started'); }
     if (this.rank(this.me) >= this.capNow()) { const c = this.capNow(); this.leave(); throw new Error('That room is full (' + c + ' players max)'); }
     if (!create) this.send('hello', {});
   },
@@ -8340,10 +8340,10 @@ const Net = {
     else if (!this.presence[id]) { delete this.extra[id]; delete this.extraUntil[id]; }
     this.rebuildMembers();
   },
-  scheduleDetach() {      // when everyone is linked directly, we leave Supabase (the host stays: it is the doorbell new players ring)
-    if (!this.rt || this.isHost() || this.detachT || this.count() < 2) return;
+  scheduleDetach() {      // when everyone is linked directly, we leave Supabase. The host stays while the room waits in the lobby (it is the doorbell); once the game starts it leaves too and the room is locked
+    if (!this.rt || this.detachT || this.count() < 2 || (this.isHost() && !this.playing)) return;
     this.detachT = setTimeout(() => {
-      this.detachT = null; if (!this.online || !this.rt || this.isHost()) return;
+      this.detachT = null; if (!this.online || !this.rt || (this.isHost() && !this.playing)) return;
       const others = Object.keys(this.members).filter(i => i !== this.me); if (!others.length || !others.every(i => P2P.isOpen(i))) return;
       const rt = this.rt; this.rt = null; this.presence = {}; try { rt.close(); } catch (e) {}
     }, 4000);
@@ -8355,7 +8355,7 @@ const Net = {
       if (!this.online) { rt.close(); return; } this.rt = rt; rt.track(this.myMeta);
     } catch (e) {} finally { this.attaching = false; }
   },
-  housekeeping() { if (!this.online) return; if (!this.rt) { if (this.isHost() || Object.keys(this.members).some(i => i !== this.me && !P2P.isOpen(i))) this.attach(); } else this.scheduleDetach(); },
+  housekeeping() { if (!this.online) return; if (!this.rt) { if ((this.isHost() && !this.playing) || Object.keys(this.members).some(i => i !== this.me && !P2P.isOpen(i))) this.attach(); } else this.scheduleDetach(); },
   send(event, payload) {
     if (!this.online) return; payload.id = this.me;
     if (event === 'rtc') { if (this.rt) this.rt.broadcast(event, payload); return; }
@@ -8366,7 +8366,7 @@ const Net = {
     for (const id in this.known) if (!this.members[id] && id !== this.me) { toast(this.cleanName(this.known[id]) + ' left the room', '#ffb36b', 2); if (G && G.remotes) delete G.remotes[id]; }
     for (const id in this.members) if (!this.known[id] && id !== this.me && this.online) { toast(this.cleanName(this.members[id].name) + ' joined the room', '#7dff8a', 2); if (this.isHost() && this.playing) this.send('level', this.level); }
     this.known = {}; for (const id in this.members) this.known[id] = this.members[id].name;
-    if (this.online) { P2P.sync(); if (this.isHost() && !this.rt) this.attach(); }
+    if (this.online) { P2P.sync(); if (this.isHost() && !this.rt && !this.playing) this.attach(); }
     if (G && G.players && G.players[0] && this.online) { const p = G.players[0]; p.look = myLook(); p.name = Account.profile ? Account.profile.username : p.name; }
     if (this.mm) { if (this.playing || this.count() >= this.capNow() || !this.isHost()) this.stopAdvertising(); else this.advertise(); }
   },

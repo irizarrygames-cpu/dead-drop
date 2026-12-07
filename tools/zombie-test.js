@@ -1425,6 +1425,13 @@ const onlineTests = async () => {
     // detached: no Supabase left, so a message that cannot go directly makes us go back on it
     N.me = 'B'; N.rt = null; N.members = { A: { name: 'Ann', at: 1 }, B: { name: 'Bee', at: 2 } }; let attached = 0; const oAtt = N.attach; N.attach = () => { attached++; }; delete P.peers.A; N.send('chat', { i: 1 }); ok(attached === 1, 'a detached player whose message cannot reach someone directly goes back on Supabase');
     N.attach = oAtt;
+    // the host: stays on Supabase while the room waits in the lobby, may leave once the game has started (room locked)
+    { const oT = global.setTimeout; let timers = []; global.setTimeout = (fn, ms) => { timers.push(fn); return 1; };
+      N.me = 'A'; N.rt = { on() {}, broadcast() {}, close() { N._closed = (N._closed || 0) + 1; } }; N.members = { A: { name: 'Ann', at: 1 }, B: { name: 'Bee', at: 2 } }; N.presence = { A: N.members.A }; open('B'); N.detachT = null; N.playing = false;
+      N.scheduleDetach(); ok(timers.length === 0 && N.rt, 'the host stays on Supabase while the room waits in the lobby (friends can still join)');
+      N.playing = true; N.scheduleDetach(); ok(timers.length === 1, 'once the game has started, the host may leave Supabase too'); timers[0](); ok(!N.rt, 'the host left Supabase: the room now uses no connection at all');
+      let att = 0; const oA2 = N.attach; N.attach = () => { att++; }; N.housekeeping(); ok(att === 0, 'during the game the host does not go back on Supabase (the room is locked to new players)');
+      N.playing = false; N.housekeeping(); ok(att === 1, 'back in the lobby, the host opens the doorbell again'); N.attach = oA2; global.setTimeout = oT; N.playing = false; N.detachT = null; }
     N.rt = keep.rt; N.online = keep.on; N.me = keep.me; N.members = keep.mem || {}; N.presence = keep.pres || {}; N.extra = keep.ex || {}; N.extraUntil = keep.exu || {}; P.peers = keep.peers || {}; N.cap = keep.cap; }
   // ---------- ONLINE PLAY IS ON ----------
   { ok(D.CONFIG.online === true && D.CONFIG.p2p === true && D.CONFIG.quickPlay === true, 'online play, direct links and quick play are all switched on');
