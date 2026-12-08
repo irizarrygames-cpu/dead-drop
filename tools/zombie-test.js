@@ -1515,6 +1515,51 @@ const onlineTests = async () => {
     D.setLang('en'); D.screen = 'title';
     // picker
     D.screen = 'lang'; D.render(); const b5 = D.LANG_BTN(5); D.langClick(b5[0] + 5, b5[1] + 5); ok(D.LANG === 'ar' && D.screen === 'title', 'the first-time language picker sets the language (Arabic = button 6)'); D.setLang('en'); }
+  // ---------- 1000 LEVEL POWER-UPS + MAPS THAT ALWAYS LOOK DIFFERENT ----------
+  { const P = D.PW, E = D.PW_EFF;
+    ok(P.length === 1000 && new Set(P.map(q => q.name)).size === 1000 && new Set(P.map(q => q.fx.map(f => f.join(':')).join('|'))).size === 1000, '1000 power-ups, every name and every effect mix is different');
+    ok(E.length >= 25 && P.every(q => q.fx.length >= 1 && q.fx.length <= 2 && q.rar >= 0 && q.rar <= 4 && q.anim >= 0 && q.anim < 10 && q.shape >= 0 && q.shape < 6), E.length + ' effect kinds, each power-up has a rarity, animation and badge shape');
+    ok(new Set(P.map(q => q.hue + ':' + q.anim + ':' + q.shape)).size === 1000, 'every power-up has its own colour + animation + badge');
+    ok(P.every(q => D.pwLines(q).every(l => !/undefined|NaN/.test(l))), 'every power-up describes itself');
+    ok([0, 1, 2, 3, 4].every(r => P.some(q => q.rar === r)), 'all 5 rarities are used');
+    // the picker opens when a level starts, offers 3 new ones, gives the effect for that level only
+    localStorage.removeItem('dd_pw'); D.PWSeen.bits = null; D.startRun(1); D.loadLevel(0, false, 77); D.screen = 'play';
+    ok(D.pwPending === true && !D.pwPick, 'a new level asks for a power-up');
+    D.pwStep(0.016); const pk = D.pwPick; ok(pk && pk.opts.length === 3 && new Set(pk.opts).size === 3, 'the picker shows 3 different power-ups');
+    ok(!D.worldLive(), 'the game waits while you pick (single player)');
+    let eR = ''; try { D.render(); } catch (e) { eR = e.message; } ok(!eR, 'the picker draws ' + eR);
+    const id = pk.opts[0], p = D.G.players[0], hp0 = D.maxHp(p); D.pwKey('Digit1');
+    ok(!D.pwPick && p.pwId === id && Object.keys(p.pw).length >= 1 && D.worldLive(), 'pressing 1 picks the first card and the game goes on');
+    ok(D.PWSeen.load()[id] === 1 && /[1-9a-f]/.test(localStorage.getItem('dd_pw') || ''), 'the picked power-up is remembered (so it is not offered again)');
+    D.loadLevel(0, false, 78); ok(p.pwId === -1 && Object.keys(p.pw).length === 0 && D.maxHp(p) === D.CONFIG.playerHp + 20 * (p.up.hp || 0), 'the next level starts without it (lasts one level only)');
+    // never offered twice until all 1000 were seen
+    let rep = 0; const seenIds = new Set([id]); for (let k = 0; k < 330; k++) { const o = D.pwOffer(); for (const x of o) { if (seenIds.has(x)) rep++; } const pick = o[k % 3]; seenIds.add(pick); D.PWSeen.mark(pick); }
+    ok(rep === 0 && D.PWSeen.count() === 331, 'offers never show one you already had (331 picks, 0 repeats)');
+    // every effect really does something
+    const fresh = () => { D.startRun(1); D.loadLevel(0, false, 79); const q = D.G.players[0]; return q; };
+    const byK = k => P.find(q => q.fx.length === 1 && E[q.fx[0][0]][0] === k && q.fx[0][1] === 5).id;
+    let q = fresh(); const d0 = q.guns[0]; D.pwApply(q, byK('maxhp')); ok(D.maxHp(q) === D.CONFIG.playerHp + 20 * (q.up.hp || 0) + 50, 'MAX HP power-up adds 50 max HP');
+    q = fresh(); D.pwApply(q, byK('hook')); ok(D.hookMax(q) === D.CONFIG.hookCharges + 2 && D.hooksOf(q) === D.hookMax(q), 'grapple power-up gives 2 more charges');
+    q = fresh(); D.pwApply(q, byK('shield')); ok(q.shield >= 50, 'shield power-up starts you with a shield');
+    q = fresh(); q.inv = 0; const h1 = q.hp; D.hurtPlayer(q, 20, 1, true); const lost1 = h1 - q.hp; q = fresh(); D.pwApply(q, byK('armor')); q.inv = 0; const h2 = q.hp; D.hurtPlayer(q, 20, 1, true); ok(h2 - q.hp < lost1, 'armor power-up: less damage (' + lost1 + ' -> ' + (h2 - q.hp) + ')');
+    q = fresh(); D.pwApply(q, byK('vamp')); q.hp = 50; const z = D.spawnZombie('walker', 10, 14, 1); D.killZombie(z, q); ok(q.hp === 55, 'vampire power-up: a kill heals 5 HP');
+    // all 1000 can be applied to a player and the game keeps running
+    let bad = ''; q = fresh(); for (const pw of P) { try { D.pwApply(q, pw.id); if (!Number.isFinite(q.hp) || !Number.isFinite(D.maxHp(q))) bad += pw.id + ' '; } catch (e) { bad += pw.id + ':' + e.message + ' '; } } ok(!bad, 'all 1000 power-ups apply cleanly ' + bad.slice(0, 200));
+    bad = ''; for (let k = 0; k < 40; k++) { try { const qq = fresh(); D.pwApply(qq, (k * 97) % 1000); D.screen = 'play'; for (let t = 0; t < 240; t++) D.tick(1 / 60, [Object.assign(D.idleInput(), { x: (t % 120 < 60 ? 1 : -1), shoot: t % 3 === 0, jump: t % 40 < 3, jumpP: t % 40 === 0 })]); D.render(); } catch (e) { bad += k + ':' + e.message + ' '; } } ok(!bad, '40 power-ups played for 4 seconds each with shooting, no errors ' + bad.slice(0, 300));
+    // picker in all 12 languages, every text fits its card
+    bad = ''; for (const lg of D.LANGS.map(l => l[0])) { D.setLang(lg); try { D.startRun(1); D.loadLevel(0, false, 80); D.screen = 'play'; D.pwStep(0.5); D.render(); } catch (e) { bad += lg + ':' + e.message + ' '; } } D.setLang('en'); ok(!bad, 'the picker draws in all 12 languages ' + bad);
+    D.setLang('es'); ok(D.tr('+40% damage') === '+40% de daño' && D.tr('PICK A POWER-UP') === 'ELIGE UN POTENCIADOR', 'power-up text is translated'); D.setLang('en');
+    // tutorial + level creator: no picker
+    D.startTutorial(); D.screen = 'play'; D.pwStep(0.1); ok(!D.pwPick, 'no power-up in the tutorial'); D.toTitle(); ok(!D.pwPick, 'no picker on the title screen');
+    // maps look different every time
+    const looks = new Set(); for (let sd = 1; sd <= 30; sd++) { D.startRun(1); D.loadLevel(1, false, sd * 7919); const w = D.curWorld(); looks.add(w.block.join() + '|' + w.sky.join() + '|' + w.far[0] + w.mid[0] + '|' + D.curVariant().id); }
+    ok(looks.size >= 28, 'the same map type looks different every time (' + looks.size + '/30 different looks)');
+    D.startRun(1); D.loadLevel(1, false, 4242); const lookA = JSON.stringify(D.curWorld()); D.loadLevel(1, false, 4242); ok(JSON.stringify(D.curWorld()) === lookA, 'the same seed gives the same look (online friends see the same map)');
+    // buildings: 2 or 3 floors, flat maps have hills
+    const floors = new Set(); for (let sd = 1; sd <= 40; sd++) { D.startRun(1); D.loadLevel(1, false, sd * 31); floors.add((D.LV.h - 2) / 6); } ok([...floors].every(f => f === 2 || f === 3) && floors.size === 2, 'buildings have 2 or 3 floors (' + [...floors].join(',') + ')');
+    let hilly = 0, tot = 0; D.MAPS.forEach((m, i) => { if (m.gen >= 26 && m.gen <= 45 && m.gen !== 31 && m.flavor === 'normal' && i % 3 === 0) { tot++; D.startRun(1); D.loadLevel(m.gen, false, 900 + i, i); const tops = []; for (let x = 2; x < D.LV.w - 2; x++) { let top = D.LV.h; for (let y = 3; y < D.LV.h; y++) if (D.LV.grid[y][x] === D.TILE.B || D.LV.grid[y][x] === D.TILE.S) { top = y; break; } tops.push(top); } const cnt = {}; tops.forEach(t => cnt[t] = (cnt[t] || 0) + 1); const ground = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (tops.filter(t => t <= ground - 4).length >= 6) hilly++; } });
+    ok(hilly >= tot * 0.8, 'the outdoor maps now have hills + mountains (' + hilly + '/' + tot + ')');
+    D.toTitle(); localStorage.removeItem('dd_pw'); D.PWSeen.bits = null; }
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })();
