@@ -6928,7 +6928,7 @@ function render() {
   if (pwPick && screen === 'play' && !paused && !shopOpen) inMenuSpace(drawPwPick);
   if (emoteMenu && screen === 'play' && !paused && !pwPick) inMenuSpace(emoteMenu === 'chat' ? drawChatMenu : drawEmoteMenu);
   if (touchUI && innerHeight > innerWidth) { dim(0.94); heading('Turn your phone sideways', H / 2 - 10, UI.gold, 34); ui('Dead Drop plays in landscape', W / 2, H / 2 + 34, 16, UI.dim, 'center', 700); }
-  cv.style.cursor = screen === 'play' && aimMode === 'mouse' && !paused && !emoteMenu && !hudBtns().some(b => inRect(mouse.x, mouse.y, b.r)) ? 'none' : uiHover ? 'pointer' : 'default';
+  cv.style.cursor = screen === 'play' && aimMode === 'mouse' && !paused && !emoteMenu && !pwPick && !shopOpen && !hudBtns().some(b => inRect(mouse.x, mouse.y, b.r)) ? 'none' : uiHover ? 'pointer' : 'default';
 }
 function drawTouch() {
   const p = G.players[0];
@@ -7182,7 +7182,7 @@ function drawHUD() {
   if (SFX.muted) pill(W - 12, 90, 'MUTED (M)', UI.dim, 'right', 10);
   if (Net.online) pill(W - 12, SFX.muted ? 120 : 90, 'ONLINE  \u00b7  ' + Net.count() + ' player' + (Net.count() > 1 ? 's' : ''), Net.status ? UI.red : UI.green, 'right', 10);
   if (LV.tutorial) drawTutBanner();
-  if (aimMode === 'mouse') { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4; circ(mouse.x, mouse.y, 9); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; circ(mouse.x, mouse.y, 9); ctx.stroke();
+  if (aimMode === 'mouse' && !pwPick && !paused && !emoteMenu) { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4; circ(mouse.x, mouse.y, 9); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; circ(mouse.x, mouse.y, 9); ctx.stroke();
     ctx.fillStyle = '#ff4d5e'; circ(mouse.x, mouse.y, 2.2); ctx.fill(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.fillStyle = '#fff'; ctx.fillRect(mouse.x + dx * 12 - (dy ? 1 : 0) - (dx < 0 ? 4 : 0), mouse.y + dy * 12 - (dx ? 1 : 0) - (dy < 0 ? 4 : 0), dx ? 4 : 2, dy ? 4 : 2); } }
 }
 function hudBox(x, y, w, h, accent) { panel(x, y, w, h, { r: 10, flat: true, accent }); }
