@@ -1485,6 +1485,22 @@ const onlineTests = async () => {
     N.makeBell = () => new D.BrokerRT(['wss://x'], () => ({ async connect() { throw new Error('down'); }, sub() {}, pub() {}, close() {} }));
     const fakeS = { h: {}, on(e, f) { this.h[e] = f; }, async connect() {}, async join() {}, track(m) { setTimeout(() => this.h.presence_state({ host1: { metas: [m] } }), 5); }, broadcast() {}, close() {} };
     N.makeRT = () => fakeS; await N.open('ASDFG', true); ok(N.online && N.bell === 'supabase', 'if the public servers are down, the room uses Supabase instead');
+    N.leave();
+    // ---------- invites + quick play use the public servers, not Supabase ----------
+    { D.CONFIG.doorbell = 'broker'; SUBS.length = 0; let supa = 0; const I = D.Inbox, oI = I.makeRT, oS = [Acc.user, Acc.profile, Acc.session, Acc.friends, D.SUPA.url, D.SUPA.key]; D.SUPA.url = 'https://x'; D.SUPA.key = 'k'; N.makeBell = () => new D.BrokerRT(['wss://x'], mkClient);
+      I.stop(); const down = () => { supa++; return { on() {}, async connect() { throw new Error('down'); }, close() {} }; }; N.makeRT = down; I.makeRT = down;
+      Acc.user = { id: 'pal1' }; Acc.profile = { username: 'Pal' }; Acc.session = { access_token: 't' }; Acc.friends = [{ username: 'Hosty', status: 'accepted' }]; I.want = true; await I.start();
+      ok(I.rt && I.rt.c && supa === 0, 'listening for invites uses a public server, no Supabase connection');
+      const gotI = []; const oG = I.got; I.got = m => gotI.push(m); const listen = I.rt; Acc.user = { id: 'host1' }; Acc.profile = { username: 'Hosty' }; N.online = true; N.code = 'QWERT'; let e1 = ''; try { await I.invite('Pal'); } catch (e) { e1 = e.message; } await wait(100);
+      ok(!e1 && gotI.length >= 1 && gotI[0].code === 'QWERT' && gotI[0].from === 'Hosty', 'an invite arrives through the public servers even with Supabase down'); N.online = false; N.code = ''; I.got = oG; I.stop(); listen.close();
+      const slow = new D.BrokerRT(['wss://x'], () => { const c = mkClient(); const oc = c.connect; c.connect = async (...a) => { await wait(60); return oc(...a); }; slow.client = c; return c; }); const j = slow.join('x', 'y').catch(() => {}); await wait(20); slow.close(); await j; ok(slow.client.closed, 'closing a connection that is still being made does not leave it open');
+      supa = 0; const other = new D.BrokerRT(['wss://x'], mkClient); other.quiet = true; await other.join('dd-match-3', 'zed'); const zroom = new D.BrokerRT(['wss://x'], mkClient); await zroom.join('dd-room-ZZZZZ', 'zed'); zroom.track({ name: 'Zed', at: 1, cap: 3 }); other.track({ code: 'ZZZZZ', n: 1, cap: 3, at: Date.now() });
+      const r1 = await N.quickPlay(3); ok(r1 === 'joined' && N.code === 'ZZZZZ' && supa === 0, 'Quick play finds an open match on the public servers (no Supabase)'); N.leave(); await wait(300);
+      const r2 = await N.quickPlay(2); ok(r2 === 'hosting' && supa === 0, 'a 2-player search does not see 3-player matches, so it opens its own'); N.leave(); other.close(); zroom.close(); await wait(300);
+      // 300 waiting matches, one searcher: only a few answer
+      let heres = 0; const crowd = []; for (let i = 0; i < 300; i++) { const b = new D.BrokerRT(['wss://x'], () => ({ async connect() {}, sub() {}, close() {}, pub(tp, by) { heres++; for (const o of crowd) if (o !== b) o.hereN++; } })); b.quiet = true; await b.join('dd-match-3', 'p' + i); b.meta = { code: 'AAAAA' }; crowd.push(b); }
+      const ask = await crowd[0].seal({ t: 'look', key: 'me' }); await Promise.all(crowd.map(b => b.got(ask))); await wait(1200); ok(heres >= 5 && heres < 60, 'with 300 matches waiting, a search gets a handful of answers instead of 300 (' + heres + ')');
+      I.makeRT = oI; [Acc.user, Acc.profile, Acc.session, Acc.friends, D.SUPA.url, D.SUPA.key] = oS; I.want = false; }
     N.leave(); N.rt = keepN.rt; N.online = keepN.on; N.me = keepN.me; N.makeBell = keepN.mb; N.makeRT = keepN.mr; D.CONFIG.doorbell = 'supabase'; }
   // ---------- ONLINE PLAY IS ON ----------
   { ok(D.CONFIG.online === true && D.CONFIG.p2p === true && D.CONFIG.quickPlay === true, 'online play, direct links and quick play are all switched on');

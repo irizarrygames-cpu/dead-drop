@@ -8358,7 +8358,7 @@ async function bellKeys(name) {      // room code -> secret topic name + encrypt
   return { topic: 'ddz/v1/' + Array.from(t.subarray(0, 16), b => b.toString(16).padStart(2, '0')).join(''), key: await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']) };
 }
 class BrokerRT {
-  constructor(urls, makeClient) { this.urls = urls || BROKERS; this.makeClient = makeClient || (u => new MQTTWS(u)); this.h = {}; this.members = {}; this.meta = null; this.onclose = null; this.queue = []; }
+  constructor(urls, makeClient) { this.urls = urls || BROKERS; this.makeClient = makeClient || (u => new MQTTWS(u)); this.h = {}; this.members = {}; this.meta = null; this.onclose = null; this.queue = []; this.closed = false; this.quiet = false; this.hereN = 0; }
   on(e, f) { this.h[e] = f; }
   async connect() {}      // the real connection happens in join(), because the "goodbye" message depends on the room
   async seal(obj) { const iv = crypto.getRandomValues(new Uint8Array(12)), data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, new TextEncoder().encode(JSON.stringify(obj)))), out = new Uint8Array(12 + data.length); out.set(iv); out.set(data, 12); return out; }
@@ -8369,27 +8369,35 @@ class BrokerRT {
     for (const u of this.urls) {
       const c = this.makeClient(u);
       try { await c.connect('dd' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36), this.topic, will); }
-      catch (e) { lastErr = e; continue; }
+      catch (e) { lastErr = e; if (this.closed) break; continue; }
+      if (this.closed) { c.close(); throw new Error('Closed'); }      // we gave up while it was still connecting
       this.c = c; c.onmsg = (topic, bytes) => { if (topic === this.topic) this.got(bytes); };
       c.onclose = () => { if (this.c === c && this.onclose) this.onclose(); };
       c.sub(this.topic); this.url = u; return;
     }
     throw new Error('Could not reach the room servers' + (lastErr ? ' (' + lastErr.message + ')' : ''));
   }
-  async send(obj) { if (!this.c) return; const b = await this.seal(obj); this.c.pub(this.topic, b); }
+  async send(obj) { if (!this.c) return; const b = await this.seal(obj); if (this.c) this.c.pub(this.topic, b); }
   track(meta) { this.meta = meta; this.members[this.me] = meta; this.send({ t: 'hi', key: this.me, meta }); this.state(); }
+  look() { return this.send({ t: 'look', key: this.me }); }      // ask who is here without listing ourselves
+  reply() {      // quiet channels (Quick play): answer after a short random wait, and not at all if enough others already did, so a big crowd can't flood it
+    const here = () => { if (this.c && this.meta) this.send({ t: 'here', key: this.me, meta: this.meta }); };
+    if (!this.quiet) { here(); return; } const n = this.hereN; setTimeout(() => { if (this.hereN - n < 8) here(); }, Math.random() * 700);
+  }
   state() { const s = {}; for (const k in this.members) s[k] = { metas: [this.members[k]] }; this.h.presence_state && this.h.presence_state(s); }
   async got(bytes) {
     const m = await this.open(bytes); if (!m || typeof m.key !== 'string' || m.key === this.me || m.key.length > 64) return;
     if ((m.t === 'hi' || m.t === 'here') && m.meta && typeof m.meta === 'object') {
-      const isNew = !this.members[m.key]; this.members[m.key] = m.meta;
+      if (m.t === 'here') this.hereN++;
+      const isNew = !this.members[m.key] || (this.quiet && JSON.stringify(this.members[m.key]) !== JSON.stringify(m.meta)); if (this.quiet && !this.members[m.key] && Object.keys(this.members).length >= 200) return; this.members[m.key] = m.meta;
       if (isNew) this.h.presence_diff && this.h.presence_diff({ joins: { [m.key]: { metas: [m.meta] } } });
-      if (m.t === 'hi' && this.meta) this.send({ t: 'here', key: this.me, meta: this.meta });
-    } else if (m.t === 'bye') { const meta = this.members[m.key]; if (meta) { delete this.members[m.key]; this.h.presence_diff && this.h.presence_diff({ leaves: { [m.key]: { metas: [meta] } } }); } }
+      if (m.t === 'hi' && this.meta) this.reply();
+    } else if (m.t === 'look') { if (this.meta) this.reply(); }
+    else if (m.t === 'bye') { const meta = this.members[m.key]; if (meta) { delete this.members[m.key]; this.h.presence_diff && this.h.presence_diff({ leaves: { [m.key]: { metas: [meta] } } }); } }
     else if (m.t === 'bc' && typeof m.ev === 'string' && m.p && typeof m.p === 'object') this.h.broadcast && this.h.broadcast({ event: m.ev, payload: m.p });
   }
   broadcast(event, payload) { this.send({ t: 'bc', key: this.me, ev: event, p: payload }); return '1'; }
-  close() { const c = this.c; this.c = null; this.onclose = null; if (!c) return; this.seal({ t: 'bye', key: this.me }).then(b => { c.pub(this.topic, b); setTimeout(() => c.close(), 150); }).catch(() => c.close()); }
+  close() { const c = this.c; this.closed = true; this.c = null; this.onclose = null; if (!c) return; this.seal({ t: 'bye', key: this.me }).then(b => { c.pub(this.topic, b); setTimeout(() => c.close(), 150); }).catch(() => c.close()); }
 }
 // ================= DIRECT PLAYER-TO-PLAYER LINKS (WebRTC data channels) =================
 // Every pair of players in a room gets two direct channels: 'fast' (position + world snapshots, may drop) and 'safe' (everything else, reliable).
@@ -8724,13 +8732,17 @@ const Net = {
   async quickPlay(size) {      // size = 2 or 3 players      // join a public match with random players (or open one and wait for them)
     if (!Account.user || !Account.profile) throw new Error('Sign in first');
     if (size !== 2 && size !== 3) size = 3;
-    this.leave(); const rt = this.makeRT(SUPA.url, SUPA.key), rooms = {}, put = (k, m) => { if (m && typeof m.code === 'string') rooms[k] = m; };
+    this.leave(); const rooms = {}, put = (k, m) => { if (m && typeof m.code === 'string') rooms[k] = m; }; let rt = null, err = null;
+    for (const kind of this.bells()) {      // the free public servers first, Supabase as the backup
+    rt = this.newRT(kind); if (kind === 'broker') rt.quiet = true;
     rt.on('presence_state', p => { for (const k in rooms) delete rooms[k]; for (const k in p) if (p[k] && p[k].metas) put(k, p[k].metas[0]); });
     rt.on('presence_diff', p => { for (const k in (p.leaves || {})) delete rooms[k]; for (const k in (p.joins || {})) if (p.joins[k].metas) put(k, p.joins[k].metas[0]); });
-    try { await rt.connect(); await rt.join('dd-match', Account.user.id, Account.session && Account.session.access_token); } catch (e) { rt.close(); throw e; }
-    await new Promise(r => setTimeout(r, 1300));
+    try { await rt.connect(); await rt.join(kind === 'broker' ? 'dd-match-' + size : 'dd-match', Account.user.id, Account.session && Account.session.access_token); if (rt.look) rt.look(); break; } catch (e) { rt.close(); rt = null; err = e; }
+    }
+    if (!rt) throw err;
+    await new Promise(r => setTimeout(r, rt.look ? 1800 : 1300));
     const now = Date.now(), pool = Object.keys(rooms).filter(k => k !== Account.user.id && this.okRoom(rooms[k], now, size));
-    while (pool.length) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; try { await this.open(rooms[k].code, false, size); rt.close(); this.quick = true; return 'joined'; } catch (e) { /* that room closed: try the next */ } }
+    let tries = 4; while (pool.length && tries-- > 0) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; try { await this.open(rooms[k].code, false, size); rt.close(); this.quick = true; return 'joined'; } catch (e) { /* that room closed: try the next */ } }
     try { await this.open(this.makeCode(), true, size); } catch (e) { rt.close(); throw e; }
     this.quick = true; this.mm = rt; this.mmRooms = rooms; this.mmAt = Date.now(); this.advertise(); this.mmTimer = setInterval(() => this.mmCheck(), 3000); return 'hosting';
   },
@@ -8846,11 +8858,14 @@ const Inbox = {
   topic(name) { return 'dd-inbox-' + String(name || '').toLowerCase().replace(/[^a-z0-9_]/g, ''); },
   async start() {
     if (!CONFIG.online || !Account.on() || !Account.profile || !Account.user || this.rt || (!CONFIG.inboxAlways && !this.want) || (typeof WebSocket === 'undefined' && this.makeRT === Inbox.realRT)) return;
-    const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt;
+    for (const kind of Net.bells()) {      // the free public servers first (no connection limit for us), Supabase as the backup
+    const rt = kind === 'broker' ? Net.makeBell() : this.makeRT(SUPA.url, SUPA.key); this.rt = rt;
     rt.on('broadcast', p => { if (p.event === 'invite') this.got(p.payload || {}); });
     rt.onclose = () => { if (this.rt === rt) { this.rt = null; clearTimeout(this.retryT); this.retryT = setTimeout(() => this.start(), 10000); } };
-    try { await rt.connect(); await rt.join(this.topic(Account.profile.username), Account.user.id + '-inbox', Account.session && Account.session.access_token); }
-    catch (e) { if (this.rt === rt) this.rt = null; }
+    try { await rt.connect(); await rt.join(this.topic(Account.profile.username), Account.user.id + '-inbox', Account.session && Account.session.access_token); return; }
+    catch (e) { if (this.rt !== rt) return; this.rt = null; rt.onclose = null; rt.close(); if (!Account.user || !Account.profile) return; }
+    }
+    clearTimeout(this.retryT); this.retryT = setTimeout(() => this.start(), 15000);
   },
   stop() { clearTimeout(this.retryT); const rt = this.rt; this.rt = null; if (rt) rt.close(); this.hide(); },
   async got(m) {      // only friends can invite you; ignore junk and duplicates
@@ -8864,9 +8879,12 @@ const Inbox = {
   async invite(name) {      // make a room if needed, then knock on the friend's inbox
     if (!Account.user) throw new Error('Sign in first');
     if (!Net.online) { await Net.open(Net.makeCode(), true); enterLobby(); }
-    const rt = this.makeRT(SUPA.url, SUPA.key);
-    try { await rt.connect(); await rt.join(this.topic(name), Account.user.id + '-out-' + Date.now(), Account.session && Account.session.access_token); rt.broadcast('invite', { from: Account.profile.username, code: Net.code }); await new Promise(r => setTimeout(r, 600)); }
-    finally { rt.close(); }
+    // the friend may be listening on any of the public servers (or on Supabase), so knock on all of them at once and hang up
+    const doors = (Net.bells().includes('broker') ? BROKERS.map(u => () => { const b = Net.makeBell(); b.urls = [u]; return b; }) : []).concat(() => this.makeRT(SUPA.url, SUPA.key));
+    const msg = { from: Account.profile.username, code: Net.code }, key = Account.user.id + '-out-' + Date.now(), topic = this.topic(name);
+    const knock = async make => { const rt = make(); try { await rt.connect(); await rt.join(topic, key, Account.session && Account.session.access_token); rt.broadcast('invite', msg); await new Promise(r => setTimeout(r, 600)); } finally { rt.close(); } };
+    const all = doors.map(knock); all.forEach(q => q.catch(() => {}));
+    try { await Promise.any(all); } catch (e) { throw new Error('Could not send the invite. Try again'); }
   },
   box: null,
   show() {
