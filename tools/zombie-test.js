@@ -1088,6 +1088,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   global.innerWidth = 1024; global.innerHeight = 768; D.touchUI = false; D.fit(); ok(D.W >= 960, 'a 4:3 window keeps the full menu width (' + D.W + 'x' + D.H + ')');
   global.innerWidth = 960; global.innerHeight = 540; D.fit(); ok(D.W === 960 && D.H === 540, 'back to normal size'); }
 // ---------- 11b. online rooms (fake Realtime connection) ----------
+const DOORBELL_DEFAULT = D.CONFIG.doorbell; D.CONFIG.doorbell = 'supabase';      // the room tests below use a fake Supabase; the public doorbell has its own tests
 const onlineTests = async () => {
   const N = D.Net, A = D.Account, sig2 = () => D.LV.grid.map(r => r.join('')).join('|');
   D.LEVELS[0] = ORIG[0]; D.startRun(1);
@@ -1433,6 +1434,40 @@ const onlineTests = async () => {
       let att = 0; const oA2 = N.attach; N.attach = () => { att++; }; N.housekeeping(); ok(att === 0, 'during the game the host does not go back on Supabase (the room is locked to new players)');
       N.playing = false; N.housekeeping(); ok(att === 1, 'back in the lobby, the host opens the doorbell again'); N.attach = oA2; global.setTimeout = oT; N.playing = false; N.detachT = null; }
     N.rt = keep.rt; N.online = keep.on; N.me = keep.me; N.members = keep.mem || {}; N.presence = keep.pres || {}; N.extra = keep.ex || {}; N.extraUntil = keep.exu || {}; P.peers = keep.peers || {}; N.cap = keep.cap; }
+  // ---------- ROOM DOORBELL ON FREE PUBLIC MQTT SERVERS (fake server) ----------
+  { ok(DOORBELL_DEFAULT === 'broker' && D.BROKERS.length >= 2 && D.BROKERS.every(u => /^wss:\/\//.test(u)), 'rooms are found through free public servers (' + D.BROKERS.length + ' to choose from), Supabase is the backup');
+    // MQTT packets
+    const cp = D.mqttConnectPacket('cid1', 'top/x', new Uint8Array([1, 2, 3]), 60); ok(cp[0] === 0x10 && String.fromCharCode(cp[4], cp[5], cp[6], cp[7]) === 'MQTT' && cp[8] === 4 && (cp[9] & 0x06) === 0x06, 'the connect message is valid MQTT 3.1.1 (with a goodbye message)');
+    const pubPkt = new Uint8Array([0x30, 9, 0, 3, 97, 47, 98, 7, 8, 9, 10]); const two = new Uint8Array([...pubPkt, 0x20, 2, 0, 0, 0x30]); const pr = D.mqttParse(two);
+    ok(pr.packets.length === 2 && pr.packets[0].topic === 'a/b' && pr.packets[0].payload.join() === '7,8,9,10' && pr.packets[1].type === 2 && pr.packets[1].rc === 0 && pr.rest.length === 1, 'incoming messages are read correctly, even several at once or cut in half');
+    // a fake public server: every client gets every message on the topics it subscribed to
+    const SUBS = []; const mkClient = () => { const c = { subs: [], async connect(id, willT, willB) { c.willT = willT; c.willB = willB; }, sub(tp) { c.subs.push(tp); SUBS.push(c); return true; }, pub(tp, bytes) { for (const o of SUBS) if (o !== c && o.subs.includes(tp) && o.onmsg) setTimeout(() => o.onmsg(tp, bytes), 0); return true; }, close() { c.closed = true; const i = SUBS.indexOf(c); if (i >= 0) SUBS.splice(i, 1); } }; return c; };
+    const ev = { A: [], B: [] }; const mk = who => { const r = new D.BrokerRT(['wss://x'], mkClient); r.on('presence_state', s => ev[who].push(['state', Object.keys(s).sort().join()])); r.on('presence_diff', d => ev[who].push(['diff', Object.keys(d.joins || {}).join() + '|' + Object.keys(d.leaves || {}).join()])); r.on('broadcast', m => ev[who].push(['bc', m.event, m.payload.v])); return r; };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const RA = mk('A'), RB = mk('B'); await RA.join('dd-room-ABCDE', 'A'); RA.track({ name: 'Ann', at: 1 }); await RB.join('dd-room-ABCDE', 'B'); RB.track({ name: 'Bee', at: 2 }); await wait(60);
+    ok(ev.A.some(e => e[0] === 'diff' && e[1] === 'B|') && ev.B.some(e => e[0] === 'diff' && e[1] === 'A|'), 'two players on the same code find each other ("hi" / "here")');
+    RB.broadcast('chat', { v: 42 }); await wait(60); ok(ev.A.some(e => e[0] === 'bc' && e[1] === 'chat' && e[2] === 42), 'messages reach the other players in the room');
+    const key2 = await D.bellKeys('dd-room-ZZZZZ'); ok(key2.topic !== RA.topic && /^ddz\/v1\/[0-9a-f]{32}$/.test(RA.topic) && !RA.topic.includes('ABCDE'), 'the room code itself never appears on the public server (only a scrambled name)');
+    // what a stranger watching the server sees: scrambled bytes
+    let spied = null; const spy = mkClient(); spy.sub(RA.topic); spy.onmsg = (tp, b) => { spied = b; }; RA.broadcast('chat', { v: 'secret name' }); await wait(60);
+    ok(spied && !new TextDecoder().decode(spied).includes('secret') && !new TextDecoder().decode(spied).includes('chat'), 'messages on the public server are encrypted (a stranger only sees scrambled bytes)');
+    const RC = mk('B'); RC.key = (await D.bellKeys('dd-room-WRONG')).key; ok((await RC.open(spied)) === null, 'someone with the wrong code cannot read them');
+    const forged = new Uint8Array(40); ok((await RA.open(forged)) === null && (await RA.open(new Uint8Array(2))) === null, 'junk or forged messages are ignored');
+    RB.close(); await wait(250); ok(ev.A.some(e => e[0] === 'diff' && e[1] === '|B'), 'a player who leaves says goodbye (and the server sends it for them if they crash)');
+    ok(!!RA.c.willT && RA.c.willB && RA.c.willB.length > 12, 'a goodbye message is left with the server in case the player\'s connection drops');
+    // a room on the public servers, with Net: create, then a friend joins through the same doorbell
+    const N = D.Net, Acc = D.Account; const keepN = { rt: N.rt, on: N.online, me: N.me, mb: N.makeBell, mr: N.makeRT }; SUBS.length = 0; D.CONFIG.doorbell = 'broker';
+    N.makeBell = () => new D.BrokerRT(['wss://x'], mkClient); let supaUsed = 0; N.makeRT = () => { supaUsed++; throw new Error('supabase should not be needed'); };
+    Acc.user = { id: 'host1' }; Acc.profile = { username: 'Hosty' }; Acc.session = { access_token: 't' }; await N.open('QWERT', true);
+    ok(N.online && N.bell === 'broker' && N.isHost() && supaUsed === 0, 'a room opens on the free public servers (Supabase not used)');
+    const hostRT = N.rt; const guest = new D.BrokerRT(['wss://x'], mkClient); const gEv = []; guest.on('presence_diff', d => gEv.push(Object.keys(d.joins || {}).join())); guest.on('presence_state', () => {}); guest.on('broadcast', () => {}); await guest.join('dd-room-QWERT', 'guest1'); guest.track({ name: 'Guest', at: Date.now() + 5 }); await wait(80);
+    ok(gEv.includes('host1') && N.members.guest1, 'a friend with the code finds the host on the public server');
+    N.leave(); guest.close();
+    // public servers down: the room falls back to Supabase by itself
+    N.makeBell = () => new D.BrokerRT(['wss://x'], () => ({ async connect() { throw new Error('down'); }, sub() {}, pub() {}, close() {} }));
+    const fakeS = { h: {}, on(e, f) { this.h[e] = f; }, async connect() {}, async join() {}, track(m) { setTimeout(() => this.h.presence_state({ host1: { metas: [m] } }), 5); }, broadcast() {}, close() {} };
+    N.makeRT = () => fakeS; await N.open('ASDFG', true); ok(N.online && N.bell === 'supabase', 'if the public servers are down, the room uses Supabase instead');
+    N.leave(); N.rt = keepN.rt; N.online = keepN.on; N.me = keepN.me; N.makeBell = keepN.mb; N.makeRT = keepN.mr; D.CONFIG.doorbell = 'supabase'; }
   // ---------- ONLINE PLAY IS ON ----------
   { ok(D.CONFIG.online === true && D.CONFIG.p2p === true && D.CONFIG.quickPlay === true, 'online play, direct links and quick play are all switched on');
     D.toTitle(); const oc = D.Account.user, op = D.Account.profile; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; D.screen = 'title'; let errT = ''; try { D.render(); D.render(); } catch (e) { errT = e.message; } ok(!errT, 'the title draws with the PLAY ONLINE and FRIENDS buttons');

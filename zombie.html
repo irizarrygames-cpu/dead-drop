@@ -25,6 +25,7 @@ const CONFIG = {
   randomMaps: true, lootChance: 0.05, bruteLootChance: 0.35, reviveTime: 1.6, bleedTime: 25, meterPerKill: 0.12,
   aimCone: 1.3, aimRange: 650, flowEvery: 0.35,
   online: true,           // MASTER SWITCH: playing together online (PLAY ONLINE, party rooms, Friends, invites). ON.
+  doorbell: 'broker',     // how players find a room by its code: 'broker' = free public MQTT servers (no connection limit for us; messages are encrypted with the room code), falls back to Supabase if they are down. 'supabase' = Supabase only.
   p2p: true,              // when online play is on: players connect DIRECTLY to each other (WebRTC). Supabase only introduces them and carries messages for anyone whose direct link failed.
   quickPlay: true,        // random matchmaking (QUICK PLAY)
   inboxAlways: false,     // invites: false = a player listens for invites only while the Friends / Play Online screens (or a room) are open, so idle players hold NO connection. true = every signed-in player listens all the time (uses 1 connection each)
@@ -8208,6 +8209,91 @@ class RTClient {      // tiny Phoenix-channel client for Supabase Realtime (no l
   track(meta) { return this.push(this.topic, 'presence', { type: 'presence', event: 'track', payload: meta }); }
   close() { const ws = this.ws; this.onclose = null; if (this.topic) this.push(this.topic, 'phx_leave', {}); clearInterval(this.hb); this.ws = null; try { if (ws) ws.close(); } catch (e) {} }
 }
+// ================= ROOM DOORBELL ON FREE PUBLIC MQTT SERVERS =================
+// Players find each other by room code on a public MQTT server (like a public notice board). Nothing about the game itself goes there:
+// only "I'm here" / "bye" and the direct-link handshakes, all encrypted (AES-GCM) with a key made from the room code.
+// BrokerRT looks exactly like the Supabase client to Net (on / connect / join / track / broadcast / close), so all the room logic stays the same.
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const mqttStr = s => { const b = new TextEncoder().encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+const mqttLen = n => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; };
+const mqttPacket = (first, body) => new Uint8Array([first, ...mqttLen(body.length), ...body]);
+function mqttConnectPacket(clientId, willTopic, willBytes, keep) { const flags = 0x02 | (willTopic ? 0x04 : 0); const body = [...mqttStr('MQTT'), 4, flags, keep >> 8, keep & 255, ...mqttStr(clientId)]; if (willTopic) body.push(...mqttStr(willTopic), willBytes.length >> 8, willBytes.length & 255, ...willBytes); return mqttPacket(0x10, body); }
+function mqttParse(buf) {      // -> { packets: [{type, topic?, payload?, rc?}], rest }
+  const packets = []; let i = 0;
+  while (buf.length - i >= 2) {
+    let mul = 1, len = 0, j = i + 1, d; do { if (j >= buf.length) return { packets, rest: buf.slice(i) }; d = buf[j++]; len += (d & 127) * mul; mul *= 128; } while (d & 128 && mul < 2097152 * 128);
+    if (buf.length < j + len) break; const type = buf[i] >> 4, qos = (buf[i] >> 1) & 3, body = buf.subarray(j, j + len);
+    if (type === 3) { const tl = (body[0] << 8) | body[1]; const topic = new TextDecoder().decode(body.subarray(2, 2 + tl)); const start = 2 + tl + (qos ? 2 : 0); packets.push({ type, topic, payload: body.slice(start) }); }
+    else if (type === 2) packets.push({ type, rc: body[1] }); else packets.push({ type });
+    i = j + len;
+  }
+  return { packets, rest: buf.slice(i) };
+}
+class MQTTWS {      // the smallest MQTT 3.1.1 client over WebSocket that this game needs (QoS 0 only)
+  constructor(url) { this.url = url; this.buf = new Uint8Array(0); this.onmsg = null; this.onclose = null; this.pid = 1; }
+  connect(clientId, willTopic, willBytes) {
+    return new Promise((res, rej) => {
+      let done = false; const fail = m => { if (!done) { done = true; clearTimeout(to); try { this.ws.close(); } catch (e) {} rej(new Error(m)); } };
+      const to = setTimeout(() => fail('timeout'), 6000);
+      try { this.ws = new WebSocket(this.url, ['mqtt']); } catch (e) { fail('no websocket'); return; }
+      this.ws.binaryType = 'arraybuffer';
+      this.ws.onopen = () => { try { this.ws.send(mqttConnectPacket(clientId, willTopic, willBytes || new Uint8Array(0), 60)); } catch (e) { fail('send'); } };
+      this.ws.onerror = () => fail('error');
+      this.ws.onclose = () => { clearInterval(this.ping); fail('closed'); if (done && this.onclose) this.onclose(); };
+      this.ws.onmessage = ev => {
+        const add = new Uint8Array(ev.data), all = new Uint8Array(this.buf.length + add.length); all.set(this.buf); all.set(add, this.buf.length);
+        const r = mqttParse(all); this.buf = r.rest;
+        for (const p of r.packets) {
+          if (p.type === 2) { if (p.rc === 0 && !done) { done = true; clearTimeout(to); this.ping = setInterval(() => this.raw(new Uint8Array([0xC0, 0])), 30000); res(); } else fail('refused'); }
+          else if (p.type === 3 && this.onmsg) this.onmsg(p.topic, p.payload);
+        }
+      };
+    });
+  }
+  raw(bytes) { try { if (this.ws && this.ws.readyState === 1) { this.ws.send(bytes); return true; } } catch (e) {} return false; }
+  sub(topic) { const id = this.pid++ & 65535 || 1; return this.raw(mqttPacket(0x82, [id >> 8, id & 255, ...mqttStr(topic), 0])); }
+  pub(topic, bytes) { return this.raw(mqttPacket(0x30, [...mqttStr(topic), ...bytes])); }
+  close() { clearInterval(this.ping); const ws = this.ws; this.onclose = null; this.raw(new Uint8Array([0xE0, 0])); try { if (ws) { ws.onclose = null; ws.close(); } } catch (e) {} }
+}
+async function bellKeys(name) {      // room code -> secret topic name + encryption key
+  const enc = s => new TextEncoder().encode(s), dig = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', enc(s)));
+  const t = await dig('dd-topic-v1:' + name), k = await dig('dd-key-v1:' + name);
+  return { topic: 'ddz/v1/' + Array.from(t.subarray(0, 16), b => b.toString(16).padStart(2, '0')).join(''), key: await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']) };
+}
+class BrokerRT {
+  constructor(urls, makeClient) { this.urls = urls || BROKERS; this.makeClient = makeClient || (u => new MQTTWS(u)); this.h = {}; this.members = {}; this.meta = null; this.onclose = null; this.queue = []; }
+  on(e, f) { this.h[e] = f; }
+  async connect() {}      // the real connection happens in join(), because the "goodbye" message depends on the room
+  async seal(obj) { const iv = crypto.getRandomValues(new Uint8Array(12)), data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, new TextEncoder().encode(JSON.stringify(obj)))), out = new Uint8Array(12 + data.length); out.set(iv); out.set(data, 12); return out; }
+  async open(bytes) { try { if (!bytes || bytes.length < 13 || bytes.length > 60000) return null; const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, this.key, bytes.subarray(12)); const o = JSON.parse(new TextDecoder().decode(plain)); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+  async join(name, presenceKey) {
+    this.me = String(presenceKey); const k = await bellKeys(name); this.topic = k.topic; this.key = k.key;
+    const will = await this.seal({ t: 'bye', key: this.me }); let lastErr = null;
+    for (const u of this.urls) {
+      const c = this.makeClient(u);
+      try { await c.connect('dd' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36), this.topic, will); }
+      catch (e) { lastErr = e; continue; }
+      this.c = c; c.onmsg = (topic, bytes) => { if (topic === this.topic) this.got(bytes); };
+      c.onclose = () => { if (this.c === c && this.onclose) this.onclose(); };
+      c.sub(this.topic); this.url = u; return;
+    }
+    throw new Error('Could not reach the room servers' + (lastErr ? ' (' + lastErr.message + ')' : ''));
+  }
+  async send(obj) { if (!this.c) return; const b = await this.seal(obj); this.c.pub(this.topic, b); }
+  track(meta) { this.meta = meta; this.members[this.me] = meta; this.send({ t: 'hi', key: this.me, meta }); this.state(); }
+  state() { const s = {}; for (const k in this.members) s[k] = { metas: [this.members[k]] }; this.h.presence_state && this.h.presence_state(s); }
+  async got(bytes) {
+    const m = await this.open(bytes); if (!m || typeof m.key !== 'string' || m.key === this.me || m.key.length > 64) return;
+    if ((m.t === 'hi' || m.t === 'here') && m.meta && typeof m.meta === 'object') {
+      const isNew = !this.members[m.key]; this.members[m.key] = m.meta;
+      if (isNew) this.h.presence_diff && this.h.presence_diff({ joins: { [m.key]: { metas: [m.meta] } } });
+      if (m.t === 'hi' && this.meta) this.send({ t: 'here', key: this.me, meta: this.meta });
+    } else if (m.t === 'bye') { const meta = this.members[m.key]; if (meta) { delete this.members[m.key]; this.h.presence_diff && this.h.presence_diff({ leaves: { [m.key]: { metas: [meta] } } }); } }
+    else if (m.t === 'bc' && typeof m.ev === 'string' && m.p && typeof m.p === 'object') this.h.broadcast && this.h.broadcast({ event: m.ev, payload: m.p });
+  }
+  broadcast(event, payload) { this.send({ t: 'bc', key: this.me, ev: event, p: payload }); return '1'; }
+  close() { const c = this.c; this.c = null; this.onclose = null; if (!c) return; this.seal({ t: 'bye', key: this.me }).then(b => { c.pub(this.topic, b); setTimeout(() => c.close(), 150); }).catch(() => c.close()); }
+}
 // ================= DIRECT PLAYER-TO-PLAYER LINKS (WebRTC data channels) =================
 // Every pair of players in a room gets two direct channels: 'fast' (position + world snapshots, may drop) and 'safe' (everything else, reliable).
 // Supabase Realtime only carries the handshake ('rtc' messages) and acts as the fallback for any pair whose direct link did not come up.
@@ -8283,7 +8369,9 @@ class P2PMesh {
 const Net = {
   kills: [], hitsQ: [], snapT: 0, hitT: 0,
   isClient() { return this.online && this.playing && !this.isHost(); },
-  rt: null, online: false, code: '', me: '', members: {}, playing: false, level: null, sendT: 0, status: '', known: {}, makeRT: (u, k) => new RTClient(u, k),
+  rt: null, online: false, code: '', me: '', members: {}, playing: false, level: null, sendT: 0, status: '', known: {}, makeRT: (u, k) => new RTClient(u, k), makeBell: () => new BrokerRT(BROKERS), bell: 'supabase',
+  bells() { return CONFIG.doorbell === 'broker' && (typeof WebSocket !== 'undefined' && typeof crypto !== 'undefined' && crypto.subtle || this.makeBell !== Net._realBell) ? ['broker', 'supabase'] : ['supabase']; },
+  newRT(kind) { return kind === 'broker' ? this.makeBell() : this.makeRT(SUPA.url, SUPA.key); },
   signal(to, kind, data) {
     const pl = { id: this.me, to, k: kind, d: data };
     if (this.rt && this.online) this.rt.broadcast('rtc', pl);
@@ -8302,17 +8390,21 @@ const Net = {
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) throw new Error('Room codes have 5 letters or numbers');
     this.leave();
-    this.cap = cap || ROOM_MAX; this.cd = null; P2P.reset(); const rt = this.makeRT(SUPA.url, SUPA.key); this.rt = rt; this.members = {}; this.presence = {}; this.extra = {}; this.extraUntil = {}; this.known = {}; this.status = '';
-    this.bind(rt);
-    await rt.connect();
-    await rt.join('dd-room-' + code, Account.user.id, Account.session && Account.session.access_token);
-    this.code = code; this.me = Account.user.id; this.online = true; this.playing = false; this.level = null;
-    this.myMeta = { name: Account.profile.username, at: Date.now(), skin: Bank.skin, cap: this.cap };
-    rt.track(this.myMeta);
-    await new Promise(r => setTimeout(r, 1500));          // let presence arrive
-    if (!this.members[this.me]) this.members[this.me] = this.myMeta;
-    const others = Object.keys(this.members).filter(id => id !== this.me);
-    if (!create && !others.length) { this.leave(); throw new Error('No room with that code (check the letters), or that game already started'); }
+    this.cap = cap || ROOM_MAX; this.cd = null; const kinds = this.bells(); let lastErr = null, found = false;
+    for (let ki = 0; ki < kinds.length && !found; ki++) {      // public doorbell first, Supabase as the backup
+      P2P.reset(); const rt = this.newRT(kinds[ki]); this.rt = rt; this.bell = kinds[ki]; this.members = {}; this.presence = {}; this.extra = {}; this.extraUntil = {}; this.known = {}; this.status = '';
+      this.bind(rt);
+      try { await rt.connect(); await rt.join('dd-room-' + code, Account.user.id, Account.session && Account.session.access_token); }
+      catch (e) { lastErr = e; this.rt = null; try { rt.close(); } catch (e2) {} continue; }
+      this.code = code; this.me = Account.user.id; this.online = true; this.playing = false; this.level = null;
+      this.myMeta = { name: Account.profile.username, at: Date.now(), skin: Bank.skin, cap: this.cap };
+      rt.track(this.myMeta);
+      await new Promise(r => setTimeout(r, 1500));          // let presence arrive
+      if (!this.members[this.me]) this.members[this.me] = this.myMeta;
+      if (create || Object.keys(this.members).some(id => id !== this.me)) { found = true; break; }
+      this.online = false; this.rt = null; try { rt.close(); } catch (e) {}      // nobody here: try the other doorbell
+    }
+    if (!found) { const err = lastErr && !this.online; this.leave(); throw new Error(create && err ? 'Could not open the room (' + lastErr.message + ')' : 'No room with that code (check the letters), or that game already started'); }
     if (this.rank(this.me) >= this.capNow()) { const c = this.capNow(); this.leave(); throw new Error('That room is full (' + c + ' players max)'); }
     if (!create) this.send('hello', {});
   },
@@ -8351,7 +8443,7 @@ const Net = {
   async attach() {      // go back on Supabase (the host after a change of host, or anyone who can no longer reach someone directly)
     if (this.rt || this.attaching || !this.online || !this.code || !Account.user) return; this.attaching = true;
     try {
-      const rt = this.makeRT(SUPA.url, SUPA.key); this.bind(rt); await rt.connect(); await rt.join('dd-room-' + this.code, Account.user.id, Account.session && Account.session.access_token);
+      const rt = this.newRT(this.bell); this.bind(rt); await rt.connect(); await rt.join('dd-room-' + this.code, Account.user.id, Account.session && Account.session.access_token);
       if (!this.online) { rt.close(); return; } this.rt = rt; rt.track(this.myMeta);
     } catch (e) {} finally { this.attaching = false; }
   },
@@ -8545,7 +8637,7 @@ const Net = {
     if (G) { G.remotes = {}; G.online = false; }
   },
 };
-const P2P = new P2PMesh(Net);
+const P2P = new P2PMesh(Net); Net._realBell = Net.makeBell;
 const ES_LIST = ['acid', 'barrel', 'wave', 'rock', 'mine', 'bone'];     // only add to the end (online sends the index)
 function clientWorld(dt) {      // friend's screen: glide zombies/boss to the host's positions, move enemy shots, slide kicks
   const p = G.players[0], k = Math.min(1, dt * 12);
@@ -8736,7 +8828,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undefined') ? 'title' : 'lang'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
