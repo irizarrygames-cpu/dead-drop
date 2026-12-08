@@ -1434,6 +1434,24 @@ const onlineTests = async () => {
       let att = 0; const oA2 = N.attach; N.attach = () => { att++; }; N.housekeeping(); ok(att === 0, 'during the game the host does not go back on Supabase (the room is locked to new players)');
       N.playing = false; N.housekeeping(); ok(att === 1, 'back in the lobby, the host opens the doorbell again'); N.attach = oA2; global.setTimeout = oT; N.playing = false; N.detachT = null; }
     N.rt = keep.rt; N.online = keep.on; N.me = keep.me; N.members = keep.mem || {}; N.presence = keep.pres || {}; N.extra = keep.ex || {}; N.extraUntil = keep.exu || {}; P.peers = keep.peers || {}; N.cap = keep.cap; }
+  // ---------- THE HOST PASSES MESSAGES ON FOR TWO PLAYERS WHO CAN'T LINK (200 rooms, one after another) ----------
+  { const N = D.Net, P = D.P2P; const K = ['rt', 'online', 'me', 'members', 'presence', 'extra', 'extraUntil', 'hostLinks', 'playing'], keep = {}; for (const k of K) keep[k] = N[k]; const kp = P.peers, kc = P.usable; P.usable = () => true;
+    const room = { H: { name: 'H', at: 1 }, A: { name: 'A', at: 2 }, B: { name: 'B', at: 3 } }, links = { H: ['A', 'B'], A: ['H'], B: ['H'] };
+    let queue, bell, got; const oPos = N.gotPos; N.gotPos = (from, p) => got.push([N.me, from, p.x]);
+    let hl, seen; const be = me => { N.me = me; N.online = true; N.members = { ...room }; N.presence = { ...room }; N.hostLinks = hl[me]; P.seen = seen[me]; N.rt = { broadcast(e) { bell.push(e); } }; P.peers = {};
+      for (const to of links[me]) { const ch = { readyState: 'open', bufferedAmount: 0, send: t => queue.push([me, to, t]) }; P.peers[to] = { id: to, open: true, fast: ch, safe: ch, pc: { close() {} } }; } };
+    const flush = () => { let g = 0; while (queue.length && g++ < 200) { const [f, to, t] = queue.shift(); be(to); P.got(f, t); hl[to] = N.hostLinks; } };
+    const fresh = () => { queue = []; bell = []; got = []; hl = { H: null, A: null, B: null }; seen = { H: {}, A: {}, B: {} }; };
+    fresh(); be('A'); N.send('pos', { x: 1 }); ok(bell.length === 1, 'before the host says who it can reach, the backup server still carries the message');
+    let bad = 0, used = 0; for (let r = 0; r < 200; r++) { fresh(); be('H'); N.shareLinks(); flush(); for (let i = 0; i < 20; i++) { be('A'); N.send('pos', { x: i }); flush(); be('B'); N.send('pos', { x: i }); flush(); } used += bell.length;
+      if (got.filter(g => g[0] === 'B' && g[1] === 'A').length !== 20 || got.filter(g => g[0] === 'A' && g[1] === 'B').length !== 20 || got.length !== 80) bad++; }
+    ok(!bad && used === 0, '200 rooms with a blocked pair: every update arrives exactly once, 0 server messages (' + bad + ' bad, ' + used + ' used)');
+    be('A'); N.send('hits', { h: [] }); ok(bell.length === 0, 'shots only go to the host'); queue = [];
+    got = []; be('H'); N.onMsg('pass', { id: 'A', to: 'B', e: 'pos', p: { id: 'B', x: 9 } }); N.onMsg('pass', { id: 'A', to: 'B', e: 'dmg', p: { id: 'A', to: 'B', d: 99 } }); ok(queue.length === 0, 'the host refuses to pass on forged or host-only messages');
+    be('B'); N.onMsg('pass', { id: 'A', to: 'B', e: 'pos', p: { id: 'A', x: 9 } }); N.onMsg('pass', { id: 'H', to: 'B', e: 'pos', p: { id: 'H', x: 9 } }); ok(got.length === 0, 'only the host may pass messages on');
+    be('A'); N.hostLinks = { from: 'H', ids: ['B'], t: Date.now() - 20000 }; bell = []; N.send('pos', { x: 1 }); ok(bell.length === 1, 'if the host goes quiet, the backup server takes over again');
+    links.H = ['A']; fresh(); be('H'); N.shareLinks(); flush(); be('A'); N.send('pos', { x: 1 }); ok(bell.length === 1, 'if the host cannot reach them either, the backup server is used');
+    N.gotPos = oPos; P.usable = kc; P.peers = kp; P.seen = {}; for (const k of K) N[k] = keep[k]; }
   // ---------- ROOM DOORBELL ON FREE PUBLIC MQTT SERVERS (fake server) ----------
   { ok(DOORBELL_DEFAULT === 'broker' && D.BROKERS.length >= 2 && D.BROKERS.every(u => /^wss:\/\//.test(u)), 'rooms are found through free public servers (' + D.BROKERS.length + ' to choose from), Supabase is the backup');
     // MQTT packets

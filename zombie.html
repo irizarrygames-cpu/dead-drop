@@ -8461,8 +8461,9 @@ class P2PMesh {
   closeAll() { for (const id of Object.keys(this.peers)) this.drop(id); this.peers = {}; this.seen = {}; this.fails = {}; if (this.timer) { clearInterval(this.timer); this.timer = null; } }
   count() { return Object.values(this.peers).filter(r => r.open).length; }
   isOpen(id) { const r = this.peers[id]; return !!(r && r.open && r.safe && r.safe.readyState === 'open'); }
-  sendTo(id, ev, payload) { const r = this.peers[id]; if (!r || !r.open || !r.safe || r.safe.readyState !== 'open') return false; try { r.safe.send(JSON.stringify({ e: ev, p: payload })); return true; } catch (e) { return false; } }
+  sendTo(id, ev, payload, fast) { const r = this.peers[id], ch = r && (fast ? r.fast : r.safe); if (!r || !r.open || !ch || ch.readyState !== 'open') return false; if (fast && ch.bufferedAmount > 200000) return true; try { ch.send(JSON.stringify({ e: ev, p: payload })); return true; } catch (e) { return false; } }
 }
+const RELAY_EV = ['pos', 'chat', 'revived', 'cleared', 'door'];      // what the host passes on for two players who can't link directly
 const Net = {
   kills: [], hitsQ: [], snapT: 0, hitT: 0,
   isClient() { return this.online && this.playing && !this.isHost(); },
@@ -8527,7 +8528,7 @@ const Net = {
     if (!this.online) return;
     if (open) { P2P.sendTo(id, 'meta', { id: this.me, meta: this.myMeta }); this.scheduleDetach(); }
     else if (!this.presence[id]) { delete this.extra[id]; delete this.extraUntil[id]; }
-    this.rebuildMembers();
+    this.rebuildMembers(); this.shareLinks();
   },
   scheduleDetach() {      // when everyone is linked directly, we leave Supabase. The host stays while the room waits in the lobby (it is the doorbell); once the game starts it leaves too and the room is locked
     if (!this.rt || this.detachT || this.count() < 2 || (this.isHost() && !this.playing)) return;
@@ -8544,12 +8545,24 @@ const Net = {
       if (!this.online) { rt.close(); return; } this.rt = rt; rt.track(this.myMeta);
     } catch (e) {} finally { this.attaching = false; }
   },
-  housekeeping() { if (!this.online) return; if (!this.rt) { if ((this.isHost() && !this.playing) || Object.keys(this.members).some(i => i !== this.me && !P2P.isOpen(i))) this.attach(); } else this.scheduleDetach(); },
+  housekeeping() { if (!this.online) return; this.shareLinks(); if (!this.rt) { if ((this.isHost() && !this.playing) || Object.keys(this.members).some(i => i !== this.me && !P2P.isOpen(i))) this.attach(); } else this.scheduleDetach(); },
   send(event, payload) {
     if (!this.online) return; payload.id = this.me;
     if (event === 'rtc') { if (this.rt) this.rt.broadcast(event, payload); return; }
-    if (P2P.usable()) { const fast = event === 'pos' || event === 'snap'; payload.n = ++P2P.seq; if (P2P.send(event, payload, fast)) return; }      // everyone reached directly: Supabase is not used at all
+    if (P2P.usable()) { const fast = event === 'pos' || event === 'snap'; payload.n = ++P2P.seq; if (P2P.send(event, payload, fast) || this.viaHost(event, payload, fast)) return; }      // everyone reached directly: Supabase is not used at all
     if (this.rt) this.rt.broadcast(event, payload); else this.attach();
+  },
+  // Two players who can't link to each other but are both linked to the host: the host passes their messages on (no server needed).
+  hostLinks: null,
+  shareLinks() { if (!this.isHost()) return; const ids = Object.keys(this.members).filter(i => i !== this.me && P2P.isOpen(i)); for (const id of ids) P2P.sendTo(id, 'links', { id: this.me, ids }); },
+  viaHost(event, payload, fast) {      // true if everyone we can't reach ourselves gets this through the host
+    const h = this.order()[0]; if (!h || h === this.me || !P2P.isOpen(h)) return false;
+    if (event === 'hits' || event === 'lever' || event === 'horde') return true;      // only the host uses these, and it already has them
+    const L = this.hostLinks; if (!RELAY_EV.includes(event) || !L || L.from !== h || Date.now() - L.t > 12000) return false;
+    const miss = Object.keys(this.members).filter(i => i !== this.me && !P2P.isOpen(i));
+    if (!miss.length || !miss.every(i => L.ids.includes(i))) return false;
+    for (const to of miss) if (!P2P.sendTo(h, 'pass', { id: this.me, to, e: event, p: payload }, fast)) return false;
+    return true;
   },
   membersChanged() {
     for (const id in this.known) if (!this.members[id] && id !== this.me) { toast(this.cleanName(this.known[id]) + ' left the room', '#ffb36b', 2); if (G && G.remotes) delete G.remotes[id]; }
@@ -8565,6 +8578,13 @@ const Net = {
     if (ev === 'rtc') { if (p.to === this.me) P2P.onSignal(from, p); else if (this.isHost() && p.to && !this.presence[p.to] && P2P.isOpen(p.to)) P2P.sendTo(p.to, 'relay', { id: this.me, fwd: p }); return; }
     if (ev === 'relay') { const f = p.fwd; if (this.order()[0] === from && f && f.to === this.me && typeof f.id === 'string') P2P.onSignal(f.id, f); return; }
     if (ev === 'relayout') { const pl = p.payload; if (this.isHost() && pl && pl.id === from && typeof pl.to === 'string') { if (this.rt && this.presence[pl.to]) this.rt.broadcast('rtc', pl); else P2P.sendTo(pl.to, 'relay', { id: this.me, fwd: pl }); } return; }
+    if (ev === 'links') { if (this.order()[0] === from && Array.isArray(p.ids)) this.hostLinks = { from, ids: p.ids.slice(0, ROOM_MAX).map(String), t: Date.now() }; return; }
+    if (ev === 'pass') {      // host: hand it to the right player. Player: accept it only from the host, and never as if the host had said it
+      const q = p.p; if (!q || typeof q !== 'object' || !RELAY_EV.includes(p.e)) return;
+      if (this.isHost()) { if (q.id === from && typeof p.to === 'string' && p.to !== this.me && p.to !== from && this.members[p.to]) P2P.sendTo(p.to, 'pass', { id: this.me, to: p.to, e: p.e, p: q }, p.e === 'pos'); }
+      else if (this.order()[0] === from && p.to === this.me && q.id !== from) this.onMsg(p.e, q);
+      return;
+    }
     if (ev === 'meta') { const mm = this.cleanMeta(p.meta); if (mm && !this.presence[from]) { this.extra[from] = mm; this.extraUntil[from] = Date.now() + 15000; this.rebuildMembers(); } return; }
     if (ev === 'roster') { if (this.order()[0] === from && Array.isArray(p.r)) { for (const e of p.r.slice(0, ROOM_MAX)) { if (!Array.isArray(e) || typeof e[0] !== 'string' || e[0] === this.me || this.members[e[0]]) continue; const mm = this.cleanMeta(e[1]); if (mm) { this.extra[e[0]] = mm; this.extraUntil[e[0]] = Date.now() + 15000; } } this.rebuildMembers(); } return; }
     if (ev === 'full') { if (p.to === this.me && this.order()[0] === from) { toast('That room is full', '#ff8a7a', 3); this.leave(); if (screen === 'lobby') toTitle(); } return; }
