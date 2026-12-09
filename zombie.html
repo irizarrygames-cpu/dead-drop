@@ -17,8 +17,8 @@ html,body{margin:0;height:100%;background:#34439a;overflow:hidden}canvas{display
 // ================= tuning =================
 const CONFIG = {
   gravity: 2100, maxFall: 1300,
-  runSpeed: 240, sprintSpeed: 370, groundAccel: 2600, airAccel: 1500, friction: 2200, crouchSpeed: 110,
-  jumpVel: 740, coyote: 0.1, jumpBuffer: 0.13, wallSlide: 150, wallJumpX: 340, wallJumpY: 660,
+  runSpeed: 240, sprintSpeed: 370, groundAccel: 3000, airAccel: 1750, friction: 2500, crouchSpeed: 110,
+  jumpVel: 780, coyote: 0.12, jumpBuffer: 0.15, wallSlide: 150, wallJumpX: 340, wallJumpY: 660,
   slideTime: 0.5, slideSpeed: 470, slideDamage: 14,
   hookRange: 520, hookSpeed: 2600, pullSpeed: 1150, pullAccel: 5200, hookCharges: 2, hookRefill: 0.5, hookCooldown: 0.25, arriveDist: 30, ledgePop: 610,
   playerHp: 100, iframes: 0.8, pitDamage: 20, bandageHeal: 40, maxBandages: 3, searchTime: 0.5,
@@ -29,6 +29,8 @@ const CONFIG = {
   p2p: true,              // when online play is on: players connect DIRECTLY to each other (WebRTC). Supabase only introduces them and carries messages for anyone whose direct link failed.
   quickPlay: true,        // random matchmaking (QUICK PLAY)
   inboxAlways: false,     // invites: false = a player listens for invites only while the Friends / Play Online screens (or a room) are open, so idle players hold NO connection. true = every signed-in player listens all the time (uses 1 connection each)
+  easyPaths: true,       // add planks wherever a normal jump is not enough (see easyPath)
+  missions: true,        // every normal level gets a mission (see MISSIONS)
   botTeammates: true,   // 2P/3P = you + bots for now (false = local players on one keyboard / gamepads)
 };
 const GUNS = {
@@ -825,18 +827,18 @@ function exitFlag(L, x, fy) { L.exitX = x * T; L.exitY = fy * T; addD(L, 'flag',
 function genTower(R) {
   const f = flav(), W = 26, H = f === 'short' ? 58 : f === 'tall' ? 98 : 78, fy = H - 3;
   const L = newLevel(W, H, { theme: 'dusk', title: 'LEVEL', sub: MAPSEL.name || 'THE CLIMB', rain: f === 'storm', place: 'tower' });
-  shell(L, W, H, fy); let y = fy - 3, x0 = 3, len = 8; const plats = [];
+  shell(L, W, H, fy); let y = fy - 2, x0 = 3, len = 8; const plats = [];
   while (y > 10) {
-    len = R.i(6, 8); x0 = clamp(x0 + R.i(-len, len), 2, W - 2 - len); fill(L, x0, y, x0 + len - 1, y, P); plats.push([x0, x0 + len - 1, y]);
-    if (plats.length % 6 === 0) { const px = R.i(x0 + 1, x0 + len - 2); L.grid[y - 1][px] = PAD; }
-    y -= 3;
+    len = R.i(6, 8); x0 = clamp(x0 + R.i(-4, 4), 2, W - 2 - len); fill(L, x0, y, x0 + len - 1, y, P); plats.push([x0, x0 + len - 1, y]);
+    if (plats.length % 9 === 0) { const px = R.i(x0 + 1, x0 + len - 2); L.grid[y - 1][px] = PAD; }
+    y -= 2;      // easy hops: the acid is hard enough
   }
   const top = plats[plats.length - 1], ty = top[2];
   fill(L, 2, ty, W - 3, ty, P); exitFlag(L, Math.floor(W / 2), ty);
   plats.forEach(([a, b, py], i) => {
     if (i === 0 || i === plats.length - 1) return;
-    if (R.ch(0.5)) putZ(L, R, R.i(a + 1, b - 1), py, ['flyer', 'jumper']);
-    if (R.ch(0.22)) addF(L, 'cabinet', R.i(a + 1, Math.max(a + 1, b - 3)), py, LOOT(R));
+    if (R.ch(0.3)) putZ(L, R, R.i(a + 1, b - 1), py, ['flyer', 'jumper']);
+    if (R.ch(0.14)) addF(L, 'cabinet', R.i(a + 1, Math.max(a + 1, b - 3)), py, LOOT(R));
   });
   for (let i = 3; i < plats.length - 1; i += 5) addI(L, R.pick(['bandage', 'ammo', 'shield']), plats[i][0] + 1, plats[i][2]);
   L.acid = { y0: (fy + 1) * T, speed: f === 'storm' ? 24 : 17, delay: 10 };
@@ -1922,13 +1924,13 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Slash', 'Quote'].includes(e.code)) e.preventDefault();
   if (['KeyJ', 'KeyK', 'KeyF'].includes(e.code)) aimMode = 'keys';
   if (!e.repeat) onKey(e.code);
-  keys[e.code] = true;
+  keys[e.code] = true; if (!e.repeat) taps[e.code] = true;
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; });
 function toCanvas(e) { const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height; }
 cv.addEventListener('mousemove', e => { toCanvas(e); aimMode = 'mouse'; });
-cv.addEventListener('mousedown', e => { SFX.init(); toCanvas(e); aimMode = 'mouse'; if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = true; onClick(); });
+cv.addEventListener('mousedown', e => { SFX.init(); toCanvas(e); aimMode = 'mouse'; if (e.button === 0) mouse.l = taps.ml = true; if (e.button === 2) mouse.r = taps.mr = true; onClick(); });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => { wheel = Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
@@ -1957,7 +1959,7 @@ function onTouchStart(e) {
     if (screen !== 'play') { mouse.x = x; mouse.y = y; if (screen === 'create') { mouse.l = true; edTouch = t.identifier; } onClick(); continue; }
     if (Math.hypot(x - PAUSE_BTN.x, y - PAUSE_BTN.y) < PAUSE_BTN.r + 8) { paused = true; continue; }
     const b = TBTN.find(bb => Math.hypot(x - bb.x, y - bb.y) < bb.r + 10);
-    if (b) { if (b.k === 'emote') emoteMenu = emoteMenu ? false : 'dance'; else if (b.k === 'chat') emoteMenu = emoteMenu ? false : 'chat'; else tHeld[b.k] = t.identifier; continue; }
+    if (b) { if (b.k === 'emote') emoteMenu = emoteMenu ? false : 'dance'; else if (b.k === 'chat') emoteMenu = emoteMenu ? false : 'chat'; else { tHeld[b.k] = t.identifier; taps['t:' + b.k] = true; } continue; }
     if (x < W * 0.5 && joy.id === null) { joy.id = t.identifier; joy.bx = x; joy.by = y; joy.x = 0; joy.y = 0; }
   }
 }
@@ -1990,9 +1992,11 @@ function padFor(i) {   // keyboard players come first; spare pads go to the last
   if (CONFIG.botTeammates) return i === 0 ? pads[0] : null;
   const idx = c >= n ? i : i - (n - c); return idx >= 0 ? pads[idx] : null;
 }
+const taps = {};      // a press shorter than one frame still counts
+function clearTaps() { for (const k in taps) delete taps[k]; }
 // One plain input object per player per frame. This is what would go over the network.
 function readInput(i) {
-  const solo = soloControls(), km = solo ? KM_SOLO : KM_MULTI[i], k = c => (km[c] || []).some(code => keys[code]);
+  const solo = soloControls(), km = solo ? KM_SOLO : KM_MULTI[i], k = c => (km[c] || []).some(code => keys[code] || taps[code]);
   const r = { x: (k('right') ? 1 : 0) - (k('left') ? 1 : 0), jump: k('jump'), down: k('down'), sprint: k('sprint'), shoot: k('shoot'), rope: k('rope'),
     use: k('use'), heal: k('heal'), reload: k('reload'), swap: k('swap'), special: k('special'), turret: k('turret'), emote: k('emote'), shield: k('shield'), throw: k('throw'), ab1: k('ab1'), ab2: k('ab2'), swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 };
   if (i === 0) {
@@ -2001,11 +2005,12 @@ function readInput(i) {
     if (pendingSlot) { r.swapTo = pendingSlot; pendingSlot = 0; }
     r.wheel = wheel; wheel = 0;
     if (touchUI) {
-      if (Math.abs(joy.x) > 0.25) r.x = clamp(joy.x * 1.3, -1, 1);
+      if (Math.abs(joy.x) > 0.16) r.x = Math.sign(joy.x) * Math.min(1, 0.2 + (Math.abs(joy.x) - 0.16) * 1.5);
       if (joy.y > 0.6) r.down = true; if (Math.abs(joy.x) > 0.85) r.sprint = true;
-      for (const k of ['jump', 'shoot', 'rope', 'use', 'heal', 'swap', 'special', 'turret', 'ab1', 'ab2']) if (tHeld[k] !== undefined) r[k] = true;
+      for (const k of ['jump', 'shoot', 'rope', 'use', 'heal', 'swap', 'special', 'turret', 'ab1', 'ab2']) if (tHeld[k] !== undefined || taps['t:' + k]) r[k] = true;
     }
-    if (aimMode === 'mouse') { r.aimMode = 'mouse'; r.aimX = cam.x + mouse.x / cam.z; r.aimY = cam.y + mouse.y / cam.z; r.shoot = r.shoot || mouse.l; r.rope = r.rope || mouse.r; }
+    if (aimMode === 'mouse') { r.aimMode = 'mouse'; r.aimX = cam.x + mouse.x / cam.z; r.aimY = cam.y + mouse.y / cam.z; r.shoot = r.shoot || mouse.l || !!taps.ml; r.rope = r.rope || mouse.r || !!taps.mr; }
+    clearTaps();
   }
   const pad = padFor(i);
   if (pad) {
@@ -2075,6 +2080,7 @@ function moveBody(b, dt, noGrav) {
     b.x += b.vx * sdt; let h = hitTile(b);
     if (h) { if (b.vx > 0) b.x = h[0] * T - b.w - 0.001; else b.x = (h[0] + 1) * T + 0.001; b.hitWall = b.vx > 0 ? 1 : -1; b.vx = 0; }
     const prevBottom = b.y + b.h; b.y += b.vy * sdt; h = hitTile(b);
+    if (h && b.vy < 0 && b.hooks !== undefined) for (const dx of [3, -3, 6, -6, 9, -9]) if (!hitTile({ x: b.x + dx, y: b.y, w: b.w, h: b.h })) { b.x += dx; h = null; break; }      // clipped a corner with your head: slide round it
     if (h) {
       if (b.vy > 0) { b.y = h[1] * T - b.h - 0.001; b.onGround = true; } else { b.y = (h[1] + 1) * T + 0.001; b.hitHead = true; }
       b.vy = 0;
@@ -3277,10 +3283,115 @@ function newGame(n) {
   for (let i = 0; i < n; i++) g.players.push(makePlayer(i, n));
   return g;
 }
+// ================= EVERY LEVEL IS POSSIBLE: no grapple needed =================
+// easyMap() finds everywhere you can get with ordinary jumps (2 blocks up, 3-block holes). easyPath() runs when a level loads:
+// if the exit, key or a lever can't be reached that way, it adds wooden planks (you can jump up through them) until it can. Same level seed = same planks for online friends.
+function easyMap(pit) {      // pit = true: checking for pits you can't get out of (you may be standing in spikes, and 3-block jumps are fine)
+  const w = LV.w, h = LV.h, g = LV.grid, n = w * h;
+  const so = (x, y) => { if (x < 0 || x >= w) return true; if (y >= h) return false; const v = g[Math.max(0, y)][x]; return isSolidV(v) && v !== GATE && v !== DOOR; };      // gates and doors open during the level
+  const tl = (x, y) => x < 0 || x >= w || y < 0 || y >= h ? E : g[y][x], sp = (x, y) => so(x, y) || tl(x, y) === P, bad = (x, y) => { const v = tl(x, y); return !pit && (v === SPIKE || v === LAVA); };
+  const v2 = (x, y) => x >= 0 && x < w && y >= 1 && y < h && !so(x, y) && !so(x, y - 1), ok = (x, y) => v2(x, y) && !bad(x, y) && !bad(x, y - 1), crawl = (x, y) => x >= 0 && x < w && y >= 1 && y < h && !so(x, y) && !bad(x, y) && sp(x, y + 1);
+  const swim = (x, y) => tl(x, y) === WATER || !!(LV.sea && y * T > LV.sea.base + (LV.sea.amp || 0)), lift = (x, y) => tl(x, y) === WINDUP;
+  const stand = (x, y) => ok(x, y) && sp(x, y + 1), ports = new Map(); for (const pr of (LV.portals || [])) for (const [a, b] of [[pr.a, pr.b], [pr.b, pr.a]]) ports.set((a[1] - 1) * w + a[0], (b[1] - 1) * w + b[0]);
+  const hop = (x, y, dx, dy) => {      // can you jump from standing at (x,y) to standing at (x+dx, y-dy)?
+    const tx = x + dx, ty = y - dy, d = Math.sign(dx); if (!stand(tx, ty)) return false;
+    const top = Math.min(y, ty) - 1; for (let yy = y - 1; yy >= top - (dx ? 1 : 0); yy--) if (so(x, yy)) return false;
+    for (let k = 1; k <= Math.abs(dx); k++) for (let yy = Math.min(y, ty); yy >= top; yy--) if (so(x + d * k, yy)) return false;
+    return true;
+  };
+  function next(x, y, cb) {
+    const a = y * w + x, pt = ports.get(a); if (pt !== undefined && pt >= 0 && pt < n) cb(pt % w, (pt / w) | 0);
+    if (swim(x, y) || lift(x, y)) { for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1], [1, -1], [-1, -1]]) if (ok(x + dx, y + dy)) cb(x + dx, y + dy); if (!sp(x, y + 1)) return; }
+    if (!sp(x, y + 1)) { for (const dx of [0, -1, 1]) if (ok(x + dx, y + 1) || crawl(x + dx, y + 1)) cb(x + dx, y + 1); return; }
+    for (const d of [-1, 1]) if (ok(x + d, y) || crawl(x + d, y)) cb(x + d, y);
+    if (!so(x, y + 1) && ok(x, y + 1)) cb(x, y + 1);
+    if (!v2(x, y)) return;
+    const up = tl(x, y) === PAD ? 6 : LV.gmul < 0.7 ? Math.min(4, Math.floor(2.4 / LV.gmul)) : pit ? 3 : 2, wide = tl(x, y) === PAD ? 4 : 2;
+    for (let dy = 1; dy <= up; dy++) for (let dx = -wide; dx <= wide; dx++) if (hop(x, y, dx, dy)) cb(x + dx, y - dy);
+    for (const d of [-1, 1]) for (let dx = 2; dx <= 4; dx++) {
+      if (dx === 3 && hop(x, y, d * dx, 1)) cb(x + d * dx, y - 1);
+      let clear = !so(x, y - 2); for (let k = 1; k <= dx && clear; k++) clear = !so(x + d * k, y) && !so(x + d * k, y - 1); if (!clear) break;
+      for (let dd = 0; dd <= 6; dd++) { const ty = y + dd; if (so(x + d * dx, ty)) break; if (sp(x + d * dx, ty + 1)) { if (ok(x + d * dx, ty)) cb(x + d * dx, ty); break; } }
+    }
+  }
+  const from = (list, seen) => { seen = seen || new Uint8Array(n); const q = []; for (const a of list) if (!seen[a]) { seen[a] = 1; q.push(a); } while (q.length) { const a = q.pop(); next(a % w, (a / w) | 0, (x, y) => { const b = y * w + x; if (!seen[b]) { seen[b] = 1; q.push(b); } }); } return seen; };
+  const s = LV.start, start = (s[1] - 1) * w + s[0];
+  return { w, h, n, so, sp, tl, ok, v2, stand, next, from, start };
+}
+function easyGoals(m) {      // things you must be able to get to: each is a test on (x, y)
+  const out = [], ar = (tx, ty, rx, ry) => out.push({ tx, ty, at: (x, y) => Math.abs(x - tx) <= rx && Math.abs(y - ty) <= ry });
+  for (const e of LV.ents) if (e.k === 'f' && e.loot && e.loot.includes('key')) ar(e.tx, e.fy - 1, 1, 0);
+  for (const l of (LV.levers || [])) ar(l.x, l.y, 1, 1);
+  if (LV.nestN || LV.ents.some(e => e.k === 'z' && e.type === 'nest')) for (const e of LV.ents) if (e.k === 'z' && e.type === 'nest') ar(e.tx, e.fy - 1, 3, 3);
+  if (LV.exitY !== undefined) ar(Math.floor(LV.exitX / T), Math.round(LV.exitY / T) - 1, 1, 1);
+  else if (LV.exitX < LV.w * T) out.push({ tx: Math.min(LV.w - 2, Math.floor(LV.exitX / T) + 1), ty: LV.start[1] - 1, line: true, at: x => x * T > LV.exitX });
+  return out;
+}
+function easyTraps(m) {      // places you can get to but not finish from
+  const goals = easyGoals(m), goal = goals[goals.length - 1], rev = Array.from({ length: m.n }, () => []), seen = new Uint8Array(m.n), q = [m.start], ok = new Uint8Array(m.n); seen[m.start] = 1; if (!goal) return { traps: [], safe: [] };
+  while (q.length) { const a = q.pop(); m.next(a % m.w, (a / m.w) | 0, (x, y) => { const b = y * m.w + x; rev[b].push(a); if (!seen[b]) { seen[b] = 1; q.push(b); } }); }
+  for (let a = 0; a < m.n; a++) if (seen[a] && m.ok(a % m.w, (a / m.w) | 0) && goal.at(a % m.w, (a / m.w) | 0)) { ok[a] = 1; q.push(a); }
+  while (q.length) for (const a of rev[q.pop()]) if (!ok[a]) { ok[a] = 1; q.push(a); }
+  const traps = [], safe = []; for (let a = 0; a < m.n; a++) if (seen[a] && m.stand(a % m.w, (a / m.w) | 0)) (ok[a] ? safe : traps).push(a);
+  return { traps, safe };
+}
+function easyPath() {
+  if (LV.tutorial || LV.custom || LV.boss) return 0;
+  const w = LV.w, h = LV.h, n = w * h, g = LV.grid, mine = new Set(), tried = new Map(); let added = 0, m = easyMap(), nav = null; LV.hard = 0;
+  const put = (x, y) => { if (x > 0 && x < w - 1 && y > 1 && y < h - 1 && g[y][x] === E) { g[y][x] = P; mine.add(y * w + x); added++; } };
+  for (const goal of easyGoals(m)) {
+    for (let it = 0; it < 90; it++) {
+      m = easyMap(); const seen = m.from([m.start]); let hit = false; for (let a = 0; a < n && !hit; a++) hit = seen[a] && m.ok(a % w, (a / w) | 0) && goal.at(a % w, (a / w) | 0);
+      if (hit) break; if (it === 89) { LV.hard++; break; }
+      // the cheapest way on from here if you were allowed long jumps and grapples
+      if (!nav) { const keep = []; for (const d of (LV.gates || [])) for (let y = d.y1; y <= d.y2; y++) { keep.push([d.x, y, g[y][d.x]]); g[y][d.x] = E; } for (const d of (LV.doors || [])) for (let y = d.y1; y <= d.y2; y++) { keep.push([d.x, y, g[y][d.x]]); g[y][d.x] = E; } const r = buildBotNav().rev; nav = Array.from({ length: n }, () => []); for (let b = 0; b < n; b++) for (const e of r[b]) nav[e[0]].push([b, e[2]]); for (const [x, y, v] of keep) g[y][x] = v; }
+      const cost = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), bk = []; const add = (c, a) => { const i = Math.floor(c * 2); (bk[i] || (bk[i] = [])).push(a); };
+      for (let a = 0; a < n; a++) if (seen[a]) { cost[a] = 0; add(0, a); }
+      let end = -1; const relax = (a, b, c) => { c += cost[a] + (tried.get(a * n + b) || 0); if (c < cost[b] && c < 4000) { cost[b] = c; prev[b] = a; add(c, b); } };
+      for (let i = 0; i < bk.length && end < 0; i++) for (let k = 0; bk[i] && k < bk[i].length; k++) { const a = bk[i][k]; if (Math.floor(cost[a] * 2) !== i) continue; const x = a % w, y = (a / w) | 0; if (m.ok(x, y) && goal.at(x, y)) { end = a; break; } m.next(x, y, (bx, by) => relax(a, by * w + bx, 0.5)); for (const [b, c] of nav[a]) relax(a, b, 8 + c);
+        if (seen[a] && m.stand(x, y)) for (const d of [-1, 1]) { if (m.sp(x + d, y + 1)) continue; for (let k = 2; k <= 16 && !m.so(x + d * k, y - 1); k++) for (let ty = y - 3; ty <= y + 5; ty++) if (m.stand(x + d * k, ty)) { let open = true; for (let q = 1; q < k && open; q++) open = m.v2(x + d * q, y + Math.round((ty - y) * q / k)); if (open) relax(a, ty * w + x + d * k, 5 + k * 0.4); } }      // a hole: a plank bridge straight across beats climbing over it
+      }
+      let A, B2, tag; if (end >= 0) {      // fix every hard jump along that way at once
+        let b = end; const todo = []; while (!seen[b] && prev[b] >= 0) { const a = prev[b]; let easy = false; if (!seen[a]) m.next(a % w, (a / w) | 0, (x, y) => { if (y * w + x === b) easy = true; }); if (!easy) todo.push([a, b]); b = a; }
+        for (const [a, c] of todo) { const tg = a * n + c, k = tried.get(tg) || 0; tried.set(tg, k + 25); stairs(m, a % w, (a / w) | 0, c % w, (c / w) | 0, k >= 25); } continue;
+      }
+      else {      // no known way at all: link up with the nearest new spot that is closer to the goal
+        const far = a => goal.line ? Math.abs(a % w - goal.tx) : Math.hypot(a % w - goal.tx, ((a / w) | 0) - goal.ty), near = [], fresh = []; let best = 1e9;
+        for (let a = 0; a < n; a++) if (m.stand(a % w, (a / w) | 0)) { if (seen[a]) { near.push(a); best = Math.min(best, far(a)); } else fresh.push(a); }
+        let bd = 1e9; for (const b of fresh) { if (far(b) > best + 1) continue; const pen = tried.get(-b - 1) || 0; for (const a of near) { const dd = Math.abs(a % w - b % w) + 1.2 * Math.abs(((a / w) | 0) - ((b / w) | 0)) + pen; if (dd < bd) { bd = dd; A = a; B2 = b; } } }
+        if (A === undefined) { LV.hard++; break; } tag = -B2 - 1;
+      }
+      const nTry = tried.get(tag) || 0; tried.set(tag, nTry + 25); stairs(m, A % w, (A / w) | 0, B2 % w, (B2 / w) | 0, nTry >= 25);
+    }
+  }
+  for (let it = 0; it < 60; it++) {      // pits: anywhere you can fall into must have a way out
+    m = easyMap(true); const { traps, safe } = easyTraps(m); if (!traps.length || !safe.length) break; if (it === 59) { LV.hard++; break; }
+    const fixed = []; for (let rep = 0; rep < 5; rep++) {      // several pits at a time
+    let A, B2, bd = 1e9; const some = traps.filter((a, i) => i % Math.ceil(traps.length / 30) === 0), cols = []; for (const b of safe) (cols[b % w] || (cols[b % w] = [])).push(b);
+    for (const a of some) if (!fixed.some(q => Math.abs(q - a % w) < 14)) for (let c = Math.max(0, a % w - 24); c <= Math.min(w - 1, a % w + 24); c++) for (const b of (cols[c] || [])) { const dy = ((a / w) | 0) - ((b / w) | 0), dd = Math.abs(a % w - b % w) + (dy > 0 ? dy : -dy * 0.3) + (tried.get('t' + a) || 0) + (tried.get('s' + b) || 0); if (dd < bd) { bd = dd; A = a; B2 = b; } }
+    if (A === undefined) break; tried.set('t' + A, (tried.get('t' + A) || 0) + 2); tried.set('s' + B2, (tried.get('s' + B2) || 0) + 2); fixed.push(A % w); stairs(m, A % w, (A / w) | 0, B2 % w, (B2 / w) | 0, it > 10);
+    }
+    if (!fixed.length) { LV.hard++; break; }
+  }
+  function stairs(m, ax, ay, bx, by, wide) {      // planks from (ax,ay) to (bx,by), at most 2 up and 3 across each
+    let x = ax, y = ay; const d = Math.sign(bx - ax) || 1, lip = m.so(bx, by + 1) && by < ay ? bx - d : bx;      // climbing a ledge: come up just beside it
+    for (let k = 0; k < 60 && (x !== lip || y !== by); k++) {
+      const dy = y > by ? -Math.min(2, y - by) : y < by ? Math.min(3, by - y) : 0, left = Math.abs(lip - x), steps = Math.max(1, Math.ceil(Math.abs(by - y) / 2)), dx = Math.sign(lip - x) * Math.min(left, dy < 0 ? Math.min(2, Math.ceil(left / steps)) : 3);
+      let nx = x + dx, ny = y + dy; for (const [ox, oy] of [[0, 0], [-d, 0], [d, 0], [0, -1], [-2 * d, 0], [2 * d, 0]]) if (m.v2(nx + ox, ny + oy)) { nx += ox; ny += oy; break; }
+      if (nx === x && ny === y) break; x = nx; y = ny;
+      put(x, y + 1); put(x - 1, y + 1); if (wide || d > 0) put(x + 1, y + 1);
+      for (const ex of [x - 1, x, x + 1]) if (m.tl(ex, y) === SPIKE) g[y][ex] = E;
+    }
+  }
+  // the rising acid / the chasing horde never beats a player who keeps moving
+  if (LV.acid) { const rise = Math.max(1, LV.start[1] * T - (LV.exitY !== undefined ? LV.exitY : 10 * T)); LV.acid.delay = Math.max(LV.acid.delay, 20); LV.acid.speed = Math.min(LV.acid.speed, 7, rise / 60); }
+  if (LV.chase) { LV.chase.speed = Math.min(LV.chase.speed, 70); LV.chase.delay = Math.max(LV.chase.delay, 5); }
+  LV.planks = added; return added;
+}
 function loadLevel(idx, retry, seed, mapId) {
   MAPSEL = (mapId !== undefined && mapId !== null && MAPS[mapId]) || {}; if (MAPSEL.gen !== undefined) idx = MAPSEL.gen;
   const seed0 = seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0, R = makeRng(seed0); LVSEED = seed0;
-  const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : LEVELS[idx])(R); LV = L; grid = L.grid; if (!L.tutorial && !L.custom) L.title = 'STAGE ' + G.stage;
+  const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : LEVELS[idx])(R); LV = L; grid = L.grid; if (CONFIG.easyPaths) easyPath(); if (!L.tutorial && !L.custom) L.title = 'STAGE ' + G.stage;
   Object.assign(G, { mapId: MAPSEL.gen !== undefined ? mapId : undefined, zid: 0, remotes: {}, level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], throws: [], zones: [], flashW: 0, boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
   G.gates = LV.gates; G.doors = LV.doors; G.lvT = 0; G.wave = null; G.exitLock = false; LV.nestN = LV.ents.filter(e => e.k === 'z' && e.type === 'nest').length;
@@ -3312,6 +3423,7 @@ function loadLevel(idx, retry, seed, mapId) {
   rebuildNav(); updateFlow();
   setupHazards(); setWorld(); renderMap(); updateCamera(0, true);
   SFX.music(songFor());
+  misSetup();
   if (G.career) Career.save();
   pwPick = null; pwPending = !L.tutorial && !L.custom;
 }
@@ -4027,7 +4139,7 @@ function setHeight(p, h) { p.y += p.h - h; p.h = h; }
 function canStand(p) { return !hitTile({ x: p.x, y: p.y + p.h - STAND_H, w: p.w, h: STAND_H }); }
 function onPlank(p) { const fy = Math.floor((p.y + p.h + 2) / T); return tileAt(Math.floor((p.x + p.w / 2) / T), fy) === P; }
 function shoulder(p) { return { x: p.x + p.w / 2, y: p.y + p.h * (p.h < STAND_H ? 0.35 : 0.4) }; }
-function dmgMult(p) { return (1 + pv(p, 'dmg')) * (p && p.role === 'gunner' ? 1.4 : 1) * (p && p.rally > 0 ? 1.5 : 1) * (p && p.ampT > 0 ? (p.ampM || 1) : 1); }
+function dmgMult(p) { return (misOn('glass') ? 1.6 : 1) * (1 + pv(p, 'dmg')) * (p && p.role === 'gunner' ? 1.4 : 1) * (p && p.rally > 0 ? 1.5 : 1) * (p && p.ampT > 0 ? (p.ampM || 1) : 1); }
 
 function stepPlayer(p, raw, dt) {
   const C = CONFIG, inp = withEdges(p, raw);
@@ -4051,8 +4163,9 @@ function stepPlayer(p, raw, dt) {
   // --- grapple: fire / release ---
   if (inp.ropeP) {
     if (p.rope || p.hook || p.hang) { p.rope = null; p.hook = null; p.hang = null; SFX.play('ropeRelease'); }
-    else if (p.hookCd <= 0) fireHook(p, inp);
+    else p.ropeBuf = 0.16;
   }
+  if (p.ropeBuf > 0) { if (p.hookCd <= 0 && !p.rope && !p.hook && !p.hang) { p.ropeBuf = 0; fireHook(p, inp); } else p.ropeBuf -= dt; }      // pressed a moment too early: it still counts
   if (p.hook) updateHook(p, dt);
 
   const wasGround = p.onGround, fallV = p.vy, prevBottom = p.y + p.h;
@@ -4073,13 +4186,13 @@ function stepPlayer(p, raw, dt) {
     } else if (p.onGround && inp.down && !p.crouch && p.h === STAND_H) { p.crouch = true; setHeight(p, LOW_H); }
     else if (p.crouch && (!inp.down || !p.onGround) && canStand(p)) { p.crouch = false; setHeight(p, STAND_H); }
     if (inp.down && p.jumpBuf > 0 && p.onGround && onPlank(p)) { p.drop = 0.25; p.jumpBuf = 0; p.onGround = false; p.coyote = 0; }
-    const zn = zoneOf(p); p.zone = zn; const spMul = (1 + pv(p, 'spd')) * (p.rally > 0 ? 1.25 : 1) * (p.boost > 0 ? 1.3 : 1) * (p.hasteT > 0 ? (p.hasteM || 1) : 1) * (zn === 'water' ? 0.7 : zn === 'sand' ? 0.5 : 1) * (p.chillT > 0 ? 0.62 : 1);
+    const zn = zoneOf(p); p.zone = zn; const spMul = (misOn('swift') ? 1.2 : 1) * (G.mis && G.mis.state === 'go' && p === G.players[0] ? 0.82 : 1) * (1 + pv(p, 'spd')) * (p.rally > 0 ? 1.25 : 1) * (p.boost > 0 ? 1.3 : 1) * (p.hasteT > 0 ? (p.hasteM || 1) : 1) * (zn === 'water' ? 0.7 : zn === 'sand' ? 0.5 : 1) * (p.chillT > 0 ? 0.62 : 1);
     if (p.slide > 0) p.vx = approach(p.vx, 0, (p.onGround ? 700 : 150) * dt);
     else {
       const target = inp.x * (p.crouch ? C.crouchSpeed : inp.sprint ? C.sprintSpeed : C.runSpeed) * spMul;
       const keep = !p.onGround && inp.x && Math.sign(p.vx) === Math.sign(inp.x) && Math.abs(p.vx) > Math.abs(target);
       const onIce = p.onGround && groundTile(p) === ICE;      // slippery!
-      if (inp.x && !keep) p.vx = approach(p.vx, target, (p.onGround ? C.groundAccel * (onIce ? 0.14 : 1) : C.airAccel) * dt);
+      if (inp.x && !keep) p.vx = approach(p.vx, target, (p.onGround ? C.groundAccel * (onIce ? 0.14 : 1) : C.airAccel) * (p.vx * inp.x < 0 && !onIce ? 1.6 : 1) * dt);      // turning round is snappier
       else if (!inp.x && (p.onGround || p.noCut <= 0)) p.vx = approach(p.vx, 0, (p.onGround ? C.friction * (onIce ? 0.07 : 1) : 450) * dt);   // keep the ledge-pop momentum
     }
     if (p.noCut > 0 && p.popDir && !inp.x) p.vx = p.popDir * 230; else if (p.noCut <= 0 || p.onGround) p.popDir = 0;   // finish climbing onto the ledge
@@ -4093,7 +4206,7 @@ function stepPlayer(p, raw, dt) {
       if (p.coyote > 0 && (p.h === STAND_H || canStand(p))) {
         const slideJump = p.slide > 0;
         if (p.h !== STAND_H) setHeight(p, STAND_H);
-        p.crouch = false; p.slide = 0; p.vy = -C.jumpVel * (1 + pv(p, 'jump')) * (slideJump ? 0.92 : 1) * (zn === 'sand' ? 0.62 : zn === 'water' ? 0.55 : 1); if (slideJump) p.vx *= 1.08;
+        p.crouch = false; p.slide = 0; p.vy = -C.jumpVel * (misOn('spring') ? 1.18 : 1) * (1 + pv(p, 'jump')) * (slideJump ? 0.92 : 1) * (zn === 'sand' ? 0.62 : zn === 'water' ? 0.55 : 1); if (slideJump) p.vx *= 1.08;
         p.coyote = 0; p.jumpBuf = 0; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); dust(p.x + p.w / 2, p.y + p.h, 4);
       } else if (p.wall && p.wallCd <= 0) {
         p.vy = -C.wallJumpY; p.vx = -p.wall * C.wallJumpX; p.face = -p.wall; p.wallCd = 0.15; p.jumpBuf = 0;
@@ -4392,7 +4505,8 @@ function fireGun(p, gd) {
 function hurtPlayer(p, dmg, dir, raw) {
   if (p && p.downed && Net.online && !p.dead && screen === 'play' && !(p.inv > 0)) { p.bleed = Math.max(0.5, p.bleed - Math.max(1, dmg) * 0.25); p.inv = 0.6; numPop(p.x + p.w / 2, p.y - 10, 'HURRY!', '#ff5a5a'); SFX.play('hurt', 0.2); return; }
   if (!p || p.inv > 0 || screen !== 'play' || p.hp <= 0 || p.dead || p.downed) return;
-  if (!raw) dmg *= EASY * (1 + DIFFSTEP.dmg * (G.stage - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
+  if (!raw) dmg *= (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (G.stage - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
+  misHit(p);
   if (p.shield > 0) {      // the shield soaks up damage first
     const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; p.shieldFlash = 0.35; numPop(p.x + p.w / 2, p.y - 6, '-' + Math.round(ab), '#5ad1ff'); burst(p.x + p.w / 2, p.y + 20, 6, { colors: ['#5ad1ff', '#ffffff'], smin: 80, smax: 220, life: 0.3 }); SFX.play('stun', 0.05);
     if (dmg <= 0) { if (dir) { p.vx = dir * 200; p.vy = Math.min(p.vy, -160); } shake(3); return; }
@@ -4514,7 +4628,7 @@ function killZombie(z, owner) {
   if (!byFriend && !z.selfBoom && z.type !== 'barrel') { G.kills++; dailyKill(z.type, owner); } if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
   if (Net.online && Net.isHost()) Net.kills.push([z.nid, Math.round(z.x), Math.round(z.y), ZT_LIST.indexOf(z.type), z.elite ? 1 : 0, z.selfBoom ? '' : byFriend ? z.lastHitBy : Net.me, z.w, z.h]);
   zombieDeathFX(z);
-  if (owner && !byFriend) pwKill(z, owner);
+  if (owner && !byFriend) { pwKill(z, owner); misKill(owner); }
   if (dd.ab && dd.ab.includes('boom')) boomDamage(z.x + z.w / 2, z.y + z.h / 2, dd.p.r, (z.selfBoom ? dd.p.dmg : 12) * (1 + DIFFSTEP.dmg * (G.stage - 1)) * (z.elite ? 1.3 : 1));
   if (z.loot) dropCoins(z.x + z.w / 2, z.y + z.h * 0.4, z.loot);
   if (dd.ab && dd.ab.includes('split') && !z.noSplit && !Net.isClient()) { const fy = Math.floor((z.y + z.h + 1) / T); for (const o of [-1, 1]) { const tx = Math.floor((z.x + z.w / 2) / T) + o; if (!navValid(tx, fy - 1)) continue; const q = spawnZombie('crawler', tx, fy, zScale() * 0.5); q.awake = true; q.noSplit = true; q.minion = true; q.vx = o * 160; q.vy = -260; } }
@@ -4531,7 +4645,7 @@ function shieldBlock(z, b) {      // shield zombies block bullets hitting the fr
   return z.type === 'shield' && !(z.stun > 0) && !b.boom && !b.flame && !b.ray && !(b.pierce > 0) && Math.sign(b.vx) === -z.dir;
 }
 function zombieDeathFX(z) {
-  const hv = ZTYPES[z.type].heavy; G.hitStop = 0.045; shake(hv ? 9 : 4); SFX.play('zDie', 0.05);
+  const hv = ZTYPES[z.type].heavy; if (hv || G.t - (G.hsT === undefined ? -9 : G.hsT) > 0.4) { G.hitStop = 0.03; G.hsT = G.t; } shake(hv ? 8 : 3); SFX.play('zDie', 0.05);
   const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
   if (z.type === 'exploder') explode(cx, cy, 95, 0);
   if (ZTYPES[z.type].ab && ZTYPES[z.type].ab.includes('boom')) explode(cx, cy, ZTYPES[z.type].p.r, 0);
@@ -4544,6 +4658,7 @@ function zombieDeathFX(z) {
   dropCoins(cx, z.y + z.h * 0.4, ({ walker: 1, runner: 2, spitter: 3, brute: 8, crawler: 2, exploder: 3, shield: 4, jumper: 2, flyer: 3, nest: 14, tank: 12, charger: 8, screamer: 6, summoner: 8, berserker: 8, juggernaut: 30 }[z.type] || Math.max(1, Math.round(ZTYPES[z.type].hp / 35))) * (z.elite ? 3 : 1) + Math.floor((G.stage - 1) / 3));
 }
 function dropCoins(x, y, v) {
+  if (misOn('gold')) v *= 2;
   const n = Math.min(6, Math.max(1, Math.round(v / 2)));
   for (let i = 0; i < n; i++) { dropItem('coin', x, y); const it = G.items[G.items.length - 1]; it.val = Math.floor(v / n) + (i < v % n ? 1 : 0); it.w = 16; it.h = 16; it.vx = rand(-140, 140); it.vy = rand(-460, -260); }
 }
@@ -4585,7 +4700,7 @@ function stepZombie(z, dt) {
     if (z.burn <= dt) z.poison = false;
     if (z.burnT <= 0) { z.burnT = 0.3; hurtZombie(z, 3 * (1 + 0.05 * (G.stage - 1)), 0, 0, null); if (z.dead) return; }
   }
-  const zzn = LV.hasZones ? zoneOf(z) : '', hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (1 + Math.min(0.2, DIFFSTEP.spd * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1) * (zzn === 'water' ? 0.6 : zzn === 'sand' ? 0.5 : 1) * (z.buff > 0 ? 1.3 : 1) * (z.fleeT > 0 ? 1.25 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
+  const zzn = LV.hasZones ? zoneOf(z) : '', hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (misOn('rush') ? 1.3 : 1) * (1 + Math.min(0.2, DIFFSTEP.spd * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1) * (zzn === 'water' ? 0.6 : zzn === 'sand' ? 0.5 : 1) * (z.buff > 0 ? 1.3 : 1) * (z.fleeT > 0 ? 1.25 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
   const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestTarget(zx, zy);
   const dx = tg ? tg.x + tg.w / 2 - zx : 0, dy = tg ? tg.y + tg.h - zy : 0;
   if (!z.awake && Math.abs(dx) > 1400) return;
@@ -5176,7 +5291,7 @@ function waveStep(dt) {      // survival levels: waves come one after another; t
 const countsForExit = q => !q.dead && !ZTYPES[q.type].static;
 function initKillGoal() {
   G.got = 0; G.need = 0; G.left = 0; G.exitLock = false;
-  if (LV.boss || LV.waves || LV.nestN || LV.tutorial || LV.custom) return;
+  if (LV.boss || LV.waves || LV.nestN || LV.tutorial || LV.custom || LV.acid || LV.chase) return;      // running from acid or a horde: just get to the exit
   const n = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static).length, here = Net.isClient() ? n : G.zs.filter(countsForExit).length;
   G.need = G.left = Math.ceil(here * (LV.acid || LV.chase ? 0.25 : 0.5)); G.exitLock = G.left > 0;
 }
@@ -5191,7 +5306,7 @@ function exitStep(dt) {      // exit locks: kill goal + waves + nests (the host 
   if (Net.isClient()) return; let lock = killGoalStep();
   if (LV.waves) { waveStep(dt); lock = !(G.wave && G.wave.done); }
   if (LV.nestN && G.zs.some(z => !z.dead && z.type === 'nest')) lock = true;
-  G.exitLock = lock;
+  G.exitLock = lock || misLocked();
 }
 function tick(dt, inputs) {
   const ps = G.players;
@@ -5246,7 +5361,7 @@ function tick(dt, inputs) {
     G.zs = G.zs.filter(z => !z.dead);
     if (G.boss) stepBoss(G.boss, wdt);
   }
-  exitStep(wdt);
+  misStep(wdt); exitStep(wdt);
   if (G.bossDeadT > 0) {
     G.bossDeadT -= dt; if (Math.random() < 0.3) explode(G.boss.x + rand(0, G.boss.w), G.boss.y + rand(0, G.boss.h), 40, 0);
     if (G.bossDeadT <= 0) { const bonus = 40 + 15 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = G.custom ? customWon() : (G.career && G.stage === CAREER_END && !G.careerWon) ? careerWin() : 'clear'; G.clearT = 0; SFX.play('win'); }
@@ -5273,7 +5388,7 @@ function tick(dt, inputs) {
   if (LV.tutorial) tutorialTick(dt);
   if (Net.online && screen === 'play' && G.deadT <= 0 && isActive(ps[0]) && atExit(ps[0])) { Net.send('cleared', {}); Net.teamClear(); }
   const alive = ps.filter(p => !p.dead && !p.bot);      // exit: every human still in the game must reach it (bots tag along)
-  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
+  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; misClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
 }
 function stepParts(dt) {
   for (const q of G.parts) {
@@ -5328,12 +5443,12 @@ function updateCamera(dt, snap) {
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const p of ps) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y + p.h); }
     tx = (x0 + x1) / 2; ty = (y0 + y1) / 2;
-    if (G.n === 1 || bots) tx += ps[0].face * 90 + clamp(ps[0].vx * 0.2, -120, 120);
+    if (G.n === 1 || bots) { const want = ps[0].face * 70 + clamp(ps[0].vx * 0.28, -130, 130); cam.look = snap || cam.look === undefined ? want : cam.look + (want - cam.look) * (1 - Math.exp(-dt * 3.2)); tx += cam.look; }      // look ahead, gliding instead of snapping when you turn
     else z = clamp(Math.min(W / (x1 - x0 + 380), H / (y1 - y0 + 300)), 0.62, 1);
   }
   cam.z += (z - cam.z) * (snap ? 1 : Math.min(1, dt * 3));
-  const vw = W / cam.z, vh = H / cam.z, k = snap ? 1 : Math.min(1, dt * 5);
-  cam.x += (tx - vw / 2 - cam.x) * k; cam.y += (ty - vh * 0.55 - cam.y) * k;
+  const vw = W / cam.z, vh = H / cam.z, k = snap ? 1 : 1 - Math.exp(-dt * 7), ky = snap ? 1 : 1 - Math.exp(-dt * (ps.length === 1 && Math.abs(ps[0].vy) > 700 ? 9 : 5.5));
+  cam.x += (tx - vw / 2 - cam.x) * k; cam.y += (ty - vh * 0.55 - cam.y) * ky;
   const lw = LV.w * T, lh = LV.h * T;
   cam.x = lw <= vw ? (lw - vw) / 2 : clamp(cam.x, 0, lw - vw);
   cam.y = lh <= vh ? (lh - vh) / 2 : clamp(cam.y, LV.theme === 'dusk' ? -160 : 0, lh - vh);
@@ -6850,12 +6965,12 @@ function drawHookMeter(p) {      // one grappling hook per grapple under your fe
 }
 function drawExitLock() {      // red barrier + padlock while locked, just a green arrow once open
   const flag = LV.exitY !== undefined, x = flag ? LV.exitX + T / 2 : LV.exitX, bottom = flag ? LV.exitY : null; if (!(x < 1e8)) return;
-  const locked = G.left > 0, top = flag ? bottom - 150 : cam.y - 40, h = flag ? 150 : H / cam.z + 80;
+  const locked = G.left > 0 || misLocked(), top = flag ? bottom - 150 : cam.y - 40, h = flag ? 150 : H / cam.z + 80;
   if (x < cam.x - 120 || x > cam.x + W / cam.z + 120) return;
   const py = flag ? bottom - 96 : clamp(G.players[0].y - 40, cam.y + 90, cam.y + H / cam.z - 90);
   ctx.save();
   if (locked) { ctx.fillStyle = 'rgba(255,60,80,0.20)'; ctx.fillRect(x - 12, top, 24, h); ctx.strokeStyle = '#ff4d5e'; ctx.lineWidth = 3; ctx.setLineDash([12, 10]); ctx.lineDashOffset = -G.t * 30; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + h); ctx.stroke(); ctx.setLineDash([]); }
-  if (locked) { ctx.strokeStyle = OUT; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(x, py - 8, 9, Math.PI, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#d9dbe4'; ctx.lineWidth = 4; ctx.stroke(); rr(x - 15, py - 8, 30, 24, 6); fs('#ffd84a', 3); circ(x, py + 2, 3.5); ctx.fillStyle = OUT; ctx.fill(); ctx.fillRect(x - 1.5, py + 3, 3, 7); txt('' + G.left, x, py + 32, 15, '#fff', 'center', 4); }
+  if (locked) { ctx.strokeStyle = OUT; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(x, py - 8, 9, Math.PI, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#d9dbe4'; ctx.lineWidth = 4; ctx.stroke(); rr(x - 15, py - 8, 30, 24, 6); fs('#ffd84a', 3); circ(x, py + 2, 3.5); ctx.fillStyle = OUT; ctx.fill(); ctx.fillRect(x - 1.5, py + 3, 3, 7); txt(G.left > 0 ? '' + G.left : '', x, py + 32, 15, '#fff', 'center', 4); }
   else { const b = Math.sin(G.t * 5) * 4; ctx.beginPath(); ctx.moveTo(x - 14 + b, py - 8); ctx.lineTo(x + 2 + b, py - 8); ctx.lineTo(x + 2 + b, py - 16); ctx.lineTo(x + 18 + b, py); ctx.lineTo(x + 2 + b, py + 16); ctx.lineTo(x + 2 + b, py + 8); ctx.lineTo(x - 14 + b, py + 8); ctx.closePath(); fs('#7dff8a', 3); }
   ctx.restore();
 }
@@ -6881,7 +6996,8 @@ function render() {
   for (const zb of G.zs) if (vis(zb.x, zb.w)) { drawZombie(zb); if (zb.iceUntil > G.t) drawIce(zb); }
   if (G.boss) { drawBoss(G.boss); const st = G.boss.state; if (st === 'quakeWind' || st === 'quake') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'JUMP!', '#ffe07a', 'center', 14); else if (st === 'rainWind') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'ACID RAIN!', '#b6ff4a', 'center', 13); }
   if (G.remotes) for (const id in G.remotes) drawRemote(G.remotes[id]);
-  if (G.need > 0) drawExitLock();
+  drawMission();
+  if (G.need > 0 || misLocked()) drawExitLock();
   for (const p of G.players) { drawPwAura(p); drawRope(p); drawPlayer(p); drawShieldFx(p); }
   if (G.players[0] && !G.players[0].dead && !G.players[0].downed && screen === 'play') drawHookMeter(G.players[0]);
   ctx.lineCap = 'round';
@@ -7153,7 +7269,7 @@ function drawHUD() {
   youCard(me);
   let by = 76; for (const q of ps) if (q !== me) { mateBadge(q, 12, by); by += 26; }
   drawHotbar(me); drawAbilBar(me);
-  drawObjective(levelObjective(), 31 + Math.min(1, G.cine) * 30);
+  if (misText()) drawMissionBanner(10 + Math.min(1, G.cine) * 30); else drawObjective(levelObjective(), 31 + Math.min(1, G.cine) * 30); drawMissionArrow();
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);       // top-right info panel
   panel(W - 182, 12, 170, 58, { r: 12, flat: true });
   ui('STAGE ' + G.stage, W - 170, 27, 12, UI.accent, 'left', 900); ui(m + ':' + (sec < 10 ? '0' : '') + sec, W - 24, 27, 13, UI.text, 'right', 800);
@@ -7238,6 +7354,7 @@ function drawCard() {
   ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 120, H / 2 - 38, 240, 1);
   { ctx.save(); ctx.font = '44px ' + UI.font; const tw = ctx.measureText(LV.sub).width || 1; ctx.restore(); heading(LV.sub, H / 2 - 8, LV.theme === 'garage' ? '#ff6a5a' : UI.gold, Math.max(20, Math.min(44, Math.floor(44 * Math.min(W - 60, 880) / tw)))); }
   ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 120, H / 2 + 22, 240, 1);
+  if (G.mis) { const tw = MIS_TWISTS.find(w => w.id === G.mis.tw); ui('MISSION: ' + G.mis.name, W / 2, H / 2 + 44, 20, G.mis.J.col, 'center', 900); ui(G.mis.J.say + (tw.say ? '  \u00b7  ' + tw.say : '') + '  \u00b7  +' + G.mis.pay + ' coins', W / 2, H / 2 + 70, 14, UI.text, 'center', 800); }
   if (LV.boss) { ui(LV.boss.sub, W / 2, H / 2 + 42, 15, UI.text, 'center', 700); if (LV.boss.traits.length) ui(LV.boss.traits.join('  \u00b7  ').toUpperCase(), W / 2, H / 2 + 66, 12, '#ff8a5a', 'center', 900); }
   ctx.restore();
 }
@@ -8471,7 +8588,7 @@ class P2PMesh {
   isOpen(id) { const r = this.peers[id]; return !!(r && r.open && r.safe && r.safe.readyState === 'open'); }
   sendTo(id, ev, payload, fast) { const r = this.peers[id], ch = r && (fast ? r.fast : r.safe); if (!r || !r.open || !ch || ch.readyState !== 'open') return false; if (fast && ch.bufferedAmount > 200000) return true; try { ch.send(JSON.stringify({ e: ev, p: payload })); return true; } catch (e) { return false; } }
 }
-const RELAY_EV = ['pos', 'chat', 'revived', 'cleared', 'door'];      // what the host passes on for two players who can't link directly
+const RELAY_EV = ['pos', 'chat', 'revived', 'cleared', 'door', 'mis'];      // what the host passes on for two players who can't link directly
 const Net = {
   kills: [], hitsQ: [], snapT: 0, hitT: 0,
   isClient() { return this.online && this.playing && !this.isHost(); },
@@ -8489,6 +8606,7 @@ const Net = {
   count() { return Object.keys(this.members).length; },
   isHost() { return this.online && this.order()[0] === this.me; },
   rank(id) { const i = this.order().indexOf(id); return i < 0 ? 0 : i; },
+  hz() { if (this.count() > 4) return NET_HZ; for (const id in this.members) if (id !== this.me && !P2P.isOpen(id)) return NET_HZ; return 15; },      // direct links to everyone: send twice as often
   cap: 10, cd: null,
   capNow() { const h = this.members[this.order()[0]]; return Math.max(2, Math.min(ROOM_MAX, (h && h.cap) || this.cap || ROOM_MAX)); },
   async open(code, create, cap) {
@@ -8601,6 +8719,7 @@ const Net = {
     if (ev === 'hello') { if (this.isHost()) { if (this.count() > this.capNow()) { this.send('full', { to: from }); return; } this.send('roster', { r: Object.keys(this.members).map(i => [i, this.members[i]]) }); if (this.playing) this.send('level', this.level); } }
     else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed, map: p.map }; this.enterLevel(this.level); } }
     else if (ev === 'pos') this.gotPos(from, p);
+    else if (ev === 'mis') misNet(p, fromHost);
     else if (ev === 'chat') { const r = G && G.remotes && G.remotes[from]; if (r && Number.isInteger(p.i) && p.i >= 0 && p.i < CHAT.length && Date.now() - (r.chatAt || 0) > 700) { r.chatAt = Date.now(); r.chat = { i: p.i, until: Date.now() + 3000 }; } }
     else if (ev === 'revived') { const me = G.players[0]; if (p.to === this.me && me && me.downed && screen === 'play') { reviveP(me, 40); toast(this.cleanName(this.members[from].name) + ' revived you!', '#7dff8a', 2.5); } }
     else if (ev === 'cleared') { if (screen === 'play' && this.playing) this.teamClear(); }
@@ -8652,7 +8771,7 @@ const Net = {
       const type = ZT_LIST[a[1]] || 'walker', d = ZTYPES[type];
       let z = byId[a[0]];
       if (!z) { const lk = zLook(a[0], d); z = { nid: a[0], type, x: a[2], y: a[3], vx: 0, vy: 0, anim: Math.random() * 10, flash: 0, kickT: 0, dead: false, shirt: lk.shirt, acc: lk.acc, proxy: true }; }
-      z.tx = a[2]; z.ty = a[3]; z.dir = a[4] === -1 ? -1 : 1; z.hp = num(a[5]) ? a[5] : 1; z.max = num(a[6]) && a[6] > 0 ? a[6] : 1;
+      z.tx = a[2]; z.ty = a[3]; z.sa = 0; z.dir = a[4] === -1 ? -1 : 1; z.hp = num(a[5]) ? a[5] : 1; z.max = num(a[6]) && a[6] > 0 ? a[6] : 1;
       const fl = a[7] | 0; z.climbing = !!(fl & 1); z.stun = fl & 2 ? 0.2 : 0; z.slam = fl & 4 ? 0.3 : 0; z.elite = !!(fl & 8); z.awake = !!(fl & 16); z.onGround = !!(fl & 32); z.fuse = fl & 64 ? 0.3 : 0;
       z.vx = num(a[8]) ? a[8] : 0; z.w = num(a[9]) ? a[9] : d.w; z.h = num(a[10]) ? a[10] : d.h; next.push(z);
     }
@@ -8684,7 +8803,7 @@ const Net = {
   teamOver() { if (G.deadT > 0) return; G.deadT = 1.3; SFX.play('die'); G.cine = 1; },
   teamClear() {
     if (screen !== 'play' || G.deadT > 0) return;
-    const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = 'clear'; G.clearT = 0; SFX.play('clear');
+    const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; misClear(); screen = 'clear'; G.clearT = 0; SFX.play('clear');
   },
   restartRun() { if (!this.isHost()) return; this.playing = false; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, fresh: 1, map }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   start() { if (!this.isHost()) return; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, map }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
@@ -8699,10 +8818,10 @@ const Net = {
   },
   tick(dt) {
     if (!this.playing || screen === 'title' || screen === 'lobby') return;
-    if (this.isHost() && screen === 'play') { this.snapT -= dt; if (this.snapT <= 0) { this.snapT = this.count() > 6 ? 0.18 : 1 / NET_HZ; const sn = this.buildSnap(); if (sn) this.send('snap', sn); } }
+    if (this.isHost() && screen === 'play') { this.snapT -= dt; if (this.snapT <= 0) { this.snapT = this.count() > 6 ? 0.18 : 1 / this.hz(); const sn = this.buildSnap(); if (sn) this.send('snap', sn); } }
     if (this.isClient() && this.hitsQ.length) { this.hitT -= dt; if (this.hitT <= 0) { this.hitT = 0.08; this.send('hits', { h: this.hitsQ.splice(0, 60) }); } }
-    for (const id in G.remotes) { const r = G.remotes[id], k = Math.min(1, dt * 12); if (r.hitCd > 0) r.hitCd -= dt; r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; r.anim += dt * (r.onGround ? Math.abs(r.vx) / 22 : 4); r.flash -= dt; r.age += dt; if (r.age > 4) delete G.remotes[id]; }
-    this.sendT -= dt; if (this.sendT > 0) return; { const n = this.count(); this.sendT = n > 6 ? 0.25 : n > 3 ? 0.15 : 1 / NET_HZ; }
+    for (const id in G.remotes) { const r = G.remotes[id], k = Math.min(1, dt * 12); if (r.hitCd > 0) r.hitCd -= dt; if (r.age < 0.25 && !r.away && !r.downed) { r.tx += r.vx * dt; if (!r.onGround) r.ty += clamp(r.vy || 0, -900, 900) * dt; } r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; r.anim += dt * (r.onGround ? Math.abs(r.vx) / 22 : 4); r.flash -= dt; r.age += dt; if (r.age > 4) delete G.remotes[id]; }
+    this.sendT -= dt; if (this.sendT > 0) return; { const n = this.count(); this.sendT = n > 6 ? 0.25 : n > 4 ? 0.15 : 1 / this.hz(); }
     const p = G.players[0]; if (!p) return; const end = p.rope ? (p.rope.mate ? null : p.rope) : p.hang ? { x: p.hang.ax, y: p.hang.ay } : null;
     this.send('pos', { st: G.stage, lv: G.level, x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy), f: p.face, a: Math.round(p.aim * 100) / 100, h: p.h,
       g: p.guns[p.gi].id, ho: p.hold || 'gun', og: p.onGround ? 1 : 0, sl: p.slide > 0 ? 1 : 0, d: p.dead ? 1 : 0, dn: p.downed ? 1 : 0, bl: p.downed ? Math.ceil(p.bleed) : 0, rv: p.reviving || null, rvp: p.reviving && G.remotes[p.reviving] ? Math.round(G.remotes[p.reviving].revive * 100) / 100 : 0, hp: Math.round(p.hp), mh: maxHp(p),
@@ -8771,7 +8890,7 @@ const ES_LIST = ['acid', 'barrel', 'wave', 'rock', 'mine', 'bone'];     // only 
 function clientWorld(dt) {      // friend's screen: glide zombies/boss to the host's positions, move enemy shots, slide kicks
   const p = G.players[0], k = Math.min(1, dt * 12);
   for (const z of G.zs) {
-    z.x += (z.tx - z.x) * k; z.y += (z.ty - z.y) * k; z.anim += dt; z.flash -= dt; z.kickT -= dt;
+    z.sa = (z.sa || 0) + dt; if (z.sa < 0.22 && !(z.stun > 0)) z.tx += z.vx * dt; z.x += (z.tx - z.x) * k; z.y += (z.ty - z.y) * k; z.anim += dt; z.flash -= dt; z.kickT -= dt;
     if (p && isActive(p) && p.slide > 0 && z.kickT <= 0 && overlap(z, p)) { z.kickT = 0.5; hurtZombie(z, CONFIG.slideDamage * dmgMult(p), p.face, 320, p); SFX.play('kick'); shake(3); Daily.bump('kick'); }
   }
   const b = G.boss; if (b && b.tx !== undefined && b.state !== 'dead') { b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; b.anim += dt; b.flash -= dt; }
@@ -9018,7 +9137,7 @@ function pwApply(p, id) {      // give player p power-up id for this level
   if (p.pw.bandage) p.bandages = Math.min(CONFIG.maxBandages, (p.bandages || 0) + p.pw.bandage);
   if (p.pw.hook) p.hooks = hookMax(p);
 }
-function hookMax(p) { return CONFIG.hookCharges + pv(p, 'hook'); }
+function hookMax(p) { return CONFIG.hookCharges + pv(p, 'hook') + (misOn('hooks') ? 4 : 0); }
 let pwPick = null;      // { opts: [3 ids], t, sel } while the picker is open
 let pwPending = false;      // a level just loaded: open the picker once the game shows it
 function pwCanPick() { return !LV.tutorial && !LV.custom && screen === 'play'; }
@@ -9151,13 +9270,260 @@ function pwKill(z, owner) {      // power-up effects when YOU kill a zombie
   if (pv(owner, 'killcoin')) dropCoins(x, z.y + z.h * 0.4, pv(owner, 'killcoin'));
   if (pv(owner, 'boom')) { const r = 90, dm = pv(owner, 'boom'); ring(x, y, r, pwCol(PW[owner.pwId] || PW[0], 65)); for (const o of G.zs) if (o !== z && !o.dead && Math.hypot(o.x + o.w / 2 - x, o.y + o.h / 2 - y) < r + o.w / 2) hurtZombie(o, dm, Math.sign(o.x + o.w / 2 - x) || 1, 200, null); }
 }
+// ================= MISSIONS: every normal level gives you a different job, and pays coins =================
+// 1,160 missions = 18 jobs x 13 twists x 5 sizes (minus 2 pairings that would be the same thing). The exit opens when the job is done.
+// If you fail, the normal goal (squash zombies) takes over, so a level can never get stuck. Spots are only placed where you can walk / jump / grapple AND get back.
+// job: id, banner text, n = how many per size, hold = seconds to stand there, time = seconds allowed (0 = no limit), ord = in order, act = needs level spots, net = works online
+const MIS_JOBS = [
+  { id: 'rescue', say: 'Free the survivors', n: [1, 2, 3, 3, 4], hold: 1.2, time: 0, act: 1, net: 1, col: '#7dff8a', names: ['Jailbreak', 'Lifeline', 'Search Party', 'Last Bus', 'Exodus'] },
+  { id: 'heist', say: 'Grab the cash and escape', n: [1, 1, 2, 2, 3], hold: 1, time: 0, act: 1, net: 1, col: '#ffd84a', names: ['Smash and Grab', 'Bank Job', 'Double Cross', 'Vault Raid', 'Grand Heist'] },
+  { id: 'hunted', say: 'Find the keys. DO NOT get caught', n: [2, 3, 3, 4, 5], hold: 0, time: 0, act: 1, net: 1, col: '#ff5a7a', names: ['Footsteps', 'Cold Breath', 'The Stalker', 'No Way Out', 'Nightmare'] },
+  { id: 'blackout', say: 'Start the generators', n: [2, 3, 3, 4, 5], hold: 1.5, time: 0, act: 1, net: 1, col: '#ffe14d', names: ['Fuse Box', 'Lights Out', 'Power Cut', 'Dead Grid', 'Total Darkness'] },
+  { id: 'bomb', say: 'Carry the bomb to the X', n: [2, 2, 4, 4, 6], hold: 0, time: 0, act: 1, net: 1, ord: 1, col: '#ff8a3a', names: ['Hot Potato', 'Short Fuse', 'Demolition', 'Big Bang', 'Kaboom Express'] },
+  { id: 'scavenge', say: 'Collect the supplies', n: [4, 5, 6, 8, 10], hold: 0, time: 0, act: 1, net: 1, col: '#5ad1ff', names: ['Grocery Run', 'Supply Drop', 'Pack Rat', 'Stockpile', 'Clean Sweep'] },
+  { id: 'zone', say: 'Hold the zone', n: [1, 1, 2, 2, 3], hold: 8, time: 0, act: 1, net: 1, col: '#c84dff', names: ['Stand Ground', 'Hold the Line', 'Fortress', 'Last Stand', 'Siege'] },
+  { id: 'bounty', say: 'Squash the WANTED zombies', n: [2, 3, 4, 5, 6], hold: 0, time: 0, act: 0, net: 1, col: '#ff4d5e', names: ['Wanted', 'Head Hunter', 'Most Wanted', 'Hit List', 'Public Enemy'] },
+  { id: 'defuse', say: 'Defuse the bombs', n: [2, 3, 3, 4, 5], hold: 1.6, time: 60, act: 1, net: 1, col: '#ff5a3a', names: ['Red Wire', 'Tick Tock', 'Bomb Squad', 'Final Minute', 'Zero Hour'] },
+  { id: 'targets', say: 'Shoot the drones', n: [3, 4, 5, 6, 8], hold: 0, time: 0, act: 1, net: 1, col: '#46d9ff', names: ['Target Practice', 'Drone Hunt', 'Sharpshooter', 'Clear Skies', 'Deadeye'] },
+  { id: 'race', say: 'RACE through the checkpoints', n: [3, 4, 5, 6, 8], hold: 0, time: 40, act: 1, net: 1, ord: 1, col: '#ffffff', names: ['Quick Dash', 'Speed Trial', 'Street Race', 'Full Throttle', 'Lightning Lap'] },
+  { id: 'ritual', say: 'Light the altars in order', n: [3, 3, 4, 5, 6], hold: 0.9, time: 0, act: 1, net: 1, ord: 1, col: '#e070ff', names: ['Candlelight', 'The Seance', 'Dark Ritual', 'Old Magic', 'Forbidden Rite'] },
+  { id: 'courier', say: 'Deliver the packages', n: [2, 4, 4, 6, 8], hold: 0, time: 0, act: 1, net: 1, ord: 1, col: '#e0a060', names: ['Special Delivery', 'Mail Run', 'Rush Order', 'Overnight Post', 'Express Route'] },
+  { id: 'combo', say: 'Squash without stopping', n: [4, 5, 6, 7, 8], hold: 0, time: 0, act: 0, col: '#ff9ad5', names: ['Warm Up', 'On a Roll', 'Rampage', 'Unstoppable', 'Squash Party'] },
+  { id: 'air', say: 'Squash while in the AIR', n: [2, 3, 4, 5, 6], hold: 0, time: 0, act: 0, col: '#9be8ff', names: ['Hang Time', 'Sky Dive', 'From Above', 'Air Show', 'Gravity Who'] },
+  { id: 'untouch', say: 'Squash and do not get hit', n: [4, 5, 6, 8, 10], hold: 0, time: 0, act: 0, col: '#ffe9a8', names: ['Careful Now', 'Clean Hands', 'Untouchable', 'Ghost Walk', 'Flawless'] },
+  { id: 'gold', say: 'Grab the gold, fast', n: [6, 8, 10, 12, 15], hold: 0, time: 45, act: 1, net: 1, col: '#ffd21e', names: ['Loose Change', 'Gold Rush', 'Treasure Trail', 'Jackpot', 'Kings Ransom'] },
+  { id: 'climb', say: 'Raise the flags up high', n: [2, 3, 3, 4, 5], hold: 1, time: 0, act: 1, net: 1, col: '#5df06a', names: ['High Ground', 'Summit', 'Sky Flag', 'Top of the World', 'Cloud Nine'] },
+];
+const MIS_TWISTS = [
+  { id: 'classic', adj: 'Classic', say: '', pay: 1 }, { id: 'moon', adj: 'Moonlight', say: 'low gravity', pay: 1.1 }, { id: 'stalker', adj: 'Haunted', say: 'a ghost hunts you', pay: 1.5 },
+  { id: 'dark', adj: 'Midnight', say: 'pitch dark', pay: 1.3 }, { id: 'rush', adj: 'Frantic', say: 'fast zombies', pay: 1.4 }, { id: 'gold', adj: 'Golden', say: 'double zombie coins', pay: 1 },
+  { id: 'hooks', adj: 'Spider', say: 'lots of grapples', pay: 1 }, { id: 'glass', adj: 'Glass', say: 'you hit harder, so do they', pay: 1.4 }, { id: 'vamp', adj: 'Vampire', say: 'squashing heals you', pay: 1 },
+  { id: 'swift', adj: 'Turbo', say: 'you are faster', pay: 1 }, { id: 'alarm', adj: 'Screaming', say: 'every zombie is awake', pay: 1.3 }, { id: 'spring', adj: 'Bouncy', say: 'higher jumps', pay: 1 }, { id: 'storm', adj: 'Stormy', say: 'watch for lightning', pay: 1.4 },
+];
+const MISSIONS = [];
+MIS_JOBS.forEach((j, ji) => MIS_TWISTS.forEach((w, wi) => { if ((j.id === 'hunted' && w.id === 'stalker') || (j.id === 'blackout' && w.id === 'dark')) return; for (let s = 0; s < 5; s++) MISSIONS.push({ id: MISSIONS.length, j: ji, w: wi, s, name: w.adj + ' ' + j.names[s] }); }));
+const MisSeen = {
+  set: null,
+  load() { if (!this.set) { this.set = new Set(); try { for (const v of (localStorage.getItem('dd_mis') || '').split(',')) { const n = parseInt(v, 36); if (n >= 0 && n < MISSIONS.length) this.set.add(n); } } catch (e) {} } return this.set; },
+  add(id) { const s = this.load(); s.add(id); if (s.size >= MISSIONS.length) { s.clear(); s.add(id); } try { localStorage.setItem('dd_mis', Array.from(s, v => v.toString(36)).join(',')); } catch (e) {} },
+};
+const misOn = w => !!(G && G.mis && G.mis.tw === w);
+const misLocked = () => !!(G.mis && !G.mis.bonus && G.mis.state === 'on');
+const misPayFor = (m, stage) => Math.round((30 + 15 * m.s) * MIS_TWISTS[m.w].pay + 4 * Math.min(stage, 50));
+function misSpots() {      // every tile you can stand on, get to with normal jumps, and get back from
+  const m = easyMap(), { w, n } = m, shut = new Set(); for (const d of (LV.gates || []).concat(LV.doors || [])) for (let y = d.y1; y <= d.y2; y++) if (isSolidV(grid[y][d.x])) shut.add(y * w + d.x);
+  const open = (a, b) => { if (!shut.size) return true; const ax = a % w, bx = b % w, ay = (a / w) | 0, by = (b / w) | 0; for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) for (let y = Math.min(ay, by) - 1; y <= Math.max(ay, by); y++) if (shut.has(y * w + x)) return false; return true; };      // not behind a closed door
+  const rev = Array.from({ length: n }, () => []), seen = new Uint8Array(n), q = [m.start]; seen[m.start] = 1;
+  while (q.length) { const a = q.pop(); m.next(a % w, (a / w) | 0, (x, y) => { const b = y * w + x; if (!open(a, b)) return; rev[b].push(a); if (!seen[b]) { seen[b] = 1; q.push(b); } }); }
+  const back = new Uint8Array(n); back[m.start] = 1; q.push(m.start); while (q.length) for (const a of rev[q.pop()]) if (!back[a]) { back[a] = 1; q.push(a); }
+  const sx = LV.start[0], out = [];
+  for (let y = 2; y < LV.h - 1; y++) for (let x = 2; x < w - 2; x++) { const a = y * w + x; if (seen[a] && back[a] && m.stand(x, y) && navValid(x, y) && Math.abs(x - sx) > 5 && tileAt(x, y + 1) !== CRUMB && ![ELEC, PISTON, QSAND, WATER, WINDUP].includes(tileAt(x, y)) && !(LV.sea && y * T > LV.sea.base - 4) && (LV.exitY !== undefined || x * T < LV.exitX - T)) out.push([x, y]); }
+  return out;
+}
+function misPick(R, jobs) {      // a mission you have not had yet, about as big as your stage
+  const base = Math.min(4, Math.floor((G.stage - 1) / 3)), ok = m => jobs.includes(m.j) && Math.abs(m.s - base) <= 1, all = MISSIONS.filter(ok);
+  if (Net.online) return all[R.i(0, all.length - 1)];
+  const seen = MisSeen.load(); let fresh = all.filter(m => !seen.has(m.id) && m.j !== G.lastJob); if (!fresh.length) fresh = MISSIONS.filter(m => jobs.includes(m.j) && !seen.has(m.id)); if (!fresh.length) fresh = all;
+  return fresh[Math.floor(Math.random() * fresh.length)];
+}
+function misSetup(force) {      // called at the end of loadLevel (online everyone gets the same mission from the level seed)
+  G.mis = null; if (!CONFIG.missions || LV.tutorial || LV.custom || LV.boss) return;
+  const R = makeRng((LVSEED ^ 0x5bd1e995) >>> 0), bonus = !!(LV.acid || LV.chase || LV.waves || LV.nestN);
+  if (Net.online && bonus) return;
+  const spots = bonus ? [] : misSpots();
+  const jobs = MIS_JOBS.map((j, i) => i).filter(i => { const j = MIS_JOBS[i]; return (!Net.online || j.net) && (!bonus || (!j.act && j.id !== 'bounty')) && (!j.act || spots.length >= 40); });
+  if (!jobs.length) return;
+  const d = force !== undefined ? MISSIONS[force] : misPick(R, jobs); if (!d) return; const J = MIS_JOBS[d.j], W2 = MIS_TWISTS[d.w];
+  if (J.act && !spots.length) return;
+  let n = J.n[d.s]; const alive = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static).length;
+  if (!J.act) { if (alive < 2) return; n = Math.max(1, Math.min(n, Math.floor(alive * 0.6))); }
+  const items = [];
+  if (J.act) {
+    let pool = spots; if (J.id === 'climb') pool = spots.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, Math.max(40, Math.floor(spots.length * 0.25)));
+    if (J.id === 'targets') { const up = spots.filter(([x, y]) => !solid(x, y - 1) && !solid(x, y - 2)); if (up.length > 20) pool = up; }
+    for (let i = 0; i < n; i++) { let best = null, bd = -1; for (let t = 0; t < 14; t++) { const c = pool[R.i(0, pool.length - 1)]; let dd = Math.abs(c[0] - LV.start[0]) * 0.5; for (const o of items) dd = Math.min(dd, Math.hypot(o.tx - c[0], o.ty - c[1])); if (dd > bd) { bd = dd; best = c; } } items.push({ tx: best[0], ty: best[1] }); }
+    if (J.id === 'race' || J.id === 'courier') items.sort((a, b) => a.tx - b.tx || a.ty - b.ty);
+    items.forEach((o, i) => { o.x = (o.tx + 0.5) * T; o.y = (o.ty + 1) * T; o.i = i; o.p = 0; o.done = false; o.h = J.id === 'targets' ? 1.5 * T : 0; });
+  }
+  let dist = 0; { let px = LV.start[0], py = LV.start[1]; for (const o of items.slice().sort((a, b) => a.tx - b.tx)) { dist += Math.hypot(o.tx - px, o.ty - py); px = o.tx; py = o.ty; } }
+  const time = J.time ? Math.round(J.time + dist * 0.45 + n * (J.hold + 3)) : 0;
+  G.mis = { id: d.id, job: J.id, J, tw: W2.id, name: d.name, n, c: 0, items, state: 'on', bonus, t: 0, time, left: time, pay: misPayFor(d, G.stage), cut: 1, hits: 0, maxHits: 2 + (d.s < 2 ? 1 : 0), gap: 0, fuse: 0, hot: false, ghost: null, storm: 3, ids: null };
+  G.lastJob = d.j;
+  if (!bonus) { G.need = G.got = G.left = 0; G.exitLock = true; }      // the mission replaces "squash half of the zombies"
+  if (W2.id === 'moon') LV.gmul = Math.min(LV.gmul || 1, 0.65);
+  if (W2.id === 'dark' || J.id === 'blackout') { LV.dark = J.id === 'blackout' ? 0.93 : 0.88; LV.lights = LV.lights || []; }
+  if (W2.id === 'alarm') for (const z of G.zs) z.awake = true;
+  if (W2.id === 'stalker' || J.id === 'hunted') G.mis.ghost = { x: LV.start[0] * T - 500, y: LV.start[1] * T - 150, wait: 4, stun: 0, v: 105 + d.s * 8 };
+}
+function misSend(o) { if (Net.online) Net.send('mis', Object.assign({ st: G.stage, m: G.mis.id }, o)); }
+function misNet(p, fromHost) {
+  const M = G && G.mis; if (!M || p.st !== G.stage || p.m !== M.id) return;
+  if (p.a === 'i') { const it = M.items[p.i]; if (it && !it.done && M.state === 'on') misItem(it, true); }
+  else if (!fromHost) return;
+  else if (p.a === 'c') { if (Number.isInteger(p.n)) M.c = clamp(p.n, 0, M.n); }
+  else if (p.a === 'b') { if (Array.isArray(p.ids)) { M.ids = p.ids.slice(0, 12); if (Number.isInteger(p.n)) M.n = clamp(p.n, 1, 12); } }
+  else if (p.a === 'done') { if (M.state === 'on') misDone(); }
+}
+function misItem(it, fromFriend) {      // one step of the mission is finished
+  const M = G.mis; it.done = true; it.p = 1; M.c = M.items.filter(o => o.done).length; M.hot = false;
+  SFX.play('key', 0.05); ring(it.x, it.y - 30, 60, M.J.col); burst(it.x, it.y - 30, 14, { colors: [M.J.col, '#ffffff'], smin: 80, smax: 260, life: 0.5 }); numPop(it.x, it.y - 70, M.c + ' / ' + M.n, M.J.col);
+  if (!fromFriend) misSend({ a: 'i', i: it.i });
+  if (M.job === 'blackout') LV.dark = Math.max(0.2, 0.93 - 0.73 * M.c / M.n);
+  if (M.job === 'bomb') { if (it.i % 2 === 0) { if (!fromFriend) { M.hot = true; M.fuse = 45; toast('You have the BOMB! Get it to the X!', '#ff8a3a', 2.5); } } else { explode(it.x, it.y - 20, 130, 0); shake(12); } }
+  if (M.job === 'heist' && M.c === 1) { toast('ALARM! They know you are here!', '#ff5a5a', 3); SFX.play('horde'); for (const z of G.zs) z.awake = true; }
+  if (M.c >= M.n) misDone();
+}
+function misPayout() { const M = G.mis, c = Math.round(M.pay * M.cut); G.coins += c; G.coinsTotal += c; Bank.add(c); Daily.bump('coins', c); M.paid = c; return c; }
+function misDone() {
+  const M = G.mis; if (M.state !== 'on') return; SFX.play('clear'); M.hot = false; M.ghost = null; M.c = M.n; if (!Net.online) MisSeen.add(M.id);
+  if (M.job === 'heist') { M.state = 'go'; toast('GOT THE CASH! Run for the exit! Every hit drops some', '#ffd84a', 4); }
+  else { M.state = 'done'; toast('MISSION COMPLETE!  +' + misPayout() + ' coins', '#7dff8a', 4); }
+  if (!M.bonus) toast('THE EXIT IS OPEN!', '#7dff8a', 3);
+  if (!Net.isClient()) misSend({ a: 'done' });
+}
+function misClear() { const M = G.mis; if (M && M.state === 'go') { M.state = 'done'; G.lastBonus += misPayout(); } }      // the heist pays when you get away
+function misFail(why) {      // a failed mission: no coins, and the normal goal takes over
+  const M = G.mis; if (M.state !== 'on') return; M.state = 'fail'; M.hot = false; M.ghost = null; SFX.play('empty'); toast('MISSION FAILED: ' + why, '#ff8a7a', 4);
+  if (!M.bonus && !Net.isClient()) { const alive = G.zs.filter(countsForExit).length; G.got = 0; G.need = G.left = Math.ceil(alive * 0.3); if (!alive) toast('THE EXIT IS OPEN!', '#7dff8a', 3); }
+}
+function misHit(p) {      // you got hurt
+  const M = G.mis; if (!M || p !== G.players[0]) return;
+  if (M.state === 'go') { M.cut = Math.max(0.3, M.cut - 0.1); burst(p.x + p.w / 2, p.y, 8, { colors: ['#ffd84a', '#7dff8a'], smin: 80, smax: 260 }); }
+  if (M.state === 'on' && M.job === 'untouch' && ++M.hits > M.maxHits) misFail('you got hit too much');
+}
+function misKill(owner) {      // you squashed a zombie
+  const M = G.mis; if (!M || owner !== G.players[0]) return;
+  if (M.tw === 'vamp' && !owner.downed) healPlayer(owner, 3);
+  if (M.state !== 'on') return;
+  if (M.job === 'combo') { M.c = M.gap > 0 ? M.c + 1 : 1; M.gap = 7; }
+  else if (M.job === 'air') { if (owner.onGround) return; M.c++; }
+  else if (M.job === 'untouch') M.c++;
+  else return;
+  numPop(owner.x + owner.w / 2, owner.y - 24, M.c + ' / ' + M.n, M.J.col); if (M.c >= M.n) misDone();
+}
+function misStep(dt) {
+  const M = G.mis; if (!M || screen !== 'play') return; const me = G.players[0], can = isActive(me), auth = !Net.isClient(); M.t += dt;
+  if (M.state === 'on') {
+    if (M.time) { M.left = Math.max(0, M.time - M.t); if (M.left <= 0) { if (M.job === 'defuse') { explode(me.x + me.w / 2, me.y, 160, 0); shake(16); hurtPlayer(me, 20, 0); } misFail('out of time'); } }
+    else if (M.t > 300) misFail('it took too long');
+  }
+  if (M.state === 'on') {
+    const next = M.J.ord ? M.items.find(o => !o.done) : null;
+    for (const it of M.items) {
+      if (it.done) continue; const near = can && Math.abs(me.x + me.w / 2 - it.x) < (M.job === 'zone' ? 110 : 38) && Math.abs(me.y + me.h - it.y) < (M.job === 'zone' ? 90 : 58);
+      if (M.job === 'targets') { const ty = it.y - it.h - 12; for (const b of G.bullets) if (b.owner === me && b.life > 0) { const v = Math.hypot(b.vx, b.vy) || 1, len = v * dt, k = len ? clamp(((it.x - b.x) * -b.vx + (ty - b.y) * -b.vy) / v / len, 0, 1) : 0; if (Math.hypot(b.x - b.vx * dt * k - it.x, b.y - b.vy * dt * k - ty) < 30) { misItem(it); break; } } if (M.state !== 'on') break; if (near && !it.done) misItem(it); if (M.state !== 'on') break; continue; }
+      if (M.J.ord && it !== next) { if (near && M.job === 'ritual') { it.bad = (it.bad || 0) + dt; if (it.bad > 1.4) { it.bad = -3; if (!Net.online) { for (const o of M.items) { o.done = false; o.p = 0; } M.c = 0; toast('Wrong altar! Start again from 1', '#ff8a7a', 2.5); break; } } } else it.bad = Math.min(0, it.bad || 0); continue; }
+      if (!near) { it.p = Math.max(0, it.p - dt * 0.35 / Math.max(1, M.J.hold)); continue; }
+      if (M.job === 'zone') for (const z of G.zs) if (!z.awake && Math.abs(z.x - it.x) < 900) z.awake = true;
+      it.p += M.J.hold ? dt / M.J.hold : 1; if (it.p >= 1) { misItem(it); if (M.state !== 'on' || M.J.ord) break; }
+    }
+    if (M.gap > 0) { M.gap -= dt; if (M.gap <= 0 && M.job === 'combo' && M.state === 'on') { M.c = 0; toast('Too slow! Combo reset', '#ffb36b', 1.6); } }
+    if (M.hot && M.state === 'on') { M.fuse -= dt; if (M.fuse <= 0) { const bi = M.items.findIndex(o => !o.done) - 1; explode(me.x + me.w / 2, me.y + 20, 120, 0); shake(14); hurtPlayer(me, 18, 0); M.hot = false; if (!Net.online && bi >= 0) { M.items[bi].done = false; M.items[bi].p = 0; M.c = M.items.filter(o => o.done).length; toast('BOOM! Go get another bomb', '#ff8a7a', 2.5); } } }
+    if (M.job === 'bounty' && auth && M.state === 'on') {
+      if (!M.ids) { const zs = G.zs.filter(countsForExit).sort((a, b) => a.nid - b.nid), pick = []; for (let i = 0; pick.length < M.n && zs.length; i++) pick.push(zs.splice((i * 37 + M.id) % zs.length, 1)[0]); M.n = Math.max(1, pick.length); M.ids = pick.map(z => z.nid); for (const z of pick) if (!z.elite) makeElite(z); M.told = 0; }
+      M.told -= dt; if (M.told <= 0) { M.told = 3; misSend({ a: 'b', ids: M.ids, n: M.n }); misSend({ a: 'c', n: M.c }); }
+      const c = M.ids.filter(id => !G.zs.some(z => z.nid === id && !z.dead)).length; if (c !== M.c) { M.c = c; misSend({ a: 'c', n: c }); } if (c >= M.n) misDone();
+    }
+    if (M.state === 'on' && !M.J.act && M.job !== 'bounty' && auth && !G.zs.some(countsForExit)) misFail('no zombies left');
+  }
+  const gh = M.ghost; if (gh && can) {
+    gh.wait -= dt; gh.stun -= dt; const gx = me.x + me.w / 2 - gh.x, gy = me.y + me.h / 2 - gh.y, gd = Math.hypot(gx, gy) || 1;
+    if (gh.wait <= 0 && gh.stun <= 0) { const v = gd > 900 ? 330 : Math.min(175, gh.v + M.t * 0.5); gh.x += gx / gd * Math.min(gd, v * dt); gh.y += gy / gd * Math.min(gd, v * dt); if (gd < 36 && me.inv <= 0) { hurtPlayer(me, 14, Math.sign(gx) || 1); gh.stun = 1.2; } }
+    for (const b of G.bullets) if (b.owner === me && b.life > 0 && gh.stun < 0.8 && Math.hypot(b.x - gh.x, b.y - gh.y) < 42) { gh.stun = 0.9; burst(gh.x, gh.y, 8, { colors: ['#c9a0ff', '#fff'], smin: 60, smax: 200 }); break; }
+  }
+  if (M.tw === 'storm' && can) {
+    const s = M.bolt; if (!s) { M.storm -= dt; if (M.storm <= 0) { M.bolt = { x: me.x + me.w / 2 + clamp(me.vx * 0.4, -150, 150), y: me.y + me.h, t: 1.1 }; M.storm = 4.5; } }
+    else { s.t -= dt; if (s.t <= 0) { M.bolt = null; M.flash = { x: s.x, y: s.y, t: 0.18 }; explode(s.x, s.y - 10, 70, 0); SFX.play('boom', 0.1); if (Math.hypot(me.x + me.w / 2 - s.x, me.y + me.h - s.y) < 75) hurtPlayer(me, 12, Math.sign(me.x - s.x) || 1); if (!Net.isClient()) for (const z of G.zs) if (!z.dead && Math.hypot(z.x + z.w / 2 - s.x, z.y + z.h - s.y) < 90) hurtZombie(z, 50, 1, 200, null); } }
+  }
+  if (M.flash) { M.flash.t -= dt; if (M.flash.t <= 0) M.flash = null; }
+}
+function misText() {      // the goal banner
+  const M = G.mis; if (!M) return null;
+  if (M.state === 'go') return 'ESCAPE with the cash! (' + Math.round(M.pay * M.cut) + ' coins)';
+  if (M.state !== 'on') return null;
+  let t = (M.job === 'bomb' && !M.hot ? 'Pick up the bomb' : M.J.say) + '  ' + M.c + ' / ' + M.n;
+  if (M.job === 'untouch') t += '  (hits ' + M.hits + ' / ' + M.maxHits + ')'; if (M.job === 'combo' && M.gap > 0) t += '  (' + Math.ceil(M.gap) + 's)'; if (M.hot) t += '  (' + Math.ceil(M.fuse) + 's)'; if (M.time) t += '  (' + Math.ceil(M.left) + 's)';
+  return t;
+}
+const MIS_SKIN = ['#f0b98a', '#8a5a3a', '#e8a06a', '#c98a5a'];
+function misIcon(M, it, x, y, t) {
+  const c = M.J.col, k = M.job; ctx.lineWidth = 3; ctx.strokeStyle = OUT;
+  if (k === 'rescue') { circ(x, y - 18, 17); fs(MIS_SKIN[it.i % 4], 3); ctx.fillStyle = OUT; circ(x - 6, y - 20, 2.5); ctx.fill(); circ(x + 6, y - 20, 2.5); ctx.fill(); ctx.strokeStyle = '#8a8fa8'; ctx.lineWidth = 4; for (const dx of [-18, -6, 6, 18]) { ctx.beginPath(); ctx.moveTo(x + dx, y - 42); ctx.lineTo(x + dx, y); ctx.stroke(); } txt('HELP!', x, y - 56 + Math.sin(t * 6) * 3, 14, '#fff', 'center', 4); }
+  else if (k === 'heist') { circ(x, y - 18, 18); fs('#7aa850', 3); txt('$', x, y - 18, 20, '#ffe14d', 'center', 4); }
+  else if (k === 'hunted') { circ(x - 8, y - 22, 9); fs(c, 3); rr(x - 2, y - 25, 24, 7, 3); fs(c, 3); ctx.fillStyle = OUT; circ(x - 8, y - 22, 3); ctx.fill(); }
+  else if (k === 'blackout') { rr(x - 22, y - 34, 44, 34, 6); fs('#4a5a7a', 3); circ(x, y - 18, 9); fs(Math.sin(t * 9) > 0 ? '#ff4d5e' : '#6a1a22', 2); }
+  else if (k === 'bomb') { if (it.i % 2) { ctx.strokeStyle = '#ff4d3a'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x - 18, y - 38); ctx.lineTo(x + 18, y - 4); ctx.moveTo(x + 18, y - 38); ctx.lineTo(x - 18, y - 4); ctx.stroke(); } else { circ(x, y - 18, 17); fs('#2a2a3a', 3); circ(x + 10, y - 36, 4 + Math.sin(t * 20) * 2); ctx.fillStyle = '#ffb02a'; ctx.fill(); } }
+  else if (k === 'scavenge') { rr(x - 18, y - 32, 36, 30, 4); fs(['#c98a4a', '#5a9ad0', '#d06a6a'][it.i % 3], 3); ctx.fillStyle = '#fff'; ctx.fillRect(x - 4, y - 26, 8, 18); ctx.fillRect(x - 9, y - 21, 18, 8); }
+  else if (k === 'zone') { ctx.globalAlpha = 0.25 + Math.sin(t * 4) * 0.08; ctx.fillStyle = c; ctx.fillRect(x - 110, y - 90, 220, 90); ctx.globalAlpha = 1; ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.setLineDash([14, 8]); ctx.strokeRect(x - 110, y - 90, 220, 90); ctx.setLineDash([]); }
+  else if (k === 'defuse') { rr(x - 20, y - 26, 40, 24, 5); fs('#c03a3a', 3); txt('' + Math.ceil(M.left), x, y - 14, 14, '#ffe14d', 'center', 3); }
+  else if (k === 'targets') { const dy = y - it.h - 12 + Math.sin(t * 3 + it.i) * 5; circ(x, dy, 20); fs('#ffffff', 3); circ(x, dy, 13); fs('#ff4d5e', 2); circ(x, dy, 6); fs('#ffffff', 2); rr(x - 34, dy - 24, 24, 5, 2); fs('#8a8fa8', 2); rr(x + 10, dy - 24, 24, 5, 2); fs('#8a8fa8', 2); }
+  else if (k === 'ritual') { rr(x - 18, y - 24, 36, 24, 4); fs('#5a4a6a', 3); ctx.beginPath(); ctx.moveTo(x - 8, y - 26); ctx.quadraticCurveTo(x, y - 58 + Math.sin(t * 8) * 5, x + 8, y - 26); ctx.closePath(); fs(it.done ? '#ffb02a' : '#8a5ac0', 2); txt('' + (it.i + 1), x, y - 11, 16, '#fff', 'center', 4); }
+  else if (k === 'courier') { if (it.i % 2) { rr(x - 14, y - 50, 28, 32, 8); fs('#4a7ad0', 3); ctx.fillStyle = OUT; ctx.fillRect(x - 3, y - 18, 6, 18); } else { rr(x - 18, y - 32, 36, 32, 4); fs('#d0a060', 3); ctx.fillStyle = '#ff4d5e'; ctx.fillRect(x - 3, y - 31, 6, 30); } }
+  else if (k === 'gold') { const gy = y - 24 + Math.sin(t * 4 + it.i) * 4; circ(x, gy, 14); fs('#ffd21e', 3); txt('G', x, gy, 14, '#fff6c0', 'center', 3); }
+  else { ctx.fillStyle = OUT; ctx.fillRect(x - 3, y - 70, 6, 70); ctx.beginPath(); ctx.moveTo(x + 3, y - 70); ctx.lineTo(x + 40, y - 57 + Math.sin(t * 5) * 4); ctx.lineTo(x + 3, y - 44); ctx.closePath(); fs(c, 3); if (k === 'race') txt('' + (it.i + 1), x + 13, y - 57, 13, '#fff', 'center', 4); }
+}
+function drawMission() {      // in the world, under the players
+  const M = G.mis; if (!M || M.state === 'fail' || screen === 'title') return; const t = G.t, next = M.J.ord ? M.items.find(o => !o.done) : null; ctx.save();
+  if (M.state === 'on') for (const it of M.items) {
+    if (it.done && M.job !== 'ritual') continue; if (it.x < cam.x - 160 || it.x > cam.x + W / cam.z + 160) continue;
+    if (M.J.ord && !it.done && it !== next && M.job !== 'ritual') continue;
+    if (M.job !== 'zone') { ctx.globalAlpha = 0.28 + Math.sin(t * 4 + it.i) * 0.1; circ(it.x, it.y - it.h - 22, 40); ctx.fillStyle = M.J.col; ctx.fill(); ctx.globalAlpha = 1; }
+    misIcon(M, it, it.x, it.y, t);
+    if (it.p > 0 && it.p < 1) { circ(it.x, it.y - 88, 15); ctx.fillStyle = 'rgba(20,24,50,0.8)'; ctx.fill(); ctx.beginPath(); ctx.arc(it.x, it.y - 88, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * it.p); ctx.strokeStyle = M.J.col; ctx.lineWidth = 6; ctx.stroke(); }
+  }
+  if (M.job === 'bounty' && M.ids && M.state === 'on') for (const z of G.zs) if (!z.dead && M.ids.includes(z.nid)) { const y = z.y - 34 + Math.sin(t * 6) * 4; ctx.strokeStyle = '#ff4d5e'; ctx.lineWidth = 4; circ(z.x + z.w / 2, y, 13); ctx.stroke(); txt('!', z.x + z.w / 2, y, 17, '#ff4d5e', 'center', 4); }
+  const me = G.players[0];
+  if (me && !me.dead) {
+    const mx = me.x + me.w / 2;
+    if (M.state === 'go') { circ(mx - me.face * 18, me.y + 26, 13); fs('#7aa850', 3); txt('$', mx - me.face * 18, me.y + 26, 13, '#ffe14d', 'center', 3); }
+    else if (M.hot) { circ(mx, me.y - 30, 13); fs(M.fuse < 10 && Math.sin(t * 20) > 0 ? '#ff4d3a' : '#2a2a3a', 3); txt('' + Math.ceil(M.fuse), mx, me.y - 30, 12, '#fff', 'center', 3); }
+    else if (M.job === 'courier' && next && next.i % 2) { rr(mx - 11, me.y - 44, 22, 20, 3); fs('#d0a060', 3); }
+    if (M.job === 'rescue') {      // the people you freed run along behind you
+      const path = M.trail || (M.trail = []), lst = path[0]; if (!lst || Math.hypot(lst[0] - me.x, lst[1] - me.y) > 9) { path.unshift([me.x, me.y]); if (path.length > 90) path.pop(); }
+      for (let i = 0; i < M.c; i++) { const q = path[Math.min(path.length - 1, 6 + i * 6)]; if (!q) continue; const y = q[1] + 34 - Math.abs(Math.sin(t * 9 + i)) * 5; circ(q[0] + 13, y, 14); fs(MIS_SKIN[i % 4], 3); ctx.fillStyle = OUT; circ(q[0] + 9, y - 2, 2); ctx.fill(); circ(q[0] + 17, y - 2, 2); ctx.fill(); }
+    }
+  }
+  const gh = M.ghost; if (gh) { const y = gh.y + Math.sin(t * 3) * 8; ctx.globalAlpha = gh.stun > 0 ? 0.35 : 0.85; ctx.beginPath(); ctx.arc(gh.x, y, 34, Math.PI, 0); for (let i = 0; i <= 6; i++) ctx.lineTo(gh.x + 34 - i * 68 / 6, y + 42 + (i % 2 ? -9 : 5) + Math.sin(t * 8 + i) * 3); ctx.closePath(); fs('#2a1840', 4); ctx.fillStyle = gh.stun > 0 ? '#8a8fa8' : '#ff3a5a'; circ(gh.x - 12, y - 2, 7); ctx.fill(); circ(gh.x + 12, y - 2, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  if (M.bolt) { ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 4; ctx.globalAlpha = 0.5 + Math.sin(t * 25) * 0.4; ctx.beginPath(); ctx.ellipse(M.bolt.x, M.bolt.y, 75 * Math.max(0.2, M.bolt.t / 1.1), 14, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+  if (M.flash) { ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(M.flash.x, M.flash.y); for (let i = 1; i < 8; i++) ctx.lineTo(M.flash.x + (i % 2 ? 22 : -22), M.flash.y - i * 90); ctx.stroke(); }
+  ctx.restore();
+}
+const MIS_HOW = {      // told to the player in the panel at the top of the screen
+  rescue: 'Follow the arrow. Stand by a cage to free them', heist: 'Follow the arrow. Stand by the cash to grab it', hunted: 'Touch every key. Shoot the ghost to slow it down',
+  blackout: 'Follow the arrow. Stand by a generator to start it', bomb: 'Touch the bomb, then run to the red X', scavenge: 'Follow the arrow and touch every box', zone: 'Stand inside the purple box and stay alive',
+  bounty: 'Follow the arrow. Squash zombies with a red !', defuse: 'Stand by each red bomb before time runs out', targets: 'Shoot or touch every flying target', race: 'Touch the flags in order before time runs out',
+  ritual: 'Stand by altar 1, then 2, then 3...', courier: 'Touch the package, then take it to the mailbox', combo: 'Keep squashing! 7 seconds between each one', air: 'Jump or grapple, then squash before you land',
+  untouch: 'Squash zombies without getting hurt', gold: 'Touch all the gold coins before time runs out', climb: 'Follow the arrow up. Stand by each flag',
+};
+function drawMissionBanner(y) {      // top of the screen: which mission, what to do, how far you are
+  const M = G.mis, room = W - 560, how = M.state === 'go' ? 'Go to the EXIT. Every hit drops some cash' : M.job === 'bomb' && M.hot ? 'Run to the red X before it blows!' : MIS_HOW[M.job], lines = [[(M.bonus ? 'BONUS MISSION: ' : 'MISSION: ') + M.name + '   +' + Math.round(M.pay * M.cut), 13, M.J.col], [misText(), 20, UI.gold], [how, 14, '#ffffff']];
+  let w = 250; for (const l of lines) { while (l[1] > 10 && uiW(l[0], l[1]) > room - 34) l[1]--; w = Math.max(w, uiW(l[0], l[1]) + 34); }
+  const x = W / 2 - w / 2, h = 84, k = M.state === 'go' ? 1 : clamp(M.c / M.n, 0, 1);
+  rr(x, y + 4, w, h, 16); ctx.fillStyle = INK; ctx.fill(); rr(x, y, w, h, 16); ctx.fillStyle = '#232a55'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  const was = uiSurf; uiSurf = 'force-dark'; ui(lines[0][0], W / 2, y + 15, lines[0][1], lines[0][2], 'center'); ui(lines[1][0], W / 2, y + 36, lines[1][1], lines[1][2], 'center'); ui(lines[2][0], W / 2, y + 58, lines[2][1], lines[2][2], 'center'); uiSurf = was;
+  rr(x + 18, y + 71, w - 36, 6, 3); ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fill(); if (k > 0) { rr(x + 18, y + 71, (w - 36) * k, 6, 3); ctx.fillStyle = M.J.col; ctx.fill(); }
+}
+function drawMissionArrow() {      // points at the nearest goal that is off the screen
+  const M = G.mis, me = G.players[0]; if (!M || M.state !== 'on' || !me) return; let tg = null, bd = 1e9; const next = M.J.ord ? M.items.find(o => !o.done) : null;
+  const look = (x, y) => { const d = Math.hypot(x - me.x, y - me.y); if (d < bd) { bd = d; tg = [x, y]; } };
+  if (next) look(next.x, next.y - 30); else for (const it of M.items) if (!it.done) look(it.x, it.y - 30 - it.h);
+  if (M.job === 'bounty' && M.ids) for (const z of G.zs) if (!z.dead && M.ids.includes(z.nid)) look(z.x, z.y);
+  if (!tg) return; const [sx, sy] = worldToScreen(tg[0], tg[1]); if (sx > 40 && sx < W - 40 && sy > 60 && sy < H - 40) return;
+  const x = clamp(sx, 60, W - 60), y = clamp(sy, 120, H - 150), a = Math.atan2(sy - y, sx - x), b = Math.sin(G.t * 6) * 4; ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(20 + b, 0); ctx.lineTo(-10 + b, -15); ctx.lineTo(-4 + b, 0); ctx.lineTo(-10 + b, 15); ctx.closePath(); fs(M.J.col, 3); ctx.restore();
+}
+let smDt = 1 / 60, smErr = 0;
+function smoothDt(raw) {      // screens tick unevenly by a few ms: even it out so motion looks smooth (without ever drifting from real time)
+  if (Math.abs(raw - smDt) > smDt * 0.35) { smDt = raw; smErr = 0; return raw; }
+  smDt += (raw - smDt) * 0.08; smErr += raw - smDt; const fix = smErr * 0.1; smErr -= fix; return Math.max(0.001, smDt + fix);
+}
 function frame(ts) {
-  const dt = Math.min(0.033, Math.max(0, (ts - lastTs) / 1000) || 0.016); lastTs = ts;
+  const raw = Math.max(0, (ts - lastTs) / 1000) || 0.016, dt = smoothDt(Math.min(0.066, raw)); lastTs = ts;
   pollPadsMenu();
-  if (screen === 'play') pwStep(Math.min(0.033, Math.max(0, (ts - lastTs) / 1000) || 0.016)); else pwPick = null;
+  if (screen === 'play') pwStep(dt); else pwPick = null;
   if (!Streak.popped && screen === 'title') { Streak.popped = true; if (Streak.canClaim()) screen = 'reward'; }
-  if (worldLive()) tick(dt);
+  if (worldLive()) { const n = Math.min(4, Math.ceil(dt / 0.0175)); for (let i = 0; i < n && worldLive(); i++) tick(dt / n); }      // slow devices: several small steps, so the game never goes slow-motion
   else {
+    clearTaps();
     G.t += dt; G.endT += dt; G.clearT += dt;
     if (screen === 'title') cam.x = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * Math.max(0, LV.w * T - W);
     if (screen !== 'play') stepParts(dt);
@@ -9172,7 +9538,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undefined') ? 'title' : 'lang'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

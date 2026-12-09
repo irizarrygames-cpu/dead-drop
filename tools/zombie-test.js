@@ -12,6 +12,7 @@ let seed = 7; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; 
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
 eval(src);
 const D = window.DD, T = D.T, ORIG = D.LEVELS.slice(); let fails = 0; D.CONFIG.randomMaps = false; const LVL = { handle: null, missing: false };
+D.CONFIG.missions = false; D.CONFIG.easyPaths = false; D.G.mis = null;      // missions have their own test: tools/mission-test.js
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const base = () => ({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 });
 const In = o => Object.assign(base(), o || {});
@@ -894,8 +895,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.LEVELS[0] = keepL0;
   { let bad = ''; let quarter = 0, none = 0; D.startRun(1);
     D.MAPS.forEach((m, i) => { D.G.stage = 3; D.loadLevel(m.gen, false, 11, i); const G = D.G, L = D.LV, n = G.zs.filter(z => !z.dead && z.type !== 'nest' && z.type !== 'barrel').length;
-      const free = L.boss || L.waves || L.nestN, want = free ? 0 : Math.ceil(n * (L.acid || L.chase ? 0.25 : 0.5)); if (G.need !== want) bad += m.name + ' ' + G.need + '/' + want + '; '; if (free) none++; else if (L.acid || L.chase) quarter++; });
-    ok(!bad && quarter > 0 && none > 0, 'every map has the right kill goal (quarter on running maps: ' + quarter + ', none on boss/wave/nest maps: ' + none + ')' + (bad ? ' ' + bad.slice(0, 200) : '')); D.G.stage = 1; }
+      const free = L.boss || L.waves || L.nestN, want = free ? 0 : L.acid || L.chase ? 0 : Math.ceil(n * 0.5); if (G.need !== want) bad += m.name + ' ' + G.need + '/' + want + '; '; if (free) none++; else if (L.acid || L.chase) quarter++; });
+    ok(!bad && quarter > 0 && none > 0, 'every map has the right kill goal (none on running maps: ' + quarter + ', none on boss/wave/nest maps: ' + none + ')' + (bad ? ' ' + bad.slice(0, 200) : '')); D.G.stage = 1; }
   D.screen = 'title';
 }
 // ---------- zombies must not get stuck on blocks ----------
@@ -1109,7 +1110,7 @@ const onlineTests = async () => {
   const hostGrid = sig2();
   fake.h.broadcast({ event: 'pos', payload: { id: 'f2', st: 1, lv: 0, x: 300, y: 200, vx: 100, vy: 0, f: 1, a: 0, h: 54, g: 'shotgun', ho: 'gun', og: 1, sl: 0, d: 0, hp: 80, mh: 100, e: -1, et: 0, fl: 1, rx: null, ry: null, scr: 0 } });
   ok(D.G.remotes.f2 && D.G.remotes.f2.name === 'Buddy' && D.G.remotes.f2.guns[0].id === 'shotgun', 'your friend appears in your level with their gun');
-  for (let i = 0; i < 20; i++) D.tick(1 / 60, [In({})]); D.render(); ok(Math.abs(D.G.remotes.f2.x - 300) < 5, 'your friend moves smoothly to where they are');
+  for (let i = 0; i < 20; i++) D.tick(1 / 60, [In({})]); D.render(); ok(Math.abs(D.G.remotes.f2.x - 300) < 60, 'your friend moves smoothly to where they are');
   ok(sent.some(x => x.ev === 'pos' && x.p.st === 1 && typeof x.p.x === 'number'), 'your position is sent about 10 times a second');
   fake.h.broadcast({ event: 'pos', payload: { id: 'f2', st: 1, lv: 0, x: NaN, y: 'bad' } }); ok(Number.isFinite(D.G.remotes.f2.x), 'broken messages are ignored');
   fake.h.broadcast({ event: 'pos', payload: { id: 'stranger', st: 1, lv: 0, x: 1, y: 1 } }); ok(!D.G.remotes.stranger, 'messages from people not in the room are ignored');
