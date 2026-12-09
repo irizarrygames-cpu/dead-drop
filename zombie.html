@@ -5,7 +5,7 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dead Drop">
 <style>@font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/LilitaOne-latin.woff2) format('woff2')}
 @font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/LilitaOne-latin-ext.woff2) format('woff2');unicode-range:U+0100-024F}
-html,body{margin:0;height:100%;background:#34439a;overflow:hidden}canvas{display:block;margin:0 auto;touch-action:none}</style>
+html,body{margin:0;height:100%;background:#34439a;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0}canvas{display:block;margin:0;touch-action:none;position:fixed;left:0;top:0}</style>
 </head><body><canvas id="c" width="960" height="540"></canvas>
 <script>
 'use strict';
@@ -21,7 +21,7 @@ const CONFIG = {
   jumpVel: 780, coyote: 0.12, jumpBuffer: 0.15, wallSlide: 150, wallJumpX: 340, wallJumpY: 660,
   slideTime: 0.5, slideSpeed: 470, slideDamage: 14,
   hookRange: 520, hookSpeed: 2600, pullSpeed: 1150, pullAccel: 5200, hookCharges: 2, hookRefill: 0.5, hookCooldown: 0.25, arriveDist: 30, ledgePop: 610,
-  playerHp: 100, iframes: 0.8, pitDamage: 20, bandageHeal: 40, maxBandages: 3, searchTime: 0.5,
+  playerHp: 100, iframes: 1.0, pitDamage: 20, bandageHeal: 40, maxBandages: 3, searchTime: 0.5,
   randomMaps: true, lootChance: 0.05, bruteLootChance: 0.35, reviveTime: 1.6, bleedTime: 25, meterPerKill: 0.12,
   aimCone: 1.3, aimRange: 650, flowEvery: 0.35,
   online: true,           // MASTER SWITCH: playing together online (PLAY ONLINE, party rooms, Friends, invites). ON.
@@ -29,6 +29,7 @@ const CONFIG = {
   p2p: true,              // when online play is on: players connect DIRECTLY to each other (WebRTC). Supabase only introduces them and carries messages for anyone whose direct link failed.
   quickPlay: true,        // random matchmaking (QUICK PLAY)
   inboxAlways: false,     // invites: false = a player listens for invites only while the Friends / Play Online screens (or a room) are open, so idle players hold NO connection. true = every signed-in player listens all the time (uses 1 connection each)
+  calmer: true,          // fewer zombies per screen and softer hits in the first stages (thinZombies, mercy)
   easyPaths: true,       // add planks wherever a normal jump is not enough (see easyPath)
   missions: true,        // every normal level gets a mission (see MISSIONS)
   botTeammates: true,   // 2P/3P = you + bots for now (false = local players on one keyboard / gamepads)
@@ -82,7 +83,7 @@ function giveGun(p, id, res) {      // carry up to 8 guns: a new one swaps out t
 const magOf = g => Math.round(GUNS[g.id].mag * (1 + 0.2 * (g.lv || 0)));            // gun upgrades: bigger mag,
 const reloadOf = g => GUNS[g.id].reload * (1 - 0.08 * (g.lv || 0));                 // faster reload,
 const gunDmgMul = g => 1 + 0.25 * (g.lv || 0);                                       // +25% damage per level
-const EASY = 0.6;      // enemy damage is 40% lower than before (user: make the game 2x easier); later stages still get harder
+const EASY = 0.5;      // enemy damage is 40% lower than before (user: make the game 2x easier); later stages still get harder
 const DIFFSTEP = { hp: 0.045, dmg: 0.0175, spd: 0.006 };      // how much harder each stage gets (HP, damage, speed)
 const ZTYPES = {
   walker:  { hp: 40,  speed: 62,  touch: 12, w: 30, h: 54, sight: 460, climb: 70,  skin: '#7cc46a', shirt: '#5a6f9c' },
@@ -1469,18 +1470,23 @@ const OUT = '#161a33', MW = 960, MH = 540;      // menus are designed for 960x54
 const VM = { s: 1, ox: 0, oy: 0 };
 const lightCv = document.createElement('canvas'); lightCv.width = W; lightCv.height = H; const lctx = lightCv.getContext('2d');
 let layoutReady = false;
+function viewSize() {      // the part of the screen you can really see (phones: without the browser bars)
+  const v = typeof window !== 'undefined' && window.visualViewport, w = v && v.width > 0 ? v.width : innerWidth, h = v && v.height > 0 ? v.height : innerHeight;
+  return [Math.round(w || 960), Math.round(h || 540)];
+}
 function fit() {
-  const iw = Math.max(320, innerWidth || 960), ih = Math.max(200, innerHeight || 540), touchy = layoutReady && touchUI;
+  const [vw0, vh0] = viewSize(), iw = Math.max(320, vw0), ih = Math.max(200, vh0), touchy = layoutReady && touchUI;
   let h = touchy ? 540 : Math.min(760, Math.max(540, ih));      // PC: bigger windows show more world and a smaller HUD
   let w = Math.round(h * iw / ih);
   if (w < MW) { w = MW; h = Math.round(MW * ih / iw); }            // narrow windows: keep the full width, add height
   if (w > h * 2.4) w = Math.round(h * 2.4);                        // ultra-wide: cap it (thin side bars)
   if (!layoutReady) { w = MW; h = MH; }      // while the page loads, menu positions are worked out at 960x540
   if (w !== W || h !== H) { W = w; H = h; cv.width = W; cv.height = H; lightCv.width = W; lightCv.height = H; if (layoutReady) relayout(); }
-  const sc = Math.min(iw / W, ih / H); cv.style.width = W * sc + 'px'; cv.style.height = H * sc + 'px'; cv.style.marginTop = Math.max(0, (ih - H * sc) / 2) + 'px';
+  const sc = Math.min(iw / W, ih / H); cv.style.width = W * sc + 'px'; cv.style.height = H * sc + 'px'; cv.style.position = 'fixed'; cv.style.left = Math.round((iw - W * sc) / 2) + 'px'; cv.style.top = Math.round((ih - H * sc) / 2) + 'px'; cv.style.marginTop = '0px';      // pinned + centred both ways
   VM.s = Math.min(W / MW, H / MH); VM.ox = (W - MW * VM.s) / 2; VM.oy = (H - MH * VM.s) / 2;
 }
-addEventListener('resize', fit); fit();
+function refit() { fit(); for (const ms of [60, 250, 600, 1200]) setTimeout(() => { fit(); try { if (window.scrollTo) window.scrollTo(0, 0); } catch (e) {} }, ms); }      // phones report the new size a moment after turning
+addEventListener('resize', refit); addEventListener('orientationchange', refit); try { if (window.visualViewport && window.visualViewport.addEventListener) window.visualViewport.addEventListener('resize', refit); } catch (e) {} fit();
 function toVirt(x, y) { return [(x - VM.ox) / VM.s, (y - VM.oy) / VM.s]; }
 function inMenuSpace(fn) {      // draw a menu in the centered 960x540 space (mouse + W/H switched while it runs)
   const rw = W, rh = H, mx = mouse.x, my = mouse.y; [mouse.x, mouse.y] = toVirt(mx, my);
@@ -1927,7 +1933,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; if (!e.repeat) taps[e.code] = true;
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (typeof touchReset === 'function') touchReset(); });
 function toCanvas(e) { const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height; }
 cv.addEventListener('mousemove', e => { toCanvas(e); aimMode = 'mouse'; });
 cv.addEventListener('mousedown', e => { SFX.init(); toCanvas(e); aimMode = 'mouse'; if (e.button === 0) mouse.l = taps.ml = true; if (e.button === 2) mouse.r = taps.mr = true; onClick(); });
@@ -1949,9 +1955,18 @@ function relayout() {      // keep the touch buttons anchored to the screen corn
   PAUSE_BTN.x = W - 30; if (joy.id === null) { joy.bx = 130; joy.by = H - 120; }
 }
 function touchXY(t) { const r = cv.getBoundingClientRect(), rw = +r.width || W, rh = +r.height || H; return [(t.clientX - (+r.left || 0)) * W / rw, (t.clientY - (+r.top || 0)) * H / rh]; }
+function touchAlive(e) {      // the phone sometimes forgets to tell us a finger lifted: if the joystick's finger is gone, let go of it
+  if (!e.touches || typeof e.touches.length !== 'number') return;
+  const ids = new Set(Array.from(e.touches || [], t => t.identifier));
+  if (joy.id !== null && !ids.has(joy.id)) { joy.id = null; joy.x = joy.y = 0; joy.bx = 130; joy.by = H - 120; }
+  for (const k in tHeld) if (!ids.has(tHeld[k])) delete tHeld[k];
+}
+function touchReset() { joy.id = null; joy.x = joy.y = 0; joy.bx = 130; joy.by = H - 120; for (const k in tHeld) delete tHeld[k]; }
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { touchReset(); for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; });
 function onTouchStart(e) {
   if (e.preventDefault) e.preventDefault(); SFX.init(); if (!touchUI) { touchUI = true; fit(); } aimMode = 'keys';
   try { if (!document.fullscreenElement && document.documentElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (er) {}
+  touchAlive(e);
   for (const t of e.changedTouches) {
     const [x, y] = touchXY(t);
     if (shopOpen || (screen === 'play' && (paused || emoteMenu || pwPick))) { const [vx, vy] = toVirt(x, y), rw = W, rh = H; W = MW; H = MH; try { if (shopOpen) shopClick(vx, vy); else if (paused) pauseClick(vx, vy); else if (pwPick) pwClick(vx, vy); else emoteClick(vx, vy); } finally { W = rw; H = rh; } continue; }
@@ -1960,12 +1975,12 @@ function onTouchStart(e) {
     if (Math.hypot(x - PAUSE_BTN.x, y - PAUSE_BTN.y) < PAUSE_BTN.r + 8) { paused = true; continue; }
     const b = TBTN.find(bb => Math.hypot(x - bb.x, y - bb.y) < bb.r + 10);
     if (b) { if (b.k === 'emote') emoteMenu = emoteMenu ? false : 'dance'; else if (b.k === 'chat') emoteMenu = emoteMenu ? false : 'chat'; else { tHeld[b.k] = t.identifier; taps['t:' + b.k] = true; } continue; }
-    if (x < W * 0.5 && joy.id === null) { joy.id = t.identifier; joy.bx = x; joy.by = y; joy.x = 0; joy.y = 0; }
+    if (x < W * 0.5 && (joy.id === null || joy.id !== t.identifier)) { joy.id = t.identifier; joy.bx = x; joy.by = y; joy.x = 0; joy.y = 0; }
   }
 }
 let edTouch = null;
 function onTouchMove(e) {
-  if (e.preventDefault) e.preventDefault();
+  if (e.preventDefault) e.preventDefault(); touchAlive(e);
   if (screen === 'create') for (const t of e.changedTouches) if (t.identifier === edTouch) [mouse.x, mouse.y] = touchXY(t);
   for (const t of e.changedTouches) if (t.identifier === joy.id) {
     const [x, y] = touchXY(t); let dx = x - joy.bx, dy = y - joy.by; const d = Math.hypot(dx, dy);
@@ -3388,10 +3403,18 @@ function easyPath() {
   if (LV.chase) { LV.chase.speed = Math.min(LV.chase.speed, 70); LV.chase.delay = Math.max(LV.chase.delay, 5); }
   LV.planks = added; return added;
 }
+function thinZombies() {      // not too many zombies on one screen: few at first, a few more every stage (same for online friends: uses the level seed)
+  if (!CONFIG.calmer || LV.tutorial || LV.custom || LV.boss) return;
+  const R = makeRng((LVSEED ^ 0x9e3779b9) >>> 0), per = Math.min(3.2, 0.9 + 0.2 * (G.stage - 1)), screens = LV.h > 40 ? LV.w * LV.h * T * T / (960 * 540) * 0.5 : LV.w * T / 960;
+  const zs = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static), cap = Math.max(3, Math.ceil(per * screens)); if (zs.length <= cap) return;
+  const [sx, sy] = LV.start, near = e => Math.abs(e.tx - sx) < 14 && Math.abs(e.fy - sy) < 7, order = zs.map(e => [near(e) && G.stage <= 4 ? -1 : R(), e]).sort((a, b) => a[0] - b[0]), drop = new Set(order.slice(0, zs.length - cap).map(q => q[1]));
+  LV.ents = LV.ents.filter(e => !drop.has(e)); if (LV.horde && G.stage <= 4) LV.horde = LV.horde.slice(0, Math.ceil(LV.horde.length * (0.4 + 0.15 * G.stage)));
+}
+const mercy = () => CONFIG.calmer ? Math.min(1, 0.35 + 0.075 * (G.stage - 1)) : 1;      // early stages hurt less (stage 1 = half damage, normal from stage 6)
 function loadLevel(idx, retry, seed, mapId) {
   MAPSEL = (mapId !== undefined && mapId !== null && MAPS[mapId]) || {}; if (MAPSEL.gen !== undefined) idx = MAPSEL.gen;
   const seed0 = seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0, R = makeRng(seed0); LVSEED = seed0;
-  const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : LEVELS[idx])(R); LV = L; grid = L.grid; if (CONFIG.easyPaths) easyPath(); if (!L.tutorial && !L.custom) L.title = 'STAGE ' + G.stage;
+  const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : LEVELS[idx])(R); LV = L; grid = L.grid; if (CONFIG.easyPaths) easyPath(); thinZombies(); if (!L.tutorial && !L.custom) L.title = 'STAGE ' + G.stage;
   Object.assign(G, { mapId: MAPSEL.gen !== undefined ? mapId : undefined, zid: 0, remotes: {}, level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], throws: [], zones: [], flashW: 0, boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
   G.gates = LV.gates; G.doors = LV.doors; G.lvT = 0; G.wave = null; G.exitLock = false; LV.nestN = LV.ents.filter(e => e.k === 'z' && e.type === 'nest').length;
@@ -3400,7 +3423,7 @@ function loadLevel(idx, retry, seed, mapId) {
   for (const e of LV.ents) {
     if (e.k === 'z') {
       { const nz = spawnZ(e.type, e.tx, e.fy, e.type === 'barrel' ? 1 : scale); if (!ZTYPES[nz.type].static && Math.random() < eliteP) makeElite(nz); }
-      if (!ZTYPES[e.type].static && Math.random() < 0.4 * (teamN() - 1) + 0.03 * (G.stage - 1) && e.type !== 'brute' && navValid(e.tx + 1, e.fy - 1)) spawnZ(e.type, e.tx + 1, e.fy, scale);
+      if (!ZTYPES[e.type].static && Math.random() < 0.4 * (teamN() - 1) + (CONFIG.calmer && G.stage < 6 ? 0 : 0.03 * (G.stage - 1)) && e.type !== 'brute' && navValid(e.tx + 1, e.fy - 1)) spawnZ(e.type, e.tx + 1, e.fy, scale);
     } else if (e.k === 'f') { const d = FURN_DEF[e.kind]; G.furn.push({ kind: e.kind, x: e.tx * T + ((d.w > T ? 2 * T : T) - d.w) / 2, y: e.fy * T - d.h, w: d.w, h: d.h, loot: e.loot.slice(), open: false }); }
     else if (e.k === 'i') dropItem(e.type, e.tx * T + T / 2, e.fy * T - 1, e.gun, true);
   }
@@ -4177,7 +4200,7 @@ function stepPlayer(p, raw, dt) {
   else {
     p.coyote = p.onGround ? C.coyote : p.coyote - dt;
     if (inp.downP && p.onGround && Math.abs(p.vx) > 140 && p.slide <= 0 && !p.crouch) {
-      p.slide = C.slideTime; setHeight(p, LOW_H); p.vx = Math.sign(p.vx) * Math.max(Math.abs(p.vx) + 120, C.slideSpeed);
+      p.slide = C.slideTime; setHeight(p, LOW_H); p.vx = Math.sign(p.vx) * Math.min(C.slideSpeed * 1.15, Math.max(Math.abs(p.vx) + 120, C.slideSpeed));
       p.face = Math.sign(p.vx); SFX.play('slide'); dust(p.x + p.w / 2, p.y + p.h, 6);
     }
     if (p.slide > 0) {
@@ -4218,8 +4241,10 @@ function stepPlayer(p, raw, dt) {
     p.gs = zn === 'water' ? 0.32 : zn === 'sand' ? 0.5 : zn === 'up' ? 0.4 : 1; p.fallCap = zn === 'water' ? 130 : zn === 'sand' ? 95 : 0;
     if (zn === 'water' && inp.jump) p.vy = Math.max(p.vy - 3200 * dt, -250);
     if (zn === 'up') p.vy = Math.max(p.vy - 4200 * dt, -340);
-    { const wind = ((zn === 'windL' ? -1100 : zn === 'windR' ? 1100 : 0) + gustNow() * 650) * (p.onGround ? 1.7 : 1); if (wind && p.slide <= 0) p.vx += wind * dt; }
+    { const wind = ((zn === 'windL' ? -1100 : zn === 'windR' ? 1100 : 0) + gustNow() * 650) * (p.onGround ? 1.7 : 1); if (wind && p.slide <= 0) { const top = Math.abs(wind) > 1200 ? 420 : 300, dir = Math.sign(wind); if (p.vx * dir < top) p.vx = Math.min(top, p.vx * dir + Math.abs(wind) * dt) * dir; } }
     if (zn === 'sand' && p.onGround) { p.sandT = (p.sandT || 0) + dt; if (p.sandT > 2.2 && p.inv <= 0) { hurtPlayer(p, 5, 0, true); p.sandT = 1.6; } } else p.sandT = 0;
+    { const cap = C.sprintSpeed * spMul * 1.3; if (Math.abs(p.vx) > cap && !(p.dashT > 0) && !(p.noCut > 0)) p.vx = approach(p.vx, Math.sign(p.vx) * cap, (p.onGround ? 2600 : 900) * dt); }      // never faster than a sprint for long (ice + wind + slide-jumps used to stack up)
+    if (!Number.isFinite(p.vx) || !Number.isFinite(p.vy)) { p.vx = 0; p.vy = 0; }
     moveBody(p, dt);
     if (G.n > 1 && p.vy >= 0) for (const o of G.players) {      // stand on a teammate's head
       if (o === p || o.dead || o.downed) continue;
@@ -4505,7 +4530,7 @@ function fireGun(p, gd) {
 function hurtPlayer(p, dmg, dir, raw) {
   if (p && p.downed && Net.online && !p.dead && screen === 'play' && !(p.inv > 0)) { p.bleed = Math.max(0.5, p.bleed - Math.max(1, dmg) * 0.25); p.inv = 0.6; numPop(p.x + p.w / 2, p.y - 10, 'HURRY!', '#ff5a5a'); SFX.play('hurt', 0.2); return; }
   if (!p || p.inv > 0 || screen !== 'play' || p.hp <= 0 || p.dead || p.downed) return;
-  if (!raw) dmg *= (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (G.stage - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
+  if (raw) dmg *= mercy(); else dmg *= mercy() * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (G.stage - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
   misHit(p);
   if (p.shield > 0) {      // the shield soaks up damage first
     const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; p.shieldFlash = 0.35; numPop(p.x + p.w / 2, p.y - 6, '-' + Math.round(ab), '#5ad1ff'); burst(p.x + p.w / 2, p.y + 20, 6, { colors: ['#5ad1ff', '#ffffff'], smin: 80, smax: 220, life: 0.3 }); SFX.play('stun', 0.05);
@@ -6998,6 +7023,7 @@ function render() {
   if (G.remotes) for (const id in G.remotes) drawRemote(G.remotes[id]);
   drawMission();
   if (G.need > 0 || misLocked()) drawExitLock();
+  if (G.mis) drawGuide();
   for (const p of G.players) { drawPwAura(p); drawRope(p); drawPlayer(p); drawShieldFx(p); }
   if (G.players[0] && !G.players[0].dead && !G.players[0].downed && screen === 'play') drawHookMeter(G.players[0]);
   ctx.lineCap = 'round';
@@ -7043,7 +7069,7 @@ function render() {
   if (shopOpen) inMenuSpace(() => { drawShop(); drawLiveNote(); });
   if (pwPick && screen === 'play' && !paused && !shopOpen) inMenuSpace(drawPwPick);
   if (emoteMenu && screen === 'play' && !paused && !pwPick) inMenuSpace(emoteMenu === 'chat' ? drawChatMenu : drawEmoteMenu);
-  if (touchUI && innerHeight > innerWidth) { dim(0.94); heading('Turn your phone sideways', H / 2 - 10, UI.gold, 34); ui('Dead Drop plays in landscape', W / 2, H / 2 + 34, 16, UI.dim, 'center', 700); }
+  if (touchUI && viewSize()[1] > viewSize()[0]) { dim(0.94); heading('Turn your phone sideways', H / 2 - 10, UI.gold, 34); ui('Dead Drop plays in landscape', W / 2, H / 2 + 34, 16, UI.dim, 'center', 700); }
   cv.style.cursor = screen === 'play' && aimMode === 'mouse' && !paused && !emoteMenu && !pwPick && !shopOpen && !hudBtns().some(b => inRect(mouse.x, mouse.y, b.r)) ? 'none' : uiHover ? 'pointer' : 'default';
 }
 function drawTouch() {
@@ -9320,10 +9346,12 @@ function misSpots() {      // every tile you can stand on, get to with normal ju
   for (let y = 2; y < LV.h - 1; y++) for (let x = 2; x < w - 2; x++) { const a = y * w + x; if (seen[a] && back[a] && m.stand(x, y) && navValid(x, y) && Math.abs(x - sx) > 5 && tileAt(x, y + 1) !== CRUMB && ![ELEC, PISTON, QSAND, WATER, WINDUP].includes(tileAt(x, y)) && !(LV.sea && y * T > LV.sea.base - 4) && (LV.exitY !== undefined || x * T < LV.exitX - T)) out.push([x, y]); }
   return out;
 }
-function misPick(R, jobs) {      // a mission you have not had yet, about as big as your stage
-  const base = Math.min(4, Math.floor((G.stage - 1) / 3)), ok = m => jobs.includes(m.j) && Math.abs(m.s - base) <= 1, all = MISSIONS.filter(ok);
+const MIS_EASY = ['rescue', 'scavenge', 'heist', 'climb', 'gold', 'targets'], MIS_MID = ['blackout', 'bounty', 'zone', 'courier', 'bomb', 'combo'], MIS_KIND = ['classic', 'swift', 'spring', 'hooks', 'vamp', 'gold', 'moon'];
+function misPick(R, jobs) {      // a mission you have not had yet, about as big as your stage. Easy jobs and friendly twists first
+  const st = G.stage, base = Math.min(4, Math.floor((st - 1) / 4)), allowJ = j => st >= 9 || MIS_EASY.includes(MIS_JOBS[j].id) || (st >= 5 && MIS_MID.includes(MIS_JOBS[j].id)), allowW = w => st >= 9 || MIS_KIND.includes(MIS_TWISTS[w].id) && (st >= 3 || MIS_TWISTS[w].id === 'classic' || MIS_TWISTS[w].id === 'swift' || MIS_TWISTS[w].id === 'spring');
+  let ok = m => jobs.includes(m.j) && allowJ(m.j) && allowW(m.w) && (st <= 3 ? m.s === 0 : Math.abs(m.s - base) <= 1); if (!MISSIONS.some(ok)) ok = m => jobs.includes(m.j) && allowW(m.w) && m.s <= base + 1; const all = MISSIONS.filter(ok);
   if (Net.online) return all[R.i(0, all.length - 1)];
-  const seen = MisSeen.load(); let fresh = all.filter(m => !seen.has(m.id) && m.j !== G.lastJob); if (!fresh.length) fresh = MISSIONS.filter(m => jobs.includes(m.j) && !seen.has(m.id)); if (!fresh.length) fresh = all;
+  const seen = MisSeen.load(); let fresh = all.filter(m => !seen.has(m.id) && m.j !== G.lastJob); if (!fresh.length) fresh = all.filter(m => m.j !== G.lastJob); if (!fresh.length) fresh = all;
   return fresh[Math.floor(Math.random() * fresh.length)];
 }
 function misSetup(force) {      // called at the end of loadLevel (online everyone gets the same mission from the level seed)
@@ -9346,7 +9374,7 @@ function misSetup(force) {      // called at the end of loadLevel (online everyo
     items.forEach((o, i) => { o.x = (o.tx + 0.5) * T; o.y = (o.ty + 1) * T; o.i = i; o.p = 0; o.done = false; o.h = J.id === 'targets' ? 1.5 * T : 0; });
   }
   let dist = 0; { let px = LV.start[0], py = LV.start[1]; for (const o of items.slice().sort((a, b) => a.tx - b.tx)) { dist += Math.hypot(o.tx - px, o.ty - py); px = o.tx; py = o.ty; } }
-  const time = J.time ? Math.round(J.time + dist * 0.45 + n * (J.hold + 3)) : 0;
+  const time = J.time ? Math.round((J.time + dist * 0.6 + n * (J.hold + 4)) * (G.stage <= 3 ? 1.6 : 1)) : 0;
   G.mis = { id: d.id, job: J.id, J, tw: W2.id, name: d.name, n, c: 0, items, state: 'on', bonus, t: 0, time, left: time, pay: misPayFor(d, G.stage), cut: 1, hits: 0, maxHits: 2 + (d.s < 2 ? 1 : 0), gap: 0, fuse: 0, hot: false, ghost: null, storm: 3, ids: null };
   G.lastJob = d.j;
   if (!bonus) { G.need = G.got = G.left = 0; G.exitLock = true; }      // the mission replaces "squash half of the zombies"
@@ -9488,12 +9516,34 @@ function drawMission() {      // in the world, under the players
   if (M.flash) { ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(M.flash.x, M.flash.y); for (let i = 1; i < 8; i++) ctx.lineTo(M.flash.x + (i % 2 ? 22 : -22), M.flash.y - i * 90); ctx.stroke(); }
   ctx.restore();
 }
+const MIS_DO = {      // the word over the thing you need to go to
+  rescue: 'FREE ME!', heist: 'GRAB', hunted: 'KEY', blackout: 'START', scavenge: 'GRAB', zone: 'STAND HERE', bounty: 'SQUASH', defuse: 'DEFUSE', targets: 'SHOOT', race: 'GO!', ritual: 'LIGHT', gold: 'GRAB', climb: 'RAISE FLAG',
+};
+function misTarget() {      // where the player should go right now: { x, y, word }
+  const M = G.mis, me = G.players[0]; if (!M || !me) return null;
+  if (M.state !== 'on') { if (G.exitLock || screen !== 'play') return null; return LV.exitY !== undefined ? { x: LV.exitX + T / 2, y: LV.exitY, word: 'EXIT' } : LV.exitX < LV.w * T ? { x: LV.exitX + 40, y: me.y + me.h, word: 'EXIT', line: true } : null; }
+  if (M.job === 'bounty') { let b = null; for (const z of G.zs) if (!z.dead && M.ids && M.ids.includes(z.nid) && (!b || Math.abs(z.x - me.x) < Math.abs(b.x - me.x))) b = z; return b ? { x: b.x + b.w / 2, y: b.y + b.h, word: 'SQUASH', z: true } : null; }
+  if (!M.J.act) return null;
+  const left = M.items.filter(o => !o.done), it = M.J.ord ? left[0] : left.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; if (!it) return null;
+  const word = M.job === 'bomb' ? (it.i % 2 ? 'DROP IT HERE' : 'PICK UP') : M.job === 'courier' ? (it.i % 2 ? 'DELIVER' : 'PICK UP') : MIS_DO[M.job];
+  return { x: it.x, y: it.y - it.h, word, it };
+}
+function drawGuide() {      // a big arrow next to you that always points at where to go next, with how far it is
+  const M = G.mis, me = G.players[0], tg = misTarget(); if (!tg || !me || me.dead || me.downed || screen !== 'play') return;
+  const mx = me.x + me.w / 2, my = me.y - 4, dx = tg.x - mx, dy = tg.line ? 0 : tg.y - 30 - my, d = Math.hypot(dx, dy), col = M.state === 'on' ? M.J.col : '#7dff8a', t = G.t;
+  if (d > 70) { const a = Math.atan2(dy, dx), r = 62 + Math.sin(t * 6) * 6, ax = mx + Math.cos(a) * r, ay = my - 26 + Math.sin(a) * r;
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-10, -17); ctx.lineTo(-3, 0); ctx.lineTo(-10, 17); ctx.closePath(); fs(col, 4); ctx.restore();
+    txt(Math.max(1, Math.round(d / T)) + 'm', mx + Math.cos(a) * (r + 34), my - 26 + Math.sin(a) * (r + 34), 13, '#ffffff', 'center', 4); }
+  const bx = tg.x, by = (tg.z ? tg.y - 70 : tg.y - 96) + Math.sin(t * 5) * 7;      // a bouncing arrow + word over the goal
+  ctx.beginPath(); ctx.moveTo(bx - 15, by - 12); ctx.lineTo(bx + 15, by - 12); ctx.lineTo(bx, by + 8); ctx.closePath(); fs(col, 4); txt(tg.word, bx, by - 30, 15, col, 'center', 5);
+  if (tg.it && tg.it.p > 0 && tg.it.p < 1) txt('STAY HERE...', bx, by - 52, 13, '#ffffff', 'center', 4);
+}
 const MIS_HOW = {      // told to the player in the panel at the top of the screen
-  rescue: 'Follow the arrow. Stand by a cage to free them', heist: 'Follow the arrow. Stand by the cash to grab it', hunted: 'Touch every key. Shoot the ghost to slow it down',
-  blackout: 'Follow the arrow. Stand by a generator to start it', bomb: 'Touch the bomb, then run to the red X', scavenge: 'Follow the arrow and touch every box', zone: 'Stand inside the purple box and stay alive',
-  bounty: 'Follow the arrow. Squash zombies with a red !', defuse: 'Stand by each red bomb before time runs out', targets: 'Shoot or touch every flying target', race: 'Touch the flags in order before time runs out',
-  ritual: 'Stand by altar 1, then 2, then 3...', courier: 'Touch the package, then take it to the mailbox', combo: 'Keep squashing! 7 seconds between each one', air: 'Jump or grapple, then squash before you land',
-  untouch: 'Squash zombies without getting hurt', gold: 'Touch all the gold coins before time runs out', climb: 'Follow the arrow up. Stand by each flag',
+  rescue: 'Follow the big arrow. Stand next to each cage for a moment', heist: 'Follow the arrow, touch the cash, then run to the exit', hunted: 'Follow the arrow to each key. Shoot the ghost to stop it',
+  blackout: 'Follow the arrow. Stand next to each generator', bomb: 'Follow the arrow: pick up the bomb, then drop it on the X', scavenge: 'Follow the arrow and touch each box', zone: 'Follow the arrow, then stand in the purple box',
+  bounty: 'Follow the arrow. Squash the zombies with a red !', defuse: 'Follow the arrow. Stand next to each bomb', targets: 'Follow the arrow. Shoot (or touch) each target', race: 'Follow the arrow through each flag',
+  ritual: 'Follow the arrow. Stand next to each altar', courier: 'Follow the arrow: pick up, then deliver', combo: 'Squash zombies quickly, one after another', air: 'Jump, then squash zombies before you land',
+  untouch: 'Squash zombies. Try not to get hit', gold: 'Follow the arrow and touch each coin', climb: 'Follow the arrow up. Stand next to each flag',
 };
 function drawMissionBanner(y) {      // top of the screen: which mission, what to do, how far you are
   const M = G.mis, room = W - 560, how = M.state === 'go' ? 'Go to the EXIT. Every hit drops some cash' : M.job === 'bomb' && M.hot ? 'Run to the red X before it blows!' : MIS_HOW[M.job], lines = [[(M.bonus ? 'BONUS MISSION: ' : 'MISSION: ') + M.name + '   +' + Math.round(M.pay * M.cut), 13, M.J.col], [misText(), 20, UI.gold], [how, 14, '#ffffff']];
@@ -9538,7 +9588,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undefined') ? 'title' : 'lang'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
