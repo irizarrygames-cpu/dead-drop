@@ -213,7 +213,14 @@ const EMOTE_LIST = [['hero', 'HAPPY HERO'], ['zlaugh', 'ZOMBIE LOL'], ['thumbsup
   ['jumper', 'JUMPER'], ['flyer', 'BAT ZOMBIE'], ['boss', 'BIG BOSS'], ['pizza', 'PIZZA'], ['cake', 'CAKE'], ['flagc', 'FINISH FLAG'], ['flagw', 'WHITE FLAG'], ['hourglass', 'HURRY'], ['note', 'MUSIC'], ['disco', 'DISCO BALL'],
   ['rocket', 'ROCKET'], ['gem', 'GEM'], ['magnet', 'MAGNET'], ['clover', 'LUCKY'], ['rainbow', 'RAINBOW'], ['crown', 'CROWN'], ['trophy', 'TROPHY'], ['medal', 'MEDAL'], ['fist', 'FIST BUMP'], ['gg', 'GG SIGN'],
   ['cat', 'CAT'], ['dog', 'DOG'], ['panda', 'PANDA'], ['bear', 'BEAR'], ['bunny', 'BUNNY'], ['fox', 'FOX'], ['frog', 'FROG'], ['pig', 'PIG'], ['alien', 'ALIEN'], ['robot', 'ROBOT'], ['unicorn', 'UNICORN'], ['dragon', 'DRAGON'], ['penguin', 'PENGUIN'], ['owl', 'OWL'], ['bee', 'BEE'], ['butterfly', 'BUTTERFLY'], ['snail', 'SNAIL'], ['sword', 'SWORD'], ['axe', 'AXE'], ['bow', 'BOW'], ['potion', 'POTION'], ['scroll', 'SCROLL'], ['wand', 'MAGIC WAND'], ['ring', 'RING'], ['diamond', 'DIAMOND'], ['moon', 'MOON'], ['sun', 'SUN'], ['cloud', 'CLOUD'], ['umbrella', 'UMBRELLA'], ['flower', 'FLOWER'], ['mushroom', 'MUSHROOM'], ['cactus', 'CACTUS'], ['tree', 'TREE'], ['ufo', 'UFO'], ['planet', 'PLANET'], ['comet', 'COMET'], ['tornado', 'TORNADO'], ['wave', 'BIG WAVE'], ['volcano', 'VOLCANO'], ['anchor', 'ANCHOR'], ['compass', 'COMPASS'], ['lantern', 'LANTERN'], ['lock', 'LOCK'], ['gift', 'GIFT'], ['balloon', 'BALLOON'], ['donut', 'DONUT'], ['icecream', 'ICE CREAM'], ['burger', 'BURGER'], ['coffee', 'COFFEE'], ['controller', 'GAMER']];
+const NEWE2 = [['hdance', 'HERO DANCE'], ['hlaugh', 'CRY LAUGHING'], ['hrage', 'RAGE'], ['hcool2', 'DEAL WITH IT'], ['hlove2', 'IN LOVE'], ['hcry2', 'CRYING RIVER'], ['hsleep2', 'NAP TIME'], ['hdizzy', 'DIZZY'], ['hmind', 'MIND BLOWN'], ['hgg', 'GG WP'],
+  ['zdance', 'ZOMBIE DANCE'], ['zchomp', 'CHOMP CHOMP'], ['zrage', 'ZOMBIE RAGE'], ['zcry', 'SAD ZOMBIE'], ['zlove', 'ZOMBIE CRUSH'], ['fwork', 'FIREWORKS'], ['hbeat', 'HEARTBEAT'], ['sstar', 'SUPERSTAR'], ['onfire', 'ON FIRE'], ['thunder', 'THUNDER'],
+  ['rbow2', 'DOUBLE RAINBOW'], ['kaboom', 'KABOOM'], ['boo', 'BOO!'], ['abduct', 'ABDUCTION'], ['blastoff', 'BLAST OFF'], ['champ', 'CHAMPION'], ['royal2', 'ROYALTY'], ['dhands', 'SPINNING GEM'], ['mrain', 'MONEY RAIN'], ['dice', 'LUCKY ROLL'],
+  ['ticktock', 'TICK TOCK'], ['vibe', 'VIBING'], ['skull2', 'SKULL LAUGH'], ['bigbrain', 'BIG BRAIN'], ['watch', 'WATCHING YOU'], ['hi', 'WAVE HI'], ['clap', 'CLAP CLAP'], ['hundred', '100'], ['okay', 'OK!'], ['lol2', 'LOL LOL'],
+  ['ez', 'EZ'], ['pog', 'POG'], ['portal2', 'PORTAL'], ['bhole', 'BLACK HOLE'], ['meteor', 'METEOR'], ['twister', 'TWISTER'], ['pparty', 'PIZZA PARTY'], ['swing', 'SWING'], ['dfire', 'DRAGON FIRE'], ['omega', 'OMEGA']];
+const NEWE2_RAR = [2,2,2,3,2,2,1,2,3,2, 2,2,2,1,2,3,2,3,3,3, 3,3,2,3,3,4,4,4,3,2, 2,2,3,3,3,1,1,2,1,1, 2,2,3,4,3,3,2,4,4,4];      // the 50 animated emotes: rare to mythic
 const NEWE_RAR = [1,1,2,1,1,2,1,1,2,2,3,4,2,2,1,2,1,2,2,2,3,2,3,3,4,2,2,1,1,1,1,1,1,3,3,3,3,2,3,2,2,2,2,3,1,1,1,2,1,3];      // rarity of each of the 50 newest emotes (0 common ... 4 mythic)
+EMOTE_LIST.push(...NEWE2);
 const CHAT_MULT = {      // premium items cost 2x / 3x / 4x / 5x more
   'Thanks for the revive!': 2, 'Great teamwork!': 2, 'Boss is down!': 3, "You're the best!": 3, 'Zombie party!': 4, 'Eat lead!': 4, 'Too easy!': 5,
   SHOTGUN: 2, RIFLE: 2, GRAPPLE: 2, TURRET: 2, 'LAND MINE': 2, MEDKIT: 2, 'LOOT CHEST': 2, 'DISCO BALL': 2, ROCKET: 2, MAGNET: 2,
@@ -257,11 +264,76 @@ const SKIN_ROLES = [['KING', 'crown', '', 'cape'], ['WIZARD', 'wizard', '', 'cap
   const hairs = ['#3a2618', '#1b1b2a', '#7a3a1a', '#e8d080', '#c0300a', '#2a1a10'], tones = ['#f1c39b', '#c98d62', '#e8b48c', '#f4c8a0', '#8a5a3a', '#ffd8c0'];
   NEWS.forEach(([name, c, band, hat, face, back], n) => SKINS.push({ id: 'n' + n, name, price: 4000 + n * 60, jacket: c, dark: mixHex(c, '#000000', 0.28), band, pants: mixHex(band, '#000000', 0.6), hair: hairs[n % 6], skin: tones[(n * 5 + 2) % 6], tag: mixHex(c, '#ffffff', 0.45), pack: band, hat, face: face || undefined, back: back || undefined, aura: c }));
 }
+// 50 rare skins (ids r0-r49): new hats, faces, back items and a moving particle effect (fx). 10 epic, 25 legendary, 15 mythic
+{
+  const RS = [      // name, colour, 2nd colour, hat, face, back, fx
+    ['COURT JESTER', '#9b59d0', '#ffd21e', 'jester', 'stareyes', '', 'spark'], ['RONIN', '#3a3f55', '#e0262c', 'samurai', 'mask', 'sword', ''], ['PUMPKIN KING', '#ff8a1a', '#3a2a1a', 'pumpkin', '', 'cape', 'flame'], ['STARDUST UNICORN', '#ffd0f0', '#8fe0ff', 'unihorn', 'heartglasses', 'wings', 'rainbow'], ['DINO KID', '#4ab84a', '#ffd21e', 'dino', '', 'tail', ''],
+    ['ICE EMPRESS', '#bfefff', '#ffffff', 'icecrown', '', 'wings', 'snow'], ['ROCK LEGEND', '#1a1a2a', '#ff2fa8', 'mohawk', 'shades', 'guitar', 'bolt'], ['FOX SPIRIT', '#ff8a3a', '#ffffff', 'catears', '', 'tail', 'spark'], ['BUBBLE DIVER', '#2fb0e8', '#ffd21e', 'helmet', 'visor', 'jetpack', 'bubble'], ['VOID WALKER', '#2a1840', '#b04aff', 'hood', 'cyber', 'cape', 'void'],
+    ['SAMURAI GOLD', '#f0b000', '#c0143c', 'samurai', '', 'sword', 'spark'], ['HEARTBREAKER', '#ff4d6a', '#ffffff', 'party', 'heartglasses', 'wings', 'hearts'], ['THUNDER GOD', '#3a5ab0', '#fff06a', 'viking', 'cyber', 'cape', 'bolt'], ['INFERNO', '#c0300a', '#ffb02a', 'horns', 'cyber', 'batwings', 'flame'], ['BLIZZARD', '#e8f4ff', '#6ab8e8', 'icecrown', 'goggles', 'cape', 'snow'],
+    ['NEON FOX', '#ff2fa8', '#2fe0ff', 'catears', 'visor', 'tail', 'rainbow'], ['STAR KNIGHT', '#c8d0e8', '#ffd21e', 'knight', 'stareyes', 'sword', 'spark'], ['DEEP SEA', '#0a3a6a', '#2fe0c8', 'pirate', 'goggles', '', 'bubble'], ['SHADOW FOX', '#1a1a26', '#ff3a3f', 'catears', 'mask', 'tail', 'void'], ['GOLDEN DINO', '#ffd21e', '#ff5a1a', 'dino', 'shades', 'tail', 'spark'],
+    ['CANDY JESTER', '#ff9ad0', '#8fe0ff', 'jester', 'heartglasses', '', 'hearts'], ['LAVA SAMURAI', '#ff4a1a', '#1a1a1a', 'samurai', 'cyber', 'sword', 'flame'], ['MOON UNICORN', '#e8eef8', '#9b59d0', 'unihorn', 'stareyes', 'wings', 'spark'], ['GHOST PIRATE', '#9fe8ff', '#2a2a3a', 'pirate', 'eyepatch', 'sword', 'void'], ['ROCKSTAR RUBY', '#e0143c', '#ffd21e', 'mohawk', 'stareyes', 'guitar', 'spark'],
+    ['STORM DRAGON', '#2a4a7a', '#46d9ff', 'dino', 'cyber', 'batwings', 'bolt'], ['SNOW FOX', '#ffffff', '#8fd8ff', 'catears', '', 'tail', 'snow'], ['PUMPKIN WITCH', '#3a1a4a', '#ff8a1a', 'wizard', 'stareyes', 'cape', 'void'], ['DISCO KING', '#c050f0', '#ffd21e', 'crown', 'shades', 'guitar', 'rainbow'], ['CORAL QUEEN', '#ff7a5a', '#2fe0c8', 'icecrown', 'heartglasses', 'wings', 'bubble'],
+    ['ARCADE HERO', '#2f7bff', '#ff2fa8', 'headphones', 'cyber', 'jetpack', 'rainbow'], ['WAR CHIEF', '#8a3a1a', '#ffd21e', 'viking', 'mustache', 'sword', 'flame'], ['LOVE ANGEL', '#ffe0ec', '#ff4d6a', 'halo', 'heartglasses', 'wings', 'hearts'], ['GALAXY JESTER', '#2a1a6a', '#ff6aff', 'jester', 'stareyes', 'cape', 'spark'], ['RAINBOW DINO', '#ff6aa8', '#46d9ff', 'dino', 'heartglasses', 'tail', 'rainbow'],
+    ['THE STORM', '#1a2a4a', '#fff06a', 'icecrown', 'cyber', 'batwings', 'bolt'], ['PHOENIX LORD', '#ff7a1a', '#ffe680', 'crown', 'stareyes', 'wings', 'flame'], ['ABYSS KING', '#0a0a1a', '#b04aff', 'crown', 'cyber', 'batwings', 'void'], ['CELESTIAL', '#fff6d6', '#8fd8ff', 'halo', 'stareyes', 'wings', 'spark'], ['ETERNAL FROST', '#d8f4ff', '#3a6ae0', 'icecrown', 'cyber', 'wings', 'snow'],
+    ['SHOGUN', '#7a0a1a', '#ffd21e', 'samurai', 'mask', 'sword', 'flame'], ['UNICORN KING', '#ffffff', '#ff6aff', 'unihorn', 'shades', 'cape', 'rainbow'], ['NINE TAILS', '#ffb04a', '#ff3a3f', 'catears', 'stareyes', 'tail', 'flame'], ['ROCK GOD', '#2a0a2a', '#ffd21e', 'horns', 'shades', 'guitar', 'bolt'], ['DEEP VOID', '#000010', '#4fe3ff', 'hood', 'cyber', 'cape', 'void'],
+    ['T-REX KING', '#2a6a2a', '#ffd21e', 'dino', 'cyber', 'tail', 'flame'], ['QUEEN OF HEARTS', '#c0143c', '#ffffff', 'crown', 'heartglasses', 'cape', 'hearts'], ['OCEAN SPIRIT', '#1a7aa0', '#bfefff', 'halo', 'goggles', 'wings', 'bubble'], ['COSMIC JESTER', '#000010', '#ffd21e', 'jester', 'cyber', 'batwings', 'rainbow'], ['ZOMBIE SLAYER', '#2a2a2a', '#7dff4a', 'samurai', 'stareyes', 'sword', 'bolt']];
+  const hairs = ['#3a2618', '#1b1b2a', '#7a3a1a', '#e8d080', '#c0300a', '#2a1a10'], tones = ['#f1c39b', '#c98d62', '#e8b48c', '#f4c8a0', '#8a5a3a', '#ffd8c0'];
+  RS.forEach(([name, c, band, hat, face, back, fx], n) => SKINS.push({ id: 'r' + n, name, price: 6000 + n * 80, jacket: c, dark: mixHex(c, '#000000', 0.3), band, pants: mixHex(band, '#000000', 0.6), hair: hairs[(n + 3) % 6], skin: tones[(n * 5 + 1) % 6], tag: mixHex(c, '#ffffff', 0.45), pack: band, hat, face: face || undefined, back: back || undefined, aura: n >= 10 ? c : undefined, fx: fx || undefined, rare: n < 10 ? 2 : n < 35 ? 3 : 4 }));
+}
 const skinById = id => SKINS.find(k => k.id === id) || null;
 // ----- RARITY: every skin and every emote has one -----
 const RARITY = [{ name: 'COMMON', col: '#8a94c8' }, { name: 'RARE', col: '#2fb0e8' }, { name: 'EPIC', col: '#c050f0' }, { name: 'LEGENDARY', col: '#f0b000' }, { name: 'MYTHIC', col: '#ff3a6a' }];
-SKINS.forEach((k, i) => { k.rar = i < 40 ? 0 : i < 80 ? 1 : i < 110 ? 2 : i < 128 ? 3 : i < 134 ? 4 : (i - 134 < 8 ? 2 : i - 134 < 28 ? 3 : 4); });
-{ const nOld = CHAT_TEXT.slice(0, 70).length; CHAT.forEach((c, i) => { c.rar = CHAT_FREE.includes(i) ? 0 : c.t === 's' ? Math.min(4, Math.max(0, (c.mult || 1) - 1)) : i >= nOld + 80 ? NEWE_RAR[i - nOld - 80] : (c.mult > 1 ? Math.min(4, c.mult - 1) : (i % 3 === 0 ? 1 : 0)); }); }
+SKINS.forEach((k, i) => { k.rar = k.rare !== undefined ? k.rare : i < 40 ? 0 : i < 80 ? 1 : i < 110 ? 2 : i < 128 ? 3 : i < 134 ? 4 : (i - 134 < 8 ? 2 : i - 134 < 28 ? 3 : 4); });
+{ const nOld = CHAT_TEXT.slice(0, 70).length; CHAT.forEach((c, i) => { c.rar = CHAT_FREE.includes(i) ? 0 : c.t === 's' ? Math.min(4, Math.max(0, (c.mult || 1) - 1)) : i >= nOld + 80 ? NEWE_RAR.concat(NEWE2_RAR)[i - nOld - 80] : (c.mult > 1 ? Math.min(4, c.mult - 1) : (i % 3 === 0 ? 1 : 0)); }); }
+
+// ===== 50 CLASSES (won in crates): each one changes how you play. Bonuses, a POWER (key F / POW button) and sometimes a TRAIT =====
+// [name, rarity, colour, power (an ability id), power cooldown x, bonuses (same keys as power-ups; negative = a downside), trait]
+const CLASS_DEFS = [
+  ['SCOUT', 1, '#7dff8a', 'dash', 0.9, { spd: 0.12, jump: 0.06 }, ''], ['BRUISER', 1, '#ff8a3a', 'slam', 1, { maxhp: 25, kb: 0.4, spd: -0.05 }, ''], ['MEDIC', 1, '#7dff8a', 'qheal', 0.8, { regen: 2, bandage: 1 }, ''],
+  ['GUNSLINGER', 1, '#ffe04a', 'rapid', 1, { rate: 0.12, reload: 0.15 }, ''], ['TREASURE HUNTER', 1, '#ffd21e', 'pull', 0.8, { coins: 0.25, magnet: 120 }, ''], ['CLIMBER', 1, '#5ad1ff', 'leap', 0.8, { hook: 1, range: 0.15 }, ''],
+  ['GUARDIAN', 1, '#9aa8c0', 'barrier', 0.9, { armor: 0.12, shield: 15, spd: -0.05 }, ''], ['SHARPSHOOTER', 1, '#46d9ff', 'dmgup', 1, { crit: 0.12, pierce: 1 }, ''], ['BRAWLER', 1, '#c0a080', 'shock', 1, { kb: 0.5, maxhp: 10 }, 'slider'],
+  ['SURVIVOR', 1, '#a8d050', 'regen', 1, { iframe: 0.3, regen: 2 }, 'stillheal'],
+  ['FROST MAGE', 2, '#9be8ff', 'frost', 0.9, { frost: 0.3, armor: 0.05 }, 'aura'], ['PYROMANCER', 2, '#ff7a2a', 'fire', 0.9, { boom: 18, dmg: 0.08 }, ''], ['STORM CALLER', 2, '#fff59a', 'bolt', 0.9, { chain: 0.2, rate: 0.06 }, ''],
+  ['VENOM', 2, '#7dff4a', 'slowf', 1, { poison: 0.35, spd: 0.04 }, ''], ['NINJA', 2, '#3a3f55', 'blink', 0.8, { spd: 0.12, iframe: 0.4, maxhp: -15 }, 'dbljump'], ['BERSERKER', 2, '#ff3a3a', 'rage', 0.9, { dmg: 0.1, armor: -0.1 }, 'berserk'],
+  ['VAMPIRE', 2, '#c0307a', 'vamp', 0.9, { vamp: 3, maxhp: -10 }, ''], ['ENGINEER', 2, '#f2c032', 'turret', 0.8, { reload: 0.15, ammo: 0.1 }, ''], ['ACROBAT', 2, '#ff9ad5', 'leap', 0.7, { jump: 0.15, spd: 0.08 }, 'dbljump'],
+  ['RICOCHET', 2, '#ff4dc4', 'rapid', 0.9, { bounce: 2, rate: 0.08 }, ''], ['SKY DIVER', 2, '#46a8ff', 'dash', 0.9, { jump: 0.1 }, 'airdmg'], ['GLIDER', 2, '#bfefff', 'leap', 0.8, { hook: 1, range: 0.2 }, 'feather'],
+  ['HOT STREAK', 2, '#ff6a2a', 'haste', 0.8, { spd: 0.08 }, 'streak'], ['DEMOLITION', 2, '#ff5a1a', 'meteor', 1.2, { boom: 25, kb: 0.3, maxhp: -10 }, ''], ['PALADIN', 2, '#ffe9a8', 'hteam', 0.9, { armor: 0.15, maxhp: 20, spd: -0.08 }, ''],
+  ['GAMBLER', 2, '#c050f0', 'over', 1.1, { crit: 0.25, coins: 0.2, armor: -0.1 }, ''], ['TANK', 2, '#6b7a99', 'barrier', 0.8, { maxhp: 60, armor: 0.1, spd: -0.15 }, ''], ['SHADOW', 2, '#24283a', 'ghost', 1.1, { iframe: 0.5, spd: 0.1, maxhp: -10 }, ''],
+  ['TIME KEEPER', 3, '#8a6aff', 'btime', 0.8, { rate: 0.1, reload: 0.2 }, ''], ['THUNDER LORD', 3, '#fff06a', 'bolt', 0.7, { chain: 0.3, stun: 0.1 }, ''], ['ICE QUEEN', 3, '#cfeeff', 'tstop', 1, { frost: 0.4, armor: 0.08 }, 'aura'],
+  ['PHOENIX', 3, '#ff8a3a', 'phoenix', 0.8, { regen: 3 }, 'laststand'], ['WARLORD', 3, '#c0143c', 'rage', 0.8, { dmg: 0.15, maxhp: 20 }, 'streak'], ['SPIDER', 3, '#5a2a9a', 'slowf', 0.8, { hook: 2, range: 0.3 }, 'feather'],
+  ['DRAGON KNIGHT', 3, '#2fcf6a', 'fire', 0.8, { boom: 20, armor: 0.1, maxhp: 20 }, ''], ['SNIPER ELITE', 3, '#2f7bff', 'dmgup', 0.9, { crit: 0.3, pierce: 2, dmg: 0.1, rate: -0.15 }, ''], ['MONK', 3, '#ffb36b', 'shock', 0.8, { iframe: 0.4, kb: 0.4 }, 'stillheal'],
+  ['BOMBER', 3, '#ff4d3a', 'meteor', 0.8, { boom: 30, armor: -0.08 }, ''], ['WIND RUNNER', 3, '#7ae0ff', 'dash', 0.6, { spd: 0.2, jump: 0.12 }, 'dbljump'], ['TURRET MASTER', 3, '#f2c032', 'turrets3', 0.8, { ammo: 0.2, reload: 0.2 }, ''],
+  ['LUCKY STAR', 3, '#ffd21e', 'pull', 0.6, { coins: 0.4, killcoin: 3, crit: 0.1 }, ''], ['STONE GOLEM', 3, '#8a8f9a', 'quake', 0.8, { maxhp: 80, armor: 0.2, spd: -0.18, kb: 0.6 }, 'laststand'],
+  ['GOD OF THUNDER', 4, '#fff6a0', 'bolt', 0.5, { chain: 0.45, stun: 0.15, rate: 0.12 }, 'airdmg'], ['ETERNAL', 4, '#7dff8a', 'phoenix', 0.7, { regen: 5, maxhp: 40 }, 'laststand'], ['VOID REAPER', 4, '#b04aff', 'ghost', 0.8, { vamp: 5, dmg: 0.2, iframe: 0.3 }, 'streak'],
+  ['CHRONOMANCER', 4, '#cfeeff', 'tstop', 0.7, { rate: 0.15, reload: 0.25 }, 'feather'], ['TITAN', 4, '#a08060', 'quake', 0.6, { maxhp: 100, armor: 0.25, kb: 0.8, spd: -0.12 }, 'berserk'], ['STORM DRAGON', 4, '#46d9ff', 'meteor', 0.6, { boom: 30, chain: 0.25, jump: 0.15 }, 'dbljump'],
+  ['SHADOW KING', 4, '#1a1a26', 'blink', 0.5, { spd: 0.18, iframe: 0.6, crit: 0.2 }, 'dbljump'], ['THE LAST HERO', 4, '#ff3a6a', 'over', 0.7, { dmg: 0.15, armor: 0.1, maxhp: 30, spd: 0.08, regen: 2 }, 'streak'],
+];
+const CLASSES = CLASS_DEFS.map(([name, rar, col, pow, cdx, fx, trait], i) => ({ id: 'c' + i, i, name, rar, col, pow, cdx, fx, trait }));
+const CLASS_BY = {}; CLASSES.forEach(c => { CLASS_BY[c.id] = c; });
+const TRAITS = { dbljump: 'Double jump in the air', berserk: 'Hits harder the more hurt you are', streak: 'Fast kills stack +8% damage (up to +40%)', airdmg: '+50% damage while in the air', laststand: 'Once a level: a deadly hit leaves you on 1 HP',
+  aura: 'Zombies near you move slower', feather: 'Hold jump to float down slowly', slider: 'Slide kicks do 3x damage', stillheal: 'Stand still to heal 4 HP a second' };
+const FX_WORDS = { dmg: ['damage', '%'], rate: ['fire rate', '%'], spd: ['run speed', '%'], armor: ['armor', '%'], jump: ['jump', '%'], hook: ['grapples', ''], magnet: ['coin pull', ''], coins: ['coins', '%'], vamp: ['HP per kill', ''], regen: ['HP every 5 s', ''],
+  frost: ['freeze chance', '%'], poison: ['poison chance', '%'], chain: ['lightning chance', '%'], bounce: ['bullet bounces', ''], pierce: ['bullets pierce', ''], boom: ['kill blast dmg', ''], crit: ['crit chance', '%'], kb: ['knockback', '%'], shield: ['shield at start', ''],
+  maxhp: ['max HP', ''], ammo: ['free shot chance', '%'], reload: ['reload speed', '%'], range: ['grapple range', '%'], iframe: ['safe time', '%'], stun: ['stun chance', '%'], killcoin: ['coins per kill', ''], bandage: ['bandages', ''] };
+const classFxLines = c => Object.entries(c.fx).map(([k, v]) => { const w = FX_WORDS[k] || [k, '']; const n = w[1] === '%' ? Math.round(v * 100) : v; return (n > 0 ? '+' : '') + n + w[1] + ' ' + w[0]; });
+const myClass = () => (Bank.cls && Bank.clsOwned.includes(Bank.cls) && CLASS_BY[Bank.cls]) || null;
+const trait = (p, t) => !!(p && p.clsT === t);
+function classStart(p) {      // at the start of every level: your class bonuses
+  p.cls = {}; p.clsT = ''; p.clsPow = null; p.lsUsed = false; p.streak = 0; p.streakT = 0; p.airJ = 0;
+  const c = p === G.players[0] && !p.bot ? myClass() : null; if (!c) return; p.cls = Object.assign({}, c.fx); p.clsT = c.trait; p.clsPow = c.pow; p.clsId = c.id;
+  if (c.fx.shield) p.shield = Math.min(SHIELD.cap, (p.shield || 0) + c.fx.shield);
+  if (c.fx.bandage) p.bandages = Math.min(CONFIG.maxBandages, (p.bandages || 0) + c.fx.bandage);
+  p.hooks = hookMax(p); p.hp = Math.min(p.hp, maxHp(p));
+}
+function useClassPower(p) {
+  const d = p && p.clsPow && ABIL_BY[p.clsPow]; if (!d || p.dead || p.downed || !p.abil) return false; const key = 'cls:' + d.id, c = CLASS_BY[p.clsId];
+  if ((p.abil.cd[key] || 0) > 0) { numPop(p.x + p.w / 2, p.y - 14, Math.ceil(p.abil.cd[key]) + 's', '#aaa'); return false; }
+  p.abil.cd[key] = d.cd * (c ? c.cdx : 1); p.abilFlash = 0.4; d.use(p); SFX.play('special', 0.1); numPop(p.x + p.w / 2, p.y - 26, d.name.toUpperCase(), c ? c.col : d.col); return true;
+}
+function classKill(owner) { if (trait(owner, 'streak')) { owner.streak = Math.min(5, (owner.streak || 0) + 1); owner.streakT = 3; } }
+// ----- 2x coins every Saturday and Sunday (the date on this device). ?x2=1 / ?x2=0 to test -----
+function weekend2x() { try { const q = typeof location !== 'undefined' && /[?&]x2=([01])/.exec(location.search || ''); if (q) return q[1] === '1'; } catch (e) {} if (CONFIG.weekend2x === false) return false; const d = new Date().getDay(); return d === 0 || d === 6; }
+const coinMul = () => weekend2x() ? 2 : 1;
 // ----- 20 CRATES: each one costs more and gives better odds. Skins and emotes can only be won in crates. -----
 const CRATE_NAMES = ['WOODEN', 'TIN', 'COPPER', 'BRONZE', 'IRON', 'SILVER', 'COBALT', 'JADE', 'GOLD', 'RUBY', 'SAPPHIRE', 'EMERALD', 'AMETHYST', 'CRYSTAL', 'PLATINUM', 'OBSIDIAN', 'ROYAL', 'COSMIC', 'DIVINE', 'OMEGA'];
 const CRATE_COLS = ['#a8783a', '#a8b0c0', '#c8703a', '#b8844a', '#8a94a8', '#d0d8e8', '#3a6ae0', '#2fb37a', '#f0b000', '#e0143c', '#2f7bff', '#2fcf6a', '#9b59d0', '#7ae0ff', '#e8eef8', '#3a2a55', '#7a3ac0', '#4a2aa0', '#ffe9a0', '#ff3a6a'];
@@ -271,15 +343,16 @@ const CRATE_DUP = [10, 30, 90, 250, 700];      // coins you get back when the cr
 const bitsHex = arr => { let o = ''; for (let i = 0; i < arr.length; i += 4) o += ((arr[i] ? 8 : 0) | (arr[i + 1] ? 4 : 0) | (arr[i + 2] ? 2 : 0) | (arr[i + 3] ? 1 : 0)).toString(16); return o; };
 const hexBit = (str, i) => ((parseInt(str[i >> 2], 16) || 0) >> (3 - (i & 3))) & 1;
 const Bank = {      // your coin bank + skins + chat items, saved on this device (and on your account when signed in)
-  coins: 0, owned: ['rook'], skin: 'rook', chatOwned: CHAT_FREE.slice(), chatSlots: CHAT_FREE.slice(0, CHAT_SLOTS),
-  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} return 'v2:' + bitsHex(SKINS.map(k => this.owned.includes(k.id))) + ':' + bitsHex(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + (ap ? ':' + ap : ''); },
+  coins: 0, owned: ['rook'], skin: 'rook', clsOwned: [], cls: null, chatOwned: CHAT_FREE.slice(), chatSlots: CHAT_FREE.slice(0, CHAT_SLOTS),
+  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} return 'v2:' + bitsHex(SKINS.map(k => this.owned.includes(k.id))) + ':' + bitsHex(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + ':' + ap + ':' + bitsHex(CLASSES.map(c => this.clsOwned.includes(c.id))) + ':' + (this.cls && CLASS_BY[this.cls] ? CLASS_BY[this.cls].i : ''); },
   unpack(str) {      // old accounts saved a plain list of skin names ('rook,vee'); new ones save compact bits
-    if (typeof str !== 'string' || str.length > 400) return null; if (!str.startsWith('v2:')) return { skins: str.split(','), chat: null, slots: null };
-    const [, a, b, c, d] = str.split(':'); return { ach: d || '', skins: SKINS.filter((k, i) => hexBit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => hexBit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
+    if (typeof str !== 'string' || str.length > 600) return null; if (!str.startsWith('v2:')) return { skins: str.split(','), chat: null, slots: null };
+    const [, a, b, c, d, e, f] = str.split(':'); return { cls: CLASSES.filter((k, i) => hexBit(e || '', i)).map(k => k.id), clsOn: /^\d+$/.test(f || '') && CLASSES[+f] ? CLASSES[+f].id : null, ach: d || '', skins: SKINS.filter((k, i) => hexBit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => hexBit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
   },
   load() {
     try { const v = JSON.parse(localStorage.getItem('dd_bank') || 'null'); if (v) { this.merge(v.coins, v.owned, v.skin);
       if (Array.isArray(v.chatOwned)) for (const i of v.chatOwned) if (Number.isInteger(i) && i >= 0 && i < CHAT.length && !this.chatOwned.includes(i)) this.chatOwned.push(i);
+      if (Array.isArray(v.clsOwned)) for (const id of v.clsOwned) if (CLASS_BY[id] && !this.clsOwned.includes(id)) this.clsOwned.push(id); if (v.cls === null || (CLASS_BY[v.cls] && this.clsOwned.includes(v.cls))) this.cls = v.cls;
       if (Array.isArray(v.chatSlots)) this.chatSlots = v.chatSlots.filter(i => Number.isInteger(i) && this.chatOwned.includes(i)).slice(0, CHAT_SLOTS); } } catch (e) {}
   },
   merge(coins, owned, skin) {      // keeps the best of both (this device + account)
@@ -288,20 +361,22 @@ const Bank = {      // your coin bank + skins + chat items, saved on this device
     if (u.ach) { try { Ach.mergeFrom(u.ach); } catch (e) { this.achIn = u.ach; } }      // (Ach is defined a bit later when the page first loads)
     for (const id of u.skins) if (skinById(id) && !this.owned.includes(id)) this.owned.push(id);
     if (u.chat) for (const i of u.chat) if (!this.chatOwned.includes(i)) this.chatOwned.push(i);
+    if (u.cls) for (const id of u.cls) if (CLASS_BY[id] && !this.clsOwned.includes(id)) this.clsOwned.push(id); if (u.clsOn && this.clsOwned.includes(u.clsOn) && !this.cls) this.cls = u.clsOn;
     if (u.slots && u.slots.length) this.chatSlots = u.slots.filter(i => this.chatOwned.includes(i)).slice(0, CHAT_SLOTS);
     if (skinById(skin) && this.owned.includes(skin)) this.skin = skin;
   },
-  save(sync) { try { localStorage.setItem('dd_bank', JSON.stringify({ coins: this.coins, owned: this.owned, skin: this.skin, chatOwned: this.chatOwned, chatSlots: this.chatSlots })); } catch (e) {} if (sync) Account.saveBank(); },
+  save(sync) { try { localStorage.setItem('dd_bank', JSON.stringify({ coins: this.coins, owned: this.owned, skin: this.skin, chatOwned: this.chatOwned, chatSlots: this.chatSlots, clsOwned: this.clsOwned, cls: this.cls })); } catch (e) {} if (sync) Account.saveBank(); },
   add(n) { if (!(n > 0)) return; this.coins += Math.floor(n); this.save(false); },
   buy(id) { const k = skinById(id); if (!k || this.owned.includes(id) || this.coins < k.price) return false; this.coins -= k.price; this.owned.push(id); this.skin = id; this.save(true); return true; },
   openCrate(ci, rnd) {      // pay for a crate, roll a rarity, then a random skin or emote of that rarity. Duplicates give coins back.
     rnd = rnd || Math.random; const cr = CRATES[ci]; if (!cr || this.coins < cr.price) return null; this.coins -= cr.price;
     let x = rnd(), r = 0; for (; r < 4; r++) { x -= cr.odds[r]; if (x < 0) break; }
-    const poolOf = q => SKINS.filter(k => k.rar === q && k.price > 0).map(k => ({ kind: 'skin', id: k.id })).concat(CHAT.map((c, i) => ({ kind: 'chat', i, rar: c.rar })).filter(e => e.rar === q && !CHAT_FREE.includes(e.i)));
-    let pool = poolOf(r); for (let d = 1; !pool.length && d < 5; d++) pool = poolOf(Math.max(0, r - d)).length ? poolOf(Math.max(0, r - d)) : poolOf(Math.min(4, r + d));
+    const poolOf = q => SKINS.filter(k => k.rar === q && k.price > 0).map(k => ({ kind: 'skin', id: k.id })).concat(CLASSES.filter(c => c.rar === q).map(c => ({ kind: 'class', id: c.id }))).concat(CHAT.map((c, i) => ({ kind: 'chat', i, rar: c.rar })).filter(e => e.rar === q && !CHAT_FREE.includes(e.i)));
+    const clsPool = CLASSES.filter(c => c.rar === r || (r === 0 && c.rar === 1)).map(c => ({ kind: 'class', id: c.id }));
+    let pool = rnd() < 0.25 && clsPool.length ? clsPool : poolOf(r).filter(e => e.kind !== 'class'); for (let d = 1; !pool.length && d < 5; d++) pool = poolOf(Math.max(0, r - d)).length ? poolOf(Math.max(0, r - d)) : poolOf(Math.min(4, r + d));
     const pick = pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))]; let dup = false, refund = 0;
-    if (pick.kind === 'skin') { dup = this.owned.includes(pick.id); if (!dup) this.owned.push(pick.id); } else { dup = this.chatOwned.includes(pick.i); if (!dup) { this.chatOwned.push(pick.i); if (this.chatSlots.length < CHAT_SLOTS) this.chatSlots.push(pick.i); } }
-    const got = pick.kind === 'skin' ? skinById(pick.id) : CHAT[pick.i]; if (dup) { refund = CRATE_DUP[got.rar]; this.coins += refund; }
+    if (pick.kind === 'skin') { dup = this.owned.includes(pick.id); if (!dup) this.owned.push(pick.id); } else if (pick.kind === 'class') { dup = this.clsOwned.includes(pick.id); if (!dup) { this.clsOwned.push(pick.id); if (!this.cls) this.cls = pick.id; } } else { dup = this.chatOwned.includes(pick.i); if (!dup) { this.chatOwned.push(pick.i); if (this.chatSlots.length < CHAT_SLOTS) this.chatSlots.push(pick.i); } }
+    const got = pick.kind === 'skin' ? skinById(pick.id) : pick.kind === 'class' ? CLASS_BY[pick.id] : CHAT[pick.i]; if (dup) { refund = CRATE_DUP[got.rar]; this.coins += refund; }
     this.save(true); return { crate: ci, kind: pick.kind, id: pick.id, i: pick.i, rar: got.rar, dup, refund };
   },
   equip(id) { if (!this.owned.includes(id)) return false; this.skin = id; this.save(true); return true; },
@@ -383,7 +458,7 @@ const MODE_INFO = {
   3: { name: 'SQUAD', color: '#ffd84a', lines: ['You + 2 bots, three roles:', 'YOU = GUNNER: +40% damage, SMG. Special (V): BULLET STORM', 'BOT MEDIC heals the team (HEAL PULSE)', 'BOT ENGINEER: long rope, fast hands, builds a TURRET', 'Gates need all three of you on the plates. The bots help!'] },
 };
 const KM_SOLO = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], jump: ['KeyW', 'Space', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], sprint: ['ShiftLeft', 'ShiftRight'],
-  shoot: ['KeyJ', 'KeyF'], rope: ['KeyK'], use: ['KeyE'], heal: ['KeyQ', 'KeyH'], reload: ['KeyR'], swap: ['KeyT', 'Tab'], special: ['KeyV', 'ControlLeft'], turret: ['KeyZ'], emote: ['KeyN'], shield: ['KeyX'], throw: ['KeyG'], ab1: ['KeyC'], ab2: ['KeyY'] };
+  shoot: ['KeyJ'], rope: ['KeyK'], use: ['KeyE'], heal: ['KeyQ', 'KeyH'], reload: ['KeyR'], swap: ['KeyT', 'Tab'], special: ['KeyV', 'ControlLeft'], turret: ['KeyZ'], emote: ['KeyN'], shield: ['KeyX'], throw: ['KeyG'], ab1: ['KeyC'], ab2: ['KeyY'], ab3: ['KeyF'] };
 const KM_MULTI = [
   { left: ['KeyA'], right: ['KeyD'], jump: ['KeyW', 'Space'], down: ['KeyS'], sprint: ['ShiftLeft'], shoot: ['KeyF'], rope: ['KeyG'], use: ['KeyE'], heal: ['KeyQ'], reload: ['KeyR'], swap: ['KeyT'], special: ['KeyC'], turret: ['KeyZ'], emote: ['KeyX'] },
   { left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['ArrowUp'], down: ['ArrowDown'], sprint: ['ShiftRight', 'Numpad0'], shoot: ['Period', 'Numpad1'], rope: ['Slash', 'Numpad2'], use: ['Comma', 'Numpad3'], heal: ['Semicolon', 'Numpad4'], reload: ['Quote', 'Numpad5'], swap: ['BracketRight', 'Numpad6'], special: ['Backslash', 'NumpadEnter'], turret: ['Numpad7'], emote: ['Numpad8'] },
@@ -1891,6 +1966,62 @@ Object.assign(ICONS, {
   coffee: () => { rr(-12, -6, 22, 22, 5); fs('#f4efe6', 2.5); ctx.strokeStyle = OUT; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(11, 4, 6, -1.4, 1.4); ctx.stroke(); ctx.strokeStyle = '#f4efe6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(11, 4, 6, -1.4, 1.4); ctx.stroke(); ctx.fillStyle = '#6a3a1a'; ctx.fillRect(-10, -4, 18, 4); icLine([[-5, -10], [-3, -14], [-5, -18]], '#c8d0e0', 1.8); icLine([[3, -10], [5, -14], [3, -18]], '#c8d0e0', 1.8); },
   controller: () => { rr(-17, -8, 34, 20, 9); fs('#5a6a8a', 2.5); icLine([[-10, -1], [-4, -1]], '#ffffff', 2.8); icLine([[-7, -4], [-7, 2]], '#ffffff', 2.8); circ(6, 0, 2.4); ctx.fillStyle = '#ff4d5e'; ctx.fill(); circ(11, -3, 2.4); ctx.fillStyle = '#46d9ff'; ctx.fill(); circ(11, 3, 2.4); ctx.fillStyle = '#ffd21e'; ctx.fill(); },
 });
+const aT = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()) / 1000;      // the 50 newest emotes move
+const aSpin = (a, f) => { ctx.save(); ctx.rotate(a); f(); ctx.restore(); }, aAt = (x, y, sc, f) => { ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); f(); ctx.restore(); };
+const aHero = (eye, mouth, tint, extra, dy, rot, sc) => aAt(0, dy || 0, sc || 1, () => aSpin(rot || 0, () => icHero(eye, mouth, tint, extra)));
+const aZomb = (eye, mouth, tint, dy, rot, sc) => aAt(0, dy || 0, sc || 1, () => aSpin(rot || 0, () => icZombie(eye, mouth, tint)));
+const aWord = (w, col, sz) => { const t = aT(); aAt(0, Math.sin(t * 6) * 2, 1 + Math.sin(t * 4) * 0.06, () => icTxt(w, 0, 0, sz || 20, col)); };
+Object.assign(ICONS, {
+  hdance: () => { const t = aT(); aHero('n', 'grin', null, null, -Math.abs(Math.sin(t * 7)) * 5, Math.sin(t * 7) * 0.25); },
+  hlaugh: () => { const t = aT(); aHero('closed', 'grin', null, 'tears', Math.sin(t * 30) * 1.2, Math.sin(t * 15) * 0.08); },
+  hrage: () => { const t = aT(); aHero('angry', 'frown', mixHex('#f1c39b', '#ff3a3a', 0.4 + Math.sin(t * 8) * 0.2), null, 0, Math.sin(t * 40) * 0.05); for (const sd of [-1, 1]) { const ph = (t * 1.5 + (sd > 0 ? 0.5 : 0)) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#e8e8f0'; circ(sd * 14, -14 - ph * 10, 3 + ph * 4); ctx.fill(); ctx.globalAlpha = 1; } },
+  hcool2: () => { const t = aT(), d = Math.min(1, (t % 2.5) / 1.2); icHero('n', 'smile'); aAt(0, -22 + 22 * d, 1, () => { rr(-13, -3, 26, 9, 3); fs('#1a1a2a', 2); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(-10, -1, 6, 2); }); },
+  hlove2: () => { const t = aT(); icHero('love', 'smile'); for (let i = 0; i < 3; i++) { const ph = (t * 0.7 + i / 3) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI); icHeart(-14 + i * 14, -12 - ph * 12, 0.4, '#ff4d6a'); ctx.globalAlpha = 1; } },
+  hcry2: () => { const t = aT(); icHero('closed', 'frown'); for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const ph = (t * 2 + i / 3) % 1; ctx.fillStyle = '#5ac8ff'; circ(sd * (9 + ph * 8), 4 + ph * 14, 2.4); ctx.fill(); } },
+  hsleep2: () => { const t = aT(); aHero('closed', 'smile', null, null, Math.sin(t * 2) * 1.5); for (let i = 0; i < 3; i++) { const ph = (t * 0.5 + i / 3) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI); icTxt('z', 10 + ph * 8, -10 - ph * 12, 8 + ph * 6); ctx.globalAlpha = 1; } },
+  hdizzy: () => { const t = aT(); aHero('shock', 'wavy', null, null, 0, Math.sin(t * 3) * 0.15); for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; icStar(Math.cos(a) * 15, -17 + Math.sin(a) * 4, 3.5, '#ffd21e'); } },
+  hmind: () => { const t = aT(), ph = (t * 0.8) % 1; icHero('shock', 'o'); for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.4, d = 10 + ph * 14; ctx.globalAlpha = 1 - ph; ctx.fillStyle = ['#ff9a2a', '#ffe14d', '#ffffff'][i % 3]; circ(Math.cos(a) * d, -10 + Math.sin(a) * d, 3.5 - ph * 2); ctx.fill(); } ctx.globalAlpha = 1; },
+  hgg: () => { const t = aT(); aHero('n', 'grin', null, null, 4, 0, 0.75); aAt(0, -14 + Math.sin(t * 5) * 2, 1, () => icTxt('GG', 0, 0, 15, '#ffd21e')); },
+  zdance: () => { const t = aT(); aZomb('n', 'lol', null, -Math.abs(Math.sin(t * 6)) * 5, Math.sin(t * 6) * 0.3); },
+  zchomp: () => { const t = aT(), o = Math.abs(Math.sin(t * 10)); icZombie('angry', 'n'); ctx.fillStyle = '#3a1020'; rr(-7, 8, 14, 3 + o * 6, 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(-5, 8, 3, 3); ctx.fillRect(2, 8, 3, 3); },
+  zrage: () => { const t = aT(); aZomb('angry', 'frown', mixHex('#9bd05a', '#ff3a3a', 0.3 + Math.sin(t * 9) * 0.2), 0, Math.sin(t * 40) * 0.05); },
+  zcry: () => { const t = aT(); icZombie('scared', 'frown'); for (const sd of [-1, 1]) { const ph = (t * 1.6 + (sd > 0 ? 0.4 : 0)) % 1; ctx.fillStyle = '#5ac8ff'; ctx.beginPath(); ctx.ellipse(sd * 7, 6 + ph * 12, 2, 3, 0, 0, Math.PI * 2); ctx.fill(); } },
+  zlove: () => { const t = aT(); icZombie('n', 'lol'); const k = 0.5 + Math.abs(Math.sin(t * 5)) * 0.15; icHeart(-6, 0, k * 0.8, '#ff4d6a'); icHeart(6, 0, k * 0.8, '#ff4d6a'); },
+  fwork: () => { const t = aT(); for (let b = 0; b < 2; b++) { const ph = (t * 0.7 + b * 0.5) % 1, cx = b ? 8 : -8, cy = b ? -2 : -8, cols = b ? ['#ff4d6a', '#ffd21e'] : ['#46d9ff', '#7dff8a']; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, d = ph * 14; ctx.globalAlpha = 1 - ph; ctx.fillStyle = cols[i % 2]; circ(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2.4); ctx.fill(); } } ctx.globalAlpha = 1; },
+  hbeat: () => { const t = aT(), b = (t % 0.9) < 0.12 || ((t % 0.9) > 0.22 && (t % 0.9) < 0.34) ? 1.15 : 0.95; icHeart(0, 2, 1.25 * b, '#ff3a5a'); },
+  sstar: () => { const t = aT(); aSpin(t * 2, () => icStar(0, 0, 15, '#ffd21e')); for (let i = 0; i < 3; i++) { const a = -t * 3 + i * 2.1; icStar(Math.cos(a) * 17, Math.sin(a) * 17, 3, '#ffffff'); } },
+  onfire: () => { const t = aT(); for (let i = -1; i <= 1; i++) { const h = 22 + Math.sin(t * 12 + i * 2) * 5 + (i === 0 ? 6 : 0); ctx.beginPath(); ctx.moveTo(i * 8 - 7, 16); ctx.quadraticCurveTo(i * 8 - 4, 16 - h * 0.6, i * 8, 16 - h); ctx.quadraticCurveTo(i * 8 + 4, 16 - h * 0.6, i * 8 + 7, 16); ctx.closePath(); fs(i === 0 ? '#ffd21e' : '#ff7a1a', 2); } },
+  thunder: () => { const t = aT(), on = (t % 1) < 0.5; icLine([[4, -18], [-6, 0], [2, 0], [-4, 18]], OUT, 7); icLine([[4, -18], [-6, 0], [2, 0], [-4, 18]], on ? '#fff6a0' : '#ffd21e', 4); if (on) { ctx.globalAlpha = 0.3; ctx.fillStyle = '#fff6a0'; circ(0, 0, 18); ctx.fill(); ctx.globalAlpha = 1; } },
+  rbow2: () => { const t = aT(), cols = ['#ff4d5e', '#ff9a2a', '#ffe14d', '#5df06a', '#46d9ff', '#9b59d0']; for (let i = 0; i < 6; i++) { ctx.strokeStyle = cols[(i + Math.floor(t * 6)) % 6]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 12, 18 - i * 2.6, Math.PI, 0); ctx.stroke(); } },
+  kaboom: () => { const t = aT(), ph = (t * 1.2) % 1, r = 6 + ph * 12; ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, q = i % 2 ? r * 0.6 : r; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); fs(ph < 0.5 ? '#ffd21e' : '#ff7a1a', 2.5); if (ph < 0.6) icTxt('!', 0, 1, 14, '#ff3a3a'); },
+  boo: () => { const t = aT(); aAt(Math.sin(t * 2) * 4, Math.sin(t * 3) * 3, 1, () => ICONS.ghost()); },
+  abduct: () => { const t = aT(); ctx.globalAlpha = 0.35 + Math.sin(t * 6) * 0.1; ctx.fillStyle = '#9fffb0'; ctx.beginPath(); ctx.moveTo(-5, -6); ctx.lineTo(5, -6); ctx.lineTo(14, 18); ctx.lineTo(-14, 18); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; aZomb('scared', 'o', null, 12 - ((t * 0.5) % 1) * 12, 0, 0.35); ctx.beginPath(); ctx.ellipse(0, -9, 17, 6, 0, 0, Math.PI * 2); fs('#9aa8c0', 2.4); ctx.beginPath(); ctx.ellipse(0, -12, 8, 6, 0, Math.PI, 0); fs('#9fe8ff', 2); },
+  blastoff: () => { const t = aT(); aAt(Math.sin(t * 40) * 0.8, -((t * 0.6) % 1) * 8, 1, () => { const fl = 6 + Math.sin(t * 30) * 3; ctx.beginPath(); ctx.moveTo(-4, 10); ctx.lineTo(0, 10 + fl + 4); ctx.lineTo(4, 10); ctx.closePath(); fs('#ffb02a', 1.5); ICONS.rocket(); }); },
+  champ: () => { const t = aT(); ICONS.trophy(); const sx = -18 + ((t * 0.8) % 1) * 36; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(sx, -16); ctx.lineTo(sx + 5, -16); ctx.lineTo(sx - 3, 14); ctx.lineTo(sx - 8, 14); ctx.closePath(); ctx.fill(); ctx.restore(); },
+  royal2: () => { const t = aT(); ICONS.crown(); for (let i = 0; i < 3; i++) if (Math.sin(t * 5 + i * 2) > 0.3) icStar(-12 + i * 12, -14 - (i % 2) * 4, 3, '#ffffff'); },
+  dhands: () => { const t = aT(), w = Math.cos(t * 2.5); ctx.save(); ctx.scale(Math.abs(w) * 0.9 + 0.1, 1); ICONS.diamond(); ctx.restore(); if (w > 0.9) icStar(8, -8, 4, '#ffffff'); },
+  mrain: () => { const t = aT(); for (let i = 0; i < 5; i++) { const ph = (t * 0.8 + i / 5) % 1; aAt(-14 + i * 7, -18 + ph * 36, 0.32, () => aSpin(t * 4 + i, () => ICONS.coin())); } },
+  dice: () => { const t = aT(), k = Math.floor(t * 4) % 6; aSpin(Math.sin(t * 4) * 0.3, () => { rr(-13, -13, 26, 26, 5); fs('#ffffff', 2.5); ctx.fillStyle = OUT; const pts = [[[0, 0]], [[-6, -6], [6, 6]], [[-6, -6], [0, 0], [6, 6]], [[-6, -6], [6, -6], [-6, 6], [6, 6]], [[-6, -6], [6, -6], [0, 0], [-6, 6], [6, 6]], [[-6, -6], [6, -6], [-6, 0], [6, 0], [-6, 6], [6, 6]]][k]; for (const [x, y] of pts) { circ(x, y, 2.4); ctx.fill(); } }); },
+  ticktock: () => { const t = aT(); circ(0, 0, 16); fs('#f4efe6', 2.6); icLine([[0, 0], [Math.cos(t * 3 - 1.57) * 11, Math.sin(t * 3 - 1.57) * 11]], OUT, 2.2); icLine([[0, 0], [Math.cos(t * 0.5 - 1.57) * 7, Math.sin(t * 0.5 - 1.57) * 7]], OUT, 3); circ(0, 0, 2); ctx.fillStyle = '#ff4d5e'; ctx.fill(); },
+  vibe: () => { const t = aT(); aHero('closed', 'smile', null, null, 0, Math.sin(t * 4) * 0.15, 0.8); for (let i = 0; i < 2; i++) { const ph = (t * 0.7 + i / 2) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI); icTxt('\u266a', (i ? 13 : -13) + Math.sin(t * 3 + i) * 3, -6 - ph * 14, 13, i ? '#46d9ff' : '#ff6aa8'); ctx.globalAlpha = 1; } },
+  skull2: () => { const t = aT(); aAt(0, -Math.abs(Math.sin(t * 9)) * 2, 1, () => ICONS.skull()); },
+  bigbrain: () => { const t = aT(), k = 1 + Math.sin(t * 4) * 0.08; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,150,200,' + (0.25 + Math.sin(t * 4) * 0.1) + ')'; circ(0, 2, 20); ctx.fill(); ctx.restore(); aAt(0, 0, k, () => ICONS.brain()); },
+  watch: () => { const t = aT(), lx = Math.cos(t * 1.5) * 5, ly = Math.sin(t * 2.1) * 3; ctx.beginPath(); ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2); fs('#ffffff', 2.5); circ(lx, ly, 8); fs('#6abf3a', 2); ctx.fillStyle = OUT; circ(lx, ly, 3.6); ctx.fill(); if ((t % 3) < 0.15) { ctx.fillStyle = '#f1c39b'; ctx.beginPath(); ctx.ellipse(0, 0, 18, 12, 0, 0, Math.PI * 2); ctx.fill(); icLine([[-15, 0], [15, 0]], OUT, 2.4); } },
+  hi: () => { const t = aT(); aSpin(Math.sin(t * 8) * 0.35, () => { rr(-9, -6, 18, 20, 7); fs('#f1c39b', 2.4); for (let i = 0; i < 4; i++) { rr(-9 + i * 4.8, -18, 4, 14, 2); fs('#f1c39b', 2); } rr(7, -2, 10, 5, 2.5); fs('#f1c39b', 2); }); },
+  clap: () => { const t = aT(), g = 2 + Math.abs(Math.sin(t * 9)) * 7; for (const sd of [-1, 1]) aAt(sd * g, 0, 1, () => { rr(-5, -14, 10, 26, 5); fs('#f1c39b', 2.4); }); if (g < 3.5) for (const a of [-0.8, 0, 0.8]) icLine([[Math.sin(a) * 15, -Math.cos(a) * 15], [Math.sin(a) * 20, -Math.cos(a) * 20]], '#ffd21e', 2.4); },
+  hundred: () => { const t = aT(); ctx.save(); ctx.rotate(-0.15); aWord('100', '#ff3a3a', 19); ctx.restore(); icLine([[-14, 12], [14, 9]], '#ff3a3a', 3); icLine([[-12, 16], [12, 13]], '#ff3a3a', 3); },
+  okay: () => aWord('OK!', '#5df06a', 20), lol2: () => { const t = aT(); aAt(Math.sin(t * 25) * 1.5, 0, 1, () => icTxt('LOL', 0, 0, 19, '#ffd21e')); },
+  ez: () => { const t = aT(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(70,217,255,' + (0.2 + Math.sin(t * 5) * 0.1) + ')'; circ(0, 0, 19); ctx.fill(); ctx.restore(); aWord('EZ', '#46d9ff', 22); },
+  pog: () => { const t = aT(); aHero('shock', 'o', null, null, 0, 0, 1 + Math.abs(Math.sin(t * 6)) * 0.08); },
+  portal2: () => { const t = aT(); for (let i = 0; i < 4; i++) { ctx.strokeStyle = ['#c050f0', '#46d9ff', '#c050f0', '#ffffff'][i]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 16 - i * 4, t * (3 + i) + i, t * (3 + i) + i + 4); ctx.stroke(); } },
+  bhole: () => { const t = aT(); for (let i = 0; i < 10; i++) { const ph = (t * 0.6 + i / 10) % 1, a = i * 2.4 + t * 2, d = 18 * (1 - ph); ctx.fillStyle = i % 2 ? '#c050f0' : '#ffd21e'; ctx.globalAlpha = ph; circ(Math.cos(a) * d, Math.sin(a) * d, 2); ctx.fill(); } ctx.globalAlpha = 1; circ(0, 0, 7); fs('#0a0a1a', 2.4); },
+  meteor: () => { const t = aT(), ph = (t * 0.8) % 1, x = 14 - ph * 24, y = -14 + ph * 24; icLine([[x + 6, y - 6], [x + 18, y - 18]], '#ff9a2a', 5); circ(x, y, 7); fs('#8a6a5a', 2.4); if (ph > 0.85) { ctx.fillStyle = '#ffd21e'; circ(-10, 10, 8); ctx.fill(); } },
+  twister: () => { const t = aT(); for (let i = 0; i < 6; i++) { const w = 17 - i * 2.4, y = -14 + i * 5.5, off = Math.sin(t * 5 + i) * 3; ctx.beginPath(); ctx.ellipse(off, y, w, 2.6, 0, 0, Math.PI * 2); fs('#b8c4d8', 1.8); } },
+  pparty: () => { const t = aT(); aSpin(t * 1.5, () => ICONS.pizza()); },
+  swing: () => { const t = aT(), a = Math.sin(t * 2.5) * 0.7; icLine([[0, -18], [Math.sin(a) * 22, -18 + Math.cos(a) * 22]], '#f3e2b4', 2.2); aAt(Math.sin(a) * 22, -18 + Math.cos(a) * 22, 0.5, () => icHero('n', 'grin')); rr(-6, -20, 12, 4, 2); fs('#8a94a8', 1.5); },
+  dfire: () => { const t = aT(); ICONS.dragon(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { const ph = (t * 2 + i / 5) % 1; ctx.fillStyle = ph < 0.4 ? 'rgba(255,230,100,0.8)' : 'rgba(255,90,30,0.6)'; circ(12 + ph * 12, -2 + Math.sin(i * 3) * ph * 6, 2 + ph * 4); ctx.fill(); } ctx.restore(); },
+  omega: () => { const t = aT(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,58,106,' + (0.3 + Math.sin(t * 4) * 0.15) + ')'; circ(0, 0, 19); ctx.fill(); ctx.restore(); icTxt('\u03a9', 0, 1, 26, '#ff3a6a'); for (let i = 0; i < 3; i++) { const a = t * 2.5 + i * 2.1; icStar(Math.cos(a) * 18, Math.sin(a) * 18, 3, '#ffd21e'); } },
+});
 function drawIcon(key, x, y, size) {      // draws one of the 80 game emotes, centred at x,y, about size px wide
   const f = ICONS[key]; if (!f) return; ctx.save(); ctx.translate(x, y); const k = size / 40; ctx.scale(k, k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   try { f(); } finally { ctx.restore(); }
@@ -1947,7 +2078,7 @@ const TBTN = [
   { k: 'jump', x: W - 80, y: H - 90, r: 48, label: 'JUMP' }, { k: 'shoot', x: W - 190, y: H - 75, r: 42, label: 'FIRE' },
   { k: 'rope', x: W - 110, y: H - 205, r: 40, label: 'GRAB' }, { k: 'use', x: W - 225, y: H - 185, r: 30, label: 'USE' },
   { k: 'special', x: W - 42, y: H - 300, r: 28, label: 'V' }, { k: 'emote', x: W - 42, y: H - 362, r: 24, label: 'DANCE' }, { k: 'chat', x: W - 104, y: H - 362, r: 24, label: 'CHAT' },
-  { k: 'ab1', x: W - 104, y: H - 300, r: 26, label: 'A1' }, { k: 'ab2', x: W - 166, y: H - 300, r: 26, label: 'A2' }];
+  { k: 'ab1', x: W - 104, y: H - 300, r: 26, label: 'A1' }, { k: 'ab2', x: W - 166, y: H - 300, r: 26, label: 'A2' }, { k: 'ab3', x: W - 228, y: H - 300, r: 26, label: 'POW' }];
 const tHeld = {};      // button key -> finger id
 const PAUSE_BTN = { x: W - 30, y: 128, r: 20 };
 function relayout() {      // keep the touch buttons anchored to the screen corners after a resize
@@ -2013,7 +2144,7 @@ function clearTaps() { for (const k in taps) delete taps[k]; }
 function readInput(i) {
   const solo = soloControls(), km = solo ? KM_SOLO : KM_MULTI[i], k = c => (km[c] || []).some(code => keys[code] || taps[code]);
   const r = { x: (k('right') ? 1 : 0) - (k('left') ? 1 : 0), jump: k('jump'), down: k('down'), sprint: k('sprint'), shoot: k('shoot'), rope: k('rope'),
-    use: k('use'), heal: k('heal'), reload: k('reload'), swap: k('swap'), special: k('special'), turret: k('turret'), emote: k('emote'), shield: k('shield'), throw: k('throw'), ab1: k('ab1'), ab2: k('ab2'), swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 };
+    use: k('use'), heal: k('heal'), reload: k('reload'), swap: k('swap'), special: k('special'), turret: k('turret'), emote: k('emote'), shield: k('shield'), throw: k('throw'), ab1: k('ab1'), ab3: k('ab3'), ab2: k('ab2'), swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 };
   if (i === 0) {
     r.emoteId = pendingEmote; pendingEmote = -1;
     if (solo && !emoteMenu) r.swapTo = SLOT_KEYS.findIndex(c => keys[c]) + 1;
@@ -2022,7 +2153,7 @@ function readInput(i) {
     if (touchUI) {
       if (Math.abs(joy.x) > 0.16) r.x = Math.sign(joy.x) * Math.min(1, 0.2 + (Math.abs(joy.x) - 0.16) * 1.5);
       if (joy.y > 0.6) r.down = true; if (Math.abs(joy.x) > 0.85) r.sprint = true;
-      for (const k of ['jump', 'shoot', 'rope', 'use', 'heal', 'swap', 'special', 'turret', 'ab1', 'ab2']) if (tHeld[k] !== undefined || taps['t:' + k]) r[k] = true;
+      for (const k of ['jump', 'shoot', 'rope', 'use', 'heal', 'swap', 'special', 'turret', 'ab1', 'ab2', 'ab3']) if (tHeld[k] !== undefined || taps['t:' + k]) r[k] = true;
     }
     if (aimMode === 'mouse') { r.aimMode = 'mouse'; r.aimX = cam.x + mouse.x / cam.z; r.aimY = cam.y + mouse.y / cam.z; r.shoot = r.shoot || mouse.l || !!taps.ml; r.rope = r.rope || mouse.r || !!taps.mr; }
     clearTaps();
@@ -2039,7 +2170,7 @@ function readInput(i) {
   return r;
 }
 const soloControls = () => G.n === 1 || CONFIG.botTeammates;   // the human uses the full mouse + keyboard set
-const EDGE_KEYS = ['jump', 'down', 'rope', 'use', 'heal', 'reload', 'swap', 'special', 'turret', 'emote', 'shoot', 'shield', 'throw', 'ab1', 'ab2'];
+const EDGE_KEYS = ['jump', 'down', 'rope', 'use', 'heal', 'reload', 'swap', 'special', 'turret', 'emote', 'shoot', 'shield', 'throw', 'ab1', 'ab2', 'ab3'];
 function withEdges(p, raw) { const o = Object.assign({}, raw), pr = p.prev || {}; for (const n of EDGE_KEYS) o[n + 'P'] = !!raw[n] && !pr[n]; p.prev = raw; return o; }
 
 // ================= helpers =================
@@ -3278,7 +3409,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
 let G = null, screen = (LANG || typeof process !== 'undefined') ? 'title' : 'lang', paused = false, menuSel = 0;
 const cam = { x: 0, y: 0, z: 1 };
 const isActive = p => !p.dead && !p.downed;
-const maxHp = p => CONFIG.playerHp + 20 * ((p && p.up && p.up.hp) || 0) + ((p && p.pw && p.pw.maxhp) || 0);
+const maxHp = p => Math.max(40, CONFIG.playerHp + 20 * ((p && p.up && p.up.hp) || 0) + ((p && p.pw && p.pw.maxhp) || 0) + ((p && p.cls && p.cls.maxhp) || 0));
 function makePlayer(i, n) {
   const role = n === 3 ? ROLES[i] : null, mine = myLook(), look = i === 0 ? mine : (LOOKS[i].name === mine.name ? LOOKS[0] : LOOKS[i]);
   const guns = [{ id: 'pistol', mag: GUNS.pistol.mag, res: Infinity }];
@@ -3431,7 +3562,7 @@ function loadLevel(idx, retry, seed, mapId) {
   G.players.forEach((p, i) => {
     if (!retry) p.snap = snapOf(p);   // state at level start
     else if (p.snap) { p.guns = p.snap.guns.map(g => Object.assign({}, g)); p.bandages = p.snap.bandages; p.gi = Math.min(p.snap.gi, p.guns.length - 1); p.shields = p.snap.sh || 0; p.shield = p.snap.shp || 0; p.throws = Object.assign({}, p.snap.thr || {}); p.thrSel = p.snap.ts || null; if (p.snap.ab) p.abil = { own: p.snap.ab.own.slice(), eq: p.snap.ab.eq.slice(), cd: {} }; }
-    p.pw = {}; p.pwId = -1; p.pwReg = 0;
+    p.pw = {}; p.pwId = -1; p.pwReg = 0; classStart(p);
     p.abil.cd = {}; p.ampT = p.rapidT = p.hasteT = p.vampT = p.regenT = p.ghostT = p.dashT = p.thrCd = 0; p.hold = 'gun';
     Object.assign(p, { x: sx * T + 7 + i * 30, y: sy * T - STAND_H, h: STAND_H, vx: 0, vy: 0, face: 1, inv: 1.5, rope: null, hook: null, hang: null, slide: 0, crouch: false,
       hooks: CONFIG.hookCharges, hookT: 0, hookFlash: 0, chillT: 0, burnT: 0, downed: false, dead: false, bleed: 0, revive: 0, drag: null, search: null, reload: 0, rally: 0, boost: 0, storm: 0, offT: 0, onGround: false });
@@ -4130,6 +4261,8 @@ function gearTimers(p, dt) {
   for (const k of ['thrCd', 'shieldFlash', 'abilFlash', 'ampT', 'rapidT', 'hasteT', 'vampT', 'regenT', 'ghostT']) if (p[k] > 0) p[k] -= dt;
   if (p.abil) for (const id in p.abil.cd) if (p.abil.cd[id] > 0) p.abil.cd[id] = Math.max(0, p.abil.cd[id] - dt);
   if (!(p.ampT > 0)) p.ampM = 1; if (!(p.hasteT > 0)) p.hasteM = 1;
+  if (p.streakT > 0) { p.streakT -= dt; if (p.streakT <= 0) p.streak = 0; }
+  if (trait(p, 'stillheal') && !p.downed && !p.dead && p.onGround && Math.abs(p.vx) < 12 && p.hp < maxHp(p)) { p.stillAcc = (p.stillAcc || 0) + 4 * dt; if (p.stillAcc >= 1) { healPlayer(p, Math.floor(p.stillAcc)); p.stillAcc -= Math.floor(p.stillAcc); } }
   if (pv(p, 'regen') && !p.downed && !p.dead) { p.pwReg = (p.pwReg || 0) + pv(p, 'regen') / 5 * dt; if (p.pwReg >= 1) { if (p.hp < maxHp(p)) healPlayer(p, Math.floor(p.pwReg)); p.pwReg -= Math.floor(p.pwReg); } }
   if (p.regenT > 0) { p.regenAcc = (p.regenAcc || 0) + 3 * dt; if (p.regenAcc >= 2 && p.hp < maxHp(p)) { healPlayer(p, 2); p.regenAcc -= 2; } }
   if (p.bot && p.shields > 0 && p.shield < 1 && p.hp < maxHp(p) * 0.85) useShield(p);
@@ -4145,8 +4278,9 @@ const gearIcon = (kind, col) => { circ(0, 0, 9); fs(col, 2.5); ctx.fillStyle = O
 function drawShieldIcon() { ctx.beginPath(); ctx.moveTo(-10, -11); ctx.quadraticCurveTo(0, -15, 10, -11); ctx.lineTo(10, 0); ctx.quadraticCurveTo(10, 9, 0, 14); ctx.quadraticCurveTo(-10, 9, -10, 0); ctx.closePath(); fs('#4aa8ff', 2.5); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(0, -10); ctx.lineTo(0, 8); ctx.quadraticCurveTo(-6, 4, -6, 0); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(-1.2, -5, 2.4, 9); ctx.fillRect(-4.5, -1.5, 9, 2.4); }
 function drawThrowIcon(id) { const d = THROW_BY[id]; if (!d) return; if (d.kind === 'knives') { ctx.rotate(-0.6); ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(6, -3); ctx.lineTo(10, 0); ctx.lineTo(6, 3); ctx.closePath(); fs('#e6ebf5', 2); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(-13, -2, 5, 4); return; } if (d.kind === 'boomerang') { ctx.rotate(0.4); ctx.beginPath(); ctx.moveTo(-10, -4); ctx.quadraticCurveTo(0, -12, 10, -4); ctx.quadraticCurveTo(0, -5, -10, -4); ctx.closePath(); fs('#dfe6f0', 2.2); return; } gearIcon(d.kind, d.col); }
 function drawAbilTag(d, x, y, w, h, ready) { rr(x, y, w, h, 8); ctx.fillStyle = ready ? d.col : '#3a3550'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); ui(d.tag, x + w / 2, y + h / 2 + 1, Math.max(9, Math.floor(w / 3.3)), ready ? INK : '#8d84a0', 'center', 900); }
-function drawAbilBar(p) {      // your 2 equipped abilities (top right, under the stage panel)
+function drawAbilBar(p) {      // your 2 equipped abilities (top right, under the stage panel) + your class power
   if (!p.abil) return; const sz = 40, gap = 6, x0 = W - 12 - 2 * sz - gap, y0 = 76;
+  { const d = p.clsPow && ABIL_BY[p.clsPow], c = CLASS_BY[p.clsId]; if (d && c) { const x = x0 - sz - gap, key = 'cls:' + d.id, cd = p.abil.cd[key] || 0, ready = cd <= 0; drawAbilTag(Object.assign({}, d, { col: c.col }), x, y0, sz, sz, ready); if (!ready) { ctx.save(); rr(x, y0, sz, sz, 8); ctx.clip(); ctx.fillStyle = 'rgba(10,8,20,0.6)'; ctx.fillRect(x, y0, sz, sz * Math.min(1, cd / (d.cd * c.cdx))); ctx.restore(); ui(Math.ceil(cd) + '', x + sz / 2, y0 + sz / 2 + 1, 15, '#fff', 'center', 900); } if (!touchUI) ui('F', x + 7, y0 + 8, 9, ready ? INK : UI.dim, 'left', 900); ui(c.name, x + sz / 2, y0 + sz + 8, 8, c.col, 'center', 900); } }
   for (let i = 0; i < 2; i++) {
     const id = p.abil.eq[i], d = id && ABIL_BY[id], x = x0 + i * (sz + gap);
     if (!d) { rr(x, y0, sz, sz, 8); ctx.fillStyle = 'rgba(16,11,28,0.55)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1.5; ctx.stroke(); ui(i ? 'Y' : 'C', x + sz / 2, y0 + sz / 2 + 1, 12, UI.dim, 'center', 900); continue; }
@@ -4162,7 +4296,7 @@ function setHeight(p, h) { p.y += p.h - h; p.h = h; }
 function canStand(p) { return !hitTile({ x: p.x, y: p.y + p.h - STAND_H, w: p.w, h: STAND_H }); }
 function onPlank(p) { const fy = Math.floor((p.y + p.h + 2) / T); return tileAt(Math.floor((p.x + p.w / 2) / T), fy) === P; }
 function shoulder(p) { return { x: p.x + p.w / 2, y: p.y + p.h * (p.h < STAND_H ? 0.35 : 0.4) }; }
-function dmgMult(p) { return (misOn('glass') ? 1.6 : 1) * (1 + pv(p, 'dmg')) * (p && p.role === 'gunner' ? 1.4 : 1) * (p && p.rally > 0 ? 1.5 : 1) * (p && p.ampT > 0 ? (p.ampM || 1) : 1); }
+function dmgMult(p) { return (trait(p, 'berserk') ? 1 + 0.6 * (1 - clamp(p.hp / maxHp(p), 0, 1)) : 1) * (trait(p, 'streak') ? 1 + 0.08 * (p.streak || 0) : 1) * (trait(p, 'airdmg') && !p.onGround ? 1.5 : 1) * (misOn('glass') ? 1.6 : 1) * (1 + pv(p, 'dmg')) * (p && p.role === 'gunner' ? 1.4 : 1) * (p && p.rally > 0 ? 1.5 : 1) * (p && p.ampT > 0 ? (p.ampM || 1) : 1); }
 
 function stepPlayer(p, raw, dt) {
   const C = CONFIG, inp = withEdges(p, raw);
@@ -4231,12 +4365,15 @@ function stepPlayer(p, raw, dt) {
         if (p.h !== STAND_H) setHeight(p, STAND_H);
         p.crouch = false; p.slide = 0; p.vy = -C.jumpVel * (misOn('spring') ? 1.18 : 1) * (1 + pv(p, 'jump')) * (slideJump ? 0.92 : 1) * (zn === 'sand' ? 0.62 : zn === 'water' ? 0.55 : 1); if (slideJump) p.vx *= 1.08;
         p.coyote = 0; p.jumpBuf = 0; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); dust(p.x + p.w / 2, p.y + p.h, 4);
+      } else if (trait(p, 'dbljump') && p.airJ > 0 && !p.wall) {      // class trait: double jump
+        p.airJ--; p.vy = -C.jumpVel * 0.9 * (1 + pv(p, 'jump')); p.jumpBuf = 0; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); ring(p.x + p.w / 2, p.y + p.h, 22, '#ffffff');
       } else if (p.wall && p.wallCd <= 0) {
         p.vy = -C.wallJumpY; p.vx = -p.wall * C.wallJumpX; p.face = -p.wall; p.wallCd = 0.15; p.jumpBuf = 0;
         p.sy = 1.2; p.sx = 0.85; SFX.play('walljump'); dust(p.wall > 0 ? p.x + p.w : p.x, p.y + p.h * 0.6, 5);
       }
     }
     if (!inp.jump && p.vy < 0 && p.noCut <= 0) p.vy += GR() * 1.3 * dt;
+    if (p.onGround || p.hang || p.rope) p.airJ = 1; if (trait(p, 'feather') && inp.jump && p.vy > 170) p.vy = Math.max(170, p.vy - 2400 * dt);      // class traits
     if (p.dashT > 0) { p.dashT -= dt; p.vx = p.dashDir * 700; p.vy = 0; }
     p.gs = zn === 'water' ? 0.32 : zn === 'sand' ? 0.5 : zn === 'up' ? 0.4 : 1; p.fallCap = zn === 'water' ? 130 : zn === 'sand' ? 95 : 0;
     if (zn === 'water' && inp.jump) p.vy = Math.max(p.vy - 3200 * dt, -250);
@@ -4299,6 +4436,7 @@ function stepPlayer(p, raw, dt) {
   if (inp.throwP) throwItem(p, inp);
   if (inp.ab1P) useAbility(p, 0);
   if (inp.ab2P) useAbility(p, 1);
+  if (inp.ab3P) useClassPower(p);
   if (inp.emoteId >= 0 && p.onGround && !p.rope && !p.hang) { p.emote = { id: inp.emoteId, t: 0 }; SFX.play('emote', 0.3); }
   if (p.emote) { p.emote.t += dt; if (inp.x || inp.jumpP || inp.shoot || inp.ropeP || !p.onGround || p.emote.t > 8) p.emote = null; else if (Math.random() < dt * 3) G.parts.push({ k: 'txt', x: p.x + p.w / 2 + rand(-20, 20), y: p.y - 10, vx: rand(-20, 20), vy: -60, life: 1, max: 1, text: NOTE_CH, c: p.look.tag, g: 0, rot: 0 }); }
   if (inp.specialP) useSpecial(p);
@@ -4541,6 +4679,7 @@ function hurtPlayer(p, dmg, dir, raw) {
   if (p.hang) p.hang = null; p.emote = null;
   shake(8); G.hurtFlash = 0.35; SFX.play('hurt'); numPop(p.x + p.w / 2, p.y - 6, '-' + Math.round(dmg), '#ff5a5a');
   burst(p.x + p.w / 2, p.y + 20, 8, { colors: ['#ff4d5e', '#c22a3a'], smin: 80, smax: 240 });
+  if (p.hp <= 0 && trait(p, 'laststand') && !p.lsUsed) { p.lsUsed = true; p.hp = 1; p.inv = 2; ring(p.x + p.w / 2, p.y + p.h / 2, 120, '#ffffff'); toast('LAST STAND!', '#ffe07a', 2); SFX.play('revive'); return; }
   if (p.hp <= 0 && p.phoenix) { p.phoenix = false; p.hp = Math.ceil(maxHp(p) * 0.6); p.inv = 2.5; p.ghostT = 2; ring(p.x + p.w / 2, p.y + p.h / 2, 160, '#ff8a3a'); burst(p.x + p.w / 2, p.y + p.h / 2, 30, { colors: ['#ff8a3a', '#ffd84a', '#fff'], smin: 120, smax: 420, life: 0.8 }); toast('PHOENIX! You rise again!', '#ff8a3a', 2.5); SFX.play('revive'); shake(10); return; }
   if (p.hp <= 0) {
     p.hp = 0; p.rope = p.hook = p.hang = null; p.downs++;
@@ -4590,7 +4729,7 @@ function updateGates(dt) {
 }
 function pickup(it, p) {
   const cx = it.x + 12, cy = it.y;
-  if (it.type === 'coin') { const cv2 = it.val + Math.round(it.val * pv(p, 'coins')); G.coins += cv2; G.coinsTotal += cv2; if (!LV.tutorial && !LV.custom) { Bank.add(cv2); Daily.bump('coins', cv2); } numPop(cx, cy - 6, '+' + cv2, '#ffd84a'); if (G.parts.length < 600) G.parts.push({ k: 'star', x: cx, y: cy - 4, vx: rand(-60, 60), vy: -170, life: 0.45, max: 0.45, r: 5, c: '#ffe14d', g: 320, rot: rand(0, 6) }); SFX.play('coin', 0.04); return true; }
+  if (it.type === 'coin') { const cv2 = (it.val + Math.round(it.val * pv(p, 'coins'))) * coinMul(); G.coins += cv2; G.coinsTotal += cv2; if (!LV.tutorial && !LV.custom) { Bank.add(cv2); Daily.bump('coins', cv2); } numPop(cx, cy - 6, '+' + cv2, '#ffd84a'); if (G.parts.length < 600) G.parts.push({ k: 'star', x: cx, y: cy - 4, vx: rand(-60, 60), vy: -170, life: 0.45, max: 0.45, r: 5, c: '#ffe14d', g: 320, rot: rand(0, 6) }); SFX.play('coin', 0.04); return true; }
   if (it.type === 'bandage') {
     if (p.bandages >= CONFIG.maxBandages) { if (p.hp >= maxHp(p)) return false; healPlayer(p, CONFIG.bandageHeal); SFX.play('heal'); return true; }
     p.bandages++; numPop(cx, cy, '+1 Bandage', '#ffffff'); SFX.play('bandage'); return true;
@@ -4653,7 +4792,7 @@ function killZombie(z, owner) {
   if (!byFriend && !z.selfBoom && z.type !== 'barrel') { G.kills++; dailyKill(z.type, owner); } if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
   if (Net.online && Net.isHost()) Net.kills.push([z.nid, Math.round(z.x), Math.round(z.y), ZT_LIST.indexOf(z.type), z.elite ? 1 : 0, z.selfBoom ? '' : byFriend ? z.lastHitBy : Net.me, z.w, z.h]);
   zombieDeathFX(z);
-  if (owner && !byFriend) { pwKill(z, owner); misKill(owner); }
+  if (owner && !byFriend) { pwKill(z, owner); misKill(owner); classKill(owner); }
   if (dd.ab && dd.ab.includes('boom')) boomDamage(z.x + z.w / 2, z.y + z.h / 2, dd.p.r, (z.selfBoom ? dd.p.dmg : 12) * (1 + DIFFSTEP.dmg * (G.stage - 1)) * (z.elite ? 1.3 : 1));
   if (z.loot) dropCoins(z.x + z.w / 2, z.y + z.h * 0.4, z.loot);
   if (dd.ab && dd.ab.includes('split') && !z.noSplit && !Net.isClient()) { const fy = Math.floor((z.y + z.h + 1) / T); for (const o of [-1, 1]) { const tx = Math.floor((z.x + z.w / 2) / T) + o; if (!navValid(tx, fy - 1)) continue; const q = spawnZombie('crawler', tx, fy, zScale() * 0.5); q.awake = true; q.noSplit = true; q.minion = true; q.vx = o * 160; q.vy = -260; } }
@@ -4725,7 +4864,7 @@ function stepZombie(z, dt) {
     if (z.burn <= dt) z.poison = false;
     if (z.burnT <= 0) { z.burnT = 0.3; hurtZombie(z, 3 * (1 + 0.05 * (G.stage - 1)), 0, 0, null); if (z.dead) return; }
   }
-  const zzn = LV.hasZones ? zoneOf(z) : '', hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (misOn('rush') ? 1.3 : 1) * (1 + Math.min(0.2, DIFFSTEP.spd * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1) * (zzn === 'water' ? 0.6 : zzn === 'sand' ? 0.5 : 1) * (z.buff > 0 ? 1.3 : 1) * (z.fleeT > 0 ? 1.25 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
+  const zzn = LV.hasZones ? zoneOf(z) : '', hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (G.players.some(q => trait(q, 'aura') && !q.dead && Math.abs(q.x - z.x) < 150 && Math.abs(q.y - z.y) < 110) ? 0.6 : 1) * (misOn('rush') ? 1.3 : 1) * (1 + Math.min(0.2, DIFFSTEP.spd * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1) * (zzn === 'water' ? 0.6 : zzn === 'sand' ? 0.5 : 1) * (z.buff > 0 ? 1.3 : 1) * (z.fleeT > 0 ? 1.25 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
   const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestTarget(zx, zy);
   const dx = tg ? tg.x + tg.w / 2 - zx : 0, dy = tg ? tg.y + tg.h - zy : 0;
   if (!z.awake && Math.abs(dx) > 1400) return;
@@ -4916,7 +5055,7 @@ function zContact(z, d, hitMul, zx) {      // touching players: slide kicks hurt
   for (const p of zTargets()) {
     if (!overlap(z, p)) continue;
     if (!p.remote && p.slide > 0 && z.kickT <= 0) {
-      z.kickT = 0.5; z.atkCd = Math.max(z.atkCd, 0.5); z.climbing = false; hurtZombie(z, CONFIG.slideDamage * dmgMult(p), p.face, 320, p); SFX.play('kick'); shake(3); if (p === G.players[0]) Daily.bump('kick');
+      z.kickT = 0.5; z.atkCd = Math.max(z.atkCd, 0.5); z.climbing = false; hurtZombie(z, CONFIG.slideDamage * (trait(p, 'slider') ? 3 : 1) * dmgMult(p), p.face, 320, p); SFX.play('kick'); shake(3); if (p === G.players[0]) Daily.bump('kick');
       if (ZTYPES[z.type].heavy) p.vx = -p.face * 200;
       continue;
     }
@@ -5413,7 +5552,7 @@ function tick(dt, inputs) {
   if (LV.tutorial) tutorialTick(dt);
   if (Net.online && screen === 'play' && G.deadT <= 0 && isActive(ps[0]) && atExit(ps[0])) { Net.send('cleared', {}); Net.teamClear(); }
   const alive = ps.filter(p => !p.dead && !p.bot);      // exit: every human still in the game must reach it (bots tag along)
-  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; misClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
+  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; if (coinMul() > 1 && !G.custom) { G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus * 2; } misClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
 }
 function stepParts(dt) {
   for (const q of G.parts) {
@@ -6256,6 +6395,7 @@ function drawPlayer(p) {
   if (p.onGround) shadow(cx, fy, 16);
   if (p.rally > 0 || p.storm > 0 || p.boost > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const gg = ctx.createRadialGradient(cx, p.y + p.h / 2, 5, cx, p.y + p.h / 2, 50); gg.addColorStop(0, p.storm > 0 ? 'rgba(255,90,60,0.5)' : 'rgba(90,200,255,0.5)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gg; ctx.fillRect(cx - 50, p.y - 20, 100, 100); ctx.restore(); }
   if (L.aura && !p.downed) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const ag = ctx.createRadialGradient(cx, p.y + p.h / 2, 4, cx, p.y + p.h / 2, 46 + Math.sin(G.t * 3) * 4); ag.addColorStop(0, 'rgba(255,255,255,0.22)'); ag.addColorStop(0.4, L.aura + '55'); ag.addColorStop(1, L.aura + '00'); ctx.fillStyle = ag; ctx.fillRect(cx - 60, p.y - 30, 120, p.h + 60); ctx.restore(); }
+  if (L.fx && !p.downed) drawSkinFx(L, cx, p.y + p.h / 2, G.t);
   const flick = p.inv > 0 && Math.floor(p.inv * 20) % 2 === 0;
   ctx.save();
   if (flick) ctx.globalAlpha = 0.45;
@@ -6409,6 +6549,12 @@ function drawHeadGear(L, x, y) {      // hats + face items for skins (head centr
     case 'hood': ctx.beginPath(); ctx.arc(x - 1, y - 2, 16.5, Math.PI * 0.6, Math.PI * 1.95); ctx.strokeStyle = OUT; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = c1; ctx.lineWidth = 5; ctx.stroke(); break;
     case 'viking': ctx.beginPath(); ctx.arc(x, y - 3, 15.5, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); fs('#9aa0b0', 2.5); for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + sd * 13, y - 8); ctx.quadraticCurveTo(x + sd * 24, y - 12, x + sd * 19, y - 26); ctx.quadraticCurveTo(x + sd * 17, y - 14, x + sd * 10, y - 12); ctx.closePath(); fs('#f4efe6', 2); } break;
     case 'knight': ctx.beginPath(); ctx.arc(x, y - 3, 16, Math.PI, Math.PI * 2); ctx.closePath(); fs('#b9c4d8', 2.5); ctx.beginPath(); ctx.moveTo(x - 4, y - 18); ctx.quadraticCurveTo(x - 14, y - 36, x - 24, y - 24); ctx.quadraticCurveTo(x - 12, y - 24, x - 2, y - 15); ctx.closePath(); fs('#e0262c', 2); break;
+    case 'jester': for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x - 11 * sd * -1 - sd * 0, y - 11); ctx.moveTo(x, y - 13); ctx.quadraticCurveTo(x + sd * 10, y - 34, x + sd * 22, y - 26); ctx.quadraticCurveTo(x + sd * 12, y - 22, x + sd * 12, y - 11); ctx.closePath(); fs(sd < 0 ? c1 : c2, 2.5); circ(x + sd * 22, y - 25 + Math.sin(G.t * 8 + sd) * 1.5, 3.2); fs(gold, 1.8); } rr(x - 14, y - 15, 28, 5, 2); fs(gold, 2); break;
+    case 'samurai': ctx.beginPath(); ctx.arc(x, y - 3, 16.5, Math.PI, Math.PI * 2); ctx.closePath(); fs('#2a2a3a', 2.5); rr(x - 19, y - 6, 38, 5, 2); fs('#2a2a3a', 2); ctx.beginPath(); ctx.moveTo(x - 1, y - 17); ctx.lineTo(x - 13, y - 34); ctx.lineTo(x - 5, y - 18); ctx.moveTo(x + 1, y - 17); ctx.lineTo(x + 13, y - 34); ctx.lineTo(x + 5, y - 18); ctx.strokeStyle = OUT; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.stroke(); circ(x, y - 17, 3.5); fs(c2, 2); break;
+    case 'pumpkin': ctx.beginPath(); ctx.ellipse(x, y - 12, 16, 10, 0, Math.PI, Math.PI * 2); ctx.closePath(); fs('#ff8a1a', 2.5); icLine([[x - 6, y - 21], [x - 5, y - 13]], '#c05a0a', 2); icLine([[x + 6, y - 21], [x + 5, y - 13]], '#c05a0a', 2); rr(x - 2, y - 28, 4, 7, 2); fs('#3a8a2a', 2); break;
+    case 'unihorn': { ctx.beginPath(); ctx.moveTo(x + 3, y - 13); ctx.lineTo(x + 10, y - 38); ctx.lineTo(x + 12, y - 12); ctx.closePath(); fs('#fff6d6', 2.5); const cols = ['#ff6aa8', '#ffd21e', '#46d9ff']; for (let i = 0; i < 3; i++) { const t = (i + 1) / 4; icLine([[x + 3 + 7 * t, y - 13 - 25 * t + 2], [x + 12 - 2 * t, y - 12 - 26 * t + 1]], cols[i], 2); } if (Math.sin(G.t * 4) > 0.6) icStar(x + 10, y - 40, 4, '#ffffff'); break; }
+    case 'dino': for (let i = 0; i < 4; i++) { const a = Math.PI * (1.15 + i * 0.22), bx = x + Math.cos(a) * 15, by = y + Math.sin(a) * 15; ctx.beginPath(); ctx.moveTo(bx - 4, by + 1); ctx.lineTo(bx + Math.cos(a) * 10, by + Math.sin(a) * 10); ctx.lineTo(bx + 4, by + 2); ctx.closePath(); fs(i % 2 ? c2 : mixHex(c2, '#ffffff', 0.3), 2); } break;
+    case 'icecrown': for (let i = -2; i <= 2; i++) { const h = 12 + (2 - Math.abs(i)) * 7; ctx.beginPath(); ctx.moveTo(x + i * 5 - 3.5, y - 12); ctx.lineTo(x + i * 5, y - 12 - h); ctx.lineTo(x + i * 5 + 3.5, y - 12); ctx.closePath(); fs(i % 2 ? '#bfefff' : '#e8f8ff', 2); } if (Math.sin(G.t * 3) > 0.5) icStar(x + 2, y - 32, 3.5, '#ffffff'); break;
     case 'straw': ctx.beginPath(); ctx.ellipse(x, y - 11, 21, 5, 0, 0, Math.PI * 2); fs('#f2d27a', 2.5); ctx.beginPath(); ctx.arc(x, y - 12, 11, Math.PI, Math.PI * 2); ctx.closePath(); fs('#f2d27a', 2.5); break;
   }
   switch (L.face) {
@@ -6418,6 +6564,9 @@ function drawHeadGear(L, x, y) {      // hats + face items for skins (head centr
     case 'mask': rr(x - 1, y + 4, 19, 11, 4); fs(L.dark, 2); break;
     case 'mustache': ctx.beginPath(); ctx.moveTo(x + 4, y + 8); ctx.quadraticCurveTo(x + 9, y + 4, x + 15, y + 8); ctx.quadraticCurveTo(x + 9, y + 12, x + 4, y + 8); ctx.fillStyle = L.hair; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 1.5; ctx.stroke(); break;
     case 'monocle': circ(x + 9, y + 1, 6); ctx.strokeStyle = gold; ctx.lineWidth = 2.5; ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 9, y + 7); ctx.lineTo(x + 6, y + 17); ctx.stroke(); break;
+    case 'stareyes': for (const ex of [x + 2.5, x + 9.5]) icStar(ex, y + 0.5, 5 + Math.sin(G.t * 6) * 0.8, '#ffd21e'); break;
+    case 'heartglasses': for (const ex of [x + 1.5, x + 10.5]) icHeart(ex, y + 1, 0.55, '#ff4d6a'); icLine([[x + 5, y], [x + 7, y]], OUT, 2); break;
+    case 'cyber': { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = c2 + '66'; ctx.fillRect(x - 6, y - 5, 28, 11); ctx.restore(); rr(x - 3, y - 3, 21, 7, 3); fs('#1a1a2a', 2); ctx.fillStyle = c2; ctx.fillRect(x + 1 + ((G.t * 30) % 14), y - 1, 4, 3); break; }
     case 'visor': rr(x - 4, y - 5, 22, 10, 4); fs('#4fe3ff', 2.5); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x, y - 3, 6, 2); break;
   }
 }
@@ -6426,11 +6575,26 @@ function drawBackItem(L) {      // capes, wings and jetpacks (body space, back =
     case 'cape': { const fl = Math.sin(G.t * 6) * 3; ctx.beginPath(); ctx.moveTo(-9, -46); ctx.lineTo(-24 - fl, -8); ctx.lineTo(-8, -14); ctx.lineTo(6, -22); ctx.closePath(); fs(L.hat === 'crown' ? '#c8283c' : L.band, 2.5); break; }
     case 'wings': for (let q = 0; q < 2; q++) { ctx.save(); ctx.translate(-8, -42); ctx.rotate(-0.5 - q * 0.35 + Math.sin(G.t * 5 + q) * 0.12); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-26, -14, -34, 4); ctx.quadraticCurveTo(-18, 6, 0, 8); ctx.closePath(); fs('#ffffff', 2); ctx.restore(); } break;
     case 'batwings': for (let q = 0; q < 2; q++) { ctx.save(); ctx.translate(-8, -42); ctx.rotate(-0.45 - q * 0.3 + Math.sin(G.t * 6 + q) * 0.14); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-18, -16); ctx.lineTo(-22, -2); ctx.lineTo(-32, 2); ctx.lineTo(-20, 10); ctx.lineTo(0, 8); ctx.closePath(); fs('#5a2a7a', 2); ctx.restore(); } break;
+    case 'sword': { ctx.save(); ctx.translate(-12, -34); ctx.rotate(-0.7); rr(-3, -30, 6, 36, 2); fs('#d8e0f0', 2); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(-1, -28, 2, 30); rr(-9, 5, 18, 4, 2); fs('#ffd21e', 2); rr(-2.5, 9, 5, 11, 2); fs('#5a3a2a', 2); ctx.restore(); break; }
+    case 'guitar': { ctx.save(); ctx.translate(-14, -30); ctx.rotate(-0.45); rr(-2.5, -36, 5, 30, 2); fs('#5a3a2a', 2); rr(-4, -42, 8, 8, 2); fs(L.band, 2); ctx.beginPath(); ctx.ellipse(0, 0, 9, 12, 0, 0, Math.PI * 2); fs(L.band, 2.5); circ(0, -2, 3); ctx.fillStyle = OUT; ctx.fill(); ctx.restore(); break; }
+    case 'tail': { const w = Math.sin(G.t * 7) * 0.25; ctx.save(); ctx.translate(-8, -16); ctx.rotate(-0.6 + w); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-18, 4, -30, -10); ctx.quadraticCurveTo(-20, -18, -4, -10); ctx.closePath(); fs(L.jacket, 2.5); ctx.beginPath(); ctx.moveTo(-24, -6); ctx.quadraticCurveTo(-30, -10, -30, -10); ctx.quadraticCurveTo(-27, -15, -21, -12); ctx.closePath(); fs('#ffffff', 2); ctx.restore(); break; }
     case 'jetpack': { rr(-21, -48, 10, 22, 3); fs('#9aa0b0', 2.5); rr(-14, -46, 6, 16, 3); fs('#c8ced8', 2); const fl = 6 + Math.sin(G.t * 30) * 3; ctx.beginPath(); ctx.moveTo(-19, -26); ctx.lineTo(-16, -26 + fl + 6); ctx.lineTo(-13, -26); ctx.closePath(); fs('#ffb347', 1.5); break; }
   }
 }
+function drawSkinFx(L, x, y, t) {      // the moving particle effect of the rarest skins, centred on the body
+  const fx = L.fx; if (!fx) return; ctx.save(); const c = L.jacket, c2 = L.band;
+  if (fx === 'flame') { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const ph = (t * 1.1 + i / 9) % 1, px = x + Math.sin(i * 2.3 + t * 2) * 15, py = y + 26 - ph * 64, r = (1 - ph) * 7 + 1; ctx.fillStyle = ph < 0.4 ? 'rgba(255,220,90,0.75)' : 'rgba(255,90,30,' + (0.7 - ph * 0.6) + ')'; circ(px, py, r); ctx.fill(); } }
+  else if (fx === 'spark') { for (let i = 0; i < 6; i++) { const a = t * 1.6 + i * Math.PI / 3, rr2 = 30 + Math.sin(t * 3 + i) * 5, tw = 2.5 + Math.max(0, Math.sin(t * 7 + i * 2)) * 3.5; icStar(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2 * 0.8, tw, i % 2 ? '#ffffff' : '#ffe680'); } }
+  else if (fx === 'rainbow') { const cols = ['#ff4d5e', '#ff9a2a', '#ffe14d', '#5df06a', '#46d9ff', '#6a7aff', '#c050f0']; for (let i = 0; i < 14; i++) { const a = t * 2.2 + i * Math.PI / 7; ctx.fillStyle = cols[i % 7]; circ(x + Math.cos(a) * 32, y + Math.sin(a) * 24, 3.2); ctx.fill(); } }
+  else if (fx === 'snow') { ctx.fillStyle = '#ffffff'; for (let i = 0; i < 10; i++) { const ph = (t * 0.45 + i / 10) % 1, px = x + ((i * 37) % 60) - 30 + Math.sin(t * 2 + i) * 5, py = y - 40 + ph * 80; ctx.globalAlpha = Math.sin(ph * Math.PI); circ(px, py, 2.2 + (i % 3) * 0.7); ctx.fill(); } }
+  else if (fx === 'hearts') { for (let i = 0; i < 5; i++) { const ph = (t * 0.6 + i / 5) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI); icHeart(x + Math.sin(i * 2.1) * 22 + Math.sin(t * 3 + i) * 4, y + 20 - ph * 60, 0.45 + (i % 2) * 0.15, i % 2 ? '#ff4d6a' : '#ff9ad0'); } }
+  else if (fx === 'bolt') { const k = Math.floor(t * 5); if (k % 3 === 0) { const sd = k % 2 ? 1 : -1, bx = x + sd * 26; ctx.globalCompositeOperation = 'lighter'; icLine([[bx, y - 34], [bx - sd * 6, y - 14], [bx + sd * 4, y - 10], [bx - sd * 4, y + 14]], '#fff6a0', 3); icLine([[bx, y - 34], [bx - sd * 6, y - 14], [bx + sd * 4, y - 10], [bx - sd * 4, y + 14]], '#46d9ff', 1.3); } for (let i = 0; i < 4; i++) { const a = t * 3 + i * 1.6; ctx.fillStyle = '#fff6a0'; circ(x + Math.cos(a) * 24, y + Math.sin(a * 1.3) * 20, 1.8); ctx.fill(); } }
+  else if (fx === 'bubble') { ctx.strokeStyle = 'rgba(200,240,255,0.85)'; ctx.lineWidth = 1.8; for (let i = 0; i < 7; i++) { const ph = (t * 0.5 + i / 7) % 1, px = x + Math.sin(i * 1.9) * 24 + Math.sin(t * 2 + i) * 3, py = y + 24 - ph * 70; ctx.globalAlpha = 1 - ph; circ(px, py, 2.5 + (i % 3) * 1.5); ctx.stroke(); } }
+  else if (fx === 'void') { for (let i = 0; i < 12; i++) { const ph = (t * 0.7 + i / 12) % 1, a = i * 2.4 + t * 1.5, rr2 = 40 * (1 - ph); ctx.globalAlpha = 0.85 * ph; ctx.fillStyle = i % 3 ? c2 : '#1a0a2a'; circ(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2 * 0.8, 2 + ph * 2.5); ctx.fill(); } }
+  ctx.restore();
+}
 function drawAvatar(L, x, y, s) {      // a whole character standing at feet point x,y
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); if (L.back) drawBackItem(L); teeFoot(-9, -5, L.pants, 0);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); if (L.fx) drawSkinFx(L, 0, -28, G.t); if (L.back) drawBackItem(L); teeFoot(-9, -5, L.pants, 0);
   ctx.save(); ctx.translate(0, -27); ctx.scale(1.3, 1.3); drawCuteHead(L, 0, 0, false, false); ctx.restore(); teeFoot(9, -5, L.pants, 0); ctx.restore();
 }
 function drawDancer(L, P, blink) {
@@ -7299,7 +7463,7 @@ function drawHUD() {
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);       // top-right info panel
   panel(W - 182, 12, 170, 58, { r: 12, flat: true });
   ui('STAGE ' + G.stage, W - 170, 27, 12, UI.accent, 'left', 900); ui(m + ':' + (sec < 10 ? '0' : '') + sec, W - 24, 27, 13, UI.text, 'right', 800);
-  coinIcon(W - 162, 52); ui('' + G.coins, W - 150, 52, 13, UI.gold, 'left', 900);
+  coinIcon(W - 162, 52); ui('' + G.coins, W - 150, 52, 13, UI.gold, 'left', 900); if (coinMul() > 1) pill(W - 97, 52, '2X', '#ff3a6a', 'center', 9);
   ui(G.kills + ' kills', W - 24, 52, 11, UI.dim, 'right', 700);
   G.toasts.forEach((t, i) => { ctx.globalAlpha = Math.min(1, t.t * 3); pill(W / 2, 140 + i * 32, t.text, t.color, 'center', 13); ctx.globalAlpha = 1; });
   if (G.boss && G.boss.state !== 'intro') {
@@ -7450,6 +7614,7 @@ function drawTitleScene() {
 function drawTitleScreen() {
   drawTitleScene(); drawTitleLogo();
   if (EVENT) pill(W - 16, 436, EVENTS[EVENT].label, EVENTS[EVENT].col, 'right', 11);
+  if (coinMul() > 1) pill(W - 16, EVENT ? 408 : 436, '2X COINS WEEKEND!', '#ff3a6a', 'right', 13);
   if (Account.on()) tbtn(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
   if (CONFIG.online && Account.user) { const n = Account.requests(); tbtn(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
   if (G.best > 1) pill(16, 84, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
@@ -8149,12 +8314,12 @@ const skinRect = i => [W / 2 - 451 + (i % 7) * 130, 118 + Math.floor(i / 7) * 14
 const chatCardRect = i => [W / 2 - 455 + (i % 10) * 92, 112 + Math.floor(i / 10) * 94, 86, 88];
 const awardRect = i => [W / 2 - 455 + (i % 5) * 184, 112 + Math.floor(i / 5) * 178, 176, 168];
 const crateRect = i => [W / 2 - 455 + (i % 5) * 184, 112 + Math.floor(i / 5) * 178, 176, 168];
-const LOCK_TAB = n => [W / 2 - 330 + n * 165, 56, 150, 34], LOCK_PREV = [W / 2 - 120, 478, 70, 42], LOCK_NEXT = [W / 2 + 50, 478, 70, 42];
-const LOCK_TABS = ['skins', 'emotes', 'crates', 'awards'];
+const LOCK_TAB = n => [W / 2 - 340 + n * 136, 56, 126, 34], LOCK_PREV = [W / 2 - 120, 478, 70, 42], LOCK_NEXT = [W / 2 + 50, 478, 70, 42];
+const LOCK_TABS = ['skins', 'emotes', 'classes', 'crates', 'awards'];
 const slotRect = i => [W / 2 - 248 + i * 62, 398, 54, 42];
 let skinMsg = '', skinMsgT = 0, CR = null;      // CR = the crate that is being opened right now
 const lockSay = m => { skinMsg = m; skinMsgT = 2.4; };
-const lockList = () => LOCK.tab === 'skins' ? SKINS : LOCK.tab === 'emotes' ? CHAT : LOCK.tab === 'awards' ? ACH : CRATES, lockPer = () => LOCK.tab === 'skins' ? SKIN_PER : LOCK.tab === 'emotes' ? CHAT_PER : LOCK.tab === 'awards' ? 10 : CRATE_PER;
+const lockList = () => LOCK.tab === 'skins' ? SKINS : LOCK.tab === 'emotes' ? CHAT : LOCK.tab === 'awards' ? ACH : LOCK.tab === 'classes' ? CLASSES : CRATES, lockPer = () => LOCK.tab === 'skins' ? SKIN_PER : LOCK.tab === 'emotes' ? CHAT_PER : LOCK.tab === 'awards' || LOCK.tab === 'classes' ? 10 : CRATE_PER;
 function drawBankPill() { coinIcon(W - 150, 40); ui('BANK  ' + Bank.coins, W - 136, 41, 16, UI.gold, 'left', 900); }
 function drawCrateBox(cx, cy, col, s, shake) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(shake || 0); ctx.scale(s, s);
@@ -8164,7 +8329,7 @@ function drawCrateBox(cx, cy, col, s, shake) {
 function drawSkins() {
   const list = lockList(), per = lockPer(), pages = Math.ceil(list.length / per); LOCK.page = clamp(LOCK.page, 0, pages - 1);
   heading('LOCKER', 36, UI.text, 32); drawBankPill();
-  ['SKINS', 'EMOTES', 'CRATES', 'AWARDS'].forEach((lab, n) => button(LOCK_TAB(n), lab, { size: 13, primary: LOCK_TABS[n] === LOCK.tab }));
+  ['SKINS', 'EMOTES', 'CLASSES', 'CRATES', 'AWARDS'].forEach((lab, n) => button(LOCK_TAB(n), lab, { size: 13, primary: LOCK_TABS[n] === LOCK.tab }));
   const base = LOCK.page * per;
   if (LOCK.tab === 'skins') SKINS.slice(base, base + per).forEach((k, j) => {
     const r = skinRect(j), own = Bank.owned.includes(k.id), on = Bank.skin === k.id, hv = inRect(mouse.x, mouse.y, r) && !CR; if (hv) uiHover = true;
@@ -8179,6 +8344,17 @@ function drawSkins() {
     else if (own) pill(cx, r[1] + 126, 'TAP TO WEAR', UI.accent, 'center', 9);
     else pill(cx, r[1] + 126, 'IN CRATES', '#8a94c8', 'center', 9);
   });
+  else if (LOCK.tab === 'classes') {
+    CLASSES.slice(base, base + per).forEach((c, j) => {
+      const r = awardRect(j), own = Bank.clsOwned.includes(c.id), on = Bank.cls === c.id, hv = inRect(mouse.x, mouse.y, r) && !CR, cx = r[0] + r[2] / 2, rc = RARITY[c.rar].col; if (hv) uiHover = true;
+      panel(r[0], r[1] - (hv ? 3 : 0), r[2], r[3], { fill: on ? '#fff8d6' : '#ffffff', border: rc, accent: rc }); const y0 = r[1] - (hv ? 3 : 0);
+      ui(RARITY[c.rar].name, cx, y0 + 12, 9, rc, 'center', 900); ctx.save(); if (!own) ctx.globalAlpha = 0.5; drawAbilTag(Object.assign({}, ABIL_BY[c.pow], { col: c.col }), cx - 22, y0 + 20, 44, 30, true); ctx.restore();
+      ui(c.name, cx, y0 + 62, c.name.length > 13 ? 11 : 13, INK, 'center', 900); ui('POWER: ' + ABIL_BY[c.pow].name, cx, y0 + 78, 9, '#5b6394', 'center', 800);
+      classFxLines(c).slice(0, 3).forEach((l, q) => ui(l, cx, y0 + 93 + q * 12, 9, l[0] === '-' ? '#e0262c' : '#1f8f37', 'center', 800)); if (c.trait) ui(TRAITS[c.trait], cx, y0 + 133, 8, '#7a3ac0', 'center', 800);
+      pill(cx, y0 + 152, on ? 'EQUIPPED' : own ? 'TAP TO USE' : 'IN CRATES', on ? UI.green : own ? UI.accent : '#8a94c8', 'center', 9);
+    });
+    ui('Your class changes how you play. Its POWER is on F (phones: POW). Win classes in CRATES.', W / 2, 466, 11, UI.dim, 'center', 700);
+  }
   else if (LOCK.tab === 'awards') {
     ACH.forEach((a, j) => {
       const r = awardRect(j), got = Ach.has(a.id), cx = r[0] + r[2] / 2;
@@ -8229,6 +8405,7 @@ function drawCrateOpen() {      // the crate shakes, then bursts open and shows 
   if (k < 1) return;
   ui(RARITY[res.rar].name, cx, cy - 106, 20, rc, 'center', 900);
   if (res.kind === 'skin') { const sk = skinById(res.id); if (sk.aura) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const ag = ctx.createRadialGradient(cx, cy, 8, cx, cy, 90); ag.addColorStop(0, sk.aura + '88'); ag.addColorStop(1, sk.aura + '00'); ctx.fillStyle = ag; ctx.fillRect(cx - 100, cy - 100, 200, 200); ctx.restore(); } drawAvatar(sk, cx, cy + 40, 2); ui(sk.name, cx, cy + 90, 18, INK, 'center', 900); }
+  else if (res.kind === 'class') { const c = CLASS_BY[res.id]; drawAbilTag(Object.assign({}, ABIL_BY[c.pow], { col: c.col }), cx - 40, cy - 66, 80, 52, true); ui('NEW CLASS', cx, cy - 2, 12, '#5b6394', 'center', 900); ui(c.name, cx, cy + 20, 20, INK, 'center', 900); classFxLines(c).slice(0, 2).forEach((l, q) => ui(l, cx, cy + 44 + q * 14, 11, l[0] === '-' ? '#e0262c' : '#1f8f37', 'center', 800)); ui('POWER: ' + ABIL_BY[c.pow].name, cx, cy + 78, 11, '#7a3ac0', 'center', 800); }
   else { const it = CHAT[res.i]; drawChatItem(it, cx, cy - 10, true); ui(it.t === 'e' ? it.v : 'QUICK CHAT', cx, cy + 90, 16, INK, 'center', 900); }
   if (res.dup) { pill(cx, cy + 116, 'DUPLICATE  +' + res.refund + ' COINS', '#c08a00', 'center', 11); } else pill(cx, cy + 116, 'NEW!', UI.green, 'center', 13);
   ui('tap to continue', cx, cy + 150, 11, '#ffffff', 'center', 700);
@@ -8236,7 +8413,8 @@ function drawCrateOpen() {      // the crate shakes, then bursts open and shows 
 function skinsClick(x, y) {
   if (CR) { if (CR.t > 1.6) CR = null; return; }
   if (inRect(x, y, MENU_BACK)) { screen = 'title'; return; }
-  for (let n = 0; n < 4; n++) if (inRect(x, y, LOCK_TAB(n))) { LOCK.tab = LOCK_TABS[n]; LOCK.page = 0; SFX.play('menu'); return; }
+  for (let n = 0; n < LOCK_TABS.length; n++) if (inRect(x, y, LOCK_TAB(n))) { LOCK.tab = LOCK_TABS[n]; LOCK.page = 0; SFX.play('menu'); return; }
+  if (LOCK.tab === 'classes') { const per0 = lockPer(); CLASSES.slice(LOCK.page * per0, LOCK.page * per0 + per0).forEach((c, j) => { if (!inRect(x, y, awardRect(j))) return; if (!Bank.clsOwned.includes(c.id)) { lockSay('Win this class in a CRATE'); SFX.play('menu'); return; } Bank.cls = Bank.cls === c.id ? null : c.id; Bank.save(true); lockSay(Bank.cls ? c.name + ' equipped!' : 'Class removed'); SFX.play('select'); }); return; }
   const per = lockPer(), pages = Math.ceil(lockList().length / per);
   if (inRect(x, y, LOCK_PREV)) { LOCK.page = (LOCK.page + pages - 1) % pages; return; } if (inRect(x, y, LOCK_NEXT)) { LOCK.page = (LOCK.page + 1) % pages; return; }
   if (LOCK.tab === 'crates') {
@@ -8917,7 +9095,7 @@ function clientWorld(dt) {      // friend's screen: glide zombies/boss to the ho
   const p = G.players[0], k = Math.min(1, dt * 12);
   for (const z of G.zs) {
     z.sa = (z.sa || 0) + dt; if (z.sa < 0.22 && !(z.stun > 0)) z.tx += z.vx * dt; z.x += (z.tx - z.x) * k; z.y += (z.ty - z.y) * k; z.anim += dt; z.flash -= dt; z.kickT -= dt;
-    if (p && isActive(p) && p.slide > 0 && z.kickT <= 0 && overlap(z, p)) { z.kickT = 0.5; hurtZombie(z, CONFIG.slideDamage * dmgMult(p), p.face, 320, p); SFX.play('kick'); shake(3); Daily.bump('kick'); }
+    if (p && isActive(p) && p.slide > 0 && z.kickT <= 0 && overlap(z, p)) { z.kickT = 0.5; hurtZombie(z, CONFIG.slideDamage * (trait(p, 'slider') ? 3 : 1) * dmgMult(p), p.face, 320, p); SFX.play('kick'); shake(3); Daily.bump('kick'); }
   }
   const b = G.boss; if (b && b.tx !== undefined && b.state !== 'dead') { b.x += (b.tx - b.x) * k; b.y += (b.ty - b.y) * k; b.anim += dt; b.flash -= dt; }
   for (const e of G.eshots) { e.rot += dt * 8; if (e.delay > 0) { e.delay -= dt; continue; } if (e.g) e.vy += e.g * dt; e.x += e.vx * dt; e.y += e.vy * dt; }
@@ -9154,7 +9332,7 @@ function pwOffer(rnd) {      // 3 different power-ups you have NOT had yet (afte
   return out;
 }
 function pwLines(q) { return q.fx.map(([e, t]) => { const d = PW_EFF[e]; return d[3].replace('#', d[5](d[4](t))); }); }
-const pv = (p, k) => (p && p.pw && p.pw[k]) || 0;
+const pv = (p, k) => ((p && p.pw && p.pw[k]) || 0) + ((p && p.cls && p.cls[k]) || 0);      // power-up + class bonus
 function pwApply(p, id) {      // give player p power-up id for this level
   const q = PW[id]; if (!q) return; p.pw = {}; p.pwId = id;
   for (const [e, t] of q.fx) { const d = PW_EFF[e]; p.pw[d[0]] = (p.pw[d[0]] || 0) + d[4](t); }
@@ -9401,7 +9579,7 @@ function misItem(it, fromFriend) {      // one step of the mission is finished
   if (M.job === 'heist' && M.c === 1) { toast('ALARM! They know you are here!', '#ff5a5a', 3); SFX.play('horde'); for (const z of G.zs) z.awake = true; }
   if (M.c >= M.n) misDone();
 }
-function misPayout() { const M = G.mis, c = Math.round(M.pay * M.cut); G.coins += c; G.coinsTotal += c; Bank.add(c); Daily.bump('coins', c); M.paid = c; return c; }
+function misPayout() { const M = G.mis, c = Math.round(M.pay * M.cut) * coinMul(); G.coins += c; G.coinsTotal += c; Bank.add(c); Daily.bump('coins', c); M.paid = c; return c; }
 function misDone() {
   const M = G.mis; if (M.state !== 'on') return; SFX.play('clear'); M.hot = false; M.ghost = null; M.c = M.n; if (!Net.online) MisSeen.add(M.id);
   if (M.job === 'heist') { M.state = 'go'; toast('GOT THE CASH! Run for the exit! Every hit drops some', '#ffd84a', 4); }
@@ -9588,7 +9766,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undefined') ? 'title' : 'lang'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
