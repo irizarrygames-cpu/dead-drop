@@ -1,0 +1,46 @@
+// 60 pets (every job really works), crates, saving, online pets, the new crate opening. Usage: node tools/pet-test.js
+const fs = require('fs'), path = require('path'), tsrc = fs.readFileSync(path.join(__dirname, 'zombie-test.js'), 'utf8');
+eval(tsrc.slice(0, tsrc.indexOf('const sig =')).replace('const D = window.DD, T = D.T,', 'var D = window.DD, T = D.T,') + `
+const B = D.Bank, PS = D.PETS; D.CONFIG.weekend2x = false; let errs = [];
+const level = (n) => { custom(160, 20, flat); D.startRun(1); D.loadLevel(0, false, 3); D.pwPick = null; D.pwPending = false; D.screen = 'play'; D.G.card = 0; const p = D.G.players[0]; D.G.zs = []; for (let i = 0; i < (n === undefined ? 6 : n); i++) { const z = D.spawnZombie('walker', 9 + i * 2, 14, 1); z.awake = true; } return p; };
+const bring = id => { B.petOwned = PS.map(q => q.id); B.pet = id; };
+ok(PS.length === 60 && new Set(PS.map(q => q.name)).size === 60, '60 pets, each with its own name');
+ok(new Set(PS.map(q => q.body + q.c1 + q.c2)).size === 60 && new Set(PS.map(q => q.body)).size >= 25, 'every pet looks different (' + new Set(PS.map(q => q.body)).size + ' kinds of creature)');
+ok(new Set(PS.map(q => JSON.stringify(q.jobs))).size === 60, 'no two pets do exactly the same thing');
+{ const jobs = new Set(PS.flatMap(q => q.jobs.map(j => j[0]))); ok(jobs.size === 20 && [...jobs].every(j => D.PET_JOBS[j]), '20 different jobs'); }
+{ const rc = [0, 0, 0, 0, 0]; for (const q of PS) rc[q.rar]++; ok(rc[1] > 10 && rc[4] === 8 && PS.filter(q => q.rar === 4).every(q => q.jobs.length === 2), 'rare to mythic; the 8 mythic pets do two jobs (' + rc.join('/') + ')'); }
+// every pet: comes along, follows you, does its job, nothing breaks
+const evid = {};
+for (const q of PS) { try { bring(q.id); const p = level(); if (!p.pet || p.pet.id !== q.id) { errs.push(q.name + ' not with you'); continue; }
+  p.hp = 50; p.shield = 0; const zhp = () => D.G.zs.reduce((s, z) => s + (z.dead ? 0 : z.hp), 0), h0 = zhp(), g0 = p.guns.map(g => g.res); D.giveGun(p, 'smg'); const ammo0 = p.guns[p.guns.length - 1].res;
+  let stun = 0; for (let f = 0; f < 60 * 12; f++) { p.inv = 1; D.tick(1 / 60, [In({ x: f % 200 < 100 ? 0.3 : -0.3 })]); if (D.G.zs.some(z => z.stun > 0)) stun++; if (f % 90 === 0) D.render(); if (!Number.isFinite(p.pet.x + p.pet.y)) { errs.push(q.name + ' NaN'); break; } }
+  const far = Math.hypot(p.pet.x - p.x, p.pet.y - p.y); if (far > 200) errs.push(q.name + ' wandered off (' + Math.round(far) + ')');
+  for (const [job] of q.jobs) { const e = evid[job] || (evid[job] = []);
+    e.push(job === 'heal' || job === 'light' ? p.hp > 50 : job === 'shoot' || job === 'zap' || job === 'bomb' || job === 'fire' || job === 'bite' || job === 'scare' ? zhp() < h0 : job === 'shield' ? p.shield > 0 : job === 'freeze' ? stun > 0 : job === 'ammo' ? p.guns[p.guns.length - 1].res > ammo0 : job === 'coins' ? D.pv(p, 'magnet') >= 260 : job === 'speed' ? D.pv(p, 'spd') > 0 : job === 'power' ? D.pv(p, 'dmg') > 0 : job === 'bounty' ? D.pv(p, 'killcoin') > 0 : job === 'jump' ? D.pv(p, 'jump') > 0 && D.trait(p, 'dbljump') : job === 'slow' ? p.petAura > 0 : job === 'revive' ? p.petRev > 0 : job === 'guard' ? p.petGuard === 1 : job === 'loot' ? true : false); }
+} catch (e) { errs.push(q.name + ': ' + e.stack.split('\\n').slice(0, 2).join(' ')); } }
+ok(!errs.length, 'all 60 pets come along, follow you and play 12 s without errors ' + errs.slice(0, 5).join(' | '));
+const badJobs = Object.entries(evid).filter(([, a]) => !a.every(Boolean)).map(([j, a]) => j + ' ' + a.filter(Boolean).length + '/' + a.length); ok(!badJobs.length, 'every pet really does its job (' + Object.keys(evid).length + ' jobs checked) ' + badJobs.join(', '));
+{ bring(PS.find(q => q.name === 'GUARDIAN GHOST').id); const p = level(0); p.inv = 0; D.hurtPlayer(p, 999, 0, true); ok(p.hp > 0 && !p.downed && !p.dead, 'REVIVE pet saves you from a deadly hit'); p.inv = 0; D.hurtPlayer(p, 999, 0, true); ok(p.hp <= 0 || p.dead || p.downed || D.G.deadT > 0, '...once a level'); }
+{ bring(PS.find(q => q.name === 'STONE TURTLE').id); const p = level(0); for (let f = 0; f < 60 * 14; f++) D.tick(1 / 60, [In({})]); const h = p.hp; p.inv = 0; D.hurtPlayer(p, 30, 1); ok(p.hp === h && !p.petGuard, 'GUARD pet blocks a whole hit'); p.inv = 0; D.hurtPlayer(p, 30, 1); ok(p.hp < h, '...then needs time to get ready again'); }
+{ bring(PS.find(q => q.name === 'TRUFFLE').id); const p = level(30); const i0 = D.G.items.length; for (const z of D.G.zs.slice()) { z.revived = true; D.hurtZombie(z, 1e6, 1, 0, p); } const drops = D.G.items.filter(it => it.type !== 'coin').length; ok(drops >= 1, 'LOOT pet: squashed zombies drop extra loot (' + drops + ' from 30)'); }
+{ B.pet = null; const p = level(); ok(!p.pet && Object.keys(p.petfx).length === 0, 'no pet = no bonuses'); }
+{ bring('p0'); const p = level(); const l = D.LV; D.loadLevel(0, false, 4); ok(D.G.players[0].pet && D.G.players[0].pet.id === 'p0', 'your pet comes to every new level of the run'); }
+// crates, locker, saving
+{ B.petOwned = []; B.pet = null; B.coins = 1e7; let got = 0; for (let i = 0; i < 8000; i++) { B.coins = 1e6; const r = B.openCrate(i % 20); if (r && r.kind === 'pet') got++; } ok(got > 800 && B.petOwned.length === 60, 'crates give pets (' + got + ' of 8000, all 60 found)'); ok(B.pet && B.petOwned.includes(B.pet), 'your first pet comes with you by itself');
+  const packed = B.pack(), keep = B.petOwned.length, eq = B.pet; B.petOwned = []; B.pet = null; B.merge(0, packed, B.skin); ok(B.petOwned.length === keep && B.pet === eq && packed.length < 600, 'pets are saved on your account (' + packed.length + ' chars)');
+  const old = packed.split(':').slice(0, 7).join(':'); B.petOwned = []; B.pet = null; B.merge(0, old, 'rook'); ok(B.petOwned.length === 0, 'older saves still load');
+  D.screen = 'skins'; D.LOCK.tab = 'pets'; for (let pg = 0; pg < 6; pg++) { D.LOCK.page = pg; D.render(); } D.LOCK.page = 0; B.petOwned = ['p2']; B.pet = null; const rc = D.awardRect(2); D.skinsClick(rc[0] + 5, rc[1] + 5); ok(B.pet === 'p2', 'tap a pet in the locker to bring it'); D.skinsClick(rc[0] + 5, rc[1] + 5); ok(B.pet === null, '...tap again to leave it at home');
+  const r5 = D.awardRect(5); D.skinsClick(r5[0] + 5, r5[1] + 5); ok(B.pet === null, 'pets you do not own stay locked');
+  for (let n = 0; n < D.LOCK_TABS.length; n++) { const tb = D.LOCK_TAB(n); D.skinsClick(tb[0] + 5, tb[1] + 5); D.render(); } ok(D.LOCK.tab === 'awards', 'all 6 locker tabs open (skins, emotes, classes, pets, crates, awards)'); D.screen = 'title'; }
+// online: your friends see your pet
+{ bring('p5'); const p = level(0); const sent = []; const N = D.Net, keep = [N.online, N.me, N.members, N.send]; N.online = true; N.playing = true; N.me = 'me'; N.members = { me: { at: 1 }, f: { at: 2, name: 'F' } }; N.send = (e, q) => sent.push([e, q]); N.sendT = 0; N.tick(0.2); const pos = sent.find(s => s[0] === 'pos'); ok(pos && pos[1].pt === 5, 'your pet is in the position you send to friends');
+  D.G.remotes = {}; N.gotPos('f', Object.assign({}, pos[1], { st: D.G.stage, lv: D.G.level })); const r = D.G.remotes.f; ok(r && r.pet && r.pet.id === 'p5', 'a friend\\'s pet shows up next to them'); let e2 = ''; try { D.render(); } catch (e) { e2 = e.message; } ok(!e2, 'it draws ' + e2); N.gotPos('f', Object.assign({}, pos[1], { st: D.G.stage, lv: D.G.level, pt: 999 })); ok(!r.pet, 'junk pet numbers are ignored'); [N.online, N.me, N.members, N.send] = keep; N.playing = false; }
+// the new crate opening
+{ D.screen = 'skins'; D.LOCK.tab = 'crates'; B.coins = 1e6; const before = B.coins; D.LOCK.page = 0; const cr = D.crateRect(9); D.skinsClick(cr[0] + 5, cr[1] + 5); let C = D.CR2; ok(C && C.n === 1 && B.coins === before - D.CRATES[9].price + (C.res.refund || 0), 'tap a crate: it opens (and you pay)');
+  const T1 = D.crateT1(C.res); let e3 = ''; try { for (let f = 0; f < (T1 + 1) * 60; f++) D.render(); } catch (e) { e3 = e.stack.split('\\n').slice(0, 2).join(' '); } ok(!e3 && C.burst && C.parts.length > 0, 'build-up, burst, confetti, reveal all draw (' + T1.toFixed(1) + ' s build-up) ' + e3);
+  D.skinsClick(10, 10); ok(!D.CR2, 'tap to close');
+  D.skinsClick(D.CRATE_X5[0] + 5, D.CRATE_X5[1] + 5); ok(D.LOCK.x5, 'OPEN x5 switch'); const b2 = B.coins; D.skinsClick(cr[0] + 5, cr[1] + 5); C = D.CR2; ok(C && C.n === 5, 'x5 opens 5 crates'); let shown = 1; while (D.CR2 && shown < 20) { D.skinsClick(10, 10); if (D.CR2 && D.CR2.t >= D.crateT1(D.CR2.res)) { } for (let f = 0; f < 40; f++) D.render(); D.skinsClick(10, 10); if (D.CR2 && D.CR2.i === shown) shown++; } ok(!D.CR2 && shown === 5, 'tap through all 5 prizes (skip the build-up, then next)');
+  B.coins = D.CRATES[9].price + 10; D.skinsClick(cr[0] + 5, cr[1] + 5); ok(D.CR2 && D.CR2.n === 1, 'x5 with money for only 1: opens 1'); D.CR2 && D.skinsClick(10, 10); D.skinsClick(10, 10); D.LOCK.x5 = false;
+  for (let rr2 = 0; rr2 < 5; rr2++) { D.crateStart([{ crate: 3, kind: 'pet', id: 'p' + (rr2 * 9), rar: rr2, dup: rr2 % 2 === 1, refund: 30 }]); for (let f = 0; f < (D.crateT1(D.CR2.res) + 1) * 60; f++) D.render(); } ok(true, 'every rarity opening draws (pets, duplicates)'); D.crateTap(); D.crateTap(); D.screen = 'title'; }
+console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
+`);
