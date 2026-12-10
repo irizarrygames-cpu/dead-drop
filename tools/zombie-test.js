@@ -12,7 +12,7 @@ let seed = 7; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; 
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
 eval(src);
 const D = window.DD, T = D.T, ORIG = D.LEVELS.slice(); let fails = 0; D.CONFIG.randomMaps = false; const LVL = { handle: null, missing: false };
-D.CONFIG.missions = false; D.CONFIG.easyPaths = false; D.CONFIG.calmer = false; D.G.mis = null;      // missions have their own test: tools/mission-test.js
+D.CONFIG.missions = false; D.CONFIG.easyPaths = false; D.CONFIG.calmer = false; D.CONFIG.gimmicks = false;      // traps have their own test (tools/gm-test.js) D.G.mis = null;      // missions have their own test: tools/mission-test.js
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const base = () => ({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 });
 const In = o => Object.assign(base(), o || {});
