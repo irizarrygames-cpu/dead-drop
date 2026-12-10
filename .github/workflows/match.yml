@@ -1,0 +1,34 @@
+name: match-test
+on:
+  push:
+    branches: [match-test]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      t0: ${{ steps.a.outputs.t0 }}
+    steps:
+      - id: a
+        run: echo "t0=$(( $(date +%s) + 300 ))" >> "$GITHUB_OUTPUT"
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [0,1,2,3,4]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save --silent puppeteer-core
+      - run: node tools/match-test.js
+        env:
+          MACHINE: ${{ matrix.machine }}
+          MACHINES: 5
+          ROOMS: 2
+          SIZE: 10
+          PLAY: 40
+          T0: ${{ needs.plan.outputs.t0 }}
+          TAG: ${{ github.run_id }}
