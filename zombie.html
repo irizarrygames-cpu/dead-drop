@@ -73,6 +73,7 @@ GUNS.pistol.tier = 0;
 const GUN_LIST = SHOP_GUNS.concat(Object.keys(GUNS).filter(id => GUNS[id].base)).sort((a, b) => (GUNS[a].tier - GUNS[b].tier) || (GUNS[a].price - GUNS[b].price));
 const MAX_GUNS = 8;
 function giveGun(p, id, res) {      // carry up to 8 guns: a new one swaps out the gun you hold (never the pistol)
+  try { Rec.gun(id, p); } catch (e) {}
   const gd = GUNS[id], ng = { id, mag: gd.mag, res: res === undefined ? gd.mag * 2 : res, lv: 0 };
   if (p.guns.length >= MAX_GUNS) {
     const i = p.gi > 0 ? p.gi : p.guns.length - 1, old = p.guns[i]; p.guns[i] = ng; p.gi = i;
@@ -280,6 +281,22 @@ const SKIN_ROLES = [['KING', 'crown', '', 'cape'], ['WIZARD', 'wizard', '', 'cap
   const hairs = ['#3a2618', '#1b1b2a', '#7a3a1a', '#e8d080', '#c0300a', '#2a1a10'], tones = ['#f1c39b', '#c98d62', '#e8b48c', '#f4c8a0', '#8a5a3a', '#ffd8c0'];
   RS.forEach(([name, c, band, hat, face, back, fx], n) => SKINS.push({ id: 'r' + n, name, price: 6000 + n * 80, jacket: c, dark: mixHex(c, '#000000', 0.3), band, pants: mixHex(band, '#000000', 0.6), hair: hairs[(n + 3) % 6], skin: tones[(n * 5 + 1) % 6], tag: mixHex(c, '#ffffff', 0.45), pack: band, hat, face: face || undefined, back: back || undefined, aura: n >= 10 ? c : undefined, fx: fx || undefined, rare: n < 10 ? 2 : n < 35 ? 3 : 4 }));
 }
+// ===== SEASON PASS ITEMS: one skin (tier 25) + one pet (tier 50) for every month. NOT in crates (price 0 / season flag) =====
+const SEASON_THEMES = [      // [season name, colour, 2nd colour, skin name, hat, face, back, fx, pet name, pet body, pet colour, pet 2nd colour, job, strength, cooldown, 2nd job, strength, cooldown]
+  ['FROSTBITE', '#7fd8ff', '#ffffff', 'FROSTBITE HERO', 'icecrown', 'goggles', 'wings', 'snow', 'SNOWBALL PUP', 'dog', '#eef8ff', '#7fd8ff', 'freeze', 3, 7, 'heal', 8, 7],
+  ['SWEETHEART', '#ff5a8a', '#ffd0e0', 'SWEETHEART', 'halo', 'heartglasses', 'wings', 'hearts', 'CUPID BUN', 'bunny', '#ffc0dc', '#ff3a6a', 'heal', 10, 6, 'power', 15, 0],
+  ['LUCKY CLOVER', '#2fcf6a', '#ffd21e', 'LUCKY STAR', 'party', 'stareyes', 'cape', 'spark', 'CLOVER FROG', 'frog', '#4ade6a', '#ffd21e', 'coins', 60, 0, 'loot', 20, 0],
+  ['STORM CHASER', '#3a6ae0', '#ffe14d', 'STORM CHASER', 'helmet', 'visor', 'jetpack', 'bolt', 'THUNDER OWL', 'owl', '#3a4a8a', '#ffe14d', 'zap', 6, 5, 'speed', 14, 0],
+  ['BLOOM', '#ff9ad0', '#9bff8a', 'BLOSSOM', 'catears', 'heartglasses', 'tail', 'rainbow', 'BLOSSOM FOX', 'fox', '#ff9ad0', '#ffffff', 'heal', 9, 6, 'jump', 20, 0],
+  ['SUN SURFER', '#ffb020', '#2fd0ff', 'SUN SURFER', 'headphones', 'shades', 'guitar', 'bubble', 'SURF PENGUIN', 'penguin', '#1a2a4a', '#2fd0ff', 'shield', 14, 6, 'speed', 15, 0],
+  ['FIREWORKS', '#e0262c', '#2f7bff', 'FIREWORK KNIGHT', 'knight', 'stareyes', 'sword', 'spark', 'SPARKLER BEE', 'bee', '#ff4a4a', '#2f7bff', 'bomb', 60, 5, 'fire', 30, 3],
+  ['DEEP SEA', '#1aa0b8', '#8affef', 'DEEP DIVER', 'pirate', 'goggles', 'cape', 'bubble', 'PEARL JELLY', 'jelly', '#8affef', '#ffffff', 'shield', 15, 6, 'slow', 35, 0],
+  ['SHADOW', '#2a2a40', '#9b59d0', 'MIDNIGHT SHINOBI', 'hood', 'mask', 'cape', 'void', 'SHADOW BAT', 'bat', '#2a2a40', '#b04aff', 'bite', 35, 1.2, 'scare', 0, 5],
+  ['GRAVE KING', '#ff7a1a', '#3a1a4a', 'GRAVE KING', 'horns', 'cyber', 'batwings', 'flame', 'PUMPKIN GHOST', 'ghost', '#ff8a2a', '#3a1a4a', 'light', 6, 6, 'bomb', 55, 5],
+  ['HARVEST', '#c87a2a', '#ffd27a', 'HARVEST VIKING', 'viking', 'mustache', 'cape', 'flame', 'HARVEST PIG', 'pig', '#e0a050', '#ffd27a', 'coins', 65, 0, 'loot', 18, 0],
+  ['SNOW KING', '#e0262c', '#ffffff', 'SNOW KING', 'crown', 'stareyes', 'cape', 'snow', 'NORTH STAR DRAGON', 'dragon', '#e8f4ff', '#e0262c', 'fire', 32, 3, 'guard', 1, 12],
+];
+SEASON_THEMES.forEach((s, m) => SKINS.push({ id: 'sz' + m, name: s[3], price: 0, season: m + 1, jacket: s[1], dark: mixHex(s[1], '#000000', 0.3), band: s[2], pants: mixHex(s[2], '#000000', 0.6), hair: ['#2a1a10', '#f4d27a', '#7a3a1a', '#1a1a2a'][m % 4], skin: ['#f0c8a0', '#e0b088', '#c88a5a', '#8a5a3a', '#f4d8c0'][m % 5], tag: mixHex(s[1], '#ffffff', 0.45), pack: s[2], hat: s[4], face: s[5], back: s[6], aura: s[1], fx: s[7], rare: 4 }));
 const skinById = id => SKINS.find(k => k.id === id) || null;
 // ----- RARITY: every skin and every emote has one -----
 const RARITY = [{ name: 'COMMON', col: '#8a94c8' }, { name: 'RARE', col: '#2fb0e8' }, { name: 'EPIC', col: '#c050f0' }, { name: 'LEGENDARY', col: '#f0b000' }, { name: 'MYTHIC', col: '#ff3a6a' }];
@@ -370,6 +387,7 @@ const PET_DEFS = [      // [name, body, colour, 2nd colour, rarity, job, strengt
 ];
 const PETS = PET_DEFS.map(([name, body, c1, c2, rar, job, v, cd, job2, v2, cd2], i) => ({ id: 'p' + i, i, name, body, c1, c2, rar, jobs: [[job, v, cd]].concat(job2 ? [[job2, v2, cd2]] : []) }));
 const PET_BY = {}; PETS.forEach(q => { PET_BY[q.id] = q; });
+SEASON_THEMES.forEach((s, m) => { const i = PETS.length, q = { id: 'p' + i, i, name: s[8], body: s[9], c1: s[10], c2: s[11], rar: 4, jobs: [[s[12], s[13], s[14]], [s[15], s[16], s[17]]], season: m + 1 }; PETS.push(q); PET_BY[q.id] = q; });      // season pass pets (not in crates)
 const petLine = ([job, v, cd]) => PET_JOBS[job].replace('#', '' + v).replace('@', '' + cd);
 const myPet = () => (Bank.pet && Bank.petOwned.includes(Bank.pet) && PET_BY[Bank.pet]) || null;
 function petStart(p) {      // every level: your pet joins you (passive jobs go into the bonus bag)
@@ -468,10 +486,10 @@ const bitsHex = arr => { let o = ''; for (let i = 0; i < arr.length; i += 4) o +
 const hexBit = (str, i) => ((parseInt(str[i >> 2], 16) || 0) >> (3 - (i & 3))) & 1;
 const Bank = {      // your coin bank + skins + chat items, saved on this device (and on your account when signed in)
   coins: 0, owned: ['rook'], skin: 'rook', clsOwned: [], cls: null, petOwned: [], pet: null, chatOwned: CHAT_FREE.slice(), chatSlots: CHAT_FREE.slice(0, CHAT_SLOTS),
-  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} return 'v2:' + bitsHex(SKINS.map(k => this.owned.includes(k.id))) + ':' + bitsHex(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + ':' + ap + ':' + bitsHex(CLASSES.map(c => this.clsOwned.includes(c.id))) + ':' + (this.cls && CLASS_BY[this.cls] ? CLASS_BY[this.cls].i : '') + ':' + bitsHex(PETS.map(q => this.petOwned.includes(q.id))) + ':' + (this.pet && PET_BY[this.pet] ? PET_BY[this.pet].i : ''); },
+  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} const base = 'v2:' + bitsHex(SKINS.map(k => this.owned.includes(k.id))) + ':' + bitsHex(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + ':' + ap + ':' + bitsHex(CLASSES.map(c => this.clsOwned.includes(c.id))) + ':' + (this.cls && CLASS_BY[this.cls] ? CLASS_BY[this.cls].i : '') + ':' + bitsHex(PETS.map(q => this.petOwned.includes(q.id))) + ':' + (this.pet && PET_BY[this.pet] ? PET_BY[this.pet].i : ''); let x = ''; try { x = Rec.pack(); if ((base + ':' + x).length > 400) x = Rec.pack(false); } catch (e) { x = ''; } return x && (base + ':' + x).length <= 400 ? base + ':' + x : base; },      // the server keeps at most 400 characters
   unpack(str) {      // old accounts saved a plain list of skin names ('rook,vee'); new ones save compact bits
     if (typeof str !== 'string' || str.length > 600) return null; if (!str.startsWith('v2:')) return { skins: str.split(','), chat: null, slots: null };
-    const [, a, b, c, d, e, f, g2, h2] = str.split(':'); return { pets: PETS.filter((k, i) => hexBit(g2 || '', i)).map(k => k.id), petOn: /^\d+$/.test(h2 || '') && PETS[+h2] ? PETS[+h2].id : null, cls: CLASSES.filter((k, i) => hexBit(e || '', i)).map(k => k.id), clsOn: /^\d+$/.test(f || '') && CLASSES[+f] ? CLASSES[+f].id : null, ach: d || '', skins: SKINS.filter((k, i) => hexBit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => hexBit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
+    const [, a, b, c, d, e, f, g2, h2, x2] = str.split(':'); return { x: x2 || '', pets: PETS.filter((k, i) => hexBit(g2 || '', i)).map(k => k.id), petOn: /^\d+$/.test(h2 || '') && PETS[+h2] ? PETS[+h2].id : null, cls: CLASSES.filter((k, i) => hexBit(e || '', i)).map(k => k.id), clsOn: /^\d+$/.test(f || '') && CLASSES[+f] ? CLASSES[+f].id : null, ach: d || '', skins: SKINS.filter((k, i) => hexBit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => hexBit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
   },
   load() {
     try { const v = JSON.parse(localStorage.getItem('dd_bank') || 'null'); if (v) { this.merge(v.coins, v.owned, v.skin);
@@ -483,7 +501,8 @@ const Bank = {      // your coin bank + skins + chat items, saved on this device
   merge(coins, owned, skin) {      // keeps the best of both (this device + account)
     if (typeof coins === 'number' && Number.isFinite(coins) && coins > this.coins) this.coins = Math.min(1e8, Math.floor(coins));
     const u = Array.isArray(owned) ? { skins: owned, chat: null, slots: null } : this.unpack(owned) || { skins: [], chat: null, slots: null };
-    if (u.ach) { try { Ach.mergeFrom(u.ach); } catch (e) { this.achIn = u.ach; } }      // (Ach is defined a bit later when the page first loads)
+    if (u.ach) { try { Ach.mergeFrom(u.ach); } catch (e) { this.achIn = u.ach; } }
+    if (u.x) { try { Rec.mergeFrom(u.x); } catch (e) { this.recIn = u.x; } }      // book, awards, prestige, season (Rec is defined later)      // (Ach is defined a bit later when the page first loads)
     for (const id of u.skins) if (skinById(id) && !this.owned.includes(id)) this.owned.push(id);
     if (u.chat) for (const i of u.chat) if (!this.chatOwned.includes(i)) this.chatOwned.push(i);
     if (u.cls) for (const id of u.cls) if (CLASS_BY[id] && !this.clsOwned.includes(id)) this.clsOwned.push(id); if (u.clsOn && this.clsOwned.includes(u.clsOn) && !this.cls) this.cls = u.clsOn;
@@ -492,19 +511,19 @@ const Bank = {      // your coin bank + skins + chat items, saved on this device
     if (skinById(skin) && this.owned.includes(skin)) this.skin = skin;
   },
   save(sync) { try { localStorage.setItem('dd_bank', JSON.stringify({ coins: this.coins, owned: this.owned, skin: this.skin, chatOwned: this.chatOwned, chatSlots: this.chatSlots, clsOwned: this.clsOwned, cls: this.cls, petOwned: this.petOwned, pet: this.pet })); } catch (e) {} if (sync) Account.saveBank(); },
-  add(n) { if (!(n > 0)) return; this.coins = Math.min(1e8, this.coins + Math.floor(n)); this.save(false); },
+  add(n) { if (!(n > 0)) return; this.coins = Math.min(1e8, this.coins + Math.floor(n)); this.save(false); try { Rec.add('earned', Math.floor(n)); } catch (e) {} },
   buy(id) { const k = skinById(id); if (!k || this.owned.includes(id) || this.coins < k.price) return false; this.coins -= k.price; this.owned.push(id); this.skin = id; this.save(true); return true; },
   openCrate(ci, rnd) {      // pay for a crate, roll a rarity, then a random skin or emote of that rarity. Duplicates give coins back.
     rnd = rnd || Math.random; const cr = CRATES[ci]; if (!cr || this.coins < cr.price) return null; this.coins -= cr.price;
     let x = rnd(), r = 0; for (; r < 4; r++) { x -= cr.odds[r]; if (x < 0) break; }
     const poolOf = q => SKINS.filter(k => k.rar === q && k.price > 0).map(k => ({ kind: 'skin', id: k.id })).concat(CLASSES.filter(c => c.rar === q).map(c => ({ kind: 'class', id: c.id }))).concat(CHAT.map((c, i) => ({ kind: 'chat', i, rar: c.rar })).filter(e => e.rar === q && !CHAT_FREE.includes(e.i)));
     const clsPool = CLASSES.filter(c => c.rar === r || (r === 0 && c.rar === 1)).map(c => ({ kind: 'class', id: c.id }));
-    const petPool = PETS.filter(q => q.rar === r || (r === 0 && q.rar === 1)).map(q => ({ kind: 'pet', id: q.id })), roll = rnd();
+    const petPool = PETS.filter(q => !q.season && (q.rar === r || (r === 0 && q.rar === 1))).map(q => ({ kind: 'pet', id: q.id })), roll = rnd();
     let pool = roll < 0.25 && clsPool.length ? clsPool : roll < 0.45 && petPool.length ? petPool : poolOf(r).filter(e => e.kind !== 'class'); for (let d = 1; !pool.length && d < 5; d++) pool = poolOf(Math.max(0, r - d)).length ? poolOf(Math.max(0, r - d)) : poolOf(Math.min(4, r + d));
     const pick = pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))]; let dup = false, refund = 0;
     if (pick.kind === 'skin') { dup = this.owned.includes(pick.id); if (!dup) this.owned.push(pick.id); } else if (pick.kind === 'pet') { dup = this.petOwned.includes(pick.id); if (!dup) { this.petOwned.push(pick.id); if (!this.pet) this.pet = pick.id; } } else if (pick.kind === 'class') { dup = this.clsOwned.includes(pick.id); if (!dup) { this.clsOwned.push(pick.id); if (!this.cls) this.cls = pick.id; } } else { dup = this.chatOwned.includes(pick.i); if (!dup) { this.chatOwned.push(pick.i); if (this.chatSlots.length < CHAT_SLOTS) this.chatSlots.push(pick.i); } }
     const got = pick.kind === 'skin' ? skinById(pick.id) : pick.kind === 'class' ? CLASS_BY[pick.id] : pick.kind === 'pet' ? PET_BY[pick.id] : CHAT[pick.i]; if (dup) { refund = CRATE_DUP[got.rar]; this.coins += refund; }
-    this.save(true); return { crate: ci, kind: pick.kind, id: pick.id, i: pick.i, rar: got.rar, dup, refund };
+    try { Rec.add('crates'); } catch (e) {} this.save(true); return { crate: ci, kind: pick.kind, id: pick.id, i: pick.i, rar: got.rar, dup, refund };
   },
   equip(id) { if (!this.owned.includes(id)) return false; this.skin = id; this.save(true); return true; },
   buyChat(i) { const c = CHAT[i]; if (!c || this.chatOwned.includes(i) || this.coins < c.price) return false; this.coins -= c.price; this.chatOwned.push(i); if (this.chatSlots.length < CHAT_SLOTS) this.chatSlots.push(i); this.save(true); return true; },
@@ -678,8 +697,9 @@ for (const sp in BOSS_VARIANTS) BOSS_VARIANTS[sp].forEach((vr, i) => {
     scale: S.sc * (0.94 + (i % 3) * 0.07), move: S.move, hpm: S.hpm || 1, spd: S.spd || 1, shot: S.shot || 'bone', w });
 });
 const bossCan = (move, atk) => !(move === 'hover' && (atk === 'slam' || atk === 'charge' || atk === 'leap')) && !(move === 'static' && (atk === 'charge' || atk === 'leap')) && !(move !== 'hover' && atk === 'dive');
-const CAREER_END = 150;      // career mode: the FINAL BOSS waits at this stage
-const FINAL_BOSS = { id: 'final', species: 'brute', name: 'OMEGA, THE DEAD KING', sub: 'the end of the line', pa: '#8a1a3a', pb: '#1a0a22', skin: '#8a1a3a', suit: '#1a0a22', hat: 'crown', feat: 'none', bw: 110, bh: 150, scale: 2.0, move: 'walk', hpm: 2, spd: 1, shot: 'bone', final: true,
+const CAREER_END = 250;      // career mode: the FINAL BOSS waits at this stage
+const DSTAGE = () => { const s = (typeof G !== 'undefined' && G && G.stage) || 1; return s <= CAREER_END ? s : CAREER_END + (s - CAREER_END) * 0.15; };      // after the career ending the game only gets a little harder each stage
+const FINAL_BOSS = { id: 'final', species: 'brute', name: 'OMEGA, THE DEAD KING', sub: 'the end of the line', pa: '#8a1a3a', pb: '#1a0a22', skin: '#8a1a3a', suit: '#1a0a22', hat: 'crown', feat: 'none', bw: 110, bh: 150, scale: 2.0, move: 'walk', hpm: 1.2, spd: 1, shot: 'bone', final: true,
   w: { slam: 4, throw: 3, charge: 3, leap: 3, summon: 3, acid: 3, mines: 2, rain: 2, quake: 2, spin: 2, meteors: 3 } };
 function genBoss(R, stage, kind) {
   if (stage === CAREER_END && typeof G !== 'undefined' && G && G.career) return Object.assign({}, FINAL_BOSS, { w: Object.assign({}, FINAL_BOSS.w), traits: ['tank', 'swarm'] });
@@ -3468,6 +3488,70 @@ TR_ROWS.push(
 ["Stun chance: #%","眩晕几率：#%","बेहोश करने का मौका: #%","Prob. de aturdir: #%","Chance d'étourdir : #%","فرصة الصعق: #%","অজ্ঞান করার সুযোগ: #%","Chance de atordoar: #%","Шанс оглушения: #%","بے ہوش کرنے کا موقع: #%","Peluang setrum: #%","Betäubungschance: #%"],
 ["Kills drop # extra coins","击杀额外掉落 # 金币","किल पर # अतिरिक्त सिक्के","Las bajas sueltan # monedas extra","Les éliminations donnent # pièces en plus","القتلى يسقطون # عملات إضافية","কিলে # অতিরিক্ত কয়েন","Abates soltam # moedas extras","Убитые роняют ещё # монет","کِل پر # اضافی سکے","Kill menjatuhkan # koin ekstra","Kills geben # Extra-Münzen"],
 ["Extra bandages: #","额外绷带：#","अतिरिक्त पट्टियां: #","Vendas extra: #","Bandages en plus : #","ضمادات إضافية: #","অতিরিক্ত ব্যান্ডেজ: #","Ataduras extras: #","Доп. бинты: #","اضافی پٹیاں: #","Perban ekstra: #","Extra Verbände: #"]);
+TR_ROWS.push(
+["BOOK", "图鉴", "किताब", "LIBRO", "LIVRE", "الكتاب", "বই", "LIVRO", "КНИГА", "کتاب", "BUKU", "BUCH"],
+["SEASON PASS", "赛季通行证", "सीज़न पास", "PASE DE TEMPORADA", "PASSE DE SAISON", "تذكرة الموسم", "সিজন পাস", "PASSE DE TEMPORADA", "СЕЗОННЫЙ ПРОПУСК", "سیزن پاس", "TIKET MUSIM", "SAISONPASS"],
+["STATS", "数据", "आँकड़े", "ESTADÍSTICAS", "STATS", "الإحصاءات", "পরিসংখ্যান", "ESTATÍSTICAS", "СТАТИСТИКА", "اعداد و شمار", "STATISTIK", "STATISTIK"],
+["BOSSES", "首领", "बॉस", "JEFES", "BOSS", "الزعماء", "বস", "CHEFES", "БОССЫ", "باس", "BOS", "BOSSE"],
+["ZOMBIES", "僵尸", "ज़ॉम्बी", "ZOMBIS", "ZOMBIES", "الزومبي", "জম্বি", "ZUMBIS", "ЗОМБИ", "زومبی", "ZOMBI", "ZOMBIES"],
+["MAPS", "地图", "नक्शे", "MAPAS", "CARTES", "الخرائط", "ম্যাপ", "MAPAS", "КАРТЫ", "نقشے", "PETA", "KARTEN"],
+["YOUR NUMBERS", "你的数据", "आपके आँकड़े", "TUS NÚMEROS", "TES CHIFFRES", "أرقامك", "তোমার সংখ্যা", "SEUS NÚMEROS", "ТВОИ ЦИФРЫ", "آپ کے اعداد", "ANGKAMU", "DEINE ZAHLEN"],
+["COLLECTION", "收藏", "संग्रह", "COLECCIÓN", "COLLECTION", "المجموعة", "সংগ্রহ", "COLEÇÃO", "КОЛЛЕКЦИЯ", "مجموعہ", "KOLEKSI", "SAMMLUNG"],
+["AWARD UNLOCKED!", "获得奖章！", "पुरस्कार मिला!", "¡PREMIO DESBLOQUEADO!", "RÉCOMPENSE DÉBLOQUÉE !", "تم فتح جائزة!", "পুরস্কার আনলক!", "PRÊMIO DESBLOQUEADO!", "НАГРАДА ПОЛУЧЕНА!", "انعام کھل گیا!", "PENGHARGAAN TERBUKA!", "AUSZEICHNUNG FREI!"],
+["TAP TO CLAIM!", "点击领取！", "लेने के लिए टैप करें!", "¡TOCA PARA RECLAMAR!", "TOUCHE POUR RÉCUPÉRER !", "اضغط للاستلام!", "নিতে ট্যাপ করো!", "TOQUE PARA RESGATAR!", "НАЖМИ, ЧТОБЫ ЗАБРАТЬ!", "لینے کے لیے ٹیپ کریں!", "KETUK UNTUK KLAIM!", "TIPPEN ZUM ABHOLEN!"],
+["CLAIMED", "已领取", "ले लिया", "RECLAMADO", "RÉCUPÉRÉ", "تم الاستلام", "নেওয়া হয়েছে", "RESGATADO", "ПОЛУЧЕНО", "لے لیا", "DIKLAIM", "ABGEHOLT"],
+["LOCKED", "未解锁", "बंद", "BLOQUEADO", "VERROUILLÉ", "مقفل", "লক করা", "BLOQUEADO", "ЗАКРЫТО", "بند", "TERKUNCI", "GESPERRT"],
+["ALL CLAIMED", "全部已领取", "सब ले लिया", "TODO RECLAMADO", "TOUT RÉCUPÉRÉ", "تم استلام الكل", "সব নেওয়া হয়েছে", "TUDO RESGATADO", "ВСЁ ПОЛУЧЕНО", "سب لے لیا", "SEMUA DIKLAIM", "ALLES ABGEHOLT"],
+["CLAIM ALL (#)", "全部领取（#）", "सब लें (#)", "RECLAMAR TODO (#)", "TOUT RÉCUPÉRER (#)", "استلام الكل (#)", "সব নাও (#)", "RESGATAR TUDO (#)", "ЗАБРАТЬ ВСЁ (#)", "سب لیں (#)", "KLAIM SEMUA (#)", "ALLES ABHOLEN (#)"],
+["NOT BEATEN", "未击败", "नहीं हराया", "NO DERROTADO", "PAS VAINCU", "لم يُهزم", "হারানো হয়নি", "NÃO DERROTADO", "НЕ ПОБЕЖДЁН", "نہیں ہرایا", "BELUM DIKALAHKAN", "NICHT BESIEGT"],
+["NOT MET", "未遇到", "नहीं मिला", "SIN ENCONTRAR", "PAS RENCONTRÉ", "لم يُقابَل", "দেখা হয়নি", "NÃO ENCONTRADO", "НЕ ВСТРЕЧЕН", "نہیں ملا", "BELUM BERTEMU", "NICHT GETROFFEN"],
+["SEASON COMPLETE!", "赛季完成！", "सीज़न पूरा!", "¡TEMPORADA COMPLETA!", "SAISON TERMINÉE !", "اكتمل الموسم!", "সিজন শেষ!", "TEMPORADA COMPLETA!", "СЕЗОН ПРОЙДЕН!", "سیزن مکمل!", "MUSIM SELESAI!", "SAISON GESCHAFFT!"],
+["HIGHEST STAGE", "最高关卡", "सबसे ऊँचा स्टेज", "FASE MÁS ALTA", "NIVEAU MAX", "أعلى مرحلة", "সর্বোচ্চ স্টেজ", "FASE MAIS ALTA", "ЛУЧШИЙ ЭТАП", "سب سے اونچا مرحلہ", "TAHAP TERTINGGI", "HÖCHSTE STUFE"],
+["CAREER BEST", "生涯最佳", "करियर सर्वश्रेष्ठ", "MEJOR CARRERA", "MEILLEURE CARRIÈRE", "أفضل مسيرة", "ক্যারিয়ার সেরা", "MELHOR CARREIRA", "ЛУЧШЕЕ В КАРЬЕРЕ", "بہترین کیریئر", "KARIER TERBAIK", "BESTE KARRIERE"],
+["TIME PLAYED", "游戏时间", "खेला गया समय", "TIEMPO JUGADO", "TEMPS DE JEU", "وقت اللعب", "খেলার সময়", "TEMPO JOGADO", "ВРЕМЯ В ИГРЕ", "کھیلنے کا وقت", "WAKTU BERMAIN", "SPIELZEIT"],
+["MOST COINS", "最多金币", "सबसे ज़्यादा सिक्के", "MÁS MONEDAS", "LE PLUS DE PIÈCES", "أكثر العملات", "সবচেয়ে বেশি কয়েন", "MAIS MOEDAS", "БОЛЬШЕ ВСЕГО МОНЕТ", "سب سے زیادہ سکے", "KOIN TERBANYAK", "MEISTE MÜNZEN"],
+["SEASON TIER", "赛季等级", "सीज़न टियर", "NIVEL DE TEMPORADA", "PALIER DE SAISON", "مستوى الموسم", "সিজন টিয়ার", "NÍVEL DA TEMPORADA", "УРОВЕНЬ СЕЗОНА", "سیزن درجہ", "TINGKAT MUSIM", "SAISONSTUFE"],
+["SURVIVOR", "幸存者", "उत्तरजीवी", "SUPERVIVIENTE", "SURVIVANT", "الناجي", "বেঁচে থাকা", "SOBREVIVENTE", "ВЫЖИВШИЙ", "زندہ بچنے والا", "PENYINTAS", "ÜBERLEBENDER"],
+["FINAL BOSS", "最终首领", "अंतिम बॉस", "JEFE FINAL", "BOSS FINAL", "الزعيم الأخير", "শেষ বস", "CHEFE FINAL", "ФИНАЛЬНЫЙ БОСС", "آخری باس", "BOS TERAKHIR", "ENDBOSS"],
+["SEASON SKIN", "赛季皮肤", "सीज़न स्किन", "SKIN DE TEMPORADA", "SKIN DE SAISON", "سكن الموسم", "সিজন স্কিন", "SKIN DA TEMPORADA", "СЕЗОННЫЙ СКИН", "سیزن اسکن", "SKIN MUSIM", "SAISON-SKIN"],
+["SEASON PET", "赛季宠物", "सीज़न पेट", "MASCOTA DE TEMPORADA", "ANIMAL DE SAISON", "حيوان الموسم", "সিজন পোষা", "MASCOTE DA TEMPORADA", "СЕЗОННЫЙ ПИТОМЕЦ", "سیزن پالتو", "PELIHARAAN MUSIM", "SAISON-HAUSTIER"],
+["NO PRESTIGE YET", "尚无声望", "अभी कोई प्रेस्टीज नहीं", "SIN PRESTIGIO AÚN", "PAS ENCORE DE PRESTIGE", "لا هيبة بعد", "এখনো প্রেস্টিজ নেই", "SEM PRESTÍGIO AINDA", "ЕЩЁ НЕТ ПРЕСТИЖА", "ابھی کوئی پریسٹیج نہیں", "BELUM ADA PRESTISE", "NOCH KEIN PRESTIGE"],
+["PRESTIGE #", "声望 #", "प्रेस्टीज #", "PRESTIGIO #", "PRESTIGE #", "الهيبة #", "প্রেস্টিজ #", "PRESTÍGIO #", "ПРЕСТИЖ #", "پریسٹیج #", "PRESTISE #", "PRESTIGE #"],
+["TIER #", "等级 #", "टियर #", "NIVEL #", "PALIER #", "المستوى #", "টিয়ার #", "NÍVEL #", "УРОВЕНЬ #", "درجہ #", "TINGKAT #", "STUFE #"],
+["BEATEN x{s}", "击败 x{s}", "हराया x{s}", "DERROTADO x{s}", "VAINCU x{s}", "هُزم x{s}", "হারানো x{s}", "DERROTADO x{s}", "ПОБЕЖДЁН x{s}", "ہرایا x{s}", "DIKALAHKAN x{s}", "BESIEGT x{s}"],
+["SQUASHED x{s}", "消灭 x{s}", "कुचले x{s}", "APLASTADOS x{s}", "ÉCRASÉS x{s}", "سُحق x{s}", "পিষে ফেলা x{s}", "ESMAGADOS x{s}", "РАЗДАВЛЕНО x{s}", "کچلے x{s}", "DIHANCURKAN x{s}", "ZERQUETSCHT x{s}"],
+["not beaten yet", "尚未击败", "अभी नहीं हराया", "aún sin derrotar", "pas encore vaincu", "لم يُهزم بعد", "এখনো হারানো হয়নি", "ainda não derrotado", "ещё не побеждён", "ابھی نہیں ہرایا", "belum dikalahkan", "noch nicht besiegt"],
+["not squashed yet", "尚未消灭", "अभी नहीं कुचला", "aún sin aplastar", "pas encore écrasé", "لم يُسحق بعد", "এখনো পিষে ফেলা হয়নি", "ainda não esmagado", "ещё не раздавлен", "ابھی نہیں کچلا", "belum dihancurkan", "noch nicht zerquetscht"],
+["not found yet", "尚未找到", "अभी नहीं मिली", "aún sin encontrar", "pas encore trouvée", "لم يُعثر عليه بعد", "এখনো পাওয়া যায়নি", "ainda não encontrada", "ещё не найдено", "ابھی نہیں ملی", "belum ditemukan", "noch nicht gefunden"],
+["# maps to discover", "# 张地图待发现", "खोजने को # नक्शे", "# mapas por descubrir", "# cartes à découvrir", "# خرائط للاكتشاف", "# ম্যাপ খোঁজা বাকি", "# mapas para descobrir", "Ещё # карт", "دریافت کے لیے # نقشے", "# peta untuk ditemukan", "# Karten zu entdecken"],
+["played # / # maps", "已玩 # / # 张地图", "# / # नक्शे खेले", "jugados # / # mapas", "# / # cartes jouées", "لُعبت # / # خرائط", "খেলা # / # ম্যাপ", "jogados # / # mapas", "сыграно # / # карт", "کھیلے # / # نقشے", "dimainkan # / # peta", "# / # Karten gespielt"],
+["FROM STAGE #", "从第 # 关起", "स्टेज # से", "DESDE LA FASE #", "DÈS LE NIVEAU #", "من المرحلة #", "স্টেজ # থেকে", "DESDE A FASE #", "С ЭТАПА #", "مرحلہ # سے", "MULAI TAHAP #", "AB STUFE #"],
+["#% DONE", "完成 #%", "#% पूरा", "#% HECHO", "#% FAIT", "#% منجز", "#% শেষ", "#% FEITO", "#% ГОТОВО", "#% مکمل", "#% SELESAI", "#% FERTIG"],
+["Bosses beaten", "击败的首领", "हराए गए बॉस", "Jefes derrotados", "Boss vaincus", "الزعماء المهزومون", "হারানো বস", "Chefes derrotados", "Побеждено боссов", "ہرائے گئے باس", "Bos dikalahkan", "Besiegte Bosse"],
+["Levels cleared", "完成的关卡", "पूरे किए स्तर", "Niveles superados", "Niveaux terminés", "المستويات المنجزة", "শেষ করা লেভেল", "Níveis concluídos", "Пройдено уровней", "مکمل لیولز", "Level selesai", "Geschaffte Level"],
+["Missions completed", "完成的任务", "पूरे मिशन", "Misiones completadas", "Missions réussies", "المهام المكتملة", "শেষ করা মিশন", "Missões concluídas", "Выполнено миссий", "مکمل مشن", "Misi selesai", "Erfüllte Missionen"],
+["Levels without a hit", "无伤关卡", "बिना चोट के स्तर", "Niveles sin golpes", "Niveaux sans dégât", "مستويات بلا إصابة", "আঘাত ছাড়া লেভেল", "Níveis sem dano", "Уровни без урона", "بغیر چوٹ لیولز", "Level tanpa terkena", "Level ohne Treffer"],
+["Deaths", "死亡次数", "मौतें", "Muertes", "Morts", "مرات الموت", "মৃত্যু", "Mortes", "Смерти", "اموات", "Kematian", "Tode"],
+["Runs started", "开始的局数", "शुरू किए रन", "Partidas iniciadas", "Parties lancées", "الجولات المبدوءة", "শুরু করা রান", "Partidas iniciadas", "Начато забегов", "شروع کیے رن", "Permainan dimulai", "Gestartete Läufe"],
+["Crates opened", "开启的箱子", "खोले गए क्रेट", "Cajas abiertas", "Caisses ouvertes", "الصناديق المفتوحة", "খোলা ক্রেট", "Caixas abertas", "Открыто ящиков", "کھولے گئے کریٹ", "Peti dibuka", "Geöffnete Kisten"],
+["Time played", "游戏时间", "खेला गया समय", "Tiempo jugado", "Temps de jeu", "وقت اللعب", "খেলার সময়", "Tempo jogado", "Время в игре", "کھیلنے کا وقت", "Waktu bermain", "Spielzeit"],
+["Coins earned (all time)", "获得的金币（总计）", "कमाए सिक्के (कुल)", "Monedas ganadas (total)", "Pièces gagnées (total)", "العملات المكتسبة (الكل)", "অর্জিত কয়েন (মোট)", "Moedas ganhas (total)", "Заработано монет (всего)", "کمائے گئے سکے (کل)", "Koin didapat (total)", "Verdiente Münzen (gesamt)"],
+["Most coins in your bank", "银行最多金币", "बैंक में सबसे ज़्यादा सिक्के", "Más monedas en tu banco", "Record de pièces en banque", "أكثر عملات في بنكك", "ব্যাংকে সর্বোচ্চ কয়েন", "Mais moedas no banco", "Рекорд монет в банке", "بینک میں سب سے زیادہ سکے", "Koin terbanyak di bank", "Meiste Münzen in der Bank"],
+["Most coins in one run", "单局最多金币", "एक रन में सबसे ज़्यादा सिक्के", "Más monedas en una partida", "Record de pièces en une partie", "أكثر عملات في جولة", "এক রানে সর্বোচ্চ কয়েন", "Mais moedas numa partida", "Рекорд монет за забег", "ایک رن میں سب سے زیادہ سکے", "Koin terbanyak satu permainan", "Meiste Münzen in einem Lauf"],
+["Jumps", "跳跃次数", "छलांगें", "Saltos", "Sauts", "القفزات", "লাফ", "Pulos", "Прыжки", "چھلانگیں", "Lompatan", "Sprünge"],
+["Grapples fired", "发射的钩索", "चलाए गए ग्रैपल", "Ganchos lanzados", "Grappins lancés", "الخطافات المطلقة", "ছোড়া গ্র্যাপল", "Ganchos lançados", "Выстрелов крюком", "چلائے گئے ہک", "Kait ditembakkan", "Abgefeuerte Haken"],
+["Shots fired", "开枪次数", "चलाई गोलियां", "Disparos", "Tirs", "الطلقات", "ছোড়া গুলি", "Tiros disparados", "Выстрелов", "چلائی گئی گولیاں", "Tembakan", "Abgegebene Schüsse"],
+["Skins", "皮肤", "स्किन", "Skins", "Skins", "السكنات", "স্কিন", "Skins", "Скины", "اسکنز", "Skin", "Skins"],
+["Emotes", "表情", "इमोट", "Emotes", "Emotes", "التعبيرات", "ইমোট", "Emotes", "Эмоции", "ایموٹس", "Emote", "Emotes"],
+["Classes", "职业", "क्लास", "Clases", "Classes", "الفئات", "ক্লাস", "Classes", "Классы", "کلاسز", "Kelas", "Klassen"],
+["Pets", "宠物", "पालतू", "Mascotas", "Animaux", "الحيوانات الأليفة", "পোষা প্রাণী", "Mascotes", "Питомцы", "پالتو", "Peliharaan", "Haustiere"],
+["Guns", "枪械", "बंदूकें", "Armas", "Armes", "الأسلحة", "বন্দুক", "Armas", "Оружие", "بندوقیں", "Senjata", "Waffen"],
+["Bosses", "首领", "बॉस", "Jefes", "Boss", "الزعماء", "বস", "Chefes", "Боссы", "باس", "Bos", "Bosse"],
+["Zombie kinds", "僵尸种类", "ज़ॉम्बी प्रकार", "Tipos de zombi", "Types de zombies", "أنواع الزومبي", "জম্বির ধরন", "Tipos de zumbi", "Виды зомби", "زومبی اقسام", "Jenis zombi", "Zombie-Arten"],
+["Map types", "地图类型", "नक्शे के प्रकार", "Tipos de mapa", "Types de cartes", "أنواع الخرائط", "ম্যাপের ধরন", "Tipos de mapa", "Типы карт", "نقشوں کی اقسام", "Jenis peta", "Kartentypen"],
+["Awards", "奖章", "पुरस्कार", "Premios", "Récompenses", "الجوائز", "পুরস্কার", "Prêmios", "Награды", "انعامات", "Penghargaan", "Auszeichnungen"],
+["Power-ups seen", "见过的强化", "देखे गए पावर-अप", "Potenciadores vistos", "Bonus vus", "التعزيزات المرئية", "দেখা পাওয়ার-আপ", "Power-ups vistos", "Увидено усилений", "دیکھے گئے پاور اپ", "Power-up dilihat", "Gesehene Power-ups"],
+["Season tiers", "赛季等级", "सीज़न टियर", "Niveles de temporada", "Paliers de saison", "مستويات الموسم", "সিজন টিয়ার", "Níveis da temporada", "Уровни сезона", "سیزن درجے", "Tingkat musim", "Saisonstufen"]);      // the BOOK, SEASON PASS and new AWARDS
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
 let TR_EXACT = new Map(), TR_PATS = [], TR_CACHE = new Map();
@@ -3502,15 +3586,16 @@ function setLang(code) {
 }
 trBuild();
 const TR_FALLBACK = '"Segoe UI","Noto Sans","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Arabic","Noto Sans SC","Microsoft YaHei","Nirmala UI","PingFang SC","Hiragino Sans",Tahoma,Arial,sans-serif';
+let trRoom = 0;      // screens with roomy cards can let a translated word be wider than the English one (up to this many px)
 if (typeof CanvasRenderingContext2D !== 'undefined') {      // every canvas text goes through the translator + a font that has the letters + fit-to-width
   const P = CanvasRenderingContext2D.prototype, rawFill = P.fillText, rawStroke = P.strokeText, rawMeasure = P.measureText;
   const prep = (ctx0, s) => {
     const t = tr(s), nl = NONLATIN.test(t); if (t === s && !nl) return null;
     const f0 = ctx0.font, m = /(\d+(?:\.\d+)?)px/.exec(f0), sz = m ? +m[1] : 14; let sx = 1, sy = 1, f1 = f0;
-    if (nl) f1 = '800 ' + sz + 'px ' + TR_FALLBACK;
+    if (nl) f1 = (sz <= 14 ? '600 ' : '800 ') + sz + 'px ' + TR_FALLBACK;      // small text in other alphabets: not too bold
     if (t !== s) {
       const ow = rawMeasure.call(ctx0, s).width; ctx0.font = f1; const nw = rawMeasure.call(ctx0, t).width; ctx0.font = f0;
-      if (ow > 0 && nw > ow * 1.04) { const k = ow * 1.04 / nw; sx = k; sy = Math.min(1, Math.sqrt(k) / 0.92); if (k < 0.55 && globalThis.__TRDBG) globalThis.__TRDBG.push(s + ' => ' + t + ' (' + k.toFixed(2) + ')'); }
+      const room = Math.max(ow * 1.04, trRoom); if (ow > 0 && nw > room) { const k = room / nw; sx = k; sy = Math.min(1, Math.sqrt(k) / 0.92); if (k < 0.55 && globalThis.__TRDBG) globalThis.__TRDBG.push(s + ' => ' + t + ' (' + k.toFixed(2) + ')'); }
     }
     return { t, f0, f1, sx, sy };
   };
@@ -3705,11 +3790,12 @@ function loadLevel(idx, retry, seed, mapId) {
   setupHazards(); setWorld(); renderMap(); updateCamera(0, true);
   SFX.music(songFor());
   misSetup();
+  G.lvlHits = 0; G.clearCounted = false; Rec.visit(mapId); if (G.players[0]) for (const g of G.players[0].guns) Rec.gun(g.id, G.players[0]);      // the book
   if (G.career) Career.save();
   pwPick = null; pwPending = !L.tutorial && !L.custom;
 }
 function readInputSafe(i) { try { return readInput(i); } catch (e) { return {}; } }
-function startRun(n) { tryFullscreen(); G = newGame(n); let m; if (CONFIG.randomMaps) { MapBag.reset(); m = pickMap(1); } loadLevel(m === undefined ? 0 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Daily.bump('runs'); }
+function startRun(n) { tryFullscreen(); G = newGame(n); let m; if (CONFIG.randomMaps) { MapBag.reset(); m = pickMap(1); } loadLevel(m === undefined ? 0 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Daily.bump('runs'); Rec.add('runs'); }
 // ================= CAREER (single player, no restart from stage 1) + DAILY GIFT =================
 const Career = {
   KEY: 'dd_career',
@@ -3733,14 +3819,15 @@ const Career = {
   beaten() { try { return localStorage.getItem('dd_career_won') === '1'; } catch (e) { return false; } },
 };
 // ===== 10 CAREER ACHIEVEMENTS: reach stage 100, 200 ... 1000 in career mode (a reward goes to the coin bank) =====
-const ACH_NAMES = ['ROOKIE SURVIVOR', 'ZOMBIE SLAYER', 'HORDE BREAKER', 'CITY CLEANER', 'BOSS HUNTER', 'UNSTOPPABLE', 'LIVING LEGEND', "THE DEAD KING'S RIVAL", 'NEARLY IMMORTAL', 'THE LAST SURVIVOR'];
-const ACH = ACH_NAMES.map((name, i) => ({ id: 'c' + (i + 1) * 100, stage: (i + 1) * 100, name, reward: (i + 1) * 500 }));      // 500, 1000 ... 5000 coins
+const ACH_STAGES = [25, 50, 75, 100, 150, 200, 250, 500, 750, 1000], ACH_REWARD = [250, 500, 750, 1000, 1500, 2000, 5000, 6000, 8000, 10000];
+const ACH_NAMES = ['ROOKIE SURVIVOR', 'ZOMBIE SLAYER', 'HORDE BREAKER', 'CITY CLEANER', 'BOSS HUNTER', 'UNSTOPPABLE', 'CAREER CHAMPION', 'LIVING LEGEND', 'NEARLY IMMORTAL', 'THE LAST SURVIVOR'];
+const ACH = ACH_NAMES.map((name, i) => ({ id: 'c' + ACH_STAGES[i], stage: ACH_STAGES[i], name, reward: ACH_REWARD[i] }));      // stage 250 = the career ending
 const Ach = {
   KEY: 'dd_ach', own: [], best: 0,
-  pack() { return this.ACH_ORDER.map(id => this.has(id) ? 1 : 0).reduce((n, b, i) => n | (b << i), 0).toString(16) + '-' + Math.min(99999, this.best); },
+  pack() { let m = 0; for (let i = 0; i < 10; i++) if (this.best >= (i + 1) * 100) m |= 1 << i; return m.toString(16) + '-' + Math.min(99999, this.best); },      // (the bits are kept in the old meaning for older versions of the game)
   mergeFrom(s) {      // from the account: keep the best of both
     const m = /^([0-9a-f]{1,3})-(\d{1,5})$/.exec(String(s || '')); if (!m) return; const mask = parseInt(m[1], 16); let ch = false;
-    ACH.forEach((a, i) => { if ((mask >> i) & 1 && !this.has(a.id)) { this.own.push(a.id); ch = true; } }); if (+m[2] > this.best) { this.best = +m[2]; ch = true; } if (ch) this.save();
+    void mask; if (+m[2] > this.best) { this.best = +m[2]; ch = true; } for (const a of ACH) if (this.best >= a.stage && !this.has(a.id)) { this.own.push(a.id); ch = true; } if (ch) this.save();      // awards come from the best stage (coins were already paid on the other device)
   },
   get ACH_ORDER() { return ACH.map(a => a.id); },
   load() { try { const d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (d) { this.own = (Array.isArray(d.own) ? d.own : []).filter(id => ACH.some(a => a.id === id)); this.best = clamp(Math.floor(+d.best || 0), 0, 99999); } } catch (e) {} },
@@ -3748,20 +3835,21 @@ const Ach = {
   has(id) { return this.own.includes(id); },
   check(stage) {      // called whenever a career run arrives at a stage
     if (!(stage >= 1)) return; let changed = false; if (stage > this.best) { this.best = stage; changed = true; }
-    for (const a of ACH) if (stage >= a.stage && !this.has(a.id)) { this.own.push(a.id); changed = true; Bank.add(a.reward); Bank.save(true); toast('ACHIEVEMENT: ' + a.name + '!  +' + a.reward + ' coins', '#ffd21e', 4.5); SFX.play('win'); }
+    for (const a of ACH) if (stage >= a.stage && !this.has(a.id)) { this.own.push(a.id); changed = true; Bank.add(a.reward); Bank.save(true); SFX.play('win'); try { Rec.pop.push({ name: a.name, reward: a.reward, icon: 'trophy', t: 0 }); } catch (e) {} }
     if (changed) this.save();
   },
+  sync() { let ch = false; for (const a of ACH) if (this.best >= a.stage && !this.has(a.id)) { this.own.push(a.id); Bank.add(a.reward); ch = true; } if (ch) { this.save(); Bank.save(false); } },      // new award stages: pay for the ones your best stage already reached
 };
-Ach.load(); if (Bank.achIn) { Ach.mergeFrom(Bank.achIn); Bank.achIn = null; }
+Ach.load(); if (Bank.achIn) { Ach.mergeFrom(Bank.achIn); Bank.achIn = null; } Ach.sync();
 const CAREER_UI = { sure: false };
 const careerBtn = () => [W - 176, 14, 160, 42];
-const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46];
-function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
+const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46], CAREER_PRES = [W / 2 - 140, 456, 280, 40];
+function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; CAREER_UI.psure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
 function startCareer(resume) {
   tryFullscreen(); const sv = resume ? Career.load() : null; if (!sv) Career.clear();
   G = newGame(1); G.career = true;
   if (sv) { const p = G.players[0]; G.stage = sv.stage; G.coins = sv.coins; p.guns = sv.guns; p.gi = sv.gi; p.bandages = sv.bandages; Object.assign(p.up, sv.up); p.hp = maxHp(p); p.shields = sv.sh; p.shield = sv.shp; p.throws = sv.thr; p.thrSel = sv.ts; p.abil = { own: sv.ab.own.slice(), eq: sv.ab.eq.slice(), cd: {} }; }
-  G.coinStart = G.coins; MapBag.reset(); const m = CONFIG.randomMaps ? pickMap(G.stage) : undefined;
+  G.coinStart = G.coins; MapBag.reset(); const m = CONFIG.randomMaps ? pickMap(G.stage) : undefined; if (!sv) Rec.add('runs');
   loadLevel(m === undefined ? (G.stage - 1) % 3 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Ach.check(G.stage);
   toast(sv ? 'CAREER: back at stage ' + G.stage : 'CAREER: if you die you replay the stage, not stage 1!', '#7dff8a', 3);
 }
@@ -3770,7 +3858,7 @@ function careerRetry() {      // died: same stage again with a fresh layout; gun
   toast('STAGE ' + G.stage + ' again. Everything is reset!', '#ffe07a', 2.5); Career.save();
 }
 function careerWin() {      // the final boss is dead: ending screen + a big reward in the coin bank (the first time; smaller after)
-  const first = !Career.beaten(); G.careerWon = true; G.careerReward = first ? 5000 : 1000; Bank.add(G.careerReward); Bank.save(true);
+  const first = !Career.beaten(); G.careerWon = true; try { if (Rec.pr.lv < PRESTIGE_MAX) { Rec.pr.ready = true; Rec.save(); } Awards.check(); } catch (e) {} G.careerReward = first ? 5000 : 1000; Bank.add(G.careerReward); Bank.save(true);
   try { localStorage.setItem('dd_career_won', '1'); } catch (e) {}
   const p = G.players[0]; p.snap = snapOf(p); G.coinStart = G.coins; G.stage++; Career.save(); G.stage--;      // quitting now continues at the next stage
   G.endT = 0; return 'careerwin';
@@ -3780,17 +3868,20 @@ function drawCareerWin() {
   heading('CAREER COMPLETE!', 80, UI.gold, 44); ui('\u2605  \u2605  \u2605', W / 2, 116, 24, UI.gold, 'center', 900); ui('You beat ' + FINAL_BOSS.name + '. The dead are finished!', W / 2, 146, 13, UI.dim, 'center', 700);
   panel(W / 2 - 280, 168, 560, 220, { accent: UI.gold });
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);
+  if (Prestige.can()) ui('NEW: PRESTIGE is ready in the Career menu (a \u2605 + 10% more bank coins forever)', W / 2, 370, 11, UI.gold, 'center', 800);
   [['Final stage', CAREER_END], ['Zombies squashed', G.kills], ['Time', m + ':' + (sec < 10 ? '0' : '') + sec], ['Coins in hand', G.coins], ['Reward (coin bank)', '+' + (G.careerReward || 0)]].forEach((r, i) => { const y = 198 + i * 34; if (i % 2 === 0) { rr(W / 2 - 250, y - 14, 500, 28, 6); ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill(); } ui(r[0], W / 2 - 236, y, 14, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 15, i === 4 ? UI.gold : UI.text, 'right', 900); });
   if (G.endT > 0.8) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, 'KEEP GOING', { primary: true, hint: 'ENTER' }); ui('Keep going: stage ' + (CAREER_END + 1) + ' and beyond, it keeps getting harder', W / 2, 474, 11, UI.dim, 'center', 700); }
 }
 function drawCareerMenu() {
   const sv = Career.load() || { stage: 1, coins: 0 };
   heading('CAREER', 84, UI.green, 42); ui('Single player  \u00b7  die and you replay the SAME stage, not stage 1', W / 2, 124, 13, UI.dim, 'center', 700);
+  if (Rec.pr.lv > 0) pill(W / 2, 146, '\u2605 PRESTIGE ' + Rec.pr.lv + '   \u00b7   +' + Rec.pr.lv * 10 + '% bank coins', UI.gold, 'center', 11);
   panel(W / 2 - 250, 160, 500, 210, { accent: UI.green });
   ui('SAVED PROGRESS', W / 2, 192, 12, UI.dim, 'center', 900); heading('STAGE ' + sv.stage, 246, UI.text, 46);
   coinIcon(W / 2 - 40, 300); ui('' + sv.coins, W / 2 - 26, 301, 18, UI.gold, 'left', 900);
   ui('Your guns and upgrades are saved too.', W / 2, 338, 12, UI.dim, 'center', 700); ui('Beat the FINAL BOSS at stage ' + CAREER_END + ' to win!' + (Career.beaten() ? '  (you already did \u2605)' : ''), W / 2, 356, 11, UI.gold, 'center', 800);
   button(CAREER_CONT, 'CONTINUE', { primary: true, hint: 'ENTER' }); button(CAREER_NEW, CAREER_UI.sure ? 'SURE? ERASES SAVE' : 'NEW CAREER', { size: CAREER_UI.sure ? 11 : 16 });
+  if (Prestige.can()) { button(CAREER_PRES, CAREER_UI.psure ? 'SURE? BACK TO STAGE 1' : 'PRESTIGE  \u2605' + (Rec.pr.lv + 1), { primary: true, size: CAREER_UI.psure ? 12 : 15, selected: Math.sin(G.t * 4) > 0.3 }); ui('Prestige = career starts again at stage 1, you get a \u2605 and +10% bank coins forever', W / 2, 512, 10, UI.gold, 'center', 800); }
   button(MENU_BACK, 'BACK', { hint: 'Esc' });
 }
 const Streak = {      // DAILY GIFT: open the game every day in a row for bigger gifts (day 7 = big prize)
@@ -3889,6 +3980,8 @@ function onKey(code) {
   }
   if (screen === 'mylevels') { if (code === 'Escape' || code === 'Backspace') screen = 'title'; else if (code === 'KeyN') myLevelsClick(MYL_NEW[0] + 5, MYL_NEW[1] + 5); return; }
   if (screen === 'levels') { if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
+  if (screen === 'book') { bookKey(code); return; }
+  if (screen === 'season') { seasonKey(code); return; }
   if (screen === 'skins' || screen === 'daily' || screen === 'ranks') { if (code === 'Escape' || code === 'Backspace' || code === 'Enter') screen = 'title'; return; }
   if (screen === 'controls') { if (code === 'Enter' || code === 'Space') startRun(menuSel + 1); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'play') {
@@ -3938,16 +4031,20 @@ function onClickMenu() {
   if (screen === 'qpick') { if (inRect(mouse.x, mouse.y, MENU_BACK)) { QP.cancelled = true; screen = 'title'; } else [0, 1].forEach(i => { if (inRect(mouse.x, mouse.y, qpCard(i))) startQuick(i + 2); }); return; }
   if (screen === 'lang') { langClick(mouse.x, mouse.y); return; }
   if (screen === 'skins') { skinsClick(mouse.x, mouse.y); return; }
+  if (screen === 'book') { bookClick(mouse.x, mouse.y); return; }
+  if (screen === 'season') { seasonClick(mouse.x, mouse.y); return; }
   if (screen === 'create') { editorClick(mouse.x, mouse.y); return; }
   if (screen === 'mylevels') { myLevelsClick(mouse.x, mouse.y); return; }
   if (screen === 'levels') { levelsClick(mouse.x, mouse.y); return; }
   if (G.custom && (screen === 'lvdone' || screen === 'over')) { customEndClick(mouse.x, mouse.y); return; }
   if (screen === 'daily') { if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
   if (screen === 'careerwin') { if (G.endT > 0.8) { if (inRect(mouse.x, mouse.y, OVER_RETRY_BTN)) careerKeepGoing(); else if (inRect(mouse.x, mouse.y, OVER_MENU_BTN)) toTitle(); } return; }
-  if (screen === 'careermenu') { if (inRect(mouse.x, mouse.y, CAREER_CONT)) startCareer(true); else if (inRect(mouse.x, mouse.y, CAREER_NEW)) { if (CAREER_UI.sure) startCareer(false); else CAREER_UI.sure = true; } else if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
+  if (screen === 'careermenu') { if (Prestige.can() && inRect(mouse.x, mouse.y, CAREER_PRES)) { if (CAREER_UI.psure) Prestige.go(); else CAREER_UI.psure = true; return; } if (inRect(mouse.x, mouse.y, CAREER_CONT)) startCareer(true); else if (inRect(mouse.x, mouse.y, CAREER_NEW)) { if (CAREER_UI.sure) startCareer(false); else CAREER_UI.sure = true; } else if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
   if (screen === 'reward') { if (inRect(mouse.x, mouse.y, REW_BTN)) rewardAct(); else if (inRect(mouse.x, mouse.y, MENU_BACK)) { Streak.got = 0; screen = 'daily'; } return; }
   if (screen === 'title' && inRect(mouse.x, mouse.y, careerBtn())) { openCareer(); return; }
   if (screen === 'ranks') { if (inRect(mouse.x, mouse.y, RANKS_PREV) && ranksPages() > 1) { RANKS.page = (RANKS.page + ranksPages() - 1) % ranksPages(); return; } if (inRect(mouse.x, mouse.y, RANKS_NEXT) && ranksPages() > 1) { RANKS.page = (RANKS.page + 1) % ranksPages(); return; } if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; else if (inRect(mouse.x, mouse.y, [W - 174, 478, 150, 42])) openRanks(); return; }
+  if (screen === 'title' && inRect(mouse.x, mouse.y, BOOK_BTN)) { SFX.play('menu'); openBook(); return; }
+  if (screen === 'title' && inRect(mouse.x, mouse.y, SEASON_BTN)) { SFX.play('menu'); openSeason(); return; }
   if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
   if (screen === 'title') { const eb = titleExtras().find(b => inRect(mouse.x, mouse.y, b.r)); if (eb) { SFX.play('menu'); eb.go(); return; } }
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ACCT_BTN)) { openAccount(); return; }
@@ -4456,7 +4553,7 @@ function stepPlayer(p, raw, dt) {
   const wasGround = p.onGround, fallV = p.vy, prevBottom = p.y + p.h;
   if (p.hang) {                     // holding on at the grapple point
     p.vx = 0; p.vy = 0; p.onGround = false; p.x = p.hang.x; p.y = p.hang.y;
-    if (p.jumpBuf > 0) { p.hang = null; p.jumpBuf = 0; p.vy = -C.jumpVel * 0.95; p.vx = inp.x * 300; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); }
+    if (p.jumpBuf > 0) { p.hang = null; p.jumpBuf = 0; p.vy = -C.jumpVel * 0.95; p.vx = inp.x * 300; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); Rec.jump(p); }
     else if (!inp.rope) p.hang = null;
   } else if (p.rope) pullStep(p, inp, dt);
   else {
@@ -4492,9 +4589,9 @@ function stepPlayer(p, raw, dt) {
         const slideJump = p.slide > 0;
         if (p.h !== STAND_H) setHeight(p, STAND_H);
         p.crouch = false; p.slide = 0; p.vy = -C.jumpVel * (misOn('spring') ? 1.18 : 1) * (1 + pv(p, 'jump')) * (slideJump ? 0.92 : 1) * (zn === 'sand' ? 0.62 : zn === 'water' ? 0.55 : 1); if (slideJump) p.vx *= 1.08;
-        p.coyote = 0; p.jumpBuf = 0; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); dust(p.x + p.w / 2, p.y + p.h, 4);
+        p.coyote = 0; p.jumpBuf = 0; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); Rec.jump(p); dust(p.x + p.w / 2, p.y + p.h, 4);
       } else if (trait(p, 'dbljump') && p.airJ > 0 && !p.wall) {      // class trait: double jump
-        p.airJ--; p.vy = -C.jumpVel * 0.9 * (1 + pv(p, 'jump')); p.jumpBuf = 0; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); ring(p.x + p.w / 2, p.y + p.h, 22, '#ffffff');
+        p.airJ--; p.vy = -C.jumpVel * 0.9 * (1 + pv(p, 'jump')); p.jumpBuf = 0; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); Rec.jump(p); ring(p.x + p.w / 2, p.y + p.h, 22, '#ffffff');
       } else if (p.wall && p.wallCd <= 0) {
         p.vy = -C.wallJumpY; p.vx = -p.wall * C.wallJumpX; p.face = -p.wall; p.wallCd = 0.15; p.jumpBuf = 0;
         p.sy = 1.2; p.sx = 0.85; SFX.play('walljump'); dust(p.wall > 0 ? p.x + p.w : p.x, p.y + p.h * 0.6, 5);
@@ -4707,7 +4804,7 @@ function fireHook(p, inp) {
   const sh = shoulder(p);
   const a = inp.aimMode === 'mouse' ? Math.atan2(inp.aimY - sh.y, inp.aimX - sh.x) : inp.aimMode === 'stick' ? inp.aim : autoHookAngle(p, inp);
   p.hook = { x: sh.x, y: sh.y, vx: Math.cos(a) * CONFIG.hookSpeed, vy: Math.sin(a) * CONFIG.hookSpeed, d: 0, range: hookRange(p) };
-  p.hookCd = CONFIG.hookCooldown; SFX.play('ropeFire');
+  p.hookCd = CONFIG.hookCooldown; SFX.play('ropeFire'); Rec.hook(p);
 }
 function updateHook(p, dt) {
   const h = p.hook, sp = CONFIG.hookSpeed, n = Math.max(1, Math.ceil(sp * dt / 8));
@@ -4755,7 +4852,7 @@ function pullStep(p, inp, dt) {
   if (Math.hypot(p.x - ox, p.y - oy) < sp * dt * 0.35) r.stuck += dt; else r.stuck = 0;
   if (Math.random() < 0.6) G.parts.push({ k: 'spark', x: cx, y: cy, vx: -p.vx * 0.3, vy: -p.vy * 0.3, life: 0.2, max: 0.2, r: 2, c: '#f3e2b4', g: 0, rot: 0 });
   if (inp.aimMode !== 'mouse' && Math.abs(p.vx) > 30) p.face = Math.sign(p.vx);
-  if (p.jumpBuf > 0) { p.rope = null; p.jumpBuf = 0; p.vx *= 0.9; p.vy = Math.min(p.vy * 0.8, 0) - 260; p.noCut = 0.4; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); }
+  if (p.jumpBuf > 0) { p.rope = null; p.jumpBuf = 0; p.vx *= 0.9; p.vy = Math.min(p.vy * 0.8, 0) - 260; p.noCut = 0.4; p.sy = 1.25; p.sx = 0.8; SFX.play('jump'); Rec.jump(p); }
 }
 function arrive(p, inp) {
   const r = p.rope, C = CONFIG; p.rope = null; p.hookCd = 0.12;
@@ -4779,6 +4876,7 @@ function chainZap(z, b) {      // Thunder guns: lightning jumps to the closest o
   SFX.play('raygun', 0.08); hurtZombie(best, b.dmg * 0.6, Math.sign(best.x - z.x) || 1, 60, b.owner);
 }
 function fireGun(p, gd) {
+  Rec.shot(p);
   const sh = shoulder(p), c = Math.cos(p.aim), s = Math.sin(p.aim), mx = sh.x + c * 30, my = sh.y + s * 30, gun = p.guns[p.gi], m = dmgMult(p) * gunDmgMul(gun);
   for (let i = 0; i < gd.pellets; i++) {
     const a = p.aim + rand(-gd.spread, gd.spread), sp = gd.speed * rand(0.9, 1.1);
@@ -4797,7 +4895,8 @@ function hurtPlayer(p, dmg, dir, raw) {
   if (p && p.downed && Net.online && !p.dead && screen === 'play' && !(p.inv > 0)) { p.bleed = Math.max(0.5, p.bleed - Math.max(1, dmg) * 0.25); p.inv = 0.6; numPop(p.x + p.w / 2, p.y - 10, 'HURRY!', '#ff5a5a'); SFX.play('hurt', 0.2); return; }
   if (!p || p.inv > 0 || screen !== 'play' || p.hp <= 0 || p.dead || p.downed) return;
   if (p.petGuard && !raw && dmg > 0) { p.petGuard = 0; numPop(p.x + p.w / 2, p.y - 10, 'BLOCKED!', '#5ad1ff'); p.inv = CONFIG.iframes * 0.6; return; }
-  if (raw) dmg *= mercy(); else dmg *= mercy() * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (G.stage - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
+  if (p === G.players[0] && dmg > 0) G.lvlHits = (G.lvlHits || 0) + 1;      // for 'a level without a hit'
+  if (raw) dmg *= mercy(); else dmg *= mercy() * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
   misHit(p);
   if (p.shield > 0) {      // the shield soaks up damage first
     const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; p.shieldFlash = 0.35; numPop(p.x + p.w / 2, p.y - 6, '-' + Math.round(ab), '#5ad1ff'); burst(p.x + p.w / 2, p.y + 20, 6, { colors: ['#5ad1ff', '#ffffff'], smin: 80, smax: 220, life: 0.3 }); SFX.play('stun', 0.05);
@@ -4859,7 +4958,7 @@ function updateGates(dt) {
 }
 function pickup(it, p) {
   const cx = it.x + 12, cy = it.y;
-  if (it.type === 'coin') { const cv2 = (it.val + Math.round(it.val * pv(p, 'coins'))) * coinMul(); G.coins += cv2; G.coinsTotal += cv2; if (!LV.tutorial && !LV.custom) { Bank.add(cv2); Daily.bump('coins', cv2); } numPop(cx, cy - 6, '+' + cv2, '#ffd84a'); if (G.parts.length < 600) G.parts.push({ k: 'star', x: cx, y: cy - 4, vx: rand(-60, 60), vy: -170, life: 0.45, max: 0.45, r: 5, c: '#ffe14d', g: 320, rot: rand(0, 6) }); SFX.play('coin', 0.04); return true; }
+  if (it.type === 'coin') { const cv2 = (it.val + Math.round(it.val * pv(p, 'coins'))) * coinMul(); G.coins += cv2; G.coinsTotal += cv2; if (!LV.tutorial && !LV.custom) { Bank.add(cv2 * Prestige.mul()); Daily.bump('coins', cv2); } numPop(cx, cy - 6, '+' + cv2, '#ffd84a'); if (G.parts.length < 600) G.parts.push({ k: 'star', x: cx, y: cy - 4, vx: rand(-60, 60), vy: -170, life: 0.45, max: 0.45, r: 5, c: '#ffe14d', g: 320, rot: rand(0, 6) }); SFX.play('coin', 0.04); return true; }
   if (it.type === 'bandage') {
     if (p.bandages >= CONFIG.maxBandages) { if (p.hp >= maxHp(p)) return false; healPlayer(p, CONFIG.bandageHeal); SFX.play('heal'); return true; }
     p.bandages++; numPop(cx, cy, '+1 Bandage', '#ffffff'); SFX.play('bandage'); return true;
@@ -4919,18 +5018,434 @@ function killZombie(z, owner) {
   const byFriend = Net.online && z.lastHitBy && z.lastHitBy !== Net.me;
   z.dead = true; if (!ZTYPES[z.type].static) G.got = (G.got || 0) + 1;
   if (owner && !byFriend && !ZTYPES[z.type].static) giveHook(owner);
-  if (!byFriend && !z.selfBoom && z.type !== 'barrel') { G.kills++; dailyKill(z.type, owner); } if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
+  if (!byFriend && !z.selfBoom && z.type !== 'barrel') { G.kills++; dailyKill(z.type, owner); Rec.kill(z.type, owner); } if (owner && !byFriend) { owner.kills++; addMeter(owner, CONFIG.meterPerKill); }
   if (Net.online && Net.isHost()) Net.kills.push([z.nid, Math.round(z.x), Math.round(z.y), ZT_LIST.indexOf(z.type), z.elite ? 1 : 0, z.selfBoom ? '' : byFriend ? z.lastHitBy : Net.me, z.w, z.h]);
   zombieDeathFX(z);
   if (owner && !byFriend) { pwKill(z, owner); misKill(owner); classKill(owner); petKill(owner, z); }
-  if (dd.ab && dd.ab.includes('boom')) boomDamage(z.x + z.w / 2, z.y + z.h / 2, dd.p.r, (z.selfBoom ? dd.p.dmg : 12) * (1 + DIFFSTEP.dmg * (G.stage - 1)) * (z.elite ? 1.3 : 1));
+  if (dd.ab && dd.ab.includes('boom')) boomDamage(z.x + z.w / 2, z.y + z.h / 2, dd.p.r, (z.selfBoom ? dd.p.dmg : 12) * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)) * (z.elite ? 1.3 : 1));
   if (z.loot) dropCoins(z.x + z.w / 2, z.y + z.h * 0.4, z.loot);
   if (dd.ab && dd.ab.includes('split') && !z.noSplit && !Net.isClient()) { const fy = Math.floor((z.y + z.h + 1) / T); for (const o of [-1, 1]) { const tx = Math.floor((z.x + z.w / 2) / T) + o; if (!navValid(tx, fy - 1)) continue; const q = spawnZombie('crawler', tx, fy, zScale() * 0.5); q.awake = true; q.noSplit = true; q.minion = true; q.vx = o * 160; q.vy = -260; } }
-  if (z.type === 'barrel') boomDamage(z.x + z.w / 2, z.y + z.h / 2, 110, 26 * (1 + DIFFSTEP.dmg * (G.stage - 1)));
-  if (z.type === 'exploder') boomDamage(z.x + z.w / 2, z.y + z.h / 2, 95, (z.selfBoom ? ZTYPES.exploder.boom : 14) * (1 + DIFFSTEP.dmg * (G.stage - 1)) * (z.elite ? 1.3 : 1));
+  if (z.type === 'barrel') boomDamage(z.x + z.w / 2, z.y + z.h / 2, 110, 26 * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)));
+  if (z.type === 'exploder') boomDamage(z.x + z.w / 2, z.y + z.h / 2, 95, (z.selfBoom ? ZTYPES.exploder.boom : 14) * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)) * (z.elite ? 1.3 : 1));
 }
 function dailyKill(type, killer) { Daily.bump('kills', 1, false, Object.assign({ type }, gunInfo(killer))); }
 const ZT_LIST = ['walker', 'runner', 'spitter', 'brute', 'crawler', 'exploder', 'shield', 'jumper', 'flyer', 'nest', 'barrel', 'tank', 'charger', 'screamer', 'summoner', 'berserker', 'juggernaut'].concat(NEWZ_IDS);     // only ever add to the end (online sends the index)
+// =====================================================================================================================
+// ===== THE BOOK (every stat, boss, zombie, gun and map) + 49 MORE AWARDS + PRESTIGE + FREE MONTHLY SEASON PASS =====
+// Saved on this device in dd_rec, and on the account as the 10th part of profiles.skins (see Bank.pack / recPack).
+// Nothing here counts in custom (creator) levels or the tutorial.
+// =====================================================================================================================
+const b64c = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+const bitsB64 = arr => { let o = ''; for (let i = 0; i < arr.length; i += 6) { let n = 0; for (let j = 0; j < 6; j++) if (arr[i + j]) n |= 1 << j; o += b64c[n]; } return o.replace(/0+$/, ''); };
+const b64Bit = (s, i) => { const n = b64c.indexOf(String(s || '')[Math.floor(i / 6)]); return n >= 0 ? (n >> (i % 6)) & 1 : 0; };
+const fmtN = n => String(Math.max(0, Math.floor(+n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const fmtTime = sec => { sec = Math.max(0, Math.floor(+sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60; return h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m + 'm ' + String(s).padStart(2, '0') + 's'; };
+// ----- what the book lists -----
+const BOOK_BOSSES = BOSS_DEFS.concat([FINAL_BOSS]);      // 142 bosses + OMEGA
+const BOOK_Z = ZT_LIST.filter(t => ZTYPES[t] && t !== 'nest' && t !== 'barrel' && !ZTYPES[t].static);      // 65 real zombie kinds
+const BOOK_GUNS = ['pistol'].concat(GUN_LIST.filter(id => id !== 'pistol' && GUNS[id]));      // 110 guns
+const PLACE_NAMES = { g0: 'ROOFTOPS', 'b-hotel': 'HOTELS', 'b-office': 'OFFICE TOWERS', 'b-school': 'SCHOOLS', 'b-restaurant': 'RESTAURANTS', 'b-hospital': 'HOSPITALS', 'b-mall': 'MALLS', 'b-prison': 'PRISONS', 'b-subway': 'SUBWAY STATIONS', 'b-sewer': 'SEWERS', 'b-farm': 'FARMS', 'b-stadium': 'STADIUMS', g2: 'BOSS ARENAS',
+  g3: 'TOWERS', g4: 'TUNNELS', g5: 'CELL BLOCKS', g6: 'FACTORIES', g7: 'GRAVEYARDS', g8: 'COLOSSEUMS', g9: 'MOON BASES', g10: 'PORTAL LABS', g11: 'ICE CAVES', g12: 'STAMPEDES', g13: 'HIVES', g14: 'MINE SHAFTS', g15: 'CATACOMBS', g16: 'ROPE BRIDGES', g17: 'TEMPLES', g18: 'FLOODED CITIES', g19: 'WARP ZONES', g20: 'WAREHOUSES',
+  g21: 'TESLA YARDS', g22: 'SWAMPS', g23: 'BUNKERS', g24: 'TRAIN TOPS', g25: 'WAR ZONES', g26: 'QUICKSAND', g27: 'CRUMBLE CANYONS', g28: 'CONVEYOR CITIES', g29: 'UPDRAFT TOWERS', g30: 'ZIPLINE CANYONS', g31: 'BOULDER RUNS', g32: 'SPRING PARKS', g33: 'PISTON FACTORIES', g34: 'MINE CART RAILS', g35: 'WRECKING YARDS',
+  g36: 'SUNKEN SHIPS', g37: 'WATERFALL CLIFFS', g38: 'ICE FLOES', g39: 'LAVA CAVES', g40: 'TORNADO ALLEY', g41: 'BLIZZARD PASS', g42: 'SANDSTORM RUINS', g43: 'MONSOON ROOFTOPS', g44: 'FOG MARSH', g45: 'TIDE POOLS' };
+const GEN_WORLD = { 0: 'rooftops', 2: 'garage', 3: 'tower', 4: 'subway', 5: 'prison', 6: 'factory', 7: 'graveyard', 8: 'stadium', 9: 'moon', 10: 'lab', 11: 'ice', 12: 'stampede', 13: 'hive', 14: 'shaft', 15: 'crypt', 16: 'bridge', 17: 'temple', 18: 'flood', 19: 'warp', 20: 'warehouse', 21: 'tesla', 22: 'swamp', 23: 'bunker', 24: 'train', 25: 'warzone',
+  26: 'quicksand', 27: 'crumble', 28: 'conveyor', 29: 'updraft', 30: 'zipline', 31: 'boulder', 32: 'spring', 33: 'piston', 34: 'minecart', 35: 'wreck', 36: 'shipwreck', 37: 'waterfall', 38: 'floes', 39: 'lava', 40: 'tornado', 41: 'blizzard', 42: 'sandstorm', 43: 'monsoon', 44: 'fogmarsh', 45: 'tide' };
+const placeKey = m => m.gen === 1 ? 'b-' + m.kind : 'g' + m.gen;
+const BOOK_PLACES = []; { const at = {}; MAPS.forEach((m, i) => { const k = placeKey(m); if (!at[k]) { at[k] = { key: k, name: PLACE_NAMES[k] || m.name, world: m.gen === 1 ? m.kind : GEN_WORLD[m.gen] || 'rooftops', maps: [] }; BOOK_PLACES.push(at[k]); } at[k].maps.push(i); }); }
+const PLACE_OF = MAPS.map(m => BOOK_PLACES.findIndex(p => p.key === placeKey(m)));
+// ----- the stats, in the order the book shows them -----
+const STAT_ROWS = [['kills', 'Zombies squashed'], ['bossKills', 'Bosses beaten'], ['levels', 'Levels cleared'], ['missions', 'Missions completed'], ['nohit', 'Levels without a hit'], ['deaths', 'Deaths'], ['runs', 'Runs started'], ['crates', 'Crates opened'],
+  ['playSec', 'Time played', 'time'], ['earned', 'Coins earned (all time)', 'coin'], ['maxBank', 'Most coins in your bank', 'coin'], ['bestRunCoins', 'Most coins in one run', 'coin'], ['jumps', 'Jumps'], ['hooks', 'Grapples fired'], ['shots', 'Shots fired']];
+const STAT_ACCT = ['kills', 'bossKills', 'levels', 'missions', 'nohit', 'deaths', 'runs', 'crates', 'playSec', 'earned', 'maxBank', 'bestRunCoins', 'seasons'];      // the ones that also go on the account
+const Rec = {
+  KEY: 'dd_rec', s: {}, boss: {}, zom: {}, guns: {}, maps: new Uint8Array(MAPS.length), places: {}, aw: [], pr: { lv: 0, ready: false }, se: { id: '', xp: 0, got: [] }, dirty: false, pop: [],
+  counts() { return !(typeof LV !== 'undefined' && LV && (LV.custom || LV.tutorial)); },
+  add(k, n) { if (!(n > 0) && n !== undefined) return; this.s[k] = Math.min(1e9, (this.s[k] || 0) + (n === undefined ? 1 : n)); this.dirty = true; },
+  max(k, v) { v = Math.floor(+v || 0); if (v > (this.s[k] || 0)) { this.s[k] = Math.min(1e9, v); this.dirty = true; } },
+  load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (!d || typeof d !== 'object') { if (Career.beaten()) this.pr.ready = true; return; }
+      if (d.s && typeof d.s === 'object') for (const k in d.s) { const v = Math.floor(+d.s[k]); if (Number.isFinite(v) && v > 0) this.s[k] = Math.min(1e9, v); }
+      const counts = (src, ok) => { const o = {}; if (src && typeof src === 'object') for (const k in src) { const v = Math.floor(+src[k]); if (ok(k) && Number.isFinite(v) && v > 0) o[k] = Math.min(1e9, v); } return o; };
+      this.boss = counts(d.boss, k => BOOK_BOSSES.some(b => b.id === k)); this.zom = counts(d.zom, k => BOOK_Z.includes(k)); this.guns = counts(d.guns, k => BOOK_GUNS.includes(k)); this.places = counts(d.places, k => BOOK_PLACES.some(p => p.key === k));
+      if (typeof d.maps === 'string') for (let i = 0; i < MAPS.length; i++) if (b64Bit(d.maps, i)) this.maps[i] = 1;
+      if (Array.isArray(d.aw)) this.aw = d.aw.filter((id, i, a) => typeof id === 'string' && AW.some(x => x.id === id) && a.indexOf(id) === i);
+      if (d.pr && typeof d.pr === 'object') this.pr = { lv: clamp(Math.floor(+d.pr.lv || 0), 0, PRESTIGE_MAX), ready: !!d.pr.ready };
+      if (d.se && typeof d.se === 'object' && /^\d{4}-\d{2}$/.test(d.se.id || '')) this.se = { id: d.se.id, xp: clamp(Math.floor(+d.se.xp || 0), 0, SEASON_XP), got: (Array.isArray(d.se.got) ? d.se.got : []).filter((t, i, a) => Number.isInteger(t) && t >= 1 && t <= 50 && a.indexOf(t) === i) };
+    } catch (e) {}
+  },
+  save() { this.dirty = false; try { localStorage.setItem(this.KEY, JSON.stringify({ s: this.s, boss: this.boss, zom: this.zom, guns: this.guns, places: this.places, maps: bitsB64(this.maps), aw: this.aw, pr: this.pr, se: this.se })); } catch (e) {} },
+  // events from the game
+  kill(type, owner) { if (!this.counts() || (owner && owner.bot)) return; this.add('kills'); if (BOOK_Z.includes(type)) this.zom[type] = Math.min(1e9, (this.zom[type] || 0) + 1); Season.add(1); },
+  bossBeat(b) { if (!this.counts()) return; const id = (b && b.v && b.v.id) || (LV && LV.boss && LV.boss.id); this.add('bossKills'); if (id && BOOK_BOSSES.some(x => x.id === id)) this.boss[id] = Math.min(1e9, (this.boss[id] || 0) + 1); Season.add(60); },
+  gun(id, p) { if (!this.counts() || (p && p.bot) || !BOOK_GUNS.includes(id) || this.guns[id]) return; this.guns[id] = 1; this.dirty = true; },
+  visit(mapId) { if (!this.counts() || !(mapId >= 0) || !MAPS[mapId]) return; this.maps[mapId] = 1; const pl = BOOK_PLACES[PLACE_OF[mapId]]; if (pl && !this.places[pl.key]) this.places[pl.key] = 1; this.dirty = true; },
+  jump(p) { if (p && !p.bot && G && p === G.players[0] && this.counts()) this.add('jumps'); },
+  hook(p) { if (p && !p.bot && G && p === G.players[0] && this.counts()) this.add('hooks'); },
+  shot(p) { if (p && !p.bot && G && p === G.players[0] && this.counts()) this.add('shots'); },
+  // simple counts for the book + awards
+  bossTypes() { return BOSS_DEFS.filter(b => this.boss[b.id]).length; },
+  zTypes() { return BOOK_Z.filter(t => this.zom[t]).length; },
+  gunsFound() { return BOOK_GUNS.filter(id => this.guns[id]).length; },
+  placesSeen() { return BOOK_PLACES.filter(p => this.places[p.key]).length; },
+  mapsSeen() { let n = 0; for (let i = 0; i < this.maps.length; i++) n += this.maps[i]; return n; },
+  mergeFrom(str) {      // from the account: keep the best of both
+    const P = String(str || '').split('.'); if (P[0] !== 'x1') return;
+    const [, aw, pr, se, bo, zo, gu, pl, st] = P;
+    AW.forEach((a, i) => { if (b64Bit(aw, i) && !this.aw.includes(a.id)) this.aw.push(a.id); });
+    const pm = /^([0-9a-z]+)(r?)$/.exec(pr || ''); if (pm) { const lv = clamp(parseInt(pm[1], 36) || 0, 0, PRESTIGE_MAX); if (lv > this.pr.lv) this.pr = { lv, ready: !!pm[2] }; else if (lv === this.pr.lv && pm[2]) this.pr.ready = true; }
+    const sm = /^(\d{4})(\d{2})~([0-9a-z]+)~([0-9A-Za-z_-]*)$/.exec(se || '');
+    if (sm) { const id = sm[1] + '-' + sm[2], xp = clamp(parseInt(sm[3], 36) || 0, 0, SEASON_XP), got = []; for (let t = 1; t <= 50; t++) if (b64Bit(sm[4], t - 1)) got.push(t);
+      if (id === this.se.id) { this.se.xp = Math.max(this.se.xp, xp); for (const t of got) if (!this.se.got.includes(t)) this.se.got.push(t); } else if (id > this.se.id && id <= Season.cur()) this.se = { id, xp, got }; }
+    BOOK_BOSSES.forEach((b, i) => { if (b64Bit(bo, i) && !this.boss[b.id]) this.boss[b.id] = 1; });
+    BOOK_Z.forEach((t, i) => { if (b64Bit(zo, i) && !this.zom[t]) this.zom[t] = 1; });
+    BOOK_GUNS.forEach((id, i) => { if (b64Bit(gu, i) && !this.guns[id]) this.guns[id] = 1; });
+    BOOK_PLACES.forEach((p, i) => { if (b64Bit(pl, i) && !this.places[p.key]) this.places[p.key] = 1; });
+    String(st || '').split(',').forEach((v, i) => { const k = STAT_ACCT[i]; if (k && /^[0-9a-z]{1,7}$/.test(v)) this.max(k, parseInt(v, 36)); });
+    this.dirty = true; this.save();
+  },
+  pack(full) {      // the account part (no ':' inside). full = false leaves out the numbers when space runs out
+    const S = this.se, sid = /^\d{4}-\d{2}$/.test(S.id) ? S.id.replace('-', '') : '';
+    return ['x1', bitsB64(AW.map(a => this.aw.includes(a.id))), this.pr.lv.toString(36) + (this.pr.ready ? 'r' : ''), sid ? sid + '~' + S.xp.toString(36) + '~' + bitsB64(Array.from({ length: 50 }, (_, i) => S.got.includes(i + 1))) : '',
+      bitsB64(BOOK_BOSSES.map(b => this.boss[b.id])), bitsB64(BOOK_Z.map(t => this.zom[t])), bitsB64(BOOK_GUNS.map(id => this.guns[id])), bitsB64(BOOK_PLACES.map(p => this.places[p.key])),
+      full === false ? '' : STAT_ACCT.map(k => Math.min(1e9, Math.floor(this.s[k] || 0)).toString(36)).join(',').replace(/(,0)+$/, '')].join('.');
+  },
+};
+function recPack() { try { return Rec.pack(); } catch (e) { return ''; } }
+function onLevelClear() {      // every way a level ends in a win comes through here (solo exit, online clear, boss down)
+  if (!Rec.counts() || G.clearCounted) return; G.clearCounted = true; Rec.add('levels'); if (!(G.lvlHits > 0)) Rec.add('nohit'); Rec.max('bestRunCoins', G.coins); Season.add(25);
+}
+// ----- 49 MORE AWARDS (the 10 career awards are ACH) -----
+const AW_DEFS = [      // id, name, what to do (# = the number), what it counts, how many (0 = all), reward, icon
+  ['k1', 'ZOMBIE SWATTER', 'Squash # zombies', 'kills', 100, 200, 'kills'], ['k2', 'ZOMBIE HUNTER', 'Squash # zombies', 'kills', 1000, 600, 'kills'], ['k3', 'HORDE HUNTER', 'Squash # zombies', 'kills', 10000, 2000, 'kills'], ['k4', 'ZOMBIE NIGHTMARE', 'Squash # zombies', 'kills', 50000, 5000, 'kills'], ['k5', 'APOCALYPSE ENDER', 'Squash # zombies', 'kills', 100000, 10000, 'kills'],
+  ['b1', 'BOSS DOWN', 'Beat # boss', 'bossKills', 1, 200, 'boss'], ['b2', 'BOSS BREAKER', 'Beat # bosses', 'bossKills', 10, 800, 'boss'], ['b3', 'BOSS CRUSHER', 'Beat # bosses', 'bossKills', 50, 3000, 'boss'],
+  ['d1', 'BOSS SPOTTER', 'Beat # different bosses', 'bossTypes', 25, 1000, 'book'], ['d2', 'BOSS SCHOLAR', 'Beat # different bosses', 'bossTypes', 75, 3000, 'book'], ['d3', 'BOSS MASTER', 'Beat all # bosses', 'bossTypes', 0, 10000, 'book'],
+  ['z1', 'ZOMBIE SPOTTER', 'Squash # kinds of zombie', 'zTypes', 20, 500, 'ztypes'], ['z2', 'ZOMBIE SCHOLAR', 'Squash # kinds of zombie', 'zTypes', 40, 1500, 'ztypes'], ['z3', 'ZOMBIE EXPERT', 'Squash all # kinds of zombie', 'zTypes', 0, 5000, 'ztypes'],
+  ['p1', 'PET FRIEND', 'Own # pets', 'pets', 10, 500, 'pets'], ['p2', 'PET LOVER', 'Own # pets', 'pets', 30, 2000, 'pets'], ['p3', 'PET MASTER', 'Own all # crate pets', 'pets', 0, 8000, 'pets'],
+  ['c1', 'CLASS ACT', 'Own # classes', 'classes', 10, 500, 'classes'], ['c2', 'CLASS HERO', 'Own # classes', 'classes', 25, 2000, 'classes'], ['c3', 'CLASS MASTER', 'Own all # classes', 'classes', 0, 8000, 'classes'],
+  ['s1', 'DRESSED UP', 'Own # skins', 'skins', 50, 500, 'skins'], ['s2', 'FASHION STAR', 'Own # skins', 'skins', 150, 2000, 'skins'], ['s3', 'WARDROBE KING', 'Own all # crate skins', 'skins', 0, 8000, 'skins'],
+  ['e1', 'CHATTY', 'Own # emotes', 'emotes', 50, 500, 'emotes'], ['e2', 'EMOTE STAR', 'Own # emotes', 'emotes', 150, 2000, 'emotes'], ['e3', 'EMOTE LEGEND', 'Own all # emotes', 'emotes', 0, 8000, 'emotes'],
+  ['m1', 'ON A MISSION', 'Complete # missions', 'missions', 10, 300, 'missions'], ['m2', 'MISSION PRO', 'Complete # missions', 'missions', 100, 1500, 'missions'], ['m3', 'MISSION LEGEND', 'Complete # missions', 'missions', 500, 6000, 'missions'],
+  ['n1', 'UNTOUCHABLE', 'Clear # level without a hit', 'nohit', 1, 200, 'nohit'], ['n2', 'GHOST RUNNER', 'Clear # levels without a hit', 'nohit', 10, 1000, 'nohit'], ['n3', 'UNHITTABLE', 'Clear # levels without a hit', 'nohit', 50, 4000, 'nohit'],
+  ['w1', 'POWERED UP', 'See # power-ups', 'pw', 100, 500, 'pw'], ['w2', 'POWER COLLECTOR', 'See # power-ups', 'pw', 500, 2000, 'pw'], ['w3', 'ALL POWERFUL', 'See all # power-ups', 'pw', 0, 8000, 'pw'],
+  ['l1', 'EXPLORER', 'Clear # levels', 'levels', 50, 300, 'levels'], ['l2', 'WORLD TRAVELER', 'Clear # levels', 'levels', 500, 2000, 'levels'], ['l3', 'LEVEL LEGEND', 'Clear # levels', 'levels', 2000, 6000, 'levels'],
+  ['x1', 'CRATE CRACKER', 'Open # crates', 'crates', 10, 200, 'crates'], ['x2', 'CRATE FIEND', 'Open # crates', 'crates', 100, 1000, 'crates'], ['x3', 'CRATE KING', 'Open # crates', 'crates', 1000, 5000, 'crates'],
+  ['g1', 'GUN NUT', 'Find # guns', 'guns', 25, 500, 'guns'], ['g2', 'ARMORY', 'Find # guns', 'guns', 75, 2000, 'guns'], ['g3', 'GUN MASTER', 'Find all # guns', 'guns', 0, 8000, 'guns'],
+  ['t1', 'TOURIST', 'Play # kinds of map', 'places', 20, 500, 'maps'], ['t2', 'GLOBETROTTER', 'Play all # kinds of map', 'places', 0, 4000, 'maps'],
+  ['r1', 'PRESTIGE', 'Prestige # time', 'prestige', 1, 2000, 'prestige'], ['r2', 'PRESTIGE STAR', 'Prestige # times', 'prestige', 5, 6000, 'prestige'], ['r3', 'PRESTIGE LEGEND', 'Prestige # times', 'prestige', 10, 15000, 'prestige'],
+  ['q1', 'SEASON CHAMPION', 'Finish a whole season pass', 'seasons', 1, 3000, 'season'],
+];
+const AW = AW_DEFS.map(([id, name, what, stat, need, reward, icon]) => ({ id: 'a' + id, name, what, stat, need, reward, icon }));
+const AW_ALL = {      // "all" numbers
+  bossTypes: () => BOSS_DEFS.length, zTypes: () => BOOK_Z.length, pets: () => PETS.filter(q => !q.season).length, classes: () => CLASSES.length, skins: () => SKINS.filter(k => !k.season && k.price > 0).length,
+  emotes: () => CHAT.length, pw: () => PW.length, guns: () => BOOK_GUNS.length, places: () => BOOK_PLACES.length };
+const awNeed = a => a.need || (AW_ALL[a.stat] ? AW_ALL[a.stat]() : 1);
+function awValue(a) {
+  switch (a.stat) {
+    case 'bossTypes': return Rec.bossTypes(); case 'zTypes': return Rec.zTypes(); case 'guns': return Rec.gunsFound(); case 'places': return Rec.placesSeen();
+    case 'pets': return Bank.petOwned.filter(id => PET_BY[id] && !PET_BY[id].season).length; case 'classes': return Bank.clsOwned.length;
+    case 'skins': return a.need ? Bank.owned.length : Bank.owned.filter(id => { const k = skinById(id); return k && !k.season && k.price > 0; }).length;
+    case 'emotes': return Bank.chatOwned.length; case 'pw': try { return PWSeen.count(); } catch (e) { return 0; }
+    case 'prestige': return Rec.pr.lv; default: return Rec.s[a.stat] || 0;
+  }
+}
+const Awards = {
+  has(id) { return Rec.aw.includes(id); },
+  check() {      // gives every award you just earned (coins go to the bank) and shows the pop-up
+    for (const a of AW) if (!this.has(a.id) && awValue(a) >= awNeed(a)) { Rec.aw.push(a.id); Rec.dirty = true; Bank.add(a.reward); Rec.pop.push({ name: a.name, reward: a.reward, icon: a.icon, t: 0 }); try { SFX.play('win'); } catch (e) {} }
+    if (Rec.pop.length > 6) Rec.pop.splice(0, Rec.pop.length - 6);
+  },
+  total() { return ACH.length + AW.length; }, got() { return Ach.own.length + Rec.aw.length; },
+};
+// ----- PRESTIGE: beat the career, start it again from stage 1 for a star and +10% bank coins (up to 10 stars = +100%) -----
+const PRESTIGE_MAX = 10;
+const Prestige = {
+  mul() { return 1 + 0.1 * Rec.pr.lv; },
+  can() { return Rec.pr.ready && Rec.pr.lv < PRESTIGE_MAX; },
+  go() {
+    if (!this.can()) return false; Rec.pr = { lv: Rec.pr.lv + 1, ready: false }; Rec.save(); Career.clear(); startCareer(false); Awards.check(); Bank.save(true);
+    toast('PRESTIGE ' + Rec.pr.lv + '!  +' + Math.round(Rec.pr.lv * 10) + '% bank coins forever', '#ffd21e', 4.5); try { SFX.play('win'); } catch (e) {} return true;
+  },
+};
+// ----- FREE SEASON PASS: a new season every month, 50 tiers, XP from playing -----
+const SEASON_XP = (() => { let n = 0; for (let t = 0; t < 50; t++) n += 400 + 12 * t; return n; })();      // 35,300 XP for all 50 tiers
+const SEASON_CRATE = { 5: 3, 10: 5, 15: 6, 20: 8, 30: 11, 35: 13, 40: 14, 45: 16 };
+const Season = {
+  now: () => new Date(),
+  cur() { const d = this.now(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); },
+  month(id) { return clamp((+String(id || this.cur()).slice(5, 7) || 1) - 1, 0, 11); },
+  theme(id) { return SEASON_THEMES[this.month(id)]; },
+  daysLeft() { const d = this.now(), end = new Date(d.getFullYear(), d.getMonth() + 1, 1); return Math.max(1, Math.ceil((end - d) / 86400000)); },
+  cost: t => 400 + 12 * t,      // XP from tier t to t + 1
+  info(xp) { xp = xp === undefined ? Rec.se.xp : xp; let t = 0; while (t < 50 && xp >= this.cost(t)) { xp -= this.cost(t); t++; } return { tier: t, into: xp, need: t < 50 ? this.cost(t) : 0 }; },
+  skinId(m) { return 'sz' + m; }, petId(m) { const q = PETS.find(p => p.season === m + 1); return q ? q.id : null; },
+  reward(t, id) { const m = this.month(id); if (t === 25) return { k: 'skin', id: this.skinId(m) }; if (t === 50) return { k: 'pet', id: this.petId(m) }; if (SEASON_CRATE[t] !== undefined) return { k: 'crate', ci: SEASON_CRATE[t] }; return { k: 'coins', n: 100 + t * 20 }; },
+  roll() {      // a new month = a new season (anything you forgot to claim last season is given to you)
+    const c = this.cur(); if (Rec.se.id === c) return; if (Rec.se.id && Rec.se.id < c) { const old = Rec.se, top = this.info(old.xp).tier; for (let t = 1; t <= top; t++) if (!old.got.includes(t)) this.give(this.reward(t, old.id), true); }
+    if (!Rec.se.id || Rec.se.id < c) { Rec.se = { id: c, xp: 0, got: [] }; Rec.dirty = true; }
+  },
+  add(n) {
+    if (!Rec.counts() || !(n > 0)) return; this.roll(); const before = this.info().tier; Rec.se.xp = Math.min(SEASON_XP, Rec.se.xp + n); Rec.dirty = true; const after = this.info().tier;
+    if (after > before) { if (typeof toast === 'function' && G && G.toasts) toast('SEASON TIER ' + after + '!  Claim it in SEASON', '#ffd21e', 3); if (after === 50) Rec.add('seasons'); }
+  },
+  ready() { const top = this.info().tier; let n = 0; for (let t = 1; t <= top; t++) if (!Rec.se.got.includes(t)) n++; return n; },
+  give(r, quiet) {      // quiet = no crate animation (a crate becomes its price in coins)
+    if (!r) return null;
+    if (r.k === 'coins') { Bank.add(r.n); return null; }
+    if (r.k === 'crate') { const c = CRATES[r.ci]; if (quiet) { Bank.add(c.price); return null; } Bank.coins += c.price; return Bank.openCrate(r.ci); }
+    if (r.k === 'skin') { if (Bank.owned.includes(r.id)) Bank.add(2000); else { Bank.owned.push(r.id); if (!quiet) Bank.skin = r.id; } return null; }
+    if (r.k === 'pet') { if (!r.id || Bank.petOwned.includes(r.id)) Bank.add(3000); else { Bank.petOwned.push(r.id); if (!quiet || !Bank.pet) Bank.pet = r.id; } return null; }
+    return null;
+  },
+  claim(t) {      // returns crate results to show (or null)
+    this.roll(); if (t < 1 || t > this.info().tier || Rec.se.got.includes(t)) return null; Rec.se.got.push(t); Rec.dirty = true;
+    const r = this.reward(t), res = this.give(r, false); Bank.save(true); Rec.save(); Awards.check(); return res;
+  },
+};
+// ----- the BOOK screen -----
+const BOOK_TABS = ['stats', 'bosses', 'zombies', 'guns', 'maps'], BOOK_TAB_LBL = ['STATS', 'BOSSES', 'ZOMBIES', 'GUNS', 'MAPS'];
+const BK = { tab: 'stats', page: 0 };
+const BOOK_TAB = n => [W / 2 - 394 + n * 158, 56, 150, 34];
+const bookCard = i => [W / 2 - 453 + (i % 6) * 152, 102 + Math.floor(i / 6) * 180, 144, 172];
+const gunCard = i => [W / 2 - 453 + (i % 5) * 182, 102 + Math.floor(i / 5) * 120, 174, 112];
+const mapCard = i => [W / 2 - 453 + (i % 4) * 228, 102 + Math.floor(i / 4) * 120, 220, 112];
+const BOOK_BTN = [16, 66, 150, 42], SEASON_BTN = [16, 118, 150, 42];
+const bookList = () => BK.tab === 'bosses' ? BOOK_BOSSES : BK.tab === 'zombies' ? BOOK_Z : BK.tab === 'guns' ? BOOK_GUNS : BK.tab === 'maps' ? BOOK_PLACES : [];
+const bookPer = () => BK.tab === 'guns' ? 15 : 12;
+const bookPages = () => BK.tab === 'stats' ? 1 : Math.ceil(bookList().length / bookPer());
+function openBook() { BK.page = 0; screen = 'book'; try { Awards.check(); } catch (e) {} }
+const SIL = new Map();      // dark shapes of things you have not found yet (drawn once, then reused)
+function silOf(key, w, h, draw) {
+  let c = SIL.get(key); if (c) return c;
+  try {
+    c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const o = ctx, c2 = c.getContext('2d'); if (!c2) return null;
+    ctx = c2; try { ctx.setTransform(2, 0, 0, 2, 0, 0); draw(); } catch (e) {} finally { ctx = o; }
+    c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = '#2c3466'; c2.fillRect(0, 0, c.width, c.height); SIL.set(key, c);
+  } catch (e) { return null; }
+  return c;
+}
+function pbar(x, y, w, h, f, col) {      // a chunky progress bar
+  f = Math.max(0, Math.min(1, f || 0)); rr(x, y, w, h, h / 2); ctx.fillStyle = '#e4e8fa'; ctx.fill();
+  if (f > 0) { const fw = Math.max(h, w * f); ctx.save(); rr(x, y, w, h, h / 2); ctx.clip(); rr(x, y, fw, h, h / 2); ctx.fillStyle = col; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, y + 1, fw, h * 0.38); ctx.restore(); }
+  rr(x, y, w, h, h / 2); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+}
+function bossBox(d, t) {      // a boss standing at 0,0 (its feet), for the book
+  const sc = d.scale || 1, w = Math.round((d.bw || 110) * sc), h = Math.round((d.bh || 150) * sc);
+  return { x: -w / 2, y: -h, w, h, v: Object.assign({ traits: [] }, d), state: 'walk', anim: t, dir: 1, flash: 0, tier: 0, phase: 1, t: 0, hp: 1, max: 1, onGround: true };
+}
+function drawBookBoss(d, cx, fy, maxW, maxH, t) { const b = bossBox(d, t), k = Math.min(1, maxW / (b.w * 1.35), maxH / (b.h * 1.32)); ctx.save(); ctx.translate(cx, fy); ctx.scale(k, k); try { drawBoss(b); } catch (e) {} ctx.restore(); }
+function zBox(type, t) { const d = ZTYPES[type], lk = zLook(900 + BOOK_Z.indexOf(type), d); return { nid: 900 + BOOK_Z.indexOf(type), type, x: -d.w / 2, y: -d.h, w: d.w, h: d.h, vx: 0, vy: 0, hp: 1, max: 1, dir: 1, awake: true, flash: 0, anim: t, onGround: true, stun: 0, slam: 0, kickT: 0, shirt: lk.shirt, acc: lk.acc, climbing: false }; }
+function drawBookZombie(type, cx, fy, maxW, maxH, t) { const z = zBox(type, t), k = Math.min(1.6, maxW / (z.w * 1.6), maxH / (z.h * 1.25)); ctx.save(); ctx.translate(cx, fy); ctx.scale(k, k); try { drawZombie(z); } catch (e) {} ctx.restore(); }
+function drawBookGun(id, cx, cy, k) { ctx.save(); ctx.translate(cx - 9 * k, cy); ctx.scale(k, k); try { drawGunShape(id); } catch (e) {} ctx.restore(); }
+function drawPlaceArt(pl, x, y, w, h, seen, i) {      // a little picture of a map type, made from its world colours
+  const Wd = (typeof WORLDS !== 'undefined' && WORLDS[pl.world]) || null; ctx.save(); rr(x, y, w, h, 10); ctx.clip();
+  const sky = Wd ? Wd.sky : ['#5db4f0', '#a6dcfa', '#e9f8ff'], g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, sky[0]); g.addColorStop(0.6, sky[1]); g.addColorStop(1, sky[2]); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  if (Wd && Wd.orb) { ctx.fillStyle = Wd.orb === 'moon' ? '#f4f0dc' : '#ffe27a'; circ(x + w * 0.78, y + h * 0.3, 9); ctx.fill(); ctx.fillStyle = Wd.orb === 'moon' ? 'rgba(244,240,220,0.25)' : 'rgba(255,226,122,0.3)'; circ(x + w * 0.78, y + h * 0.3, 15); ctx.fill(); }
+  const R = makeRng(7919 * (i + 3)), farC = Wd ? Wd.far[1] : '#8fb6d8', midC = Wd ? Wd.mid[1] : '#5d86b4', city = Wd && (Wd.far[0] === 'city' || Wd.mid[0] === 'city');
+  ctx.fillStyle = farC; for (let bx = x - 4; bx < x + w; ) { const bw = 10 + R() * 18, bh = h * (0.25 + R() * 0.3); if (city) ctx.fillRect(bx, y + h * 0.72 - bh, bw - 2, bh + 2); else { ctx.beginPath(); ctx.ellipse(bx + bw / 2, y + h * 0.72, bw * 0.9, bh * 0.7, 0, Math.PI, 0); ctx.fill(); } bx += bw; }
+  ctx.fillStyle = midC; ctx.beginPath(); ctx.moveTo(x, y + h); for (let k = 0; k <= 8; k++) ctx.lineTo(x + (w * k) / 8, y + h * (0.66 + 0.1 * Math.sin(k * 1.7 + i))); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+  const blk = Wd ? Wd.block[1] : '#c8644a', cap = Wd ? Wd.cap[1] : '#d9d2c4', gy = y + h * 0.8;
+  ctx.fillStyle = blk; ctx.fillRect(x, gy, w, h - (gy - y)); ctx.fillStyle = cap; ctx.fillRect(x, gy, w, 5); ctx.fillStyle = 'rgba(0,0,0,0.18)'; for (let bx = x + 8; bx < x + w; bx += 22) ctx.fillRect(bx, gy + 9, 12, 3);
+  if (!seen) { ctx.fillStyle = 'rgba(32,38,82,0.82)'; ctx.fillRect(x, y, w, h); }
+  ctx.restore(); rr(x, y, w, h, 10); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+  if (!seen) { awGlyph('lock', x + w / 2, y + h / 2, 1.1, '#ffffff'); }
+}
+// little white pictures (awards, book, season)
+function awGlyph(kind, x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; const W2 = col || '#ffffff', st = () => { ctx.fillStyle = W2; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); };
+  switch (kind) {
+    case 'kills': ctx.beginPath(); ctx.ellipse(0, 1, 11, 10, 0, 0, Math.PI * 2); ctx.fillStyle = '#9be15d'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); for (const sx of [-4.5, 4.5]) { ctx.beginPath(); ctx.moveTo(sx - 2.5, -2.5); ctx.lineTo(sx + 2.5, 2.5); ctx.moveTo(sx + 2.5, -2.5); ctx.lineTo(sx - 2.5, 2.5); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(-5, 6); ctx.lineTo(5, 6); ctx.stroke(); break;
+    case 'boss': ctx.beginPath(); ctx.moveTo(-12, 7); ctx.lineTo(-12, -6); ctx.lineTo(-6, 0); ctx.lineTo(0, -10); ctx.lineTo(6, 0); ctx.lineTo(12, -6); ctx.lineTo(12, 7); ctx.closePath(); ctx.fillStyle = '#ffd21e'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fillStyle = '#ff3a6a'; circ(0, 2, 2.5); ctx.fill(); break;
+    case 'book': ctx.beginPath(); ctx.moveTo(0, -7); ctx.quadraticCurveTo(-6, -11, -13, -8); ctx.lineTo(-13, 9); ctx.quadraticCurveTo(-6, 6, 0, 10); ctx.quadraticCurveTo(6, 6, 13, 9); ctx.lineTo(13, -8); ctx.quadraticCurveTo(6, -11, 0, -7); ctx.closePath(); st(); ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(0, 10); ctx.stroke(); ctx.strokeStyle = '#8a94c8'; ctx.lineWidth = 1.4; for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(sd * 3.5, -3 + k * 4); ctx.lineTo(sd * 10, -4 + k * 4); ctx.stroke(); } break;
+    case 'ztypes': for (const [hx, hy, r] of [[-7, 3, 7], [7, 3, 7], [0, -4, 8]]) { ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fillStyle = '#9be15d'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = INK; circ(hx - 2.5, hy - 1, 1.3); ctx.fill(); circ(hx + 2.5, hy - 1, 1.3); ctx.fill(); } break;
+    case 'pets': ctx.beginPath(); ctx.ellipse(0, 5, 8, 6.5, 0, 0, Math.PI * 2); st(); for (const [tx, ty] of [[-9, -3], [-3.5, -9], [3.5, -9], [9, -3]]) { ctx.beginPath(); ctx.ellipse(tx, ty, 3.4, 4, 0, 0, Math.PI * 2); st(); } break;
+    case 'classes': ctx.beginPath(); ctx.moveTo(3, -13); ctx.lineTo(-8, 2); ctx.lineTo(-1, 2); ctx.lineTo(-4, 13); ctx.lineTo(8, -3); ctx.lineTo(1, -3); ctx.closePath(); ctx.fillStyle = '#ffe14d'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); break;
+    case 'skins': ctx.beginPath(); ctx.moveTo(-5, -10); ctx.lineTo(-13, -5); ctx.lineTo(-10, 1); ctx.lineTo(-7, -1); ctx.lineTo(-7, 11); ctx.lineTo(7, 11); ctx.lineTo(7, -1); ctx.lineTo(10, 1); ctx.lineTo(13, -5); ctx.lineTo(5, -10); ctx.quadraticCurveTo(0, -6, -5, -10); ctx.closePath(); st(); break;
+    case 'emotes': circ(0, 0, 11); ctx.fillStyle = '#ffd21e'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fillStyle = INK; circ(-4, -3, 1.8); ctx.fill(); circ(4, -3, 1.8); ctx.fill(); ctx.beginPath(); ctx.arc(0, 1, 6, 0.2, Math.PI - 0.2); ctx.stroke(); break;
+    case 'missions': ctx.beginPath(); ctx.moveTo(-8, 12); ctx.lineTo(-8, -12); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-8, -11); ctx.lineTo(10, -6); ctx.lineTo(-8, 1); ctx.closePath(); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ctx.lineWidth = 2.2; ctx.stroke(); break;
+    case 'nohit': ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(11, -7); ctx.quadraticCurveTo(10, 7, 0, 13); ctx.quadraticCurveTo(-10, 7, -11, -7); ctx.closePath(); ctx.fillStyle = '#5ad1ff'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-1, 4); ctx.lineTo(6, -4); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); break;
+    case 'pw': for (let k = 0; k < 2; k++) { ctx.beginPath(); for (let a = 0; a < 10; a++) { const r = a % 2 ? 5 : 12, an = a * Math.PI / 5 - Math.PI / 2; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); } ctx.closePath(); if (!k) { ctx.fillStyle = '#c050f0'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); } } ctx.fillStyle = '#ffffff'; circ(0, 0, 3); ctx.fill(); break;
+    case 'levels': rr(-9, -12, 18, 24, 3); ctx.fillStyle = '#b0763c'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fillStyle = '#7dff8a'; rr(-5, -8, 10, 16, 2); ctx.fill(); ctx.fillStyle = INK; circ(3, 1, 1.4); ctx.fill(); break;
+    case 'crates': drawCrateBox(0, 2, '#c8703a', 0.42, 0); break;
+    case 'prestige': ctx.beginPath(); for (let a = 0; a < 10; a++) { const r = a % 2 ? 5.5 : 13, an = a * Math.PI / 5 - Math.PI / 2; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); } ctx.closePath(); ctx.fillStyle = '#ffd21e'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); break;
+    case 'season': rr(-13, -8, 26, 16, 3); ctx.fillStyle = '#ff6a9a'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(-5, -8); ctx.lineTo(-5, 8); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#ffffff'; circ(4, 0, 3); ctx.fill(); break;
+    case 'guns': ctx.scale(0.9, 0.9); ctx.translate(-8, 2); try { drawGunShape('revolver'); } catch (e) {} break;
+    case 'maps': circ(0, 0, 11); ctx.fillStyle = '#46b4ff'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fillStyle = '#7dff8a'; ctx.beginPath(); ctx.ellipse(-3, -3, 5, 4, 0.5, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(5, 5, 4, 3, -0.3, 0, Math.PI * 2); ctx.fill(); circ(0, 0, 11); ctx.stroke(); break;
+    case 'trophy': try { drawIcon('trophy', 0, 0, 30); } catch (e) {} break;
+    case 'lock': rr(-8, -2, 16, 12, 3); st(); ctx.beginPath(); ctx.arc(0, -3, 5.5, Math.PI, 0); ctx.strokeStyle = W2; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = INK; circ(0, 3.5, 1.8); ctx.fill(); break;
+    case 'check': ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-2, 5); ctx.lineTo(8, -6); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = W2; ctx.lineWidth = 3; ctx.stroke(); break;
+    case 'coins': for (let k = 2; k >= 0; k--) { ctx.beginPath(); ctx.ellipse(0, 6 - k * 5, 11, 5, 0, 0, Math.PI * 2); ctx.fillStyle = '#ffd84a'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); } ctx.strokeStyle = '#d19a1c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, -4, 6, 2.4, 0, 0, Math.PI * 2); ctx.stroke(); break;
+  }
+  ctx.restore();
+}
+const AW_COL = { kills: '#4ab84a', boss: '#e0262c', book: '#7a3ac0', ztypes: '#2f9a4a', pets: '#ff6a9a', classes: '#2f7bff', skins: '#ff8a1a', emotes: '#f0b000', missions: '#e0262c', nohit: '#2fb0e8', pw: '#c050f0', levels: '#8a5a2a', crates: '#c8703a', prestige: '#f0b000', season: '#ff3a6a', guns: '#5b6394', maps: '#1a8ad0', trophy: '#f0b000' };
+function medal(kind, x, y, r, got) {      // a round award medal with its picture
+  const c = got ? AW_COL[kind] || UI.gold : '#b8bedc';
+  ctx.save(); if (got) { ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 1.6); g.addColorStop(0, c + '55'); g.addColorStop(1, c + '00'); ctx.fillStyle = g; ctx.fillRect(x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2); } ctx.restore();
+  circ(x, y + 3, r); ctx.fillStyle = INK; ctx.fill(); circ(x, y, r); const g2 = ctx.createLinearGradient(0, y - r, 0, y + r); g2.addColorStop(0, mixHex(c, '#ffffff', 0.35)); g2.addColorStop(1, c); ctx.fillStyle = g2; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  circ(x, y, r - 5); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.save(); if (!got) ctx.globalAlpha = 0.45; awGlyph(kind, x, y, r / 18); ctx.restore();
+}
+function drawBook() {
+  trRoom = 118; heading('BOOK', 36, UI.text, 32); drawBankPill();
+  BOOK_TAB_LBL.forEach((lab, n) => button(BOOK_TAB(n), lab, { size: 13, primary: BOOK_TABS[n] === BK.tab }));
+  const pages = bookPages(); BK.page = clamp(BK.page, 0, pages - 1); const t = G ? G.t : 0;
+  if (BK.tab === 'stats') drawBookStats(t);
+  else if (BK.tab === 'bosses') {
+    const base = BK.page * 12; BOOK_BOSSES.slice(base, base + 12).forEach((d, j) => {
+      const r = bookCard(j), n = Rec.boss[d.id] || 0, met = n > 0, cx = r[0] + r[2] / 2, accent = d.final ? '#e0262c' : met ? d.pa : '#8a94c8', hv = inRect(mouse.x, mouse.y, r); const y0 = r[1] - (hv && met ? 3 : 0);
+      panel(r[0], y0, r[2], r[3], { fill: met ? '#ffffff' : '#eef0fb', border: accent, accent });
+      ui(d.final ? 'FINAL BOSS' : '#' + (base + j + 1) + '  ' + String(d.species).toUpperCase(), cx, y0 + 12, 9, d.final ? '#e0262c' : '#5b6394', 'center', 900);
+      ctx.save(); rr(r[0] + 6, y0 + 20, r[2] - 12, 92, 10); ctx.clip(); const bg = ctx.createLinearGradient(0, y0 + 20, 0, y0 + 112); bg.addColorStop(0, met ? mixHex(d.pb || '#334', '#ffffff', 0.75) : '#dfe3f6'); bg.addColorStop(1, met ? mixHex(d.pa || '#556', '#ffffff', 0.55) : '#c8cdea'); ctx.fillStyle = bg; ctx.fillRect(r[0], y0 + 20, r[2], 92);
+      if (met) drawBookBoss(d, cx, y0 + 106, r[2] - 18, 80, t + j); else { const sil = silOf('b' + d.id, 132, 92, () => drawBookBoss(d, 66, 86, 114, 80, 0.5)); if (sil) ctx.drawImage(sil, cx - 66, y0 + 20, 132, 92); }
+      ctx.restore(); rr(r[0] + 6, y0 + 20, r[2] - 12, 92, 10); ctx.strokeStyle = 'rgba(22,26,51,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+      const nm = met ? d.name : '???'; ui(nm, cx, y0 + 123, nm.length > 18 ? 9 : nm.length > 13 ? 10 : 12, INK, 'center', 900);
+      const sub = met ? String(d.sub || '') : 'not beaten yet'; ui(sub.length > 26 ? sub.slice(0, 25) + '.' : sub, cx, y0 + 137, 8, '#5b6394', 'center', 700);
+      pill(cx, y0 + 158, met ? 'BEATEN x' + fmtN(n) : 'NOT BEATEN', met ? UI.green : '#8a94c8', 'center', 9);
+    });
+    ui('Beat bosses to fill your book  ·  ' + Rec.bossTypes() + ' / ' + BOSS_DEFS.length + ' bosses' + (Rec.boss.final ? '  +  OMEGA' : ''), W / 2, 466, 11, UI.dim, 'center', 700);
+  } else if (BK.tab === 'zombies') {
+    const base = BK.page * 12; BOOK_Z.slice(base, base + 12).forEach((ty, j) => {
+      const r = bookCard(j), n = Rec.zom[ty] || 0, met = n > 0, d = ZTYPES[ty], cx = r[0] + r[2] / 2, accent = met ? (d.shirt || '#5b6394') : '#8a94c8', hv = inRect(mouse.x, mouse.y, r); const y0 = r[1] - (hv && met ? 3 : 0);
+      panel(r[0], y0, r[2], r[3], { fill: met ? '#ffffff' : '#eef0fb', border: accent, accent });
+      const st = UNLOCK[ty] || 1; ui(st > 1 ? 'FROM STAGE ' + st : 'FROM STAGE 1', cx, y0 + 12, 9, '#5b6394', 'center', 900);
+      ctx.save(); rr(r[0] + 6, y0 + 20, r[2] - 12, 92, 10); ctx.clip(); const bg = ctx.createLinearGradient(0, y0 + 20, 0, y0 + 112); bg.addColorStop(0, met ? '#dff4d8' : '#dfe3f6'); bg.addColorStop(1, met ? '#b8e0a8' : '#c8cdea'); ctx.fillStyle = bg; ctx.fillRect(r[0], y0 + 20, r[2], 92);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(r[0], y0 + 102, r[2], 10);
+      if (met) drawBookZombie(ty, cx, y0 + 104, r[2] - 20, 76, t * (1 + j * 0.03)); else { const sil = silOf('z' + ty, 132, 92, () => drawBookZombie(ty, 66, 84, 112, 76, 0.4)); if (sil) ctx.drawImage(sil, cx - 66, y0 + 20, 132, 92); }
+      ctx.restore(); rr(r[0] + 6, y0 + 20, r[2] - 12, 92, 10); ctx.strokeStyle = 'rgba(22,26,51,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ui(met ? ty.toUpperCase() : '???', cx, y0 + 123, 13, INK, 'center', 900); ui(met ? 'HP ' + d.hp + '  ·  SPEED ' + d.speed : 'not squashed yet', cx, y0 + 137, 8, '#5b6394', 'center', 700);
+      pill(cx, y0 + 158, met ? 'SQUASHED x' + fmtN(n) : 'NOT MET', met ? UI.green : '#8a94c8', 'center', 9);
+    });
+    ui('Squash every kind of zombie  ·  ' + Rec.zTypes() + ' / ' + BOOK_Z.length + ' kinds', W / 2, 466, 11, UI.dim, 'center', 700);
+  } else if (BK.tab === 'guns') {
+    const base = BK.page * 15; BOOK_GUNS.slice(base, base + 15).forEach((id, j) => {
+      const r = gunCard(j), g = GUNS[id], got = !!Rec.guns[id], tier = GUN_TIERS[g.tier || 0] || GUN_TIERS[0], cx = r[0] + r[2] / 2;
+      panel(r[0], r[1], r[2], r[3], { fill: got ? '#ffffff' : '#eef0fb', border: got ? tier.col : '#8a94c8', accent: got ? tier.col : '#8a94c8' });
+      ui(tier.name, cx, r[1] + 11, 8, got ? mixHex(tier.col, '#000000', 0.25) : '#8a94c8', 'center', 900);
+      if (got) drawBookGun(id, cx, r[1] + 46, 2.3); else { const sil = silOf('g' + id, 170, 74, () => drawBookGun(id, 85, 40, 2.3)); if (sil) ctx.drawImage(sil, cx - 85, r[1] + 6, 170, 74); }
+      const nm = got ? g.name.toUpperCase() : '???'; ui(nm, cx, r[1] + 80, nm.length > 18 ? 10 : 12, INK, 'center', 900);
+      ui(got ? 'DMG ' + Math.round(g.dmg) + (g.pellets > 1 ? 'x' + g.pellets : '') + '  ·  MAG ' + g.mag : 'not found yet', cx, r[1] + 97, 9, got ? '#5b6394' : '#8a94c8', 'center', 800);
+    });
+    ui('Find guns in the shop, crates and cabinets  ·  ' + Rec.gunsFound() + ' / ' + BOOK_GUNS.length + ' found', W / 2, 466, 11, UI.dim, 'center', 700);
+  } else {
+    const base = BK.page * 12; BOOK_PLACES.slice(base, base + 12).forEach((pl, j) => {
+      const r = mapCard(j), seen = !!Rec.places[pl.key], i = base + j, cx = r[0] + r[2] / 2, played = pl.maps.filter(m => Rec.maps[m]).length;
+      panel(r[0], r[1], r[2], r[3], { fill: seen ? '#ffffff' : '#eef0fb', border: seen ? '#2f7bff' : '#8a94c8', accent: seen ? '#2f7bff' : '#8a94c8' });
+      drawPlaceArt(pl, r[0] + 8, r[1] + 8, r[2] - 16, 62, seen, i);
+      ui(seen ? pl.name : '???', cx, r[1] + 84, pl.name.length > 16 ? 11 : 13, INK, 'center', 900);
+      ui(seen ? 'played ' + played + ' / ' + pl.maps.length + ' maps' : pl.maps.length + ' maps to discover', cx, r[1] + 100, 9, '#5b6394', 'center', 800);
+    });
+    ui('Every map type you have played  ·  ' + Rec.placesSeen() + ' / ' + BOOK_PLACES.length + ' types  ·  ' + Rec.mapsSeen() + ' / ' + MAPS.length + ' maps', W / 2, 466, 11, UI.dim, 'center', 700);
+  }
+  if (pages > 1) { button(LOCK_PREV, '<', {}); ui((BK.page + 1) + ' / ' + pages, W / 2, 499, 14, UI.text, 'center', 900); button(LOCK_NEXT, '>', {}); }
+  button(MENU_BACK, 'BACK', { hint: 'Esc' }); trRoom = 0;
+}
+function bookCollection() {      // [label, have, all, colour]
+  return [['Skins', Bank.owned.length, SKINS.length, '#ff8a1a'], ['Emotes', Bank.chatOwned.length, CHAT.length, '#f0b000'], ['Classes', Bank.clsOwned.length, CLASSES.length, '#2f7bff'], ['Pets', Bank.petOwned.length, PETS.length, '#ff6a9a'],
+    ['Guns', Rec.gunsFound(), BOOK_GUNS.length, '#5b6394'], ['Bosses', BOOK_BOSSES.filter(b => Rec.boss[b.id]).length, BOOK_BOSSES.length, '#e0262c'], ['Zombie kinds', Rec.zTypes(), BOOK_Z.length, '#4ab84a'], ['Map types', Rec.placesSeen(), BOOK_PLACES.length, '#1a8ad0'],
+    ['Awards', Awards.got(), Awards.total(), '#c050f0'], ['Power-ups seen', (() => { try { return PWSeen.count(); } catch (e) { return 0; } })(), PW.length, '#7a3ac0'], ['Season tiers', Season.info().tier, 50, '#ff3a6a']];
+}
+function drawBookStats(t) {
+  // profile card
+  const px = W / 2 - 456, py = 102; panel(px, py, 290, 356, { fill: '#ffffff', border: UI.gold, accent: UI.gold });
+  const sk = skinById(Bank.skin) || SKINS[0], nm = (Account.profile && Account.profile.username) || 'SURVIVOR';
+  ctx.save(); rr(px + 10, py + 10, 270, 128, 12); ctx.clip(); const bg = ctx.createLinearGradient(0, py + 10, 0, py + 138); bg.addColorStop(0, '#34439a'); bg.addColorStop(1, '#6a7ae0'); ctx.fillStyle = bg; ctx.fillRect(px + 10, py + 10, 270, 128);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; for (let k = 0; k < 6; k++) { circ(px + 30 + k * 50, py + 130, 30); ctx.fill(); } ctx.restore(); rr(px + 10, py + 10, 270, 128, 12); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+  try { drawAvatar(sk, px + 76, py + 126, 1.75); } catch (e) {}
+  { const was = uiSurf; uiSurf = 'force-dark'; ui(nm.length > 12 ? nm.slice(0, 12) : nm, px + 196, py + 40, 17, '#ffffff', 'center', 900); ui(sk.name, px + 196, py + 62, 10, '#c8d0ff', 'center', 800); uiSurf = was; }
+  const lv = Rec.pr.lv; if (lv > 0) { for (let k = 0; k < Math.min(5, lv); k++) awGlyph('prestige', px + 196 - (Math.min(5, lv) - 1) * 9 + k * 18, py + 90, 0.62); pill(px + 196, py + 116, 'PRESTIGE ' + lv, UI.gold, 'center', 10); } else pill(px + 196, py + 100, 'NO PRESTIGE YET', '#c8d0ff', 'center', 9);
+  const tiles = [['HIGHEST STAGE', fmtN(Math.max(G && !G.career ? G.best || 0 : 0, loadBest())), '#2f7bff'], ['CAREER BEST', fmtN(Ach.best || 0), '#2fb37a'], ['ZOMBIES', fmtN(Rec.s.kills || 0), '#4ab84a'], ['TIME PLAYED', fmtTime(Rec.s.playSec || 0), '#c050f0'], ['MOST COINS', fmtN(Rec.s.maxBank || Bank.coins), '#f0b000'], ['SEASON TIER', Season.info().tier + ' / 50', '#ff3a6a']];
+  tiles.forEach(([lab, val, col], i) => { const tx = px + 12 + (i % 2) * 136, ty = py + 150 + Math.floor(i / 2) * 66; rr(tx, ty, 130, 58, 10); ctx.fillStyle = mixHex(col, '#ffffff', 0.86); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); ui(lab, tx + 65, ty + 16, 9, mixHex(col, '#000000', 0.2), 'center', 900); ui(val, tx + 65, ty + 39, val.length > 9 ? 15 : 19, INK, 'center', 900); });
+  // numbers
+  const nx = W / 2 - 154, ny = 102; panel(nx, ny, 300, 356, { fill: '#ffffff', border: '#2f7bff', accent: '#2f7bff' }); ui('YOUR NUMBERS', nx + 150, ny + 18, 13, '#2f7bff', 'center', 900);
+  STAT_ROWS.forEach(([k, lab, kind], i) => { const y = ny + 42 + i * 20.6; if (i % 2 === 0) { rr(nx + 10, y - 10, 280, 20, 6); ctx.fillStyle = '#f2f4fd'; ctx.fill(); } const v = Rec.s[k] || (k === 'maxBank' ? Bank.coins : 0); ui(lab, nx + 20, y, 12, '#2a3160', 'left', 800); const txv = kind === 'time' ? fmtTime(v) : fmtN(v); if (kind === 'coin') coinIcon(nx + 282 - uiW(txv, 12) - 12, y); ui(txv, nx + 282, y, 12, INK, 'right', 900); });
+  // collection
+  const cx0 = W / 2 + 158, cy0 = 102, rows = bookCollection(); panel(cx0, cy0, 298, 356, { fill: '#ffffff', border: '#c050f0', accent: '#c050f0' });
+  const pct = Math.floor(100 * rows.reduce((a, r) => a + Math.min(1, r[1] / r[2]), 0) / rows.length); ui('COLLECTION', cx0 + 14, cy0 + 18, 13, '#c050f0', 'left', 900); pill(cx0 + 284, cy0 + 18, pct + '% DONE', UI.gold, 'right', 10);
+  rows.forEach(([lab, have, all, col], i) => { const y = cy0 + 46 + i * 28.4; ui(lab, cx0 + 14, y, 11, '#3a4170', 'left', 800); ui(fmtN(have) + ' / ' + fmtN(all), cx0 + 284, y, 11, INK, 'right', 900); pbar(cx0 + 14, y + 8, 270, 9, have / all, col); });
+}
+function bookClick(x, y) {
+  if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
+  for (let n = 0; n < BOOK_TABS.length; n++) if (inRect(x, y, BOOK_TAB(n))) { BK.tab = BOOK_TABS[n]; BK.page = 0; SFX.play('menu'); return; }
+  const pages = bookPages(); if (pages > 1) { if (inRect(x, y, LOCK_PREV)) { BK.page = (BK.page + pages - 1) % pages; SFX.play('menu'); return; } if (inRect(x, y, LOCK_NEXT)) { BK.page = (BK.page + 1) % pages; SFX.play('menu'); return; } }
+}
+function bookKey(code) {
+  const pages = bookPages();
+  if (code === 'ArrowLeft' && pages > 1) BK.page = (BK.page + pages - 1) % pages; else if (code === 'ArrowRight' && pages > 1) BK.page = (BK.page + 1) % pages;
+  else if (code === 'Tab' || code === 'ArrowDown') { BK.tab = BOOK_TABS[(BOOK_TABS.indexOf(BK.tab) + 1) % BOOK_TABS.length]; BK.page = 0; } else if (code === 'ArrowUp') { BK.tab = BOOK_TABS[(BOOK_TABS.indexOf(BK.tab) + BOOK_TABS.length - 1) % BOOK_TABS.length]; BK.page = 0; }
+  else if (code === 'Escape' || code === 'Backspace' || code === 'Enter') screen = 'title';
+}
+// ----- the SEASON PASS screen -----
+const SEAS = { page: -1 };
+const seasonCard = i => [W / 2 - 440 + (i % 5) * 178, 164 + Math.floor(i / 5) * 148, 170, 140];
+const SEASON_ALL = [W / 2 + 256, 104, 180, 42];
+function openSeason() { Season.roll(); const inf = Season.info(); let first = 0; for (let t = 1; t <= inf.tier; t++) if (!Rec.se.got.includes(t)) { first = t; break; } SEAS.page = Math.min(4, Math.floor(((first || Math.min(50, inf.tier + 1)) - 1) / 10)); screen = 'season'; }      // opens on the first prize to claim (or the next tier)
+function seasonRewardLabel(r) { if (r.k === 'coins') return '+' + fmtN(r.n) + ' COINS'; if (r.k === 'crate') return CRATES[r.ci].name; if (r.k === 'skin') { const k = skinById(r.id); return k ? k.name : 'SKIN'; } const q = PET_BY[r.id]; return q ? q.name : 'PET'; }
+function drawSeasonReward(r, cx, cy, t, big) {
+  if (r.k === 'coins') { awGlyph('coins', cx, cy + 4, big ? 1.9 : 1.7); return; }
+  if (r.k === 'crate') { drawCrateBox(cx, cy + 4, CRATES[r.ci].col, big ? 1.1 : 0.95, Math.sin(t * 3) * 0.04); return; }
+  if (r.k === 'skin') { const k = skinById(r.id); if (k) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 46); g.addColorStop(0, (k.aura || '#ffd21e') + '77'); g.addColorStop(1, (k.aura || '#ffd21e') + '00'); ctx.fillStyle = g; ctx.fillRect(cx - 50, cy - 50, 100, 100); ctx.restore(); drawAvatar(k, cx, cy + 30, 0.95); } return; }
+  const q = PET_BY[r.id]; if (q) { ctx.save(); ctx.translate(cx, cy + Math.sin(t * 3) * 2); ctx.scale(1.9, 1.9); drawPetBody(q, 0, 0, t, 1, 0); ctx.restore(); }
+}
+function drawSeason() {
+  Season.roll(); trRoom = 118; const S = Rec.se, th = Season.theme(), inf = Season.info(), t = G ? G.t : 0, ready = Season.ready();
+  heading('SEASON PASS', 34, th[1] === '#2a2a40' ? '#b48cff' : th[1], 32); drawBankPill();
+  ui(['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'][Season.month()] + ':  ' + th[0] + ' SEASON   ·   ends in ' + Season.daysLeft() + (Season.daysLeft() === 1 ? ' day' : ' days') + '   ·   FREE', W / 2, 76, 12, UI.text, 'center', 800);
+  // progress panel
+  panel(W / 2 - 446, 96, 892, 58, { fill: '#ffffff', border: th[1], accent: th[1] });
+  { const bx = W / 2 - 414, by = 125; circ(bx, by, 22); ctx.fillStyle = INK; ctx.fill(); circ(bx, by - 2, 22); const g = ctx.createLinearGradient(0, by - 24, 0, by + 20); g.addColorStop(0, mixHex(th[1], '#ffffff', 0.4)); g.addColorStop(1, th[1]); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); const was = uiSurf; uiSurf = 'force-dark'; ui('' + inf.tier, bx, by - 2, 18, '#ffffff', 'center', 900); uiSurf = was; }
+  ui(inf.tier >= 50 ? 'SEASON COMPLETE!' : 'TIER ' + inf.tier + '  →  ' + (inf.tier + 1), W / 2 - 380, 114, 13, INK, 'left', 900);
+  ui(inf.tier >= 50 ? 'You got every tier this season' : fmtN(inf.into) + ' / ' + fmtN(inf.need) + ' XP', W / 2 + 230, 114, 11, '#5b6394', 'right', 800);
+  pbar(W / 2 - 380, 126, 610, 14, inf.tier >= 50 ? 1 : inf.into / inf.need, th[1] === '#ffffff' ? '#7fd8ff' : th[1]);
+  button(SEASON_ALL, ready ? 'CLAIM ALL (' + ready + ')' : 'ALL CLAIMED', { size: 13, primary: ready > 0, selected: ready > 0 && Math.sin(t * 5) > 0.3 });
+  // tier cards
+  if (SEAS.page < 0) SEAS.page = Math.min(4, Math.floor(Math.min(49, inf.tier) / 10)); SEAS.page = clamp(SEAS.page, 0, 4);
+  for (let j = 0; j < 10; j++) {
+    const tier = SEAS.page * 10 + j + 1, r = seasonCard(j), rw = Season.reward(tier), got = S.got.includes(tier), open = tier <= inf.tier, big = rw.k === 'skin' || rw.k === 'pet', cx = r[0] + r[2] / 2, hv = inRect(mouse.x, mouse.y, r) && open && !got && !CR;
+    if (hv) uiHover = true; const y0 = r[1] - (hv ? 3 : 0), col = big ? UI.gold : open ? th[1] === '#ffffff' ? '#7fd8ff' : th[1] : '#8a94c8';
+    if (big && open && !got) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(cx, y0 + 70, 20, cx, y0 + 70, 110); g.addColorStop(0, 'rgba(255,210,30,' + (0.35 + Math.sin(t * 4) * 0.12) + ')'); g.addColorStop(1, 'rgba(255,210,30,0)'); ctx.fillStyle = g; ctx.fillRect(cx - 110, y0 - 40, 220, 220); ctx.restore(); }
+    panel(r[0], y0, r[2], r[3], { fill: got ? '#eefbe9' : open ? '#ffffff' : '#eef0fb', border: col, accent: col });
+    rr(r[0] + 8, y0 + 6, 56, 20, 10); ctx.fillStyle = open ? col : '#b8bedc'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); { const was = uiSurf; uiSurf = 'force-dark'; ui('TIER ' + tier, r[0] + 36, y0 + 16, 9, '#ffffff', 'center', 900); uiSurf = was; }
+    if (big) ui(rw.k === 'skin' ? 'SEASON SKIN' : 'SEASON PET', r[0] + r[2] - 10, y0 + 16, 8, '#c08a00', 'right', 900);
+    ctx.save(); if (!open) ctx.globalAlpha = 0.5; drawSeasonReward(rw, cx, y0 + 62, t + j, big); ctx.restore();
+    const lab = seasonRewardLabel(rw); ui(lab, cx, y0 + 104, lab.length > 16 ? 10 : 12, INK, 'center', 900);
+    if (got) { pill(cx, y0 + 124, 'CLAIMED', UI.green, 'center', 9); awGlyph('check', r[0] + r[2] - 18, y0 + 40, 1, '#7dff8a'); }
+    else if (open) { const s2 = 1 + Math.max(0, Math.sin(t * 6 + j)) * 0.08; ctx.save(); ctx.translate(cx, y0 + 124); ctx.scale(s2, s2); pill(0, 0, 'TAP TO CLAIM!', UI.gold, 'center', 9); ctx.restore(); }
+    else { pill(cx, y0 + 124, 'LOCKED', '#8a94c8', 'center', 9); awGlyph('lock', r[0] + r[2] - 18, y0 + 40, 0.8, '#ffffff'); }
+  }
+  ui('Earn XP by playing:  clear a level +25   ·   mission +20   ·   boss +60   ·   each zombie +1', W / 2, 462, 11, UI.dim, 'center', 700);
+  button(LOCK_PREV, '<', {}); ui('TIERS ' + (SEAS.page * 10 + 1) + '-' + (SEAS.page * 10 + 10), W / 2, 499, 13, UI.text, 'center', 900); button(LOCK_NEXT, '>', {});
+  button(MENU_BACK, 'BACK', { hint: 'Esc' }); trRoom = 0;
+  if (CR) drawCrateOpen();
+}
+function seasonClaimShow(list) { const got = list.filter(Boolean); if (got.length) { crateStart(got); SFX.play('key'); } else SFX.play('select'); }
+function seasonClick(x, y) {
+  if (CR) { crateTap(); return; }
+  if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
+  if (inRect(x, y, LOCK_PREV)) { SEAS.page = (SEAS.page + 4) % 5; SFX.play('menu'); return; } if (inRect(x, y, LOCK_NEXT)) { SEAS.page = (SEAS.page + 1) % 5; SFX.play('menu'); return; }
+  if (inRect(x, y, SEASON_ALL)) { const top = Season.info().tier, res = []; for (let t = 1; t <= top; t++) if (!Rec.se.got.includes(t)) res.push(Season.claim(t)); if (res.length) seasonClaimShow(res); else SFX.play('menu'); return; }
+  for (let j = 0; j < 10; j++) if (inRect(x, y, seasonCard(j))) {
+    const tier = SEAS.page * 10 + j + 1; if (Rec.se.got.includes(tier)) { SFX.play('menu'); return; }
+    if (tier > Season.info().tier) { SFX.play('menu'); return; } seasonClaimShow([Season.claim(tier)]); return;
+  }
+}
+function seasonKey(code) {
+  if (CR) { if (code === 'Enter' || code === 'Space' || code === 'Escape') crateTap(); return; }
+  if (code === 'ArrowLeft') SEAS.page = (SEAS.page + 4) % 5; else if (code === 'ArrowRight') SEAS.page = (SEAS.page + 1) % 5;
+  else if (code === 'Escape' || code === 'Backspace') screen = 'title'; else if (code === 'Enter') seasonClick(SEASON_ALL[0] + 5, SEASON_ALL[1] + 5);
+}
+// ----- once a second: save, new season, new awards. And the award pop-up (any screen) -----
+let recT = 0;
+function recTick(dt) { recT += dt; if (recT < 1) return; recT = 0; try { Rec.max('maxBank', Bank.coins); Season.roll(); Awards.check(); if (Rec.dirty) Rec.save(); } catch (e) {} }
+function drawRecPop() {
+  const q = Rec.pop[0]; if (!q) return; q.t += 1 / 60; if (q.t > 3.6) { Rec.pop.shift(); return; }
+  const k = q.t < 0.35 ? q.t / 0.35 : q.t > 3.2 ? 1 - (q.t - 3.2) / 0.4 : 1, e = 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3), y = -70 + e * (screen === 'play' ? 196 : 128), w = 360, x = W / 2 - w / 2;
+  ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, k * 1.5)); panel(x, y, w, 62, { fill: '#ffffff', border: UI.gold, accent: UI.gold }); medal(q.icon, x + 36, y + 31, 20, true);
+  ui('AWARD UNLOCKED!', x + 66, y + 20, 11, '#c08a00', 'left', 900); ui(q.name, x + 66, y + 41, 16, INK, 'left', 900); coinIcon(x + w - 70, y + 31); ui('+' + fmtN(q.reward), x + w - 58, y + 32, 14, '#c08a00', 'left', 900);
+  ctx.restore();
+}
+Rec.load(); if (Bank.recIn) { Rec.mergeFrom(Bank.recIn); Bank.recIn = null; }
+try { addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && Rec.dirty) Rec.save(); }); addEventListener('pagehide', () => { if (Rec.dirty) Rec.save(); }); } catch (e) {}
 function boomDamage(x, y, r, dmg) {      // an exploder's blast: hurts players and other zombies (chain reactions!)
   for (const p of zTargets()) if (Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r) hitTarget(p, dmg, Math.sign(p.x + p.w / 2 - x) || 1);
   for (const z of G.zs) if (!z.dead && Math.hypot(z.x + z.w / 2 - x, z.y + z.h / 2 - y) < r + z.w / 2) hurtZombie(z, dmg * 1.5, Math.sign(z.x + z.w / 2 - x) || 1, 260, null);
@@ -4952,13 +5467,13 @@ function zombieDeathFX(z) {
   dropCoins(cx, z.y + z.h * 0.4, ({ walker: 1, runner: 2, spitter: 3, brute: 8, crawler: 2, exploder: 3, shield: 4, jumper: 2, flyer: 3, nest: 14, tank: 12, charger: 8, screamer: 6, summoner: 8, berserker: 8, juggernaut: 30 }[z.type] || Math.max(1, Math.round(ZTYPES[z.type].hp / 35))) * (z.elite ? 3 : 1) + Math.floor((G.stage - 1) / 3));
 }
 function dropCoins(x, y, v) {
-  if (G.items.length > 320) { const c = Math.round(v * (misOn('gold') ? 2 : 1)); G.coins += c; G.coinsTotal += c; if (!LV.tutorial && !LV.custom) Bank.add(c); numPop(x, y - 10, '+' + c, '#ffd84a'); return; }      // too many coins lying around: no more pile-up
+  if (G.items.length > 320) { const c = Math.round(v * (misOn('gold') ? 2 : 1)); G.coins += c; G.coinsTotal += c; if (!LV.tutorial && !LV.custom) Bank.add(c * Prestige.mul()); numPop(x, y - 10, '+' + c, '#ffd84a'); return; }      // too many coins lying around: no more pile-up
   if (misOn('gold')) v *= 2;
   const n = Math.min(6, Math.max(1, Math.round(v / 2)));
   for (let i = 0; i < n; i++) { dropItem('coin', x, y); const it = G.items[G.items.length - 1]; it.val = Math.floor(v / n) + (i < v % n ? 1 : 0); it.w = 16; it.h = 16; it.vx = rand(-140, 140); it.vy = rand(-460, -260); }
 }
 const teamN = () => Math.max(G.n, typeof Net !== 'undefined' && Net.online ? Net.count() : 1);      // how many players share this level (bots or real)
-const zScale = () => (1 + 0.3 * (teamN() - 1)) * (1 + DIFFSTEP.hp * (G.stage - 1));     // zombie HP grows every stage (half as fast as before: the game was getting too hard)
+const zScale = () => (1 + 0.3 * (teamN() - 1)) * (1 + DIFFSTEP.hp * (DSTAGE() - 1));     // zombie HP grows every stage (half as fast as before: the game was getting too hard)
 function makeElite(z) {     // tougher glowing zombie (more of them in later stages)
   z.elite = true; z.hp *= 2; z.max *= 2; const ow = z.w, oh = z.h, ox = z.x, oy = z.y; z.w = Math.round(z.w * 1.15); z.h = Math.round(z.h * 1.15); z.x -= (z.w - ow) / 2; z.y -= z.h - oh;
   if (hitTile(z)) { z.w = ow; z.h = oh; z.x = ox; z.y = oy; }      // no room to grow: stay normal size
@@ -4995,7 +5510,7 @@ function stepZombie(z, dt) {
     if (z.burn <= dt) z.poison = false;
     if (z.burnT <= 0) { z.burnT = 0.3; hurtZombie(z, 3 * (1 + 0.05 * (G.stage - 1)), 0, 0, null); if (z.dead) return; }
   }
-  const zzn = LV.hasZones ? zoneOf(z) : '', hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (G.players.some(q => trait(q, 'aura') && !q.dead && Math.abs(q.x - z.x) < 150 && Math.abs(q.y - z.y) < 110) ? 0.6 : 1) * (G.players.some(q => q.petAura && !q.dead && Math.abs(q.x - z.x) < 220 && Math.abs(q.y - z.y) < 140) ? 1 - Math.max(...G.players.map(q => q.petAura || 0)) : 1) * (misOn('rush') ? 1.3 : 1) * (1 + Math.min(0.2, DIFFSTEP.spd * (G.stage - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1) * (zzn === 'water' ? 0.6 : zzn === 'sand' ? 0.5 : 1) * (z.buff > 0 ? 1.3 : 1) * (z.fleeT > 0 ? 1.25 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
+  const zzn = LV.hasZones ? zoneOf(z) : '', hurtB = d.berserk && z.hp < z.max * 0.5, spd = d.speed * (G.players.some(q => trait(q, 'aura') && !q.dead && Math.abs(q.x - z.x) < 150 && Math.abs(q.y - z.y) < 110) ? 0.6 : 1) * (G.players.some(q => q.petAura && !q.dead && Math.abs(q.x - z.x) < 220 && Math.abs(q.y - z.y) < 140) ? 1 - Math.max(...G.players.map(q => q.petAura || 0)) : 1) * (misOn('rush') ? 1.3 : 1) * (1 + Math.min(0.2, DIFFSTEP.spd * (DSTAGE() - 1))) * (z.elite ? 1.1 : 1) * (z.slowT > 0 ? 0.45 : 1) * (z.rage > 0 ? 1.45 : 1) * (hurtB ? 1.45 : 1) * (zzn === 'water' ? 0.6 : zzn === 'sand' ? 0.5 : 1) * (z.buff > 0 ? 1.3 : 1) * (z.fleeT > 0 ? 1.25 : 1), hitMul = (z.elite ? 1.3 : 1) * (hurtB ? 1.4 : 1) * (z.rage > 0 ? 1.2 : 1) * (z.chargeT > 0 ? 1.7 : 1);
   const zx = z.x + z.w / 2, zy = z.y + z.h, tg = nearestTarget(zx, zy);
   const dx = tg ? tg.x + tg.w / 2 - zx : 0, dy = tg ? tg.y + tg.h - zy : 0;
   if (!z.awake && Math.abs(dx) > 1400) return;
@@ -5211,8 +5726,8 @@ function separateZombies() {
 // ================= boss =================
 const bossTier = st => st >= 15 ? Math.min(6, Math.floor(st / 5) - 2) : 0;      // stage 15 = 1, 20 = 2, 25 = 3 ... (tougher bosses: more HP, new METEOR attack, nastier helpers)
 function spawnBoss(tx, fy) {
-  const v = LV.boss, loop = Math.floor((G.stage - 1) / 3), sc = v.scale || 1, tier = bossTier(G.stage);
-  const hp = Math.round(1500 * (v.hpm || 1) * (1 + 0.6 * (teamN() - 1)) * (1 + 0.25 * loop) * (1 + 0.3 * tier) * (v.traits.includes('tank') ? 1.4 : 1));
+  const v = LV.boss, loop = Math.floor((DSTAGE() - 1) / 3), sc = v.scale || 1, tier = bossTier(G.stage);
+  const hp = Math.round(1500 * (v.hpm || 1) * (1 + 0.6 * (teamN() - 1)) * (1 + 0.25 * Math.min(loop, 30) + 0.06 * Math.max(0, loop - 30)) * (1 + 0.3 * tier) * (v.traits.includes('tank') ? 1.4 : 1));
   const w = Math.round((v.bw || 110) * sc), h = Math.round((v.bh || 150) * sc);
   G.boss = { x: tx * T + 55 - w / 2, y: fy * T - h, w, h, floorY: fy * T, vx: 0, vy: 0, hp, max: hp, dir: -1, state: 'intro', t: 3, flash: 0, phase: 1, anim: 0, last: '', v, onGround: false, hitWall: 0,
     quick: 1 - Math.min(0.45, 0.07 * loop + 0.03 * tier), tier };     // later loops: shorter wind-ups
@@ -5338,7 +5853,7 @@ function hurtBoss(b, dmg, owner) {
   burst(b.x + b.w / 2, b.y + b.h * 0.4, 4, { colors: ['#9be15d', '#5fae3a'], smin: 80, smax: 240 }); SFX.play('zHit', 0.05);
   if (owner) addMeter(owner, dmg / 700);
   if (b.hp <= 0) {
-    b.hp = 0; b.state = 'dead'; Daily.bump('boss'); G.bossDeadT = 3.2; G.slowmo = 2.5; G.cine = 3; SFX.play('bossDie'); shake(20);
+    b.hp = 0; b.state = 'dead'; Daily.bump('boss'); Rec.bossBeat(b); G.bossDeadT = 3.2; G.slowmo = 2.5; G.cine = 3; SFX.play('bossDie'); shake(20);
     for (const z of G.zs) if (!z.dead) killZombie(z, null);
   }
 }
@@ -5608,11 +6123,12 @@ function tick(dt, inputs) {
   const menuLive = (paused || !!pwPick) && Net.online;      // a menu is open but other real players are still playing: you stand still, the zombies keep coming
   inputs = ps.map((p, i) => inputs && inputs[i] ? inputs[i] : p.bot ? botInput(p, dt) : menuLive ? idleInput() : readInput(i));
   if (screen === 'play' && G.stage > 1 && !G.career) Daily.bump('stage', G.stage, true);
-  G.t += dt; G.runT += dt; G.shake = Math.max(0, G.shake - dt * 30); G.hurtFlash -= dt; G.cine = Math.max(0, G.cine - dt * 0.6); G.card -= dt;
+  G.t += dt; G.runT += dt; G.shake = Math.max(0, G.shake - dt * 30);
+  if (screen === 'play' && Rec.counts()) { Rec.s.playSec = Math.min(1e9, (Rec.s.playSec || 0) + dt); Rec.dirty = true; if (G.coins > (Rec.s.bestRunCoins || 0)) Rec.max('bestRunCoins', G.coins); } G.hurtFlash -= dt; G.cine = Math.max(0, G.cine - dt * 0.6); G.card -= dt;
   if (G.hitStop > 0) { G.hitStop -= dt; return; }
   let wdt = dt, pdt = dt;
   if (G.slowmo > 0) { G.slowmo -= dt; wdt = dt * 0.4; pdt = dt * 0.85; }
-  if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (Net.online) shopOpen = false; if (!LV.tutorial && !LV.custom && !G.career) Account.runEnded(G.stage, G.kills); } }
+  if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (Rec.counts()) Rec.add('deaths'); if (Net.online) shopOpen = false; if (!LV.tutorial && !LV.custom && !G.career) Account.runEnded(G.stage, G.kills); } }
   ps.forEach(p => petStep(p, pdt));
   ps.forEach((p, i) => { if (!p.dead) stepPlayer(p, inputs[i] || {}, pdt); else if (G.n === 1) { p.vx *= 0.9; moveBody(p, pdt); } });
   terrainStep(wdt);
@@ -5660,7 +6176,7 @@ function tick(dt, inputs) {
   misStep(wdt); exitStep(wdt);
   if (G.bossDeadT > 0) {
     G.bossDeadT -= dt; if (Math.random() < 0.3) explode(G.boss.x + rand(0, G.boss.w), G.boss.y + rand(0, G.boss.h), 40, 0);
-    if (G.bossDeadT <= 0) { const bonus = 40 + 15 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = G.custom ? customWon() : (G.career && G.stage === CAREER_END && !G.careerWon) ? careerWin() : 'clear'; G.clearT = 0; SFX.play('win'); }
+    if (G.bossDeadT <= 0) { onLevelClear(); const bonus = 40 + 15 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; screen = G.custom ? customWon() : (G.career && G.stage === CAREER_END && !G.careerWon) ? careerWin() : 'clear'; G.clearT = 0; SFX.play('win'); }
   }
   if (!Net.isClient()) updateEshots(wdt); updateTurrets(wdt); stepThrows(wdt); stepZones(wdt); if (G.flashW > 0) G.flashW -= dt;
   for (const it of G.items) {
@@ -5684,7 +6200,7 @@ function tick(dt, inputs) {
   if (LV.tutorial) tutorialTick(dt);
   if (Net.online && screen === 'play' && G.deadT <= 0 && isActive(ps[0]) && atExit(ps[0])) { Net.send('cleared', {}); Net.teamClear(); }
   const alive = ps.filter(p => !p.dead && !p.bot);      // exit: every human still in the game must reach it (bots tag along)
-  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; if (coinMul() > 1 && !G.custom) { G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus * 2; } misClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
+  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; if (coinMul() > 1 && !G.custom) { G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus * 2; } misClear(); onLevelClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
 }
 function stepParts(dt) {
   for (const q of G.parts) {
@@ -7296,7 +7812,7 @@ function drawExitLock() {      // red barrier + padlock while locked, just a gre
   ctx.restore();
 }
 function render() {
-  ctx = mctx; uiHover = false; uiSurf = 'dark'; uiPanels = [];
+  ctx = mctx; uiHover = false; trRoom = 0; uiSurf = 'dark'; uiPanels = [];
   for (const p of G.players) furnCache.set(p, nearestFurn(p));
   const shx = (Math.random() - 0.5) * G.shake * 2, shy = (Math.random() - 0.5) * G.shake * 2, z = cam.z, vw = W / z, vh = H / z;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -7365,6 +7881,7 @@ function render() {
   if (shopOpen) inMenuSpace(() => { drawShop(); drawLiveNote(); });
   if (pwPick && screen === 'play' && !paused && !shopOpen) inMenuSpace(drawPwPick);
   if (emoteMenu && screen === 'play' && !paused && !pwPick) inMenuSpace(emoteMenu === 'chat' ? drawChatMenu : drawEmoteMenu);
+  if (Rec.pop.length) inMenuSpace(drawRecPop);
   if (touchUI && viewSize()[1] > viewSize()[0]) { dim(0.94); heading('Turn your phone sideways', H / 2 - 10, UI.gold, 34); ui('Dead Drop plays in landscape', W / 2, H / 2 + 34, 16, UI.dim, 'center', 700); }
   cv.style.cursor = screen === 'play' && aimMode === 'mouse' && !paused && !emoteMenu && !pwPick && !shopOpen && !hudBtns().some(b => inRect(mouse.x, mouse.y, b.r)) ? 'none' : uiHover ? 'pointer' : 'default';
 }
@@ -7400,7 +7917,9 @@ function ui(str, x, y, size, color, align) {      // chunky text: Lilita One wit
   if (uiSurf === 'force-dark') onLight = false;
   if (onLight && size <= 15 && (c === UI.text || c === UI.dim)) c = c === UI.dim ? '#5b6394' : INK;   // small text on white panels: plain dark, easy to read
   else if (c === UI.dim) c = '#c9d0ff';
-  if (c !== INK && c !== '#5b6394') { ctx.lineWidth = size < 14 ? Math.max(1.6, size * 0.17) : Math.max(2.4, size * 0.22); ctx.strokeStyle = INK; ctx.strokeText(str, x, y + (size < 14 ? 0.5 : 1)); }
+  const dark = (() => { const h = /^#([0-9a-f]{6})$/i.exec(c); if (!h) return false; const n = parseInt(h[1], 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255 < 0.62; })();
+  if (onLight && size <= 15 && !dark && /^#[0-9a-f]{6}$/i.test(c)) c = mixHex(c, '#10142e', 0.38);      // light colours on light cards: a darker shade instead of an outline
+  if (c !== INK && c !== '#5b6394' && !(onLight && size <= 15 && /^#[0-9a-f]{6}$/i.test(c))) { ctx.lineWidth = size < 14 ? Math.max(1.6, size * 0.17) : Math.max(2.4, size * 0.22); ctx.strokeStyle = INK; ctx.strokeText(str, x, y + (size < 14 ? 0.5 : 1)); }      // small dark text on light cards: no outline (it looked too bold)
   ctx.fillStyle = c; ctx.fillText(str, x, y);
 }
 function uiW(str, size) { ctx.font = size + 'px ' + UI.font; return ctx.measureText(str).width || str.length * size * 0.5; }
@@ -7408,7 +7927,7 @@ function shade(hex, k) { const n = parseInt(hex.slice(1), 16), f = v => Math.max
 function surfaceFor(fill) {      // old dark-glass colors -> Mini Strikers colors
   if (!fill) return { c: '#ffffff', low: '#dfe3f5', white: true };
   const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(fill);
-  if (!m) return { c: fill, low: fill };
+  if (!m) { const h = /^#([0-9a-f]{6})$/i.exec(fill), n = h ? parseInt(h[1], 16) : 0, lum = h ? (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255 : 0; return { c: fill, low: fill, white: lum > 0.8 }; }      // light card colours count as white (small text on them stays plain, not outlined)
   const r = +m[1], g = +m[2], b = +m[3], a = m[4] === undefined ? 1 : +m[4];
   if (a < 0.35) return { c: 'rgba(' + r + ',' + g + ',' + b + ',0.28)', low: null, tint: true };
   if (g > r + 8 && g > b) return { c: '#2fb84a', low: '#1f8f37' };
@@ -7630,7 +8149,7 @@ function youCard(p) {
   panel(12, 12, 240, 58, { r: 12, flat: true, accent: L.tag });
   circ(35, 38, 15); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
   ctx.save(); ctx.translate(35, 41); ctx.scale(0.88, 0.88); drawCuteHead(L, 0, 0, (G.t + p.id) % 3.2 < 0.12, false); ctx.restore();      // your actual character
-  ui(p.name, 58, 26, 11, UI.dim, 'left', 800);
+  ui(p.name, 58, 26, 11, UI.dim, 'left', 800); if (p === G.players[0] && Rec.pr.lv > 0 && !Net.online) { const sx = 58 + uiW(p.name, 11) + 10; awGlyph('prestige', sx, 25, 0.48); ui('' + Rec.pr.lv, sx + 8, 26, 10, UI.gold, 'left', 900); }
   ui(p.downed ? 'DOWN' : Math.ceil(p.hp) + ' / ' + maxHp(p) + (p.shield > 0 ? '  +' + Math.ceil(p.shield) : ''), 240, 26, 11, p.downed ? UI.red : p.shield > 0 ? '#5ad1ff' : UI.text, 'right', 800);
   rr(58, 34, 182, 9, 4.5); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
   const hw = 182 * Math.max(0, p.hp) / maxHp(p);
@@ -7770,8 +8289,9 @@ function drawTitleScreen() {
   }
   { const info = MODE_INFO[menuSel + 1]; ctx.fillStyle = info.color; circ(52, 430, 3); ctx.fill(); const was = uiSurf; uiSurf = 'force-dark'; ui(info.lines[0], 62, 430, 12, '#ffffff', 'left'); if (info.lines[1]) ui(info.lines[1].length > 44 ? info.lines[1].slice(0, 42) + '...' : info.lines[1], 62, 447, 11, '#b9b4e6', 'left'); uiSurf = was; }
   if (CONFIG.online && Account.on()) tbtn(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
-  { const cb = careerBtn(), sv = Career.load(); tbtn(cb, 'PLAY CAREER', { hint: 'C' }); ui((Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 17, 11, UI.green, 'center'); }
+  { const cb = careerBtn(), sv = Career.load(); tbtn(cb, 'PLAY CAREER', { hint: 'C' }); ui((Rec.pr.lv ? '\u2605' + Rec.pr.lv + ' ' : Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 17, 11, UI.green, 'center'); }
   for (const b of titleExtras()) tbtn(b.r, b.label, { size: 12, primary: !!b.hot });
+  tbtn(BOOK_BTN, 'BOOK', { size: 13 }); { const rd = Season.ready(), sb = SEASON_BTN; tbtn(sb, 'SEASON  ' + Season.info().tier + '/50', { size: 12, primary: rd > 0 }); if (rd > 0) { const bx = sb[0] + sb[2] - 4, by = sb[1] + 2; circ(bx, by, 11); ctx.fillStyle = '#ff3a3f'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); const was = uiSurf; uiSurf = 'force-dark'; ui(rd > 9 ? '9+' : '' + rd, bx, by + 1, 10, '#ffffff', 'center', 900); uiSurf = was; } }
   const nw = !tutDone(); tbtn(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
   if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 17, 11, UI.green, 'center');
   ui(touchUI ? 'Pick who plays, then tap PLAY' : 'Left / Right or 1-3 to pick  \u00b7  Enter or PLAY to start', W / 2, H - 9, 11, '#d8d4ff', 'center', 700);
@@ -7788,6 +8308,8 @@ function drawScreen() {
   if (screen === 'title') { drawTitleScreen(); return; }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
   if (screen === 'skins') { drawSkins(); return; }
+  if (screen === 'book') { drawBook(); return; }
+  if (screen === 'season') { drawSeason(); return; }
   if (screen === 'create') { drawEditor(); return; }
   if (screen === 'mylevels') { drawMyLevels(); return; }
   if (screen === 'levels') { drawLevels(); return; }
@@ -7814,7 +8336,7 @@ function drawScreen() {
     panel(W / 2 - 330, 376, 660, 18 + lines.length * 19, { r: 12, flat: true });
     lines.forEach((l, i) => { ctx.fillStyle = info.color; circ(W / 2 - 312, 389 + i * 19, 2.5); ctx.fill(); ui(l, W / 2 - 302, 389 + i * 19, 12, i === 0 ? UI.text : UI.dim, 'left', i === 0 ? 800 : 600); });
     if (CONFIG.online && Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
-    { const cb = careerBtn(), sv = Career.load(); button(cb, 'PLAY CAREER', { hint: 'C' }); ui((Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, UI.green, 'center'); }
+    { const cb = careerBtn(), sv = Career.load(); button(cb, 'PLAY CAREER', { hint: 'C' }); ui((Rec.pr.lv ? '\u2605' + Rec.pr.lv + ' ' : Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, UI.green, 'center'); }
     for (const b of titleExtras()) button(b.r, b.label, { size: 12, primary: !!b.hot });
     const nw = !tutDone(); button(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
     if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 16, 11, UI.green, 'center');
@@ -8455,7 +8977,7 @@ const LOCK_TABS = ['skins', 'emotes', 'classes', 'pets', 'crates', 'awards'];
 const slotRect = i => [W / 2 - 248 + i * 62, 398, 54, 42];
 let skinMsg = '', skinMsgT = 0, CR = null;      // CR = the crate that is being opened right now
 const lockSay = m => { skinMsg = m; skinMsgT = 2.4; };
-const lockList = () => LOCK.tab === 'skins' ? SKINS : LOCK.tab === 'emotes' ? CHAT : LOCK.tab === 'awards' ? ACH : LOCK.tab === 'classes' ? CLASSES : LOCK.tab === 'pets' ? PETS : CRATES, lockPer = () => LOCK.tab === 'skins' ? SKIN_PER : LOCK.tab === 'emotes' ? CHAT_PER : LOCK.tab === 'awards' || LOCK.tab === 'classes' || LOCK.tab === 'pets' ? 10 : CRATE_PER;
+const lockList = () => LOCK.tab === 'skins' ? SKINS : LOCK.tab === 'emotes' ? CHAT : LOCK.tab === 'awards' ? ACH.concat(AW) : LOCK.tab === 'classes' ? CLASSES : LOCK.tab === 'pets' ? PETS : CRATES, lockPer = () => LOCK.tab === 'skins' ? SKIN_PER : LOCK.tab === 'emotes' ? CHAT_PER : LOCK.tab === 'awards' || LOCK.tab === 'classes' || LOCK.tab === 'pets' ? 10 : CRATE_PER;
 function drawBankPill() { coinIcon(W - 150, 40); ui('BANK  ' + Bank.coins, W - 136, 41, 16, UI.gold, 'left', 900); }
 function drawCrateBox(cx, cy, col, s, shake) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(shake || 0); ctx.scale(s, s);
@@ -8478,15 +9000,15 @@ function drawSkins() {
     ui(k.name, cx, r[1] + 108, k.name.length > 12 ? 10 : k.name.length > 9 ? 12 : 14, INK, 'center', 900);
     if (on) pill(cx, r[1] + 126, 'WEARING', UI.green, 'center', 10);
     else if (own) pill(cx, r[1] + 126, 'TAP TO WEAR', UI.accent, 'center', 9);
-    else pill(cx, r[1] + 126, 'IN CRATES', '#8a94c8', 'center', 9);
+    else pill(cx, r[1] + 126, k.season ? 'SEASON PASS' : 'IN CRATES', k.season ? '#c08a00' : '#8a94c8', 'center', 9);
   });
   else if (LOCK.tab === 'pets') {
     PETS.slice(base, base + per).forEach((q, j) => {
       const r = awardRect(j), own = Bank.petOwned.includes(q.id), on = Bank.pet === q.id, hv = inRect(mouse.x, mouse.y, r) && !CR, cx = r[0] + r[2] / 2, rc = RARITY[q.rar].col; if (hv) uiHover = true;
       panel(r[0], r[1] - (hv ? 3 : 0), r[2], r[3], { fill: on ? '#fff8d6' : '#ffffff', border: rc, accent: rc }); const y0 = r[1] - (hv ? 3 : 0);
-      ui(RARITY[q.rar].name, cx, y0 + 12, 9, rc, 'center', 900); ctx.save(); if (!own) ctx.globalAlpha = 0.5; ctx.translate(cx, y0 + 44 + Math.sin(G.t * 3 + j) * 3); ctx.scale(1.8, 1.8); drawPetBody(q, 0, 0, G.t + j, 1, 0); ctx.restore();
+      ui(RARITY[q.rar].name, cx, y0 + 12, 9, rc, 'center', 900); ctx.save(); if (!own) ctx.globalAlpha = 0.5; ctx.translate(cx, y0 + 49 + Math.sin(G.t * 3 + j) * 2.5); ctx.scale(1.7, 1.7); drawPetBody(q, 0, 0, G.t + j, 1, 0); ctx.restore();
       ui(q.name, cx, y0 + 82, q.name.length > 13 ? 11 : 13, INK, 'center', 900); q.jobs.forEach((jb, n) => { const l = petLine(jb); ui(l, cx, y0 + 100 + n * 14, l.length > 30 ? 8 : 9, '#1f8f37', 'center', 800); });
-      pill(cx, y0 + 152, on ? 'WITH YOU' : own ? 'TAP TO BRING' : 'IN CRATES', on ? UI.green : own ? UI.accent : '#8a94c8', 'center', 9);
+      pill(cx, y0 + 152, on ? 'WITH YOU' : own ? 'TAP TO BRING' : q.season ? 'SEASON PASS' : 'IN CRATES', on ? UI.green : own ? UI.accent : q.season ? '#c08a00' : '#8a94c8', 'center', 9);
     });
     ui('Your pet follows you every run and helps in its own way. Win pets in CRATES.', W / 2, 466, 11, UI.dim, 'center', 700);
   }
@@ -8502,16 +9024,16 @@ function drawSkins() {
     ui('Your class changes how you play. Its POWER is on F (phones: POW). Win classes in CRATES.', W / 2, 466, 11, UI.dim, 'center', 700);
   }
   else if (LOCK.tab === 'awards') {
-    ACH.forEach((a, j) => {
-      const r = awardRect(j), got = Ach.has(a.id), cx = r[0] + r[2] / 2;
-      panel(r[0], r[1], r[2], r[3], { fill: got ? '#fff8d6' : '#ffffff', border: got ? UI.gold : '#8a94c8', accent: got ? UI.gold : '#8a94c8' });
-      ctx.save(); if (!got) ctx.globalAlpha = 0.35; drawIcon('trophy', cx, r[1] + 42, 52); ctx.restore();
-      ui(a.name, cx, r[1] + 82, a.name.length > 16 ? 10 : 12, INK, 'center', 900);
-      ui('Reach stage ' + a.stage, cx, r[1] + 102, 11, '#5b6394', 'center', 800);
-      coinIcon(cx - 28, r[1] + 124); ui('+' + a.reward, cx - 14, r[1] + 125, 13, '#c08a00', 'left', 900);
-      if (got) pill(cx, r[1] + 150, 'UNLOCKED', UI.green, 'center', 10); else pill(cx, r[1] + 150, 'BEST: STAGE ' + Math.max(1, Ach.best), '#8a94c8', 'center', 9);
+    trRoom = 118; ACH.concat(AW).slice(base, base + per).forEach((a, j) => {
+      const r = awardRect(j), car = !!a.stage, got = car ? Ach.has(a.id) : Awards.has(a.id), cx = r[0] + r[2] / 2, need = car ? a.stage : awNeed(a), have = car ? Math.max(0, Ach.best) : awValue(a), col = got ? UI.gold : '#8a94c8';
+      panel(r[0], r[1], r[2], r[3], { fill: got ? '#fff8d6' : '#ffffff', border: col, accent: col });
+      medal(car ? 'trophy' : a.icon, cx, r[1] + 36, 22, got);
+      ui(a.name, cx, r[1] + 72, a.name.length > 16 ? 10 : 12, INK, 'center', 900);
+      const what = car ? 'Reach stage ' + fmtN(a.stage) + ' in CAREER' : a.what.replace('#', fmtN(need)); ui(what, cx, r[1] + 88, what.length > 27 ? 8 : 9, '#5b6394', 'center', 800);
+      if (got) pill(cx, r[1] + 110, 'UNLOCKED', UI.green, 'center', 9); else { pbar(r[0] + 16, r[1] + 100, r[2] - 32, 10, have / need, '#2f7bff'); ui(fmtN(Math.min(have, need)) + ' / ' + fmtN(need), cx, r[1] + 122, 9, '#3a4170', 'center', 900); }
+      coinIcon(cx - 24, r[1] + 148); ui('+' + fmtN(a.reward), cx - 10, r[1] + 149, 13, '#c08a00', 'left', 900);
     });
-    ui('Reach these stages in CAREER mode. Each one pays coins into your bank.', W / 2, 466, 11, UI.dim, 'center', 700);
+    trRoom = 0; ui('Awards pay coins into your bank  \u00b7  ' + Awards.got() + ' / ' + Awards.total() + ' unlocked', W / 2, 466, 11, UI.dim, 'center', 700);
   } else if (LOCK.tab === 'emotes') {
     CHAT.slice(base, base + per).forEach((it, j) => {
       const i = base + j, r = chatCardRect(j), own = Bank.chatOwned.includes(i), eq = Bank.chatSlots.includes(i), hv = inRect(mouse.x, mouse.y, r) && !CR; if (hv) uiHover = true; const rc = RARITY[it.rar].col;
@@ -8602,7 +9124,7 @@ function skinsClick(x, y) {
   for (let n = 0; n < LOCK_TABS.length; n++) if (inRect(x, y, LOCK_TAB(n))) { LOCK.tab = LOCK_TABS[n]; LOCK.page = 0; SFX.play('menu'); return; }
   const per = lockPer(), pages = Math.ceil(lockList().length / per);
   if (inRect(x, y, LOCK_PREV)) { LOCK.page = (LOCK.page + pages - 1) % pages; return; } if (inRect(x, y, LOCK_NEXT)) { LOCK.page = (LOCK.page + 1) % pages; return; }
-  if (LOCK.tab === 'pets') { const per0 = lockPer(); PETS.slice(LOCK.page * per0, LOCK.page * per0 + per0).forEach((q, j) => { if (!inRect(x, y, awardRect(j))) return; if (!Bank.petOwned.includes(q.id)) { lockSay('Win this pet in a CRATE'); SFX.play('menu'); return; } Bank.pet = Bank.pet === q.id ? null : q.id; Bank.save(true); lockSay(Bank.pet ? q.name + ' will come with you!' : 'Pet left at home'); SFX.play('select'); }); return; }
+  if (LOCK.tab === 'pets') { const per0 = lockPer(); PETS.slice(LOCK.page * per0, LOCK.page * per0 + per0).forEach((q, j) => { if (!inRect(x, y, awardRect(j))) return; if (!Bank.petOwned.includes(q.id)) { lockSay(q.season ? 'Get this pet free in the SEASON PASS (tier 50)' : 'Win this pet in a CRATE'); SFX.play('menu'); return; } Bank.pet = Bank.pet === q.id ? null : q.id; Bank.save(true); lockSay(Bank.pet ? q.name + ' will come with you!' : 'Pet left at home'); SFX.play('select'); }); return; }
   if (LOCK.tab === 'classes') { const per0 = lockPer(); CLASSES.slice(LOCK.page * per0, LOCK.page * per0 + per0).forEach((c, j) => { if (!inRect(x, y, awardRect(j))) return; if (!Bank.clsOwned.includes(c.id)) { lockSay('Win this class in a CRATE'); SFX.play('menu'); return; } Bank.cls = Bank.cls === c.id ? null : c.id; Bank.save(true); lockSay(Bank.cls ? c.name + ' equipped!' : 'Class removed'); SFX.play('select'); }); return; }
   if (LOCK.tab === 'crates' && inRect(x, y, CRATE_X5)) { LOCK.x5 = !LOCK.x5; SFX.play('menu'); return; }
   if (LOCK.tab === 'crates') {
@@ -8617,7 +9139,7 @@ function skinsClick(x, y) {
     SKINS.slice(LOCK.page * per, LOCK.page * per + per).forEach((k, j) => {
       if (!inRect(x, y, skinRect(j))) return;
       if (Bank.owned.includes(k.id)) { Bank.equip(k.id); SFX.play('select'); lockSay(k.name + ' equipped!'); }
-      else { SFX.play('menu'); lockSay('Win it in a crate (CRATES tab)'); }
+      else { SFX.play('menu'); lockSay(k.season ? 'Get it free in the SEASON PASS (tier 25)' : 'Win it in a crate (CRATES tab)'); }
       if (G && G.players && G.players[0] && screen !== 'play') G.players[0].look = myLook();
     });
     return;
@@ -9181,13 +9703,13 @@ const Net = {
       G.zs = G.zs.filter(z => z.nid !== k[0]);
       zombieDeathFX(gone);
       if (k[5] === this.me && !ZTYPES[type].static) giveHook(G.players[0]);
-      if (k[5] === this.me) { G.kills++; dailyKill(type, G.players[0]); addMeter(G.players[0], CONFIG.meterPerKill); }
+      if (k[5] === this.me) { G.kills++; dailyKill(type, G.players[0]); Rec.kill(type); addMeter(G.players[0], CONFIG.meterPerKill); }
     }
     if (G.boss && m.b && num(m.b.x)) {
       const b = G.boss; b.tx = m.b.x; b.ty = m.b.y; b.dir = m.b.dir === 1 ? 1 : -1; b.hp = num(m.b.hp) ? m.b.hp : b.hp; b.max = num(m.b.max) && m.b.max > 0 ? m.b.max : b.max; b.phase = m.b.ph === 2 ? 2 : 1;
       if (b.x === undefined || Math.abs(b.x - b.tx) > 400) { b.x = b.tx; b.y = b.ty; }
       const st = typeof m.b.st === 'string' ? m.b.st : 'walk';
-      if (st === 'dead' && b.state !== 'dead') { b.state = 'dead'; b.hp = 0; Daily.bump('boss'); G.bossDeadT = 3.2; G.slowmo = 2.5; G.cine = 3; SFX.play('bossDie'); shake(20); for (const z of G.zs) zombieDeathFX(z); G.zs = []; }
+      if (st === 'dead' && b.state !== 'dead') { b.state = 'dead'; b.hp = 0; Daily.bump('boss'); Rec.bossBeat(b); G.bossDeadT = 3.2; G.slowmo = 2.5; G.cine = 3; SFX.play('bossDie'); shake(20); for (const z of G.zs) zombieDeathFX(z); G.zs = []; }
       else if (b.state !== 'dead') { if (st === 'stun' && b.state !== 'stun') toast('STUNNED! Double damage!', '#ffe07a', 1.6); b.state = st; }
     }
     if (Array.isArray(m.e)) G.eshots = m.e.slice(0, 60).filter(a => Array.isArray(a) && num(a[1]) && num(a[2])).map(a => ({ k: ES_LIST[a[0]] || 'acid', x: a[1], y: a[2], vx: +a[3] || 0, vy: +a[4] || 0, g: +a[5] || 0, w: +a[6] || 14, h: +a[7] || 14, delay: +a[8] || 0, life: +a[9] || 3, armed: +a[9] > 0, rot: 0, hit: [] }));
@@ -9202,7 +9724,7 @@ const Net = {
   teamOver() { if (G.deadT > 0) return; G.deadT = 1.3; SFX.play('die'); G.cine = 1; },
   teamClear() {
     if (screen !== 'play' || G.deadT > 0) return;
-    const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; misClear(); screen = 'clear'; G.clearT = 0; SFX.play('clear');
+    const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; misClear(); onLevelClear(); screen = 'clear'; G.clearT = 0; SFX.play('clear');
   },
   restartRun() { if (!this.isHost()) return; this.playing = false; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, fresh: 1, map }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   start() { if (!this.isHost()) return; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, map }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
@@ -9775,9 +10297,9 @@ function misItem(it, fromFriend) {      // one step of the mission is finished
   if (M.job === 'heist' && M.c === 1) { toast('ALARM! They know you are here!', '#ff5a5a', 3); SFX.play('horde'); for (const z of G.zs) z.awake = true; }
   if (M.c >= M.n) misDone();
 }
-function misPayout() { const M = G.mis, c = Math.round(M.pay * M.cut) * coinMul(); G.coins += c; G.coinsTotal += c; Bank.add(c); Daily.bump('coins', c); M.paid = c; return c; }
+function misPayout() { const M = G.mis, c = Math.round(M.pay * M.cut) * coinMul(); G.coins += c; G.coinsTotal += c; Bank.add(c * Prestige.mul()); Daily.bump('coins', c); M.paid = c; return c; }
 function misDone() {
-  const M = G.mis; if (M.state !== 'on') return; SFX.play('clear'); M.hot = false; M.ghost = null; M.c = M.n; if (!Net.online) MisSeen.add(M.id);
+  const M = G.mis; if (M.state !== 'on') return; SFX.play('clear'); if (Rec.counts()) { Rec.add('missions'); Season.add(20); } M.hot = false; M.ghost = null; M.c = M.n; if (!Net.online) MisSeen.add(M.id);
   if (M.job === 'heist') { M.state = 'go'; toast('GOT THE CASH! Run for the exit! Every hit drops some', '#ffd84a', 4); }
   else { M.state = 'done'; toast('MISSION COMPLETE!  +' + misPayout() + ' coins', '#7dff8a', 4); }
   if (!M.bonus) toast('THE EXIT IS OPEN!', '#7dff8a', 3);
@@ -9945,7 +10467,7 @@ function smoothDt(raw) {      // screens tick unevenly by a few ms: even it out 
 }
 function frame(ts) {
   const raw = Math.max(0, (ts - lastTs) / 1000) || 0.016, dt = smoothDt(Math.min(0.066, raw)); lastTs = ts;
-  pollPadsMenu();
+  pollPadsMenu(); recTick(dt);
   if (screen === 'play') pwStep(dt); else pwPick = null;
   if (!Streak.popped && screen === 'title') { Streak.popped = true; if (Streak.canClaim()) screen = 'reward'; }
   if (worldLive()) { const n = Math.min(4, Math.ceil(dt / 0.0175)); for (let i = 0; i < n && worldLive(); i++) tick(dt / n); }      // slow devices: several small steps, so the game never goes slow-motion
@@ -9965,7 +10487,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undefined') ? 'title' : 'lang'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

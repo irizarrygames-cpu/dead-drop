@@ -1,12 +1,13 @@
 // 60 pets (every job really works), crates, saving, online pets, the new crate opening. Usage: node tools/pet-test.js
 const fs = require('fs'), path = require('path'), tsrc = fs.readFileSync(path.join(__dirname, 'zombie-test.js'), 'utf8');
 eval(tsrc.slice(0, tsrc.indexOf('const sig =')).replace('const D = window.DD, T = D.T,', 'var D = window.DD, T = D.T,') + `
-const B = D.Bank, PS = D.PETS; D.CONFIG.weekend2x = false; let errs = [];
+const B = D.Bank, PS = D.PETS.filter(q => !q.season); D.CONFIG.weekend2x = false; let errs = [];
 const level = (n) => { custom(160, 20, flat); D.startRun(1); D.loadLevel(0, false, 3); D.pwPick = null; D.pwPending = false; D.screen = 'play'; D.G.card = 0; const p = D.G.players[0]; D.G.zs = []; for (let i = 0; i < (n === undefined ? 6 : n); i++) { const z = D.spawnZombie('walker', 9 + i * 2, 14, 1); z.awake = true; } return p; };
 const bring = id => { B.petOwned = PS.map(q => q.id); B.pet = id; };
 ok(PS.length === 60 && new Set(PS.map(q => q.name)).size === 60, '60 pets, each with its own name');
 ok(new Set(PS.map(q => q.body + q.c1 + q.c2)).size === 60 && new Set(PS.map(q => q.body)).size >= 25, 'every pet looks different (' + new Set(PS.map(q => q.body)).size + ' kinds of creature)');
 ok(new Set(PS.map(q => JSON.stringify(q.jobs))).size === 60, 'no two pets do exactly the same thing');
+ok(D.PETS.length === 72 && D.PETS.filter(q => q.season).length === 12 && new Set(D.PETS.map(q => JSON.stringify(q.jobs))).size === 72 && new Set(D.PETS.map(q => q.name)).size === 72, '+ 12 season-pass pets, all different');
 { const jobs = new Set(PS.flatMap(q => q.jobs.map(j => j[0]))); ok(jobs.size === 20 && [...jobs].every(j => D.PET_JOBS[j]), '20 different jobs'); }
 { const rc = [0, 0, 0, 0, 0]; for (const q of PS) rc[q.rar]++; ok(rc[1] > 10 && rc[4] === 8 && PS.filter(q => q.rar === 4).every(q => q.jobs.length === 2), 'rare to mythic; the 8 mythic pets do two jobs (' + rc.join('/') + ')'); }
 // every pet: comes along, follows you, does its job, nothing breaks
@@ -32,9 +33,9 @@ const badJobs = Object.entries(evid).filter(([, a]) => !a.every(Boolean)).map(([
   D.screen = 'skins'; D.LOCK.tab = 'pets'; for (let pg = 0; pg < 6; pg++) { D.LOCK.page = pg; D.render(); } D.LOCK.page = 0; B.petOwned = ['p2']; B.pet = null; const rc = D.awardRect(2); D.skinsClick(rc[0] + 5, rc[1] + 5); ok(B.pet === 'p2', 'tap a pet in the locker to bring it'); D.skinsClick(rc[0] + 5, rc[1] + 5); ok(B.pet === null, '...tap again to leave it at home');
   const r5 = D.awardRect(5); D.skinsClick(r5[0] + 5, r5[1] + 5); ok(B.pet === null, 'pets you do not own stay locked');
   for (let n = 0; n < D.LOCK_TABS.length; n++) { const tb = D.LOCK_TAB(n); D.skinsClick(tb[0] + 5, tb[1] + 5); D.render(); } ok(D.LOCK.tab === 'awards', 'all 6 locker tabs open (skins, emotes, classes, pets, crates, awards)'); D.screen = 'title'; }
-{ D.screen = 'skins'; let bad = []; for (const tab of D.LOCK_TABS) { D.LOCK.tab = tab; D.LOCK.page = 0; const per = tab === 'skins' ? 14 : tab === 'emotes' ? 30 : 10, list = tab === 'skins' ? D.SKINS : tab === 'emotes' ? D.CHAT : tab === 'classes' ? D.CLASSES : tab === 'pets' ? PS : tab === 'crates' ? D.CRATES : D.ACH, pages = Math.ceil(list.length / per); if (pages < 2) continue;
+{ D.screen = 'skins'; let bad = []; for (const tab of D.LOCK_TABS) { D.LOCK.tab = tab; D.LOCK.page = 0; const per = tab === 'skins' ? 14 : tab === 'emotes' ? 30 : 10, list = tab === 'skins' ? D.SKINS : tab === 'emotes' ? D.CHAT : tab === 'classes' ? D.CLASSES : tab === 'pets' ? D.PETS : tab === 'crates' ? D.CRATES : D.ACH.concat(D.AW), pages = Math.ceil(list.length / per); if (pages < 2) continue;
     D.skinsClick(D.LOCK_NEXT[0] + 5, D.LOCK_NEXT[1] + 5); const p1 = D.LOCK.page; D.skinsClick(D.LOCK_PREV[0] + 5, D.LOCK_PREV[1] + 5); const p0 = D.LOCK.page; D.skinsClick(D.LOCK_PREV[0] + 5, D.LOCK_PREV[1] + 5); if (p1 !== 1 || p0 !== 0 || D.LOCK.page !== pages - 1) bad.push(tab + ' ' + p1 + '/' + p0 + '/' + D.LOCK.page); }
-  ok(!bad.length, 'the page arrows work on every locker tab (pets ' + Math.ceil(PS.length / 10) + ' pages, classes 5) ' + bad.join(', ')); D.screen = 'title'; }
+  ok(!bad.length, 'the page arrows work on every locker tab (pets ' + Math.ceil(D.PETS.length / 10) + ' pages, classes 5) ' + bad.join(', ')); D.screen = 'title'; }
 // online: your friends see your pet
 { bring('p5'); const p = level(0); const sent = []; const N = D.Net, keep = [N.online, N.me, N.members, N.send]; N.online = true; N.playing = true; N.me = 'me'; N.members = { me: { at: 1 }, f: { at: 2, name: 'F' } }; N.send = (e, q) => sent.push([e, q]); N.sendT = 0; N.tick(0.2); const pos = sent.find(s => s[0] === 'pos'); ok(pos && pos[1].pt === 5, 'your pet is in the position you send to friends');
   D.G.remotes = {}; N.gotPos('f', Object.assign({}, pos[1], { st: D.G.stage, lv: D.G.level })); const r = D.G.remotes.f; ok(r && r.pet && r.pet.id === 'p5', 'a friend\\'s pet shows up next to them'); let e2 = ''; try { D.render(); } catch (e) { e2 = e.message; } ok(!e2, 'it draws ' + e2); N.gotPos('f', Object.assign({}, pos[1], { st: D.G.stage, lv: D.G.level, pt: 999 })); ok(!r.pet, 'junk pet numbers are ignored'); [N.online, N.me, N.members, N.send] = keep; N.playing = false; }

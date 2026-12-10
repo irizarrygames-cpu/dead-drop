@@ -60,8 +60,8 @@ if (PART === 'all' || PART === 'account') {
 if (PART === 'all' || PART === 'limits') {
   const D = boot({ dd_lang: 'en' }), B = D.Bank; let bad = [];
   B.coins = 0; B.add(1e12); if (!(B.coins <= 1e8)) bad.push('bank goes over the limit: ' + B.coins); B.add(-50); B.add(NaN); B.add('7'); if (!Number.isFinite(B.coins)) bad.push('bank NaN');
-  B.owned = D.SKINS.map(k => k.id); B.chatOwned = D.CHAT.map((c, i) => i); B.clsOwned = D.CLASSES.map(c => c.id); B.petOwned = D.PETS.map(q => q.id); const pk = B.pack(); if (pk.length > 600) bad.push('account string too long ' + pk.length);
-  const B2 = JSON.stringify([B.owned.length, B.chatOwned.length]); B.owned = ['rook']; B.chatOwned = []; B.clsOwned = []; B.petOwned = []; B.merge(0, pk, 'rook'); if (B.owned.length !== D.SKINS.length || B.clsOwned.length !== 50 || B.petOwned.length !== 60) bad.push('owning everything does not survive a save ' + B.owned.length);
+  B.owned = D.SKINS.map(k => k.id); B.chatOwned = D.CHAT.map((c, i) => i); B.clsOwned = D.CLASSES.map(c => c.id); B.petOwned = D.PETS.map(q => q.id); const pk = B.pack(); if (pk.length > 400) bad.push('account string too long ' + pk.length);
+  const B2 = JSON.stringify([B.owned.length, B.chatOwned.length]); B.owned = ['rook']; B.chatOwned = []; B.clsOwned = []; B.petOwned = []; B.merge(0, pk, 'rook'); if (B.owned.length !== D.SKINS.length || B.clsOwned.length !== 50 || B.petOwned.length !== D.PETS.length) bad.push('owning everything does not survive a save ' + B.owned.length);
   B.coins = D.CRATES[0].price; if (!B.openCrate(0)) bad.push('cannot open a crate with exactly enough'); if (B.openCrate(0)) bad.push('opened a crate without coins'); if (B.coins < 0) bad.push('coins below 0');
   D.startRun(1); D.pwPick = null; D.screen = 'play'; const p = D.G.players[0];
   for (let i = 0; i < 3000; i++) D.dropCoins(p.x + 200, p.y, 5); if (D.G.items.length > 700) bad.push('items pile up: ' + D.G.items.length);

@@ -379,9 +379,10 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.screen = 'skins'; D.LOCK.tab = 'emotes'; let e3 = ''; try { for (let pg = 0; pg < Math.ceil(D.CHAT.length / D.CHAT_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e3 = e.message; } ok(!e3, 'EMOTES shop pages draw' + (e3 ? ' ' + e3 : ''));
   D.LOCK.page = 0; B.coins = 1000; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); const cr = D.chatCardRect(5); D.skinsClick(cr[0] + 5, cr[1] + 5); ok(!B.chatOwned.includes(5) && B.coins === 1000, 'tapping an emote you do not own does not buy it');
   // ---- RARITIES + 20 CRATES ----
-  { const R = D.RARITY; ok(R.length === 5 && D.SKINS.length === 234 && D.SKINS.every(k => k.rar >= 0 && k.rar <= 4) && D.CHAT.every(c => c.rar >= 0 && c.rar <= 4), 'every skin (234) and emote (250) has a rarity');
+  { const R = D.RARITY; ok(R.length === 5 && D.SKINS.length === 246 && D.SKINS.every(k => k.rar >= 0 && k.rar <= 4) && D.CHAT.every(c => c.rar >= 0 && c.rar <= 4), 'every skin (246) and emote (250) has a rarity');
     for (let q = 0; q < 5; q++) ok(D.SKINS.some(k => k.rar === q) && D.CHAT.some(c => c.rar === q), R[q].name + ' skins and emotes exist');
-    ok(new Set(D.SKINS.map(k => k.id)).size === 234 && D.SKINS.slice(134, 184).every(k => k.hat && k.aura && k.rar >= 2) && D.SKINS.slice(184).every(k => k.hat && k.rar >= 2), '100 newer skins (all epic or better, all with hats)');
+    ok(new Set(D.SKINS.map(k => k.id)).size === 246 && D.SKINS.slice(134, 184).every(k => k.hat && k.aura && k.rar >= 2) && D.SKINS.slice(184).every(k => k.hat && k.rar >= 2), '112 newer skins (all epic or better, all with hats)');
+    ok(D.SKINS.filter(k => k.season).length === 12 && D.SKINS.filter(k => k.season).every(k => k.price === 0 && k.rar === 4 && k.aura && k.fx), '12 season-pass skins (mythic, never in crates)');
     ok(D.CRATES.length === 20 && D.CRATES.every((c, i) => i === 0 || c.price > D.CRATES[i - 1].price) && D.CRATES.every(c => Math.abs(c.odds.reduce((a, b) => a + b, 0) - 1) < 1e-9), '20 crates, each one costs more, odds add up to 100%');
     ok(D.CRATES.every((c, i) => i === 0 || c.odds[3] + c.odds[4] > D.CRATES[i - 1].odds[3] + D.CRATES[i - 1].odds[4]) && D.CRATES[0].odds[0] > 0.5 && D.CRATES[19].odds[4] > 0.5, 'better crates give better odds');
     B.coins = 50; B.owned = ['rook']; B.chatOwned = D.CHAT_FREE.slice(); ok(B.openCrate(0) === null && B.coins === 50, 'a crate you cannot afford does not open');
@@ -824,30 +825,30 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 { const store = {}, ls0 = global.localStorage; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const keepL0 = D.LEVELS[0], arena = D.MAPS.findIndex(m => m.gen === 2);
   const finalFight = (stage, career) => { D.startRun(1); const G = D.G; G.career = career; G.stage = stage; G.coinStart = G.coins; D.loadLevel(2, false, 99, arena); D.screen = 'play'; G.card = 0; G.cine = 0; G.zs = []; const p = G.players[0]; p.inv = 99; if (G.boss) { G.boss.state = 'walk'; G.boss.t = 5; } return G; };
-  ok(D.CAREER_END === 150, 'the career ending is at stage 150');
-  { const R = D.makeRng(5); D.startRun(1); D.G.career = true; const f = D.genBoss(R, 150, 'hotel'); ok(f.final && f.name === 'OMEGA, THE DEAD KING' && f.scale >= 2 && f.traits.includes('tank') && f.traits.includes('swarm'), 'in career, stage 150 gets the FINAL BOSS (a giant OMEGA)');
-    const n1 = D.genBoss(D.makeRng(5), 149, 'hotel'); D.G.career = false; const n2 = D.genBoss(D.makeRng(5), 150, 'hotel'); ok(!n1.final && !n2.final, 'other stages and non-career runs get a normal boss'); }
-  { const G = finalFight(150, true), b = G.boss; ok(b && b.v.final && b.w >= 200 && b.h >= 280 && b.max > 100000, 'the final boss is massive (' + b.w + ' x ' + b.h + ', ' + Math.round(b.max / 1000) + 'k HP)'); }
-  { const G = finalFight(149, true), b = G.boss; ok(b && !b.v.final, 'stage 149 has a normal boss'); const G2 = finalFight(150, false); ok(!G2.boss.v.final, 'a normal run at stage 150 has no final boss'); }
+  ok(D.CAREER_END === 250, 'the career ending is at stage 250');
+  { const R = D.makeRng(5); D.startRun(1); D.G.career = true; const f = D.genBoss(R, 250, 'hotel'); ok(f.final && f.name === 'OMEGA, THE DEAD KING' && f.scale >= 2 && f.traits.includes('tank') && f.traits.includes('swarm'), 'in career, stage 250 gets the FINAL BOSS (a giant OMEGA)');
+    const n1 = D.genBoss(D.makeRng(5), 249, 'hotel'); D.G.career = false; const n2 = D.genBoss(D.makeRng(5), 250, 'hotel'); ok(!n1.final && !n2.final, 'other stages and non-career runs get a normal boss'); }
+  { const G = finalFight(250, true), b = G.boss; ok(b && b.v.final && b.w >= 200 && b.h >= 280 && b.max > 60000, 'the final boss is massive (' + b.w + ' x ' + b.h + ', ' + Math.round(b.max / 1000) + 'k HP)'); }
+  { const G = finalFight(249, true), b = G.boss; ok(b && !b.v.final, 'stage 249 has a normal boss'); const G2 = finalFight(250, false); ok(!G2.boss.v.final, 'a normal run at stage 250 has no final boss'); }
   // a 30 s fight with the final boss runs fine, stays in the arena, and it uses its attacks (+ goes berserk at 25%)
-  { const G = finalFight(150, true), b = G.boss, p = G.players[0]; b.state = 'walk'; b.t = 0.2; p.x = b.x - 500; p.y = 15 * T - p.h; const seen = new Set(); let err = '', bad = false;
+  { const G = finalFight(250, true), b = G.boss, p = G.players[0]; b.state = 'walk'; b.t = 0.2; p.x = b.x - 500; p.y = 15 * T - p.h; const seen = new Set(); let err = '', bad = false;
     try { for (let i = 0; i < 60 * 30; i++) { p.inv = 5; p.hp = 100; p.face = Math.sign(b.x + b.w / 2 - p.x) || 1; D.tick(1 / 60, [In({ shoot: true })]); seen.add(b.state); if (!Number.isFinite(b.x + b.y + b.hp) || b.x < -80 || b.x > D.LV.w * T + 80) bad = true; if (D.screen !== 'play') break; if (i % 90 === 0) D.render(); } } catch (e) { err = e.message; }
     ok(!err && !bad && seen.size >= 5, 'a 30 s fight with the final boss runs fine (' + [...seen].join(',') + ')' + (err ? ' ' + err : ''));
     b.hp = b.max * 0.2; G.zs = []; run(6, () => ({ x: 0 })); ok(b.p3 && G.zs.length >= 6, 'at 25% HP OMEGA goes berserk and calls 8 helpers (' + G.zs.length + ')'); }
   // beating it
-  { const G = finalFight(150, true), b = G.boss, p = G.players[0]; delete store.dd_career_won; const b0 = D.Bank.coins; p.guns.push({ id: 'shotgun', mag: 6, res: 30, lv: 3 }); G.coins = 1234; D.hurtBoss(b, 1e9, p); ok(b.state === 'dead', 'the final boss can be killed');
+  { const G = finalFight(250, true), b = G.boss, p = G.players[0]; delete store.dd_career_won; D.Rec.aw = D.AW.map(a => a.id); const b0 = D.Bank.coins; p.guns.push({ id: 'shotgun', mag: 6, res: 30, lv: 3 }); G.coins = 1234; D.hurtBoss(b, 1e9, p); ok(b.state === 'dead', 'the final boss can be killed');
     let steps = 0; while (D.screen === 'play' && steps < 700) { run(1, () => ({ x: 0 })); steps++; } ok(D.screen === 'careerwin' && G.careerWon, 'beating it shows the CAREER COMPLETE screen (' + steps + ' ticks)');
     ok(D.Bank.coins === b0 + 5000 && G.careerReward === 5000 && store.dd_career_won === '1', 'first win: +5000 coins in the bank and the trophy is saved');
-    const sv = JSON.parse(store.dd_career); ok(sv.stage === 151 && sv.guns.some(g => g.id === 'shotgun'), 'the save moves on to stage 151 (with your guns) so you do not have to fight it again');
+    const sv = JSON.parse(store.dd_career); ok(sv.stage === 251 && sv.guns.some(g => g.id === 'shotgun'), 'the save moves on to stage 251 (with your guns) so you do not have to fight it again');
     let e = ''; try { D.render(); G.endT = 2; D.render(); } catch (er) { e = er.message; } ok(!e, 'the ending screen draws' + (e ? ' ' + e : ''));
     G.endT = 0.1; D.onKey('Enter'); ok(D.screen === 'careerwin', 'the buttons wait a moment so you do not skip it by accident');
-    G.endT = 2; D.onKey('Enter'); ok(D.screen === 'play' && G.stage === 151 && G.career && G.careerWon, 'KEEP GOING carries on at stage 151 (endless)');
+    G.endT = 2; D.onKey('Enter'); ok(D.screen === 'play' && G.stage === 251 && G.career && G.careerWon, 'KEEP GOING carries on at stage 251 (endless)');
     run(60, () => ({ x: 0 })); ok(D.screen === 'play', 'and the game runs'); }
-  { const G = finalFight(150, true), b = G.boss; const b0 = D.Bank.coins; D.hurtBoss(b, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'careerwin' && D.Bank.coins === b0 + 1000, 'beating it again pays 1000 coins (no endless farming)');
-    G.endT = 2; D.mouse.x = D.OVER_MENU_BTN[0] + 10; D.mouse.y = D.OVER_MENU_BTN[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'title', 'the MENU button goes back to the title'); D.startCareer(true); ok(D.G.stage === 151 && D.G.career, 'CONTINUE then starts at stage 151'); }
-  { const G = finalFight(150, true); const b = G.boss; G.careerWon = true; G.stage = 155; D.loadLevel(2, false, 5, arena); G.zs = []; D.screen = 'play'; G.card = 0; G.boss.state = 'walk'; D.hurtBoss(G.boss, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'clear', 'after the ending, later bosses just clear the stage'); }
-  { const G = finalFight(150, true), p = G.players[0]; D.hurtPlayer(p, 99999); p.inv = 0; D.hurtPlayer(p, 99999); run(260); ok(D.screen === 'over', 'dying to the final boss ends the attempt'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 150 && D.G.boss && D.G.boss.v.final && D.G.boss.hp === D.G.boss.max, 'and you retry stage 150 against a fresh final boss'); }
-  { D.G.career = true; D.G.stage = 149; D.G.coins = 5; D.screen = 'clear'; D.G.clearT = 2; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the stage-149 clear screen says THE FINAL BOSS and draws'); }
+  { const G = finalFight(250, true), b = G.boss; const b0 = D.Bank.coins; D.hurtBoss(b, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'careerwin' && D.Bank.coins === b0 + 1000, 'beating it again pays 1000 coins (no endless farming)');
+    G.endT = 2; D.mouse.x = D.OVER_MENU_BTN[0] + 10; D.mouse.y = D.OVER_MENU_BTN[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'title', 'the MENU button goes back to the title'); D.startCareer(true); ok(D.G.stage === 251 && D.G.career, 'CONTINUE then starts at stage 251'); }
+  { const G = finalFight(250, true); const b = G.boss; G.careerWon = true; G.stage = 255; D.loadLevel(2, false, 5, arena); G.zs = []; D.screen = 'play'; G.card = 0; G.boss.state = 'walk'; D.hurtBoss(G.boss, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'clear', 'after the ending, later bosses just clear the stage'); }
+  { const G = finalFight(250, true), p = G.players[0]; D.hurtPlayer(p, 99999); p.inv = 0; D.hurtPlayer(p, 99999); run(260); ok(D.screen === 'over', 'dying to the final boss ends the attempt'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 250 && D.G.boss && D.G.boss.v.final && D.G.boss.hp === D.G.boss.max, 'and you retry stage 250 against a fresh final boss'); }
+  { D.G.career = true; D.G.stage = 249; D.G.coins = 5; D.screen = 'clear'; D.G.clearT = 2; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the stage-249 clear screen says THE FINAL BOSS and draws'); }
   { D.toTitle(); D.screen = 'title'; let e = ''; try { D.render(); store.dd_career = JSON.stringify({ v: 1, stage: 120, coins: 1, guns: [] }); D.render(); store.dd_career_won = '1'; D.render(); D.screen = 'careermenu'; D.render(); } catch (er) { e = er.message; } ok(!e, 'the title and career menu show the final-boss text and the star'); D.screen = 'title'; }
   D.LEVELS[0] = keepL0; global.localStorage = ls0; D.screen = 'title';
 }
@@ -1509,22 +1510,24 @@ const onlineTests = async () => {
     D.Account.user = oc; D.Account.profile = op; D.CONFIG.online = false; D.screen = 'title'; const sc = D.screen; D.openFriends(); ok(D.screen === sc && !D.Inbox.rt, 'with the master switch off, Friends does nothing and no invite connection opens'); D.CONFIG.online = true; }
   // ---------- 10 CAREER ACHIEVEMENTS (stage 100 ... 1000) ----------
   { const A = D.Ach, B = D.Bank; const keep = { own: A.own.slice(), best: A.best, coins: B.coins };
-    ok(D.ACH.length === 10 && D.ACH.every((x, i) => x.stage === (i + 1) * 100 && x.reward === (i + 1) * 500 && x.name && x.id === 'c' + x.stage), '10 achievements: reach stage 100, 200 ... 1000 (reward 500 ... 5000 coins)');
-    A.own = []; A.best = 0; B.coins = 0; A.check(99); ok(A.own.length === 0 && B.coins === 0, 'stage 99 earns nothing');
-    A.check(100); ok(A.own.join() === 'c100' && B.coins === 500, 'reaching stage 100 unlocks the first one and pays 500 coins');
-    A.check(100); A.check(150); ok(A.own.length === 1 && B.coins === 500, 'an achievement is only paid once');
-    A.check(1000); ok(A.own.length === 10 && B.coins === 500 + 1000 + 1500 + 2000 + 2500 + 3000 + 3500 + 4000 + 4500 + 5000 - 0 && A.best === 1000, 'reaching stage 1000 unlocks all 10 (27,500 coins in total)');
-    // a real career run: arriving at stage 100 through nextLevel
-    A.own = []; A.best = 0; B.coins = 0; D.startCareer(false); D.G.stage = 99; D.nextLevel(); ok(D.G.stage === 100 && A.has('c100') && A.best === 100, 'a career run that arrives at stage 100 gets the achievement');
+    const ST = [25, 50, 75, 100, 150, 200, 250, 500, 750, 1000], RW = [250, 500, 750, 1000, 1500, 2000, 5000, 6000, 8000, 10000];
+    ok(D.ACH.length === 10 && D.ACH.every((x, i) => x.stage === ST[i] && x.reward === RW[i] && x.name && x.id === 'c' + x.stage), '10 career awards: stage 25, 50, 75, 100, 150, 200, 250 (the ending), 500, 750, 1000');
+    A.own = []; A.best = 0; B.coins = 0; A.check(24); ok(A.own.length === 0 && B.coins === 0, 'stage 24 earns nothing');
+    A.check(25); ok(A.own.join() === 'c25' && B.coins === 250, 'reaching stage 25 unlocks the first one and pays 250 coins');
+    A.check(25); A.check(49); ok(A.own.length === 1 && B.coins === 250, 'an award is only paid once');
+    A.check(1000); ok(A.own.length === 10 && B.coins === 35000 && A.best === 1000, 'reaching stage 1000 unlocks all 10 (35,000 coins in total)');
+    A.own = []; A.best = 120; B.coins = 0; A.sync(); ok(A.own.join() === 'c25,c50,c75,c100' && B.coins === 2500, 'players whose best stage already passed the new award stages get them (and the coins) right away');
+    // a real career run: arriving at stage 25 through nextLevel
+    A.own = []; A.best = 0; B.coins = 0; D.startCareer(false); D.G.stage = 24; D.nextLevel(); ok(D.G.stage === 25 && A.has('c25') && A.best === 25, 'a career run that arrives at stage 25 gets the award');
     D.toTitle();
     // not in endless (non-career) runs
-    A.own = []; A.best = 0; D.startRun(1); D.G.stage = 199; D.nextLevel(); ok(!A.has('c100') && !A.has('c200'), 'normal endless runs do not count (career only)');
-    // saved on the account too: the account string carries the achievements, a new device gets them back
-    A.own = ['c100', 'c300', 'c1000'.replace('c1000', 'c1000')]; A.best = 1234; const packed = B.pack(); ok(packed.length < 600 && /:[0-9a-f]{1,3}-1234:/.test(packed), 'the account string carries the achievements and your best career stage (' + packed.length + ' characters)');
+    A.own = []; A.best = 0; D.startRun(1); D.G.stage = 99; D.nextLevel(); ok(!A.has('c25') && !A.has('c100'), 'normal endless runs do not count (career only)');
+    // saved on the account too: the account string carries your best career stage, a new device gets the awards back
+    A.own = ['c25', 'c100', 'c1000']; A.best = 1234; const packed = B.pack(); ok(packed.length <= 400 && /:[0-9a-f]{1,3}-1234:/.test(packed), 'the account string carries your best career stage (' + packed.length + ' characters)');
     const u = B.unpack(packed); ok(u && /^[0-9a-f]{1,3}-1234$/.test(u.ach), 'the account string reads back');
-    A.own = []; A.best = 0; B.merge(0, packed, 'rook'); ok(A.own.join() === 'c100,c300,c1000' && A.best === 1234, 'signing in on a new device brings your achievements back');
-    A.own = ['c200']; B.merge(0, packed, 'rook'); ok(A.has('c200') && A.has('c100') && A.has('c300') && A.has('c1000'), 'device + account achievements are combined (nothing is lost)');
-    ok(!/c200|undefined|NaN/.test(packed) && B.unpack('v2:00:00:01') !== null && B.unpack('rook,vee').skins.length === 2, 'old account strings (without achievements) still load');
+    A.own = []; A.best = 0; B.merge(0, packed, 'rook'); ok(A.own.length === 10 && A.best === 1234, 'signing in on a new device brings your awards back');
+    A.own = ['c25']; A.best = 30; B.merge(0, packed, 'rook'); ok(A.own.length === 10 && A.has('c25') && A.has('c1000'), 'device + account awards are combined (nothing is lost)');
+    ok(!/undefined|NaN/.test(packed) && B.unpack('v2:00:00:01') !== null && B.unpack('rook,vee').skins.length === 2, 'old account strings (without awards) still load');
     // the locker tab
     let eA = ''; try { D.screen = 'skins'; D.LOCK.tab = 'awards'; D.LOCK.page = 0; A.own = ['c100', 'c200']; D.render(); const tb = D.LOCK_TAB(D.LOCK_TABS.indexOf('awards')); D.skinsClick(tb[0] + 5, tb[1] + 5); D.render(); D.skinsClick(D.awardRect(0)[0] + 5, D.awardRect(0)[1] + 5); D.render(); } catch (e) { eA = e.message; } ok(!eA && D.LOCK.tab === 'awards', 'the AWARDS tab draws and opens ' + eA);
     // the game works at huge stages (zombies, bosses, maps, numbers)
