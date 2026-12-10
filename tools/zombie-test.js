@@ -1387,7 +1387,7 @@ const onlineTests = async () => {
     // a failed link gets a fresh try (the 'heal' step runs every few seconds in the game)
     linkOk = true; for (const id of Object.keys(A.m.peers)) A.m.peers[id].born = 0; for (const id of Object.keys(D2.m.peers)) D2.m.peers[id].born = 0; A.m.heal(); D2.m.heal(); await tick();
     ok(A.m.count() === 1 && D2.m.count() === 1 && (A.m.fails.D || 0) >= 0, 'a link that failed is tried again and then works');
-    for (let k = 0; k < 6; k++) { linkOk = false; A.m.peers.D && (A.m.peers.D.born = 0, A.m.peers.D.open = false); A.m.heal(); } ok((A.m.fails.D || 0) <= 4, 'retries stop after a few failed tries (no endless loop)');
+    for (let k = 0; k < 6; k++) { linkOk = false; A.m.peers.D && (A.m.peers.D.born = 0, A.m.peers.D.open = false); A.m.heal(); } const f4 = A.m.fails.D || 0; A.m.peers.D && (A.m.peers.D.born = Date.now() - 20000, A.m.peers.D.open = false); A.m.heal(); ok(f4 >= 4 && (A.m.fails.D || 0) === f4, 'after a few failed tries it only retries slowly (every 30 s), never in a tight loop');
     linkOk = true;
     // leaving
     A.net.members = { A: { at: 1 } }; A.m.sync(); ok(A.m.count() === 0 && Object.keys(A.m.peers).length === 0, 'players who leave are dropped');
@@ -1418,7 +1418,7 @@ const onlineTests = async () => {
     P.onSignal = oSig;
     // we are the host: relay for a player who left Supabase, refuse when the room is full
     N.me = 'A'; N.myMeta = { name: 'Ann', at: 1, skin: 'rook', cap: 10 }; N.presence = { A: N.myMeta, B: { name: 'Bee', at: 2 } }; N.extra = {}; N.rebuildMembers(); const sentC = open('C'); N.extra.C = { name: 'Cee', at: 3, skin: 'rook', cap: 10 }; N.rebuildMembers(); rt.sent = [];
-    N.onMsg('rtc', { id: 'B', to: 'C', k: 'offer', d: { x: 1 } }); ok(sentC.length === 1 && sentC[0].e === 'relay' && sentC[0].p.fwd.to === 'C' && rt.sent.length === 0, 'the host passes a handshake to a player who is not on Supabase');
+    sentC.length = 0; N.onMsg('rtc', { id: 'B', to: 'C', k: 'offer', d: { x: 1 } }); ok(sentC.filter(m => m.e !== 'roster').length === 1 && sentC.find(m => m.e !== 'roster').e === 'relay' && sentC.find(m => m.e !== 'roster').p.fwd.to === 'C' && rt.sent.filter(x => x[0] !== 'roster').length === 0, 'the host passes a handshake to a player who is not on Supabase');
     N.onMsg('relayout', { id: 'C', payload: { id: 'C', to: 'B', k: 'answer', d: {} } }); ok(rt.sent.some(s => s[0] === 'rtc' && s[1].to === 'B'), 'the host puts a detached player\'s handshake on Supabase for the target');
     N.onMsg('relayout', { id: 'C', payload: { id: 'Q', to: 'B', k: 'answer', d: {} } }); ok(rt.sent.filter(s => s[0] === 'rtc').length === 1, 'a relay request that names a different sender is ignored');
     const sendLog = []; const oSend = N.send; N.send = (ev, p) => sendLog.push([ev, p]); N.cap = 2; N.members = { A: { name: 'Ann', at: 1, cap: 2 }, B: { name: 'Bee', at: 2, cap: 2 }, C: { name: 'Cee', at: 3, cap: 2 } }; N.onMsg('hello', { id: 'C' }); ok(sendLog.some(s => s[0] === 'full' && s[1].to === 'C'), 'a player who joins a full room is told it is full');
