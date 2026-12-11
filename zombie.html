@@ -71,6 +71,10 @@ for (const [fam, label] of GUN_FAMILIES) for (const v of GUN_VARIANTS) {
 }
 for (const id of SHOP_GUNS) GUNS[id].tier = GUNS[id].price >= 250 ? 2 : GUNS[id].price >= 150 ? 1 : 0;
 GUNS.pistol.tier = 0;
+// better guns have to be earned (players got the best one in 5 minutes): prices x2 / x3.5 / x5 / x8 by rarity. Rare from stage 10, epic 25, legendary 50 (shop, zombie drops and cabinets)
+const GUN_COST = [2, 3.5, 5, 8], GUN_STAGE = [1, 10, 25, 50];
+const dropTier = () => { let t = 0; while (t < 3 && G.stage >= GUN_STAGE[t + 1]) t++; return t; };      // the best rarity this stage can give
+for (const id in GUNS) if (id !== 'pistol') GUNS[id].price = Math.round(GUNS[id].price * GUN_COST[GUNS[id].tier] / 10) * 10;
 const GUN_LIST = SHOP_GUNS.concat(Object.keys(GUNS).filter(id => GUNS[id].base)).sort((a, b) => (GUNS[a].tier - GUNS[b].tier) || (GUNS[a].price - GUNS[b].price));
 const MAX_GUNS = 8;
 function giveGun(p, id, res) {      // carry up to 8 guns: a new one swaps out the gun you hold (never the pistol)
@@ -3558,7 +3562,8 @@ TR_ROWS.push(
 ["SECRET FOUND!","发现秘密！","गुप्त खज़ाना मिला!","¡SECRETO ENCONTRADO!","SECRET TROUVÉ !","وجدت سرًا!","গোপন জিনিস পাওয়া গেছে!","SEGREDO ENCONTRADO!","НАЙДЕН СЕКРЕТ!","خفیہ خزانہ مل گیا!","RAHASIA DITEMUKAN!","GEHEIMNIS GEFUNDEN!"],
 ["FINAL STRETCH!","最后冲刺！","आख़िरी पड़ाव!","¡RECTA FINAL!","DERNIÈRE LIGNE DROITE !","المرحلة الأخيرة!","শেষ ধাপ!","RETA FINAL!","ФИНИШНАЯ ПРЯМАЯ!","آخری مرحلہ!","BABAK TERAKHIR!","ENDSPURT!"],
 ["STAR #/#","星星 #/#","तारा #/#","ESTRELLA #/#","ÉTOILE #/#","نجمة #/#","তারা #/#","ESTRELA #/#","ЗВЕЗДА #/#","ستارہ #/#","BINTANG #/#","STERN #/#"],
-["ALL 3 STARS! +# coins","集齐 3 颗星！+# 金币","तीनों तारे! +# सिक्के","¡LAS 3 ESTRELLAS! +# monedas","LES 3 ÉTOILES ! +# pièces","النجوم الثلاث! +# عملة","৩টি তারাই! +# কয়েন","AS 3 ESTRELAS! +# moedas","ВСЕ 3 ЗВЕЗДЫ! +# монет","تینوں ستارے! +# سکے","3 BINTANG! +# koin","ALLE 3 STERNE! +# Münzen"]);      // the BOOK, SEASON PASS and new AWARDS
+["ALL 3 STARS! +# coins","集齐 3 颗星！+# 金币","तीनों तारे! +# सिक्के","¡LAS 3 ESTRELLAS! +# monedas","LES 3 ÉTOILES ! +# pièces","النجوم الثلاث! +# عملة","৩টি তারাই! +# কয়েন","AS 3 ESTRELAS! +# moedas","ВСЕ 3 ЗВЕЗДЫ! +# монет","تینوں ستارے! +# سکے","3 BINTANG! +# koin","ALLE 3 STERNE! +# Münzen"],
+["Unlocks at stage #","第 # 关解锁","स्टेज # पर खुलेगा","Se desbloquea en la fase #","Débloqué au niveau #","يُفتح في المرحلة #","স্টেজ #-এ খুলবে","Libera na fase #","Откроется на этапе #","اسٹیج # پر کھلے گا","Terbuka di stage #","Ab Stufe #"]);      // the BOOK, SEASON PASS and new AWARDS
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
 let TR_EXACT = new Map(), TR_PATS = [], TR_CACHE = new Map();
@@ -3666,6 +3671,7 @@ const GmFail = {
   lose(stage) { const d = this.get(); const n = d.s === stage ? d.n + 1 : 1; try { localStorage.setItem(this.KEY, JSON.stringify({ s: stage, n: Math.min(99, n) })); } catch (e) {} },
   win(stage) { if (this.get().s === stage) try { localStorage.removeItem(this.KEY); } catch (e) {} },
   eased(stage) { const d = this.get(); return d.s === stage && d.n >= 2; },
+  last: [],      // the obstacle courses of the level before (so the next one gets different ones)
 };
 // ----- making one -----
 function gmRoom(tx, ty) { let n = 0; while (n < 7 && ty - n >= 0 && !solid(tx, ty - n)) n++; return n * T; }
@@ -3831,37 +3837,74 @@ function gmSetup() {      // called by loadLevel; fills LV.gm
   if (LV.custom) { for (const [k, x, y] of (LV.gmSpec || [])) { if (GM_KINDS.indexOf(k) < 0) continue; const g = gmMake(k, x, y, { ph: (x * 7 + y * 3) % 11 * 0.31, dir: 1, prize: ['coins', 'shield', 'bandage', 'ammo'][(x + y) % 4], ax: undefined });
       if (k === 'star') { g.sx = g.x; g.sy = g.y - T * 0.6; } LV.gm.push(g); } return; }
   const R = makeRng((LVSEED ^ 0x51ed270b) >>> 0), st = G.stage, easy = !Net.online && GmFail.eased(st), tier = st < 5 ? 0 : st < 10 ? 1 : 2, sp = (tier === 0 ? 0.7 : tier === 1 ? 0.85 : 1) * (easy ? 0.75 : 1);
-  const spots = gmSpots(R), used = [], far = (x, y, d) => used.every(([a, b]) => Math.abs(a - x) >= d || Math.abs(b - y) >= 5);
-  const take = (test, d) => { for (let i = 0; i < spots.length; i++) { const [x, y] = spots[i]; if (far(x, y, d || 8) && (!test || test(x, y, gmRoom(x, y)))) { spots.splice(i, 1); used.push([x, y]); return [x, y]; } } return null; };
-  const add = (k, c, o) => { const g = gmMake(k, c[0], c[1], Object.assign({ ph: R() * 3, sp, dir: 1 }, o)); LV.gm.push(g); return g; };
-  // traps: few and simple early, more later
-  let n = Math.min(tier === 0 ? 2 : tier === 1 ? 4 : 6, 1 + Math.floor(LV.w / 28) + (LV.h > 30 ? 2 : 0)); if (easy) n = Math.max(1, Math.ceil(n / 2));
-  const pool = shuffleSeeded((tier === 0 ? GM_EASY : tier === 1 ? GM_MID : GM_TRAPS).filter(k => k !== 'blob'), R).slice(0, tier + 1);
-  const need = { fire: 3 * T, saw: 2 * T, boulder: 2 * T, cannon: 2 * T, icicle: 4 * T, crusher: 4 * T, jet: 3 * T, laser: 3 * T, axe: 4 * T };
-  const trap = (k, test) => { const c = take((x, y, hh) => hh >= need[k] && (!test || test(x, y)), 8); if (!c) return false; const g = add(k, c); if (k === 'boulder' && g.path.length < 40) { LV.gm.pop(); return false; } return true; };
-  for (let i = 0, made = 0; i < n * 3 && made < n; i++) if (trap(pool[i % pool.length]) || trap('saw')) made++;
+  // OBSTACLE COURSES: things that work together (bounce up for a star, run from a boulder, swing over a saw...), not single things dropped around
+  const need = { fire: 3, saw: 2, boulder: 2, cannon: 2, icicle: 4, crusher: 4, jet: 3, laser: 3, axe: 4, rope: 6, launch: 6, mover: 6, secret: 5, blink: 4, seesaw: 4, bonk: 4, mushroom: 3, arrow: 2, star: 0 };
+  const open = (x, y, hh) => { for (let i = 0; i < hh; i++) if (solid(x, y - i)) return false; return true; };
+  const ground = (x, y0, hh) => { for (const dy of [0, -1, 1, -2, 2]) { const y = y0 + dy; if (x > 1 && x < LV.w - 2 && y > 2 && y < LV.h - 1 && grid[y][x] === E && open(x, y, Math.max(3, hh)) && (grid[y + 1][x] === S || grid[y + 1][x] === B || grid[y + 1][x] === ICE || grid[y + 1][x] === BEAM)) return y; } return -1; };
+  const [sx, sy] = LV.start, exitCol = LV.exitX < LV.w * T ? Math.floor(LV.exitX / T) : -99;
+  const reach = easyMap(), seen = reach.from([reach.start]);
+  const taken = [], free = (x, y) => (Math.abs(x - sx) >= 9 || Math.abs(y - sy + 1) >= 8) && Math.abs(x - exitCol) >= 4 && taken.every(([a, b2, y2]) => x < a - 2 || x > b2 + 2 || Math.abs(y - y2) >= 6)
+    && !LV.ents.some(e => e.k === 'f' && Math.abs(e.tx - x) < 2 && Math.abs(e.fy - 1 - y) < 3) && !LV.doors.some(d => Math.abs(d.x - x) < 3 && y >= d.y1 - 3 && y <= d.y2 + 1) && !(LV.gates || []).some(d => Math.abs(d.x - x) < 2) && !(LV.portals || []).some(q => [q.a, q.b].some(c => Math.abs(c[0] - x) < 3 && Math.abs(c[1] - 1 - y) < 4));
+  const stars = () => LV.gm.filter(g => g.k === 'star').length;
+  const build = (c, x0, y0, flip) => {      // put one course down starting at column x0; returns how many of its pieces fit
+    const made = [], len = c.len; let want = 0;
+    for (const [k, dx, o] of c.parts) {
+      const x = x0 + (flip ? len - dx : dx); if (k === 'star' && stars() + made.filter(g => g.k === 'star').length >= 3) continue; want++;
+      if (!free(x, y0)) continue;
+      if (k === 'star') { let h = o.h; while (h > 2 && (solid(x, y0 + 1 - h) || solid(x, y0 + 2 - h))) h--; if (x < 2 || x > LV.w - 3) continue; const g = gmMake('star', x, y0, { ph: R() * 6, sp: 1 }); g.sx = (x + 0.5) * T; g.sy = (y0 + 1) * T - h * T; made.push(g); continue; }
+      const y = ground(x, y0, need[k]); if (y < 0 || !seen[y * LV.w + x]) continue;
+      const g = gmMake(k, x, y, Object.assign({ ph: R() * 0.4 + (o && o.ph !== undefined ? o.ph + c.wave : c.wave), sp, dir: 1 }, k === 'bonk' ? { prize: R.pick(['coins', 'coins', 'coins', 'shield', 'bandage', 'ammo']) } : {}));
+      if (k === 'saw') g.amp = Math.min(g.amp, T);
+
+      if (k === 'boulder' && g.path.length < 40) continue;
+      if (k === 'launch') { let clear = true; for (let i = 1; i <= 8; i++) if (x + i >= LV.w - 3 || solid(x + i, y - 2) || solid(x + i, y - 3)) clear = false; if (!clear) continue; }
+      made.push(g);
+    }
+    // a course only counts if its main pieces made it in
+    const main = made.filter(g => g.k !== 'star').length, all = c.parts.filter(q => q[0] !== 'star').length;
+    if (main < Math.max(2, Math.ceil(all * 0.65)) || (c.must && !made.some(g => g.k === c.must))) return 0;
+    for (const g of made) LV.gm.push(g);
+    const xs = made.map(g => g.tx); taken.push([Math.min(...xs), Math.max(...xs), y0]); return made.length;
+  };
+  // each course: tier it appears from, length in tiles, the pieces [kind, how far along, extras]
+  const COURSES = [
+    { id: 'spring', t: 0, len: 9, must: 'mushroom', parts: [['mushroom', 0], ['star', 0, { h: 7 }], ['bonk', 3], ['saw', 6], ['mushroom', 9]] },
+    { id: 'sawdash', t: 0, len: 11, must: 'saw', parts: [['arrow', 0], ['saw', 4], ['saw', 8], ['mushroom', 11], ['star', 11, { h: 7 }]] },
+    { id: 'geysers', t: 0, len: 11, must: 'jet', parts: [['jet', 2, { ph: 0 }], ['jet', 5, { ph: 1.1 }], ['jet', 8, { ph: 2.2 }], ['mushroom', 11], ['star', 11, { h: 6 }]] },
+    { id: 'wheels', t: 0, len: 11, must: 'fire', parts: [['fire', 2, { ph: 0 }], ['bonk', 6], ['fire', 10, { ph: 3.14 }], ['star', 6, { h: 5 }]] },
+    { id: 'ropeswing', t: 0, len: 10, must: 'rope', parts: [['rope', 4], ['saw', 4], ['saw', 8], ['star', 8, { h: 4 }], ['bonk', 0]] },
+    { id: 'lift', t: 0, len: 9, must: 'mover', parts: [['mover', 1], ['star', 1, { h: 6 }], ['secret', 6], ['star', 6, { h: 3 }], ['saw', 9]] },
+    { id: 'bridge', t: 0, len: 10, must: 'blink', parts: [['blink', 1], ['saw', 3], ['saw', 7], ['star', 5, { h: 4 }], ['bonk', 10]] },
+    { id: 'bonkrow', t: 0, len: 12, must: 'bonk', parts: [['bonk', 0], ['bonk', 2], ['jet', 5], ['bonk', 8], ['star', 8, { h: 5 }], ['secret', 12]] },
+    { id: 'boulderhop', t: 1, len: 12, must: 'boulder', parts: [['mushroom', 2], ['star', 2, { h: 7 }], ['mushroom', 7], ['boulder', 12]] },
+    { id: 'cannonalley', t: 1, len: 11, must: 'cannon', parts: [['mushroom', 1], ['bonk', 4], ['mushroom', 7], ['star', 7, { h: 6 }], ['cannon', 11]] },
+    { id: 'flyover', t: 1, len: 11, must: 'launch', parts: [['launch', 0], ['jet', 5, { ph: 0 }], ['fire', 9], ['star', 5, { h: 6 }], ['star', 9, { h: 6 }]] },
+    { id: 'icehall', t: 1, len: 12, must: 'icicle', parts: [['arrow', 0], ['icicle', 3, { ph: 0 }], ['icicle', 6, { ph: 0.4 }], ['icicle', 9, { ph: 0.8 }], ['bonk', 12]] },
+    { id: 'lasers', t: 1, len: 10, must: 'laser', parts: [['laser', 2, { ph: 0 }], ['laser', 6, { ph: 1 }], ['laser', 10, { ph: 2 }], ['bonk', 4], ['star', 8, { h: 4 }]] },
+    { id: 'seesaw', t: 2, len: 11, must: 'axe', parts: [['seesaw', 2], ['star', 2, { h: 5 }], ['axe', 7], ['bonk', 11]] },
+    { id: 'crushrun', t: 2, len: 12, must: 'crusher', parts: [['arrow', 0], ['crusher', 3, { ph: 0 }], ['crusher', 6, { ph: 0.6 }], ['crusher', 9, { ph: 1.2 }], ['mushroom', 12], ['star', 12, { h: 7 }]] },
+    { id: 'chaos', t: 2, len: 12, parts: [['fire', 2], ['mushroom', 5], ['star', 5, { h: 7 }], ['saw', 8], ['cannon', 12]] },
+    { id: 'axerow', t: 2, len: 10, must: 'axe', parts: [['axe', 2, { ph: 0 }], ['bonk', 5], ['axe', 8, { ph: 1.7 }], ['star', 5, { h: 5 }]] },
+  ];
+  // not the same courses as the level before (online everyone must get the same ones, so only the seed decides there)
+  const last = Net.online ? [] : GmFail.last, pool = shuffleSeeded(COURSES.filter(c => c.t <= tier), R);
+  pool.sort((a, b2) => (last.includes(a.id) ? 1 : 0) - (last.includes(b2.id) ? 1 : 0) || (tier > 0 ? (b2.t > 0) - (a.t > 0) : 0));
+  let want = tier === 0 ? 1 : tier === 1 ? 2 : 3; want = Math.min(want + (LV.w >= 150 || LV.h > 40 ? 1 : 0), 4); if (easy) want = Math.max(1, want - 1);
+  const used = [], spots = gmSpots(R);
+  const place = (list, filter) => { for (const c0 of list) { if (used.includes(c0.id)) continue; const c = Object.assign({ wave: R() * 3 }, c0), flip = R.ch(0.35) && !['sawdash', 'icehall', 'crushrun', 'flyover', 'cannonalley', 'boulderhop'].includes(c.id);
+      let tries = 0; for (const [x, y] of spots) { if (filter && !filter(x)) continue; if (!free(x, y) || x + c.len > LV.w - 3) continue; if (++tries > 40) break; if (build(c, x, y, flip)) { used.push(c.id); return true; } } } return false; };
+  for (let i = 0; i < want; i++) if (!place(pool)) break;
   // a big finale near the end of long levels
-  if (LV.w >= 80 && !easy) { const from = Math.floor(LV.w * 0.68), k = tier === 0 ? pool[0] : R.pick(['boulder', 'cannon', pool[0]]); let m = 0; for (let i = 0; i < (tier === 0 ? 1 : 2); i++) if (trap(k, x => x > from)) m++; if (m) LV.finaleX = from * T; }
+  if (LV.w >= 80 && !easy) { const from = Math.floor(LV.w * 0.66); if (place(pool, x => x > from)) LV.finaleX = from * T; }
+  if (!Net.online) GmFail.last = used.slice();
+  // holes in the floor get something to cross or dodge
   const pits = gmPits(R);
-  for (const [x, y, w] of pits.slice(0, 2)) { if (tier === 2 && LV.gm.filter(g => g.k === 'blob').length < 1 && w <= 4) { const g = gmMake('blob', x, y, { ph: R() * 2, sp, dir: 1 }); g.x = (x + w / 2) * T; g.base = g.y + 1.8 * T; LV.gm.push(g); } else if (!LV.gm.some(q => q.k === 'mover' && q.ax)) { const g = gmMake('mover', x, y, { ph: R() * 6, sp: 1, dir: 1, ax: Math.max(0, (w - 2) * T / 2), ay: 0 }); g.x = (x + w / 2) * T; g.cy = g.y; LV.gm.push(g); } }
-  // fun things that move
-  const stars = [];
-  const star = (x, y, o) => { if (stars.length < 3) { const g = Object.assign(gmMake('star', Math.floor(x / T), Math.floor(y / T), { ph: R() * 6, sp: 1 }), o, { sx: x, sy: y }); stars.push(g); LV.gm.push(g); } };
-  const secret = take((x, y, hh) => hh >= 5 * T && solid(x - 1, y + 1) && solid(x + 1, y + 1), 6); if (secret) { const g = add('secret', secret); star(g.x, g.y - 2.1 * T - 20, { hidden: g }); }
-  const fun = shuffleSeeded(['lift', 'blink', 'seesaw', 'rope', 'mushroom', 'launch', 'arrow'], R); let made = 0;
-  for (const f of fun) {
-    if (made >= (tier === 0 ? 2 : 3)) break;
-    if (f === 'lift') { const c = take((x, y, hh) => hh >= 6 * T, 6); if (!c) continue; const g = add('mover', c, { sp: 1 }); star(g.x, g.cy - g.ay - 24); }
-    else if (f === 'blink') { const c = take((x, y, hh) => hh >= 5 * T && !solid(x + 4, y - 3) && !solid(x + 2, y - 3), 6); if (!c) continue; const g = add('blink', c, { sp: 1 }); star(g.x + 4 * T, g.y - 2.1 * T - 26); }
-    else if (f === 'rope') { const c = take((x, y, hh) => hh >= 6 * T, 6); if (!c) continue; add('rope', c); }
-    else if (f === 'seesaw') { const c = take((x, y, hh) => hh >= 4 * T && !solid(x - 2, y - 2) && !solid(x + 2, y - 2), 6); if (!c) continue; add('seesaw', c); }
-    else if (f === 'launch') { const c = take((x, y, hh) => { if (hh < 6 * T) return false; for (let i = 1; i <= 8; i++) if (x + i >= LV.w - 3 || solid(x + i, y - 2) || solid(x + i, y - 3)) return false; return true; }, 8); if (!c) continue; add('launch', c); }
-    else { const c = take(null, 5); if (!c) continue; add(f === 'arrow' ? 'arrow' : 'mushroom', c); }
-    made++;
-  }
-  for (let i = 0; i < 2; i++) { const c = take((x, y, hh) => hh >= 4 * T, 5); if (c) add('bonk', c, { prize: R.pick(['coins', 'coins', 'shield', 'bandage', 'ammo']) }); }
-  while (stars.length < 3) { const c = take((x, y, hh) => hh >= 3 * T, 5); if (!c) break; star((c[0] + 0.5) * T, (c[1] + 1) * T - 2.2 * T); }
-  if (LV.w >= 60 || LV.h >= 28) { const mid = LV.h >= 28 ? [LV.w / 2, LV.h / 2] : [LV.w * 0.52, LV.start[1]]; let best = -1, bd = 1e9; spots.forEach(([x, y], i) => { const d = Math.abs(x - mid[0]) + Math.abs(y - mid[1]) * 2; if (far(x, y, 4) && d < bd) { bd = d; best = i; } }); if (best >= 0) { const c = spots.splice(best, 1)[0]; used.push(c); add('flag', c); } }
+  for (const [x, y, w] of pits.slice(0, 2)) { if (tier === 2 && !LV.gm.some(q => q.k === 'blob') && w <= 4) { const g = gmMake('blob', x, y, { ph: R() * 2, sp, dir: 1 }); g.x = (x + w / 2) * T; g.base = g.y + 1.8 * T; LV.gm.push(g); } else if (!LV.gm.some(q => q.k === 'mover' && q.ax)) { const g = gmMake('mover', x, y, { ph: R() * 6, sp: 1, dir: 1, ax: Math.max(0, (w - 2) * T / 2), ay: 0 }); g.x = (x + w / 2) * T; g.cy = g.y; LV.gm.push(g); } }
+  // small levels / towers where no course fits: a few single things so they are never bare
+  const spare = (k, o) => { for (let i = 0; i < spots.length; i++) { const [x, y] = spots[i]; if (!free(x, y) || gmRoom(x, y) < (need[k] || 3) * T) continue; const g = gmMake(k, x, y, Object.assign({ ph: R() * 3, sp, dir: 1 }, o)); if (k === 'saw') g.amp = Math.min(g.amp, T); LV.gm.push(g); taken.push([x, x, y]); spots.splice(i, 1); return g; } return null; };
+  if (!LV.gm.some(g => gmTrap(g.k))) spare(R.pick(tier === 0 ? GM_EASY : GM_MID.filter(k => k !== 'boulder')));
+  while (stars() < 3) { const g = spare('star', {}); if (!g) break; g.sx = g.x; g.sy = g.y - 2.2 * T; }
+  if (LV.w >= 60 || LV.h >= 28) { const mid = LV.h >= 28 ? [LV.w / 2, LV.h / 2] : [LV.w * 0.52, LV.start[1]]; let best = -1, bd = 1e9; spots.forEach(([x, y], i) => { const d = Math.abs(x - mid[0]) + Math.abs(y - mid[1]) * 2; if (free(x, y) && d < bd) { bd = d; best = i; } }); if (best >= 0) { const [x, y] = spots.splice(best, 1)[0]; LV.gm.push(gmMake('flag', x, y, { sp: 1 })); } }
 }
 function gmZombies() {      // fair numbers: fewer where there are many traps, never right on top of one, and always at least a handful
   if (!CONFIG.gimmicks || LV.tutorial || LV.custom || LV.boss) return;
@@ -4390,8 +4433,8 @@ function shopItems(tab) {
   const p = G.players[0], items = [], g = p.guns[p.gi], lv = g.lv || 0;
   if (tab === 'throw') return THROWS.map(d => { const have = p.throws[d.id] || 0; return { label: d.name + (have ? '  (have ' + have + ')' : ''), sub: d.blurb + '  \u00b7  +' + d.pack, price: d.price, can: have + d.pack <= 12, ico: () => drawThrowIcon(d.id), buy: () => { p.throws[d.id] = have + d.pack; if (!p.thrSel || !(p.throws[p.thrSel] > 0)) p.thrSel = d.id; } }; });
   if (tab === 'abil') return ABILS.map(d => { const own = abilOwned(p, d.id), at = p.abil.eq.indexOf(d.id); return { label: d.name, sub: own ? (at >= 0 ? 'equipped (key ' + (at ? 'Y' : 'C') + ') \u00b7 click to take out' : 'click to equip') : d.blurb + '  \u00b7  ' + d.cd + 's', price: own ? 0 : d.price, tagText: own ? (at >= 0 ? 'SLOT ' + (at + 1) : 'OWNED') : null, tagCol: at >= 0 ? UI.gold : UI.green, ico: () => drawAbilTag(d, -22, -14, 44, 28, true), act: own ? () => 'Skill ' + d.name + ': ' + equipAbility(p, d.id) : null, buy: () => buyAbility(p, d.id) }; });
-  if (tab === 'guns') return GUN_LIST.filter(id => !p.guns.some(x => x.id === id)).map(id => ({ label: GUNS[id].name, sub: GUNS[id].blurb, price: GUNS[id].price, gun: id, tier: GUNS[id].tier, buy: () => giveGun(p, id) }));
-  if (lv < 5) items.push({ label: 'Upgrade ' + GUNS[g.id].name, sub: 'Lv ' + lv + ' > ' + (lv + 1) + ': +25% damage, bigger mag', price: Math.round(30 * Math.pow(1.7, lv)), gun: g.id, buy: () => { g.lv = lv + 1; g.mag = magOf(g); } });
+  if (tab === 'guns') return GUN_LIST.filter(id => !p.guns.some(x => x.id === id)).map(id => ({ label: GUNS[id].name, sub: GUNS[id].blurb, price: GUNS[id].price, gun: id, tier: GUNS[id].tier, buy: () => giveGun(p, id), ...(G.stage < GUN_STAGE[GUNS[id].tier] ? { can: false, locked: GUN_STAGE[GUNS[id].tier], tagText: 'STAGE ' + GUN_STAGE[GUNS[id].tier], tagCol: '#ff8a7a' } : {}) }));
+  if (lv < 5) items.push({ label: 'Upgrade ' + GUNS[g.id].name, sub: 'Lv ' + lv + ' > ' + (lv + 1) + ': +25% damage, bigger mag', price: Math.round(60 * Math.pow(1.8, lv)), gun: g.id, buy: () => { g.lv = lv + 1; g.mag = magOf(g); } });
   else items.push({ label: GUNS[g.id].name + ' is MAXED', sub: 'level 5 - switch guns to upgrade another', price: 0, maxed: true, gun: g.id });
   if (tab !== 'gear') items.push(...shopItems('guns'));      // no tab = everything (used by tests)
   items.push({ label: 'Turret  (have ' + p.turretInv + ')', sub: touchUI ? 'hold it in the hotbar, tap FIRE' : 'hotbar slot or Z, shoots for 35 s', price: 60, buy: () => { p.turretInv++; } });
@@ -4406,7 +4449,7 @@ function shopItems(tab) {
 }
 function buyItem(it) {
   const p = G.players[0];
-  if (!it || it.maxed || it.can === false) { SFX.play('nope'); return; }
+  if (!it || it.maxed || it.can === false) { SFX.play('nope'); if (it && it.locked) toast('Unlocks at stage ' + it.locked, '#ff8a7a', 1.6); return; }
   if (it.act) { const msg = it.act(); SFX.play('menu'); toast(msg, '#7dff8a', 1.6); p.snap = snapOf(p); if (G.career) Career.save(); return; }
   if (G.coins < it.price) { SFX.play('nope'); toast('Not enough coins - farm more zombies!', '#ff8a7a', 1.4); return; }
   G.coins -= it.price; it.buy(); p.snap = snapOf(p); if (G.career) { G.coinStart = G.coins; Career.save(); } SFX.play('buy'); toast('Bought: ' + it.label.replace(/ +\(.*\)/, ''), '#7dff8a', 1.4);
@@ -4476,7 +4519,7 @@ function dropItem(type, x, y, gun, still) {
 }
 const hasGunAny = id => G.players.some(p => p.guns.some(g => g.id === id));
 function randomGun() {     // later stages can drop rarer guns; prefers guns you don't have yet
-  const maxTier = G.stage < 3 ? 0 : G.stage < 6 ? 1 : G.stage < 10 ? 2 : 3, pool = GUN_LIST.filter(id => GUNS[id].tier <= maxTier), mine = G.players[0].guns.map(g => g.id), fresh = pool.filter(id => !mine.includes(id));
+  const maxTier = dropTier(), pool = GUN_LIST.filter(id => GUNS[id].tier <= maxTier), mine = G.players[0].guns.map(g => g.id), fresh = pool.filter(id => !mine.includes(id));
   const list = fresh.length ? fresh : pool; return list[Math.floor(Math.random() * list.length)];
 }
 const cleanStage = v => { v = Math.floor(+v); return Number.isFinite(v) ? clamp(v, 0, 100000) : 0; };
@@ -5200,7 +5243,7 @@ function hurtPlayer(p, dmg, dir, raw) {
   if (!p || p.inv > 0 || screen !== 'play' || p.hp <= 0 || p.dead || p.downed) return;
   if (p.petGuard && !raw && dmg > 0) { p.petGuard = 0; numPop(p.x + p.w / 2, p.y - 10, 'BLOCKED!', '#5ad1ff'); p.inv = CONFIG.iframes * 0.6; return; }
   if (p === G.players[0] && dmg > 0) G.lvlHits = (G.lvlHits || 0) + 1;      // for 'a level without a hit'
-  if (raw) dmg *= mercy(); else dmg *= mercy() * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
+  if (raw) dmg *= mercy(); else dmg *= squadDmg() * mercy() * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
   misHit(p);
   if (p.shield > 0) {      // the shield soaks up damage first
     const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; p.shieldFlash = 0.35; numPop(p.x + p.w / 2, p.y - 6, '-' + Math.round(ab), '#5ad1ff'); burst(p.x + p.w / 2, p.y + 20, 6, { colors: ['#5ad1ff', '#ffffff'], smin: 80, smax: 220, life: 0.3 }); SFX.play('stun', 0.05);
@@ -5237,7 +5280,7 @@ function openFurn(f) {
   const coins = Math.random() < 0.55 ? 3 + Math.floor(Math.random() * 6) + G.stage : 0; if (coins) { dropCoins(x, y, coins); SFX.play('open'); }
   if (!f.loot.length) { if (!coins) { SFX.play('emptyFurn'); numPop(x, f.y - 6, 'empty...', '#bbb'); } return; }
   SFX.play('open'); burst(x, y, 8, { colors: ['#ffe07a', '#fff'], smin: 60, smax: 200, life: 0.4 });
-  for (const l of f.loot) { if (GUNS[l]) dropItem('gun', x, y, l); else dropItem(l, x, y); G.items[G.items.length - 1].vx *= 0.5; }
+  for (const l of f.loot) { if (GUNS[l]) dropItem('gun', x, y, !LV.custom && !LV.tutorial && GUNS[l].tier > dropTier() ? randomGun() : l); else dropItem(l, x, y); G.items[G.items.length - 1].vx *= 0.5; }
 }
 function openDoor(d, fromFriend) {
   if (d.open) return;
@@ -5779,7 +5822,9 @@ function dropCoins(x, y, v) {
   for (let i = 0; i < n; i++) { dropItem('coin', x, y); const it = G.items[G.items.length - 1]; it.val = Math.floor(v / n) + (i < v % n ? 1 : 0); it.w = 16; it.h = 16; it.vx = rand(-140, 140); it.vy = rand(-460, -260); }
 }
 const teamN = () => Math.max(G.n, typeof Net !== 'undefined' && Net.online ? Net.count() : 1);      // how many players share this level (bots or real)
-const zScale = () => (1 + 0.3 * (teamN() - 1)) * (1 + DIFFSTEP.hp * (DSTAGE() - 1));     // zombie HP grows every stage (half as fast as before: the game was getting too hard)
+const SQUAD = { hp: 1.5, dmg: 1.25 };      // playing together is harder (playtest: two players reached stage 12 in 5 minutes). Alone: unchanged
+const squadHp = () => teamN() > 1 ? SQUAD.hp : 1, squadDmg = () => teamN() > 1 ? SQUAD.dmg : 1;
+const zScale = () => squadHp() * (1 + 0.3 * (teamN() - 1)) * (1 + DIFFSTEP.hp * (DSTAGE() - 1));     // zombie HP grows every stage (half as fast as before: the game was getting too hard)
 function makeElite(z) {     // tougher glowing zombie (more of them in later stages)
   z.elite = true; z.hp *= 2; z.max *= 2; const ow = z.w, oh = z.h, ox = z.x, oy = z.y; z.w = Math.round(z.w * 1.15); z.h = Math.round(z.h * 1.15); z.x -= (z.w - ow) / 2; z.y -= z.h - oh;
   if (hitTile(z)) { z.w = ow; z.h = oh; z.x = ox; z.y = oy; }      // no room to grow: stay normal size
@@ -6033,7 +6078,7 @@ function separateZombies() {
 const bossTier = st => st >= 15 ? Math.min(6, Math.floor(st / 5) - 2) : 0;      // stage 15 = 1, 20 = 2, 25 = 3 ... (tougher bosses: more HP, new METEOR attack, nastier helpers)
 function spawnBoss(tx, fy) {
   const v = LV.boss, loop = Math.floor((DSTAGE() - 1) / 3), sc = v.scale || 1, tier = bossTier(G.stage);
-  const hp = Math.round(1500 * (v.hpm || 1) * (1 + 0.6 * (teamN() - 1)) * (1 + 0.25 * Math.min(loop, 30) + 0.06 * Math.max(0, loop - 30)) * (1 + 0.3 * tier) * (v.traits.includes('tank') ? 1.4 : 1));
+  const hp = Math.round(1500 * (v.hpm || 1) * squadHp() * (1 + 0.6 * (teamN() - 1)) * (1 + 0.25 * Math.min(loop, 30) + 0.06 * Math.max(0, loop - 30)) * (1 + 0.3 * tier) * (v.traits.includes('tank') ? 1.4 : 1));
   const w = Math.round((v.bw || 110) * sc), h = Math.round((v.bh || 150) * sc);
   G.boss = { x: tx * T + 55 - w / 2, y: fy * T - h, w, h, floorY: fy * T, vx: 0, vy: 0, hp, max: hp, dir: -1, state: 'intro', t: 3, flash: 0, phase: 1, anim: 0, last: '', v, onGround: false, hitWall: 0,
     quick: 1 - Math.min(0.45, 0.07 * loop + 0.03 * tier), tier };     // later loops: shorter wind-ups
@@ -10797,7 +10842,7 @@ try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.s
 G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undefined') ? 'title' : 'lang'; G.card = 0; SFX.music('menu');
 Account.restore();
 requestAnimationFrame(frame);
-window.DD = { cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

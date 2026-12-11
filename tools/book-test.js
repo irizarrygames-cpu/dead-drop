@@ -21,7 +21,7 @@ const In = o => Object.assign({ x: 0, jump: false, down: false, sprint: false, s
 const T = 32;
 const noErr = f => { try { f(); return ''; } catch (e) { return e.message + ' ' + (e.stack || '').split('\n')[1]; } };
 const clickAt = (D, r) => { D.mouse.x = r[0] + r[2] / 2; D.mouse.y = r[1] + r[3] / 2; D.onClick(); };
-const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.exitLock = false; G.need = G.left = 0; if (G.mis) G.mis.state = 'done'; p.x = L.exitX + 40; if (L.exitY !== undefined) { p.x = L.exitX; p.y = L.exitY - p.h; } for (let f = 0; f < 40 && D.screen === 'play'; f++) D.tick(1 / 60, [In()]); };
+const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.zs.filter(z => z.type !== 'nest'); G.exitLock = false; G.need = G.left = 0; if (G.mis) G.mis.state = 'done'; p.x = L.exitX + 40; if (L.exitY !== undefined) { p.x = L.exitX; p.y = L.exitY - p.h; } for (let f = 0; f < 40 && D.screen === 'play'; f++) D.tick(1 / 60, [In()]); };
 
 // ================= 1. WHAT THE BOOK LISTS =================
 { const D = boot({});

@@ -251,8 +251,9 @@ D.touchUI = false;
 custom(50, 20, L => { flat(L); L.start = [5, 14]; L.ents.push({ k: 'z', type: 'brute', tx: 12, fy: 14 }); });
 D.startRun(1); p = D.G.players[0]; D.G.zs[0].hp = 1; run(60, () => ({ shoot: true })); run(150, () => { invuln(); return { x: 1 }; });
 ok(D.G.coins >= 8, 'killing zombies drops coins you collect (' + D.G.coins + ')');
-D.G.coins = 5000; const items = () => D.shopItems();
-D.buyItem(items().find(i => i.gun === 'sniper' && !i.label.startsWith('Upgrade'))); ok(p.guns.some(g => g.id === 'sniper') && D.G.coins === 5000 - 170, 'shop sells guns');
+D.G.coins = 5000; D.G.stage = 10; const items = () => D.shopItems();      // rare guns open at stage 10
+D.buyItem(items().find(i => i.gun === 'sniper' && !i.label.startsWith('Upgrade'))); ok(p.guns.some(g => g.id === 'sniper') && D.G.coins === 5000 - D.GUNS.sniper.price, 'shop sells guns');
+D.G.stage = 1;
 { const g0 = p.guns[p.gi]; D.buyItem(items()[0]); ok(g0.lv === 1, 'shop upgrades your gun'); }
 D.buyItem(items().find(i => i.label.startsWith('Turret'))); ok(p.turretInv === 1, 'shop sells turrets');
 D.buyItem(items().find(i => i.label.startsWith('Max HP'))); ok(D.maxHp(p) === 120, 'shop upgrades max HP');
@@ -1078,7 +1079,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.shopPage = 99; D.shopPageItems(); ok(D.shopPage === pg.pages - 1, 'page number stays in range'); D.screen = 'play'; D.render();
   D.shopTab = 'gear'; ok(D.shopPageItems().items.every(i => !i.tier), 'GEAR tab has upgrades, turrets and bandages');
   D.G.stage = 1; ok(Array.from({ length: 40 }, () => D.randomGun()).every(id => D.GUNS[id].tier === 0), 'early stages only drop common guns');
-  D.G.stage = 12; ok(Array.from({ length: 200 }, () => D.randomGun()).some(id => D.GUNS[id].tier === 3), 'late stages can drop legendary guns'); }
+  D.G.stage = 50; ok(Array.from({ length: 200 }, () => D.randomGun()).some(id => D.GUNS[id].tier === 3), 'late stages can drop legendary guns'); }
 // ---------- 11e. full screen + smaller PC UI ----------
 { global.innerWidth = 1920; global.innerHeight = 1080; D.fit(); ok(D.H === 760 && Math.abs(D.W / D.H - 16 / 9) < 0.01, 'big PC window: the game fills the screen (' + D.W + 'x' + D.H + ') and shows more world');
   ok(D.VM.s > 1.3 && D.VM.s < 1.5, 'menus scale to fit the bigger screen');

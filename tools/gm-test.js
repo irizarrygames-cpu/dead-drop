@@ -34,7 +34,10 @@ D.startRun(1); D.screen = 'play';
 }
 // ---------- same seed = same things; early stages gentle; losing twice eases ----------
 { const sig = () => JSON.stringify(gms().map(g => [g.k, g.tx, g.ty, +g.ph.toFixed(4)]));
-  load(0, 12, 55); const a = sig(); load(0, 12, 55); ok(sig() === a, 'the same seed puts the same things in the same places (online friends)');
+  { let same = 0, n = 0; for (let m = 0; m < 200; m += 5) { if (D.MAPS[m].gen === 2) continue; n++; D.Net.online = true; D.GmFail.last = ['spring', 'wheels']; load(m, 12, 55 + m); const a = sig(); D.GmFail.last = []; load(m, 12, 55 + m); if (sig() === a) same++; D.Net.online = false; } ok(same === n, 'online, the same seed puts the same things in the same places for everyone (' + same + '/' + n + ')'); }
+  { let linked = 0, n = 0, diff = 0; for (let m = 0; m < 300; m += 4) { if (D.MAPS[m].gen === 2) continue; D.GmFail.last = []; load(m, 8, m + 3); const g = gms(); n++; if (g.some(q => D.GM_TRAPS.includes(q.k) && g.some(o => o !== q && !D.GM_TRAPS.includes(o.k) && o.k !== 'flag' && Math.abs(o.tx - q.tx) <= 7 && Math.abs(o.ty - q.ty) <= 4))) linked++; const a = D.GmFail.last.slice(); load(m, 8, m + 4); if (a.length && D.GmFail.last.some(x => !a.includes(x))) diff++; }
+    ok(linked > n * 0.75, 'traps come as obstacle courses with something to use nearby (' + linked + '/' + n + ' levels)'); ok(diff > n * 0.7, 'the next level gets different courses (' + diff + '/' + n + ')'); }
+  const a = '';
   let early = 0, late = 0, eased = 0; const types = new Set(); for (let m = 0; m < 300; m += 6) { if (D.MAPS[m].gen === 2) continue; load(m, 2, m); const e = gms().filter(g => D.GM_TRAPS.includes(g.k)); early += e.length; e.forEach(g => types.add(g.k)); load(m, 15, m); late += gms().filter(g => D.GM_TRAPS.includes(g.k)).length; D.GmFail.lose(15); D.GmFail.lose(15); load(m, 15, m); eased += gms().filter(g => D.GM_TRAPS.includes(g.k)).length; D.GmFail.win(15); }
   ok(early < late * 0.6 && [...types].every(k => ['saw', 'fire', 'jet'].includes(k)), 'early stages: only a few easy traps (' + early + ' vs ' + late + ' later: ' + [...types] + ')');
   ok(eased < late * 0.8, 'after losing a stage twice there are fewer traps (' + eased + ' vs ' + late + ')');
@@ -72,4 +75,15 @@ const put = (x, y) => { const p = D.G.players[0]; Object.assign(p, { x: x - p.w 
   ok(!err && gms().length === D.GM_KINDS.length, 'a level with all of them plays ' + err.slice(0, 300)); D.toTitle(); }
 // ---------- random play ----------
 { let err = [], n = 0; D.startRun(1); for (let m = 0; m < D.MAPS.length; m += 11) { try { load(m, 1 + m % 30, m * 3); const p = D.G.players[0]; for (const g of gms().slice(0, 12)) { put(g.x, g.y); p.inv = 99; for (let i = 0; i < 40; i++) { p.hp = 100; D.tick(1 / 60, [Object.assign(D.idleInput(), { x: Math.sin(i / 7) > 0 ? 1 : -1, jump: i % 23 < 8, jumpP: i % 23 === 0, shoot: i % 5 === 0 })]); } D.screen = 'play'; D.render(); n++; if (![p.x, p.y].every(Number.isFinite)) throw new Error('NaN at ' + g.k); } } catch (e) { err.push(D.MAPS[m].name + ': ' + e.message); } } ok(!err.length, 'played next to ' + n + ' things on many maps, no errors ' + err.slice(0, 3)); }
+  // ---------- harder squads + guns that are earned ----------
+  { D.startRun(1); const solo = D.zScale(); D.startRun(2); const duo = D.zScale(); D.startRun(3); const trio = D.zScale();
+    ok(Math.abs(solo - 1) < 1e-9 && Math.abs(duo / (1.3 * 1.5) - 1) < 1e-9 && Math.abs(trio / (1.6 * 1.5) - 1) < 1e-9, 'squads: zombies 1.5x tougher than before; alone unchanged (' + solo + ' / ' + duo.toFixed(2) + ' / ' + trio.toFixed(2) + ')');
+    const bite = n => { D.startRun(n); D.G.stage = 12; D.screen = 'play'; const p = D.G.players[0]; p.inv = 0; p.shield = 0; p.shields = 0; p.petGuard = 0; p.petRev = 0; p.pw = {}; p.cls = null; const h = p.hp; D.hurtPlayer(p, 40, 1); return h - p.hp; };
+    const a = bite(1), b = bite(2); ok(b > a && b <= Math.ceil(a * 1.3) + 1, 'squads: hits are a bit harder (' + a + ' -> ' + b + ')');
+    const best = st => { D.startRun(1); D.G.stage = st; let t = 0; for (let i = 0; i < 1500; i++) t = Math.max(t, D.GUNS[D.randomGun()].tier); return t; };
+    ok(best(1) === 0 && best(9) === 0 && best(10) === 1 && best(24) === 1 && best(25) === 2 && best(49) === 2 && best(50) === 3, 'drops: rare from stage 10, epic from 25, legendary only from 50');
+    const buy = st => { D.startRun(1); D.G.stage = st; D.G.coins = 1e6; return D.shopItems('guns'); };
+    ok(buy(49).filter(i => D.GUNS[i.gun].tier === 3).every(i => i.can === false) && buy(50).filter(i => D.GUNS[i.gun].tier === 3).every(i => i.can !== false), 'shop: legendary guns can only be bought from stage 50');
+    { const items = buy(1), r = items.find(i => i.gun === 'royal_minigun'); D.buyItem(r); ok(!D.G.players[0].guns.some(g => g.id === 'royal_minigun') && D.G.coins === 1e6 && r.price >= 8000, 'a locked gun cannot be bought and costs nothing (' + r.price + ' coins later)'); }
+    D.startRun(1); D.G.stage = 3; D.screen = 'play'; let high = 0; for (let i = 0; i < 200; i++) { D.G.items = []; D.openFurn({ x: 100, y: 100, w: 40, h: 40, loot: ['flamer', 'smg'], open: false }); for (const it of D.G.items) if (it.type === 'gun') high = Math.max(high, D.GUNS[it.gun].tier); } ok(high === 0, 'cabinets give no rare guns before stage 10'); D.toTitle(); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
