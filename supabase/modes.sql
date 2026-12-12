@@ -12,9 +12,9 @@ create table if not exists public.mode_scores (
   primary key (user_id, mode, day)
 );
 
--- Medium boards are 'rush', 'daily', 'survival', 'defense'; Easy boards end in -easy, Hard boards end in -hard
+-- Medium boards are 'rush', 'daily', 'survival', 'defense'; Easy boards end in -easy, Hard boards end in -hard, party boards have -p2, -p3 or -p4
 alter table public.mode_scores drop constraint if exists mode_scores_mode_check;
-alter table public.mode_scores add constraint mode_scores_mode_check check (mode in ('rush', 'daily', 'survival', 'defense', 'rush-hard', 'daily-hard', 'survival-hard', 'defense-hard', 'rush-easy', 'daily-easy', 'survival-easy', 'defense-easy', 'weekly', 'weekly-hard', 'weekly-easy'));
+alter table public.mode_scores add constraint mode_scores_mode_check check (mode ~ '^(rush|daily|survival|defense|weekly)(-p[234])?(-easy|-hard)?$');
 
 -- nobody touches the table directly: only through the two functions below
 alter table public.mode_scores enable row level security;

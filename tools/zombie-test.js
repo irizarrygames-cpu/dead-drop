@@ -598,7 +598,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   ok(D.DIFFSTEP.hp === 0.045 && D.DIFFSTEP.dmg === 0.0175 && D.DIFFSTEP.spd === 0.006, 'difficulty steps are half of the old ones (game is 2x easier)');
   // --- career ---
   D.startRun(1); ok(!D.G.career && !store.dd_career, 'a normal run is not career and saves no career');
-  D.startCareer(false); { const G = D.G, p = G.players[0]; ok(G.career && G.n === 1 && D.screen === 'play' && G.stage === 1, 'PLAY CAREER starts a single-player run at stage 1');
+  D.startCareer(false); D.G.endT = 1; D.closeStory(); { const G = D.G, p = G.players[0]; ok(G.career && G.n === 1 && D.screen === 'play' && G.stage === 1, 'PLAY CAREER starts a single-player run at stage 1');
     p.guns.push({ id: 'shotgun', mag: 6, res: 20, lv: 2 }); G.coins = 77; G.stage = 6; D.nextLevel(); ok(G.stage === 7, 'career goes on to the next stage');
     const sv = JSON.parse(store.dd_career || 'null'); ok(sv && sv.stage === 7 && sv.coins === 77 && sv.guns.some(g => g.id === 'shotgun' && g.lv === 2) && sv.guns[0].id === 'pistol', 'career saves stage, coins and guns every stage');
     ok(!store.dd_best, 'career does not touch your normal best stage');
@@ -620,7 +620,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     D.mouse.x = D.CAREER_NEW[0] + 10; D.mouse.y = D.CAREER_NEW[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'careermenu' && !!store.dd_career, 'NEW CAREER asks "are you sure" first (nothing erased yet)');
     D.mouse.x = D.CAREER_CONT[0] + 10; D.mouse.y = D.CAREER_CONT[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'play' && D.G.career && D.G.stage === 9, 'CONTINUE starts at the saved stage');
     D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 9999); run(260); e = ''; try { D.render(); } catch (er) { e = er.message; } ok(D.screen === 'over' && !e, 'the career game-over screen draws (RETRY STAGE)'); D.toTitle(); delete store.dd_career;
-    D.screen = 'title'; D.mouse.x = cb[0] + 10; D.mouse.y = cb[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'play' && D.G.career && D.G.stage === 1, 'with no save, PLAY CAREER starts right away'); D.toTitle(); }
+    D.screen = 'title'; D.mouse.x = cb[0] + 10; D.mouse.y = cb[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'story', 'a new career opens with the story'); D.G.endT = 1; D.closeStory(); ok(D.screen === 'play' && D.G.career && D.G.stage === 1, 'with no save, PLAY CAREER starts right away'); D.toTitle(); }
   // --- daily gift ---
   { const S = D.Streak; S.now = () => new Date(2026, 11, 1, 12); delete store.dd_streak; const c0 = D.Bank.coins;
     ok(S.canClaim() && S.info().next === 1, 'a new player can claim day 1'); ok(S.claim() === 40 && D.Bank.coins === c0 + 40, 'day 1 pays 40 coins into your bank'); ok(!S.canClaim() && S.claim() === 0 && D.Bank.coins === c0 + 40, 'you cannot claim twice the same day');

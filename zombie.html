@@ -7,6 +7,7 @@
 @font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/LilitaOne-latin-ext.woff2) format('woff2');unicode-range:U+0100-024F}
 html,body{margin:0;height:100%;background:#34439a;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0}canvas{display:block;margin:0;touch-action:none;position:fixed;left:0;top:0}</style>
 </head><body><canvas id="c" width="960" height="540"></canvas>
+<div id="boot" style="position:fixed;left:0;top:0;right:0;bottom:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1b1550;color:#ffd21e;font:42px 'Arial Black',sans-serif;pointer-events:none">DEAD DROP<span style="font-size:18px;color:#fff;margin-top:14px">Loading...</span></div>
 <script>
 'use strict';
 // DEAD DROP - side-scrolling zombie platformer. One file, no dependencies, all art + sound made in code.
@@ -773,6 +774,21 @@ function dailyExtra() {      // 5,000 more challenges: one goal, or two goals at
     out.push({ cat: 'x2-' + A[0] + '-' + C[0], id: 'x2', parts: [['x:' + A[0], na], ['x:' + C[0], nb]], n: na + nb, f: {}, mode, text: cap(one(A[1], na)) + ' and ' + one(C[1], nb) + ms, pay: pay(A[3] * na + C[3] * nb) + 20 + (mode ? 20 : 0), extra: true }); }
   return out;
 }
+function dqLocal(c) {      // a daily challenge in the chosen language (English keeps the sentence as written)
+  if (!c || !LANG || LANG === 'en') return c ? c.text : '';
+  const who = ['', 'SOLO', 'PARTNERS', 'SQUAD'][c.mode || 0], tail = who ? '  ·  ' + tr(who) : '';
+  if (c.extra) { const ms = c.mode ? DQ_MODE[c.mode][1] : '', base = ms && c.text.endsWith(ms) ? c.text.slice(0, -ms.length) : c.text, cap = t => t.charAt(0).toUpperCase() + t.slice(1); return (c.parts ? base.split(' and ') : [base]).map(t => tr(cap(t))).join(' + ') + tail; }
+  const f = c.f || {}, bits = [], base = c.mode ? c.text.slice(0, -DQ_MODE[c.mode][1].length) : c.text;
+  if (c.id === 'kills' && (f.type || f.place || f.fam || f.variant)) {
+    bits.push(tr('Kill ' + c.n + ' zombies'));
+    if (f.type) bits.push(tr(f.type));
+    if (f.place) bits.push(tr(DQ_PLACE_WORD[f.place] || f.place));
+    if (f.fam) bits.push(tr(f.fam === 'pistol' ? 'with the pistol' : 'with any ' + ((GUN_FAMILIES.find(q => q[0] === f.fam) || [0, f.fam])[1])));
+    if (f.variant) { const v = GUN_VARIANTS.find(q => q.k === f.variant); bits.push(v ? v.name : f.variant); }
+  } else bits.push(tr(base));
+  return bits.join('  ·  ') + tail;
+}
+const DQ_PLACE_WORD = { arena: 'boss arena', moon: 'moon base', lab: 'portal lab', ice: 'ice cave', office: 'office tower' };
 function gunInfo(p) { const g = p && p.guns && p.guns[p.gi], id = g && g.id; if (!id || !GUNS[id]) return {}; return { fam: GUNS[id].base || id, variant: GUNS[id].base ? id.split('_')[0] : 'plain' }; }
 function currentPlace() { return (typeof LV === 'undefined' || !LV) ? '' : LV.boss ? 'arena' : LV.place ? LV.place : LV.kind ? LV.kind : LV.theme === 'dusk' ? 'rooftops' : ''; }
 const Daily = {
@@ -805,7 +821,7 @@ const Daily = {
       if (part >= 0) { const sub = this.sub[i] || (this.sub[i] = [0, 0]); sub[part] = Math.min(c.parts[part][1], sub[part] + (n === undefined ? 1 : n)); v = sub[0] + sub[1]; } else v = max ? Math.max(this.prog[i], n) : this.prog[i] + (n === undefined ? 1 : n);
       if (v === this.prog[i]) return;
       this.prog[i] = Math.min(c.n, v); changed = true;
-      if (this.prog[i] >= c.n) { this.paid[i] = true; Bank.add(c.pay); Bank.save(true); if (G && G.toasts) toast('DAILY DONE: ' + c.text + '!  +' + c.pay + ' bank coins', '#7dff8a', 3.5); SFX.play('key'); }
+      if (this.prog[i] >= c.n) { this.paid[i] = true; Bank.add(c.pay); Bank.save(true); if (G && G.toasts) toast('DAILY DONE: ' + dqLocal(c) + '!  +' + c.pay + ' bank coins', '#7dff8a', 3.5); SFX.play('key'); }
     });
     if (changed) this.save();
   },
@@ -959,6 +975,7 @@ const DSTAGE = () => { const s = (typeof G !== 'undefined' && G && G.stage) || 1
 const FINAL_BOSS = { id: 'final', species: 'brute', name: 'OMEGA, THE DEAD KING', sub: 'the end of the line', pa: '#8a1a3a', pb: '#1a0a22', skin: '#8a1a3a', suit: '#1a0a22', hat: 'crown', feat: 'none', bw: 110, bh: 150, scale: 2.0, move: 'walk', hpm: 1.2, spd: 1, shot: 'bone', final: true,
   w: { slam: 4, throw: 3, charge: 3, leap: 3, summon: 3, acid: 3, mines: 2, rain: 2, quake: 2, spin: 2, meteors: 3 } };
 function genBoss(R, stage, kind) {
+  if (typeof G !== 'undefined' && G && G.career) { const sb = storyBoss(stage); if (sb) return sb; }
   if (stage === CAREER_END && typeof G !== 'undefined' && G && G.career) return Object.assign({}, FINAL_BOSS, { w: Object.assign({}, FINAL_BOSS.w), traits: ['tank', 'swarm'] });
   const d = BOSS_DEFS[R.i(0, BOSS_DEFS.length - 1)], w = Object.assign({}, d.w), tb = THEME_BOSS[kind];
   if (tb) for (const a of tb.add) if (bossCan(d.move, a) && !w[a]) w[a] = R.i(1, 3);
@@ -4136,7 +4153,161 @@ TR_ROWS.push(
 ["{s} (Hard)","{s}（困难）","{s} (कठिन)","{s} (Difícil)","{s} (Difficile)","{s} (صعب)","{s} (কঠিন)","{s} (Difícil)","{s} (сложно)","{s} (مشکل)","{s} (Sulit)","{s} (Schwer)"],
 ["Best: # boss","最佳：#个首领","सर्वश्रेष्ठ: # बॉस","Mejor: # jefe","Record : # boss","الأفضل: # زعيم","সেরা: # বস","Melhor: # chefe","Рекорд: боссов #","بہترین: # باس","Terbaik: # bos","Bestwert: # Boss"],
 ["Best: # bosses","最佳：#个首领","सर्वश्रेष्ठ: # बॉस","Mejor: # jefes","Record : # boss","الأفضل: # زعماء","সেরা: # বস","Melhor: # chefes","Рекорд: боссов #","بہترین: # باس","Terbaik: # bos","Bestwert: # Bosse"],
-["Best: wave #","最佳：第#波","सर्वश्रेष्ठ: लहर #","Mejor: oleada #","Record : vague #","الأفضل: الموجة #","সেরা: ঢেউ #","Melhor: onda #","Рекорд: волна #","بہترین: لہر #","Terbaik: gelombang #","Bestwert: Welle #"]);
+["Best: wave #","最佳：第#波","सर्वश्रेष्ठ: लहर #","Mejor: oleada #","Record : vague #","الأفضل: الموجة #","সেরা: ঢেউ #","Melhor: onda #","Рекорд: волна #","بہترین: لہر #","Terbaik: gelombang #","Bestwert: Welle #"],
+["+#% jump","+#% 跳跃","+#% कूद","+#% salto","+#% saut","+#% قفز","+#% লাফ","+#% pulo","+#% прыжок","+#% چھلانگ","+#% lompatan","+#% Sprung"],
+["-#% run speed","-#% 跑速","-#% दौड़ गति","-#% velocidad","-#% vitesse","-#% سرعة","-#% দৌড়ের গতি","-#% velocidade","-#% скорость","-#% رفتار","-#% kecepatan","-#% Tempo"],
+["+# HP every # s","每#秒+#生命","+# HP हर # सेकंड","+# PV cada # s","+# PV toutes les # s","+# صحة كل # ث","প্রতি # সেকেন্ডে +# HP","+# HP a cada # s","+# HP каждые # с","ہر # سیکنڈ +# HP","+# HP tiap # dtk","+# LP alle # s"],
+["+# bandages","+#绷带","+# पट्टियाँ","+# vendas","+# bandages","+# ضمادات","+# ব্যান্ডেজ","+# curativos","+# бинты","+# پٹیاں","+# perban","+# Verbände"],
+["+#% reload speed","+#% 换弹速度","+#% रीलोड गति","+#% recarga","+#% recharge","+#% سرعة تلقيم","+#% রিলোড গতি","+#% recarga","+#% перезарядка","+#% ری لوڈ رفتار","+#% isi ulang","+#% Nachladen"],
+["+# coin pull","+# 吸金范围","+# सिक्का खिंचाव","+# imán de monedas","+# aimant à pièces","+# جذب العملات","+# কয়েন টান","+# ímã de moedas","+# притяжение монет","+# سکہ کشش","+# tarik koin","+# Münzsog"],
+["+# grapples","+#钩索","+# ग्रैपल","+# ganchos","+# grappins","+# خطاطيف","+# হুক","+# ganchos","+# крюк","+# ہک","+# kait","+# Haken"],
+["+#% armor","+#% 护甲","+#% कवच","+#% armadura","+#% armure","+#% درع","+#% বর্ম","+#% armadura","+#% броня","+#% زرہ","+#% armor","+#% Rüstung"],
+["-#% armor","-#% 护甲","-#% कवच","-#% armadura","-#% armure","-#% درع","-#% বর্ম","-#% armadura","-#% броня","-#% زرہ","-#% armor","-#% Rüstung"],
+["+# shield at start","开局+#护盾","शुरू में +# ढाल","+# escudo al empezar","+# bouclier au départ","+# درع في البداية","শুরুতে +# ঢাল","+# escudo no início","+# щит на старте","شروع میں +# ڈھال","+# perisai di awal","+# Schild zum Start"],
+["+#% crit chance","+#% 暴击率","+#% क्रिट मौका","+#% prob. de crítico","+#% chance critique","+#% فرصة حرجة","+#% ক্রিট সম্ভাবনা","+#% chance de crítico","+#% шанс крита","+#% کرِٹ امکان","+#% peluang kritis","+#% Krit-Chance"],
+["+# bullets pierce","子弹穿透+#","+# गोली भेदन","balas atraviesan +#","balles perforantes +#","الرصاص يخترق +#","গুলি ভেদ +#","balas atravessam +#","пули пробивают +#","گولی چھید +#","peluru tembus +#","Kugeln durchschlagen +#"],
+["+#% safe time","+#% 无敌时间","+#% सुरक्षित समय","+#% tiempo a salvo","+#% temps à l'abri","+#% وقت الأمان","+#% নিরাপদ সময়","+#% tempo seguro","+#% неуязвимость","+#% محفوظ وقت","+#% waktu aman","+#% Schutzzeit"],
+["+#% freeze chance","+#% 冰冻几率","+#% जमाने का मौका","+#% prob. de congelar","+#% chance de gel","+#% فرصة تجميد","+#% বরফ সম্ভাবনা","+#% chance de congelar","+#% шанс заморозки","+#% جمنے کا امکان","+#% peluang beku","+#% Frost-Chance"],
+["+# kill blast dmg","击杀爆炸伤害+#","+# धमाका नुकसान","+# daño de explosión","+# dégâts d'explosion","+# ضرر انفجار القتل","+# বিস্ফোরণ ক্ষতি","+# dano de explosão","+# урон взрыва","+# دھماکہ نقصان","+# damage ledakan","+# Explosionsschaden"],
+["+#% lightning chance","+#% 闪电几率","+#% बिजली का मौका","+#% prob. de rayo","+#% chance d'éclair","+#% فرصة برق","+#% বজ্র সম্ভাবনা","+#% chance de raio","+#% шанс молнии","+#% بجلی کا امکان","+#% peluang petir","+#% Blitz-Chance"],
+["+#% poison chance","+#% 中毒几率","+#% ज़हर का मौका","+#% prob. de veneno","+#% chance de poison","+#% فرصة تسميم","+#% বিষ সম্ভাবনা","+#% chance de veneno","+#% шанс яда","+#% زہر کا امکان","+#% peluang racun","+#% Gift-Chance"],
+["-# max HP","-# 生命上限","-# अधिकतम HP","-# PV máx.","-# PV max","-# أقصى صحة","-# সর্বোচ্চ HP","-# HP máx.","-# макс. HP","-# زیادہ سے زیادہ HP","-# HP maks","-# max. LP"],
+["+# HP per kill","每杀+#生命","हर शिकार पर +# HP","+# PV por baja","+# PV par élimination","+# صحة لكل قتلة","প্রতি শিকারে +# HP","+# HP por abate","+# HP за убийство","ہر شکار پر +# HP","+# HP tiap bunuh","+# LP pro Kill"],
+["+#% free shot chance","+#% 免弹药几率","+#% मुफ़्त गोली मौका","+#% prob. de tiro gratis","+#% chance de tir gratuit","+#% فرصة طلقة مجانية","+#% ফ্রি গুলি সম্ভাবনা","+#% chance de tiro grátis","+#% шанс бесплатного выстрела","+#% مفت گولی امکان","+#% peluang tembak gratis","+#% Gratisschuss"],
+["+# bullet bounces","子弹弹射+#","+# गोली उछाल","+# rebotes","+# rebonds","+# ارتداد الرصاص","+# গুলি বাউন্স","+# ricochetes","+# рикошет","+# گولی اچھال","+# pantulan","+# Abpraller"],
+["-#% fire rate","-#% 射速","-#% फ़ायर रेट","-#% cadencia","-#% cadence","-#% معدل الإطلاق","-#% ফায়ার রেট","-#% cadência","-#% скорострельность","-#% فائر ریٹ","-#% laju tembak","-#% Feuerrate"],
+["+#% damage while in the air","空中伤害+#%","हवा में +#% नुकसान","+#% daño en el aire","+#% dégâts en l'air","+#% ضرر في الهواء","শূন্যে +#% ক্ষতি","+#% dano no ar","+#% урон в воздухе","ہوا میں +#% نقصان","+#% damage di udara","+#% Schaden in der Luft"],
+["+#% coins","+#% 金币","+#% सिक्के","+#% monedas","+#% pièces","+#% عملات","+#% কয়েন","+#% moedas","+#% монет","+#% سکے","+#% koin","+#% Münzen"],
+["+#% stun chance","+#% 眩晕几率","+#% बेहोश मौका","+#% prob. de aturdir","+#% chance d'étourdir","+#% فرصة صعق","+#% অচেতন সম্ভাবনা","+#% chance de atordoar","+#% шанс оглушить","+#% بے ہوشی امکان","+#% peluang pingsan","+#% Betäubung"],
+["+# coins per kill","每杀+#金币","हर शिकार पर +# सिक्के","+# monedas por baja","+# pièces par élimination","+# عملة لكل قتلة","প্রতি শিকারে +# কয়েন","+# moedas por abate","+# монет за убийство","ہر شکار پر +# سکے","+# koin tiap bunuh","+# Münzen pro Kill"],
+["Double jump in the air","空中二段跳","हवा में दोहरी कूद","Doble salto","Double saut","قفزة مزدوجة","শূন্যে ডাবল লাফ","Pulo duplo","Двойной прыжок","ہوا میں دوہری چھلانگ","Lompat ganda","Doppelsprung"],
+["Hits harder the more hurt you are","伤得越重打得越狠","जितने घायल, उतना तेज़ वार","Cuanto más herido, más fuerte","Plus blessé, plus fort","كلما تأذيت زادت ضربتك","যত আহত, তত জোরে আঘাত","Quanto mais ferido, mais forte","Чем сильнее ранен, тем сильнее бьёшь","جتنا زخمی، اتنا زور دار","Makin terluka, makin kuat","Je verletzter, desto stärker"],
+["Fast kills stack +#% damage (up to +#%)","连杀叠加+#%伤害（最高+#%）","तेज़ शिकार से +#% नुकसान (अधिकतम +#%)","Bajas seguidas: +#% daño (máx. +#%)","Éliminations rapides : +#% dégâts (max +#%)","القتل السريع يضيف +#% ضرر (حتى +#%)","দ্রুত শিকারে +#% ক্ষতি (সর্বোচ্চ +#%)","Abates rápidos: +#% dano (máx. +#%)","Серия убийств: +#% урона (до +#%)","تیز شکار سے +#% نقصان (زیادہ سے زیادہ +#%)","Bunuh beruntun +#% damage (maks +#%)","Schnelle Kills: +#% Schaden (bis +#%)"],
+["Once a level: a deadly hit leaves you on # HP","每关一次：致命伤后保留#生命","हर लेवल एक बार: घातक वार पर # HP बचता है","Una vez por nivel: un golpe mortal te deja con # PV","Une fois par niveau : un coup mortel vous laisse à # PV","مرة كل مرحلة: الضربة القاتلة تبقيك على # صحة","প্রতি লেভেলে একবার: মারণ আঘাতে # HP থাকে","Uma vez por fase: golpe fatal deixa # HP","Раз за уровень: смертельный удар оставит # HP","ہر لیول ایک بار: مہلک وار پر # HP بچتا ہے","Sekali per level: pukulan maut sisakan # HP","Einmal pro Level: tödlicher Treffer lässt # LP"],
+["Zombies near you move slower","身边的僵尸变慢","पास के ज़ॉम्बी धीमे","Los zombis cercanos van más lentos","Les zombies proches ralentissent","الزومبي القريب أبطأ","কাছের জম্বি ধীর","Zumbis próximos ficam lentos","Зомби рядом замедляются","قریب کے زومبی سست","Zombi di dekatmu melambat","Zombies in der Nähe werden langsamer"],
+["Hold jump to float down slowly","按住跳跃可缓降","धीरे उतरने के लिए कूद दबाए रखें","Mantén salto para planear","Maintenez saut pour planer","استمر بالضغط على القفز للهبوط ببطء","ধীরে নামতে লাফ চেপে রাখো","Segure pular para planar","Держи прыжок, чтобы планировать","آہستہ اترنے کے لیے جمپ دبائے رکھیں","Tahan lompat untuk melayang","Sprung halten zum Schweben"],
+["Slide kicks do #x damage","滑铲伤害#倍","स्लाइड किक #x नुकसान","Patada deslizante: daño x#","Tacle : dégâts x#","ركلة الانزلاق #x ضرر","স্লাইড কিকে #x ক্ষতি","Carrinho causa #x de dano","Подкат: урон x#","سلائیڈ کک #x نقصان","Tendangan meluncur #x damage","Grätsche: #x Schaden"],
+["Stand still to heal # HP a second","站着不动每秒回#生命","स्थिर रहें, हर सेकंड # HP","Quieto curas # PV por segundo","Immobile : +# PV par seconde","قف ساكنًا لتستعيد # صحة كل ثانية","স্থির থাকলে প্রতি সেকেন্ডে # HP","Parado cura # HP por segundo","Стой и лечись: # HP в секунду","ساکن رہیں، ہر سیکنڈ # HP","Diam untuk pulih # HP per detik","Stillstehen heilt # LP pro Sekunde"],
+["Heals # HP every # s","每#秒回复#生命","हर # सेकंड # HP","Cura # PV cada # s","Soigne # PV toutes les # s","يشفي # صحة كل # ث","প্রতি # সেকেন্ডে # HP সারায়","Cura # HP a cada # s","Лечит # HP каждые # с","ہر # سیکنڈ # HP","Pulihkan # HP tiap # dtk","Heilt # LP alle # s"],
+["Shoots zombies for # damage every # s","每#秒射击造成#伤害","हर # सेकंड # नुकसान की गोली","Dispara # de daño cada # s","Tire # dégâts toutes les # s","يطلق # ضرر كل # ث","প্রতি # সেকেন্ডে # ক্ষতির গুলি","Atira # de dano a cada # s","Стреляет: # урона каждые # с","ہر # سیکنڈ # نقصان کی گولی","Tembak # damage tiap # dtk","Schießt # Schaden alle # s"],
+["Pulls coins from far away, +#% coins","远距离吸金币，金币+#%","दूर से सिक्के खींचे, +#%","Atrae monedas de lejos, +#%","Attire les pièces de loin, +#%","يجذب العملات من بعيد +#%","দূর থেকে কয়েন টানে, +#%","Puxa moedas de longe, +#%","Притягивает монеты издалека, +#%","دور سے سکے کھینچے، +#%","Tarik koin dari jauh, +#%","Zieht Münzen an, +#%"],
+["Gives # shield every # s","每#秒给#护盾","हर # सेकंड # ढाल","Da # escudo cada # s","Donne # bouclier toutes les # s","يمنح # درع كل # ث","প্রতি # সেকেন্ডে # ঢাল","Dá # escudo a cada # s","Даёт # щита каждые # с","ہر # سیکنڈ # ڈھال","Beri # perisai tiap # dtk","Gibt # Schild alle # s"],
+["Saves you from a deadly hit (#x a level)","救你免于致命伤（每关#次）","घातक वार से बचाए (हर लेवल # बार)","Te salva de un golpe mortal (# por nivel)","Vous sauve d'un coup mortel (# par niveau)","ينقذك من ضربة قاتلة (# كل مرحلة)","মারণ আঘাত থেকে বাঁচায় (লেভেলে # বার)","Salva de um golpe fatal (# por fase)","Спасает от смерти (# раз за уровень)","مہلک وار سے بچائے (ہر لیول # بار)","Selamatkan dari pukulan maut (#x per level)","Rettet vor tödlichem Treffer (#x je Level)"],
+["Freezes zombies near you for # s every # s","每#秒冻结附近僵尸#秒","हर # सेकंड पास के ज़ॉम्बी # सेकंड जमाए","Congela zombis cercanos # s cada # s","Gèle les zombies proches # s toutes les # s","يجمّد الزومبي القريب # ث كل # ث","কাছের জম্বিকে # সেকেন্ড জমায়, প্রতি # সেকেন্ডে","Congela zumbis próximos por # s a cada # s","Замораживает зомби на # с каждые # с","ہر # سیکنڈ قریب کے زومبی # سیکنڈ جمائے","Bekukan zombi # dtk tiap # dtk","Friert Zombies # s ein, alle # s"],
+["Zombies near you move #% slower","附近僵尸减速#%","पास के ज़ॉम्बी #% धीमे","Zombis cercanos #% más lentos","Zombies proches #% plus lents","الزومبي القريب أبطأ #%","কাছের জম্বি #% ধীর","Zumbis próximos #% mais lentos","Зомби рядом медленнее на #%","قریب کے زومبی #% سست","Zombi di dekat #% lebih lambat","Zombies in der Nähe #% langsamer"],
+["Glows brightly + heals # HP every # s","发光 + 每#秒回#生命","चमके + हर # सेकंड # HP","Brilla + cura # PV cada # s","Brille + soigne # PV toutes les # s","يضيء ويشفي # صحة كل # ث","আলো দেয় + প্রতি # সেকেন্ডে # HP","Brilha + cura # HP a cada # s","Светит и лечит # HP каждые # с","چمکے + ہر # سیکنڈ # HP","Bersinar + pulihkan # HP tiap # dtk","Leuchtet + heilt # LP alle # s"],
+["#% chance a squashed zombie drops loot","#%几率僵尸掉落物品","#% मौका: ज़ॉम्बी सामान गिराए","#% de que un zombi suelte botín","#% de chances de butin","#% فرصة أن يسقط الزومبي غنيمة","#% সম্ভাবনায় জম্বি লুট ফেলে","#% de chance de saque","#% шанс добычи с зомби","#% امکان کہ زومبی سامان گرائے","#% peluang zombi jatuhkan barang","#% Chance auf Beute"],
+["Lightning hits # zombies every # s","每#秒闪电击中#只僵尸","हर # सेकंड बिजली # ज़ॉम्बी पर","Un rayo golpea # zombis cada # s","La foudre frappe # zombies toutes les # s","البرق يصيب # زومبي كل # ث","প্রতি # সেকেন্ডে বজ্র # জম্বিকে","Raio atinge # zumbis a cada # s","Молния бьёт # зомби каждые # с","ہر # سیکنڈ بجلی # زومبی پر","Petir kena # zombi tiap # dtk","Blitz trifft # Zombies alle # s"],
+["Throws a bomb (# damage) every # s","每#秒扔炸弹（#伤害）","हर # सेकंड बम (# नुकसान)","Lanza una bomba (# daño) cada # s","Lance une bombe (# dégâts) toutes les # s","يرمي قنبلة (# ضرر) كل # ث","প্রতি # সেকেন্ডে বোমা (# ক্ষতি)","Joga uma bomba (# dano) a cada # s","Бросает бомбу (# урона) каждые # с","ہر # سیکنڈ بم (# نقصان)","Lempar bom (# damage) tiap # dtk","Wirft Bombe (# Schaden) alle # s"],
+["Gives you a double jump, +#% jump","赋予二段跳，跳跃+#%","दोहरी कूद, +#% कूद","Doble salto, +#% salto","Double saut, +#% saut","قفزة مزدوجة و+#% قفز","ডাবল লাফ, +#% লাফ","Pulo duplo, +#% pulo","Двойной прыжок, +#% к прыжку","دوہری چھلانگ، +#% چھلانگ","Lompat ganda, +#% lompatan","Doppelsprung, +#% Sprung"],
+["Breathes fire (# damage) every # s","每#秒喷火（#伤害）","हर # सेकंड आग (# नुकसान)","Escupe fuego (# daño) cada # s","Crache du feu (# dégâts) toutes les # s","ينفث النار (# ضرر) كل # ث","প্রতি # সেকেন্ডে আগুন (# ক্ষতি)","Cospe fogo (# dano) a cada # s","Дышит огнём (# урона) каждые # с","ہر # سیکنڈ آگ (# نقصان)","Semburkan api (# damage) tiap # dtk","Speit Feuer (# Schaden) alle # s"],
+["Refills # ammo every # s","每#秒补充#弹药","हर # सेकंड # गोलियाँ","Recarga # balas cada # s","Recharge # munitions toutes les # s","يعيد # ذخيرة كل # ث","প্রতি # সেকেন্ডে # গুলি","Repõe # munição a cada # s","+# патронов каждые # с","ہر # سیکنڈ # گولیاں","Isi # amunisi tiap # dtk","Füllt # Munition alle # s"],
+["Blocks a whole hit every # s","每#秒挡下一次攻击","हर # सेकंड एक वार रोके","Bloquea un golpe cada # s","Bloque un coup toutes les # s","يصد ضربة كل # ث","প্রতি # সেকেন্ডে একটি আঘাত আটকায়","Bloqueia um golpe a cada # s","Блокирует удар каждые # с","ہر # سیکنڈ ایک وار روکے","Tahan satu pukulan tiap # dtk","Blockt einen Treffer alle # s"],
+["Squashed zombies drop # extra coins","僵尸多掉#金币","ज़ॉम्बी # अतिरिक्त सिक्के दें","Los zombis sueltan # monedas más","Les zombies lâchent # pièces de plus","الزومبي يسقط # عملة إضافية","জম্বি # অতিরিক্ত কয়েন দেয়","Zumbis soltam # moedas a mais","Зомби роняют +# монет","زومبی # اضافی سکے دیں","Zombi jatuhkan # koin ekstra","Zombies lassen # Extra-Münzen fallen"],
+["Bites zombies for # damage every # s","每#秒啃咬造成#伤害","हर # सेकंड काटे (# नुकसान)","Muerde (# daño) cada # s","Mord (# dégâts) toutes les # s","يعض (# ضرر) كل # ث","প্রতি # সেকেন্ডে কামড় (# ক্ষতি)","Morde (# dano) a cada # s","Кусает (# урона) каждые # с","ہر # سیکنڈ کاٹے (# نقصان)","Gigit (# damage) tiap # dtk","Beißt (# Schaden) alle # s"],
+["Blasts close zombies away every # s","每#秒震飞附近僵尸","हर # सेकंड पास के ज़ॉम्बी उड़ाए","Aparta zombis cercanos cada # s","Repousse les zombies toutes les # s","يطيح بالزومبي القريب كل # ث","প্রতি # সেকেন্ডে কাছের জম্বি ছিটকে দেয়","Arremessa zumbis próximos a cada # s","Отбрасывает зомби каждые # с","ہر # سیکنڈ قریب کے زومبی اڑائے","Hempaskan zombi dekat tiap # dtk","Schleudert Zombies weg, alle # s"],
+["Jump # times","跳#次","# बार कूदें","Salta # veces","Sautez # fois","اقفز # مرة","# বার লাফাও","Pule # vezes","Прыгни # раз","# بار کودیں","Lompat # kali","Spring # Mal"],
+["Grapple # times","使用钩索#次","# बार ग्रैपल करें","Usa el gancho # veces","Utilisez le grappin # fois","استخدم الخطاف # مرة","# বার হুক মারো","Use o gancho # vezes","Зацепись # раз","# بار ہک کریں","Pakai kait # kali","Haken # Mal"],
+["Fire # shots","开枪#次","# गोलियाँ चलाएँ","Dispara # veces","Tirez # coups","أطلق # طلقة","# বার গুলি করো","Dê # tiros","Сделай # выстрелов","# گولیاں چلائیں","Tembak # kali","Feuere # Schüsse"],
+["Clear # levels","通过#关","# लेवल पार करें","Supera # niveles","Terminez # niveaux","أنهِ # مراحل","# লেভেল শেষ করো","Passe # fases","Пройди # уровней","# لیول پار کریں","Selesaikan # level","Schaffe # Level"],
+["Clear # level","通过#关","# लेवल पार करें","Supera # nivel","Terminez # niveau","أنهِ # مرحلة","# লেভেল শেষ করো","Passe # fase","Пройди # уровень","# لیول پار کریں","Selesaikan # level","Schaffe # Level"],
+["Clear # levels without a hit","无伤通过#关","बिना चोट # लेवल पार करें","Supera # niveles sin daño","Terminez # niveaux sans être touché","أنهِ # مراحل بلا إصابة","আঘাত ছাড়া # লেভেল","Passe # fases sem levar golpe","Пройди # уровней без урона","بغیر چوٹ # لیول","Selesaikan # level tanpa kena","# Level ohne Treffer"],
+["Clear # level without a hit","无伤通过#关","बिना चोट # लेवल पार करें","Supera # nivel sin daño","Terminez # niveau sans être touché","أنهِ # مرحلة بلا إصابة","আঘাত ছাড়া # লেভেল","Passe # fase sem levar golpe","Пройди # уровень без урона","بغیر چوٹ # لیول","Selesaikan # level tanpa kena","# Level ohne Treffer"],
+["Finish # missions","完成#个任务","# मिशन पूरे करें","Completa # misiones","Réussissez # missions","أنهِ # مهام","# মিশন শেষ করো","Complete # missões","Выполни # миссий","# مشن مکمل کریں","Selesaikan # misi","Erfülle # Missionen"],
+["Finish # mission","完成#个任务","# मिशन पूरा करें","Completa # misión","Réussissez # mission","أنهِ # مهمة","# মিশন শেষ করো","Complete # missão","Выполни # миссию","# مشن مکمل کریں","Selesaikan # misi","Erfülle # Mission"],
+["Yank # zombies","用钩索拉#只僵尸","# ज़ॉम्बी खींचें","Jala # zombis","Tirez # zombies","اسحب # زومبي","# জম্বি টানো","Puxe # zumbis","Подтяни # зомби","# زومبی کھینچیں","Tarik # zombi","Zieh # Zombies"],
+["Beat # bosses in Boss Rush","在首领连战击败#个首领","बॉस रश में # बॉस हराएँ","Vence # jefes en Jefes seguidos","Battez # boss en Ruée","اهزم # زعماء في هجمة الزعماء","বস রাশে # বস হারাও","Vença # chefes em Chefes em série","Победи # боссов подряд","باس رش میں # باس ہرائیں","Kalahkan # bos di Boss Rush","# Bosse im Boss-Rush"],
+["Beat # boss in Boss Rush","在首领连战击败#个首领","बॉस रश में # बॉस हराएँ","Vence # jefe en Jefes seguidos","Battez # boss en Ruée","اهزم # زعيم في هجمة الزعماء","বস রাশে # বস হারাও","Vença # chefe em Chefes em série","Победи # босса подряд","باس رش میں # باس ہرائیں","Kalahkan # bos di Boss Rush","# Boss im Boss-Rush"],
+["Clear # Survival waves","在生存模式清#波","सर्वाइवल की # लहरें पार करें","Supera # oleadas de Supervivencia","Passez # vagues en Survie","أنهِ # موجات بقاء","সার্ভাইভালে # ঢেউ পার করো","Passe # ondas na Sobrevivência","Отбей # волн в выживании","سروائیول کی # لہریں","Lewati # gelombang Bertahan","Schaffe # Überlebenswellen"],
+["Hold # Base Defense waves","基地防守撑过#波","बेस डिफेंस की # लहरें रोकें","Aguanta # oleadas de Defensa","Tenez # vagues en Défense","اصمد # موجات دفاع","বেস ডিফেন্সে # ঢেউ ঠেকাও","Segure # ondas na Defesa","Удержи # волн в обороне","بیس ڈیفنس کی # لہریں","Tahan # gelombang Pertahanan","Halte # Verteidigungswellen"],
+["Finish # Daily Run","完成#次每日挑战","# डेली रन पूरा करें","Termina # Carrera diaria","Finissez # Course du jour","أنهِ # سباقًا يوميًا","# ডেইলি রান শেষ করো","Termine # Corrida diária","Пройди # забег дня","# ڈیلی رن مکمل کریں","Selesaikan # Lari Harian","Beende # Tageslauf"],
+["walker","行尸","वॉकर","caminantes","marcheurs","مشاة","ওয়াকার","andarilhos","ходоки","واکر","pejalan","Läufer"],
+["runner","奔跑者","धावक","corredores","coureurs","عدّاؤون","রানার","corredores","бегуны","رنر","pelari","Renner"],
+["spitter","喷吐者","थूकने वाले","escupidores","cracheurs","بصاقون","থুতু ছোড়া","cuspidores","плевуны","تھوکنے والے","peludah","Spucker"],
+["brute","蛮汉","भारी ज़ॉम्बी","brutos","brutes","ضخام","দানব","brutamontes","громилы","بھاری زومبی","raksasa","Brocken"],
+["crawler","爬行者","रेंगने वाले","reptadores","rampants","زاحفون","হামাগুড়ি","rastejantes","ползуны","رینگنے والے","perayap","Kriecher"],
+["exploder","自爆者","फटने वाले","explosivos","explosifs","متفجرون","বিস্ফোরক","explosivos","взрывуны","پھٹنے والے","peledak","Exploder"],
+["jumper","跳跃者","कूदने वाले","saltadores","sauteurs","قافزون","লাফানো","saltadores","прыгуны","کودنے والے","pelompat","Springer"],
+["flyer","飞行者","उड़ने वाले","voladores","volants","طائرون","উড়ন্ত","voadores","летуны","اڑنے والے","penerbang","Flieger"],
+["rooftops","屋顶","छतें","azoteas","toits","الأسطح","ছাদ","telhados","крыши","چھتیں","atap","Dächer"],
+["boss arena","首领场地","बॉस मैदान","arena de jefe","arène de boss","ساحة الزعيم","বস ময়দান","arena de chefe","арена босса","باس میدان","arena bos","Boss-Arena"],
+["tower","高塔","मीनार","torre","tour","برج","টাওয়ার","torre","башня","مینار","menara","Turm"],
+["factory","工厂","कारखाना","fábrica","usine","مصنع","কারখানা","fábrica","завод","کارخانہ","pabrik","Fabrik"],
+["graveyard","墓地","कब्रिस्तान","cementerio","cimetière","مقبرة","কবরস্থান","cemitério","кладбище","قبرستان","kuburan","Friedhof"],
+["moon base","月球基地","चाँद अड्डा","base lunar","base lunaire","قاعدة القمر","চাঁদের ঘাঁটি","base lunar","лунная база","چاند اڈہ","pangkalan bulan","Mondbasis"],
+["portal lab","传送门实验室","पोर्टल लैब","laboratorio","labo à portails","مختبر البوابات","পোর্টাল ল্যাব","laboratório","лаборатория","پورٹل لیب","lab portal","Portallabor"],
+["ice cave","冰洞","बर्फ़ की गुफा","cueva de hielo","grotte de glace","كهف جليدي","বরফ গুহা","caverna de gelo","ледяная пещера","برفانی غار","gua es","Eishöhle"],
+["stampede","尸潮","भगदड़","estampida","débandade","تدافع","পদপিষ্ট","debandada","толпа","بھگدڑ","serbuan","Stampede"],
+["hotel","酒店","होटल","hotel","hôtel","فندق","হোটেল","hotel","отель","ہوٹل","hotel","Hotel"],
+["office tower","写字楼","ऑफ़िस टावर","oficinas","bureaux","برج مكاتب","অফিস টাওয়ার","escritórios","офис","دفتر","kantor","Bürohaus"],
+["school","学校","स्कूल","escuela","école","مدرسة","স্কুল","escola","школа","اسکول","sekolah","Schule"],
+["restaurant","餐厅","रेस्तराँ","restaurante","restaurant","مطعم","রেস্তোরাঁ","restaurante","ресторан","ریستوران","restoran","Restaurant"],
+["hospital","医院","अस्पताल","hospital","hôpital","مستشفى","হাসপাতাল","hospital","больница","ہسپتال","rumah sakit","Krankenhaus"],
+["mall","商场","मॉल","centro comercial","centre commercial","مركز تجاري","মল","shopping","торговый центр","مال","mal","Einkaufszentrum"],
+["prison","监狱","जेल","cárcel","prison","سجن","কারাগার","prisão","тюрьма","جیل","penjara","Gefängnis"],
+["subway","地铁","मेट्रो","metro","métro","مترو","পাতালরেল","metrô","метро","میٹرو","kereta bawah tanah","U-Bahn"],
+["sewer","下水道","गटर","alcantarilla","égouts","مجاري","নর্দমা","esgoto","канализация","گٹر","selokan","Kanal"],
+["farm","农场","खेत","granja","ferme","مزرعة","খামার","fazenda","ферма","کھیت","peternakan","Bauernhof"],
+["stadium","体育场","स्टेडियम","estadio","stade","ملعب","স্টেডিয়াম","estádio","стадион","اسٹیڈیم","stadion","Stadion"],
+["with the pistol","用手枪","पिस्तौल से","con la pistola","au pistolet","بالمسدس","পিস্তল দিয়ে","com a pistola","из пистолета","پستول سے","dengan pistol","mit der Pistole"],
+["with any Revolver","用左轮","रिवॉल्वर से","con revólver","au revolver","بالمسدس الدوار","রিভলভার দিয়ে","com revólver","из револьвера","ریوالور سے","dengan revolver","mit Revolver"],
+["with any SMG","用冲锋枪","SMG से","con subfusil","au pistolet-mitrailleur","بالرشاش الصغير","এসএমজি দিয়ে","com submetralhadora","из ПП","SMG سے","dengan SMG","mit SMG"],
+["with any Rifle","用步枪","राइफ़ल से","con fusil","au fusil","بالبندقية","রাইফেল দিয়ে","com fuzil","из винтовки","رائفل سے","dengan senapan","mit Gewehr"],
+["with any Shotgun","用霰弹枪","शॉटगन से","con escopeta","au fusil à pompe","ببندقية الصيد","শটগান দিয়ে","com escopeta","из дробовика","شاٹ گن سے","dengan shotgun","mit Schrotflinte"],
+["with any Sniper","用狙击枪","स्नाइपर से","con francotirador","au fusil de précision","بالقناصة","স্নাইপার দিয়ে","com sniper","из снайперки","سنائپر سے","dengan sniper","mit Scharfschützengewehr"],
+["with any Flamer","用喷火器","फ्लेमर से","con lanzallamas","au lance-flammes","بقاذف اللهب","ফ্লেমার দিয়ে","com lança-chamas","из огнемёта","فلیمر سے","dengan penyembur api","mit Flammenwerfer"],
+["with any Launcher","用榴弹发射器","लॉन्चर से","con lanzagranadas","au lance-grenades","بقاذف القنابل","লঞ্চার দিয়ে","com lança-granadas","из гранатомёта","لانچر سے","dengan peluncur","mit Werfer"],
+["with any Ray","用射线枪","रे गन से","con rayo","au rayon","بمدفع الأشعة","রে গান দিয়ে","com raio","из лучемёта","رے گن سے","dengan senjata sinar","mit Strahler"],
+["with any Minigun","用加特林","मिनीगन से","con ametralladora","à la mitrailleuse","بالرشاش","মিনিগান দিয়ে","com minigun","из минигана","منی گن سے","dengan minigun","mit Minigun"],
+["How do you want to play?","想怎么玩？","कैसे खेलना है?","¿Cómo quieres jugar?","Comment voulez-vous jouer ?","كيف تريد اللعب؟","কীভাবে খেলবে?","Como quer jogar?","Как будешь играть?","کیسے کھیلنا ہے؟","Mau main bagaimana?","Wie willst du spielen?"],
+["Just you","只有你","सिर्फ़ आप","Solo tú","Vous seul","أنت فقط","শুধু তুমি","Só você","Только ты","صرف آپ","Hanya kamu","Nur du"],
+["Your own leaderboard","单人排行榜","अपना लीडरबोर्ड","Tu propia tabla","Votre classement","لوحتك الخاصة","তোমার নিজের বোর্ড","Seu próprio placar","Свой рейтинг","اپنا لیڈر بورڈ","Peringkatmu sendiri","Eigene Bestenliste"],
+["Up to # players","最多#人","# खिलाड़ी तक","Hasta # jugadores","Jusqu'à # joueurs","حتى # لاعبين","# জন পর্যন্ত","Até # jogadores","До # игроков","# کھلاڑی تک","Sampai # pemain","Bis zu # Spieler"],
+["Make a room or join one","创建或加入房间","कमरा बनाएँ या जुड़ें","Crea o únete a una sala","Créer ou rejoindre un salon","أنشئ غرفة أو انضم","রুম বানাও বা যোগ দাও","Crie ou entre numa sala","Создай комнату или войди","کمرہ بنائیں یا شامل ہوں","Buat atau gabung ruang","Raum erstellen oder beitreten"],
+["RANDOMS","随机匹配","अनजान खिलाड़ी","ALEATORIOS","AU HASARD","عشوائيون","এলোমেলো","ALEATÓRIOS","СЛУЧАЙНЫЕ","انجان کھلاڑی","ACAK","ZUFÄLLIG"],
+["Meet other players","认识其他玩家","दूसरे खिलाड़ियों से मिलें","Conoce a otros","Rencontrez des joueurs","قابل لاعبين آخرين","অন্য খেলোয়াড় পাও","Encontre outros","Найди игроков","دوسرے کھلاڑیوں سے ملیں","Bertemu pemain lain","Triff andere"],
+["Pick how many below","在下方选人数","नीचे संख्या चुनें","Elige cuántos abajo","Choisissez le nombre ci-dessous","اختر العدد أدناه","নিচে সংখ্যা বাছো","Escolha quantos abaixo","Выбери число ниже","نیچے تعداد چنیں","Pilih jumlahnya di bawah","Anzahl unten wählen"],
+["Players with randoms:","随机匹配人数：","कितने खिलाड़ी:","Jugadores:","Joueurs :","عدد اللاعبين:","খেলোয়াড় সংখ্যা:","Jogadores:","Игроков:","کھلاڑی:","Jumlah pemain:","Spieler:"],
+["Sign in first to play with others (main menu, top left)","请先登录（主菜单左上角）","पहले साइन इन करें (मेन मेन्यू, ऊपर बाएँ)","Inicia sesión primero (arriba a la izquierda)","Connectez-vous d'abord (en haut à gauche)","سجّل الدخول أولًا (أعلى اليسار)","আগে সাইন ইন করো (ওপরে বাঁয়ে)","Entre primeiro (canto superior esquerdo)","Сначала войди (слева вверху)","پہلے سائن ان کریں (اوپر بائیں)","Masuk dulu (kiri atas)","Zuerst anmelden (oben links)"],
+["Room code: {s}   ·   up to # players","房间码：{s}   ·   最多#人","कमरा कोड: {s}   ·   # खिलाड़ी तक","Código: {s}   ·   hasta # jugadores","Code : {s}   ·   jusqu'à # joueurs","رمز الغرفة: {s}   ·   حتى # لاعبين","রুম কোড: {s}   ·   # জন পর্যন্ত","Código: {s}   ·   até # jogadores","Код: {s}   ·   до # игроков","کمرہ کوڈ: {s}   ·   # کھلاڑی تک","Kode: {s}   ·   sampai # pemain","Raumcode: {s}   ·   bis # Spieler"],
+["Waiting for the others...","等待其他人……","दूसरों का इंतज़ार...","Esperando a los demás...","En attente des autres...","بانتظار الآخرين...","অন্যদের অপেক্ষা...","Esperando os outros...","Ждём остальных...","دوسروں کا انتظار...","Menunggu yang lain...","Warte auf die anderen..."],
+["PLAY SOLO","单人开始","अकेले खेलें","JUGAR SOLO","JOUER SEUL","العب منفردًا","একা খেলো","JOGAR SOLO","ИГРАТЬ ОДНОМУ","اکیلے کھیلیں","MAIN SOLO","ALLEIN SPIELEN"],
+["CHALLENGE FRIEND","挑战好友","दोस्त को चुनौती","RETAR AMIGO","DÉFIER UN AMI","تحدَّ صديقًا","বন্ধুকে চ্যালেঞ্জ","DESAFIAR AMIGO","ВЫЗВАТЬ ДРУГА","دوست کو چیلنج","TANTANG TEMAN","FREUND FORDERN"],
+["CHALLENGE!","挑战！","चुनौती!","¡RETO!","DÉFI !","تحدٍّ!","চ্যালেঞ্জ!","DESAFIO!","ВЫЗОВ!","چیلنج!","TANTANGAN!","HERAUSFORDERUNG!"],
+["{s} challenges you","{s}向你挑战","{s} ने चुनौती दी","{s} te reta","{s} vous défie","{s} يتحداك","{s} তোমাকে চ্যালেঞ্জ করছে","{s} te desafia","{s} бросает вызов","{s} نے چیلنج دیا","{s} menantangmu","{s} fordert dich heraus"],
+["NORMAL RUN","普通模式","सामान्य खेल","PARTIDA NORMAL","PARTIE NORMALE","جولة عادية","সাধারণ খেলা","PARTIDA NORMAL","ОБЫЧНЫЙ ЗАБЕГ","عام کھیل","PERMAINAN BIASA","NORMALER LAUF"],
+["Finish in under #:#","在#:#内完成","#:# से कम में पूरा करें","Termina en menos de #:#","Finissez en moins de #:#","أنهِ في أقل من #:#","#:# এর কমে শেষ করো","Termine em menos de #:#","Уложись в #:#","#:# سے کم میں مکمل کریں","Selesai di bawah #:#","Schaff es unter #:#"],
+["Reach wave #","撑到第#波","लहर # तक पहुँचें","Llega a la oleada #","Atteignez la vague #","صل إلى الموجة #","ঢেউ # পৌঁছাও","Chegue à onda #","Дойди до волны #","لہر # تک پہنچیں","Capai gelombang #","Erreiche Welle #"],
+["NOT NOW","以后再说","अभी नहीं","AHORA NO","PLUS TARD","ليس الآن","এখন না","AGORA NÃO","НЕ СЕЙЧАС","ابھی نہیں","NANTI","SPÄTER"],
+["You beat {s}!","你赢了{s}！","आपने {s} को हराया!","¡Venciste a {s}!","Vous avez battu {s} !","هزمت {s}!","তুমি {s}-কে হারালে!","Você venceu {s}!","Ты обошёл {s}!","آپ نے {s} کو ہرایا!","Kamu mengalahkan {s}!","Du hast {s} geschlagen!"],
+["To beat {s}: {s}","超过{s}：{s}","{s} को हराने के लिए: {s}","Para vencer a {s}: {s}","Pour battre {s} : {s}","لتهزم {s}: {s}","{s}-কে হারাতে: {s}","Para vencer {s}: {s}","Чтобы обойти {s}: {s}","{s} کو ہرانے کے لیے: {s}","Untuk kalahkan {s}: {s}","Um {s} zu schlagen: {s}"],
+["REPORT A BUG","反馈问题","गड़बड़ी बताएँ","REPORTAR FALLO","SIGNALER UN BUG","أبلغ عن خطأ","সমস্যা জানাও","RELATAR BUG","СООБЩИТЬ ОБ ОШИБКЕ","خرابی بتائیں","LAPORKAN BUG","FEHLER MELDEN"],
+["THE NIGHT IT STARTED","一切开始的那一夜","वह रात जब सब शुरू हुआ","LA NOCHE EN QUE EMPEZÓ","LA NUIT OÙ TOUT A COMMENCÉ","الليلة التي بدأ فيها كل شيء","যে রাতে সব শুরু","A NOITE EM QUE COMEÇOU","НОЧЬ, КОГДА ВСЁ НАЧАЛОСЬ","وہ رات جب سب شروع ہوا","MALAM AWAL SEMUANYA","DIE NACHT, IN DER ES BEGANN"],
+["The city went quiet at midnight. Then the dead got up.","午夜，城市一片寂静。然后死者站了起来。","आधी रात शहर शांत हुआ। फिर मुर्दे उठ खड़े हुए।","La ciudad calló a medianoche. Luego los muertos se levantaron.","À minuit la ville s'est tue. Puis les morts se sont levés.","صمتت المدينة منتصف الليل، ثم قام الموتى.","মাঝরাতে শহর চুপ হয়ে গেল। তারপর মৃতরা উঠল।","À meia-noite a cidade silenciou. Então os mortos levantaram.","В полночь город затих. Потом мёртвые встали.","آدھی رات شہر خاموش ہوا، پھر مردے اٹھ کھڑے ہوئے۔","Kota sunyi tengah malam. Lalu yang mati bangkit.","Um Mitternacht wurde es still. Dann standen die Toten auf."],
+["Somewhere out there, something is leading them.","在某处，有东西在指挥它们。","कहीं कोई उन्हें चला रहा है।","En algún lugar, algo los dirige.","Quelque part, quelque chose les mène.","في مكان ما، شيء يقودهم.","কোথাও কিছু একটা ওদের চালাচ্ছে।","Em algum lugar, algo os comanda.","Где-то есть тот, кто их ведёт.","کہیں کوئی چیز انہیں چلا رہی ہے۔","Di suatu tempat, ada yang memimpin mereka.","Irgendwo führt etwas sie an."],
+["CITY HALL","市政厅","नगर भवन","EL AYUNTAMIENTO","L'HÔTEL DE VILLE","دار البلدية","নগর ভবন","PREFEITURA","МЭРИЯ","ٹاؤن ہال","BALAI KOTA","RATHAUS"],
+["The lights are still on. The mayor never left.","灯还亮着。市长从未离开。","बत्तियाँ जल रही हैं। मेयर कभी गया नहीं।","Las luces siguen encendidas. El alcalde no se fue.","La lumière brûle encore. Le maire n'est jamais parti.","الأنوار مضاءة. العمدة لم يغادر.","আলো এখনও জ্বলছে। মেয়র যায়নি।","As luzes seguem acesas. O prefeito nunca saiu.","Свет горит. Мэр не уходил.","بتیاں جل رہی ہیں۔ میئر کبھی نہیں گیا۔","Lampu masih menyala. Wali kota tak pernah pergi.","Das Licht brennt noch. Der Bürgermeister blieb."],
+["He signed the order that started all this.","一切始于他签下的命令。","इसी ने वह आदेश दिया था जिससे यह सब शुरू हुआ।","Él firmó la orden que empezó todo.","C'est lui qui a signé l'ordre fatal.","هو من وقّع الأمر الذي بدأ كل هذا.","সে-ই সেই আদেশে সই করেছিল।","Ele assinou a ordem que começou tudo.","Он подписал приказ, с которого всё началось.","اسی نے وہ حکم دیا تھا۔","Dia yang menandatangani perintah awalnya.","Er unterschrieb den Befehl, mit dem alles begann."],
+["THE LAB","实验室","प्रयोगशाला","EL LABORATORIO","LE LABO","المختبر","ল্যাব","O LABORATÓRIO","ЛАБОРАТОРИЯ","لیبارٹری","LAB","DAS LABOR"],
+["Doctor Husk made a cure. It did the opposite.","赫斯克博士研制了解药，结果适得其反。","डॉक्टर हस्क ने इलाज बनाया। असर उल्टा हुआ।","El doctor Husk creó una cura. Hizo lo contrario.","Le docteur Husk a créé un remède. Effet inverse.","صنع الدكتور هاسك علاجًا، فجاء العكس.","ডাক্তার হাস্ক ওষুধ বানাল। ফল হলো উল্টো।","O doutor Husk fez uma cura. Deu o contrário.","Доктор Хаск сделал лекарство. Вышло наоборот.","ڈاکٹر ہسک نے علاج بنایا، اثر الٹا ہوا۔","Dokter Husk membuat obat. Hasilnya kebalikan.","Doktor Husk machte ein Heilmittel. Es wirkte umgekehrt."],
+["Get past the doctor and take the files.","闯过博士，拿走档案。","डॉक्टर से निपटें और फ़ाइलें लें।","Supera al doctor y toma los archivos.","Passez le docteur et prenez les dossiers.","تجاوز الدكتور وخذ الملفات.","ডাক্তারকে পেরিয়ে ফাইল নাও।","Passe pelo doutor e pegue os arquivos.","Пройди мимо доктора и забери файлы.","ڈاکٹر سے گزریں اور فائلیں لیں۔","Lewati dokter dan ambil berkasnya.","Komm am Doktor vorbei und hol die Akten."],
+["FIRE IN THE SKY","天空之火","आसमान में आग","FUEGO EN EL CIELO","LE CIEL EN FEU","نار في السماء","আকাশে আগুন","FOGO NO CÉU","ОГОНЬ В НЕБЕ","آسمان میں آگ","API DI LANGIT","FEUER AM HIMMEL"],
+["Halfway there. That smoke is not from houses.","走了一半。那烟不是房子冒的。","आधा रास्ता। वह धुआँ घरों का नहीं।","A medio camino. Ese humo no es de casas.","À mi-chemin. Cette fumée ne vient pas des maisons.","منتصف الطريق. ذلك الدخان ليس من البيوت.","অর্ধেক পথ। ওই ধোঁয়া ঘরের নয়।","Metade do caminho. Essa fumaça não é de casas.","Полпути. Это дым не от домов.","آدھا راستہ۔ وہ دھواں گھروں کا نہیں۔","Sudah separuh jalan. Asap itu bukan dari rumah.","Halbzeit. Dieser Rauch kommt nicht von Häusern."],
+["Something old woke up, and it can fly.","某个古老的东西醒了，还会飞。","कोई पुरानी चीज़ जागी है, और वह उड़ती है।","Algo antiguo despertó, y vuela.","Une chose ancienne s'est réveillée, et elle vole.","استيقظ شيء قديم، وهو يطير.","পুরনো কিছু জেগেছে, আর সে ওড়ে।","Algo antigo acordou, e voa.","Проснулось нечто древнее, и оно летает.","کوئی پرانی چیز جاگی ہے، اور اڑتی ہے۔","Sesuatu yang tua bangun, dan bisa terbang.","Etwas Altes ist erwacht, und es fliegt."],
+["THE HARBOR","港口","बंदरगाह","EL PUERTO","LE PORT","الميناء","বন্দর","O PORTO","ГАВАНЬ","بندرگاہ","PELABUHAN","DER HAFEN"],
+["The last boats are gone. What sank them is not.","最后的船没了，击沉它们的还在。","आख़िरी नावें गईं। डुबाने वाला नहीं गया।","Los últimos barcos se fueron. Lo que los hundió, no.","Les derniers bateaux ont disparu. Pas ce qui les a coulés.","غرقت آخر القوارب، وما أغرقها باقٍ.","শেষ নৌকাও গেল। যে ডোবাল, সে যায়নি।","Os últimos barcos sumiram. O que os afundou, não.","Последних лодок нет. А то, что их потопило, здесь.","آخری کشتیاں گئیں۔ ڈبونے والا نہیں گیا۔","Perahu terakhir lenyap. Penenggelamnya belum.","Die letzten Boote sind fort. Was sie versenkte, nicht."],
+["Past it lies the road to the Dead King.","过了它，就是通往死亡之王的路。","उसके पार मृत राजा का रास्ता है।","Más allá está el camino al Rey Muerto.","Au-delà, la route du Roi Mort.","وخلفه الطريق إلى ملك الموتى.","তার ওপারে মৃত রাজার পথ।","Depois dele, o caminho do Rei Morto.","За ним дорога к Мёртвому Королю.","اس کے پار مردہ بادشاہ کا راستہ ہے۔","Di baliknya jalan menuju Raja Mati.","Dahinter liegt der Weg zum Totenkönig."],
+["THE DEAD KING","死亡之王","मृत राजा","EL REY MUERTO","LE ROI MORT","ملك الموتى","মৃত রাজা","O REI MORTO","МЁРТВЫЙ КОРОЛЬ","مردہ بادشاہ","RAJA MATI","DER TOTENKÖNIG"],
+["Every road ends here.","所有道路在此终结。","हर रास्ता यहीं खत्म होता है।","Todos los caminos acaban aquí.","Toutes les routes finissent ici.","كل الطرق تنتهي هنا.","সব পথ এখানেই শেষ।","Todos os caminhos acabam aqui.","Все дороги кончаются здесь.","ہر راستہ یہیں ختم ہوتا ہے۔","Semua jalan berakhir di sini.","Alle Wege enden hier."],
+["Finish it.","了结这一切。","इसे खत्म करें।","Acaba con esto.","Finissez-en.","أنهِ الأمر.","শেষ করো।","Acabe com isso.","Покончи с этим.","اسے ختم کریں۔","Selesaikan.","Bring es zu Ende."],
+["Report a bug","反馈问题","गड़बड़ी बताएँ","Reportar fallo","Signaler un bug","أبلغ عن خطأ","সমস্যা জানাও","Relatar bug","Сообщить об ошибке","خرابی بتائیں","Laporkan bug","Fehler melden"],
+["What went wrong? What were you doing?","出了什么问题？当时在做什么？","क्या गड़बड़ हुई? आप क्या कर रहे थे?","¿Qué falló? ¿Qué hacías?","Qu'est-ce qui a cloché ? Que faisiez-vous ?","ما الذي حدث؟ ماذا كنت تفعل؟","কী ভুল হলো? তুমি কী করছিলে?","O que deu errado? O que você fazia?","Что пошло не так? Что вы делали?","کیا خرابی ہوئی؟ آپ کیا کر رہے تھے؟","Apa yang salah? Sedang apa kamu?","Was ging schief? Was hast du gemacht?"],
+["SEND","发送","भेजें","ENVIAR","ENVOYER","إرسال","পাঠাও","ENVIAR","ОТПРАВИТЬ","بھیجیں","KIRIM","SENDEN"],
+["Play with friends","和好友一起玩","दोस्तों के साथ खेलें","Juega con amigos","Jouer entre amis","العب مع الأصدقاء","বন্ধুদের সাথে খেলো","Jogar com amigos","Игра с друзьями","دوستوں کے ساتھ کھیلیں","Main bersama teman","Mit Freunden spielen"],
+["MAKE A ROOM","创建房间","कमरा बनाएँ","CREAR SALA","CRÉER UN SALON","أنشئ غرفة","রুম বানাও","CRIAR SALA","СОЗДАТЬ КОМНАТУ","کمرہ بنائیں","BUAT RUANG","RAUM ERSTELLEN"],
+["JOIN WITH CODE","用房间码加入","कोड से जुड़ें","UNIRSE CON CÓDIGO","REJOINDRE AVEC CODE","انضم بالرمز","কোড দিয়ে যোগ দাও","ENTRAR COM CÓDIGO","ВОЙТИ ПО КОДУ","کوڈ سے شامل ہوں","GABUNG DENGAN KODE","MIT CODE BEITRETEN"],
+["Make a room and give your friends the 5-letter code, or type the code they gave you.","创建房间并把5位房间码发给好友，或输入他们给你的房间码。","कमरा बनाकर दोस्तों को 5 अक्षरों का कोड दें, या उनका दिया कोड लिखें।","Crea una sala y da el código de 5 letras a tus amigos, o escribe el suyo.","Créez un salon et donnez le code à 5 lettres, ou tapez le leur.","أنشئ غرفة وأعطِ أصدقاءك الرمز المكوّن من 5 أحرف، أو اكتب رمزهم.","রুম বানিয়ে বন্ধুদের ৫ অক্ষরের কোড দাও, বা তাদের কোড লেখো।","Crie uma sala e passe o código de 5 letras, ou digite o deles.","Создай комнату и дай друзьям код из 5 букв или введи их код.","کمرہ بنا کر دوستوں کو 5 حرفی کوڈ دیں، یا ان کا کوڈ لکھیں۔","Buat ruang dan beri teman kode 5 huruf, atau ketik kode mereka.","Erstelle einen Raum und gib den 5-stelligen Code weiter, oder tippe ihren ein."],
+["Sent. Thank you!","已发送，谢谢！","भेज दिया। धन्यवाद!","Enviado. ¡Gracias!","Envoyé. Merci !","تم الإرسال. شكرًا!","পাঠানো হয়েছে। ধন্যবাদ!","Enviado. Obrigado!","Отправлено. Спасибо!","بھیج دیا۔ شکریہ!","Terkirim. Terima kasih!","Gesendet. Danke!"]);
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
 let TR_EXACT = new Map(), TR_PATS = [], TR_CACHE = new Map();
@@ -4771,12 +4942,12 @@ const careerBtn = () => [48, 394, 130, 48];
 const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46], CAREER_PRES = [W / 2 - 140, 456, 280, 40];
 function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; CAREER_UI.psure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
 function startCareer(resume) {
-  tryFullscreen(); const sv = resume ? Career.load() : null; if (!sv) Career.clear();
+  tryFullscreen(); const sv = resume ? Career.load() : null; if (!sv) { Career.clear(); try { localStorage.removeItem('dd_story'); } catch (e) {} }
   G = newGame(1); G.career = true; G.diff = 1;      // career is always Medium
   if (sv) { const p = G.players[0]; G.stage = sv.stage; G.coins = sv.coins; p.guns = sv.guns; p.gi = sv.gi; p.bandages = sv.bandages; Object.assign(p.up, sv.up); p.hp = maxHp(p); p.shields = sv.sh; p.shield = sv.shp; p.throws = sv.thr; p.thrSel = sv.ts; p.abil = { own: sv.ab.own.slice(), eq: sv.ab.eq.slice(), cd: {} }; }
   G.coinStart = G.coins; MapBag.reset(); const m = CONFIG.randomMaps ? pickMap(G.stage) : undefined; if (!sv) Rec.add('runs');
   loadLevel(m === undefined ? (G.stage - 1) % 3 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Ach.check(G.stage);
-  toast(sv ? 'CAREER: back at stage ' + G.stage : 'CAREER: if you die you replay the stage, not stage 1!', '#7dff8a', 3);
+  toast(sv ? 'CAREER: back at stage ' + G.stage : 'CAREER: if you die you replay the stage, not stage 1!', '#7dff8a', 3); maybeStory();
 }
 function careerRetry() {      // died: same stage again with a fresh layout; guns/bandages/coins go back to how the stage began
   G.attempts++; G.coins = G.coinStart; loadLevel(G.level, true, undefined, G.mapId); screen = 'play'; paused = false; shopOpen = false;
@@ -4898,6 +5069,7 @@ function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops
   const map = CONFIG.randomMaps ? pickMap(G.stage) : undefined, idx = map !== undefined ? MAPS[map].gen : (G.stage - 1) % 3, seed = (Math.random() * 4294967295) >>> 0;
   loadLevel(idx, false, seed, map); screen = 'play'; shopOpen = false;
   if (Net.online) { Net.level = { stage: G.stage, idx, seed, map, d: G.diff }; Net.send('level', Net.level); }
+  maybeStory();
 }
 function toTitle() { Net.leave(); G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'title'; paused = false; shopOpen = false; emoteMenu = false; SFX.music('menu'); }
 const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 516, 14, 170, 42];
@@ -4932,7 +5104,7 @@ function onKey(code) {
   if (screen === 'careermenu') { if (code === 'Enter' || code === 'Space') startCareer(true); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'reward') { if (code === 'Enter' || code === 'Space') rewardAct(); else if (code === 'Digit2') giftClaim('day'); else if (code === 'Digit3') giftClaim('week'); else if (code === 'Escape' || code === 'Backspace') { Streak.got = 0; Gifts.got = ''; screen = 'title'; } return; }
   if (screen === 'qpick') { if (code === 'Digit2' || code === 'Numpad2') startQuick(2); else if (code === 'Digit3' || code === 'Numpad3') startQuick(3); else if (code === 'Escape' || code === 'Backspace') { QP.cancelled = true; screen = 'title'; } return; }
-  if (screen === 'lobby') { if (code === 'Enter' && Net.isHost() && !Net.quick) Net.start(); else if (code === 'Escape' || code === 'Backspace') toTitle(); return; }
+  if (screen === 'lobby') { if (code === 'Enter' && Net.isLead() && !Net.quick) Net.start(); else if (code === 'Escape' || code === 'Backspace') toTitle(); return; }
   if (screen === 'create') {
     const ti = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(code);
     if (ti >= 0) { const t = ED_TOOLS[ti]; if (EDS.tool === ti && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = ti; }
@@ -4947,6 +5119,8 @@ function onKey(code) {
   if (screen === 'diff') { diffKey(code); return; }
   if (modeScreenKey(code)) return;
   if (menuScreenKey(code)) return;
+  if (extraScreenKey(code)) return;
+  if (screen === 'modehow') { howKey(code); return; }
   if (screen === 'over' && code === 'KeyX' && G.endT > 0.6 && !G.custom) { shareRun(); return; }
   if (screen === 'controls') { if (code === 'Enter' || code === 'Space') startRun(menuSel + 1); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'play') {
@@ -5006,6 +5180,7 @@ function onClickMenu() {
   if (G.custom && (screen === 'lvdone' || screen === 'over')) { customEndClick(mouse.x, mouse.y); return; }
   if (screen === 'daily') { if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
   if (screen === 'modes') { modesClick(mouse.x, mouse.y); return; }
+  if (screen === 'modehow') { howClick(mouse.x, mouse.y); return; }
   if (screen === 'rushpick') { rushPickClick(mouse.x, mouse.y); return; }
   if (screen === 'rushreward') { rushRewardClick(mouse.x, mouse.y); return; }
   if (screen === 'moderanks') { modeRanksClick(mouse.x, mouse.y); return; }
@@ -5019,6 +5194,7 @@ function onClickMenu() {
   if (screen === 'title' && inRect(mouse.x, mouse.y, MODES_BTN)) { openModes(); return; }
   if (screen === 'ranks') { if (inRect(mouse.x, mouse.y, RANKS_PREV) && ranksPages() > 1) { RANKS.page = (RANKS.page + ranksPages() - 1) % ranksPages(); return; } if (inRect(mouse.x, mouse.y, RANKS_NEXT) && ranksPages() > 1) { RANKS.page = (RANKS.page + 1) % ranksPages(); return; } if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; else if (inRect(mouse.x, mouse.y, [W - 174, 478, 150, 42])) openRanks(); return; }
   if (screen === 'more') { moreClick(mouse.x, mouse.y); return; }
+  if (extraScreenClick(mouse.x, mouse.y)) return;
   if (screen === 'intro') { introClick(mouse.x, mouse.y); return; }
   if (screen === 'title' && inRect(mouse.x, mouse.y, HOWTO_BTN)) { startTutorial(); return; }
   if (screen === 'title') { const eb = titleExtras().find(b => inRect(mouse.x, mouse.y, b.r)); if (eb) { SFX.play('menu'); eb.go(); return; } }
@@ -5027,7 +5203,7 @@ function onClickMenu() {
   if (screen === 'lobby') {
     lobFriends().forEach((fr, i) => { if (inRect(mouse.x, mouse.y, lobFriend(i)) && !LOB.invited[fr.username]) { LOB.invited[fr.username] = true; LOB.msg = ''; Inbox.invite(fr.username).catch(e => { LOB.invited[fr.username] = false; LOB.msg = e.message; }); SFX.play('menu'); } });
     if (Net.quick) { if (inRect(mouse.x, mouse.y, LOB_BOTS)) playWithBots(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_Q)) toTitle(); return; }
-    if (Net.isHost() && inRect(mouse.x, mouse.y, LOB_DIFF)) { Net.diff = (Net.diff + 1) % 3; SFX.play('menu'); return; } if (Net.isHost() && inRect(mouse.x, mouse.y, LOB_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_P)) toTitle(); return;
+    if (Net.isLead() && inRect(mouse.x, mouse.y, LOB_DIFF)) { Net.diff = (Net.diff + 1) % 3; SFX.play('menu'); if (Net.mode) Net.send('room', { m: Net.mode, d: Net.diff }); return; } if (Net.isLead() && inRect(mouse.x, mouse.y, LOB_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_P)) toTitle(); return;
   }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
@@ -5054,7 +5230,7 @@ function pollPadsMenu() {
 }
 // ================= WHAT GOT ME + SHARE =================
 const SHARE_URL = 'https://dead-drop-zombies.onrender.com';
-const SHARE_BTN = [W / 2 - 100, 482, 200, 40];
+const SHARE_BTN = [W / 2 - 210, 482, 200, 40];
 const SHOT_INFO = { acid: ['acid', 'Dodge the green blobs.'], rock: ['a falling rock', 'Keep moving when rocks drop.'], barrel: ['a thrown barrel', 'Jump or slide out from under it.'], bone: ['a bone shot', 'Jump between the shots.'], mine: ['a mine', 'Jump over blinking mines.'], wave: ['a shockwave', 'Jump over shockwaves.'] };
 const HAZ_INFO = { boom: ['an explosion', 'Shoot exploders from far away.'], spikes: ['spikes', 'Grapple or jump over spikes.'], lava: ['lava', 'Grapple across, do not wade.'], elec: ['an electric floor', 'Cross when it switches off.'], piston: ['a piston', 'Run past just after it goes down.'], ball: ['a wrecking ball', 'Wait for it to swing away.'],
   acid: ['rising acid', 'Keep climbing.'], chase: ['the horde behind you', 'Never stop running.'], pit: ['a long fall', 'Save a grapple charge for gaps.'], burn: ['fire', 'Get away from burning zombies.'], sand: ['quicksand', 'Jump out before you sink.'], mission: ['the mission hazard', 'Watch the warning on screen.'], house: ['The safe house broke', 'Build barricades and repair between waves.'] };
@@ -5129,9 +5305,9 @@ const ModeScores = {      // best results, saved on this device
   all() { try { const d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (d && typeof d === 'object') return d; } catch (e) {} return {}; },
   get(id) { const v = this.all()[id]; return v && typeof v === 'object' ? v : null; },
   put(id, v) { const d = this.all(); d[id] = v; try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) {} },
-  key(id, diff) { return diff === 0 || diff === 2 ? id + '@' + diff : id; },
-  text(id, diff) {      // the best on one difficulty
-    const v = this.get(this.key(id, diff)); if (!v) return '';
+  key(id, diff, party) { return (diff === 0 || diff === 2 ? id + '@' + diff : id) + (party > 1 ? '#' + party : ''); },
+  text(id, diff, party) {      // the best on one difficulty (and party size)
+    const v = this.get(this.key(id, diff, party)); if (!v) return '';
     if (isRun(id)) return v.day === runDay(id) && v.ms > 0 ? (id === 'daily' ? 'Today: ' : 'This week: ') + fmtRun(v.ms) : '';
     return v.score > 0 ? 'Best: ' + (id === 'rush' ? v.score + (v.score === 1 ? ' boss' : ' bosses') : 'wave ' + v.score) : '';
   },
@@ -5234,7 +5410,7 @@ function drawModes() {
 }
 const ctxW = s => uiW(s, 11);
 const askMode = (id, guns) => Diff.ask(() => beginMode(id, guns, Diff.cur), () => { toTitle(); openModes(); });
-function chooseMode(id) { if (id === 'rush') { screen = 'rushpick'; SFX.play('select'); } else askMode(id); }
+function chooseMode(id) { if (id === 'rush') { screen = 'rushpick'; SFX.play('select'); } else if (askHow()) openHow(id); else askMode(id); }
 function modesClick(x, y) {
   if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
   if (Account.on() && inRect(x, y, MODE_RANKS_BTN)) { openModeRanks(MRANKS.mode); return; }
@@ -5248,20 +5424,23 @@ function drawRushPick() {
   RUSH_GUNS.forEach((id, i) => { const r = rushCard(i), on = RUSH_PICK.includes(id); if (!touchUI && inRect(mouse.x, mouse.y, r)) uiHover = true; panel(r[0], r[1], r[2], r[3], { fill: on ? '#fff3b0' : '#ffffff', border: on ? UI.gold : null }); ui(GUNS[id].name, r[0] + r[2] / 2, r[1] + 36, 16, INK, 'center', 900); ui(on ? 'CHOSEN' : (i + 1) + '', r[0] + r[2] / 2, r[1] + 72, 12, on ? '#c08a00' : '#6b7299', 'center', 900); });
   button(RUSH_BACK, 'BACK', { hint: 'Esc' }); button(RUSH_GO, RUSH_PICK.length === 3 ? 'START' : 'PICK ' + (3 - RUSH_PICK.length) + ' MORE', { primary: RUSH_PICK.length === 3, hint: 'ENTER' });
 }
-function rushStart() { if (RUSH_PICK.length === 3) askMode('rush', RUSH_PICK.slice()); }
+function rushStart() { if (RUSH_PICK.length !== 3) return; if (askHow()) openHow('rush', RUSH_PICK.slice()); else askMode('rush', RUSH_PICK.slice()); }
 function rushPickClick(x, y) { if (inRect(x, y, RUSH_BACK)) { screen = 'modes'; return; } if (inRect(x, y, RUSH_GO)) { rushStart(); return; } RUSH_GUNS.forEach((id, i) => { if (inRect(x, y, rushCard(i))) rushToggle(id); }); }
 
 const giveModeGun = (p, id, res) => { const g = { id, mag: GUNS[id].mag, res: res === undefined ? GUNS[id].ammo * 4 : res, lv: 0 }, eq = modeEq(id); if (eq) g.eq = eq; p.guns.push(g); };
-function beginMode(id, guns, diff) {
+function beginMode(id, guns, diff, day) {
+  Net.leave(); setupMode(id, guns, diff, day); loadModeLevel(); screen = 'play'; SFX.play('start');
+}
+function setupMode(id, guns, diff, day) {      // a fresh game + your loadout for this mode
   { const q = ModeScores.get('plays-' + id); ModeScores.put('plays-' + id, { n: Math.min(1e6, (q && q.n > 0 ? q.n : 0) + 1) }); }
   tryFullscreen(); G = newGame(1); G.mode = id; G.diff = diff === 0 || diff === 2 ? diff : 1; shopOpen = false; paused = false; emoteMenu = false;
-  const p = G.players[0], md = G.md = { t: 0, score: 0, n: 1, wave: 0, brk: 0, queue: [], cd: 0, stuck: 0, pws: [], won: false, lost: false, ms: 0, day: runDay(id), guns: guns || null, house: HOUSE_HP, spots: [], ko: 0 };
+  const p = G.players[0], md = G.md = { t: 0, score: 0, n: 1, wave: 0, brk: 0, queue: [], cd: 0, stuck: 0, pws: [], won: false, lost: false, ms: 0, day: day || runDay(id), party: 1, chosen: null, ready: null, wait: 0, left: 0, paid: 0, results: null, guns: guns || null, house: HOUSE_HP, spots: [], ko: 0 };
   let list = guns || [];
   if (isRun(id)) { const R = makeRng(modeHash((id === 'daily' ? 'dd-guns-' : 'dd-wguns-') + md.day)), pool = RUSH_GUNS.slice(); list = []; for (let k = 0; k < 3; k++) list.push(pool.splice(R.i(0, pool.length - 1), 1)[0]); }
   else if (id === 'survival') list = ['shotgun']; else if (id === 'defense') list = ['shotgun', 'smg'];
   for (const g of list) if (GUNS[g]) giveModeGun(p, g);
   p.gi = Math.min(1, p.guns.length - 1); p.bandages = id === 'rush' ? CONFIG.maxBandages : 2; p.shields = id === 'rush' ? 3 : 1; p.hp = maxHp(p);
-  loadModeLevel(); screen = 'play'; SFX.play('start'); if (!isRun(id)) Rec.add('runs');
+  if (!isRun(id)) Rec.add('runs');
 }
 function loadModeLevel() {
   const id = G.mode, md = G.md;
@@ -5325,6 +5504,7 @@ function modeStep(dt) {
   const md = G.md; if (!G.mode || screen !== 'play' || G.deadT > 0) return;
   md.t += dt;
   if (isRun(G.mode) || G.mode === 'rush') return;
+  if (Net.isClient()) { if (md.ko > 0) md.ko -= dt; if (md.brk > 0) md.brk = Math.max(0.1, md.brk - dt); return; }
   if (md.ko > 0) md.ko -= dt;
   if (G.mode === 'defense') defenseStep(dt);
   if (G.deadT > 0 || screen !== 'play') return;
@@ -5334,44 +5514,51 @@ function modeStep(dt) {
   if (left === 0 && !(G.boss && G.boss.state !== 'dead')) { waveCleared(); return; }
   if (left > 0 && left <= 3) { md.stuck += dt; if (md.stuck > 30) { md.stuck = 0; let k = 0; for (const z of G.zs) if (!z.dead && !ZTYPES[z.type].static) { const at = LV.spawns[k++ % 2]; z.x = at[0] * T; z.y = at[1] * T - z.h; z.vx = z.vy = 0; } } } else md.stuck = 0;      // a stray that hid: bring it back
 }
-function waveCleared() {
-  const md = G.md; Daily.bump(G.mode === 'defense' ? 'defwave' : 'survwave');
+function wavePay() {      // what every player gets for a wave
+  const md = G.md; reviveSelf(); Daily.bump(G.mode === 'defense' ? 'defwave' : 'survwave');
   if (G.mode === 'defense') {
     md.score = md.wave; saveModeScore(); const pay = 50 + 10 * md.wave; G.coins += pay; G.coinsTotal += pay; toast('WAVE CLEAR!  +' + pay + ' coins', '#7dff8a', 3);
     if (md.wave === DEF_WAVES) { md.won = true; G.coins += 200; G.coinsTotal += 200; toast('THE HOUSE IS SAFE! +200 coins. Now it gets harder...', '#ffd21e', 4); SFX.play('win'); }
-    md.brk = 20;
-  } else { const pay = 10 + 5 * md.wave; G.coins += pay; G.coinsTotal += pay; toast('WAVE CLEAR!  +' + pay + ' coins. Shop is open!', '#7dff8a', 3); md.brk = 15; }
+    
+  } else { const pay = 10 + 5 * md.wave; G.coins += pay; G.coinsTotal += pay; toast('WAVE CLEAR!  +' + pay + ' coins. Shop is open!', '#7dff8a', 3); }
   refillAmmo(); SFX.play('clear'); Season.add(25);
 }
+function waveCleared() { const md = G.md; md.brk = G.mode === 'defense' ? 20 : 15; md.paid = md.wave; wavePay(); }
 function modeBossDown() {
   const md = G.md;
   if (G.mode === 'survival') { G.boss = null; LV.boss = null; SFX.play('win'); G.coins += 100; G.coinsTotal += 100; Bank.add(50 * Prestige.mul()); Bank.save(true); return; }
   Daily.bump('rushboss'); md.score = md.n; md.ms = Math.round(md.t * 1000); G.coins += 50; G.coinsTotal += 50; Bank.add(50 * Prestige.mul()); Bank.save(true);
-  G.boss = null; saveModeScore(); md.pick = makeRng((Math.random() * 4294967295) >>> 0).i(0, PW.length - 1); screen = 'rushreward'; G.clearT = 0; SFX.play('win');
+  G.boss = null; saveModeScore(); md.pick = makeRng((Math.random() * 4294967295) >>> 0).i(0, PW.length - 1); md.chosen = null; md.wait = 0; reviveSelf(); screen = 'rushreward'; G.clearT = 0; SFX.play('win');
 }
 const REWARD_CARD = i => [W / 2 - 360 + i * 244, 190, 232, 180];
 function rushRewards() { const md = G.md; return [{ t: 'FULL HEALTH', lines: ['Heal to full', '+1 bandage, +1 shield'] }, { t: 'BETTER GUNS', lines: ['+1 level on every gun', '(more damage and ammo)'] }, { t: 'POWER-UP', lines: [PW[md.pick].name].concat(pwLines(PW[md.pick])).slice(0, 3) }]; }
 function drawRushReward() {
   heading('BOSS ' + G.md.n + ' DOWN!', 90, UI.green, 40); ui('Pick 1 reward. Next: boss ' + (G.md.n + 1) + ((G.md.n + 1) % 25 === 0 ? '  (OMEGA!)' : ''), W / 2, 140, 14, UI.text, 'center', 800);
+  if (coop() && G.md.chosen !== null && G.md.chosen !== undefined) pill(W / 2, 410, 'Waiting for the others...', UI.gold, 'center', 14);
   rushRewards().forEach((q, i) => { const r = REWARD_CARD(i); if (!touchUI && inRect(mouse.x, mouse.y, r)) uiHover = true; panel(r[0], r[1], r[2], r[3], { accent: UI.gold }); ui(q.t, r[0] + r[2] / 2, r[1] + 46, 18, INK, 'center', 900); q.lines.forEach((l, k) => ui(l, r[0] + r[2] / 2, r[1] + 92 + k * 24, 12, INK, 'center', 700)); ui(touchUI ? 'Tap' : 'Press ' + (i + 1), r[0] + r[2] / 2, r[1] + r[3] - 18, 11, '#6b7299', 'center', 700); });
 }
 function applyPws(p) { p.pw = {}; for (const id of G.md.pws) { const q = PW[id]; if (q) for (const [e, t] of q.fx) { const d = PW_EFF[e]; p.pw[d[0]] = (p.pw[d[0]] || 0) + d[4](t); } } }
 function rushPickReward(i) {
   if (screen !== 'rushreward' || G.clearT < 0.6 || i < 0 || i > 2) return;
   const md = G.md, p = G.players[0];
-  if (i === 0) { p.hp = maxHp(p); p.bandages = Math.min(CONFIG.maxBandages, p.bandages + 1); p.shields = Math.min(SHIELD.max, p.shields + 1); }
-  else if (i === 1) for (const g of p.guns) g.lv = Math.min(5, (g.lv || 0) + 1);
-  else md.pws.push(md.pick);
+  if (coop()) { if (md.chosen === null || md.chosen === undefined) { md.chosen = i; Net.send('ready', { boss: md.n }); SFX.play('select'); } return; }
+  applyRushReward(i);
   md.n++; const hp = p.hp, keep = { sh: p.shields, shp: p.shield, b: p.bandages };
   refillAmmo(4); loadModeLevel(); applyPws(p);
   p.hp = i === 0 ? maxHp(p) : Math.min(maxHp(p), Math.max(hp, 30)); p.shields = keep.sh; p.shield = keep.shp; p.bandages = keep.b; screen = 'play'; SFX.play('select');
 }
+function applyRushReward(i) {
+  const md = G.md, p = G.players[0];
+  if (i === 0) { p.hp = maxHp(p); p.bandages = Math.min(CONFIG.maxBandages, p.bandages + 1); p.shields = Math.min(SHIELD.max, p.shields + 1); }
+  else if (i === 1) for (const g of p.guns) g.lv = Math.min(5, (g.lv || 0) + 1);
+  else md.pws.push(md.pick);
+}
 function rushRewardClick(x, y) { [0, 1, 2].forEach(i => { if (inRect(x, y, REWARD_CARD(i))) rushPickReward(i); }); }
 function finishDaily() {
-  const md = G.md; md.won = true; md.ms = Math.max(1000, Math.round(md.t * 1000)); if (G.mode === 'daily') Daily.bump('dailyrun'); onLevelClear(); modeFinish();
+  const md = G.md; md.won = true; md.ms = Math.max(1000, Math.round(md.t * 1000)); if (Net.online && Net.race) Net.send('done', { ms: md.ms }); if (G.mode === 'daily') Daily.bump('dailyrun'); onLevelClear(); modeFinish();
 }
 function saveModeScore() {      // keep the best one for this difficulty; Medium and Hard also go to the online boards
-  const id = G.mode, md = G.md, key = ModeScores.key(id, G.diff), old = ModeScores.get(key); let better = false;
+  const id = G.mode, md = G.md, key = ModeScores.key(id, G.diff, md.party), old = ModeScores.get(key); let better = false;
   if (isRun(id)) {
     if (!md.won) return;
     const same = old && old.day === md.day; better = !same || !(old.ms > 0) || md.ms < old.ms;
@@ -5380,7 +5567,7 @@ function saveModeScore() {      // keep the best one for this difficulty; Medium
   } else if (id === 'rush') { better = md.score > 0 && (!old || md.score > old.score || (md.score === old.score && md.ms < old.ms)); if (better) ModeScores.put(key, { score: md.score, ms: md.ms }); }
   else { better = md.score > 0 && (!old || md.score > old.score); if (better) ModeScores.put(key, { score: md.score }); }
   md.better = md.better || better;
-  if (better && Account.user) Account.submitMode(id + BOARD_END[G.diff], isRun(id) ? md.day : 'all', md.score, md.ms);
+  if (better && Account.user) Account.submitMode(boardName(id, md.party, G.diff), isRun(id) ? md.day : 'all', md.score, md.ms);
 }
 function modeFinish() {      // won: daily finished, or the house held
   saveModeScore(); screen = 'modeover'; G.endT = 0; shopOpen = false; SFX.play('win');
@@ -5388,20 +5575,24 @@ function modeFinish() {      // won: daily finished, or the house held
 function modeEnd() {      // you died (or the house broke)
   const md = G.md; if (G.mode === 'survival') md.score = Math.max(md.score, md.wave); saveModeScore();
 }
-function retryMode() { Diff.cur = G.diff; askMode(G.mode, G.md.guns); }
+function retryMode() {
+  if (Net.online && Net.mode) { if (Net.isLead()) Net.start(); return; }
+  Diff.cur = G.diff; askMode(G.mode, G.md.guns);
+}
 function drawModeOver(won) {
   const id = G.mode, md = G.md, m = MODE_BY[id];
   panel(W / 2 - 280, 40, 560, 434, { accent: won ? UI.green : UI.red });
   heading(won ? (isRun(id) ? 'FINISHED!' : 'HOUSE SAVED!') : 'GAME OVER', 88, won ? UI.green : UI.red, 38);
-  ui(m.name + '  ·  ' + DIFFS[G.diff].name + (isRun(id) ? '  ·  ' + md.day : ''), W / 2, 124, 14, UI.dim, 'center', 800);
+  ui(m.name + '  ·  ' + DIFFS[G.diff].name + (md.party > 1 ? '  ·  ' + md.party + ' PLAYERS' : '') + (isRun(id) ? '  ·  ' + md.day : ''), W / 2, 124, 14, UI.dim, 'center', 800);
   const rows = [isRun(id) ? ['Your time', won ? fmtRun(md.ms) : 'not finished'] : id === 'rush' ? ['Bosses beaten', md.score] : ['Waves', md.score],
-    ['Best', ModeScores.text(id, G.diff).replace(/^(Best|Today): /, '') || '-'], ['Zombies squashed', G.kills], ['Coins', G.coins]];
+    ['Best', ModeScores.text(id, G.diff, md.party).replace(/^(Best|Today): /, '') || '-'], ['Zombies squashed', G.kills], ['Coins', G.coins]];
   rows.forEach((r, i) => { const y = 158 + i * 28; ui(r[0], W / 2 - 236, y, 14, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 14, UI.text, 'right', 900); });
-  if (md.better) pill(W / 2, 278, 'NEW BEST!', UI.green, 'center', 13);
+  if (md.better) pill(W / 2, 276, 'NEW BEST!', UI.green, 'center', 13); if (G.challenge) drawVerdict(md.better ? 290 + (won ? 10 : 70) : 278);
   if (!won) drawCauseBox(300);
   if (won && md.bonus) ui('+' + md.bonus + ' bank coins for finishing', W / 2, 330, 13, '#c08a00', 'center', 900);
   ui(Account.on() && !Account.user ? 'Sign in to get on the leaderboard' : '', W / 2, 378, 12, UI.dim, 'center', 700);
-  if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, 'PLAY AGAIN', { primary: true, hint: 'ENTER' }); drawShareBtn(); }
+  if (Net.race && G.md.results) Object.values(G.md.results).sort((a, b) => a.ms - b.ms).slice(0, 3).forEach((q, i) => ui(q.name + ': ' + fmtRun(q.ms), W / 2, 354 + i * 16, 12, UI.accent, 'center', 800));
+  if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); if (Net.online && !Net.isLead()) ui('Waiting for the host to play again...', OVER_RETRY_BTN[0] + OVER_RETRY_BTN[2] / 2, OVER_RETRY_BTN[1] + 23, 12, UI.text, 'center', 800); else button(OVER_RETRY_BTN, 'PLAY AGAIN', { primary: true, hint: 'ENTER' }); drawShareBtn(); drawChalBtn(); }
 }
 function modeObjective() {
   const md = G.md, id = G.mode;
@@ -5413,21 +5604,25 @@ function modeObjective() {
 // ---------- base defense ----------
 const houseX = () => Math.floor(LV.w / 2) * T, HOUSE_HALF = 2.5 * T;
 const freeSpot = () => { const p = G.players[0], cx = p.x + p.w / 2; let best = null, bd = 170; for (const s of G.md.spots) if (!s.kind && Math.abs(s.x - cx) < bd) { bd = Math.abs(s.x - cx); best = s; } return best; };
+function placeItem(k, s) {      // put it in the world (the leader does this); false if it can not be done
+  const md = G.md;
+  if (k === 'repair') { if (md.house >= HOUSE_HP) return false; md.house = Math.min(HOUSE_HP, md.house + 250); return true; }
+  if (!s || s.kind) return false; s.kind = k; s.hp = k === 'wall' ? 400 : 1; s.cd = 0;
+  if (k === 'turret') { s.turret = makeSpotTurret(s); G.turrets.push(s.turret); }
+  return true;
+}
 function buildItem(k) {
   const md = G.md, it = DEF_ITEMS.find(q => q.k === k); if (!it || G.mode !== 'defense' || !(md.brk > 0) || screen !== 'play') return false;
   if (G.coins < it.price) { toast('Not enough coins', '#ff8a7a', 1.4); return false; }
-  if (k === 'repair') { if (md.house >= HOUSE_HP) { toast('The house is not damaged', '#ccc', 1.4); return false; } md.house = Math.min(HOUSE_HP, md.house + 250); }
-  else {
-    const s = freeSpot(); if (!s) { toast('Stand next to an empty spot (the circles)', '#ffe07a', 2); return false; }
-    s.kind = k; s.hp = k === 'wall' ? 400 : 1; s.cd = 0;
-    if (k === 'turret') { s.turret = { x: s.x - 14, y: 15 * T - 34, w: 28, h: 34, vx: 0, vy: 0, t: 1e9, max: 1e9, cd: 0, aim: 0 }; G.turrets.push(s.turret); }
-  }
-  G.coins -= it.price; SFX.play('place'); return true;
+  if (k === 'repair' && md.house >= HOUSE_HP) { toast('The house is not damaged', '#ccc', 1.4); return false; }
+  const spot = k === 'repair' ? null : freeSpot(); if (k !== 'repair' && !spot) { toast('Stand next to an empty spot (the circles)', '#ffe07a', 2); return false; }
+  if (Net.isClient()) { if (G.t - (md.asked || -9) < 0.8) return false; md.asked = G.t; Net.send('build', { k, i: spot ? md.spots.indexOf(spot) : -1 }); return true; }      // the leader places it, then you pay
+  if (!placeItem(k, spot)) return false; G.coins -= it.price; SFX.play('place'); return true;
 }
 function defenseStep(dt) {
   const md = G.md;
   for (const s of md.spots) if (s.kind === 'spikes') { s.cd -= dt; if (s.cd <= 0) { s.cd = 0.5; for (const z of G.zs) if (!z.dead && Math.abs(z.x + z.w / 2 - s.x) < 26 + z.w / 2 && z.y + z.h > 15 * T - 24) hurtZombie(z, 10 * (1 + 0.12 * (md.wave - 1)), 0, 0, null); } }
-  if (md.house <= 0 && !md.lost) { md.lost = true; md.house = 0; G.players[0].dead = true; G.deadT = 1.3; G.cine = 1; SFX.play('die'); shake(20); }
+  if (md.house <= 0 && !md.lost) { md.lost = true; md.house = 0; if (coop()) { Net.send('snap', Net.buildSnap()); Net.send('teamover', {}); Net.teamOver(); shake(20); return; } G.players[0].dead = true; G.deadT = 1.3; G.cine = 1; SFX.play('die'); shake(20); }
 }
 function siegeStep(z, d, dt) {      // defense zombies march on the house and break what is in the way
   const md = G.md, zx = z.x + z.w / 2, hx = houseX(), dir = zx < hx ? 1 : -1; z.dir = dir;
@@ -5483,14 +5678,15 @@ function drawModeWorld() {      // the safe house and what you built (world spac
   }
 }
 // ---------- online boards for the modes ----------
-const BOARD_END = ['-easy', '', '-hard'];      // the online board of each difficulty
-const MRANKS = { mode: 'rush', rows: null, msg: '', busy: false, diff: 1 }, MR_MODES = ['rush', 'daily', 'survival', 'defense', 'weekly'], mrTab = i => [W / 2 - 300 + i * 121, 108, 116, 36], MR_DIFF = [W / 2 + 130, 478, 170, 42];
+const BOARD_END = ['-easy', '', '-hard'];
+const boardName = (id, party, diff) => id + (party > 1 ? '-p' + party : '') + BOARD_END[diff];      // the online board of each difficulty
+const MRANKS = { mode: 'rush', rows: null, msg: '', busy: false, diff: 1, party: 1 }, MR_MODES = ['rush', 'daily', 'survival', 'defense', 'weekly'], mrTab = i => [W / 2 - 300 + i * 121, 108, 116, 36], MR_DIFF = [W / 2 + 130, 478, 170, 42], MR_PARTY = [W / 2 - 60, 478, 170, 42];
 async function openModeRanks(mode) {
   screen = 'moderanks'; MRANKS.mode = MR_MODES.includes(mode) ? mode : 'rush'; const want = MRANKS.mode; MRANKS.rows = null; MRANKS.msg = 'Loading...';
   try {
-    const dif = MRANKS.diff, mine = ModeScores.get(ModeScores.key(want, dif));      // send your own best again: the server keeps the best one
-    if (mine && Account.user && (isRun(want) ? mine.day === runDay(want) && mine.ms > 0 : mine.score > 0)) await Account.submitMode(want + BOARD_END[dif], isRun(want) ? runDay(want) : 'all', mine.score || 0, mine.ms || 0);
-    const r = await Account.modeBoard(want + BOARD_END[dif], isRun(want) ? runDay(want) : 'all'); if (MRANKS.mode !== want || MRANKS.diff !== dif) return;
+    const dif = MRANKS.diff, party = MRANKS.party, mine = ModeScores.get(ModeScores.key(want, dif, party));      // send your own best again: the server keeps the best one
+    if (mine && Account.user && (isRun(want) ? mine.day === runDay(want) && mine.ms > 0 : mine.score > 0)) await Account.submitMode(boardName(want, party, dif), isRun(want) ? runDay(want) : 'all', mine.score || 0, mine.ms || 0);
+    const r = await Account.modeBoard(boardName(want, party, dif), isRun(want) ? runDay(want) : 'all'); if (MRANKS.mode !== want || MRANKS.diff !== dif || MRANKS.party !== party) return;
     MRANKS.rows = Array.isArray(r) ? r.filter(x => x && typeof x === 'object').slice(0, 14).map(x => ({ username: String(x.username == null ? '?' : x.username).slice(0, 16), score: cleanStage(x.score), ms: Math.max(0, Math.floor(+x.ms) || 0) })) : []; MRANKS.msg = MRANKS.rows.length ? '' : 'No scores yet. Be the first!';
   } catch (e) { if (MRANKS.mode === want) MRANKS.msg = /find|exist|404|PGRST/i.test(e.message) ? 'These boards are not set up yet' : 'Could not load (' + e.message + ')'; }
 }
@@ -5501,15 +5697,234 @@ function drawModeRanks() {
     ui('' + (i + 1), W / 2 - 270, y, 14, INK, 'left', 900); ui(r.username, W / 2 - 220, y, 14, INK, 'left', mine ? 900 : 700);
     ui(isRun(MRANKS.mode) ? fmtRun(r.ms) : MRANKS.mode === 'rush' ? r.score + ' bosses  ' + fmtRun(r.ms) : 'wave ' + r.score, W / 2 + 270, y, 14, '#2f7bff', 'right', 900); });
   if (MRANKS.msg) ui(MRANKS.msg, W / 2, 300, 15, '#6b7299', 'center', 800);
-  button(MENU_BACK, 'BACK', { hint: 'Esc' }); button(MR_DIFF, DIFFS[MRANKS.diff].name + '  \u25b8', { size: 14, selected: true });
+  button(MENU_BACK, 'BACK', { hint: 'Esc' }); button(MR_DIFF, DIFFS[MRANKS.diff].name + '  \u25b8', { size: 14, selected: true }); button(MR_PARTY, (MRANKS.party === 1 ? 'SOLO' : MRANKS.party + ' PLAYERS') + '  \u25b8', { size: 14, selected: true });
 }
-function modeRanksClick(x, y) { if (inRect(x, y, MENU_BACK)) { screen = 'modes'; return; } if (inRect(x, y, MR_DIFF)) { MRANKS.diff = (MRANKS.diff + 1) % 3; openModeRanks(MRANKS.mode); return; } MR_MODES.forEach((id, i) => { if (inRect(x, y, mrTab(i))) openModeRanks(id); }); }
+function modeRanksClick(x, y) { if (inRect(x, y, MENU_BACK)) { screen = 'modes'; return; } if (inRect(x, y, MR_DIFF)) { MRANKS.diff = (MRANKS.diff + 1) % 3; openModeRanks(MRANKS.mode); return; } if (inRect(x, y, MR_PARTY)) { MRANKS.party = MRANKS.party % 4 + 1; openModeRanks(MRANKS.mode); return; } MR_MODES.forEach((id, i) => { if (inRect(x, y, mrTab(i))) openModeRanks(id); }); }
 function modeScreenKey(code) {      // keys on the mode screens
   if (screen === 'modes') { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code); if (i >= 0) chooseMode(MODES[i].id); else if (code === 'Digit5') chooseMode('weekly'); else if (code === 'ArrowRight' || code === 'KeyD') { modeSel = (modeSel + 1) % 4; SFX.play('menu'); } else if (code === 'ArrowLeft' || code === 'KeyA') { modeSel = modeSel < 0 ? 3 : (modeSel + 3) % 4; SFX.play('menu'); } else if ((code === 'Enter' || code === 'Space') && modeSel >= 0) chooseMode(MODES[modeSel].id); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return true; }
   if (screen === 'rushpick') { const d = /^Digit([1-8])$/.exec(code); if (d) rushToggle(RUSH_GUNS[+d[1] - 1]); else if (code === 'Enter' || code === 'Space') rushStart(); else if (code === 'Escape' || code === 'Backspace') screen = 'modes'; return true; }
   if (screen === 'rushreward') { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(code); if (i >= 0) rushPickReward(i); else if (code === 'Escape') toTitle(); return true; }
   if (screen === 'moderanks') { if (code === 'Escape' || code === 'Backspace') screen = 'modes'; return true; }
   if (screen === 'modeover') { if (G.endT > 0.6) { if (code === 'Enter' || code === 'Space' || code === 'KeyR') retryMode(); else if (code === 'Escape') toTitle(); } return true; }
+  return false;
+}
+
+// ================= PLAYING THE GAME MODES WITH OTHERS =================
+// Rush / Survival / Base Defense: one shared world, the room leader runs it (like the normal online game).
+// Daily Run / Weekly: a race. Everyone plays their own copy of the same map and just sees the others.
+const COOP_MAX = 4;
+const coop = () => Net.online && Net.playing && !!G.mode && !Net.race;      // a shared mode world is running
+const waveMode = () => G && (G.mode === 'survival' || G.mode === 'defense');
+const HOW = { id: 'daily', guns: null, size: 2, msg: '', busy: false };
+const HOW_BTN = i => [W / 2 - 370 + i * 250, 190, 240, 170], HOW_SIZE = i => [W / 2 + 130 + i * 76, 372, 68, 36];
+const askHow = () => CONFIG.online && typeof process === 'undefined';      // the solo / friends / randoms screen (tests call it directly)
+function openHow(id, guns) { HOW.id = id; HOW.guns = guns || null; HOW.msg = ''; HOW.busy = false; screen = 'modehow'; SFX.play('select'); }
+function drawHow() {
+  const m = MODE_BY[HOW.id];
+  heading(m.name, 70, m.col, 42); ui('How do you want to play?', W / 2, 116, 15, UI.text, 'center', 800);
+  [['SOLO', 'Just you', 'Your own leaderboard'], ['FRIENDS', 'Up to 4 players', 'Make a room or join one'], ['RANDOMS', 'Meet other players', 'Pick how many below']].forEach(([t, a, b], i) => {
+    const r = HOW_BTN(i), hv = !touchUI && !HOW.busy && inRect(mouse.x, mouse.y, r), [x, y, w, h] = r; if (hv) uiHover = true;
+    panel(x, y - (hv ? 5 : 0), w, h, { accent: m.col, border: hv ? m.col : null }); const yy = y - (hv ? 5 : 0);
+    ui(t, x + w / 2, yy + 46, 26, m.col, 'center', 900); ui(a, x + w / 2, yy + 92, 14, INK, 'center', 800); ui(b, x + w / 2, yy + 118, 12, '#5b6394', 'center', 700); ui(touchUI ? 'Tap' : 'Press ' + (i + 1), x + w / 2, yy + h - 18, 11, '#6b7299', 'center', 700);
+  });
+  ui('Players with randoms:', W / 2 + 118, 391, 13, UI.text, 'right', 800); [2, 3, 4].forEach((n, i) => button(HOW_SIZE(i), '' + n, { size: 16, selected: HOW.size === n, primary: HOW.size === n }));
+  if (HOW.msg) pill(W / 2, 436, HOW.msg, UI.red, 'center', 13); else if (HOW.busy) pill(W / 2, 436, 'Connecting...', UI.gold, 'center', 13);
+  button(MENU_BACK, 'BACK', { hint: 'Esc' });
+}
+function howSolo() { Net.leave(); askMode(HOW.id, HOW.guns); }
+function howSignIn() { if (Account.user && Account.profile) return true; HOW.msg = 'Sign in first to play with others (main menu, top left)'; SFX.play('menu'); if (Account.on()) openAccount(); return false; }
+function howFriends() { if (HOW.busy || !howSignIn()) return; HOW.msg = ''; openRoomBox(); }
+function howRandoms() {
+  if (HOW.busy || !howSignIn()) return; const id = HOW.id, size = HOW.size;
+  Diff.ask(() => { screen = 'modehow'; HOW.busy = true; HOW.msg = ''; Net.diff = Diff.cur; Net.pendingMode = id;
+    Net.quickPlay(size, id).then(() => { HOW.busy = false; if (screen !== 'modehow') { Net.leave(); return; } enterLobby(); SFX.play('select'); }).catch(e => { HOW.busy = false; HOW.msg = e.message; }); }, () => { screen = 'modehow'; });
+}
+function howClick(x, y) {
+  if (inRect(x, y, MENU_BACK)) { HOW.busy = false; screen = 'modes'; SFX.play('menu'); return; }
+  if (inRect(x, y, HOW_BTN(0))) howSolo(); else if (inRect(x, y, HOW_BTN(1))) howFriends(); else if (inRect(x, y, HOW_BTN(2))) howRandoms();
+  else [2, 3, 4].forEach((n, i) => { if (inRect(x, y, HOW_SIZE(i))) { HOW.size = n; SFX.play('menu'); } });
+}
+function howKey(code) {
+  if (code === 'Escape' || code === 'Backspace') { HOW.busy = false; screen = 'modes'; }
+  else if (code === 'Digit1') howSolo(); else if (code === 'Digit2') howFriends(); else if (code === 'Digit3') howRandoms();
+  else if (code === 'ArrowLeft') HOW.size = Math.max(2, HOW.size - 1); else if (code === 'ArrowRight') HOW.size = Math.min(4, HOW.size + 1);
+}
+// the box for making or joining a room by its code (also used by PLAY ONLINE)
+function openRoomBox(msg) {
+  buildAccountBox(); if (!acctBox) return; Inbox.want = true; Inbox.start();
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  acctBox.innerHTML = '<div class="card"><h2>Play with friends</h2><p>Make a room and give your friends the 5-letter code, or type the code they gave you.</p>' +
+    '<button class="main" data-a="make">MAKE A ROOM</button><input id="rcode" maxlength="5" placeholder="CODE" autocomplete="off" style="text-transform:uppercase;text-align:center"><button class="main" data-a="join">JOIN WITH CODE</button>' +
+    '<div class="msg">' + esc(msg || '') + '</div><button data-a="close">BACK</button></div>';
+  const act = async a => {
+    if (a === 'close') { closeAccount(); return; }
+    const code = (acctBox.querySelector('#rcode') || {}).value || '';
+    acctBox.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    try {
+      if (a === 'make') { Net.pendingMode = HOW.id; await new Promise(res => { closeAccount(); Diff.ask(() => { Net.diff = Diff.cur; res(); }, () => { screen = 'modehow'; }); }); await Net.open(Net.makeCode(), true, COOP_MAX); Net.mode = HOW.id; }
+      else { Net.pendingMode = null; await Net.open(code, false, COOP_MAX); }
+      closeAccount(); enterLobby(); SFX.play('select');
+    } catch (e) { openRoomBox(e.message); }
+  };
+  acctBox.querySelectorAll('button').forEach(b => b.addEventListener('click', () => act(b.getAttribute('data-a'))));
+  acctBox.style.display = 'flex';
+}
+// what the leader tells everyone to load
+function modeLevelMsg(n) {
+  const id = Net.mode; return { stage: 1, idx: 0, seed: (Math.random() * 4294967295) >>> 0, d: Net.diff, m: id, bn: n || 1, p: Math.max(1, Math.min(COOP_MAX, Net.count())), day: runDay(id), fresh: n ? 0 : 1 };
+}
+function enterMode(l) {      // everyone (leader included) loads the mode level the leader described
+  const race = isRun(l.m), again = !l.fresh && Net.playing && G.mode === l.m && !race;
+  Net.race = race; Net.mode = l.m;
+  if (!again) { setupMode(l.m, l.m === 'rush' ? (RUSH_PICK.length === 3 ? RUSH_PICK.slice() : ['smg', 'rifle', 'shotgun']) : null, l.d, l.day); G.md.party = l.p; }
+  const md = G.md, p = G.players[0], choice = md.chosen; let keep = null;
+  if (again) { keep = { hp: p.hp, sh: p.shields, shp: p.shield, b: p.bandages }; md.chosen = null; applyRushReward(choice === null || choice === undefined ? 0 : choice); Object.assign(keep, { sh: p.shields, shp: p.shield, b: p.bandages }); refillAmmo(4); }
+  G.online = Net.code; md.n = l.bn; md.ready = null; md.wait = 0; loadModeLevel();
+  if (again) { applyPws(p); p.hp = choice === 0 ? maxHp(p) : Math.min(maxHp(p), Math.max(keep.hp, 30)); p.shields = keep.sh; p.shield = keep.shp; p.bandages = keep.b; }
+  p.x += (Net.rank(Net.me) % 4) * 30; screen = 'play'; G.clearT = 0; shopOpen = false; paused = false; emoteMenu = false;
+  if (Net.isClient()) { G.zs = []; G.eshots = []; }
+  Net.kills = []; Net.hitsQ = [];
+}
+// ---- the leader's extra state, sent with every snapshot
+const modeSnap = () => { const md = G.md; return !G.mode ? null : [md.wave, Math.round(md.brk * 10) / 10, md.queue.length + modeAlive(), Math.round(md.house), md.spots.map(s => [s.kind || 0, Math.round(s.hp)])]; };
+function applyModeSnap(a) {
+  if (!Array.isArray(a) || !waveMode()) return; const md = G.md, [wave, brk, left, house, spots] = a;
+  if (!(typeof wave === 'number' && wave >= 0 && wave < 100000 && typeof brk === 'number')) return;
+  const before = md.wave, wasBreak = md.brk > 0;
+  md.left = +left || 0; md.house = typeof house === 'number' ? house : md.house;
+  if (wave > before) { md.wave = wave; md.score = G.mode === 'survival' ? wave : md.score; G.stage = wave; if (shopOpen) closeShop(); toast('WAVE ' + wave, '#ffe07a', 2.5); SFX.play('horde'); reviveSelf(); }
+  if (brk > 0 && !wasBreak && md.wave > 0 && md.paid !== md.wave) { md.paid = md.wave; md.brk = brk; wavePay(); }
+  md.brk = brk;
+  if (G.mode === 'survival' && md.wave % 10 === 0 && md.wave > 0 && !G.boss && md.bossWave !== md.wave && brk <= 0) { md.bossWave = md.wave; LV.boss = rushBoss(md.wave / 10 + 2); LV.bossAt = [LV.w - 12, 15]; spawnBoss(LV.bossAt[0], LV.bossAt[1]); }
+  if (G.mode === 'defense' && Array.isArray(spots)) md.spots.forEach((s, i) => { const q = spots[i]; if (!Array.isArray(q)) return; const kind = ['turret', 'spikes', 'wall'].includes(q[0]) ? q[0] : null; if (kind !== s.kind) { if (s.turret) { G.turrets = G.turrets.filter(t => t !== s.turret); s.turret = null; } s.kind = kind; if (kind === 'turret') { s.turret = makeSpotTurret(s); s.turret.visual = true; G.turrets.push(s.turret); } } s.hp = +q[1] || 0; });
+}
+const makeSpotTurret = s => ({ x: s.x - 14, y: 15 * T - 34, w: 28, h: 34, vx: 0, vy: 0, t: 1e9, max: 1e9, cd: 0, aim: 0 });
+function reviveSelf() { const p = G.players[0]; if (!coop() || !(p.downed || p.dead)) return; p.downed = p.dead = false; p.hp = Math.ceil(maxHp(p) * 0.6); p.inv = 2; p.bleed = 0; const at = G.mode === 'defense' ? [houseX() - p.w / 2, 15 * T - p.h - 160] : [LV.start[0] * T, LV.start[1] * T - p.h]; p.x = at[0]; p.y = at[1]; p.vx = p.vy = 0; }
+// boss rush with others: everyone picks a reward, then the leader starts the next fight
+function modeWaitTick(dt) {
+  if (!coop() || screen !== 'rushreward' || !Net.isHost()) return; const md = G.md; md.wait = (md.wait || 0) + dt;
+  const all = Object.keys(Net.members).every(id => id === Net.me ? md.chosen !== null && md.chosen !== undefined : md.ready && md.ready[id]);
+  if ((all && md.wait > 1) || md.wait > 25) { const l = modeLevelMsg(md.n + 1); l.p = md.party; Net.level = l; Net.send('level', l); Net.enterLevel(l); }
+}
+function modeNet(ev, p, from, fromHost) {      // messages only the modes use
+  if (!G || !G.mode) return; const md = G.md;
+  if (ev === 'ready') { if (p.n === md.n || p.boss === md.n) (md.ready || (md.ready = {}))[from] = true; }
+  else if (ev === 'build' && Net.isHost() && G.mode === 'defense') { const it = DEF_ITEMS.find(q => q.k === p.k); if (it && placeItem(it.k, Number.isInteger(p.i) ? md.spots[p.i] : null)) Net.send('built', { to: from, k: it.k }); }
+  else if (ev === 'built' && fromHost && p.to === Net.me && G.mode === 'defense') { const it = DEF_ITEMS.find(q => q.k === p.k); if (it) { G.coins = Math.max(0, G.coins - it.price); md.asked = 0; SFX.play('place'); } }
+  else if (ev === 'done' && Net.race && typeof p.ms === 'number' && p.ms > 0) { (md.results || (md.results = {}))[from] = { name: Net.cleanName((Net.members[from] || {}).name), ms: Math.round(p.ms) }; toast(md.results[from].name + ' finished in ' + fmtRun(p.ms) + '!', '#ffe07a', 3); }
+}
+function hostGone() {      // the leader left in the middle of a shared mode: the run is over (your score is kept)
+  if (!coop() || screen === 'over' || G.deadT > 0) return; toast('The room leader left. Run over.', '#ff8a7a', 3.5);
+  if (screen === 'rushreward' || screen === 'modeover') { screen = 'play'; }
+  G.players[0].dead = true; G.deadT = 1.3; G.cine = 1;
+}
+// ================= CAREER STORY: a few lines at big stages, and a named boss at 100, 250, 500 and 750 =================
+const STORY = {
+  1: ['THE NIGHT IT STARTED', 'The city went quiet at midnight. Then the dead got up.', 'Somewhere out there, something is leading them.'],
+  100: ['CITY HALL', 'The lights are still on. The mayor never left.', 'He signed the order that started all this.'],
+  250: ['THE LAB', 'Doctor Husk made a cure. It did the opposite.', 'Get past the doctor and take the files.'],
+  500: ['FIRE IN THE SKY', 'Halfway there. That smoke is not from houses.', 'Something old woke up, and it can fly.'],
+  750: ['THE HARBOR', 'The last boats are gone. What sank them is not.', 'Past it lies the road to the Dead King.'],
+  1000: ['THE DEAD KING', 'Every road ends here.', 'Finish it.'],
+};
+const STORY_BOSS = { 100: ['king', 'THE ROTTEN MAYOR', 'he still wants your vote', '#8a9a4a', '#7a1a3a'], 250: ['mech', 'DOCTOR HUSK', 'the cure was the curse', '#cfe8d0', '#2a6a5a'], 500: ['dragon', 'CINDERWING', 'it woke the whole sky', '#d8481a', '#3a0a0a'], 750: ['kraken', 'THE HARBOR HORROR', 'what sank the last boats', '#2a5a8a', '#c02a6a'] };
+function storyBoss(stage) {
+  const q = STORY_BOSS[stage]; if (!q) return null; const d = BOSS_DEFS.find(b => b.species === q[0]); if (!d) return null;
+  return Object.assign({}, d, { name: q[1], sub: q[2], pa: q[3], pb: q[4], skin: q[3], suit: q[4], w: Object.assign({}, d.w), traits: ['tank'], scale: d.scale * 1.2, story: true });
+}
+const STORY_BTN = [W / 2 - 110, 392, 220, 50];
+const storySeen = () => { try { return (localStorage.getItem('dd_story') || '').split(','); } catch (e) { return []; } };
+function maybeStory() {      // after a career level is loaded
+  if (!G.career || !STORY[G.stage] || screen !== 'play') return; const seen = storySeen(); if (seen.includes('' + G.stage)) return;
+  try { localStorage.setItem('dd_story', seen.concat(G.stage).filter(Boolean).join(',')); } catch (e) {}
+  G.story = G.stage; screen = 'story'; G.endT = 0;
+}
+function closeStory() { if (screen !== 'story' || G.endT < 0.4) return; screen = 'play'; SFX.play('select'); }
+function drawStory() {
+  const q = STORY[G.story] || STORY[1];
+  panel(W / 2 - 330, 90, 660, 376, { accent: UI.red });
+  ui('STAGE ' + G.story, W / 2, 128, 13, '#6b7299', 'center', 900); heading(q[0], 170, UI.red, 36);
+  const t = G.t; ctx.save(); ctx.translate(W / 2 - 40, 232); drawCuteHead(myLook(), 0, 0, false, false); ctx.restore(); mzBall(W / 2 + 40, 232, 17, '#7cc46a', t, -1);
+  ui(q[1], W / 2, 300, 17, INK, 'center', 800); ui(q[2], W / 2, 338, 17, INK, 'center', 800);
+  button(STORY_BTN, 'GO!', { primary: true, hint: 'ENTER' });
+}
+// ================= FRIEND CHALLENGES: a link with your map, difficulty and result =================
+const CHAL_BTN = [W / 2 + 10, 482, 200, 40];
+const b64u = s => (typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(s))) : Buffer.from(s, 'utf8').toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => { const t = String(s).replace(/-/g, '+').replace(/_/g, '/'); return typeof atob === 'function' ? decodeURIComponent(escape(atob(t))) : Buffer.from(t, 'base64').toString('utf8'); };
+function readChallenge(code) {      // anything from a link is checked before it is used
+  try {
+    if (typeof code !== 'string' || code.length > 500) return null; const c = JSON.parse(unb64u(code));
+    if (!c || (c.m !== 'run' && !MODE_BY[c.m]) || ![0, 1, 2].includes(c.d) || !Number.isFinite(c.v) || c.v < 0 || c.v > 86400000) return null;
+    const day = typeof c.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.day) ? c.day : null; if (isRun(c.m) && !day) return null;
+    return { m: c.m, d: c.d, v: Math.floor(c.v), day, n: String(c.n || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16) || 'A friend', g: Array.isArray(c.g) ? c.g.filter(id => RUSH_GUNS.includes(id)).slice(0, 3) : [] };
+  } catch (e) { return null; }
+}
+let CHALLENGE = null; try { const q = typeof location !== 'undefined' && /[?&]c=([A-Za-z0-9_-]+)/.exec(location.search || ''); if (q) CHALLENGE = q[1]; } catch (e) {}
+function myResult() {      // the number to beat from the run that just ended (0 = nothing to challenge with)
+  if (!G.mode) return { m: 'run', v: G.stage }; if (isRun(G.mode)) return { m: G.mode, v: G.md.won ? G.md.ms : 0 }; return { m: G.mode, v: G.md.score };
+}
+function challengeLink() {
+  const r = myResult(); if (!(r.v > 0)) return ''; const c = { m: r.m, d: G.diff, v: r.v, n: Account.profile ? Account.profile.username : '' };
+  if (isRun(r.m)) c.day = G.md.day; if (r.m === 'rush') c.g = G.players[0].guns.map(g => g.id).filter(id => RUSH_GUNS.includes(id)).slice(0, 3);
+  return SHARE_URL + '/?c=' + b64u(JSON.stringify(c));
+}
+const goalText = c => c.m === 'run' ? 'Reach stage ' + c.v : isRun(c.m) ? 'Finish in under ' + fmtRun(c.v) : c.m === 'rush' ? 'Beat ' + c.v + (c.v === 1 ? ' boss' : ' bosses') : 'Reach wave ' + c.v;
+let chalSaid = 0;
+function sendChallenge() {
+  const url = challengeLink(); if (!url) return; SFX.play('menu'); const text = 'I challenge you in Dead Drop! Can you beat me?';
+  const copy = () => { try { navigator.clipboard.writeText(text + ' ' + url).then(() => { chalSaid = Date.now(); }, () => {}); } catch (e) {} };
+  try { if (typeof navigator !== 'undefined' && navigator.share) { navigator.share({ title: 'Dead Drop', text, url }).catch(e => { if (!e || e.name !== 'AbortError') copy(); }); return; } } catch (e) {}
+  copy();
+}
+const drawChalBtn = () => { if (myResult().v > 0) button(CHAL_BTN, Date.now() - chalSaid < 2500 ? 'COPIED!' : 'CHALLENGE FRIEND', { size: 13 }); };
+const CH_PLAY = [W / 2 + 10, 392, 220, 50], CH_NO = [W / 2 - 230, 392, 220, 50];
+let chal = null;
+function openChallenge(c) { chal = c; screen = 'challenge'; }
+function playChallenge() {
+  const c = chal; if (!c) return; chal = null;
+  if (c.m === 'run') { Diff.cur = c.d; startRunNow(1); } else beginMode(c.m, c.m === 'rush' ? (c.g.length === 3 ? c.g : ['smg', 'rifle', 'shotgun']) : null, c.d, c.day);
+  G.challenge = c;
+}
+function drawChallenge() {
+  const c = chal; if (!c) return; const name = c.m === 'run' ? 'NORMAL RUN' : MODE_BY[c.m].name, col = c.m === 'run' ? '#ffb01e' : MODE_BY[c.m].col;
+  panel(W / 2 - 300, 110, 600, 356, { accent: col }); heading('CHALLENGE!', 160, col, 40);
+  ui(c.n + ' challenges you', W / 2, 214, 20, INK, 'center', 900); ui(name + '  ·  ' + DIFFS[c.d].name, W / 2, 254, 15, '#5b6394', 'center', 800); ui(goalText(c), W / 2, 310, 30, col, 'center', 900);
+  button(CH_NO, 'NOT NOW', { hint: 'Esc' }); button(CH_PLAY, 'PLAY', { primary: true, hint: 'ENTER' });
+}
+function challengeVerdict() {      // shown when the run ends
+  const c = G.challenge; if (!c) return ''; const r = myResult(); if (r.m !== c.m) return '';
+  const won = isRun(c.m) ? r.v > 0 && r.v < c.v : r.v > c.v; return won ? 'You beat ' + c.n + '!' : 'To beat ' + c.n + ': ' + goalText(c);
+}
+const drawVerdict = y => { const t = challengeVerdict(); if (t) pill(W / 2, y, t, t.startsWith('You beat') ? UI.green : '#ff8a3a', 'center', 14); };
+// ================= REPORT A BUG =================
+const bugInfo = () => { let ua = ''; try { ua = String(navigator.userAgent || '').slice(0, 90); } catch (e) {} return (W + 'x' + H + ' ' + (touchUI ? 'touch ' : 'mouse ') + (LANG || 'en') + ' ' + ua).slice(0, 200); };
+async function sendBug(msg) {      // -> what to tell the player
+  msg = String(msg || '').trim().slice(0, 800); if (msg.length < 5) return 'Tell us a bit more (at least 5 letters)';
+  try { if (Date.now() - +(localStorage.getItem('dd_bug') || 0) < 60000) return 'Please wait a minute before sending another'; } catch (e) {}
+  try { await Account.api('/rest/v1/rpc/report_bug', { method: 'POST', body: { p_msg: msg, p_info: bugInfo() } }); try { localStorage.setItem('dd_bug', '' + Date.now()); } catch (e) {} return 'Sent. Thank you!'; }
+  catch (e) { return /find|exist|404|PGRST/i.test(e.message) ? 'Bug reports are not set up yet' : 'Could not send. Check your internet'; }
+}
+function openBugBox(note) {
+  buildAccountBox(); if (!acctBox) return;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  acctBox.innerHTML = '<div class="card"><h2>Report a bug</h2><p>What went wrong? What were you doing?</p><textarea id="bugmsg" maxlength="800" rows="5" style="width:100%;box-sizing:border-box;border-radius:10px;border:3px solid #161a33;padding:8px;font:16px sans-serif"></textarea>' +
+    '<div class="msg">' + esc(note || '') + '</div><button class="main" data-a="send">SEND</button><button data-a="close">BACK</button></div>';
+  acctBox.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
+    if (b.getAttribute('data-a') === 'close') { closeAccount(); return; }
+    const m = (acctBox.querySelector('#bugmsg') || {}).value || ''; b.disabled = true; const said = await sendBug(m); openBugBox(said);
+  }));
+  acctBox.style.display = 'flex';
+}
+function extraScreenKey(code) {
+  if (screen === 'story') { if (code === 'Enter' || code === 'Space' || code === 'Escape') closeStory(); return true; }
+  if (screen === 'challenge') { if (code === 'Enter' || code === 'Space') playChallenge(); else if (code === 'Escape' || code === 'Backspace') { chal = null; screen = 'title'; } return true; }
+  return false;
+}
+function extraScreenClick(x, y) {
+  if (screen === 'story') { if (inRect(x, y, STORY_BTN)) closeStory(); return true; }
+  if (screen === 'challenge') { if (inRect(x, y, CH_PLAY)) playChallenge(); else if (inRect(x, y, CH_NO)) { chal = null; screen = 'title'; } return true; }
+  if ((screen === 'over' || screen === 'modeover') && G.endT > 0.6 && !G.custom && inRect(x, y, CHAL_BTN) && myResult().v > 0) { sendChallenge(); return true; }
   return false;
 }
 
@@ -6453,11 +6868,11 @@ function hurtPlayer(p, dmg, dir, raw, src) {
   if (p.hp <= 0 && G.mode === 'defense' && G.deadT <= 0) { p.hp = maxHp(p); p.x = houseX() - p.w / 2; p.y = 15 * T - p.h - 160; p.vx = p.vy = 0; p.rope = p.hook = p.hang = null; p.inv = 7; G.md.ko = 5; toast('Knocked out! Back in 5 seconds', '#ff8a7a', 3); SFX.play('downed'); return; }
   if (p.hp <= 0) {
     p.hp = 0; p.rope = p.hook = p.hang = null; p.downs++;
-    if (G.n === 1 && !Net.online) { p.dead = true; G.deadT = 1.3; SFX.play('die'); G.cine = 1; }
+    if (G.n === 1 && (!Net.online || Net.race)) { p.dead = true; G.deadT = 1.3; SFX.play('die'); G.cine = 1; }
     else { p.downed = true; p.bleed = CONFIG.bleedTime; p.revive = 0; if (p.h !== STAND_H) setHeight(p, STAND_H); p.slide = 0; p.crouch = false; SFX.play('downed'); toast(p.bot ? p.name + ' is DOWN! Hold ' + (touchUI ? 'HELP' : 'E') + ' next to them!' : Net.online ? 'You are DOWN! A teammate can revive you' : 'You are DOWN! Your buddy is coming...', '#ff8a7a', 3); checkAllDown(); }
   }
 }
-function checkAllDown() { if (Net.online) { Net.checkTeam(); return; } if (G.n > 1 && (G.players.every(o => o.dead || o.downed) || G.players.some(o => !o.bot && o.dead)) && G.deadT <= 0) { G.deadT = 1.3; SFX.play('die'); G.cine = 1; } }
+function checkAllDown() { if (Net.online && !Net.race) { Net.checkTeam(); return; } if (G.n > 1 && (G.players.every(o => o.dead || o.downed) || G.players.some(o => !o.bot && o.dead)) && G.deadT <= 0) { G.deadT = 1.3; SFX.play('die'); G.cine = 1; } }
 function nearestFurn(p) {
   if (p.dead || p.downed) return null;
   const cx = p.x + p.w / 2, cy = p.y + p.h; let best = null, bd = 1e9;
@@ -7025,7 +7440,7 @@ function dropCoins(x, y, v) {
   const n = Math.min(6, Math.max(1, Math.round(v / 2)));
   for (let i = 0; i < n; i++) { dropItem('coin', x, y); const it = G.items[G.items.length - 1]; it.val = Math.floor(v / n) + (i < v % n ? 1 : 0); it.w = 16; it.h = 16; it.vx = rand(-140, 140); it.vy = rand(-460, -260); }
 }
-const teamN = () => Math.max(G.n, typeof Net !== 'undefined' && Net.online ? Net.count() : 1);      // how many players share this level (bots or real)
+const teamN = () => Math.max(G.n, typeof Net !== 'undefined' && Net.online && !Net.race ? Net.count() : 1);      // how many players share this level (bots or real)
 const SQUAD = { hp: 1.5, dmg: 1.25 };      // playing together is harder (playtest: two players reached stage 12 in 5 minutes). Alone: unchanged
 const squadHp = () => teamN() > 1 ? SQUAD.hp : 1, squadDmg = () => teamN() > 1 ? SQUAD.dmg : 1;
 const zScale = () => dm().hp * squadHp() * (1 + 0.3 * (teamN() - 1)) * (1 + DIFFSTEP.hp * (DSTAGE() - 1));     // zombie HP grows every stage (half as fast as before: the game was getting too hard)
@@ -7782,9 +8197,9 @@ function tick(dt, inputs) {
   if (Net.online) Net.tick(dt);
   if (CONFIG.botTeammates && G.n > 1) botLeash(dt);
   if (LV.tutorial) tutorialTick(dt);
-  if (Net.online && screen === 'play' && G.deadT <= 0 && isActive(ps[0]) && atExit(ps[0])) { Net.send('cleared', {}); Net.teamClear(); }
+  if (Net.online && !Net.race && screen === 'play' && G.deadT <= 0 && isActive(ps[0]) && atExit(ps[0])) { Net.send('cleared', {}); Net.teamClear(); }
   const alive = ps.filter(p => !p.dead && !p.bot);      // exit: every human still in the game must reach it (bots tag along)
-  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { if (G.mode) { finishDaily(); return; } const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; if (coinMul() > 1 && !G.custom) { const extra = Math.round(bonus * coinMul()) - bonus; G.coins += extra; G.coinsTotal += extra; G.lastBonus = bonus + extra; } misClear(); onLevelClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
+  if ((!Net.online || Net.race) && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { if (G.mode) { finishDaily(); return; } const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; if (coinMul() > 1 && !G.custom) { const extra = Math.round(bonus * coinMul()) - bonus; G.coins += extra; G.coinsTotal += extra; G.lastBonus = bonus + extra; } misClear(); onLevelClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
 }
 function stepParts(dt) {
   for (const q of G.parts) {
@@ -7824,7 +8239,7 @@ function updateEshots(dt) {
 }
 function updateTurrets(dt) {
   for (const t of G.turrets) {
-    t.t -= dt; t.cd -= dt; if (!t.rest) { moveBody(t, dt); if (t.onGround) t.rest = true; }
+    if (t.visual) continue; t.t -= dt; t.cd -= dt; if (!t.rest) { moveBody(t, dt); if (t.onGround) t.rest = true; }
     const cx = t.x + t.w / 2, cy = t.y + 10; let best = null, bd = 520;
     for (const { x: tx, ys: [ty] } of aimTargets()) { const d = Math.hypot(tx - cx, ty - cy); if (d < bd) { const a = Math.atan2(ty - cy, tx - cx), h = castRay(cx, cy, a, d); if (h < 0 || h > d - 20) { bd = d; best = a; } } }
     if (best !== null) { t.aim = best; if (t.cd <= 0) { t.cd = 0.18; G.bullets.push({ x: cx, y: cy, vx: Math.cos(best) * 1500, vy: Math.sin(best) * 1500, dmg: 7 * (1 + 0.06 * (G.stage - 1)), kb: 40, life: 0.5, hit: true, owner: null }); SFX.play('turret', 0.06); G.parts.push({ k: 'flash', x: cx + Math.cos(best) * 20, y: cy + Math.sin(best) * 20, vx: 0, vy: 0, life: 0.05, max: 0.05, r: 10, c: '#fff2a8', g: 0, rot: best }); } }
@@ -9950,6 +10365,7 @@ function drawScreen() {
   if (screen === 'diff') { drawDiff(); return; }
   if (screen === 'title') { drawTitleScreen(); return; }
   if (screen === 'modes') { drawModes(); return; }
+  if (screen === 'modehow') { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, '#1b1550'); vg.addColorStop(1, '#0d0a26'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); drawHow(); return; }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
   if (screen === 'skins') { drawSkins(); return; }
   if (screen === 'book') { drawBook(); return; }
@@ -9960,6 +10376,8 @@ function drawScreen() {
   if (G.custom && (screen === 'lvdone' || screen === 'over')) { drawCustomEnd(screen === 'lvdone'); return; }
   if (screen === 'daily') { drawDaily(); return; }
   if (screen === 'more') { drawMore(); return; }
+  if (screen === 'story') { drawStory(); return; }
+  if (screen === 'challenge') { drawChallenge(); return; }
   if (screen === 'intro') { drawIntro(); return; }
   if (screen === 'modes') { drawModes(); return; }
   if (screen === 'rushpick') { drawRushPick(); return; }
@@ -10046,8 +10464,8 @@ function drawScreen() {
   if (Account.profile) rows.push(['Saved to account', Account.profile.username]);
   rows.forEach((r, i) => { const y = 174 + i * 23; if (i % 2 === 0) { rr(W / 2 - 250, y - 11, 500, 22, 6); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); }
     ui(r[0], W / 2 - 236, y, 13, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 13, UI.text, 'right', 900); });
-  if (!won) drawCauseBox(336);
-  if (G.endT > 0.6) { drawShareBtn(); button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); if (Net.online && !Net.isHost()) ui('Waiting for the host to play again...', OVER_RETRY_BTN[0] + OVER_RETRY_BTN[2] / 2, OVER_RETRY_BTN[1] + 23, 12, UI.text, 'center', 800); else button(OVER_RETRY_BTN, G.career ? 'RETRY STAGE ' + G.stage : 'PLAY AGAIN', { primary: true, hint: 'ENTER', size: G.career ? 13 : undefined }); }
+  if (!won) drawCauseBox(336); drawVerdict(328);
+  if (G.endT > 0.6) { drawShareBtn(); drawChalBtn(); button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); if (Net.online && !Net.isHost()) ui('Waiting for the host to play again...', OVER_RETRY_BTN[0] + OVER_RETRY_BTN[2] / 2, OVER_RETRY_BTN[1] + 23, 12, UI.text, 'center', 800); else button(OVER_RETRY_BTN, G.career ? 'RETRY STAGE ' + G.stage : 'PLAY AGAIN', { primary: true, hint: 'ENTER', size: G.career ? 13 : undefined }); }
 }
 // ================= LEVEL CREATOR + ONLINE LEVELS (List 3) =================
 // Levels are saved as small JSON: { v, w, theme, tiles (w*18 chars: . # = - D), ents: [[kind, x, y, option]] }.
@@ -10650,7 +11068,7 @@ const moreRect = i => [W / 2 - 330 + (i % 3) * 224, 150 + Math.floor(i / 3) * 96
 function moreItems() {
   const L = [{ id: 'book', label: 'BOOK', go: () => openBook() }, { id: 'create', label: 'CREATE', go: openMyLevels }];
   if (Account.on()) L.push({ id: 'levels', label: 'LEVELS', go: openLevels }, { id: 'ranks', label: 'RANKS', go: openRanks });
-  L.push({ id: 'howto', label: 'HOW TO PLAY', go: () => startTutorial() }, { id: 'intro', label: 'QUICK GUIDE', go: () => openIntro() }, { id: 'settings', label: 'SETTINGS', go: openSettings });
+  L.push({ id: 'bug', label: 'REPORT A BUG', go: () => openBugBox() }, { id: 'howto', label: 'HOW TO PLAY', go: () => startTutorial() }, { id: 'intro', label: 'QUICK GUIDE', go: () => openIntro() }, { id: 'settings', label: 'SETTINGS', go: openSettings });
   if (!isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', go: installApp });
   L.forEach((b, i) => { b.r = moreRect(i); }); return L;
 }
@@ -10662,7 +11080,7 @@ function drawMore() {
 }
 function moreClick(x, y) {
   if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
-  const b = moreItems().find(q => inRect(x, y, q.r)); if (b) { SFX.play('menu'); if (b.id === 'settings' || b.id === 'install') b.go(); else { screen = 'title'; b.go(); } }
+  const b = moreItems().find(q => inRect(x, y, q.r)); if (b) { SFX.play('menu'); if (b.id === 'settings' || b.id === 'install' || b.id === 'bug') b.go(); else { screen = 'title'; b.go(); } }
 }
 const INTRO = [
   { title: 'YOUR GUNS', col: '#ffb01e', lines: ['A gun that costs more is stronger.', 'You start with a free pistol. Buy guns in the SHOP (B).', 'Upgrade a gun up to level 5.', 'Press 1 to 9, or tap a slot, to switch guns.'] },
@@ -10969,7 +11387,7 @@ function drawDaily() {
   drawBankPill();
   Daily.list.forEach((c, i) => {
     const y = 150 + i * 96, done = Daily.paid[i]; panel(W / 2 - 300, y, 600, 82, { fill: done ? '#e8ffe8' : '#ffffff', border: done ? UI.green : null });
-    ui(c.text, W / 2 - 276, y + 28, c.text.length > 56 ? 13 : c.text.length > 40 ? 15 : 19, INK, 'left', 900);
+    { const said = dqLocal(c); trRoom = 440; ui(said, W / 2 - 276, y + 28, said.length > 56 ? 13 : said.length > 40 ? 15 : 19, INK, 'left', 900); trRoom = 0; }
     ctx.fillStyle = '#dfe4f5'; rr(W / 2 - 276, y + 48, 400, 14, 7); ctx.fill(); ctx.fillStyle = done ? '#3fcf5a' : '#2f7bff'; rr(W / 2 - 276, y + 48, Math.max(14, 400 * Daily.prog[i] / c.n), 14, 7); ctx.fill();
     ui(c.parts ? (Daily.sub[i] || [0, 0]).map((v, k) => Math.floor(v) + '/' + c.parts[k][1]).join('  ') : Math.floor(Daily.prog[i]) + ' / ' + c.n, W / 2 + 134, y + 56, c.parts ? 11 : 13, '#6b7299', 'left', 900);
     if (done) pill(W / 2 + 230, y + 40, 'DONE!', UI.green, 'center', 14);
@@ -11319,11 +11737,12 @@ class P2PMesh {
   isOpen(id) { const r = this.peers[id]; return !!(r && r.open && r.safe && r.safe.readyState === 'open'); }
   sendTo(id, ev, payload, fast) { const r = this.peers[id], ch = r && (fast ? r.fast : r.safe); if (!r || !r.open || !ch || ch.readyState !== 'open') return false; if (fast && ch.bufferedAmount > 200000) return true; try { ch.send(JSON.stringify({ e: ev, p: payload })); return true; } catch (e) { return false; } }
 }
-const RELAY_EV = ['pos', 'chat', 'revived', 'cleared', 'door', 'mis'];      // what the host passes on for two players who can't link directly
+const RELAY_EV = ['pos', 'chat', 'revived', 'cleared', 'door', 'mis', 'done', 'built', 'room'];      // what the host passes on for two players who can't link directly
 const Net = {
   diff: 1,      // the party's difficulty (the leader picks it): 0 easy, 1 medium, 2 hard
   kills: [], hitsQ: [], snapT: 0, hitT: 0,
-  isClient() { return this.online && this.playing && !this.isHost(); },
+  race: false, mode: null, pendingMode: null, leader: null, tag: '',
+  isClient() { return this.online && this.playing && !this.race && !this.isLead(); },
   presence: {}, extra: {}, extraUntil: {}, rt: null, online: false, code: '', me: '', members: {}, playing: false, level: null, sendT: 0, status: '', known: {}, makeRT: (u, k) => new RTClient(u, k), makeBell: () => new BrokerRT(BROKERS), bell: 'supabase',
   bells() { return CONFIG.doorbell === 'broker' && (typeof WebSocket !== 'undefined' && typeof crypto !== 'undefined' && crypto.subtle || this.makeBell !== Net._realBell) ? ['broker', 'supabase'] : ['supabase']; },
   newRT(kind) { return kind === 'broker' ? this.makeBell() : this.makeRT(SUPA.url, SUPA.key); },
@@ -11336,7 +11755,8 @@ const Net = {
   cleanName(n) { n = String(n || 'player').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); return n || 'player'; },
   order() { return Object.keys(this.members).sort((a, b) => ((this.members[a].at || 0) - (this.members[b].at || 0)) || (a < b ? -1 : 1)); },
   count() { return Object.keys(this.members).length; },
-  isHost() { return this.online && this.order()[0] === this.me; },
+  isLead() { return this.online && this.order()[0] === this.me; },      // the room leader
+  isHost() { return !this.race && this.isLead(); },      // runs the shared world (nobody does in a race)
   rank(id) { const i = this.order().indexOf(id); return i < 0 ? 0 : i; },
   hz() { if (this.count() > 4) return NET_HZ; for (const id in this.members) if (id !== this.me && !P2P.isOpen(id)) return NET_HZ; return 15; },      // direct links to everyone: send twice as often
   cap: 10, cd: null,
@@ -11404,7 +11824,7 @@ const Net = {
       if (!this.online) { rt.close(); return; } this.rt = rt; rt.track(this.myMeta);
     } catch (e) {} finally { this.attaching = false; }
   },
-  sendRoster() { if (!this.isHost() || this.count() < 2) return; const pl = { id: this.me, r: Object.keys(this.members).map(i => [i, this.members[i]]) }; if (this.rt) this.rt.broadcast('roster', pl); for (const id in this.members) if (id !== this.me && P2P.isOpen(id)) P2P.sendTo(id, 'roster', pl); },      // never forces a reconnect by itself      // everyone learns about everyone (players who already left the doorbell would never hear about a late joiner)
+  sendRoster() { if (!this.isLead() || this.count() < 2) return; const pl = { id: this.me, r: Object.keys(this.members).map(i => [i, this.members[i]]) }; if (this.rt) this.rt.broadcast('roster', pl); for (const id in this.members) if (id !== this.me && P2P.isOpen(id)) P2P.sendTo(id, 'roster', pl); },      // never forces a reconnect by itself      // everyone learns about everyone (players who already left the doorbell would never hear about a late joiner)
   housekeeping() { if (!this.online) return; this.shareLinks(); this.sendRoster(); if (!this.rt) { if (!this.playing || Object.keys(this.members).some(i => i !== this.me && !P2P.isOpen(i))) this.attach(); } else this.scheduleDetach(); },
   send(event, payload) {
     if (!this.online) return; payload.id = this.me;
@@ -11414,10 +11834,10 @@ const Net = {
   },
   // Two players who can't link to each other but are both linked to the host: the host passes their messages on (no server needed).
   hostLinks: null,
-  shareLinks() { if (!this.isHost()) return; const ids = Object.keys(this.members).filter(i => i !== this.me && P2P.isOpen(i)); for (const id of ids) P2P.sendTo(id, 'links', { id: this.me, ids }); },
+  shareLinks() { if (!this.isLead()) return; const ids = Object.keys(this.members).filter(i => i !== this.me && P2P.isOpen(i)); for (const id of ids) P2P.sendTo(id, 'links', { id: this.me, ids }); },
   viaHost(event, payload, fast) {      // true if everyone we can't reach ourselves gets this through the host
     const h = this.order()[0]; if (!h || h === this.me || !P2P.isOpen(h)) return false;
-    if (event === 'hits' || event === 'lever' || event === 'horde') return true;      // only the host uses these, and it already has them
+    if (event === 'hits' || event === 'lever' || event === 'horde' || event === 'ready' || event === 'build') return true;      // only the host uses these, and it already has them
     const L = this.hostLinks; if (!RELAY_EV.includes(event) || !L || L.from !== h || Date.now() - L.t > 12000) return false;
     const miss = Object.keys(this.members).filter(i => i !== this.me && !P2P.isOpen(i));
     if (!miss.length || !miss.every(i => L.ids.includes(i))) return false;
@@ -11426,13 +11846,13 @@ const Net = {
   },
   membersChanged() {
     for (const id in this.known) if (!this.members[id] && id !== this.me) { toast(this.cleanName(this.known[id]) + ' left the room', '#ffb36b', 2); if (G && G.remotes) delete G.remotes[id]; }
-    let fresh = false; for (const id in this.members) if (!this.known[id] && id !== this.me && this.online) { fresh = true; toast(this.cleanName(this.members[id].name) + ' joined the room', '#7dff8a', 2); if (this.isHost() && this.playing) this.send('level', this.level); }
+    let fresh = false; for (const id in this.members) if (!this.known[id] && id !== this.me && this.online) { fresh = true; toast(this.cleanName(this.members[id].name) + ' joined the room', '#7dff8a', 2); if (this.isLead() && this.playing) this.send('level', this.level); }
     this.known = {}; for (const id in this.members) this.known[id] = this.members[id].name; if (fresh) this.sendRoster();
-    if (this.online) { P2P.sync(); if (this.isHost() && !this.rt && !this.playing) this.attach(); }
+    if (this.online) { P2P.sync(); if (this.isLead() && !this.rt && !this.playing) this.attach(); if (this.leader && this.order()[0] !== this.leader && this.playing && this.mode && !this.race) hostGone(); this.leader = this.order()[0]; }
     if (G && G.players && G.players[0] && this.online) { const p = G.players[0]; p.look = myLook(); p.name = Account.profile ? Account.profile.username : p.name; }
-    if (this.mm) { if (this.playing || this.count() >= this.capNow() || !this.isHost()) this.stopAdvertising(); else this.advertise(); }
+    if (this.mm) { if (this.playing || this.count() >= this.capNow() || !this.isLead()) this.stopAdvertising(); else this.advertise(); }
   },
-  validLevel(l) { return l && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed) && (l.d === undefined || l.d === 0 || l.d === 1 || l.d === 2) && (l.map === undefined || l.map === null || (Number.isInteger(l.map) && l.map >= 0 && l.map < MAPS.length)); },
+  validLevel(l) { return l && (l.m === undefined || (!!MODE_BY[l.m] && Number.isInteger(l.bn) && l.bn >= 1 && l.bn < 10000 &&  Number.isInteger(l.p) && l.p >= 1 && l.p <= 4 && typeof l.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.day))) && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed) && (l.d === undefined || l.d === 0 || l.d === 1 || l.d === 2) && (l.map === undefined || l.map === null || (Number.isInteger(l.map) && l.map >= 0 && l.map < MAPS.length)); },
   onMsg(ev, p) {
     const from = p.id; if (!from || from === this.me || !this.members[from]) return;
     if (ev === 'rtc') { if (p.to === this.me) P2P.onSignal(from, p); else if (this.isHost() && p.to && !this.presence[p.to] && P2P.isOpen(p.to)) P2P.sendTo(p.to, 'relay', { id: this.me, fwd: p }); return; }
@@ -11451,8 +11871,11 @@ const Net = {
     if (ev === 'full') { if (p.to === this.me && this.order()[0] === from) { toast('That room is full', '#ff8a7a', 3); this.leave(); if (screen === 'lobby') toTitle(); } return; }
     if (p.n !== undefined && !P2P.fresh(from, p.n)) return;      // the same message came twice (direct + Supabase)
     const fromHost = this.order()[0] === from;
-    if (ev === 'hello') { if (this.isHost()) { if (this.count() > this.capNow()) { this.send('full', { to: from }); return; } this.send('roster', { r: Object.keys(this.members).map(i => [i, this.members[i]]) }); if (this.playing) this.send('level', this.level); } }
-    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed, map: p.map, d: p.d }; this.enterLevel(this.level); } }
+    if (ev === 'room') { if (fromHost && !this.playing) { this.mode = MODE_BY[p.m] ? p.m : null; if (p.d === 0 || p.d === 1 || p.d === 2) this.diff = p.d; } return; }
+    if (ev === 'ready' || ev === 'build' || ev === 'built' || ev === 'done') { modeNet(ev, p, from, fromHost); return; }
+    if (this.race && (ev === 'snap' || ev === 'hits' || ev === 'dmg' || ev === 'teamover' || ev === 'cleared' || ev === 'door' || ev === 'gate' || ev === 'lever' || ev === 'horde' || ev === 'mis' || ev === 'revived')) return;
+    if (ev === 'hello') { if (this.isLead()) { if (this.count() > this.capNow()) { this.send('full', { to: from }); return; } this.send('roster', { r: Object.keys(this.members).map(i => [i, this.members[i]]) }); if (this.playing) this.send('level', this.level); else if (this.mode) this.send('room', { m: this.mode, d: this.diff }); } }
+    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed, map: p.map, d: p.d, m: p.m, bn: p.bn, p: p.p, day: p.day, fresh: p.fresh }; this.enterLevel(this.level); } }
     else if (ev === 'pos') this.gotPos(from, p);
     else if (ev === 'mis') misNet(p, fromHost);
     else if (ev === 'chat') { const r = G && G.remotes && G.remotes[from]; if (r && Number.isInteger(p.i) && p.i >= 0 && p.i < CHAT.length && Date.now() - (r.chatAt || 0) > 700) { r.chatAt = Date.now(); r.chat = { i: p.i, until: Date.now() + 3000 }; } }
@@ -11485,7 +11908,7 @@ const Net = {
     }
   },
   buildSnap() {
-    const rs = Object.values(G.remotes).filter(r => !r.away); if (!rs.length) { this.kills = []; return null; }
+    const rs = Object.values(G.remotes).filter(r => !r.away); if (!rs.length && !(G.mode && this.count() > 1)) { this.kills = []; return null; }
     const near = (x, y) => rs.some(r => Math.abs(r.x - x) < 1300 && Math.abs(r.y - y) < 900);
     const zs = G.zs.filter(z => !z.dead && near(z.x, z.y)).slice(0, 80).map(z => [z.nid, ZT_LIST.indexOf(z.type), Math.round(z.x), Math.round(z.y), z.dir, Math.round(z.hp), Math.round(z.max),
       (z.climbing ? 1 : 0) | (z.stun > 0 ? 2 : 0) | (z.slam > 0 ? 4 : 0) | (z.elite ? 8 : 0) | (z.awake ? 16 : 0) | (z.onGround ? 32 : 0) | (z.fuse > 0 ? 64 : 0), Math.round(z.vx), z.w, z.h]);
@@ -11493,11 +11916,11 @@ const Net = {
     const es = G.eshots.filter(e => near(e.x, e.y)).slice(0, 60).map(e => [ES_LIST.indexOf(e.k), Math.round(e.x), Math.round(e.y), Math.round(e.vx), Math.round(e.vy), e.g || 0, e.w, e.h, e.delay > 0 ? Math.round(e.delay * 100) / 100 : 0, e.armed ? Math.round(e.life * 10) / 10 : 0]);
     const pl = G.gates.map(g => g.plates.map(q => (q.on ? 1 : 0)).join(''));
     const k = this.kills; this.kills = [];
-    return { st: G.stage, lv: G.level, z: zs, b, e: es, pl, k, lk: G.exitLock ? 1 : 0, kg: [G.got || 0, G.need || 0, G.left || 0] };
+    return { md: modeSnap(), st: G.stage, lv: G.level, z: zs, b, e: es, pl, k, lk: G.exitLock ? 1 : 0, kg: [G.got || 0, G.need || 0, G.left || 0] };
   },
   applySnap(m) {      // friend: show the host's zombies, boss and enemy shots
-    if (!G || m.st !== G.stage || m.lv !== G.level || !Array.isArray(m.z)) return;
-    G.exitLock = !!m.lk;
+    if (!G || (!waveMode() && m.st !== G.stage) || m.lv !== G.level || !Array.isArray(m.z)) return;
+    G.exitLock = !!m.lk; if (G.mode) applyModeSnap(m.md);
     if (Array.isArray(m.kg) && m.kg.every(v => typeof v === 'number' && v >= 0 && v < 100000)) { if (G.left > 0 && m.kg[2] === 0) { toast('THE EXIT IS OPEN!', '#7dff8a', 3); SFX.play('gate'); } [G.got, G.need, G.left] = m.kg; }
     const byId = {}; for (const z of G.zs) byId[z.nid] = z;
     const num = v => typeof v === 'number' && isFinite(v), next = [];
@@ -11515,7 +11938,7 @@ const Net = {
       if (!Array.isArray(k)) continue;
       const type = ZT_LIST[k[3]] || 'walker', d = ZTYPES[type], gone = { nid: k[0], type, x: +k[1] || 0, y: +k[2] || 0, w: k[6] || d.w, h: k[7] || d.h, elite: !!k[4], shirt: zLook(k[0], d).shirt };
       G.zs = G.zs.filter(z => z.nid !== k[0]);
-      zombieDeathFX(gone);
+      zombieDeathFX(gone); if (G.mode === 'defense') { G.coins += 6; G.coinsTotal += 6; }
       if (k[5] === this.me && !ZTYPES[type].static) giveHook(G.players[0]);
       if (k[5] === this.me) { G.kills++; dailyKill(type, G.players[0]); Rec.kill(type); addMeter(G.players[0], CONFIG.meterPerKill); }
     }
@@ -11535,15 +11958,17 @@ const Net = {
     return true;
   },
   checkTeam() { if (this.isHost() && this.playing && screen === 'play' && G.deadT <= 0 && this.teamDown()) { this.send('teamover', {}); this.teamOver(); } },
-  teamOver() { if (G.deadT > 0) return; G.deadT = 1.3; SFX.play('die'); G.cine = 1; },
+  teamOver() { if (G.deadT > 0) return; if (G.mode === 'defense' && G.md.house <= 0) G.md.lost = true; if (G.mode && screen === 'rushreward') screen = 'play'; G.deadT = 1.3; SFX.play('die'); G.cine = 1; },
   teamClear() {
     if (screen !== 'play' || G.deadT > 0) return;
     const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; misClear(); onLevelClear(); screen = 'clear'; G.clearT = 0; SFX.play('clear');
   },
   restartRun() { if (!this.isHost()) return; this.playing = false; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, fresh: 1, map, d: this.diff }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
-  start() { if (!this.isHost()) return; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, map, d: this.diff }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
+  start() { if (!this.isLead()) return; if (this.mode) { const l = modeLevelMsg(); this.playing = false; this.level = l; this.send('level', l); this.enterLevel(l); return; } let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, map, d: this.diff }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   enterLevel(l, retry) {
     if (!this.validLevel(l)) return;
+    if (l.m) { const first = !this.playing; enterMode(l); this.playing = true; this.stopAdvertising(); closeAccount(); this.membersChanged(); if (first || l.fresh) { SFX.play('start'); toast(MODE_BY[l.m].name + '  ·  ' + DIFFS[G.diff].name, MODE_BY[l.m].col, 2.6); } return; }
+    this.race = false; this.mode = null;
     if (!this.playing || !G || G.online !== this.code) { G = newGame(1); G.online = this.code; }
     this.playing = true; this.stopAdvertising(); closeAccount(); shopOpen = false; paused = false; emoteMenu = false;
     G.stage = l.stage; G.diff = l.d === 0 || l.d === 1 || l.d === 2 ? l.d : 1; loadLevel(l.idx, !!retry, l.seed, l.map); screen = 'play'; G.clearT = 0; if (l.stage === 1 && !retry) toast(DIFFS[G.diff].name + ' MODE', DIFFS[G.diff].col, 2.4);
@@ -11553,6 +11978,7 @@ const Net = {
   },
   tick(dt) {
     if (!this.playing || screen === 'title' || screen === 'lobby') return;
+    modeWaitTick(dt);
     if (this.isHost() && screen === 'play') { this.snapT -= dt; if (this.snapT <= 0) { this.snapT = this.count() > 6 ? 0.18 : 1 / this.hz(); const sn = this.buildSnap(); if (sn) this.send('snap', sn); } }
     if (this.isClient() && this.hitsQ.length) { this.hitT -= dt; if (this.hitT <= 0) { this.hitT = 0.08; this.send('hits', { h: this.hitsQ.splice(0, 60) }); } }
     for (const id in G.remotes) { const r = G.remotes[id], k = Math.min(1, dt * 12); if (r.hitCd > 0) r.hitCd -= dt; if (r.age < 0.25 && !r.away && !r.downed) { r.tx += r.vx * dt; if (!r.onGround) r.ty += clamp(r.vy || 0, -900, 900) * dt; } r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; r.anim += dt * (r.onGround ? Math.abs(r.vx) / 22 : 4); r.flash -= dt; r.age += dt; if (r.age > 4) delete G.remotes[id]; }
@@ -11564,7 +11990,7 @@ const Net = {
     if (p.firedT > 0) p.firedT = 0;
   },
   gotPos(id, m) {
-    if (!G || !G.remotes || m.st !== G.stage || m.lv !== G.level || screen === 'title' || screen === 'lobby') return;
+    if (!G || !G.remotes || (!waveMode() && !Net.race && m.st !== G.stage) || m.lv !== G.level && !Net.race || screen === 'title' || screen === 'lobby') return;
     const num = v => typeof v === 'number' && isFinite(v), lw = LV.w * T, lh = LV.h * T;
     if (!num(m.x) || !num(m.y)) return;
     let r = G.remotes[id];
@@ -11584,10 +12010,10 @@ const Net = {
   },
   mm: null, mmRooms: {}, mmAt: 0, mmTimer: null, quick: false,
   okRoom(m, now, size) { return !!m && typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code) && Number.isInteger(m.cap) && m.cap === size && Number.isInteger(m.n) && m.n >= 1 && m.n < m.cap && typeof m.at === 'number' && now - m.at < 900000; },
-  async quickPlay(size) {      // size = 2 or 3 players      // join a public match with random players (or open one and wait for them)
+  async quickPlay(size, mode) {      // size = 2 or 3 players (game modes: up to 4)      // join a public match with random players (or open one and wait for them)
     if (!Account.user || !Account.profile) throw new Error('Sign in first');
-    if (size !== 2 && size !== 3) size = 3;
-    this.leave(); const rooms = {}, put = (k, m) => { if (m && typeof m.code === 'string') rooms[k] = m; }; let rt = null, err = null;
+    if (size !== 2 && size !== 3 && !(mode && size === 4)) size = 3;
+    const diff = this.diff; this.leave(); this.diff = diff; const tag = mode ? mode + ':' + diff : ''; const rooms = {}, put = (k, m) => { if (m && typeof m.code === 'string') rooms[k] = m; }; let rt = null, err = null;
     for (const kind of this.bells()) {      // the free public servers first, Supabase as the backup
     rt = this.newRT(kind); if (kind === 'broker') rt.quiet = true;
     rt.on('presence_state', p => { for (const k in rooms) delete rooms[k]; for (const k in p) if (p[k] && p[k].metas) put(k, p[k].metas[0]); });
@@ -11596,28 +12022,28 @@ const Net = {
     }
     if (!rt) throw err;
     await new Promise(r => setTimeout(r, rt.look ? 1800 : 1300));
-    const now = Date.now(), pool = Object.keys(rooms).filter(k => k !== Account.user.id && this.okRoom(rooms[k], now, size));
+    const now = Date.now(), pool = Object.keys(rooms).filter(k => k !== Account.user.id && this.okRoom(rooms[k], now, size) && (rooms[k].m || '') === tag);
     let tries = 4; while (pool.length && tries-- > 0) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; try { await this.open(rooms[k].code, false, size); rt.close(); this.quick = true; return 'joined'; } catch (e) { /* that room closed: try the next */ } }
     try { await this.open(this.makeCode(), true, size); } catch (e) { rt.close(); throw e; }
-    this.quick = true; this.mm = rt; this.mmRooms = rooms; this.mmAt = Date.now(); this.advertise(); this.mmTimer = setInterval(() => this.mmCheck(), 3000); return 'hosting';
+    this.mode = mode || null; this.tag = tag; this.quick = true; this.mm = rt; this.mmRooms = rooms; this.mmAt = Date.now(); this.advertise(); this.mmTimer = setInterval(() => this.mmCheck(), 3000); return 'hosting';
   },
-  advertise() { if (this.mm) this.mm.track({ code: this.code, n: this.count(), cap: this.cap, at: this.mmAt }); },
+  advertise() { if (this.mm) this.mm.track({ code: this.code, n: this.count(), cap: this.cap, at: this.mmAt, m: this.tag || '' }); },
   stopAdvertising() { if (this.mmTimer) { clearInterval(this.mmTimer); this.mmTimer = null; } if (this.mm) { const m = this.mm; this.mm = null; m.close(); } },
   mmCheck() {      // two people searching at once: the later one joins the earlier one
     if (!this.mm || this.playing || this.count() > 1 || screen !== 'lobby') return; const now = Date.now(); let best = null;
-    for (const k in this.mmRooms) { const m = this.mmRooms[k]; if (k === this.me || m.code === this.code || !this.okRoom(m, now, this.cap)) continue; if ((m.at < this.mmAt || (m.at === this.mmAt && m.code < this.code)) && (!best || m.at < best.at)) best = m; }
-    if (best) { const size = this.cap; this.stopAdvertising(); this.open(best.code, false, size).then(() => { this.quick = true; enterLobby(); }).catch(() => this.quickPlay(size).then(() => enterLobby()).catch(() => toTitle())); }
+    for (const k in this.mmRooms) { const m = this.mmRooms[k]; if (k === this.me || m.code === this.code || !this.okRoom(m, now, this.cap) || (m.m || '') !== (this.tag || '')) continue; if ((m.at < this.mmAt || (m.at === this.mmAt && m.code < this.code)) && (!best || m.at < best.at)) best = m; }
+    if (best) { const size = this.cap, mode = this.mode; this.stopAdvertising(); this.open(best.code, false, size).then(() => { this.quick = true; enterLobby(); }).catch(() => this.quickPlay(size, mode).then(() => enterLobby()).catch(() => toTitle())); }
   },
   lobbyTick(dt) {      // public match: starts by itself once enough players are here (nobody has to press anything)
     if (!this.quick || this.playing || !this.online) return; const n = this.count(), cap = this.capNow();
     if (n < 2) { this.cd = null; return; }
     if (this.cd === null) this.cd = n >= cap ? 3 : 15; else if (n >= cap && this.cd > 3) this.cd = 3;
-    this.cd -= dt; if (this.cd <= 0) { this.cd = 0; if (this.isHost()) { this.cd = null; this.start(); } }
+    this.cd -= dt; if (this.cd <= 0) { this.cd = 0; if (this.isLead()) { this.cd = null; this.start(); } }
   },
   leave() {
     this.stopAdvertising(); this.quick = false; this.cd = null; this.snapT = 0; this.sendT = 0; this.hitT = 0;
     P2P.closeAll(); clearTimeout(this.detachT); this.detachT = null; this.presence = {}; this.extra = {}; this.extraUntil = {}; if (this.rt) { const rt = this.rt; this.rt = null; rt.close(); }
-    this.online = false; this.playing = false; this.kills = []; this.hitsQ = []; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
+    this.online = false; this.playing = false; this.race = false; this.mode = null; this.leader = null; this.kills = []; this.hitsQ = []; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
     if (G) { G.remotes = {}; G.online = false; }
   },
 };
@@ -11650,7 +12076,7 @@ function startQuick(size) {
   QP.msg = ''; QP.cancelled = false;
   Net.quickPlay(size).then(() => { QP.busy = false; if (QP.cancelled) { Net.leave(); return; } enterLobby(); SFX.play('select'); }).catch(e => { QP.busy = false; QP.msg = e.message; });
 }
-function playWithBots() { const n = Net.capNow(); Net.leave(); startRun(n === 2 ? 2 : 3); toast('Playing with bots', '#ffe07a', 2); }
+function playWithBots() { const n = Net.capNow(), m = Net.mode, d = Net.diff; if (m) { Net.leave(); Diff.cur = d; beginMode(m, m === 'rush' && RUSH_PICK.length === 3 ? RUSH_PICK.slice() : m === 'rush' ? ['smg', 'rifle', 'shotgun'] : null, d); return; } Net.leave(); startRun(n === 2 ? 2 : 3); toast('Playing with bots', '#ffe07a', 2); }
 function drawQuickPick() {
   heading('QUICK PLAY', 66, UI.gold, 46); ui('Play with real players. How many?', W / 2, 108, 14, UI.dim, 'center', 800);
   [2, 3].forEach((n, i) => {
@@ -11666,7 +12092,7 @@ function drawQuickPick() {
 }
 function drawLobbyQuick() {
   const cap = Net.capNow(), ids = Net.order(), n = ids.length;
-  heading('FINDING PLAYERS', 62, UI.gold, 42); ui(n + ' of ' + cap + ' players here', W / 2, 104, 15, UI.text, 'center', 900);
+  heading('FINDING PLAYERS', 62, UI.gold, 42); if (Net.mode) pill(W / 2, 24, MODE_BY[Net.mode].name + '  ·  ' + DIFFS[Net.diff].name, MODE_BY[Net.mode].col, 'center', 12); ui(n + ' of ' + cap + ' players here', W / 2, 104, 15, UI.text, 'center', 900);
   const cw = 190, gap = 24, x0 = W / 2 - (cap * cw + (cap - 1) * gap) / 2;
   for (let i = 0; i < cap; i++) {
     const x = x0 + i * (cw + gap), y = 136, id = ids[i], m = id && Net.members[id];
@@ -11685,11 +12111,11 @@ function drawLobbyQuick() {
   if (n >= 2 && Net.cd !== null) heading('STARTING IN ' + Math.max(0, Math.ceil(Net.cd)), 396, UI.green, 30);
   else ui(n >= cap ? 'Everyone is here!' : 'Waiting for ' + (cap - n) + ' more player' + (cap - n > 1 ? 's' : '') + '...', W / 2, 396, 17, UI.text, 'center', 900);
   if (Net.status) ui(Net.status, W / 2, 422, 12, UI.red, 'center', 800);
-  button(LOB_LEAVE_Q, 'LEAVE', { hint: 'ESC' }); button(LOB_BOTS, 'PLAY WITH BOTS', { primary: true });
+  button(LOB_LEAVE_Q, 'LEAVE', { hint: 'ESC' }); button(LOB_BOTS, Net.mode ? 'PLAY SOLO' : 'PLAY WITH BOTS', { primary: true });
   ui('You are matched with real players. No codes needed.', W / 2, 508, 11, UI.dim, 'center', 700);
 }
 function drawLobbyParty() {
-  heading('PARTY', 56, UI.gold, 42); ui('Invite your friends. Up to ' + ROOM_MAX + ' players.', 330, 96, 13, UI.dim, 'center', 800);
+  heading(Net.mode ? MODE_BY[Net.mode].name : 'PARTY', 56, UI.gold, 42); ui('Room code: ' + Net.code + '   ·   up to ' + Net.capNow() + ' players', 330, 96, 15, UI.text, 'center', 900);
   Net.order().forEach((id, i) => {
     const m = Net.members[id] || {}, L = skinById(m.skin) || LOOKS[i % LOOKS.length], x = 36 + (i % 3) * 200, y = 124 + Math.floor(i / 3) * 76, me = id === Net.me;
     panel(x, y, 190, 66, { r: 14, fill: 'rgba(36,26,70,0.95)', border: me ? UI.gold : UI.line, bw: me ? 3 : 2 });
@@ -11704,8 +12130,8 @@ function drawLobbyParty() {
   if (LOB.msg) ui(LOB.msg, 790, 424, 10, '#e0262c', 'center', 800);
   if (Net.status) ui(Net.status, 330, 440, 12, UI.red, 'center', 800);
   button(LOB_LEAVE_P, 'LEAVE', { hint: 'ESC' });
-  if (Net.isHost()) { button(LOB_START, 'START', { primary: true, hint: 'ENTER' }); button(LOB_DIFF, DIFFS[Net.diff].name, { size: 17 }); ui('DIFFICULTY (tap to change)', LOB_DIFF[0] + LOB_DIFF[2] / 2, LOB_DIFF[1] - 10, 11, UI.dim, 'center', 800); } else ui('Waiting for the leader to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), 330, 486, 14, UI.text, 'center', 800);
-  ui(Net.count() + ' / ' + ROOM_MAX + ' in your party', 700, 486, 13, UI.text, 'center', 800);
+  if (Net.isLead()) { button(LOB_START, 'START', { primary: true, hint: 'ENTER' }); button(LOB_DIFF, DIFFS[Net.diff].name, { size: 17 }); ui('DIFFICULTY (tap to change)', LOB_DIFF[0] + LOB_DIFF[2] / 2, LOB_DIFF[1] - 10, 11, UI.dim, 'center', 800); } else ui('Waiting for the leader to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), 330, 486, 14, UI.text, 'center', 800);
+  ui(Net.count() + ' / ' + Net.capNow() + ' in your party', 700, 486, 13, UI.text, 'center', 800);
 }
 function enterLobby() { LOB.invited = {}; LOB.msg = ''; if (Account.user && !(Account.friends || []).length) Account.loadFriends().catch(() => {}); closeAccount(); shopOpen = false; paused = false; emoteMenu = false; G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'lobby'; Net.membersChanged(); }
 // ---------- invites: every signed-in player listens on their own inbox channel ----------
@@ -12280,11 +12706,13 @@ function smoothDt(raw) {      // screens tick unevenly by a few ms: even it out 
   if (Math.abs(raw - smDt) > smDt * 0.35) { smDt = raw; smErr = 0; return raw; }
   smDt += (raw - smDt) * 0.08; smErr += raw - smDt; const fix = smErr * 0.1; smErr -= fix; return Math.max(0.001, smDt + fix);
 }
+let booted = false;
 function frame(ts) {
+  if (!booted) { booted = true; const el = typeof document !== 'undefined' && document.getElementById('boot'); if (el && el.id === 'boot' && el.remove) el.remove(); }      // the loading screen goes away on the first picture
   const raw = Math.max(0, (ts - lastTs) / 1000) || 0.016, dt = smoothDt(Math.min(0.066, raw)); lastTs = ts;
   pollPadsMenu(); recTick(dt);
   if (screen === 'play') pwStep(dt); else pwPick = null;
-  if (!Streak.popped && screen === 'title') { Streak.popped = true; if (!introSeen()) openIntro(); else if (rewardPending()) screen = 'reward'; }
+  if (!Streak.popped && screen === 'title') { Streak.popped = true; const ch = CHALLENGE && readChallenge(CHALLENGE); CHALLENGE = null; if (ch) openChallenge(ch); else if (!introSeen()) openIntro(); else if (rewardPending()) screen = 'reward'; }
   if (worldLive()) { const n = Math.min(4, Math.ceil(dt / 0.0175)); for (let i = 0; i < n && worldLive(); i++) tick(dt / n); }      // slow devices: several small steps, so the game never goes slow-motion
   else {
     clearTaps();
@@ -12316,7 +12744,7 @@ G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undef
 if (!SIM_STAGE) Account.restore();
 requestAnimationFrame(frame);
 if (SIM_STAGE && typeof process === 'undefined') simStart(SIM_STAGE);
-window.DD = { moreItems, openMore, openIntro, introNext, INTRO, HOWTO_BTN, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, Gifts, giftOf, giftClaim, rewardPending, GIFT_CARD, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { dqLocal, STORY, STORY_BOSS, storyBoss, maybeStory, closeStory, readChallenge, challengeLink, myResult, goalText, openChallenge, playChallenge, challengeVerdict, CHAL_BTN, sendBug, openBugBox, b64u, coop, waveMode, openHow, HOW, howClick, howKey, HOW_BTN, modeLevelMsg, enterMode, modeSnap, applyModeSnap, modeNet, modeWaitTick, hostGone, placeItem, boardName, wavePay, setupMode, applyRushReward, COOP_MAX, MR_PARTY, moreItems, openMore, openIntro, introNext, INTRO, HOWTO_BTN, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, Gifts, giftOf, giftClaim, rewardPending, GIFT_CARD, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

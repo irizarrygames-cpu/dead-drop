@@ -103,7 +103,7 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
   D.toTitle(); D.openCareer(); ok(D.screen === 'careermenu', 'the career menu opens');
   e = noErr(() => D.render()); ok(!e, 'the career menu draws the PRESTIGE button ' + e);
   clickAt(D, D.CAREER_PRES); ok(D.screen === 'careermenu' && R.pr.lv === 0, 'the first tap only asks SURE?');
-  clickAt(D, D.CAREER_PRES); ok(D.screen === 'play' && D.G.career && D.G.stage === 1 && R.pr.lv === 1 && !P.can(), 'the second tap prestiges: career starts at stage 1 with a star');
+  clickAt(D, D.CAREER_PRES); ok((D.screen === 'play' || D.screen === 'story') && D.G.career && D.G.stage === 1 && R.pr.lv === 1 && !P.can(), 'the second tap prestiges: career starts at stage 1 with a star');
   ok(Math.abs(P.mul() - 1.1) < 1e-9, 'prestige 1 = +10% bank coins');
   const p = D.G.players[0], B = D.Bank, b0 = B.coins; D.G.diff = 0; D.G.items.push({ type: 'coin', val: 10, x: p.x, y: p.y + p.h - 20, w: 24, h: 20, vx: 0, vy: 0, t: 1, bob: 0 }); for (let f = 0; f < 5; f++) D.tick(1 / 60, [In()]);
   ok(B.coins - b0 === 11, 'a 10 coin pickup puts 11 coins in the bank (+10%)');
