@@ -62,13 +62,13 @@ ok(D.CAREER_END === 1000, 'the career ending is at stage 1000');
   E.pal = true; D.onKey('Escape'); ok(!E.pal, 'Esc closes the palette');
   E.pal = true; D.mouse.l = true; const cell = [(10 - E.cam) * D.ED.T + 5, D.ED.top + 12 * D.ED.T + 5]; D.mouse.x = cell[0]; D.mouse.y = cell[1]; const t0 = E.d.data.tiles; D.edChoose('block'); D.drawEditor(); ok(E.d.data.tiles === t0, 'nothing is painted while the palette is open'); E.pal = false; D.mouse.l = false;
   for (const lg of D.LANGS.map(l => l[0])) { D.setLang(lg); try { E.pal = true; E.palTab = 2; D.render(); E.pal = false; D.render(); } catch (e) { err = lg + ' ' + e.message; } } D.setLang('en'); ok(!err, 'the builder draws in all 12 languages ' + err); D.toTitle(); }
-// ---------- dead zombies come back after 10 seconds ----------
+// ---------- dead zombies come back after 30 seconds ----------
 { let m = D.MAPS.findIndex(x => x.gen === 0); load(m, 3, 7, 1); const G = D.G, p = G.players[0]; D.LV.gm = [];
-  const base = G.zs.filter(z => z.resp).length; ok(base > 0 && D.RESPAWN_SEC === 10, 'level zombies are marked to come back (' + base + ')');
+  const base = G.zs.filter(z => z.resp).length; ok(base > 0 && D.RESPAWN_SEC === 30, 'level zombies are marked to come back (' + base + ')');
   const z = G.zs.find(z => z.resp); const home = z.resp; p.x = 40; p.y = 40; p.hp = 1e9; p.inv = 1e9; z.hp = 1; D.hurtZombie(z, 999, p); if (!z.dead) D.killZombie(z, p); G.zs = G.zs.filter(q => !q.dead);
   ok(G.resq.length === 1, 'a dead zombie is queued to return'); const n0 = G.zs.filter(q => q.resp).length;
-  D.respawnStep(9); ok(G.zs.filter(q => q.resp).length === n0, 'not back after 9 seconds'); p.x = home.tx * D.T + 5000; p.y = 40; D.respawnStep(1.2);
-  const back = G.zs.filter(q => q.resp && q.resp.tx === home.tx && q.resp.fy === home.fy).length; ok(G.zs.filter(q => q.resp).length === n0 + 1 && back >= 1 && !G.resq.length, 'it is back after 10 seconds');
+  D.respawnStep(29); ok(G.zs.filter(q => q.resp).length === n0, 'not back after 29 seconds'); p.x = home.tx * D.T + 5000; p.y = 40; D.respawnStep(1.2);
+  const back = G.zs.filter(q => q.resp && q.resp.tx === home.tx && q.resp.fy === home.fy).length; ok(G.zs.filter(q => q.resp).length === n0 + 1 && back >= 1 && !G.resq.length, 'it is back after 30 seconds');
   const z2 = G.zs.find(q => q.resp); D.killZombie(z2, p); G.zs = G.zs.filter(q => !q.dead); p.x = z2.resp.tx * D.T; p.y = z2.resp.fy * D.T - 40; const k = G.zs.length; D.respawnStep(30); ok(G.zs.length === k && G.resq.length === 1, 'it waits while you stand next to its spot');
   const q = G.zs.find(z => z.resp); const mn = D.spawnZombie('walker', 3, 10, 1); mn.minion = true; mn.resp = home; D.killZombie(mn, p); ok(G.resq.length === 1, 'summoned minions never come back'); }
 // ---------- the stage 999 -> 1000 simulation (keep this LAST: it switches saving off) ----------

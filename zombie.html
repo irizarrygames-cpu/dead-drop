@@ -5589,7 +5589,7 @@ function updateGates(dt) {
 }
 function pickup(it, p) {
   const cx = it.x + 12, cy = it.y;
-  if (it.type === 'coin') { const cv2 = (it.val + Math.round(it.val * pv(p, 'coins'))) * coinMul(); G.coins += cv2; G.coinsTotal += cv2; if (!LV.tutorial && !LV.custom) { Bank.add(cv2 * Prestige.mul()); Daily.bump('coins', cv2); } numPop(cx, cy - 6, '+' + cv2, '#ffd84a'); if (G.parts.length < 600) G.parts.push({ k: 'star', x: cx, y: cy - 4, vx: rand(-60, 60), vy: -170, life: 0.45, max: 0.45, r: 5, c: '#ffe14d', g: 320, rot: rand(0, 6) }); SFX.play('coin', 0.04); return true; }
+  if (it.type === 'coin') { const cv2 = Math.round((it.val + Math.round(it.val * pv(p, 'coins'))) * coinMul()); G.coins += cv2; G.coinsTotal += cv2; if (!LV.tutorial && !LV.custom) { Bank.add(cv2 * Prestige.mul()); Daily.bump('coins', cv2); } numPop(cx, cy - 6, '+' + cv2, '#ffd84a'); if (G.parts.length < 600) G.parts.push({ k: 'star', x: cx, y: cy - 4, vx: rand(-60, 60), vy: -170, life: 0.45, max: 0.45, r: 5, c: '#ffe14d', g: 320, rot: rand(0, 6) }); SFX.play('coin', 0.04); return true; }
   if (it.type === 'bandage') {
     if (p.bandages >= CONFIG.maxBandages) { if (p.hp >= maxHp(p)) return false; healPlayer(p, CONFIG.bandageHeal); SFX.play('heal'); return true; }
     p.bandages++; numPop(cx, cy, '+1 Bandage', '#ffffff'); SFX.play('bandage'); return true;
@@ -6743,7 +6743,7 @@ function initKillGoal() {
   const n = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static).length, here = Net.isClient() ? n : G.zs.filter(countsForExit).length;
   G.need = G.left = Math.ceil(here * (LV.acid || LV.chase ? 0.25 : 0.5)); G.exitLock = G.left > 0;
 }
-const RESPAWN_SEC = 10;      // a dead zombie comes back at its starting spot after this long (never in front of you)
+const RESPAWN_SEC = 30;      // a dead zombie comes back at its starting spot after this long (never in front of you)
 function respawnStep(dt) {
   if (!G.resq || !G.resq.length) return;
   const alive = G.zs.filter(countsForExit).length, mates = G.players.filter(p => !p.dead).map(p => [p.x + p.w / 2, p.y + p.h / 2]).concat(Net.online && G.remotes ? Object.values(G.remotes).filter(r => !r.away).map(r => [r.x + (r.w || 0) / 2, r.y + (r.h || 0) / 2]) : []);
@@ -6854,7 +6854,7 @@ function tick(dt, inputs) {
   if (LV.tutorial) tutorialTick(dt);
   if (Net.online && screen === 'play' && G.deadT <= 0 && isActive(ps[0]) && atExit(ps[0])) { Net.send('cleared', {}); Net.teamClear(); }
   const alive = ps.filter(p => !p.dead && !p.bot);      // exit: every human still in the game must reach it (bots tag along)
-  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; if (coinMul() > 1 && !G.custom) { G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus * 2; } misClear(); onLevelClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
+  if (!Net.online && screen === 'play' && G.deadT <= 0 && alive.length && alive.every(p => !p.downed && atExit(p))) { const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; if (coinMul() > 1 && !G.custom) { const extra = Math.round(bonus * coinMul()) - bonus; G.coins += extra; G.coinsTotal += extra; G.lastBonus = bonus + extra; } misClear(); onLevelClear(); screen = G.custom ? customWon() : 'clear'; G.clearT = 0; SFX.play('clear'); }
 }
 function stepParts(dt) {
   for (const q of G.parts) {
@@ -8798,7 +8798,7 @@ function drawHUD() {
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);       // top-right info panel
   panel(W - 182, 12, 170, 58, { r: 12, flat: true });
   ui('STAGE ' + G.stage, W - 170, 27, 12, UI.accent, 'left', 900); ui(m + ':' + (sec < 10 ? '0' : '') + sec, W - 24, 27, 13, UI.text, 'right', 800);
-  coinIcon(W - 162, 52); ui('' + G.coins, W - 150, 52, 13, UI.gold, 'left', 900); if (coinMul() > 1) pill(W - 97, 52, '2X', '#ff3a6a', 'center', 9);
+  coinIcon(W - 162, 52); ui('' + G.coins, W - 150, 52, 13, UI.gold, 'left', 900); if (weekend2x()) pill(W - 97, 52, '2X', '#ff3a6a', 'center', 9);
   ui(G.kills + ' kills', W - 24, 52, 11, UI.dim, 'right', 700);
   G.toasts.forEach((t, i) => { ctx.globalAlpha = Math.min(1, t.t * 3); pill(W / 2, 140 + i * 32, t.text, t.color, 'center', 13); ctx.globalAlpha = 1; });
   if (G.boss && G.boss.state !== 'intro') {
@@ -8949,7 +8949,7 @@ function drawTitleScene() {
 function drawTitleScreen() {
   drawTitleScene(); drawTitleLogo();
   if (EVENT) pill(W - 16, 436, EVENTS[EVENT].label, EVENTS[EVENT].col, 'right', 11);
-  if (coinMul() > 1) pill(W - 16, EVENT ? 408 : 436, '2X COINS WEEKEND!', '#ff3a6a', 'right', 13);
+  if (weekend2x()) pill(W - 16, EVENT ? 408 : 436, '2X COINS WEEKEND!', '#ff3a6a', 'right', 13);
   if (Account.on()) tbtn(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
   if (CONFIG.online && Account.user) { const n = Account.requests(); tbtn(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
   if (G.best > 1) pill(16, 84, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
@@ -11017,7 +11017,7 @@ function misItem(it, fromFriend) {      // one step of the mission is finished
   if (M.job === 'heist' && M.c === 1) { toast('ALARM! They know you are here!', '#ff5a5a', 3); SFX.play('horde'); for (const z of G.zs) z.awake = true; }
   if (M.c >= M.n) misDone();
 }
-function misPayout() { const M = G.mis, c = Math.round(M.pay * M.cut) * coinMul(); G.coins += c; G.coinsTotal += c; Bank.add(c * Prestige.mul()); Daily.bump('coins', c); M.paid = c; return c; }
+function misPayout() { const M = G.mis, c = Math.round(Math.round(M.pay * M.cut) * coinMul()); G.coins += c; G.coinsTotal += c; Bank.add(c * Prestige.mul()); Daily.bump('coins', c); M.paid = c; return c; }
 function misDone() {
   const M = G.mis; if (M.state !== 'on') return; SFX.play('clear'); if (Rec.counts()) { Rec.add('missions'); Season.add(20); } M.hot = false; M.ghost = null; M.c = M.n; if (!Net.online) MisSeen.add(M.id);
   if (M.job === 'heist') { M.state = 'go'; toast('GOT THE CASH! Run for the exit! Every hit drops some', '#ffd84a', 4); }
