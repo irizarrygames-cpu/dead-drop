@@ -5429,9 +5429,10 @@ function rushPickClick(x, y) { if (inRect(x, y, RUSH_BACK)) { screen = 'modes'; 
 
 const giveModeGun = (p, id, res) => { const g = { id, mag: GUNS[id].mag, res: res === undefined ? GUNS[id].ammo * 4 : res, lv: 0 }, eq = modeEq(id); if (eq) g.eq = eq; p.guns.push(g); };
 function beginMode(id, guns, diff, day) {
-  Net.leave(); setupMode(id, guns, diff, day); loadModeLevel(); screen = 'play'; SFX.play('start');
+  Net.leave(); MRANKS.party = 1; setupMode(id, guns, diff, day); loadModeLevel(); screen = 'play'; SFX.play('start');
 }
 function setupMode(id, guns, diff, day) {      // a fresh game + your loadout for this mode
+  MRANKS.mode = id; MRANKS.diff = diff === 0 || diff === 2 ? diff : 1;
   { const q = ModeScores.get('plays-' + id); ModeScores.put('plays-' + id, { n: Math.min(1e6, (q && q.n > 0 ? q.n : 0) + 1) }); }
   tryFullscreen(); G = newGame(1); G.mode = id; G.diff = diff === 0 || diff === 2 ? diff : 1; shopOpen = false; paused = false; emoteMenu = false;
   const p = G.players[0], md = G.md = { t: 0, score: 0, n: 1, wave: 0, brk: 0, queue: [], cd: 0, stuck: 0, pws: [], won: false, lost: false, ms: 0, day: day || runDay(id), party: 1, chosen: null, ready: null, wait: 0, left: 0, paid: 0, results: null, guns: guns || null, house: HOUSE_HP, spots: [], ko: 0 };
@@ -5779,7 +5780,7 @@ function enterMode(l) {      // everyone (leader included) loads the mode level 
   if (!again) { setupMode(l.m, l.m === 'rush' ? (RUSH_PICK.length === 3 ? RUSH_PICK.slice() : ['smg', 'rifle', 'shotgun']) : null, l.d, l.day); G.md.party = l.p; }
   const md = G.md, p = G.players[0], choice = md.chosen; let keep = null;
   if (again) { keep = { hp: p.hp, sh: p.shields, shp: p.shield, b: p.bandages }; md.chosen = null; applyRushReward(choice === null || choice === undefined ? 0 : choice); Object.assign(keep, { sh: p.shields, shp: p.shield, b: p.bandages }); refillAmmo(4); }
-  G.online = Net.code; md.n = l.bn; md.ready = null; md.wait = 0; loadModeLevel();
+  G.online = Net.code; MRANKS.party = l.p; md.n = l.bn; md.ready = null; md.wait = 0; loadModeLevel();
   if (again) { applyPws(p); p.hp = choice === 0 ? maxHp(p) : Math.min(maxHp(p), Math.max(keep.hp, 30)); p.shields = keep.sh; p.shield = keep.shp; p.bandages = keep.b; }
   p.x += (Net.rank(Net.me) % 4) * 30; screen = 'play'; G.clearT = 0; shopOpen = false; paused = false; emoteMenu = false;
   if (Net.isClient()) { G.zs = []; G.eshots = []; }
@@ -10944,13 +10945,18 @@ const Account = {
   email(name) { return name.toLowerCase() + '@players.dead-drop-zombies.onrender.com'; },
   validName(n) { return /^[A-Za-z0-9_]{3,16}$/.test(n); },
   async api(path, o) {
-    o = o || {}; const h = { apikey: SUPA.key, 'Content-Type': 'application/json' };
+    o = o || {};
+    if (o.auth !== false && this.session) { try { await this.refreshIfNeeded(); } catch (e) {} }      // a login only lasts about an hour
+    const h = { apikey: SUPA.key, 'Content-Type': 'application/json' };
     if (o.auth !== false && this.session) h.Authorization = 'Bearer ' + this.session.access_token;   // works with old (anon) and new (publishable) keys
     if (o.prefer) h.Prefer = o.prefer;
     const ac = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(() => { if (ac) ac.abort(); }, 12000); let r;
     try { r = await Promise.race([fetch(SUPA.url.replace(/\/$/, '') + path, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined, signal: ac ? ac.signal : undefined }), new Promise((_, no) => setTimeout(() => no(new Error('The server did not answer. Check your internet')), 12500))]); }
     finally { clearTimeout(to); }
     const text = await r.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+    if (!r.ok && r.status === 401 && o.auth !== false && this.session && !o.again) {      // the server says the login is too old (a wrong clock on the device can hide that from us)
+      this.session.expires_at = 0; try { await this.refreshIfNeeded(); return this.api(path, Object.assign({}, o, { again: true })); } catch (e) { return this.api(path, Object.assign({}, o, { again: true, auth: false })); }      // signed out for good: public things still load
+    }
     if (!r.ok) throw new Error(this.friendly((data && (data.msg || data.message || data.error_description || data.error)) || 'Error ' + r.status));
     return data;
   },
@@ -10965,10 +10971,12 @@ const Account = {
     this.session = sess; this.session.expires_at = sess.expires_at || Math.floor(Date.now() / 1000) + (sess.expires_in || 3600);
     try { localStorage.setItem('dd_session', JSON.stringify({ refresh_token: sess.refresh_token })); } catch (e) {}
   },
+  refreshing: null,
   async refreshIfNeeded() {
     if (this.session && this.session.expires_at - 60 < Date.now() / 1000) {
-      const sess = await this.api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: this.session.refresh_token } });
-      this.setSession(sess);
+      // one renewal at a time: two at once would spend the same renewal ticket twice
+      if (!this.refreshing) this.refreshing = this.api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: this.session.refresh_token } }).then(sess => { this.setSession(sess); this.refreshing = null; }, e => { this.refreshing = null; throw e; });
+      await this.refreshing;
     }
   },
   async signUp(name, pass, agreed) {
