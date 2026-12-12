@@ -122,7 +122,7 @@ const GUN_UP = [0.1, 0.15, 0.2, 0.25];      // damage per upgrade level: cheap g
 const gunUpOf = id => GUN_UP[(GUNS[id] && GUNS[id].tier) || 0];
 const gunDmgMul = g => g.eq ? g.eq * (1 + 0.2 * (g.lv || 0)) : 1 + gunUpOf(g.id) * (g.lv || 0);      // g.eq: Boss Rush + Daily Run make every gun equally strong
 const MODE_GUN_POWER = 150;
-const modeEq = id => G && (G.mode === 'rush' || G.mode === 'daily') && id !== 'pistol' && GUNS[id].power ? MODE_GUN_POWER / GUNS[id].power : 0;
+const modeEq = id => G && (G.mode === 'rush' || G.mode === 'daily' || G.mode === 'weekly') && id !== 'pistol' && GUNS[id].power ? MODE_GUN_POWER / GUNS[id].power : 0;
 const EASY = 0.7;      // how hard enemies hit (was 0.5; user: zombies and bosses should do more damage)
 const BOSS_HIT = 1.3;      // bosses hit harder still
 const mercyHit = () => CONFIG.calmer ? Math.min(1, 0.55 + 0.075 * (G.stage - 1)) : 1;      // the first stages still go a bit easier
@@ -2139,6 +2139,7 @@ Object.assign(SONG_SPECS, { lavenderfields: [96, 98, 'major', 'triangle', 'sine'
 for (const k in SONG_SPECS) SONGS[k] = makeSong(k, ...SONG_SPECS[k]);
 SONGS.rooftops = SONGS.dusk;
 function songFor() { const p = currentPlace(); if (p === 'arena') return 'garage'; return SONGS[p] ? p : (typeof LV !== 'undefined' && LV && SONGS[LV.theme]) ? LV.theme : 'dusk'; }
+const GUN_LOUD = 1.6;      // how much louder gun shots are than the other sounds
 const SFX = {
   ctx: null, master: null, mus: null, fx: null, vol: { music: 0.8, fx: 0.8 }, muted: false, last: {}, song: null, next: 0, step: 0,
   init() {
@@ -2184,7 +2185,7 @@ const SFX = {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
     o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
     if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d);
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    g.gain.setValueAtTime(Math.min(1, v * (this.boost || 1)), t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
     let n = o; if (lp) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); n = fl; }
     n.connect(g); g.connect(dest || this.fx || this.master); o.start(t); o.stop(t + d + 0.03);
   },
@@ -2192,7 +2193,7 @@ const SFX = {
     const c = this.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noiseBuf; fl.type = type || 'lowpass'; fl.frequency.setValueAtTime(freq, t);
     if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d);
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    g.gain.setValueAtTime(Math.min(1, v * (this.boost || 1)), t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
     s.connect(fl); fl.connect(g); g.connect(dest || this.fx || this.master); s.start(t, Math.random() * 1.5); s.stop(t + d + 0.03);
   },
   tone(f, d, type, v, f2, delay, lp) { this._tone(this.ctx.currentTime + (delay || 0), f, d, type, v, f2, lp); },
@@ -2200,7 +2201,7 @@ const SFX = {
   play(n, gap) {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime; if (this.last[n] !== undefined && now - this.last[n] < (gap === undefined ? 0.03 : gap)) return;
-    this.last[n] = now; const f = this.S[n]; if (f) try { f.call(this); } catch (e) {}
+    this.last[n] = now; const g = GUNS[n], f = this.S[n] || (g && this.S[g.base]); if (f) { this.boost = g ? GUN_LOUD : 1; try { f.call(this); } catch (e) {} this.boost = 1; }      // a bought gun sounds like its family
   },
   S: {
     pistol() { this.noise(0.14, 0.55, 4000, 'lowpass', 0, 300); this.tone(160, 0.09, 'square', 0.15, 50); },
@@ -3974,7 +3975,168 @@ TR_ROWS.push(
 ["USE: PICK UP","使用：拾取","USE: उठाएं","USAR: RECOGER","UTILISER : RAMASSER","استخدم: التقاط","USE: তুলে নাও","USAR: PEGAR","USE: ПОДОБРАТЬ","USE: اٹھائیں","USE: AMBIL","USE: AUFHEBEN"],
 ["Picked up the {s} (#/#)","捡到了 {s} (#/#)","{s} उठाई (#/#)","Recogiste {s} (#/#)","Tu as ramassé {s} (#/#)","التقطت {s} (#/#)","{s} তুলেছ (#/#)","Pegou {s} (#/#)","Подобрано: {s} (#/#)","{s} اٹھا لی (#/#)","Mengambil {s} (#/#)","{s} aufgehoben (#/#)"],
 ["Swapped! The {s} is on the floor","已交换！{s} 掉在地上","बदला! {s} ज़मीन पर है","¡Cambiado! {s} está en el suelo","Échangé ! {s} est par terre","تم التبديل! {s} على الأرض","বদল! {s} মেঝেতে আছে","Trocou! {s} está no chão","Обмен! {s} лежит на полу","بدل دیا! {s} فرش پر ہے","Ditukar! {s} ada di lantai","Getauscht! {s} liegt am Boden"],
-["You took the {s}!","你拿了 {s}！","तुमने {s} ली!","¡Tomaste {s}!","Tu as pris {s} !","أخذت {s}!","তুমি {s} নিলে!","Você pegou {s}!","Ты взял {s}!","آپ نے {s} لی!","Kamu mengambil {s}!","Du hast {s} genommen!"]);      // the BOOK, SEASON PASS and new AWARDS
+["You took the {s}!","你拿了 {s}！","तुमने {s} ली!","¡Tomaste {s}!","Tu as pris {s} !","أخذت {s}!","তুমি {s} নিলে!","Você pegou {s}!","Ты взял {s}!","آپ نے {s} لی!","Kamu mengambil {s}!","Du hast {s} genommen!"],
+["GAME MODES","游戏模式","गेम मोड","MODOS DE JUEGO","MODES DE JEU","أنماط اللعب","গেম মোড","MODOS DE JOGO","РЕЖИМЫ ИГРЫ","گیم موڈز","MODE PERMAINAN","SPIELMODI"],
+["# modes + weekly","# 种模式 + 每周","# मोड + साप्ताहिक","# modos + semanal","# modes + hebdo","# أنماط + أسبوعي","#টি মোড + সাপ্তাহিক","# modos + semanal","# режима + недельный","# موڈ + ہفتہ وار","# mode + mingguan","# Modi + Wochen"],
+["MORE  ▸","更多  ▸","और  ▸","MÁS  ▸","PLUS  ▸","المزيد  ▸","আরও  ▸","MAIS  ▸","ЕЩЁ  ▸","مزید  ▸","LAINNYA  ▸","MEHR  ▸"],
+["MORE","更多","और","MÁS","PLUS","المزيد","আরও","MAIS","ЕЩЁ","مزید","LAINNYA","MEHR"],
+["QUICK GUIDE","快速指南","त्वरित गाइड","GUÍA RÁPIDA","GUIDE RAPIDE","دليل سريع","দ্রুত গাইড","GUIA RÁPIDO","КРАТКИЙ ГИД","فوری گائیڈ","PANDUAN CEPAT","KURZANLEITUNG"],
+["YOUR GUNS","你的枪","आपकी बंदूकें","TUS ARMAS","VOS ARMES","أسلحتك","তোমার বন্দুক","SUAS ARMAS","ТВОЁ ОРУЖИЕ","آپ کی بندوقیں","SENJATAMU","DEINE WAFFEN"],
+["A gun that costs more is stronger.","越贵的枪越强。","महंगी बंदूक ज़्यादा ताकतवर है।","Un arma más cara es más fuerte.","Une arme plus chère est plus forte.","السلاح الأغلى أقوى.","দামি বন্দুক বেশি শক্তিশালী।","Uma arma mais cara é mais forte.","Чем дороже оружие, тем сильнее.","مہنگی بندوق زیادہ طاقتور ہے۔","Senjata yang lebih mahal lebih kuat.","Teurere Waffen sind stärker."],
+["You start with a free pistol. Buy guns in the SHOP (B).","开局送一把手枪。在商店买枪（B）。","आप मुफ़्त पिस्तौल से शुरू करते हैं। दुकान (B) में बंदूक खरीदें।","Empiezas con una pistola gratis. Compra armas en la TIENDA (B).","Vous commencez avec un pistolet gratuit. Achetez des armes en BOUTIQUE (B).","تبدأ بمسدس مجاني. اشترِ الأسلحة من المتجر (B).","শুরুতে ফ্রি পিস্তল পাবে। দোকানে (B) বন্দুক কেনো।","Você começa com uma pistola grátis. Compre armas na LOJA (B).","Сначала у тебя бесплатный пистолет. Оружие — в МАГАЗИНЕ (B).","آپ مفت پستول سے شروع کرتے ہیں۔ دکان (B) سے بندوقیں خریدیں۔","Kamu mulai dengan pistol gratis. Beli senjata di TOKO (B).","Du startest mit einer Gratis-Pistole. Kaufe Waffen im SHOP (B)."],
+["Upgrade a gun up to level 5.","枪最高可升到5级。","बंदूक को लेवल 5 तक अपग्रेड करें।","Mejora un arma hasta el nivel 5.","Améliorez une arme jusqu'au niveau 5.","طوّر السلاح حتى المستوى 5.","বন্দুক লেভেল ৫ পর্যন্ত আপগ্রেড করো।","Melhore uma arma até o nível 5.","Улучшай оружие до 5 уровня.","بندوق کو لیول 5 تک اپ گریڈ کریں۔","Tingkatkan senjata sampai level 5.","Verbessere eine Waffe bis Stufe 5."],
+["Press 1 to 9, or tap a slot, to switch guns.","按1到9或点格子换枪。","बंदूक बदलने के लिए 1 से 9 दबाएँ या स्लॉट छुएँ।","Pulsa 1 a 9 o toca una ranura para cambiar de arma.","Appuyez sur 1 à 9 ou touchez une case pour changer d'arme.","اضغط 1 إلى 9 أو المس خانة لتبديل السلاح.","বন্দুক বদলাতে ১–৯ চাপো বা স্লটে ট্যাপ করো।","Aperte 1 a 9 ou toque num espaço para trocar de arma.","Клавиши 1–9 или нажми на слот, чтобы сменить оружие.","بندوق بدلنے کے لیے 1 سے 9 دبائیں یا خانے کو چھوئیں۔","Tekan 1 sampai 9, atau ketuk slot, untuk ganti senjata.","Drücke 1 bis 9 oder tippe ein Feld an, um zu wechseln."],
+["PICKING UP","拾取","उठाना","RECOGER","RAMASSER","الالتقاط","তুলে নেওয়া","PEGAR","ПОДБОР","اٹھانا","MENGAMBIL","AUFHEBEN"],
+["Walk over a gun to put it in your bag.","走过枪就会放进背包。","बंदूक के ऊपर चलें, वह बैग में आ जाएगी।","Pasa sobre un arma para guardarla en la bolsa.","Marchez sur une arme pour la mettre dans votre sac.","امشِ فوق السلاح ليدخل حقيبتك.","বন্দুকের ওপর দিয়ে হাঁটলে তা ব্যাগে যাবে।","Passe sobre uma arma para guardá-la na bolsa.","Пройди по оружию — оно попадёт в сумку.","بندوق کے اوپر چلیں، وہ بیگ میں آ جائے گی۔","Lewati senjata untuk memasukkannya ke tas.","Lauf über eine Waffe, um sie einzupacken."],
+["Your bag holds 10 guns.","背包可装10把枪。","आपके बैग में 10 बंदूकें आती हैं।","Tu bolsa guarda 10 armas.","Votre sac contient 10 armes.","حقيبتك تتسع لـ10 أسلحة.","ব্যাগে ১০টি বন্দুক ধরে।","Sua bolsa guarda 10 armas.","В сумке помещается 10 стволов.","آپ کے بیگ میں 10 بندوقیں آتی ہیں۔","Tasmu muat 10 senjata.","Deine Tasche fasst 10 Waffen."],
+["Bag full? Stand on the gun and press E (USE on phones).","背包满了？站在枪上按E（手机按USE）。","बैग भर गया? बंदूक पर खड़े होकर E दबाएँ (फ़ोन पर USE)।","¿Bolsa llena? Ponte sobre el arma y pulsa E (USE en móvil).","Sac plein ? Placez-vous sur l'arme et appuyez sur E (USE sur mobile).","الحقيبة ممتلئة؟ قف على السلاح واضغط E (أو USE بالهاتف).","ব্যাগ ভরা? বন্দুকের ওপর দাঁড়িয়ে E চাপো (ফোনে USE)।","Bolsa cheia? Fique sobre a arma e aperte E (USE no celular).","Сумка полна? Встань на оружие и нажми E (USE на телефоне).","بیگ بھر گیا؟ بندوق پر کھڑے ہو کر E دبائیں (فون پر USE)۔","Tas penuh? Berdiri di senjata lalu tekan E (USE di ponsel).","Tasche voll? Stell dich auf die Waffe und drücke E (USE am Handy)."],
+["The gun you hold drops to the floor, so nothing is lost.","手里的枪会掉在地上，不会丢失。","हाथ की बंदूक ज़मीन पर गिरती है, कुछ खोता नहीं।","El arma que llevas cae al suelo: no pierdes nada.","L'arme en main tombe au sol : rien n'est perdu.","السلاح الذي تحمله يسقط أرضًا فلا يضيع شيء.","হাতের বন্দুক মাটিতে পড়ে, কিছু হারায় না।","A arma na mão cai no chão, nada se perde.","Оружие из рук падает на пол — ничего не пропадёт.","ہاتھ والی بندوق زمین پر گرتی ہے، کچھ ضائع نہیں ہوتا۔","Senjata di tangan jatuh ke lantai, tidak hilang.","Die gehaltene Waffe fällt zu Boden, nichts geht verloren."],
+["WAYS TO PLAY","玩法","खेलने के तरीके","FORMAS DE JUGAR","FAÇONS DE JOUER","طرق اللعب","খেলার ধরন","MODOS DE JOGAR","КАК ИГРАТЬ","کھیلنے کے طریقے","CARA BERMAIN","SPIELARTEN"],
+["PLAY: endless stages that keep getting harder.","开始：无尽关卡，越来越难。","PLAY: अनंत स्टेज जो कठिन होते जाते हैं।","JUGAR: fases sin fin cada vez más difíciles.","JOUER : des niveaux sans fin, de plus en plus durs.","العب: مراحل بلا نهاية تزداد صعوبة.","PLAY: অন্তহীন স্টেজ, ক্রমশ কঠিন।","JOGAR: fases sem fim cada vez mais difíceis.","ИГРАТЬ: бесконечные уровни всё сложнее.","PLAY: لامحدود مراحل جو مشکل ہوتی جاتی ہیں۔","MAIN: stage tanpa akhir yang makin sulit.","SPIELEN: endlose Level, immer schwerer."],
+["CAREER: one saved run with a final boss at stage 1000.","生涯：可存档，第1000关是最终首领。","CAREER: सेव होने वाला सफ़र, स्टेज 1000 पर अंतिम बॉस।","CARRERA: partida guardada con jefe final en la fase 1000.","CARRIÈRE : une partie sauvegardée, boss final au niveau 1000.","المسيرة: رحلة محفوظة بزعيم أخير في المرحلة 1000.","CAREER: সেভ হওয়া যাত্রা, ১০০০ স্টেজে শেষ বস।","CARREIRA: jogo salvo com chefe final na fase 1000.","КАРЬЕРА: с сохранением, финальный босс на уровне 1000.","کیریئر: محفوظ سفر، اسٹیج 1000 پر آخری باس۔","KARIER: satu permainan tersimpan, bos terakhir di stage 1000.","KARRIERE: gespeicherter Lauf, Endboss in Level 1000."],
+["GAME MODES: Boss Rush, Daily Run, Survival, Base Defense.","游戏模式：首领连战、每日挑战、生存、基地防守。","गेम मोड: बॉस रश, डेली रन, सर्वाइवल, बेस डिफेंस।","MODOS: Jefes seguidos, Carrera diaria, Supervivencia, Defensa.","MODES : Ruée de boss, Course du jour, Survie, Défense.","الأنماط: هجمة الزعماء، السباق اليومي، البقاء، الدفاع.","গেম মোড: বস রাশ, ডেইলি রান, সার্ভাইভাল, বেস ডিফেন্স।","MODOS: Chefes em série, Corrida diária, Sobrevivência, Defesa.","РЕЖИМЫ: боссы подряд, забег дня, выживание, оборона.","گیم موڈز: باس رش، ڈیلی رن، سروائیول، بیس ڈیفنس۔","MODE: Boss Rush, Lari Harian, Bertahan Hidup, Pertahanan.","MODI: Boss-Rush, Tageslauf, Überleben, Basisverteidigung."],
+["WEEKLY CHALLENGE: one tough map for everyone.","每周挑战：全员同一张高难地图。","साप्ताहिक चुनौती: सबके लिए एक कठिन नक्शा।","RETO SEMANAL: un mapa difícil para todos.","DÉFI HEBDO : une carte difficile pour tous.","التحدي الأسبوعي: خريطة صعبة للجميع.","সাপ্তাহিক চ্যালেঞ্জ: সবার জন্য একটি কঠিন ম্যাপ।","DESAFIO SEMANAL: um mapa difícil para todos.","НЕДЕЛЬНОЕ ИСПЫТАНИЕ: сложная карта для всех.","ہفتہ وار چیلنج: سب کے لیے ایک مشکل نقشہ۔","TANTANGAN MINGGUAN: satu peta sulit untuk semua.","WOCHEN-CHALLENGE: eine schwere Karte für alle."],
+["SKIP","跳过","छोड़ें","SALTAR","PASSER","تخطي","বাদ দাও","PULAR","ПРОПУСТИТЬ","چھوڑیں","LEWATI","ÜBERSPRINGEN"],
+["NEXT","下一页","आगे","SIGUIENTE","SUIVANT","التالي","পরের","PRÓXIMO","ДАЛЕЕ","اگلا","LANJUT","WEITER"],
+["PLAY!","开始！","खेलें!","¡JUGAR!","JOUER !","العب!","খেলো!","JOGAR!","ИГРАТЬ!","کھیلیں!","MAIN!","LOS!"],
+["PICK YOUR FIGHT  ·  Easy, Medium or Hard  ·  your career is safe","选择战场 · 简单、中等或困难 · 生涯不受影响","अपनी लड़ाई चुनें · आसान, मध्यम या कठिन · करियर सुरक्षित","ELIGE TU BATALLA · Fácil, Medio o Difícil · tu carrera está a salvo","CHOISISSEZ VOTRE COMBAT · Facile, Moyen ou Difficile · carrière protégée","اختر معركتك · سهل أو متوسط أو صعب · مسيرتك آمنة","লড়াই বেছে নাও · সহজ, মাঝারি বা কঠিন · ক্যারিয়ার নিরাপদ","ESCOLHA SUA LUTA · Fácil, Médio ou Difícil · carreira segura","ВЫБЕРИ БОЙ · легко, средне или сложно · карьера в безопасности","اپنی لڑائی چنیں · آسان، درمیانہ یا مشکل · کیریئر محفوظ","PILIH PERTARUNGANMU · Mudah, Sedang, atau Sulit · karier aman","WÄHLE DEINEN KAMPF · Leicht, Mittel oder Schwer · Karriere bleibt sicher"],
+["FIGHT","战斗","लड़ाई","LUCHA","COMBAT","قتال","লড়াই","LUTA","БОЙ","لڑائی","BERTARUNG","KAMPF"],
+["BOSS RUSH","首领连战","बॉस रश","JEFES SEGUIDOS","RUÉE DE BOSS","هجمة الزعماء","বস রাশ","CHEFES EM SÉRIE","БОССЫ ПОДРЯД","باس رش","BOSS RUSH","BOSS-RUSH"],
+["Fight bosses back to back","连续挑战首领","एक के बाद एक बॉस से लड़ें","Lucha contra jefes seguidos","Des boss à la chaîne","قاتل الزعماء تباعًا","একের পর এক বসের সাথে লড়ো","Enfrente chefes em sequência","Боссы один за другим","ایک کے بعد ایک باس سے لڑیں","Lawan bos beruntun","Bosse hintereinander"],
+["Pick a reward between fights","战斗间选择奖励","लड़ाइयों के बीच इनाम चुनें","Elige un premio entre peleas","Une récompense entre chaque combat","اختر مكافأة بين المعارك","লড়াইয়ের মাঝে পুরস্কার নাও","Escolha um prêmio entre lutas","Награда между боями","لڑائیوں کے بیچ انعام چنیں","Pilih hadiah di antara duel","Belohnung zwischen Kämpfen"],
+["OMEGA is boss number #","OMEGA是第#个首领","OMEGA बॉस नंबर # है","OMEGA es el jefe número #","OMEGA est le boss numéro #","أوميغا هو الزعيم رقم #","OMEGA হলো # নম্বর বস","OMEGA é o chefe número #","OMEGA — босс номер #","OMEGA باس نمبر # ہے","OMEGA adalah bos nomor #","OMEGA ist Boss Nummer #"],
+["Not played yet","还没玩过","अभी नहीं खेला","Aún sin jugar","Pas encore joué","لم تُلعب بعد","এখনও খেলা হয়নি","Ainda não jogado","Ещё не играли","ابھی نہیں کھیلا","Belum dimainkan","Noch nicht gespielt"],
+["Played # times","玩过#次","# बार खेला","Jugado # veces","Joué # fois","لُعبت # مرات","# বার খেলা","Jogado # vezes","Сыграно раз: #","# بار کھیلا","Dimainkan # kali","# Mal gespielt"],
+["Played # time","玩过#次","# बार खेला","Jugado # vez","Joué # fois","لُعبت # مرة","# বার খেলা","Jogado # vez","Сыграно раз: #","# بار کھیلا","Dimainkan # kali","# Mal gespielt"],
+["NEW EVERY DAY","每天更新","हर दिन नया","NUEVO CADA DÍA","NOUVEAU CHAQUE JOUR","جديد كل يوم","প্রতিদিন নতুন","NOVO TODO DIA","КАЖДЫЙ ДЕНЬ НОВОЕ","ہر روز نیا","BARU TIAP HARI","TÄGLICH NEU"],
+["DAILY RUN","每日挑战","डेली रन","CARRERA DIARIA","COURSE DU JOUR","السباق اليومي","ডেইলি রান","CORRIDA DIÁRIA","ЗАБЕГ ДНЯ","ڈیلی رن","LARI HARIAN","TAGESLAUF"],
+["Same map and guns for all","大家地图和枪相同","सबके लिए एक जैसा नक्शा और बंदूकें","Mismo mapa y armas para todos","Même carte et mêmes armes pour tous","الخريطة والأسلحة نفسها للجميع","সবার একই ম্যাপ ও বন্দুক","Mesmo mapa e armas para todos","Одна карта и оружие для всех","سب کے لیے ایک ہی نقشہ اور بندوقیں","Peta dan senjata sama untuk semua","Gleiche Karte und Waffen für alle"],
+["Race to the exit","冲向出口","निकास तक दौड़ें","Carrera hasta la salida","Foncez vers la sortie","تسابق إلى المخرج","বের হওয়ার পথে দৌড়াও","Corra até a saída","Беги к выходу","خارجی راستے تک دوڑیں","Balapan ke pintu keluar","Renne zum Ausgang"],
+["A new map every day","每天一张新地图","हर दिन नया नक्शा","Un mapa nuevo cada día","Une nouvelle carte chaque jour","خريطة جديدة كل يوم","প্রতিদিন নতুন ম্যাপ","Um mapa novo todo dia","Новая карта каждый день","ہر روز نیا نقشہ","Peta baru tiap hari","Jeden Tag eine neue Karte"],
+["ENDLESS","无尽","अनंत","SIN FIN","SANS FIN","بلا نهاية","অন্তহীন","SEM FIM","БЕСКОНЕЧНО","لامحدود","TANPA AKHIR","ENDLOS"],
+["SURVIVAL","生存","सर्वाइवल","SUPERVIVENCIA","SURVIE","البقاء","টিকে থাকা","SOBREVIVÊNCIA","ВЫЖИВАНИЕ","بقا","BERTAHAN","ÜBERLEBEN"],
+["One arena, bigger waves","一个场地，波次越来越大","एक मैदान, बड़ी लहरें","Una arena, oleadas mayores","Une arène, des vagues plus grosses","ساحة واحدة وموجات أكبر","এক ময়দান, বড় ঢেউ","Uma arena, ondas maiores","Одна арена, волны всё больше","ایک میدان، بڑی لہریں","Satu arena, gelombang makin besar","Eine Arena, größere Wellen"],
+["Shop between waves","波次间可购物","लहरों के बीच दुकान","Tienda entre oleadas","Boutique entre les vagues","المتجر بين الموجات","ঢেউয়ের মাঝে দোকান","Loja entre ondas","Магазин между волнами","لہروں کے بیچ دکان","Toko di antara gelombang","Shop zwischen den Wellen"],
+["A boss every #th wave","每#波出现首领","हर #वीं लहर पर बॉस","Un jefe cada # oleadas","Un boss toutes les # vagues","زعيم كل # موجات","প্রতি # নম্বর ঢেউয়ে বস","Um chefe a cada # ondas","Босс каждую #-ю волну","ہر #ویں لہر پر باس","Bos tiap gelombang ke-#","Alle # Wellen ein Boss"],
+["BUILD + DEFEND","建造 + 防守","बनाएँ + बचाएँ","CONSTRUYE + DEFIENDE","BÂTIR + DÉFENDRE","ابنِ ودافع","বানাও + রক্ষা করো","CONSTRUA + DEFENDA","СТРОЙ + ЗАЩИЩАЙ","بنائیں + بچائیں","BANGUN + BERTAHAN","BAUEN + SCHÜTZEN"],
+["BASE DEFENSE","基地防守","बेस डिफेंस","DEFENSA DE BASE","DÉFENSE DE BASE","الدفاع عن القاعدة","বেস ডিফেন্স","DEFESA DA BASE","ОБОРОНА БАЗЫ","بیس ڈیفنس","PERTAHANAN","BASISVERTEIDIGUNG"],
+["Protect the safe house","保护安全屋","सुरक्षित घर बचाएँ","Protege el refugio","Protégez le refuge","احمِ البيت الآمن","নিরাপদ ঘর রক্ষা করো","Proteja o abrigo","Защити убежище","محفوظ گھر کو بچائیں","Lindungi rumah aman","Schütze das Versteck"],
+["Build turrets, spikes, walls","建造炮塔、尖刺、路障","बुर्ज, काँटे, दीवार बनाएँ","Torretas, pinchos y barreras","Tourelles, piques, barricades","ابنِ أبراجًا ومسامير وحواجز","টারেট, কাঁটা, দেয়াল বানাও","Torres, espinhos, barreiras","Турели, шипы, стены","برج، کانٹے، دیواریں بنائیں","Bangun menara, duri, tembok","Geschütze, Stacheln, Wände"],
+["Endless waves, harder and harder","无尽波次，越来越难","अनंत लहरें, और कठिन","Oleadas sin fin, cada vez peores","Vagues sans fin, toujours plus dures","موجات بلا نهاية تزداد قسوة","অন্তহীন ঢেউ, ক্রমশ কঠিন","Ondas sem fim, cada vez piores","Бесконечные волны, всё сложнее","لامحدود لہریں، مزید مشکل","Gelombang tanpa akhir, makin sulit","Endlose Wellen, immer härter"],
+["LEADERBOARDS","排行榜","लीडरबोर्ड","CLASIFICACIONES","CLASSEMENTS","لوحات الصدارة","লিডারবোর্ড","PLACARES","РЕЙТИНГИ","لیڈر بورڈز","PAPAN PERINGKAT","BESTENLISTEN"],
+["MODE LEADERBOARDS","模式排行榜","मोड लीडरबोर्ड","CLASIFICACIÓN DE MODOS","CLASSEMENTS DES MODES","صدارة الأنماط","মোড লিডারবোর্ড","PLACARES DOS MODOS","РЕЙТИНГИ РЕЖИМОВ","موڈ لیڈر بورڈز","PERINGKAT MODE","MODUS-BESTENLISTEN"],
+["WEEKLY CHALLENGE","每周挑战","साप्ताहिक चुनौती","RETO SEMANAL","DÉFI HEBDO","التحدي الأسبوعي","সাপ্তাহিক চ্যালেঞ্জ","DESAFIO SEMANAL","ИСПЫТАНИЕ НЕДЕЛИ","ہفتہ وار چیلنج","TANTANGAN MINGGUAN","WOCHEN-CHALLENGE"],
+["WEEKLY","每周","साप्ताहिक","SEMANAL","HEBDO","أسبوعي","সাপ্তাহিক","SEMANAL","НЕДЕЛЯ","ہفتہ وار","MINGGUAN","WOCHE"],
+["One tough map for everyone  ·  +# coins","全员同一高难地图 · +#金币","सबके लिए कठिन नक्शा · +# सिक्के","Un mapa difícil para todos · +# monedas","Une carte difficile pour tous · +# pièces","خريطة صعبة للجميع · +# عملة","সবার জন্য কঠিন ম্যাপ · +# কয়েন","Um mapa difícil para todos · +# moedas","Сложная карта для всех · +# монет","سب کے لیے مشکل نقشہ · +# سکے","Peta sulit untuk semua · +# koin","Schwere Karte für alle · +# Münzen"],
+["PICK # GUNS","选#把枪","# बंदूकें चुनें","ELIGE # ARMAS","CHOISISSEZ # ARMES","اختر # أسلحة","#টি বন্দুক বাছো","ESCOLHA # ARMAS","ВЫБЕРИ # СТВОЛА","# بندوقیں چنیں","PILIH # SENJATA","WÄHLE # WAFFEN"],
+["PICK # MORE","还要选#把","# और चुनें","ELIGE # MÁS","ENCORE #","اختر # أخرى","আরও #টি বাছো","ESCOLHA MAIS #","ЕЩЁ #","# مزید چنیں","PILIH # LAGI","NOCH # WÄHLEN"],
+["Every gun is equally strong here: pick the style you like. You also get your pistol, # bandages and # shields.","这里所有枪威力相同，选你喜欢的。另有手枪、#个绷带和#个护盾。","यहाँ सब बंदूकें बराबर हैं: पसंद की चुनें। पिस्तौल, # पट्टियाँ और # ढाल भी मिलेंगी।","Aquí todas las armas son iguales: elige tu estilo. Además: pistola, # vendas y # escudos.","Ici toutes les armes se valent : choisissez votre style. Plus pistolet, # bandages et # boucliers.","كل الأسلحة متساوية هنا: اختر ما يعجبك. ولديك مسدس و# ضمادات و# دروع.","এখানে সব বন্দুক সমান: পছন্দেরটা নাও। পিস্তল, # ব্যান্ডেজ ও # ঢালও পাবে।","Aqui todas as armas são iguais: escolha seu estilo. Mais pistola, # curativos e # escudos.","Здесь всё оружие равно: выбирай по вкусу. Ещё пистолет, бинты: #, щиты: #.","یہاں سب بندوقیں برابر ہیں: پسند کی چنیں۔ پستول، # پٹیاں اور # ڈھالیں بھی ملیں گی۔","Semua senjata sama kuat: pilih gayamu. Juga pistol, # perban, dan # perisai.","Alle Waffen sind gleich stark: wähle deinen Stil. Dazu Pistole, # Verbände, # Schilde."],
+["DAILY JOIN GIFT","每日登录礼物","दैनिक तोहफ़ा","REGALO DIARIO","CADEAU DU JOUR","هدية الدخول اليومية","দৈনিক উপহার","PRESENTE DIÁRIO","ПОДАРОК ДНЯ","روزانہ تحفہ","HADIAH HARIAN","TAGESGESCHENK"],
+["WEEKLY GIFT","每周礼物","साप्ताहिक तोहफ़ा","REGALO SEMANAL","CADEAU HEBDO","الهدية الأسبوعية","সাপ্তাহিক উপহার","PRESENTE SEMANAL","ПОДАРОК НЕДЕЛИ","ہفتہ وار تحفہ","HADIAH MINGGUAN","WOCHENGESCHENK"],
+["CLAIM (#)","领取 (#)","लें (#)","COBRAR (#)","PRENDRE (#)","استلم (#)","নাও (#)","PEGAR (#)","ВЗЯТЬ (#)","لیں (#)","KLAIM (#)","HOLEN (#)"],
+["+# coins   +# XP","+#金币   +#经验","+# सिक्के   +# XP","+# monedas   +# XP","+# pièces   +# XP","+# عملة   +# XP","+# কয়েন   +# XP","+# moedas   +# XP","+# монет   +# XP","+# سکے   +# XP","+# koin   +# XP","+# Münzen   +# XP"],
+["EASY  ▸","简单  ▸","आसान  ▸","FÁCIL  ▸","FACILE  ▸","سهل  ▸","সহজ  ▸","FÁCIL  ▸","ЛЕГКО  ▸","آسان  ▸","MUDAH  ▸","LEICHT  ▸"],
+["MEDIUM  ▸","中等  ▸","मध्यम  ▸","MEDIO  ▸","MOYEN  ▸","متوسط  ▸","মাঝারি  ▸","MÉDIO  ▸","СРЕДНЕ  ▸","درمیانہ  ▸","SEDANG  ▸","MITTEL  ▸"],
+["HARD  ▸","困难  ▸","कठिन  ▸","DIFÍCIL  ▸","DIFFICILE  ▸","صعب  ▸","কঠিন  ▸","DIFÍCIL  ▸","СЛОЖНО  ▸","مشکل  ▸","SULIT  ▸","SCHWER  ▸"],
+["These boards are not set up yet","排行榜尚未开通","ये बोर्ड अभी तैयार नहीं","Estas tablas aún no están listas","Ces classements ne sont pas prêts","اللوحات غير جاهزة بعد","বোর্ডগুলো এখনও তৈরি হয়নি","Esses placares ainda não estão prontos","Эти таблицы ещё не настроены","یہ بورڈ ابھی تیار نہیں","Papan ini belum siap","Diese Listen sind noch nicht eingerichtet"],
+["Boss #: beat it!   #:#","首领#：打败它！ #:#","बॉस #: हराओ!   #:#","Jefe #: ¡derrótalo!   #:#","Boss # : battez-le !   #:#","الزعيم #: اهزمه!   #:#","বস #: হারাও!   #:#","Chefe #: derrote-o!   #:#","Босс #: победи!   #:#","باس #: اسے ہرائیں!   #:#","Bos #: kalahkan!   #:#","Boss #: Besiege ihn!   #:#"],
+["BOSS #","首领 #","बॉस #","JEFE #","BOSS #","الزعيم #","বস #","CHEFE #","БОСС #","باس #","BOS #","BOSS #"],
+["BOSS DOWN!","首领倒下！","बॉस ढेर!","¡JEFE CAÍDO!","BOSS VAINCU !","سقط الزعيم!","বস পতিত!","CHEFE CAÍDO!","БОСС ПОВЕРЖЕН!","باس ڈھیر!","BOS TUMBANG!","BOSS BESIEGT!"],
+["BOSS # DOWN!","首领#倒下！","बॉस # ढेर!","¡JEFE # CAÍDO!","BOSS # VAINCU !","سقط الزعيم #!","বস # পতিত!","CHEFE # CAÍDO!","БОСС # ПОВЕРЖЕН!","باس # ڈھیر!","BOS # TUMBANG!","BOSS # BESIEGT!"],
+["Pick # reward. Next: boss #","选#个奖励。下一个：首领#","# इनाम चुनें। अगला: बॉस #","Elige # premio. Sigue: jefe #","Choisissez # récompense. Suivant : boss #","اختر # مكافأة. التالي: الزعيم #","# পুরস্কার বাছো। পরে: বস #","Escolha # prêmio. Próximo: chefe #","Выбери # награду. Дальше: босс #","# انعام چنیں۔ اگلا: باس #","Pilih # hadiah. Berikutnya: bos #","Wähle # Belohnung. Dann: Boss #"],
+["FULL HEALTH","满血","पूरी सेहत","VIDA COMPLETA","SANTÉ PLEINE","صحة كاملة","পূর্ণ স্বাস্থ্য","VIDA CHEIA","ПОЛНОЕ ЗДОРОВЬЕ","مکمل صحت","DARAH PENUH","VOLLE HEILUNG"],
+["Heal to full","回满生命","पूरी तरह ठीक हों","Cúrate del todo","Soin complet","استعد صحتك كاملة","পুরো সুস্থ হও","Cure tudo","Полное лечение","مکمل شفا","Pulihkan penuh","Ganz heilen"],
+["+# bandage, +# shield","+#绷带，+#护盾","+# पट्टी, +# ढाल","+# venda, +# escudo","+# bandage, +# bouclier","+# ضمادة، +# درع","+# ব্যান্ডেজ, +# ঢাল","+# curativo, +# escudo","+# бинт, +# щит","+# پٹی، +# ڈھال","+# perban, +# perisai","+# Verband, +# Schild"],
+["BETTER GUNS","更强的枪","बेहतर बंदूकें","MEJORES ARMAS","MEILLEURES ARMES","أسلحة أفضل","আরও ভালো বন্দুক","ARMAS MELHORES","ОРУЖИЕ ЛУЧШЕ","بہتر بندوقیں","SENJATA LEBIH KUAT","BESSERE WAFFEN"],
+["+# level on every gun","所有枪+#级","हर बंदूक पर +# लेवल","+# nivel a cada arma","+# niveau à chaque arme","+# مستوى لكل سلاح","প্রতি বন্দুকে +# লেভেল","+# nível em cada arma","+# уровень всему оружию","ہر بندوق پر +# لیول","+# level tiap senjata","+# Stufe für jede Waffe"],
+["(more damage and ammo)","（伤害和弹药更多）","(ज़्यादा नुकसान और गोलियाँ)","(más daño y munición)","(plus de dégâts et de munitions)","(ضرر وذخيرة أكثر)","(বেশি ক্ষতি ও গুলি)","(mais dano e munição)","(больше урона и патронов)","(زیادہ نقصان اور گولیاں)","(damage dan amunisi lebih)","(mehr Schaden und Munition)"],
+["POWER-UP","强化","पावर-अप","MEJORA","BONUS","تعزيز","পাওয়ার-আপ","PODER","УСИЛЕНИЕ","پاور اپ","KEKUATAN","POWER-UP"],
+["Press #","按 #","# दबाएँ","Pulsa #","Touche #","اضغط #","# চাপো","Aperte #","Нажми #","# دبائیں","Tekan #","Drücke #"],
+["FINISHED!","完成！","पूरा!","¡TERMINADO!","TERMINÉ !","انتهيت!","শেষ!","CONCLUÍDO!","ФИНИШ!","مکمل!","SELESAI!","GESCHAFFT!"],
+["Your time","你的时间","आपका समय","Tu tiempo","Votre temps","وقتك","তোমার সময়","Seu tempo","Твоё время","آپ کا وقت","Waktumu","Deine Zeit"],
+["NEW BEST!","新纪录！","नया रिकॉर्ड!","¡NUEVO RÉCORD!","NOUVEAU RECORD !","رقم قياسي جديد!","নতুন রেকর্ড!","NOVO RECORDE!","НОВЫЙ РЕКОРД!","نیا ریکارڈ!","REKOR BARU!","NEUE BESTMARKE!"],
+["+# bank coins for finishing","完成奖励 +#金币","पूरा करने पर +# सिक्के","+# monedas por terminar","+# pièces pour avoir fini","+# عملة للإنهاء","শেষ করায় +# কয়েন","+# moedas por concluir","+# монет за финиш","مکمل کرنے پر +# سکے","+# koin karena selesai","+# Münzen fürs Schaffen"],
+["Sign in to get on the leaderboard","登录后可上排行榜","लीडरबोर्ड के लिए साइन इन करें","Inicia sesión para salir en la tabla","Connectez-vous pour le classement","سجّل الدخول لدخول الصدارة","লিডারবোর্ডে উঠতে সাইন ইন করো","Entre para aparecer no placar","Войди, чтобы попасть в таблицу","لیڈر بورڈ کے لیے سائن ان کریں","Masuk agar tampil di peringkat","Melde dich an für die Bestenliste"],
+["SHARE SCORE","分享成绩","स्कोर साझा करें","COMPARTIR","PARTAGER","شارك النتيجة","স্কোর শেয়ার করো","COMPARTILHAR","ПОДЕЛИТЬСЯ","اسکور شیئر کریں","BAGIKAN SKOR","TEILEN"],
+["NEXT WAVE","下一波","अगली लहर","SIGUIENTE OLEADA","VAGUE SUIVANTE","الموجة التالية","পরের ঢেউ","PRÓXIMA ONDA","СЛЕД. ВОЛНА","اگلی لہر","GELOMBANG LANJUT","NÄCHSTE WELLE"],
+["Next wave in #  (B: shop, Enter: start)","#秒后下一波（B：商店，Enter：开始）","अगली लहर # में  (B: दुकान, Enter: शुरू)","Próxima oleada en #  (B: tienda, Enter: ya)","Vague dans #  (B : boutique, Entrée : go)","الموجة بعد #  (B: المتجر، Enter: ابدأ)","# পরে ঢেউ  (B: দোকান, Enter: শুরু)","Próxima onda em #  (B: loja, Enter: já)","Волна через #  (B: магазин, Enter: старт)","اگلی لہر # میں  (B: دکان، Enter: شروع)","Gelombang dalam #  (B: toko, Enter: mulai)","Welle in #  (B: Shop, Enter: Start)"],
+["Survive the waves","撑过一波波","लहरों से बचें","Sobrevive a las oleadas","Survivez aux vagues","انجُ من الموجات","ঢেউ থেকে বাঁচো","Sobreviva às ondas","Переживи волны","لہروں سے بچیں","Bertahan dari gelombang","Überstehe die Wellen"],
+["Wave #: # zombies left","第#波：剩#只僵尸","लहर #: # ज़ॉम्बी बचे","Oleada #: quedan # zombis","Vague # : # zombies restants","الموجة #: بقي # زومبي","ঢেউ #: # জম্বি বাকি","Onda #: faltam # zumbis","Волна #: зомби осталось #","لہر #: # زومبی باقی","Gelombang #: sisa # zombi","Welle #: noch # Zombies"],
+["WAVE #","第#波","लहर #","OLEADA #","VAGUE #","الموجة #","ঢেউ #","ONDA #","ВОЛНА #","لہر #","GELOMBANG #","WELLE #"],
+["WAVE CLEAR!  +# coins. Shop is open!","本波清除！+#金币，商店开门！","लहर साफ़!  +# सिक्के। दुकान खुली!","¡OLEADA SUPERADA!  +# monedas. ¡Tienda abierta!","VAGUE NETTOYÉE !  +# pièces. Boutique ouverte !","تم!  +# عملة. المتجر مفتوح!","ঢেউ শেষ!  +# কয়েন। দোকান খোলা!","ONDA LIMPA!  +# moedas. Loja aberta!","ВОЛНА ОТБИТА!  +# монет. Магазин открыт!","لہر صاف!  +# سکے۔ دکان کھلی!","BERES!  +# koin. Toko buka!","WELLE GESCHAFFT!  +# Münzen. Shop offen!"],
+["WAVE CLEAR!  +# coins","本波清除！+#金币","लहर साफ़!  +# सिक्के","¡OLEADA SUPERADA!  +# monedas","VAGUE NETTOYÉE !  +# pièces","تم!  +# عملة","ঢেউ শেষ!  +# কয়েন","ONDA LIMPA!  +# moedas","ВОЛНА ОТБИТА!  +# монет","لہر صاف!  +# سکے","BERES!  +# koin","WELLE GESCHAFFT!  +# Münzen"],
+["TURRET  #","炮塔  #","बुर्ज  #","TORRETA  #","TOURELLE  #","برج  #","টারেট  #","TORRE  #","ТУРЕЛЬ  #","برج  #","MENARA  #","GESCHÜTZ  #"],
+["SPIKES  #","尖刺  #","काँटे  #","PINCHOS  #","PIQUES  #","مسامير  #","কাঁটা  #","ESPINHOS  #","ШИПЫ  #","کانٹے  #","DURI  #","STACHELN  #"],
+["BARRICADE  #","路障  #","बाड़  #","BARRERA  #","BARRICADE  #","حاجز  #","ব্যারিকেড  #","BARREIRA  #","БАРРИКАДА  #","رکاوٹ  #","BARIKADE  #","BARRIKADE  #"],
+["REPAIR +#  #","修理 +#  #","मरम्मत +#  #","REPARAR +#  #","RÉPARER +#  #","إصلاح +#  #","মেরামত +#  #","CONSERTO +#  #","РЕМОНТ +#  #","مرمت +#  #","PERBAIKI +#  #","REPARIEREN +#  #"],
+["Build! Wave # in #   House # / #","建造！第#波还有#秒   房屋 # / #","बनाएँ! लहर # # में   घर # / #","¡Construye! Oleada # en #   Casa # / #","Construisez ! Vague # dans #   Maison # / #","ابنِ! الموجة # بعد #   البيت # / #","বানাও! ঢেউ # # পরে   ঘর # / #","Construa! Onda # em #   Casa # / #","Строй! Волна # через #   Дом # / #","بنائیں! لہر # # میں   گھر # / #","Bangun! Gelombang # dalam #   Rumah # / #","Bauen! Welle # in #   Haus # / #"],
+["Wave #: # left   House # / #","第#波：剩#   房屋 # / #","लहर #: # बचे   घर # / #","Oleada #: quedan #   Casa # / #","Vague # : # restants   Maison # / #","الموجة #: بقي #   البيت # / #","ঢেউ #: # বাকি   ঘর # / #","Onda #: faltam #   Casa # / #","Волна #: осталось #   Дом # / #","لہر #: # باقی   گھر # / #","Gelombang #: sisa #   Rumah # / #","Welle #: noch #   Haus # / #"],
+["Knocked out! #   House # / #","被击倒！#   房屋 # / #","गिर गए! #   घर # / #","¡Noqueado! #   Casa # / #","K.-O. ! #   Maison # / #","سقطت! #   البيت # / #","ছিটকে গেছ! #   ঘর # / #","Nocauteado! #   Casa # / #","Нокаут! #   Дом # / #","گر گئے! #   گھر # / #","Pingsan! #   Rumah # / #","K.o.! #   Haus # / #"],
+["Hold the safe house","守住安全屋","सुरक्षित घर थामे रखें","Defiende el refugio","Tenez le refuge","اصمد في البيت الآمن","নিরাপদ ঘর ধরে রাখো","Segure o abrigo","Удержи убежище","محفوظ گھر تھامیں","Pertahankan rumah aman","Halte das Versteck"],
+["Stand next to an empty spot (the circles)","站到空位（圆圈）旁","खाली जगह (गोले) के पास खड़े हों","Ponte junto a un hueco (los círculos)","Placez-vous près d'un emplacement (cercles)","قف قرب مكان فارغ (الدوائر)","খালি জায়গার (বৃত্ত) পাশে দাঁড়াও","Fique perto de um espaço vazio (círculos)","Встань у свободного места (круги)","خالی جگہ (دائروں) کے پاس کھڑے ہوں","Berdiri dekat tempat kosong (lingkaran)","Stell dich an einen freien Platz (Kreise)"],
+["The house is not damaged","房屋没有受损","घर को नुकसान नहीं","La casa no está dañada","La maison est intacte","البيت غير متضرر","ঘরের ক্ষতি হয়নি","A casa não está danificada","Дом не повреждён","گھر کو نقصان نہیں","Rumah tidak rusak","Das Haus ist unbeschädigt"],
+["THE HOUSE IS SAFE! +# coins. Now it gets harder...","房屋守住了！+#金币。难度升级……","घर सुरक्षित! +# सिक्के। अब और कठिन...","¡CASA A SALVO! +# monedas. Ahora se complica...","MAISON SAUVÉE ! +# pièces. Ça se corse...","البيت آمن! +# عملة. الآن يصعب...","ঘর নিরাপদ! +# কয়েন। এবার আরও কঠিন...","CASA SALVA! +# moedas. Agora piora...","ДОМ СПАСЁН! +# монет. Дальше сложнее...","گھر محفوظ! +# سکے۔ اب مزید مشکل...","RUMAH AMAN! +# koin. Makin sulit...","HAUS GERETTET! +# Münzen. Jetzt wird's härter..."],
+["Waves","波数","लहरें","Oleadas","Vagues","الموجات","ঢেউ","Ondas","Волны","لہریں","Gelombang","Wellen"],
+["wave #","第#波","लहर #","oleada #","vague #","الموجة #","ঢেউ #","onda #","волна #","لہر #","gelombang #","Welle #"],
+["The safe house broke","安全屋被摧毁","सुरक्षित घर टूट गया","El refugio cayó","Le refuge a cédé","انهار البيت الآمن","নিরাপদ ঘর ভেঙে গেছে","O abrigo caiu","Убежище разрушено","محفوظ گھر ٹوٹ گیا","Rumah aman hancur","Das Versteck ist zerstört"],
+["Got by: {s}","死因：{s}","कारण: {s}","Te venció: {s}","Vaincu par : {s}","قضى عليك: {s}","হারিয়েছে: {s}","Derrubado por: {s}","Тебя одолел: {s}","مارا: {s}","Dikalahkan: {s}","Erwischt von: {s}"],
+["Tip: {s}","提示：{s}","सुझाव: {s}","Consejo: {s}","Astuce : {s}","نصيحة: {s}","পরামর্শ: {s}","Dica: {s}","Совет: {s}","مشورہ: {s}","Tips: {s}","Tipp: {s}"],
+["{s} (slam)","{s}（重击）","{s} (पटक)","{s} (golpazo)","{s} (frappe)","{s} (ضربة)","{s} (আঘাত)","{s} (pancada)","{s} (удар)","{s} (پٹخ)","{s} (hantaman)","{s} (Stampfer)"],
+["{s} (scream)","{s}（尖叫）","{s} (चीख)","{s} (grito)","{s} (cri)","{s} (صرخة)","{s} (চিৎকার)","{s} (grito)","{s} (крик)","{s} (چیخ)","{s} (jeritan)","{s} (Schrei)"],
+["the boss","首领","बॉस","el jefe","le boss","الزعيم","বস","o chefe","босс","باس","bos","der Boss"],
+["acid","酸液","तेज़ाब","ácido","acide","الحمض","অ্যাসিড","ácido","кислота","تیزاب","asam","Säure"],
+["a falling rock","落石","गिरता पत्थर","una roca","un rocher","صخرة ساقطة","পড়ন্ত পাথর","uma pedra","камень","گرتا پتھر","batu jatuh","ein Felsbrocken"],
+["a thrown barrel","飞来的桶","फेंका गया ड्रम","un barril","un tonneau","برميل مقذوف","ছোড়া ড্রাম","um barril","бочка","پھینکا گیا ڈرم","tong lemparan","ein Fass"],
+["a bone shot","骨弹","हड्डी का वार","un hueso","un os","عظمة","হাড়ের গোলা","um osso","кость","ہڈی کا وار","peluru tulang","ein Knochen"],
+["a mine","地雷","बारूदी सुरंग","una mina","une mine","لغم","মাইন","uma mina","мина","بارودی سرنگ","ranjau","eine Mine"],
+["a shockwave","冲击波","झटका लहर","una onda expansiva","une onde de choc","موجة صدمة","শকওয়েভ","uma onda de choque","ударная волна","جھٹکے کی لہر","gelombang kejut","eine Druckwelle"],
+["an explosion","爆炸","धमाका","una explosión","une explosion","انفجار","বিস্ফোরণ","uma explosão","взрыв","دھماکہ","ledakan","eine Explosion"],
+["spikes","尖刺","काँटे","pinchos","des piques","المسامير","কাঁটা","espinhos","шипы","کانٹے","duri","Stacheln"],
+["lava","岩浆","लावा","lava","la lave","الحمم","লাভা","lava","лава","لاوا","lava","Lava"],
+["an electric floor","电地板","बिजली वाला फ़र्श","un suelo eléctrico","un sol électrique","أرض مكهربة","বিদ্যুতের মেঝে","um chão elétrico","пол под током","برقی فرش","lantai listrik","ein Elektroboden"],
+["a piston","活塞","पिस्टन","un pistón","un piston","مكبس","পিস্টন","um pistão","поршень","پسٹن","piston","ein Kolben"],
+["a wrecking ball","破碎球","तोड़ने वाली गेंद","una bola de demolición","un boulet","كرة هدم","ভাঙার বল","uma bola de demolição","шар-таран","توڑنے والی گیند","bola penghancur","eine Abrissbirne"],
+["rising acid","上涨的酸液","बढ़ता तेज़ाब","ácido creciente","l'acide qui monte","حمض صاعد","বাড়ন্ত অ্যাসিড","ácido subindo","поднимающаяся кислота","چڑھتا تیزاب","asam naik","steigende Säure"],
+["the horde behind you","身后的尸群","पीछे की भीड़","la horda detrás","la horde derrière vous","الحشد خلفك","পেছনের দল","a horda atrás","орда позади","پیچھے کا ہجوم","gerombolan di belakang","die Horde hinter dir"],
+["a long fall","高处坠落","ऊँचाई से गिरना","una gran caída","une longue chute","سقطة طويلة","উঁচু থেকে পড়া","uma queda","падение","لمبی گراوٹ","jatuh tinggi","ein tiefer Sturz"],
+["fire","火","आग","fuego","le feu","النار","আগুন","fogo","огонь","آگ","api","Feuer"],
+["quicksand","流沙","दलदली रेत","arenas movedizas","les sables mouvants","الرمال المتحركة","চোরাবালি","areia movediça","зыбучие пески","دلدلی ریت","pasir hisap","Treibsand"],
+["the mission hazard","任务危险","मिशन का ख़तरा","el peligro de la misión","le danger de la mission","خطر المهمة","মিশনের বিপদ","o perigo da missão","опасность задания","مشن کا خطرہ","bahaya misi","die Missionsgefahr"],
+["Jump when it raises its arms.","它举手时跳起。","जब वह हाथ उठाए तो कूदें।","Salta cuando levante los brazos.","Sautez quand il lève les bras.","اقفز عندما يرفع ذراعيه.","হাত তুললেই লাফ দাও।","Pule quando ele erguer os braços.","Прыгай, когда поднимает руки.","جب وہ بازو اٹھائے تو کودیں۔","Lompat saat ia angkat tangan.","Spring, wenn er die Arme hebt."],
+["Keep your distance, or slide-kick it.","保持距离，或滑铲踢它。","दूरी रखें या स्लाइड-किक मारें।","Mantén distancia o dale una patada deslizando.","Gardez vos distances ou faites un tacle.","ابقَ بعيدًا أو اركله بالانزلاق.","দূরে থাকো বা স্লাইড-কিক দাও।","Mantenha distância ou dê um carrinho.","Держи дистанцию или сбей подкатом.","فاصلہ رکھیں یا سلائیڈ کِک ماریں۔","Jaga jarak, atau tendang meluncur.","Halte Abstand oder grätsche ihn um."],
+["Back away when it winds up.","它蓄力时后退。","जब वह तैयारी करे तो पीछे हटें।","Aléjate cuando cargue.","Reculez quand il prépare son coup.","تراجع عندما يستعد.","তৈরি হলে পিছিয়ে যাও।","Afaste-se quando ele preparar.","Отойди, когда замахивается.","جب وہ تیاری کرے تو پیچھے ہٹیں۔","Mundur saat ia ancang-ancang.","Weich zurück, wenn er ausholt."],
+["Watch its wind-up, then jump or move away.","看它蓄力，然后跳开或躲远。","उसकी तैयारी देखें, फिर कूदें या हटें।","Mira cómo carga y salta o aléjate.","Guettez son élan, puis sautez ou fuyez.","راقب استعداده ثم اقفز أو ابتعد.","তার প্রস্তুতি দেখে লাফাও বা সরো।","Observe o preparo, pule ou afaste-se.","Следи за замахом, прыгай или уходи.","اس کی تیاری دیکھیں، پھر کودیں یا ہٹیں۔","Amati ancang-ancangnya, lalu lompat atau menjauh.","Achte aufs Ausholen, dann spring oder weich aus."],
+["Dodge the green blobs.","躲开绿色液团。","हरी बूँदों से बचें।","Esquiva las bolas verdes.","Évitez les boules vertes.","تفادَ الكتل الخضراء.","সবুজ দলা এড়াও।","Desvie das bolhas verdes.","Уворачивайся от зелёных сгустков.","سبز گولوں سے بچیں۔","Hindari gumpalan hijau.","Weich den grünen Klumpen aus."],
+["Keep moving when rocks drop.","落石时别停下。","पत्थर गिरें तो चलते रहें।","No pares cuando caigan rocas.","Bougez quand les rochers tombent.","استمر بالحركة عند سقوط الصخور.","পাথর পড়লে চলতে থাকো।","Não pare quando caírem pedras.","Не стой, когда падают камни.","پتھر گریں تو چلتے رہیں۔","Terus bergerak saat batu jatuh.","Bleib in Bewegung bei Steinschlag."],
+["Jump or slide out from under it.","跳开或滑铲躲过。","कूदकर या फिसलकर निकलें।","Salta o deslízate fuera.","Sautez ou glissez pour l'éviter.","اقفز أو انزلق من تحته.","লাফিয়ে বা পিছলে সরে যাও।","Pule ou deslize para sair.","Отпрыгни или проскользни.","کود کر یا پھسل کر نکلیں۔","Lompat atau meluncur menghindar.","Spring oder rutsche darunter weg."],
+["Jump between the shots.","在射击间隙跳过。","वारों के बीच कूदें।","Salta entre los disparos.","Sautez entre les tirs.","اقفز بين الطلقات.","গোলার ফাঁকে লাফাও।","Pule entre os tiros.","Прыгай между выстрелами.","واروں کے بیچ کودیں۔","Lompat di antara tembakan.","Spring zwischen die Schüsse."],
+["Jump over blinking mines.","跳过闪烁的地雷。","चमकती सुरंगों के ऊपर कूदें।","Salta las minas que parpadean.","Sautez les mines qui clignotent.","اقفز فوق الألغام الوامضة.","জ্বলা-নেভা মাইন লাফিয়ে পেরোও।","Pule as minas piscando.","Перепрыгивай мигающие мины.","چمکتی سرنگوں کے اوپر سے کودیں۔","Lompati ranjau berkedip.","Spring über blinkende Minen."],
+["Jump over shockwaves.","跳过冲击波。","झटका लहरों के ऊपर कूदें।","Salta las ondas expansivas.","Sautez les ondes de choc.","اقفز فوق موجات الصدمة.","শকওয়েভ লাফিয়ে পেরোও।","Pule as ondas de choque.","Перепрыгивай ударные волны.","جھٹکے کی لہروں پر سے کودیں۔","Lompati gelombang kejut.","Spring über Druckwellen."],
+["Shoot exploders from far away.","远距离射击自爆僵尸。","फटने वालों को दूर से मारें।","Dispara a los explosivos de lejos.","Tirez sur les explosifs de loin.","أطلق على المتفجرين من بعيد.","বিস্ফোরকদের দূর থেকে গুলি করো।","Atire nos explosivos de longe.","Стреляй по взрывунам издалека.","پھٹنے والوں کو دور سے ماریں۔","Tembak peledak dari jauh.","Schieß Exploder aus der Ferne ab."],
+["Grapple or jump over spikes.","钩索或跳过尖刺。","काँटों को ग्रैपल या कूदकर पार करें।","Usa el gancho o salta los pinchos.","Grappin ou saut au-dessus des piques.","استخدم الخطاف أو اقفز فوق المسامير.","হুক বা লাফে কাঁটা পেরোও।","Use o gancho ou pule os espinhos.","Крюк или прыжок через шипы.","کانٹوں کو ہک یا چھلانگ سے پار کریں۔","Pakai kait atau lompati duri.","Haken oder Sprung über Stacheln."],
+["Grapple across, do not wade.","用钩索过去，别蹚。","ग्रैपल से पार करें, उतरें नहीं।","Cruza con el gancho, no camines.","Traversez au grappin, pas à pied.","اعبر بالخطاف لا بالمشي.","হুক দিয়ে পেরোও, নেমো না।","Atravesse com o gancho, não a pé.","Перелетай на крюке, не вброд.","ہک سے پار کریں، اتریں نہیں۔","Seberangi dengan kait, jangan diinjak.","Mit dem Haken rüber, nicht durchwaten."],
+["Cross when it switches off.","断电时通过。","बंद होने पर पार करें।","Cruza cuando se apague.","Traversez quand il s'éteint.","اعبر عندما ينطفئ.","বন্ধ হলে পেরোও।","Atravesse quando desligar.","Иди, когда выключится.","بند ہونے پر پار کریں۔","Seberang saat mati.","Geh rüber, wenn er aus ist."],
+["Run past just after it goes down.","活塞落下后立刻跑过。","नीचे जाते ही दौड़कर निकलें।","Pasa corriendo justo cuando baje.","Courez juste après sa descente.","اركض فور نزوله.","নামার ঠিক পরে দৌড়ে পেরোও।","Passe correndo logo que descer.","Беги сразу после удара.","نیچے جاتے ہی دوڑ کر نکلیں۔","Lari lewat setelah ia turun.","Renn vorbei, gleich nachdem er unten war."],
+["Wait for it to swing away.","等它荡开。","उसके दूर झूलने तक रुकें।","Espera a que se aleje.","Attendez qu'il s'éloigne.","انتظر حتى يبتعد.","দুলে সরে যাওয়া পর্যন্ত থামো।","Espere ela se afastar.","Жди, пока качнётся прочь.","دور جھولنے تک رکیں۔","Tunggu sampai berayun menjauh.","Warte, bis sie wegschwingt."],
+["Keep climbing.","继续往上爬。","ऊपर चढ़ते रहें।","Sigue subiendo.","Continuez à grimper.","واصل الصعود.","উপরে উঠতে থাকো।","Continue subindo.","Лезь выше.","اوپر چڑھتے رہیں۔","Terus memanjat.","Klettere weiter."],
+["Never stop running.","别停下脚步。","दौड़ना बंद न करें।","No dejes de correr.","Ne vous arrêtez jamais.","لا تتوقف عن الركض.","দৌড় থামিও না।","Não pare de correr.","Не останавливайся.","دوڑنا بند نہ کریں۔","Jangan berhenti berlari.","Bleib nie stehen."],
+["Save a grapple charge for gaps.","留一次钩索过沟。","खाई के लिए एक ग्रैपल बचाएँ।","Guarda un gancho para los huecos.","Gardez une charge de grappin pour les trous.","احتفظ بخطاف للفجوات.","ফাঁকের জন্য একটা হুক রাখো।","Guarde um gancho para os buracos.","Береги заряд крюка для пропастей.","کھائی کے لیے ایک ہک بچائیں۔","Simpan satu kait untuk jurang.","Spar eine Haken-Ladung für Lücken."],
+["Get away from burning zombies.","远离着火的僵尸。","जलते ज़ॉम्बी से दूर रहें।","Aléjate de los zombis en llamas.","Éloignez-vous des zombies en feu.","ابتعد عن الزومبي المشتعل.","জ্বলন্ত জম্বি থেকে দূরে থাকো।","Afaste-se de zumbis em chamas.","Держись подальше от горящих зомби.","جلتے زومبی سے دور رہیں۔","Jauhi zombi terbakar.","Halte Abstand zu brennenden Zombies."],
+["Jump out before you sink.","下沉前跳出来。","डूबने से पहले कूद निकलें।","Salta antes de hundirte.","Sautez avant de vous enfoncer.","اقفز قبل أن تغرق.","ডোবার আগে লাফিয়ে ওঠো।","Pule antes de afundar.","Выпрыгивай, пока не засосало.","دھنسنے سے پہلے کود نکلیں۔","Lompat sebelum tenggelam.","Spring raus, bevor du versinkst."],
+["Watch the warning on screen.","注意屏幕上的警告。","स्क्रीन की चेतावनी देखें।","Fíjate en el aviso.","Surveillez l'alerte à l'écran.","راقب التحذير على الشاشة.","স্ক্রিনের সতর্কতা দেখো।","Fique de olho no aviso.","Следи за предупреждением.","اسکرین کی وارننگ دیکھیں۔","Perhatikan peringatan di layar.","Achte auf die Warnung."],
+["Build barricades and repair between waves.","波次间建路障并修理。","लहरों के बीच बाड़ बनाएँ और मरम्मत करें।","Pon barreras y repara entre oleadas.","Barricadez et réparez entre les vagues.","ابنِ الحواجز وأصلح بين الموجات.","ঢেউয়ের মাঝে ব্যারিকেড বানাও ও মেরামত করো।","Construa barreiras e conserte entre ondas.","Ставь баррикады и чини между волнами.","لہروں کے بیچ رکاوٹیں بنائیں اور مرمت کریں۔","Pasang barikade dan perbaiki di antara gelombang.","Baue Barrikaden und repariere zwischen den Wellen."],
+["No scores yet. Be the first!","还没有成绩，来当第一！","अभी कोई स्कोर नहीं। पहले बनें!","Aún no hay marcas. ¡Sé el primero!","Aucun score. Soyez le premier !","لا نتائج بعد. كن الأول!","এখনও স্কোর নেই। প্রথম হও!","Ainda sem pontuações. Seja o primeiro!","Пока пусто. Будь первым!","ابھی کوئی اسکور نہیں۔ پہلے بنیں!","Belum ada skor. Jadilah yang pertama!","Noch keine Ergebnisse. Sei der Erste!"],
+["This week: #:#","本周：#:#","इस हफ़्ते: #:#","Esta semana: #:#","Cette semaine : #:#","هذا الأسبوع: #:#","এই সপ্তাহ: #:#","Esta semana: #:#","На этой неделе: #:#","اس ہفتے: #:#","Minggu ini: #:#","Diese Woche: #:#"],
+["Today: #:#","今天：#:#","आज: #:#","Hoy: #:#","Aujourd'hui : #:#","اليوم: #:#","আজ: #:#","Hoje: #:#","Сегодня: #:#","آج: #:#","Hari ini: #:#","Heute: #:#"],
+["DAILY","每日","दैनिक","DIARIA","DU JOUR","اليومي","দৈনিক","DIÁRIA","ДЕНЬ","روزانہ","HARIAN","TÄGLICH"],
+["Best","最佳","सर्वश्रेष्ठ","Mejor","Record","الأفضل","সেরা","Melhor","Рекорд","بہترین","Terbaik","Bestwert"],
+["{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}","{s}  ·  {s}"],
+["{s} (Easy)","{s}（简单）","{s} (आसान)","{s} (Fácil)","{s} (Facile)","{s} (سهل)","{s} (সহজ)","{s} (Fácil)","{s} (легко)","{s} (آسان)","{s} (Mudah)","{s} (Leicht)"],
+["{s} (Medium)","{s}（中等）","{s} (मध्यम)","{s} (Medio)","{s} (Moyen)","{s} (متوسط)","{s} (মাঝারি)","{s} (Médio)","{s} (средне)","{s} (درمیانہ)","{s} (Sedang)","{s} (Mittel)"],
+["{s} (Hard)","{s}（困难）","{s} (कठिन)","{s} (Difícil)","{s} (Difficile)","{s} (صعب)","{s} (কঠিন)","{s} (Difícil)","{s} (сложно)","{s} (مشکل)","{s} (Sulit)","{s} (Schwer)"],
+["Best: # boss","最佳：#个首领","सर्वश्रेष्ठ: # बॉस","Mejor: # jefe","Record : # boss","الأفضل: # زعيم","সেরা: # বস","Melhor: # chefe","Рекорд: боссов #","بہترین: # باس","Terbaik: # bos","Bestwert: # Boss"],
+["Best: # bosses","最佳：#个首领","सर्वश्रेष्ठ: # बॉस","Mejor: # jefes","Record : # boss","الأفضل: # زعماء","সেরা: # বস","Melhor: # chefes","Рекорд: боссов #","بہترین: # باس","Terbaik: # bos","Bestwert: # Bosse"],
+["Best: wave #","最佳：第#波","सर्वश्रेष्ठ: लहर #","Mejor: oleada #","Record : vague #","الأفضل: الموجة #","সেরা: ঢেউ #","Melhor: onda #","Рекорд: волна #","بہترین: لہر #","Terbaik: gelombang #","Bestwert: Welle #"]);
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
 let TR_EXACT = new Map(), TR_PATS = [], TR_CACHE = new Map();
@@ -4605,7 +4767,7 @@ const Ach = {
 };
 Ach.load(); if (Bank.achIn) { Ach.mergeFrom(Bank.achIn); Bank.achIn = null; } Ach.sync();
 const CAREER_UI = { sure: false };
-const careerBtn = () => [W - 176, 14, 160, 42];
+const careerBtn = () => [48, 394, 130, 48];
 const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46], CAREER_PRES = [W / 2 - 140, 456, 280, 40];
 function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; CAREER_UI.psure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
 function startCareer(resume) {
@@ -4784,6 +4946,7 @@ function onKey(code) {
   if (screen === 'skins' || screen === 'daily' || screen === 'ranks') { if (code === 'Escape' || code === 'Backspace' || code === 'Enter') screen = 'title'; return; }
   if (screen === 'diff') { diffKey(code); return; }
   if (modeScreenKey(code)) return;
+  if (menuScreenKey(code)) return;
   if (screen === 'over' && code === 'KeyX' && G.endT > 0.6 && !G.custom) { shareRun(); return; }
   if (screen === 'controls') { if (code === 'Enter' || code === 'Space') startRun(menuSel + 1); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'play') {
@@ -4855,13 +5018,12 @@ function onClickMenu() {
   if (screen === 'title' && inRect(mouse.x, mouse.y, careerBtn())) { openCareer(); return; }
   if (screen === 'title' && inRect(mouse.x, mouse.y, MODES_BTN)) { openModes(); return; }
   if (screen === 'ranks') { if (inRect(mouse.x, mouse.y, RANKS_PREV) && ranksPages() > 1) { RANKS.page = (RANKS.page + ranksPages() - 1) % ranksPages(); return; } if (inRect(mouse.x, mouse.y, RANKS_NEXT) && ranksPages() > 1) { RANKS.page = (RANKS.page + 1) % ranksPages(); return; } if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; else if (inRect(mouse.x, mouse.y, [W - 174, 478, 150, 42])) openRanks(); return; }
-  if (screen === 'title' && inRect(mouse.x, mouse.y, BOOK_BTN)) { SFX.play('menu'); openBook(); return; }
-  if (screen === 'title' && inRect(mouse.x, mouse.y, SEASON_BTN)) { SFX.play('menu'); openSeason(); return; }
-  if (screen === 'title' && inRect(mouse.x, mouse.y, TUT_BTN)) { startTutorial(); return; }
+  if (screen === 'more') { moreClick(mouse.x, mouse.y); return; }
+  if (screen === 'intro') { introClick(mouse.x, mouse.y); return; }
+  if (screen === 'title' && inRect(mouse.x, mouse.y, HOWTO_BTN)) { startTutorial(); return; }
   if (screen === 'title') { const eb = titleExtras().find(b => inRect(mouse.x, mouse.y, b.r)); if (eb) { SFX.play('menu'); eb.go(); return; } }
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ACCT_BTN)) { openAccount(); return; }
   if (CONFIG.online && screen === 'title' && Account.user && inRect(mouse.x, mouse.y, FRIENDS_BTN)) { openFriends(); return; }
-  if (CONFIG.online && screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ONLINE_BTN)) { openOnline(); return; }
   if (screen === 'lobby') {
     lobFriends().forEach((fr, i) => { if (inRect(mouse.x, mouse.y, lobFriend(i)) && !LOB.invited[fr.username]) { LOB.invited[fr.username] = true; LOB.msg = ''; Inbox.invite(fr.username).catch(e => { LOB.invited[fr.username] = false; LOB.msg = e.message; }); SFX.play('menu'); } });
     if (Net.quick) { if (inRect(mouse.x, mouse.y, LOB_BOTS)) playWithBots(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_Q)) toTitle(); return; }
@@ -4919,6 +5081,7 @@ function drawCauseBox(y) {
 const hardTag = () => G.mode ? ' (' + DIFFS[G.diff].name + ')' : '';
 function shareText() {
   if (G.mode === 'rush') return 'I beat ' + G.md.score + ' bosses in Dead Drop Boss Rush' + hardTag() + '. Can you beat me?';
+  if (G.mode === 'weekly') return G.md.won ? 'I finished this week\'s Dead Drop challenge in ' + fmtRun(G.md.ms) + hardTag() + '. Can you beat me?' : 'Can you finish this week\'s Dead Drop challenge?';
   if (G.mode === 'daily') return G.md.won ? 'I finished today\'s Dead Drop Daily Run in ' + fmtRun(G.md.ms) + hardTag() + '. Can you beat me?' : 'Can you finish today\'s Dead Drop Daily Run?';
   if (G.mode === 'survival') return 'I reached wave ' + G.md.score + ' in Dead Drop Survival' + hardTag() + '. Can you beat me?';
   if (G.mode === 'defense') return 'I held the safe house for ' + G.md.score + ' waves in Dead Drop' + hardTag() + '. Can you?';
@@ -4942,7 +5105,12 @@ const MODES = [
   { id: 'defense', name: 'BASE DEFENSE', col: '#2f7bff', lines: ['Protect the safe house', 'Build turrets, spikes, walls', 'Endless waves, harder and harder'] },
 ];
 const MODE_BY = {}; MODES.forEach(m => { MODE_BY[m.id] = m; });
-const MODES_BTN = [W - 176, 84, 160, 42];
+const WEEKLY = { id: 'weekly', name: 'WEEKLY CHALLENGE', col: '#b050ff' }; MODE_BY.weekly = WEEKLY;
+const isRun = id => id === 'daily' || id === 'weekly';      // a race to the exit on a map everyone shares
+const weekKey = () => { const d = new Date(); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };      // the Monday of this week (UTC)
+const runDay = id => id === 'weekly' ? weekKey() : utcDay();
+const WEEKLY_BTN = [W / 2 - 290, 476, 360, 50];
+const MODES_BTN = [188, 394, 130, 48];
 const RUSH_GUNS = ['shotgun', 'smg', 'rifle', 'revolver', 'sniper', 'flamer', 'launcher', 'raygun'];
 const SURV_POOL = ['walker', 'runner', 'spitter', 'crawler', 'brute', 'exploder', 'shield', 'jumper', 'flyer', 'charger', 'screamer', 'tank', 'berserker', 'summoner', 'juggernaut'];
 const DEF_POOL = ['walker', 'runner', 'crawler', 'shield', 'brute', 'exploder', 'berserker', 'tank', 'juggernaut'];
@@ -4964,7 +5132,7 @@ const ModeScores = {      // best results, saved on this device
   key(id, diff) { return diff === 0 || diff === 2 ? id + '@' + diff : id; },
   text(id, diff) {      // the best on one difficulty
     const v = this.get(this.key(id, diff)); if (!v) return '';
-    if (id === 'daily') return v.day === utcDay() && v.ms > 0 ? 'Today: ' + fmtRun(v.ms) : '';
+    if (isRun(id)) return v.day === runDay(id) && v.ms > 0 ? (id === 'daily' ? 'Today: ' : 'This week: ') + fmtRun(v.ms) : '';
     return v.score > 0 ? 'Best: ' + (id === 'rush' ? v.score + (v.score === 1 ? ' boss' : ' bosses') : 'wave ' + v.score) : '';
   },
   played(id) { const q = this.get('plays-' + id); return q && q.n > 0 ? q.n : [0, 1, 2].some(d => this.get(this.key(id, d))) ? 1 : 0; },
@@ -4973,7 +5141,7 @@ const ModeScores = {      // best results, saved on this device
 // ----- the GAME MODES screen: four big animated cards -----
 let modeSel = -1, modeShownAt = 0;
 function openModes() { screen = 'modes'; modeSel = -1; modeShownAt = Date.now(); SFX.play('select'); }
-const modeCard = i => [W / 2 - 466 + i * 236, 106, 224, 362], MODE_RANKS_BTN = [W / 2 - 110, 478, 220, 46];
+const modeCard = i => [W / 2 - 466 + i * 236, 106, 224, 362], MODE_RANKS_BTN = [W / 2 + 100, 478, 220, 46];
 const MODE_LOOK = [      // sky colours of each card, a tag on top and how hard it is (flames out of 3)
   { sky: ['#5a0d1c', '#c8262c'], tag: 'FIGHT', heat: 3 }, { sky: ['#7a3c00', '#ffb02a'], tag: 'NEW EVERY DAY', heat: 1 },
   { sky: ['#0b3a2a', '#2fb84a'], tag: 'ENDLESS', heat: 2 }, { sky: ['#10245a', '#2f8bff'], tag: 'BUILD + DEFEND', heat: 2 },
@@ -5059,6 +5227,10 @@ function drawModes() {
   });
   uiSurf = was;
   button(MENU_BACK, 'BACK', { hint: 'Esc' }); if (Account.on()) button(MODE_RANKS_BTN, 'LEADERBOARDS', {});
+  { const r = WEEKLY_BTN, hv = !touchUI && inRect(mouse.x, mouse.y, r), [x, y, w, h] = r, lift = hv ? -3 : 0; if (hv) uiHover = true;
+    rr(x, y + 5, w, h, 16); ctx.fillStyle = INK; ctx.fill(); ctx.save(); ctx.shadowColor = '#b050ff'; ctx.shadowBlur = hv ? 26 : 12 + Math.sin(t * 3) * 5; rr(x, y + lift, w, h, 16); const wg = ctx.createLinearGradient(x, 0, x + w, 0); wg.addColorStop(0, '#6a1ab8'); wg.addColorStop(1, '#c83ad8'); ctx.fillStyle = wg; ctx.fill(); ctx.restore();
+    rr(x, y + lift, w, h, 16); ctx.strokeStyle = hv ? '#ffffff' : INK; ctx.lineWidth = 3; ctx.stroke(); mzStar(x + 26, y + lift + h / 2, 13 + Math.sin(t * 5) * 2, '#ffe14d');
+    const u = uiSurf; uiSurf = 'force-dark'; const b = ModeScores.best('weekly'); ui('WEEKLY CHALLENGE', x + 50, y + lift + 18, 19, '#ffffff', 'left', 900); ui(b || 'One tough map for everyone  \u00b7  +500 coins', x + 50, y + lift + 37, 11, '#ffe8ff', 'left', 800); if (!touchUI) keyChip('5', x + w - 36, y + lift + h / 2, true); uiSurf = u; }
 }
 const ctxW = s => uiW(s, 11);
 const askMode = (id, guns) => Diff.ask(() => beginMode(id, guns, Diff.cur), () => { toTitle(); openModes(); });
@@ -5067,6 +5239,7 @@ function modesClick(x, y) {
   if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
   if (Account.on() && inRect(x, y, MODE_RANKS_BTN)) { openModeRanks(MRANKS.mode); return; }
   MODES.forEach((m, i) => { if (inRect(x, y, modeCard(i))) chooseMode(m.id); });
+  if (inRect(x, y, WEEKLY_BTN)) chooseMode('weekly');
 }
 const RUSH_PICK = [], rushCard = i => [W / 2 - 400 + (i % 4) * 204, 150 + Math.floor(i / 4) * 116, 188, 100], RUSH_GO = [W / 2 + 10, 420, 220, 48], RUSH_BACK = [W / 2 - 230, 420, 220, 48];
 function rushToggle(id) { const i = RUSH_PICK.indexOf(id); if (i >= 0) RUSH_PICK.splice(i, 1); else if (RUSH_PICK.length < 3) RUSH_PICK.push(id); else { RUSH_PICK.shift(); RUSH_PICK.push(id); } SFX.play('menu'); }
@@ -5082,18 +5255,18 @@ const giveModeGun = (p, id, res) => { const g = { id, mag: GUNS[id].mag, res: re
 function beginMode(id, guns, diff) {
   { const q = ModeScores.get('plays-' + id); ModeScores.put('plays-' + id, { n: Math.min(1e6, (q && q.n > 0 ? q.n : 0) + 1) }); }
   tryFullscreen(); G = newGame(1); G.mode = id; G.diff = diff === 0 || diff === 2 ? diff : 1; shopOpen = false; paused = false; emoteMenu = false;
-  const p = G.players[0], md = G.md = { t: 0, score: 0, n: 1, wave: 0, brk: 0, queue: [], cd: 0, stuck: 0, pws: [], won: false, lost: false, ms: 0, day: utcDay(), guns: guns || null, house: HOUSE_HP, spots: [], ko: 0 };
+  const p = G.players[0], md = G.md = { t: 0, score: 0, n: 1, wave: 0, brk: 0, queue: [], cd: 0, stuck: 0, pws: [], won: false, lost: false, ms: 0, day: runDay(id), guns: guns || null, house: HOUSE_HP, spots: [], ko: 0 };
   let list = guns || [];
-  if (id === 'daily') { const R = makeRng(modeHash('dd-guns-' + md.day)), pool = RUSH_GUNS.slice(); list = []; for (let k = 0; k < 3; k++) list.push(pool.splice(R.i(0, pool.length - 1), 1)[0]); }
+  if (isRun(id)) { const R = makeRng(modeHash((id === 'daily' ? 'dd-guns-' : 'dd-wguns-') + md.day)), pool = RUSH_GUNS.slice(); list = []; for (let k = 0; k < 3; k++) list.push(pool.splice(R.i(0, pool.length - 1), 1)[0]); }
   else if (id === 'survival') list = ['shotgun']; else if (id === 'defense') list = ['shotgun', 'smg'];
   for (const g of list) if (GUNS[g]) giveModeGun(p, g);
   p.gi = Math.min(1, p.guns.length - 1); p.bandages = id === 'rush' ? CONFIG.maxBandages : 2; p.shields = id === 'rush' ? 3 : 1; p.hp = maxHp(p);
-  loadModeLevel(); screen = 'play'; SFX.play('start'); if (id !== 'daily') Rec.add('runs');
+  loadModeLevel(); screen = 'play'; SFX.play('start'); if (!isRun(id)) Rec.add('runs');
 }
 function loadModeLevel() {
   const id = G.mode, md = G.md;
-  if (id === 'daily') {
-    G.stage = 5; const day = modeHash('dd-daily-' + md.day);
+  if (isRun(id)) {
+    G.stage = id === 'daily' ? 5 : 15; const day = modeHash((id === 'daily' ? 'dd-daily-' : 'dd-weekly-') + md.day);      // the weekly one is a late stage: tough
     withSeed(day, () => {
       for (let k = 0; k < 30; k++) {      // the first map of the day's list that is a run to an exit (no boss, waves or nests)
         const R = makeRng((day + k * 7919) >>> 0), m = R.i(0, MAPS.length - 1); if (MAPS[m].gen === 2) continue;
@@ -5102,7 +5275,7 @@ function loadModeLevel() {
       }
       loadLevel(0, false, day);
     });
-    LV.title = 'DAILY RUN'; return;
+    LV.title = MODE_BY[id].name; return;
   }
   if (id === 'rush') G.stage = md.n; else if (id === 'survival') G.stage = 1; else G.stage = 3;
   loadLevel('mode', false, id === 'rush' ? (modeHash('dd-rush') + md.n) >>> 0 : modeHash('dd-' + id), undefined);
@@ -5151,7 +5324,7 @@ function refillAmmo(mags) { for (const g of G.players[0].guns) if (GUNS[g.id].am
 function modeStep(dt) {
   const md = G.md; if (!G.mode || screen !== 'play' || G.deadT > 0) return;
   md.t += dt;
-  if (G.mode === 'daily' || G.mode === 'rush') return;
+  if (isRun(G.mode) || G.mode === 'rush') return;
   if (md.ko > 0) md.ko -= dt;
   if (G.mode === 'defense') defenseStep(dt);
   if (G.deadT > 0 || screen !== 'play') return;
@@ -5195,19 +5368,19 @@ function rushPickReward(i) {
 }
 function rushRewardClick(x, y) { [0, 1, 2].forEach(i => { if (inRect(x, y, REWARD_CARD(i))) rushPickReward(i); }); }
 function finishDaily() {
-  const md = G.md; md.won = true; md.ms = Math.max(1000, Math.round(md.t * 1000)); Daily.bump('dailyrun'); onLevelClear(); modeFinish();
+  const md = G.md; md.won = true; md.ms = Math.max(1000, Math.round(md.t * 1000)); if (G.mode === 'daily') Daily.bump('dailyrun'); onLevelClear(); modeFinish();
 }
 function saveModeScore() {      // keep the best one for this difficulty; Medium and Hard also go to the online boards
   const id = G.mode, md = G.md, key = ModeScores.key(id, G.diff), old = ModeScores.get(key); let better = false;
-  if (id === 'daily') {
+  if (isRun(id)) {
     if (!md.won) return;
     const same = old && old.day === md.day; better = !same || !(old.ms > 0) || md.ms < old.ms;
-    const paid = ModeScores.get('paid'); if (!paid || paid.day !== md.day) { ModeScores.put('paid', { day: md.day }); Bank.add(100); Bank.save(true); toast('First finish today: +100 bank coins', '#7dff8a', 3.5); md.bonus = 100; }
+    const pk = id === 'daily' ? 'paid' : 'paidw', paid = ModeScores.get(pk), prize = id === 'daily' ? 100 : 500; if (!paid || paid.day !== md.day) { ModeScores.put(pk, { day: md.day }); Bank.add(prize); Bank.save(true); toast('First finish: +' + prize + ' bank coins', '#7dff8a', 3.5); md.bonus = prize; }
     ModeScores.put(key, { day: md.day, ms: better ? md.ms : old.ms });
   } else if (id === 'rush') { better = md.score > 0 && (!old || md.score > old.score || (md.score === old.score && md.ms < old.ms)); if (better) ModeScores.put(key, { score: md.score, ms: md.ms }); }
   else { better = md.score > 0 && (!old || md.score > old.score); if (better) ModeScores.put(key, { score: md.score }); }
   md.better = md.better || better;
-  if (better && Account.user) Account.submitMode(id + BOARD_END[G.diff], id === 'daily' ? md.day : 'all', md.score, md.ms);
+  if (better && Account.user) Account.submitMode(id + BOARD_END[G.diff], isRun(id) ? md.day : 'all', md.score, md.ms);
 }
 function modeFinish() {      // won: daily finished, or the house held
   saveModeScore(); screen = 'modeover'; G.endT = 0; shopOpen = false; SFX.play('win');
@@ -5219,14 +5392,14 @@ function retryMode() { Diff.cur = G.diff; askMode(G.mode, G.md.guns); }
 function drawModeOver(won) {
   const id = G.mode, md = G.md, m = MODE_BY[id];
   panel(W / 2 - 280, 40, 560, 434, { accent: won ? UI.green : UI.red });
-  heading(won ? (id === 'daily' ? 'FINISHED!' : 'HOUSE SAVED!') : 'GAME OVER', 88, won ? UI.green : UI.red, 38);
-  ui(m.name + '  ·  ' + DIFFS[G.diff].name + (id === 'daily' ? '  ·  ' + md.day : ''), W / 2, 124, 14, UI.dim, 'center', 800);
-  const rows = [id === 'daily' ? ['Your time', won ? fmtRun(md.ms) : 'not finished'] : id === 'rush' ? ['Bosses beaten', md.score] : ['Waves', md.score],
+  heading(won ? (isRun(id) ? 'FINISHED!' : 'HOUSE SAVED!') : 'GAME OVER', 88, won ? UI.green : UI.red, 38);
+  ui(m.name + '  ·  ' + DIFFS[G.diff].name + (isRun(id) ? '  ·  ' + md.day : ''), W / 2, 124, 14, UI.dim, 'center', 800);
+  const rows = [isRun(id) ? ['Your time', won ? fmtRun(md.ms) : 'not finished'] : id === 'rush' ? ['Bosses beaten', md.score] : ['Waves', md.score],
     ['Best', ModeScores.text(id, G.diff).replace(/^(Best|Today): /, '') || '-'], ['Zombies squashed', G.kills], ['Coins', G.coins]];
   rows.forEach((r, i) => { const y = 158 + i * 28; ui(r[0], W / 2 - 236, y, 14, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 14, UI.text, 'right', 900); });
   if (md.better) pill(W / 2, 278, 'NEW BEST!', UI.green, 'center', 13);
   if (!won) drawCauseBox(300);
-  if (won && md.bonus) ui('+' + md.bonus + ' bank coins for today', W / 2, 330, 13, '#c08a00', 'center', 900);
+  if (won && md.bonus) ui('+' + md.bonus + ' bank coins for finishing', W / 2, 330, 13, '#c08a00', 'center', 900);
   ui(Account.on() && !Account.user ? 'Sign in to get on the leaderboard' : '', W / 2, 378, 12, UI.dim, 'center', 700);
   if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, 'PLAY AGAIN', { primary: true, hint: 'ENTER' }); drawShareBtn(); }
 }
@@ -5311,28 +5484,28 @@ function drawModeWorld() {      // the safe house and what you built (world spac
 }
 // ---------- online boards for the modes ----------
 const BOARD_END = ['-easy', '', '-hard'];      // the online board of each difficulty
-const MRANKS = { mode: 'rush', rows: null, msg: '', busy: false, diff: 1 }, MR_MODES = ['rush', 'daily', 'survival', 'defense'], mrTab = i => [W / 2 - 300 + i * 152, 108, 144, 36], MR_DIFF = [W / 2 + 130, 478, 170, 42];
+const MRANKS = { mode: 'rush', rows: null, msg: '', busy: false, diff: 1 }, MR_MODES = ['rush', 'daily', 'survival', 'defense', 'weekly'], mrTab = i => [W / 2 - 300 + i * 121, 108, 116, 36], MR_DIFF = [W / 2 + 130, 478, 170, 42];
 async function openModeRanks(mode) {
   screen = 'moderanks'; MRANKS.mode = MR_MODES.includes(mode) ? mode : 'rush'; const want = MRANKS.mode; MRANKS.rows = null; MRANKS.msg = 'Loading...';
   try {
     const dif = MRANKS.diff, mine = ModeScores.get(ModeScores.key(want, dif));      // send your own best again: the server keeps the best one
-    if (mine && Account.user && (want === 'daily' ? mine.day === utcDay() && mine.ms > 0 : mine.score > 0)) await Account.submitMode(want + BOARD_END[dif], want === 'daily' ? utcDay() : 'all', mine.score || 0, mine.ms || 0);
-    const r = await Account.modeBoard(want + BOARD_END[dif], want === 'daily' ? utcDay() : 'all'); if (MRANKS.mode !== want || MRANKS.diff !== dif) return;
+    if (mine && Account.user && (isRun(want) ? mine.day === runDay(want) && mine.ms > 0 : mine.score > 0)) await Account.submitMode(want + BOARD_END[dif], isRun(want) ? runDay(want) : 'all', mine.score || 0, mine.ms || 0);
+    const r = await Account.modeBoard(want + BOARD_END[dif], isRun(want) ? runDay(want) : 'all'); if (MRANKS.mode !== want || MRANKS.diff !== dif) return;
     MRANKS.rows = Array.isArray(r) ? r.filter(x => x && typeof x === 'object').slice(0, 14).map(x => ({ username: String(x.username == null ? '?' : x.username).slice(0, 16), score: cleanStage(x.score), ms: Math.max(0, Math.floor(+x.ms) || 0) })) : []; MRANKS.msg = MRANKS.rows.length ? '' : 'No scores yet. Be the first!';
   } catch (e) { if (MRANKS.mode === want) MRANKS.msg = /find|exist|404|PGRST/i.test(e.message) ? 'These boards are not set up yet' : 'Could not load (' + e.message + ')'; }
 }
 function drawModeRanks() {
-  heading('MODE LEADERBOARDS', 58, UI.text, 34); MR_MODES.forEach((id, i) => button(mrTab(i), MODE_BY[id].name, { size: 13, selected: MRANKS.mode === id }));
+  heading('MODE LEADERBOARDS', 58, UI.text, 34); MR_MODES.forEach((id, i) => button(mrTab(i), id === 'weekly' ? 'WEEKLY' : MODE_BY[id].name, { size: 12, selected: MRANKS.mode === id }));
   panel(W / 2 - 300, 154, 600, 310, {});
   (MRANKS.rows || []).forEach((r, i) => { const y = 176 + i * 20, mine = Account.profile && r.username === Account.profile.username; if (mine) { ctx.fillStyle = '#fff1b8'; ctx.fillRect(W / 2 - 284, y - 10, 568, 20); }
     ui('' + (i + 1), W / 2 - 270, y, 14, INK, 'left', 900); ui(r.username, W / 2 - 220, y, 14, INK, 'left', mine ? 900 : 700);
-    ui(MRANKS.mode === 'daily' ? fmtRun(r.ms) : MRANKS.mode === 'rush' ? r.score + ' bosses  ' + fmtRun(r.ms) : 'wave ' + r.score, W / 2 + 270, y, 14, '#2f7bff', 'right', 900); });
+    ui(isRun(MRANKS.mode) ? fmtRun(r.ms) : MRANKS.mode === 'rush' ? r.score + ' bosses  ' + fmtRun(r.ms) : 'wave ' + r.score, W / 2 + 270, y, 14, '#2f7bff', 'right', 900); });
   if (MRANKS.msg) ui(MRANKS.msg, W / 2, 300, 15, '#6b7299', 'center', 800);
   button(MENU_BACK, 'BACK', { hint: 'Esc' }); button(MR_DIFF, DIFFS[MRANKS.diff].name + '  \u25b8', { size: 14, selected: true });
 }
 function modeRanksClick(x, y) { if (inRect(x, y, MENU_BACK)) { screen = 'modes'; return; } if (inRect(x, y, MR_DIFF)) { MRANKS.diff = (MRANKS.diff + 1) % 3; openModeRanks(MRANKS.mode); return; } MR_MODES.forEach((id, i) => { if (inRect(x, y, mrTab(i))) openModeRanks(id); }); }
 function modeScreenKey(code) {      // keys on the mode screens
-  if (screen === 'modes') { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code); if (i >= 0) chooseMode(MODES[i].id); else if (code === 'ArrowRight' || code === 'KeyD') { modeSel = (modeSel + 1) % 4; SFX.play('menu'); } else if (code === 'ArrowLeft' || code === 'KeyA') { modeSel = modeSel < 0 ? 3 : (modeSel + 3) % 4; SFX.play('menu'); } else if ((code === 'Enter' || code === 'Space') && modeSel >= 0) chooseMode(MODES[modeSel].id); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return true; }
+  if (screen === 'modes') { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code); if (i >= 0) chooseMode(MODES[i].id); else if (code === 'Digit5') chooseMode('weekly'); else if (code === 'ArrowRight' || code === 'KeyD') { modeSel = (modeSel + 1) % 4; SFX.play('menu'); } else if (code === 'ArrowLeft' || code === 'KeyA') { modeSel = modeSel < 0 ? 3 : (modeSel + 3) % 4; SFX.play('menu'); } else if ((code === 'Enter' || code === 'Space') && modeSel >= 0) chooseMode(MODES[modeSel].id); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return true; }
   if (screen === 'rushpick') { const d = /^Digit([1-8])$/.exec(code); if (d) rushToggle(RUSH_GUNS[+d[1] - 1]); else if (code === 'Enter' || code === 'Space') rushStart(); else if (code === 'Escape' || code === 'Backspace') screen = 'modes'; return true; }
   if (screen === 'rushreward') { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(code); if (i >= 0) rushPickReward(i); else if (code === 'Escape') toTitle(); return true; }
   if (screen === 'moderanks') { if (code === 'Escape' || code === 'Backspace') screen = 'modes'; return true; }
@@ -6372,7 +6545,8 @@ function hurtZombie(z, dmg, dir, kb, owner, extra) {
   }
   if (owner) z.lastHitBy = null;
   if (ZTYPES[z.type].armor) dmg *= ZTYPES[z.type].armor; z.hurtT = 2.2;
-  z.hp -= dmg; z.flash = 0.09; z.awake = true;
+  z.hp -= dmg; z.flash = 0.12; z.awake = true;
+  if (dmg >= 4) hitSpark(z.x + z.w / 2 - dir * z.w * 0.3, z.y + z.h * 0.4, dir, dmg >= z.max * 0.3);
   if (owner && pv(owner, 'stun') && dmg > 0 && Math.random() < pv(owner, 'stun')) z.stun = Math.max(z.stun || 0, 0.7);
   if (owner && owner.vampT > 0 && dmg > 0) { owner.vampAcc = (owner.vampAcc || 0) + dmg * 0.1; if (owner.vampAcc >= 3) { healPlayer(owner, 3); owner.vampAcc -= 3; } }
   const k = ZTYPES[z.type].heavy ? 0.3 : ZTYPES[z.type].static ? 0 : z.type === 'charger' ? 0.5 : 1; z.vx += dir * kb * k; if (z.onGround && kb) z.vy = Math.min(z.vy, -kb * 0.6 * k);
@@ -6588,7 +6762,7 @@ const BOOK_TAB = n => [W / 2 - 394 + n * 158, 56, 150, 34];
 const bookCard = i => [W / 2 - 453 + (i % 5) * 182, 102 + Math.floor(i / 5) * 180, 174, 172];
 const gunCard = i => [W / 2 - 453 + (i % 4) * 228, 102 + Math.floor(i / 4) * 120, 220, 112];
 const mapCard = i => [W / 2 - 453 + (i % 3) * 304, 102 + Math.floor(i / 3) * 120, 296, 112];
-const BOOK_BTN = [16, 66, 150, 42], SEASON_BTN = [16, 118, 150, 42];
+const BOOK_BTN = [W / 2 - 330, 150, 212, 76], SEASON_BTN = [30, 478, 172, 40], HOWTO_BTN = [W - 186, 14, 170, 42];      // BOOK is the first button of the MORE menu
 const bookList = () => BK.tab === 'bosses' ? BOOK_BOSSES : BK.tab === 'zombies' ? BOOK_Z : BK.tab === 'guns' ? BOOK_GUNS : BK.tab === 'maps' ? BOOK_PLACES : [];
 const bookPer = () => BK.tab === 'guns' ? 12 : BK.tab === 'maps' ? 9 : 10;      // bigger cards, fewer per page (the old ones were hard to read)
 const bookPages = () => BK.tab === 'stats' ? 1 : Math.ceil(bookList().length / bookPer());
@@ -7227,15 +7401,26 @@ function summonAdds(n) {
   for (let i = 0; i < n; i++) { const side = i % 2 ? LV.w - 3 : 2; const q = (tier ? spawnZ : spawnZombie)(Math.random() < 0.5 ? 'runner' : 'walker', side, 15, zScale()); q.awake = true; if (tier >= 3 && i < tier - 2) makeElite(q); }
   burst(2 * T, 13 * T, 10, { colors: ['#5fae3a', '#333'] }); burst((LV.w - 3) * T, 13 * T, 10, { colors: ['#5fae3a', '#333'] });
 }
+function hitSpark(x, y, dir, big) {      // the pop where a bullet lands; a big hit freezes the game for a blink
+  if (G.parts.length > 560) return;
+  G.parts.push({ k: 'flash', x, y, vx: 0, vy: 0, life: 0.07, max: 0.07, r: big ? 20 : 11, c: '#ffffff', g: 0, rot: rand(0, 6) });
+  burst(x, y, big ? 9 : 3, { colors: ['#ffffff', '#ffe9a8', '#ffb347'], angle: dir > 0 ? 0 : dir < 0 ? Math.PI : undefined, spread: dir ? 1.1 : Math.PI, smin: 140, smax: big ? 420 : 300, life: 0.22, rmin: 1, rmax: 2.8, k: 'spark' });
+  if (big && G.t - (G.hsB === undefined ? -9 : G.hsB) > 0.3) { G.hsB = G.t; G.hitStop = Math.max(G.hitStop, 0.025); shake(4); }
+}
+function bossDeathFX(b) {      // the big moment
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  G.hitStop = 0.14; shake(26); ring(cx, cy, b.w * 0.6, '#ffffff'); ring(cx, cy, b.w, '#ffd21e'); ring(cx, cy, b.w * 1.6, '#ff6a2a');
+  burst(cx, cy, 70, { colors: ['#ffd21e', '#ffffff', '#ff5a9a', '#7dff8a', '#5ad1ff'], smin: 160, smax: 720, up: 220, rmin: 3, rmax: 8, life: 1.3 });
+}
 function hurtBoss(b, dmg, owner) {
   if (b.state === 'dead' || b.state === 'intro') return;
   const m = b.state === 'stun' ? 2 : b.v.traits.includes('armored') ? 0.6 : 1;
-  if (Net.isClient()) { b.flash = 0.08; numPop(b.x + b.w / 2 + rand(-30, 30), b.y + 20, '' + Math.round(dmg * m), m > 1 ? '#ffe07a' : '#fff'); SFX.play('zHit', 0.05); if (owner) addMeter(owner, dmg / 700); Net.queueHit(-1, dmg, 0, 0); return; } b.hp -= dmg * m; b.flash = 0.08;
+  if (Net.isClient()) { b.flash = 0.08; numPop(b.x + b.w / 2 + rand(-30, 30), b.y + 20, '' + Math.round(dmg * m), m > 1 ? '#ffe07a' : '#fff'); SFX.play('zHit', 0.05); if (owner) addMeter(owner, dmg / 700); Net.queueHit(-1, dmg, 0, 0); return; } b.hp -= dmg * m; b.flash = 0.11; hitSpark(b.x + b.w / 2 + rand(-b.w * 0.3, b.w * 0.3), b.y + b.h * rand(0.3, 0.6), 0, false);
   numPop(b.x + b.w / 2 + rand(-30, 30), b.y + 20, '' + Math.round(dmg * m), m > 1 ? '#ffe07a' : '#fff');
   burst(b.x + b.w / 2, b.y + b.h * 0.4, 4, { colors: ['#9be15d', '#5fae3a'], smin: 80, smax: 240 }); SFX.play('zHit', 0.05);
   if (owner) addMeter(owner, dmg / 700);
   if (b.hp <= 0) {
-    b.hp = 0; b.state = 'dead'; Daily.bump('boss'); Rec.bossBeat(b); G.bossDeadT = 3.2; G.slowmo = 2.5; G.cine = 3; SFX.play('bossDie'); shake(20);
+    b.hp = 0; b.state = 'dead'; Daily.bump('boss'); Rec.bossBeat(b); G.bossDeadT = 3.2; G.slowmo = 2.5; G.cine = 3; SFX.play('bossDie'); bossDeathFX(b);
     for (const z of G.zs) if (!z.dead) killZombie(z, null);
   }
 }
@@ -7523,7 +7708,7 @@ function tick(dt, inputs) {
   if (screen === 'play' && Rec.counts()) { Rec.s.playSec = Math.min(1e9, (Rec.s.playSec || 0) + dt); Rec.dirty = true; if (G.coins > (Rec.s.bestRunCoins || 0)) Rec.max('bestRunCoins', G.coins); } G.hurtFlash -= dt; G.cine = Math.max(0, G.cine - dt * 0.6); G.card -= dt;
   if (G.hitStop > 0) { G.hitStop -= dt; return; }
   let wdt = dt, pdt = dt;
-  if (G.slowmo > 0) { G.slowmo -= dt; wdt = dt * 0.4; pdt = dt * 0.85; }
+  if (G.slowmo > 0) { G.slowmo -= dt; wdt = dt * (G.bossDeadT > 2.3 ? 0.18 : 0.4); pdt = dt * 0.85; }      // the first second after a boss dies is really slow
   if (G.deadT > 0) { G.deadT -= dt; wdt = pdt = dt * 0.3; if (G.deadT <= 0) { screen = 'over'; G.endT = 0; G.deaths++; if (Rec.counts()) Rec.add('deaths'); if (!LV.tutorial && !LV.custom && !Net.online && !G.mode) GmFail.lose(G.stage); if (G.mode) modeEnd(); if (Net.online) shopOpen = false; if (!LV.tutorial && !LV.custom && !G.career && !G.mode) Account.runEnded(G.stage, G.kills); } }
   ps.forEach(p => petStep(p, pdt));
   ps.forEach((p, i) => { if (!p.dead) stepPlayer(p, inputs[i] || {}, pdt); else if (G.n === 1) { p.vx *= 0.9; moveBody(p, pdt); } });
@@ -9567,15 +9752,15 @@ function drawHUD() {
   youCard(me);
   let by = 76; for (const q of ps) if (q !== me) { mateBadge(q, 12, by); by += 26; }
   drawHotbar(me); drawAbilBar(me);
-  drawModeHud();
+  drawModeHud(); drawBossDown();
   if (misText()) drawMissionBanner(10 + Math.min(1, G.cine) * 30); else drawObjective(levelObjective(), 31 + Math.min(1, G.cine) * 30); drawMissionArrow();
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);       // top-right info panel
   panel(W - 182, 12, 170, 58, { r: 12, flat: true });
-  ui(G.mode === 'daily' ? 'DAILY' : G.mode === 'rush' ? 'BOSS ' + G.md.n : G.mode ? 'WAVE ' + G.md.wave : 'STAGE ' + G.stage, W - 170, 27, 12, UI.accent, 'left', 900); ui(m + ':' + (sec < 10 ? '0' : '') + sec, W - 24, 27, 13, UI.text, 'right', 800);
+  ui(G.mode === 'daily' ? 'DAILY' : G.mode === 'weekly' ? 'WEEKLY' : G.mode === 'rush' ? 'BOSS ' + G.md.n : G.mode ? 'WAVE ' + G.md.wave : 'STAGE ' + G.stage, W - 170, 27, 12, UI.accent, 'left', 900); ui(m + ':' + (sec < 10 ? '0' : '') + sec, W - 24, 27, 13, UI.text, 'right', 800);
   coinIcon(W - 162, 52); ui('' + G.coins, W - 150, 52, 13, UI.gold, 'left', 900); if (weekend2x()) pill(W - 97, 52, '2X', '#ff3a6a', 'center', 9);
   ui(G.kills + ' kills', W - 24, 52, 11, UI.dim, 'right', 700);
   G.toasts.forEach((t, i) => { ctx.globalAlpha = Math.min(1, t.t * 3); pill(W / 2, (G.mode && G.md.brk > 0 ? 160 : 140) + i * 32, t.text, t.color, 'center', 13); ctx.globalAlpha = 1; });
-  if (G.boss && G.boss.state !== 'intro') {
+  if (G.boss && G.boss.state !== 'intro' && G.boss.state !== 'dead') {
     const b = G.boss, bw = 440, bx = W / 2 - bw / 2;
     panel(bx, 62, bw, 34, { r: 10, flat: true, accent: b.phase === 2 ? '#ff4d2e' : '#c84dff' });
     ui(b.v.name, bx + 12, 74, 11, UI.text, 'left', 900); if (b.phase === 2) ui('ENRAGED', bx + bw - 12, 74, 9, '#ff6a4a', 'right', 900);
@@ -9659,7 +9844,7 @@ function drawCard() {
   ctx.restore();
 }
 // ===== main menu: a night rooftop. Your hero swings on a grapple above the zombies. =====
-const PLAY_BTN = [48, 284, 270, 62], modeChip = i => [48 + i * 92, 358, 86, 52], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
+const PLAY_BTN = [48, 264, 270, 64], modeChip = i => [48 + i * 92, 336, 86, 50], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
 let titleCity = null;
 function tbtn(r, label, o) {      // menu button: dark slab with a colour strip (not the chunky blue pills used in-game)
   o = o || {}; const hv = !touchUI && inRect(mouse.x, mouse.y, r), on = o.selected || hv; if (hv) uiHover = true;
@@ -9745,14 +9930,12 @@ function drawTitleScreen() {
     for (let k = 0; k <= i; k++) { ctx.save(); ctx.translate(x + w / 2 + (k - i / 2) * 22, y + o + 20); ctx.scale(0.66, 0.66); drawCuteHead(k === 0 ? myLook() : LOOKS[k], 0, 0, false, false); ctx.restore(); }
     const was = uiSurf; uiSurf = 'force-dark'; ui(MODE_SHORT[i], x + w / 2, y + o + h - 12, 10, sel ? info.color : '#c8c4ee', 'center', 900); uiSurf = was;
   }
-  { const info = MODE_INFO[menuSel + 1]; ctx.fillStyle = info.color; circ(52, 430, 3); ctx.fill(); const was = uiSurf; uiSurf = 'force-dark'; ui(info.lines[0], 62, 430, 12, '#ffffff', 'left'); if (info.lines[1]) ui(info.lines[1].length > 44 ? info.lines[1].slice(0, 42) + '...' : info.lines[1], 62, 447, 11, '#b9b4e6', 'left'); uiSurf = was; }
-  if (CONFIG.online && Account.on()) tbtn(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
-  { const cb = careerBtn(), sv = Career.load(); tbtn(cb, 'PLAY CAREER', { hint: 'C' }); ui((Rec.pr.lv ? '\u2605' + Rec.pr.lv + ' ' : Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 17, 11, UI.green, 'center'); }
-  for (const b of titleExtras()) tbtn(b.r, b.label, { size: 12, primary: !!b.hot });
-  tbtn(BOOK_BTN, 'BOOK', { size: 13 }); { const rd = Season.ready(), sb = SEASON_BTN; tbtn(sb, 'SEASON  ' + Season.info().tier + '/50', { size: 12, primary: rd > 0 }); if (rd > 0) { const bx = sb[0] + sb[2] - 4, by = sb[1] + 2; circ(bx, by, 11); ctx.fillStyle = '#ff3a3f'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); const was = uiSurf; uiSurf = 'force-dark'; ui(rd > 9 ? '9+' : '' + rd, bx, by + 1, 10, '#ffffff', 'center', 900); uiSurf = was; } }
-  tbtn(MODES_BTN, 'GAME MODES', { hint: 'G', primary: true });
-  const nw = !tutDone(); tbtn(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
-  if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 17, 11, UI.green, 'center');
+  { const cb = careerBtn(), sv = Career.load(), was = uiSurf; tbtn(cb, 'CAREER', { size: 15, primary: true }); tbtn(MODES_BTN, 'GAME MODES', { size: 14, primary: true }); uiSurf = 'force-dark';
+    ui((Rec.pr.lv ? '\u2605' + Rec.pr.lv + ' ' : Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, '#7dff8a', 'center', 800);
+    ui('4 modes + weekly', MODES_BTN[0] + MODES_BTN[2] / 2, MODES_BTN[1] + MODES_BTN[3] + 15, 11, '#9ad8ff', 'center', 800); uiSurf = was; }
+  for (const b of titleExtras()) tbtn(b.r, b.label, { size: 13, primary: !!b.hot });
+  { const nw = !tutDone(); tbtn(HOWTO_BTN, 'HOW TO PLAY', { size: 13, hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 }); if (nw) ui('New? Start here', HOWTO_BTN[0] + HOWTO_BTN[2] / 2, HOWTO_BTN[1] + HOWTO_BTN[3] + 17, 11, UI.green, 'center'); }
+  { const rd = Season.ready(); if (rd > 0) { const bx = SEASON_BTN[0] + SEASON_BTN[2] - 4, by = SEASON_BTN[1] + 2; circ(bx, by, 11); ctx.fillStyle = '#ff3a3f'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); const was = uiSurf; uiSurf = 'force-dark'; ui(rd > 9 ? '9+' : '' + rd, bx, by + 1, 10, '#ffffff', 'center', 900); uiSurf = was; } }
   ui(touchUI ? 'Pick who plays, then tap PLAY' : 'Left / Right or 1-3 to pick  \u00b7  Enter or PLAY to start', W / 2, H - 9, 11, '#d8d4ff', 'center', 700);
 }
 const LANG_BTN = i => [W / 2 - 330 + (i % 3) * 226, 150 + Math.floor(i / 3) * 78, 208, 62];
@@ -9776,6 +9959,8 @@ function drawScreen() {
   if (screen === 'levels') { drawLevels(); return; }
   if (G.custom && (screen === 'lvdone' || screen === 'over')) { drawCustomEnd(screen === 'lvdone'); return; }
   if (screen === 'daily') { drawDaily(); return; }
+  if (screen === 'more') { drawMore(); return; }
+  if (screen === 'intro') { drawIntro(); return; }
   if (screen === 'modes') { drawModes(); return; }
   if (screen === 'rushpick') { drawRushPick(); return; }
   if (screen === 'rushreward') { drawRushReward(); return; }
@@ -10460,13 +10645,73 @@ let installEvt = null;
 try { addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; }); addEventListener('appinstalled', () => { installEvt = null; }); } catch (e) {}
 function isInstalled() { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } }
 function isIOS() { try { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } }
+// ----- the MORE menu (everything that is not a main button) + the first-time intro -----
+const moreRect = i => [W / 2 - 330 + (i % 3) * 224, 150 + Math.floor(i / 3) * 96, 212, 76];
+function moreItems() {
+  const L = [{ id: 'book', label: 'BOOK', go: () => openBook() }, { id: 'create', label: 'CREATE', go: openMyLevels }];
+  if (Account.on()) L.push({ id: 'levels', label: 'LEVELS', go: openLevels }, { id: 'ranks', label: 'RANKS', go: openRanks });
+  L.push({ id: 'howto', label: 'HOW TO PLAY', go: () => startTutorial() }, { id: 'intro', label: 'QUICK GUIDE', go: () => openIntro() }, { id: 'settings', label: 'SETTINGS', go: openSettings });
+  if (!isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', go: installApp });
+  L.forEach((b, i) => { b.r = moreRect(i); }); return L;
+}
+function openMore() { screen = 'more'; }
+function drawMore() {
+  heading('MORE', 80, UI.gold, 42);
+  moreItems().forEach(b => button(b.r, b.label, { size: 19, primary: b.id === 'install' }));
+  button(MENU_BACK, 'BACK', { hint: 'Esc' });
+}
+function moreClick(x, y) {
+  if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
+  const b = moreItems().find(q => inRect(x, y, q.r)); if (b) { SFX.play('menu'); if (b.id === 'settings' || b.id === 'install') b.go(); else { screen = 'title'; b.go(); } }
+}
+const INTRO = [
+  { title: 'YOUR GUNS', col: '#ffb01e', lines: ['A gun that costs more is stronger.', 'You start with a free pistol. Buy guns in the SHOP (B).', 'Upgrade a gun up to level 5.', 'Press 1 to 9, or tap a slot, to switch guns.'] },
+  { title: 'PICKING UP', col: '#2fb84a', lines: ['Walk over a gun to put it in your bag.', 'Your bag holds 10 guns.', 'Bag full? Stand on the gun and press E (USE on phones).', 'The gun you hold drops to the floor, so nothing is lost.'] },
+  { title: 'WAYS TO PLAY', col: '#2f7bff', lines: ['PLAY: endless stages that keep getting harder.', 'CAREER: one saved run with a final boss at stage 1000.', 'GAME MODES: Boss Rush, Daily Run, Survival, Base Defense.', 'WEEKLY CHALLENGE: one tough map for everyone.'] },
+];
+const INTRO_NEXT = [W / 2 + 10, 420, 220, 50], INTRO_SKIP = [W / 2 - 230, 420, 220, 50];
+let introPage = 0;
+const introSeen = () => { try { return localStorage.getItem('dd_intro') === '1'; } catch (e) { return true; } };
+function openIntro() { introPage = 0; screen = 'intro'; }
+function closeIntro() { try { localStorage.setItem('dd_intro', '1'); } catch (e) {} screen = rewardPending() ? 'reward' : 'title'; SFX.play('menu'); }
+function introNext() { if (introPage < INTRO.length - 1) { introPage++; SFX.play('menu'); } else closeIntro(); }
+function introPicture(i, cx, cy) {      // a small moving picture for each page
+  const t = G ? G.t : 0;
+  if (i === 0) ['pistol', 'shotgun', 'royal_minigun'].forEach((id, k) => { const x = cx - 150 + k * 150, y = cy + Math.sin(t * 3 + k) * 3; ctx.save(); ctx.translate(x - 16 * (1 + k * 0.35), y); ctx.scale(1.4 + k * 0.35, 1.4 + k * 0.35); drawGunShape(id); ctx.restore(); ui('$'.repeat(k + 1), x, cy + 30, 18, '#ffd21e', 'center', 900); });
+  else if (i === 1) { const q = (t * 0.6) % 1; ctx.save(); ctx.translate(cx - 150 + q * 130, cy); drawCuteHead(myLook(), 0, 0, false, false); ctx.restore(); ctx.save(); ctx.translate(cx + 10, cy + 4); ctx.scale(1.6, 1.6); drawGunShape('rifle'); ctx.restore(); keyChip('E', cx + 110, cy); }
+  else MODES.forEach((m, k) => { circ(cx - 120 + k * 80, cy + Math.sin(t * 3 + k) * 4, 22); fs(m.col, 4); ui('' + (k + 1), cx - 120 + k * 80, cy + 1 + Math.sin(t * 3 + k) * 4, 18, '#ffffff', 'center', 900); });
+}
+function drawIntro() {
+  const p = INTRO[introPage]; trRoom = 130;      // translated words may be wider than the English ones here
+  panel(W / 2 - 330, 50, 660, 440, { accent: p.col });
+  heading(p.title, 104, p.col, 40); introPicture(introPage, W / 2, 180);
+  p.lines.forEach((l, k) => ui(l, W / 2, 250 + k * 36, 17, INK, 'center', 800));
+  for (let k = 0; k < INTRO.length; k++) { circ(W / 2 - 24 + k * 24, 397, 6); ctx.fillStyle = k === introPage ? p.col : '#c4c9e4'; ctx.fill(); }
+  button(INTRO_SKIP, 'SKIP', { hint: 'Esc' }); button(INTRO_NEXT, introPage < INTRO.length - 1 ? 'NEXT' : 'PLAY!', { primary: true, hint: 'ENTER' }); trRoom = 0;
+}
+function introClick(x, y) { if (inRect(x, y, INTRO_SKIP)) closeIntro(); else if (inRect(x, y, INTRO_NEXT)) introNext(); }
+function menuScreenKey(code) {
+  if (screen === 'intro') { if (code === 'Enter' || code === 'Space' || code === 'ArrowRight') introNext(); else if (code === 'Escape' || code === 'Backspace') closeIntro(); return true; }
+  if (screen === 'more') { if (code === 'Escape' || code === 'Backspace') screen = 'title'; return true; }
+  return false;
+}
+// the moment a boss dies: flash, banner
+function drawBossDown() {
+  if (!(G.bossDeadT > 0) || screen !== 'play') return;
+  const age = 3.2 - G.bossDeadT;
+  if (age < 0.3) { ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * (1 - age / 0.3)) + ')'; ctx.fillRect(0, 0, W, H); }
+  const s = age < 0.25 ? 2.6 - age * 6.4 : 1 + Math.sin(age * 9) * 0.02;
+  ctx.save(); ctx.translate(W / 2, H * 0.36); ctx.scale(s, s); txt('BOSS DOWN!', 0, 0, 64, '#ffd21e', 'center', 12); ctx.restore();
+}
+
+const BAR_SLOT = i => [30 + i * 182, 478, 172, 40];      // the bottom row of the main menu
 function titleExtras() {
-  const L = [{ id: 'create', label: 'CREATE', go: openMyLevels, hot: true }].concat(Account.on() ? [{ id: 'levels', label: 'LEVELS', go: openLevels }] : []).concat([ { id: 'skins', label: 'LOCKER', go: () => { screen = 'skins'; } }, { id: 'daily', label: (rewardPending() ? 'GIFT! ' : 'DAILY ') + Daily.doneCount() + '/3', hot: rewardPending(), go: () => { Streak.got = 0; Gifts.got = ''; screen = rewardPending() ? 'reward' : 'daily'; } }]);
-  if (Account.on()) L.push({ id: 'ranks', label: 'RANKS', go: openRanks });
-  L.push({ id: 'settings', label: 'SETTINGS', go: openSettings });
-  if (!isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', go: installApp, hot: true });
-  const w = L.length > 6 ? 118 : L.length > 5 ? 132 : L.length > 4 ? 150 : 164, gap = L.length > 6 ? 10 : 14, x0 = W / 2 - (L.length * w + (L.length - 1) * gap) / 2;
-  L.forEach((b, i) => { b.r = [x0 + i * (w + gap), 480, w, 38]; }); return L;
+  const L = [{ id: 'season', slot: 0, label: 'SEASON  ' + Season.info().tier + '/50', hot: Season.ready() > 0, go: () => openSeason() },
+    { id: 'skins', slot: 1, label: 'LOCKER', go: () => { screen = 'skins'; } },
+    { id: 'daily', slot: 2, label: (rewardPending() ? 'GIFT! ' : 'DAILY ') + Daily.doneCount() + '/3', hot: rewardPending(), go: () => { Streak.got = 0; Gifts.got = ''; screen = rewardPending() ? 'reward' : 'daily'; } }];
+  if (CONFIG.online && Account.on()) L.push({ id: 'online', slot: 3, label: 'PLAY ONLINE', go: () => openOnline() }); else L.push({ id: 'book2', slot: 3, label: 'BOOK', go: () => openBook() });
+  L.push({ id: 'more', slot: 4, label: 'MORE  \u25b8', go: openMore });
+  L.forEach(b => { b.r = BAR_SLOT(b.slot); }); return L;
 }
 // ----- SKINS / DAILY / LEADERBOARD screens (drawn in the 960x540 menu space) -----
 const MENU_BACK = [24, 478, 150, 42];
@@ -12039,7 +12284,7 @@ function frame(ts) {
   const raw = Math.max(0, (ts - lastTs) / 1000) || 0.016, dt = smoothDt(Math.min(0.066, raw)); lastTs = ts;
   pollPadsMenu(); recTick(dt);
   if (screen === 'play') pwStep(dt); else pwPick = null;
-  if (!Streak.popped && screen === 'title') { Streak.popped = true; if (rewardPending()) screen = 'reward'; }
+  if (!Streak.popped && screen === 'title') { Streak.popped = true; if (!introSeen()) openIntro(); else if (rewardPending()) screen = 'reward'; }
   if (worldLive()) { const n = Math.min(4, Math.ceil(dt / 0.0175)); for (let i = 0; i < n && worldLive(); i++) tick(dt / n); }      // slow devices: several small steps, so the game never goes slow-motion
   else {
     clearTaps();
@@ -12071,7 +12316,7 @@ G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undef
 if (!SIM_STAGE) Account.restore();
 requestAnimationFrame(frame);
 if (SIM_STAGE && typeof process === 'undefined') simStart(SIM_STAGE);
-window.DD = { BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, Gifts, giftOf, giftClaim, rewardPending, GIFT_CARD, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { moreItems, openMore, openIntro, introNext, INTRO, HOWTO_BTN, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, Gifts, giftOf, giftClaim, rewardPending, GIFT_CARD, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

@@ -1,4 +1,4 @@
--- Dead Drop mode leaderboards (Boss Rush, Daily Run, Survival, Base Defense).
+-- Dead Drop mode leaderboards (Boss Rush, Daily Run, Survival, Base Defense, Weekly Challenge).
 -- Run this ONCE in Supabase: SQL Editor > New query > paste all of this > Run. It is safe to run twice.
 -- (setup.sql must have been run before, which it already has.)
 
@@ -14,7 +14,7 @@ create table if not exists public.mode_scores (
 
 -- Medium boards are 'rush', 'daily', 'survival', 'defense'; Easy boards end in -easy, Hard boards end in -hard
 alter table public.mode_scores drop constraint if exists mode_scores_mode_check;
-alter table public.mode_scores add constraint mode_scores_mode_check check (mode in ('rush', 'daily', 'survival', 'defense', 'rush-hard', 'daily-hard', 'survival-hard', 'defense-hard', 'rush-easy', 'daily-easy', 'survival-easy', 'defense-easy'));
+alter table public.mode_scores add constraint mode_scores_mode_check check (mode in ('rush', 'daily', 'survival', 'defense', 'rush-hard', 'daily-hard', 'survival-hard', 'defense-hard', 'rush-easy', 'daily-easy', 'survival-easy', 'defense-easy', 'weekly', 'weekly-hard', 'weekly-easy'));
 
 -- nobody touches the table directly: only through the two functions below
 alter table public.mode_scores enable row level security;
@@ -29,16 +29,16 @@ set search_path = public
 as $$
 begin
   if auth.uid() is null then raise exception 'sign in first'; end if;
-  if p_mode like 'daily%' then
-    if p_day !~ '^\d{4}-\d{2}-\d{2}$' or abs(p_day::date - (now() at time zone 'utc')::date) > 1 or p_ms < 1000 then return; end if;
+  if p_mode like 'daily%' or p_mode like 'weekly%' then      -- races: today's day, or this week's Monday
+    if p_day !~ '^\d{4}-\d{2}-\d{2}$' or abs(p_day::date - (now() at time zone 'utc')::date) > (case when p_mode like 'daily%' then 1 else 8 end) or p_ms < 1000 then return; end if;
   elsif p_day <> 'all' or p_score < 1 then return;
   end if;
   insert into public.mode_scores as s (user_id, mode, day, score, ms)
   values (auth.uid(), p_mode, p_day, p_score, p_ms)
   on conflict (user_id, mode, day) do update
     set score = excluded.score, ms = excluded.ms, updated_at = now()
-    where (s.mode like 'daily%' and excluded.ms < s.ms)
-       or (s.mode not like 'daily%' and (excluded.score > s.score or (excluded.score = s.score and excluded.ms < s.ms)));
+    where ((s.mode like 'daily%' or s.mode like 'weekly%') and excluded.ms < s.ms)
+       or (s.mode not like 'daily%' and s.mode not like 'weekly%' and (excluded.score > s.score or (excluded.score = s.score and excluded.ms < s.ms)));
 end;
 $$;
 revoke all on function public.submit_mode_score(text, text, integer, integer) from public, anon;
@@ -56,7 +56,7 @@ as $$
   from public.mode_scores s
   join public.profiles p on p.id = s.user_id
   where s.mode = p_mode and s.day = p_day
-  order by case when p_mode like 'daily%' then 0 else s.score end desc, s.ms asc, p.username
+  order by case when p_mode like 'daily%' or p_mode like 'weekly%' then 0 else s.score end desc, s.ms asc, p.username
   limit least(greatest(coalesce(lim, 14), 1), 100);
 $$;
 revoke all on function public.mode_leaderboard(text, text, integer) from public;

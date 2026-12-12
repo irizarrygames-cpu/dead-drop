@@ -154,7 +154,7 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
 
 // ================= 6. THE BOOK SCREEN =================
 { const D = boot({}), R = D.Rec;
-  D.screen = 'title'; clickAt(D, D.BOOK_BTN); ok(D.screen === 'book' && D.BK.tab === 'stats', 'the BOOK button opens the book on your stats');
+  D.screen = 'more'; clickAt(D, D.BOOK_BTN); ok(D.screen === 'book' && D.BK.tab === 'stats', 'the BOOK button opens the book on your stats');
   let e = ''; for (const lang of ['en', 'zh', 'ar', 'hi', 'ru']) { e += noErr(() => { D.setLang(lang); for (const tab of ['stats', 'bosses', 'zombies', 'guns', 'maps']) { D.BK.tab = tab; for (let pg = 0; pg < D.bookPages(); pg++) { D.BK.page = pg; D.render(); } } }); } D.setLang('en');
   ok(!e, 'every book page draws (empty book, 5 languages) ' + e);
   D.BOOK_BOSSES.forEach((b, i) => { if (i % 2) R.boss[b.id] = i; }); D.BOOK_Z.forEach((t, i) => { if (i % 3) R.zom[t] = i * 1000; }); D.BOOK_GUNS.forEach((id, i) => { if (i % 2) R.guns[id] = 1; }); D.BOOK_PLACES.forEach((p, i) => { if (i % 2) { R.places[p.key] = 1; R.maps[p.maps[0]] = 1; } });

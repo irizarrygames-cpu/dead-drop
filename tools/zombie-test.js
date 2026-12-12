@@ -230,7 +230,7 @@ ok(!bad2, 'bot fuzz ' + ticks2 + ' ticks (you random, bots on their own): no err
 const touch = (fn, id, x, y) => D[fn]({ preventDefault() {}, changedTouches: [{ identifier: id, clientX: x, clientY: y }] });
 const tapAt = (x, y) => { touch('onTouchStart', 9, x, y); touch('onTouchEnd', 9, x, y); };
 D.LEVELS[0] = ORIG[0]; D.startRun(1); D.screen = 'title';
-tapAt(183, 374); ok(D.screen === 'title', 'tap a mode card selects it'); tapAt(183, 295); ok(D.screen === 'controls', 'tapping PLAY opens the controls screen');
+tapAt(183, 361); ok(D.screen === 'title', 'tap a mode card selects it'); tapAt(183, 296); ok(D.screen === 'controls', 'tapping PLAY opens the controls screen');
 D.render(); tapAt(480, 300); ok(D.screen === 'play' && D.G.n === 2 && D.touchUI, 'tap starts the game (2P picked by touch)');
 custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 D.startRun(1); p = D.G.players[0]; { const x0 = p.x;
@@ -308,7 +308,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 { const S = D.SFX, saved = {}, ls = global.localStorage; global.localStorage = { getItem: k => (k in saved ? saved[k] : null), setItem: (k, v) => { saved[k] = String(v); } }; S.setVol('music', 0.3); S.setVol('fx', 1.7); ok(S.vol.music === 0.3 && S.vol.fx === 1, 'music + effects volume can be set (and stay in range)');
   ok(JSON.parse(saved.dd_vol || '{}').music === 0.3, 'volume is saved on this device'); global.localStorage = ls;
   S.setVol('music', 0.8); S.setVol('fx', 0.8);
-  D.screen = 'title'; const ex = D.titleExtras(); ok(ex.some(b => b.id === 'settings') && ex.every(b => b.r[1] + b.r[3] < 540 - 20), 'title has a SETTINGS button above the hint line');
+  D.screen = 'title'; const ex = D.titleExtras(); ok(D.moreItems().some(b => b.id === 'settings') && ex.some(b => b.id === 'more') && ex.every(b => b.r[1] + b.r[3] < 540 - 20), 'title has a SETTINGS button above the hint line');
   let e1 = ''; try { D.openSettings(); D.render(); } catch (e) { e1 = e.message; } ok(!e1, 'settings opens without errors' + (e1 ? ' (' + e1 + ')' : ''));
   ok(D.PAUSE_BTNS.length === 4 && D.PAUSE_BTNS[2][0] === 'SETTINGS' && D.PAUSE_BTNS[3][1] + 44 < 540 - 40, 'pause menu has SETTINGS');
   const html = require('fs').readFileSync(__dirname + '/../zombie.html', 'utf8'), man = JSON.parse(require('fs').readFileSync(__dirname + '/../app/manifest.json', 'utf8'));
@@ -614,7 +614,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   delete store.dd_career;
   // career screens
   { D.toTitle(); D.screen = 'title'; let e = ''; try { D.render(); store.dd_career = JSON.stringify({ v: 1, stage: 9, coins: 12, guns: [] }); D.render(); } catch (er) { e = er.message; } ok(!e, 'the title screen draws with the PLAY CAREER button' + (e ? ' ' + e : ''));
-    const cb = D.careerBtn(); ok(cb[0] >= 0 && cb[0] + cb[2] <= 960 && cb[1] + cb[3] < 220, 'the career button is on screen, under PLAY ONLINE');
+    const cb = D.careerBtn(); ok(cb[0] >= 0 && cb[0] + cb[2] <= 960 && cb[1] + cb[3] < 478, 'the career button is on screen, under PLAY');
     D.mouse.x = cb[0] + 10; D.mouse.y = cb[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'careermenu', 'clicking PLAY CAREER with a save opens the CONTINUE / NEW CAREER menu');
     e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the career menu draws');
     D.mouse.x = D.CAREER_NEW[0] + 10; D.mouse.y = D.CAREER_NEW[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'careermenu' && !!store.dd_career, 'NEW CAREER asks "are you sure" first (nothing erased yet)');
