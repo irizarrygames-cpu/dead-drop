@@ -111,5 +111,26 @@ async function room(mode, diff, n) {
   // ---- normal online game still works
   { for (const k in HUB) delete HUB[k]; const A = boot('aa'), B = boot('bb'); await A.Net.open('ROOM2', true); A.enterLobby(); await B.Net.open('ROOM2', false); B.enterLobby(); await sleep(30); ok(!B.Net.mode, 'a normal party has no mode');
     A.Net.start(); await play([A, B], 3, god); ok(!A.G.mode && !B.G.mode && B.Net.isClient() && B.G.zs.length >= 0 && A.G.stage === 1 && B.screen === 'play', 'the normal online game starts as before'); }
-  console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
+    // ---- CREATE PARTY: make it, join with the code, the leader picks the game in the lobby
+  { for (const k in HUB) delete HUB[k]; const [A, B] = ['aa', 'bb'].map(boot);
+    const tap = (D, r) => { D.mouse.x = r[0] + r[2] / 2; D.mouse.y = r[1] + r[3] / 2; D.onClick(); };
+    A.PARTY.mode = null; A.Diff.cur = 1; await A.makeParty(); await B.joinParty(A.Net.code); await sleep(30);
+    ok(A.screen === 'lobby' && B.screen === 'lobby' && A.Net.capNow() === 4 && B.Net.count() === 2, 'CREATE PARTY makes a party of up to 4 and a friend joins with the code');
+    A.render(); B.render();
+    tap(B, B.LOB_GAME(3)); await sleep(20); ok(!A.Net.mode && !B.Net.mode, 'a friend cannot pick the game');
+    for (const [i, id] of [[1, 'rush'], [2, 'daily'], [3, 'survival'], [4, 'defense'], [5, 'weekly'], [0, null]]) { tap(A, A.LOB_GAME(i)); await sleep(20); ok(A.Net.mode === id && B.Net.mode === id, 'the leader picks ' + (id || 'PLAY') + ' and the friend sees it'); A.render(); B.render(); }
+    tap(A, A.LOB_DIFF); await sleep(20); ok(A.Net.diff === 2 && B.Net.diff === 2, 'and the difficulty');
+    tap(A, A.LOB_GAME(1)); await sleep(20); tap(B, B.LOB_GUNS); ok(B.screen === 'rushpick', 'PICK GUNS opens the gun picker from the party');
+    B.RUSH_PICK.length = 0; ['smg', 'rifle', 'sniper'].forEach(g => B.rushToggle(g)); B.render(); B.onKey('Enter'); ok(B.screen === 'lobby' && B.Net.online, 'DONE goes back to the party');
+    A.Net.start(); await play([A, B], 1, god);
+    ok(A.G.mode === 'rush' && B.G.mode === 'rush' && A.screen === 'play' && B.screen === 'play', 'START puts everyone in the picked game');
+    ok(B.G.players[0].guns.some(g => g.id === 'sniper'), 'with the guns they picked');
+    A.toTitle(); B.toTitle();
+  }
+  { for (const k in HUB) delete HUB[k]; const [A, B] = ['aa', 'bb'].map(boot);
+    A.PARTY.mode = null; await A.makeParty(); await B.joinParty(A.Net.code); await sleep(30); A.onKey('Enter'); await play([A, B], 1, god);
+    ok(!A.G.mode && !B.G.mode && A.screen === 'play' && B.screen === 'play' && A.G.stage === 1 && B.G.stage === 1, 'a party can play the normal stages too');
+    A.toTitle(); B.toTitle();
+  }
+console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });

@@ -28,7 +28,6 @@ const CONFIG = {
   online: true,           // MASTER SWITCH: playing together online (PLAY ONLINE, party rooms, Friends, invites). ON.
   doorbell: 'broker',     // how players find a room by its code: 'broker' = free public MQTT servers (no connection limit for us; messages are encrypted with the room code), falls back to Supabase if they are down. 'supabase' = Supabase only.
   p2p: true,              // when online play is on: players connect DIRECTLY to each other (WebRTC). Supabase only introduces them and carries messages for anyone whose direct link failed.
-  quickPlay: true,        // random matchmaking (QUICK PLAY)
   inboxAlways: false,     // invites: false = a player listens for invites only while the Friends / Play Online screens (or a room) are open, so idle players hold NO connection. true = every signed-in player listens all the time (uses 1 connection each)
   askDifficulty: true,   // ask EASY / MEDIUM / HARD every time a run starts (tests turn it off)
   gimmicks: true,        // traps, moving platforms, ropes, secrets and stars (gmSetup)
@@ -944,22 +943,82 @@ const Diff = {      // the choice at the start of every run; online the party le
   cur: 0, sel: 1, then: null, key: 'dd_diff',
   init() { if (typeof process !== 'undefined') return; try { const v = +localStorage.getItem(this.key); this.cur = v === 0 || v === 1 || v === 2 ? v : 1; this.sel = this.cur; } catch (e) { this.cur = 1; } },
   back: null,
-  ask(fn, back) { if (!CONFIG.askDifficulty || (typeof process !== 'undefined' && !this.testAsk)) { fn(); return; } this.back = back || null; this.then = fn; this.sel = this.cur; screen = 'diff'; SFX.play('menu'); },
+  ask(fn, back) { if (!CONFIG.askDifficulty || (typeof process !== 'undefined' && !this.testAsk)) { fn(); return; } this.back = back || null; this.then = fn; this.sel = this.cur; diffShownAt = Date.now(); screen = 'diff'; SFX.play('menu'); },
   pick(i) { if (!(i >= 0 && i < 3)) return; this.cur = i; try { localStorage.setItem(this.key, '' + i); } catch (e) {} const f = this.then; this.then = null; SFX.play('select'); if (f) f(); },
 };
-const DIFF_CARD = i => [W / 2 - 345 + i * 235, 140, 220, 290];
-const DIFF_BACK = () => [W / 2 - 100, 452, 200, 46];
+const DIFF_CARD = i => [W / 2 - 370 + i * 252, 106, 236, 348];
+const DIFF_BACK = () => [W / 2 - 100, 472, 200, 44];
+const DIFF_LOOK = [      // each card has its own moving picture, a mood word and 1-3 pips of danger
+  { sky: ['#1f6fd0', '#8fe6a8'], tag: 'CHILL', pips: 1, fx: 'x1' },
+  { sky: ['#4a1a5a', '#ff9a2a'], tag: 'TOUGH', pips: 2, fx: 'x3' },
+  { sky: ['#12030a', '#c21f2a'], tag: 'BRUTAL', pips: 3, fx: 'x7' },
+];
+let diffShownAt = 0;
+function diffArt(i, x, y, w, h, t) {      // the picture at the top of a difficulty card (clipped to the card)
+  const L = DIFF_LOOK[i], g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  const cx = x + w / 2, floor = y + h - 22;
+  if (i === 0) {      // a sunny day, one sleepy little zombie
+    ctx.save(); ctx.translate(x + w - 46, y + 44); ctx.rotate(t * 0.4); ctx.fillStyle = 'rgba(255,240,150,0.45)'; for (let k = 0; k < 9; k++) { ctx.rotate(Math.PI * 2 / 9); ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(44, -10); ctx.lineTo(44, 10); ctx.lineTo(0, 5); ctx.fill(); } ctx.restore(); circ(x + w - 46, y + 44, 19); fs('#ffe14d', 3.5);
+    for (let k = 0; k < 3; k++) { const q = (t * 14 + k * 110) % (w + 90) - 45; ctx.fillStyle = 'rgba(255,255,255,0.75)'; for (const [ox, oy, r] of [[0, 0, 12], [13, -6, 15], [28, 0, 11]]) { circ(x + q + ox, y + 34 + k * 27 + oy, r); ctx.fill(); } }
+    for (const [hx, hr, c] of [[x + 40, 70, '#4fbf5a'], [x + w - 30, 58, '#3da84a']]) { ctx.beginPath(); ctx.arc(hx, floor + 22, hr, Math.PI, 0); ctx.fillStyle = c; ctx.fill(); }
+  } else if (i === 1) {      // sunset, the horde is walking in
+    circ(cx + 30, floor - 30, 48); ctx.fillStyle = 'rgba(255,220,120,0.9)'; ctx.fill();
+    ctx.fillStyle = 'rgba(20,8,36,0.6)'; for (let k = 0; k < 7; k++) { const bw = 26 + (k * 13) % 20, bh = 30 + (k * 31) % 56; ctx.fillRect(x + k * 36 - 6, floor - bh, bw, bh); ctx.fillStyle = 'rgba(255,200,90,0.7)'; ctx.fillRect(x + k * 36, floor - bh + 8, 6, 7); ctx.fillStyle = 'rgba(20,8,36,0.6)'; }
+    for (let k = 0; k < 6; k++) { const q = (t * 0.4 + k / 6) % 1; ctx.fillStyle = 'rgba(30,10,30,' + (0.7 * (1 - q)) + ')'; const bx = x + ((k * 71 + t * 40) % w), by = y + 26 + (k % 3) * 20 + Math.sin(t * 5 + k) * 5; ctx.beginPath(); ctx.moveTo(bx - 9, by); ctx.quadraticCurveTo(bx - 4, by - 6 - Math.sin(t * 14 + k) * 4, bx, by); ctx.quadraticCurveTo(bx + 4, by - 6 - Math.sin(t * 14 + k) * 4, bx + 9, by); ctx.quadraticCurveTo(bx, by + 1, bx - 9, by); ctx.fill(); }
+  } else {      // a red night with lightning
+    const flash = (t % 3.1) < 0.14; if (flash) { ctx.fillStyle = 'rgba(255,210,210,0.35)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#fff3c0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + 40, y); ctx.lineTo(x + 58, y + 36); ctx.lineTo(x + 42, y + 44); ctx.lineTo(x + 64, y + 90); ctx.stroke(); }
+    circ(x + w - 40, y + 40, 22); ctx.fillStyle = '#ff5a5a'; ctx.fill(); circ(x + w - 32, y + 35, 18); ctx.fillStyle = 'rgba(30,0,10,0.55)'; ctx.fill();
+  }
+  ctx.fillStyle = i === 0 ? '#2e8a3a' : '#231030'; ctx.fillRect(x, floor, w, y + h - floor); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x, floor, w, 3);
+  if (i === 0) {
+    mzHero(cx - 44, floor - 22 - Math.abs(Math.sin(t * 3)) * 14, 1.45, 1); mzBall(cx + 48, floor - 19, 19, '#7cc46a', t * 0.5, -1);
+    for (let k = 0; k < 3; k++) { const q = (t * 0.5 + k / 3) % 1; ctx.globalAlpha = 1 - q; txt('z', cx + 66 + q * 20, floor - 40 - q * 34, 12 + q * 10, '#ffffff', 'center', 4); ctx.globalAlpha = 1; }
+  } else if (i === 1) {
+    mzHero(x + 42, floor - 22 - Math.abs(Math.sin(t * 5)) * 7, 1.35, 1);
+    for (let k = 2; k >= 0; k--) { const zx = x + 112 + k * 40 + Math.sin(t * 2 + k) * 5; mzBall(zx, floor - 18 - k, 18 - k, ['#7cc46a', '#a3d46e', '#8fae6a'][k], t * 1.3 + k, -1); }
+  } else {
+    const br = 46 + Math.sin(t * 2.4) * 3, bx = cx + 26, by = floor - br - 4;
+    mzBall(bx, by, br, '#8a1a3a', t * 0.6, -1);
+    ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 16; ctx.fillStyle = '#ffd21e'; for (const d of [-1, 1]) { circ(bx - 6 + d * br * 0.33, by - br * 0.11, 4.5 + Math.sin(t * 9)); ctx.fill(); } ctx.restore();
+    ctx.beginPath(); ctx.moveTo(bx - 24, by - br + 2); ctx.lineTo(bx - 28, by - br - 22); ctx.lineTo(bx - 12, by - br - 10); ctx.lineTo(bx, by - br - 28); ctx.lineTo(bx + 12, by - br - 10); ctx.lineTo(bx + 28, by - br - 22); ctx.lineTo(bx + 24, by - br + 2); ctx.closePath(); fs('#ffd21e', 3);
+    mzHero(x + 34, floor - 20 - Math.abs(Math.sin(t * 8)) * 3, 1.15, 1);
+    for (let k = 0; k < 11; k++) { const fx = x + 8 + k * 22, fh = 16 + Math.sin(t * 9 + k * 1.7) * 7 + (k % 3) * 4; for (const [sc, c] of [[1, '#ff5a1e'], [0.55, '#ffd21e']]) { ctx.beginPath(); ctx.moveTo(fx - 11 * sc, y + h); ctx.quadraticCurveTo(fx - 9 * sc, y + h - fh * sc, fx + Math.sin(t * 7 + k) * 4, y + h - fh * 1.5 * sc); ctx.quadraticCurveTo(fx + 9 * sc, y + h - fh * sc, fx + 11 * sc, y + h); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); } }
+  }
+}
 function drawDiff() {
-  heading('CHOOSE DIFFICULTY', 66, UI.gold, 40); ui('You pick this every time you start a run', W / 2, 106, 16, UI.dim, 'center', 800);
+  const t = G.t, age = diffShownAt ? (Date.now() - diffShownAt) / 1000 : 9, hot = DIFFS[Diff.sel].col;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const bg = ctx.createLinearGradient(0, 0, 0, cv.height); bg.addColorStop(0, '#171040'); bg.addColorStop(0.6, '#2a1552'); bg.addColorStop(1, '#0c0a24'); ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+  for (let k = 0; k < 44; k++) { const q = (t * (0.05 + (k % 5) * 0.015 + Diff.sel * 0.03) + k * 0.217) % 1, ex = (k * 131 + Math.sin(t + k) * 22) % W, ey = H - q * (H + 40); ctx.globalAlpha = 0.6 * (1 - q); ctx.fillStyle = hot; circ(ex, ey, 1.5 + (k % 3)); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  const was = uiSurf; uiSurf = 'force-dark';
+  ctx.save(); ctx.shadowColor = hot; ctx.shadowBlur = 26; txt('CHOOSE DIFFICULTY', W / 2, 42 + Math.sin(t * 2) * 2, 44, '#ffd21e', 'center', 11); ctx.restore();
+  ui('You pick this every time you start a run', W / 2, 78, 13, '#c9c0ff', 'center', 800);
   DIFFS.forEach((d, i) => {
-    const [x, y, w, h] = DIFF_CARD(i), hv = !touchUI && inRect(mouse.x, mouse.y, [x, y, w, h]); if (hv) { uiHover = true; Diff.sel = i; }
-    const sel = Diff.sel === i, lift = sel ? -6 : 0;
-    panel(x, y + lift, w, h, { accent: d.col, border: sel ? d.col : null });
-    ui(d.name, x + w / 2, y + lift + 40, 32, INK, 'center', 900);
-    circ(x + w / 2, y + lift + 108, 38); fs(d.col, 4); ui(i === 0 ? 'x1' : i === 1 ? 'x3' : 'x7', x + w / 2, y + lift + 110, 30, '#ffffff', 'center', 900);
-    d.lines.forEach((l, k) => ui(l, x + w / 2, y + lift + 174 + k * 28, 15, k === 0 ? INK : '#5b6394', 'center', k === 0 ? 900 : 700));
-    if (!touchUI) keyChip(String(i + 1), x + w / 2 - 12, y + lift + 262, false);
+    const r = DIFF_CARD(i), [x, y, w, h] = r, hv = !touchUI && inRect(mouse.x, mouse.y, r), L = DIFF_LOOK[i]; if (hv) { uiHover = true; Diff.sel = i; }
+    const sel = Diff.sel === i, come = clamp((age - i * 0.09) * 3.2, 0, 1), ease = 1 - Math.pow(1 - come, 3), lift = (1 - ease) * 430 - (sel ? 8 : Math.sin(t * 1.8 + i * 1.6) * 2);
+    ctx.save(); ctx.translate(x + w / 2 + (sel && i === 2 ? Math.sin(t * 34) * 0.9 : 0), y + h / 2 + lift); const sc = sel ? 1.03 : 1; ctx.scale(sc, sc); ctx.translate(-(x + w / 2), -(y + h / 2));
+    if (sel) { ctx.save(); ctx.shadowColor = d.col; ctx.shadowBlur = 34; rr(x, y, w, h, 20); ctx.fillStyle = d.col; ctx.fill(); ctx.restore(); }
+    rr(x, y + 7, w, h, 20); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill(); rr(x, y, w, h, 20); ctx.fillStyle = '#17122f'; ctx.fill();
+    ctx.save(); rr(x, y, w, h, 20); ctx.clip(); diffArt(i, x, y, w, 152, t + i * 0.6);
+    if (sel) { const sx = x - 90 + ((t * 300) % (w + 240)); ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx + 36, y); ctx.lineTo(sx - 34, y + h); ctx.lineTo(sx - 70, y + h); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    rr(x + 10, y + 10, uiW(L.tag, 11) + 20, 21, 10); ctx.fillStyle = 'rgba(10,8,30,0.75)'; ctx.fill(); ui(L.tag, x + 20, y + 21, 11, '#ffffff', 'left', 900);
+    ctx.beginPath(); ctx.moveTo(x - 2, y + 142); ctx.lineTo(x + w + 2, y + 133); ctx.lineTo(x + w + 2, y + 177); ctx.lineTo(x - 2, y + 186); ctx.closePath(); ctx.fillStyle = d.col; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    ctx.save(); ctx.translate(x + w / 2, y + 160); ctx.rotate(-0.038); txt(d.name, 0, 0, 30, '#ffffff', 'center', 8); ctx.restore();
+    [['DAMAGE', L.pips], ['ZOMBIES', L.pips], ['COINS', L.pips]].forEach(([name, n], k) => {
+      const yy = y + 204 + k * 21; ui(name, x + 18, yy, 11.5, '#c9c0ff', 'left', 900);
+      for (let p = 0; p < 3; p++) { const px = x + w - 96 + p * 27, lit = p < n; rr(px, yy - 6, 23, 11, 5); ctx.fillStyle = lit ? (k === 2 ? '#ffd21e' : d.col) : '#35305c'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); if (lit) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(px + 3, yy - 4, 17, 3); } }
+    });
+    ui(d.lines[i ? 0 : 1], x + w / 2, y + 270, 11.5, '#ffffff', 'center', 800); ui(d.lines[2], x + w / 2, y + 289, 12, i ? '#ffd21e' : '#8fe6a8', 'center', 900);
+    const pl = sel ? 1 + Math.sin(t * 7) * 0.025 : 1; ctx.save(); ctx.translate(x + w / 2, y + h - 29); ctx.scale(pl, pl);
+    rr(-w / 2 + 14, -17, w - 28, 39, 13); ctx.fillStyle = INK; ctx.fill(); rr(-w / 2 + 14, -21, w - 28, 39, 13); ctx.fillStyle = sel ? '#ffe04a' : '#ffc51e'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'; rr(-w / 2 + 18, -18, w - 36, 12, 7); ctx.fill();
+    txt('PICK', 0, -2, 22, '#fffbe8', 'center', 7); ctx.restore();
+    if (!touchUI) keyChip(String(i + 1), x + w - 34, y + 21, false);
+    rr(x, y, w, h, 20); ctx.strokeStyle = sel ? '#ffffff' : INK; ctx.lineWidth = sel ? 4 : 3.5; ctx.stroke();
+    ctx.restore();
   });
+  uiSurf = was;
   button(DIFF_BACK(), 'BACK', { hint: 'Esc' });
 }
 function diffClick(x, y) { if (inRect(x, y, DIFF_BACK())) { diffBack(); return; } DIFFS.forEach((d, i) => { if (inRect(x, y, DIFF_CARD(i))) Diff.pick(i); }); }
@@ -4307,7 +4366,25 @@ TR_ROWS.push(
 ["MAKE A ROOM","创建房间","कमरा बनाएँ","CREAR SALA","CRÉER UN SALON","أنشئ غرفة","রুম বানাও","CRIAR SALA","СОЗДАТЬ КОМНАТУ","کمرہ بنائیں","BUAT RUANG","RAUM ERSTELLEN"],
 ["JOIN WITH CODE","用房间码加入","कोड से जुड़ें","UNIRSE CON CÓDIGO","REJOINDRE AVEC CODE","انضم بالرمز","কোড দিয়ে যোগ দাও","ENTRAR COM CÓDIGO","ВОЙТИ ПО КОДУ","کوڈ سے شامل ہوں","GABUNG DENGAN KODE","MIT CODE BEITRETEN"],
 ["Make a room and give your friends the 5-letter code, or type the code they gave you.","创建房间并把5位房间码发给好友，或输入他们给你的房间码。","कमरा बनाकर दोस्तों को 5 अक्षरों का कोड दें, या उनका दिया कोड लिखें।","Crea una sala y da el código de 5 letras a tus amigos, o escribe el suyo.","Créez un salon et donnez le code à 5 lettres, ou tapez le leur.","أنشئ غرفة وأعطِ أصدقاءك الرمز المكوّن من 5 أحرف، أو اكتب رمزهم.","রুম বানিয়ে বন্ধুদের ৫ অক্ষরের কোড দাও, বা তাদের কোড লেখো।","Crie uma sala e passe o código de 5 letras, ou digite o deles.","Создай комнату и дай друзьям код из 5 букв или введи их код.","کمرہ بنا کر دوستوں کو 5 حرفی کوڈ دیں، یا ان کا کوڈ لکھیں۔","Buat ruang dan beri teman kode 5 huruf, atau ketik kode mereka.","Erstelle einen Raum und gib den 5-stelligen Code weiter, oder tippe ihren ein."],
-["Sent. Thank you!","已发送，谢谢！","भेज दिया। धन्यवाद!","Enviado. ¡Gracias!","Envoyé. Merci !","تم الإرسال. شكرًا!","পাঠানো হয়েছে। ধন্যবাদ!","Enviado. Obrigado!","Отправлено. Спасибо!","بھیج دیا۔ شکریہ!","Terkirim. Terima kasih!","Gesendet. Danke!"]);
+["Sent. Thank you!","已发送，谢谢！","भेज दिया। धन्यवाद!","Enviado. ¡Gracias!","Envoyé. Merci !","تم الإرسال. شكرًا!","পাঠানো হয়েছে। ধন্যবাদ!","Enviado. Obrigado!","Отправлено. Спасибо!","بھیج دیا۔ شکریہ!","Terkirim. Terima kasih!","Gesendet. Danke!"],
+["CREATE PARTY","创建队伍","पार्टी बनाओ","CREAR GRUPO","CRÉER UN GROUPE","إنشاء فريق","পার্টি বানাও","CRIAR GRUPO","СОЗДАТЬ ГРУППУ","پارٹی بنائیں","BUAT PARTY","PARTY ERSTELLEN"],
+["MAKE A PARTY","新建队伍","नई पार्टी","HACER UN GRUPO","FAIRE UN GROUPE","اصنع فريقًا","নতুন পার্টি","FAZER UM GRUPO","НОВАЯ ГРУППА","نئی پارٹی","BIKIN PARTY","PARTY GRÜNDEN"],
+["Party","队伍","पार्टी","Grupo","Groupe","الفريق","পার্টি","Grupo","Группа","پارٹی","Party","Party"],
+["Make a party and give your friends the 5-letter code, or type the code they gave you. Up to # players.","创建队伍并把5位代码告诉朋友，或输入他们给你的代码。最多 # 人。","पार्टी बनाओ और दोस्तों को 5 अक्षर का कोड दो, या उनका कोड लिखो। ज़्यादा से ज़्यादा # खिलाड़ी।","Crea un grupo y pasa el código de 5 letras a tus amigos, o escribe el suyo. Hasta # jugadores.","Crée un groupe et donne le code à 5 lettres à tes amis, ou tape le leur. Jusqu'à # joueurs.","أنشئ فريقًا وأعط أصدقاءك الرمز المكوّن من 5 أحرف، أو اكتب رمزهم. حتى # لاعبين.","পার্টি বানিয়ে বন্ধুদের ৫ অক্ষরের কোড দাও, বা তাদের কোড লেখো। সর্বোচ্চ # জন।","Crie um grupo e passe o código de 5 letras aos amigos, ou digite o deles. Até # jogadores.","Создай группу и дай друзьям код из 5 букв или введи их код. До # игроков.","پارٹی بنا کر دوستوں کو 5 حرفی کوڈ دیں، یا ان کا کوڈ لکھیں۔ زیادہ سے زیادہ # کھلاڑی۔","Buat party dan beri teman kode 5 huruf, atau ketik kode mereka. Maksimal # pemain.","Gründe eine Party und gib Freunden den 5-stelligen Code, oder tippe ihren ein. Bis zu # Spieler."],
+["Sign in to play with friends","登录后和朋友一起玩","दोस्तों के साथ खेलने के लिए साइन इन करो","Inicia sesión para jugar con amigos","Connecte-toi pour jouer avec tes amis","سجّل الدخول للعب مع الأصدقاء","বন্ধুদের সাথে খেলতে সাইন ইন করো","Entre para jogar com amigos","Войди, чтобы играть с друзьями","دوستوں کے ساتھ کھیلنے کے لیے سائن ان کریں","Masuk untuk main bareng teman","Melde dich an, um mit Freunden zu spielen"],
+["PARTY CODE","队伍代码","पार्टी कोड","CÓDIGO DEL GRUPO","CODE DU GROUPE","رمز الفريق","পার্টি কোড","CÓDIGO DO GRUPO","КОД ГРУППЫ","پارٹی کوڈ","KODE PARTY","PARTY-CODE"],
+["Empty spot","空位","खाली जगह","Hueco libre","Place libre","مكان فارغ","খালি জায়গা","Vaga livre","Свободно","خالی جگہ","Tempat kosong","Freier Platz"],
+["WHAT DO YOU WANT TO PLAY?","想玩什么？","क्या खेलना है?","¿A QUÉ QUIERES JUGAR?","À QUOI VEUX-TU JOUER ?","ماذا تريد أن تلعب؟","কী খেলতে চাও?","O QUE VOCÊ QUER JOGAR?","ВО ЧТО ИГРАЕМ?","کیا کھیلنا ہے؟","MAU MAIN APA?","WAS WILLST DU SPIELEN?"],
+["THE LEADER PICKS THE GAME","由队长选择游戏","खेल लीडर चुनता है","EL LÍDER ELIGE EL JUEGO","LE CHEF CHOISIT LE JEU","القائد يختار اللعبة","লিডার খেলা বাছে","O LÍDER ESCOLHE O JOGO","ИГРУ ВЫБИРАЕТ ЛИДЕР","کھیل لیڈر چنتا ہے","KETUA YANG MEMILIH","DER ANFÜHRER WÄHLT"],
+["Waiting for the leader to start","等待队长开始","लीडर के शुरू करने का इंतज़ार","Esperando a que empiece el líder","En attente du chef","بانتظار أن يبدأ القائد","লিডারের শুরুর অপেক্ষা","Esperando o líder começar","Ждём, пока лидер начнёт","لیڈر کے شروع کرنے کا انتظار","Menunggu ketua memulai","Warten auf den Anführer"],
+["PICK GUNS","选枪","बंदूकें चुनो","ELEGIR ARMAS","CHOISIR LES ARMES","اختر الأسلحة","বন্দুক বাছো","ESCOLHER ARMAS","ВЫБРАТЬ ОРУЖИЕ","بندوقیں چنیں","PILIH SENJATA","WAFFEN WÄHLEN"],
+["INSTALL APP","安装应用","ऐप इंस्टॉल करो","INSTALAR APP","INSTALLER","تثبيت التطبيق","অ্যাপ ইনস্টল","INSTALAR APP","УСТАНОВИТЬ","ایپ انسٹال کریں","PASANG APLIKASI","APP INSTALLIEREN"],
+["CHILL","轻松","आराम","TRANQUI","TRANQUILLE","هادئ","আরাম","SUAVE","СПОКОЙНО","آرام","SANTAI","ENTSPANNT"],
+["TOUGH","硬仗","कड़ा","DURO","CORSÉ","قاسٍ","কঠিন","PUXADO","ЖЁСТКО","سخت","BERAT","HART"],
+["BRUTAL","残酷","बेरहम","BRUTAL","BRUTAL","وحشي","নির্মম","BRUTAL","БЕСПОЩАДНО","بے رحم","BRUTAL","BRUTAL"],
+["DAMAGE","伤害","नुकसान","DAÑO","DÉGÂTS","الضرر","ক্ষতি","DANO","УРОН","نقصان","KERUSAKAN","SCHADEN"],
+["COINS","金币","सिक्के","MONEDAS","PIÈCES","العملات","কয়েন","MOEDAS","МОНЕТЫ","سکے","KOIN","MÜNZEN"],
+["PICK","选这个","चुनो","ELEGIR","CHOISIR","اختر","বাছো","ESCOLHER","ВЗЯТЬ","چنیں","PILIH","WÄHLEN"]);
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
 let TR_EXACT = new Map(), TR_PATS = [], TR_CACHE = new Map();
@@ -4938,7 +5015,7 @@ const Ach = {
 };
 Ach.load(); if (Bank.achIn) { Ach.mergeFrom(Bank.achIn); Bank.achIn = null; } Ach.sync();
 const CAREER_UI = { sure: false };
-const careerBtn = () => [48, 394, 130, 48];
+const careerBtn = () => [48, 396, 130, 42];
 const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46], CAREER_PRES = [W / 2 - 140, 456, 280, 40];
 function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; CAREER_UI.psure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
 function startCareer(resume) {
@@ -5103,8 +5180,7 @@ function onKey(code) {
   if (screen === 'careerwin') { if (G.endT > 0.8) { if (code === 'Enter' || code === 'Space') careerKeepGoing(); else if (code === 'Escape') toTitle(); } return; }
   if (screen === 'careermenu') { if (code === 'Enter' || code === 'Space') startCareer(true); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'reward') { if (code === 'Enter' || code === 'Space') rewardAct(); else if (code === 'Digit2') giftClaim('day'); else if (code === 'Digit3') giftClaim('week'); else if (code === 'Escape' || code === 'Backspace') { Streak.got = 0; Gifts.got = ''; screen = 'title'; } return; }
-  if (screen === 'qpick') { if (code === 'Digit2' || code === 'Numpad2') startQuick(2); else if (code === 'Digit3' || code === 'Numpad3') startQuick(3); else if (code === 'Escape' || code === 'Backspace') { QP.cancelled = true; screen = 'title'; } return; }
-  if (screen === 'lobby') { if (code === 'Enter' && Net.isLead() && !Net.quick) Net.start(); else if (code === 'Escape' || code === 'Backspace') toTitle(); return; }
+  if (screen === 'lobby') { if (code === 'Enter' && Net.isLead()) Net.start(); else if (code === 'Escape' || code === 'Backspace') toTitle(); return; }
   if (screen === 'create') {
     const ti = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(code);
     if (ti >= 0) { const t = ED_TOOLS[ti]; if (EDS.tool === ti && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = ti; }
@@ -5120,7 +5196,6 @@ function onKey(code) {
   if (modeScreenKey(code)) return;
   if (menuScreenKey(code)) return;
   if (extraScreenKey(code)) return;
-  if (screen === 'modehow') { howKey(code); return; }
   if (screen === 'over' && code === 'KeyX' && G.endT > 0.6 && !G.custom) { shareRun(); return; }
   if (screen === 'controls') { if (code === 'Enter' || code === 'Space') startRun(menuSel + 1); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'play') {
@@ -5169,7 +5244,6 @@ function onClickMenu() {
     else { const hi = hotbarHit(mouse.x, mouse.y); if (hi >= 0) { pendingSlot = hi + 1; mouse.l = false; } else if (!touchUI && !paused && soloControls()) { const hb = hudBtns().find(b => inRect(mouse.x, mouse.y, b.r)); if (hb) { emoteMenu = hb.k; emoteSel = 0; dancePage = 0; mouse.l = false; SFX.play('menu'); } } }      // clicking a slot holds it (no shot)
     return;
   }
-  if (screen === 'qpick') { if (inRect(mouse.x, mouse.y, MENU_BACK)) { QP.cancelled = true; screen = 'title'; } else [0, 1].forEach(i => { if (inRect(mouse.x, mouse.y, qpCard(i))) startQuick(i + 2); }); return; }
   if (screen === 'lang') { langClick(mouse.x, mouse.y); return; }
   if (screen === 'skins') { skinsClick(mouse.x, mouse.y); return; }
   if (screen === 'book') { bookClick(mouse.x, mouse.y); return; }
@@ -5180,7 +5254,6 @@ function onClickMenu() {
   if (G.custom && (screen === 'lvdone' || screen === 'over')) { customEndClick(mouse.x, mouse.y); return; }
   if (screen === 'daily') { if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
   if (screen === 'modes') { modesClick(mouse.x, mouse.y); return; }
-  if (screen === 'modehow') { howClick(mouse.x, mouse.y); return; }
   if (screen === 'rushpick') { rushPickClick(mouse.x, mouse.y); return; }
   if (screen === 'rushreward') { rushRewardClick(mouse.x, mouse.y); return; }
   if (screen === 'moderanks') { modeRanksClick(mouse.x, mouse.y); return; }
@@ -5196,14 +5269,13 @@ function onClickMenu() {
   if (screen === 'more') { moreClick(mouse.x, mouse.y); return; }
   if (extraScreenClick(mouse.x, mouse.y)) return;
   if (screen === 'intro') { introClick(mouse.x, mouse.y); return; }
-  if (screen === 'title' && inRect(mouse.x, mouse.y, HOWTO_BTN)) { startTutorial(); return; }
   if (screen === 'title') { const eb = titleExtras().find(b => inRect(mouse.x, mouse.y, b.r)); if (eb) { SFX.play('menu'); eb.go(); return; } }
   if (screen === 'title' && Account.on() && inRect(mouse.x, mouse.y, ACCT_BTN)) { openAccount(); return; }
-  if (CONFIG.online && screen === 'title' && Account.user && inRect(mouse.x, mouse.y, FRIENDS_BTN)) { openFriends(); return; }
   if (screen === 'lobby') {
     lobFriends().forEach((fr, i) => { if (inRect(mouse.x, mouse.y, lobFriend(i)) && !LOB.invited[fr.username]) { LOB.invited[fr.username] = true; LOB.msg = ''; Inbox.invite(fr.username).catch(e => { LOB.invited[fr.username] = false; LOB.msg = e.message; }); SFX.play('menu'); } });
-    if (Net.quick) { if (inRect(mouse.x, mouse.y, LOB_BOTS)) playWithBots(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_Q)) toTitle(); return; }
-    if (Net.isLead() && inRect(mouse.x, mouse.y, LOB_DIFF)) { Net.diff = (Net.diff + 1) % 3; SFX.play('menu'); if (Net.mode) Net.send('room', { m: Net.mode, d: Net.diff }); return; } if (Net.isLead() && inRect(mouse.x, mouse.y, LOB_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_P)) toTitle(); return;
+    if (Net.isLead()) { const k = PARTY_GAMES.findIndex((g, i) => inRect(mouse.x, mouse.y, LOB_GAME(i))); if (k >= 0) { pickPartyGame(PARTY_GAMES[k][0]); return; } }
+    if (Net.mode === 'rush' && inRect(mouse.x, mouse.y, LOB_GUNS)) { screen = 'rushpick'; SFX.play('select'); return; }
+    if (Net.isLead() && inRect(mouse.x, mouse.y, LOB_DIFF)) { Net.diff = (Net.diff + 1) % 3; SFX.play('menu'); Net.send('room', { m: Net.mode, d: Net.diff }); return; } if (Net.isLead() && inRect(mouse.x, mouse.y, LOB_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_P)) toTitle(); return;
   }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
@@ -5285,8 +5357,8 @@ const WEEKLY = { id: 'weekly', name: 'WEEKLY CHALLENGE', col: '#b050ff' }; MODE_
 const isRun = id => id === 'daily' || id === 'weekly';      // a race to the exit on a map everyone shares
 const weekKey = () => { const d = new Date(); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };      // the Monday of this week (UTC)
 const runDay = id => id === 'weekly' ? weekKey() : utcDay();
-const WEEKLY_BTN = [W / 2 - 290, 476, 360, 50];
-const MODES_BTN = [188, 394, 130, 48];
+const WEEKLY_BTN = [W / 2 - 290, 480, 360, 46];
+const MODES_BTN = [188, 396, 130, 42];
 const RUSH_GUNS = ['shotgun', 'smg', 'rifle', 'revolver', 'sniper', 'flamer', 'launcher', 'raygun'];
 const SURV_POOL = ['walker', 'runner', 'spitter', 'crawler', 'brute', 'exploder', 'shield', 'jumper', 'flyer', 'charger', 'screamer', 'tank', 'berserker', 'summoner', 'juggernaut'];
 const DEF_POOL = ['walker', 'runner', 'crawler', 'shield', 'brute', 'exploder', 'berserker', 'tank', 'juggernaut'];
@@ -5317,7 +5389,7 @@ const ModeScores = {      // best results, saved on this device
 // ----- the GAME MODES screen: four big animated cards -----
 let modeSel = -1, modeShownAt = 0;
 function openModes() { screen = 'modes'; modeSel = -1; modeShownAt = Date.now(); SFX.play('select'); }
-const modeCard = i => [W / 2 - 466 + i * 236, 106, 224, 362], MODE_RANKS_BTN = [W / 2 + 100, 478, 220, 46];
+const modeCard = i => [W / 2 - 466 + i * 236, 96, 224, 362], MODE_RANKS_BTN = [W / 2 + 100, 481, 220, 44];
 const MODE_LOOK = [      // sky colours of each card, a tag on top and how hard it is (flames out of 3)
   { sky: ['#5a0d1c', '#c8262c'], tag: 'FIGHT', heat: 3 }, { sky: ['#7a3c00', '#ffb02a'], tag: 'NEW EVERY DAY', heat: 1 },
   { sky: ['#0b3a2a', '#2fb84a'], tag: 'ENDLESS', heat: 2 }, { sky: ['#10245a', '#2f8bff'], tag: 'BUILD + DEFEND', heat: 2 },
@@ -5377,6 +5449,7 @@ function drawModes() {
   const was = uiSurf; uiSurf = 'force-dark';
   ctx.save(); ctx.shadowColor = 'rgba(255,150,40,0.85)'; ctx.shadowBlur = 26; txt('GAME MODES', W / 2, 38 + Math.sin(t * 2) * 2, 48, '#ffd21e', 'center', 11); ctx.restore();
   ui('PICK YOUR FIGHT  ·  Easy, Medium or Hard  ·  your career is safe', W / 2, 71, 12, '#c9c0ff', 'center', 800);
+  if (CONFIG.online && Account.on()) button(MODES_PARTY_BTN, 'CREATE PARTY', { size: 15, primary: true });
   MODES.forEach((m, i) => {
     const r = modeCard(i), hv = !touchUI && inRect(mouse.x, mouse.y, r), on = hv || modeSel === i, L = MODE_LOOK[i], [x, y, w, h] = r; if (hv) uiHover = true;
     const come = clamp((age - i * 0.08) * 3.2, 0, 1), ease = 1 - Math.pow(1 - come, 3), lift = (1 - ease) * 420 - (on ? 9 : Math.sin(t * 1.8 + i * 1.3) * 2);
@@ -5410,10 +5483,11 @@ function drawModes() {
 }
 const ctxW = s => uiW(s, 11);
 const askMode = (id, guns) => Diff.ask(() => beginMode(id, guns, Diff.cur), () => { toTitle(); openModes(); });
-function chooseMode(id) { if (id === 'rush') { screen = 'rushpick'; SFX.play('select'); } else if (askHow()) openHow(id); else askMode(id); }
+function chooseMode(id) { if (id === 'rush') { screen = 'rushpick'; SFX.play('select'); } else askMode(id); }
 function modesClick(x, y) {
   if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
   if (Account.on() && inRect(x, y, MODE_RANKS_BTN)) { openModeRanks(MRANKS.mode); return; }
+  if (CONFIG.online && Account.on() && inRect(x, y, MODES_PARTY_BTN)) { SFX.play('menu'); openParty(modeSel >= 0 ? MODES[modeSel].id : 'rush'); return; }
   MODES.forEach((m, i) => { if (inRect(x, y, modeCard(i))) chooseMode(m.id); });
   if (inRect(x, y, WEEKLY_BTN)) chooseMode('weekly');
 }
@@ -5422,10 +5496,11 @@ function rushToggle(id) { const i = RUSH_PICK.indexOf(id); if (i >= 0) RUSH_PICK
 function drawRushPick() {
   heading('PICK 3 GUNS', 70, UI.text, 36); ui('Every gun is equally strong here: pick the style you like. You also get your pistol, 3 bandages and 3 shields.', W / 2, 112, 13, UI.dim, 'center', 700);
   RUSH_GUNS.forEach((id, i) => { const r = rushCard(i), on = RUSH_PICK.includes(id); if (!touchUI && inRect(mouse.x, mouse.y, r)) uiHover = true; panel(r[0], r[1], r[2], r[3], { fill: on ? '#fff3b0' : '#ffffff', border: on ? UI.gold : null }); ui(GUNS[id].name, r[0] + r[2] / 2, r[1] + 36, 16, INK, 'center', 900); ui(on ? 'CHOSEN' : (i + 1) + '', r[0] + r[2] / 2, r[1] + 72, 12, on ? '#c08a00' : '#6b7299', 'center', 900); });
-  button(RUSH_BACK, 'BACK', { hint: 'Esc' }); button(RUSH_GO, RUSH_PICK.length === 3 ? 'START' : 'PICK ' + (3 - RUSH_PICK.length) + ' MORE', { primary: RUSH_PICK.length === 3, hint: 'ENTER' });
+  button(RUSH_BACK, 'BACK', { hint: 'Esc' }); button(RUSH_GO, RUSH_PICK.length === 3 ? (inPartyLobby() ? 'DONE' : 'START') : 'PICK ' + (3 - RUSH_PICK.length) + ' MORE', { primary: RUSH_PICK.length === 3, hint: 'ENTER' });
 }
-function rushStart() { if (RUSH_PICK.length !== 3) return; if (askHow()) openHow('rush', RUSH_PICK.slice()); else askMode('rush', RUSH_PICK.slice()); }
-function rushPickClick(x, y) { if (inRect(x, y, RUSH_BACK)) { screen = 'modes'; return; } if (inRect(x, y, RUSH_GO)) { rushStart(); return; } RUSH_GUNS.forEach((id, i) => { if (inRect(x, y, rushCard(i))) rushToggle(id); }); }
+const inPartyLobby = () => Net.online && !Net.playing;
+function rushStart() { if (RUSH_PICK.length !== 3) return; if (inPartyLobby()) { screen = 'lobby'; SFX.play('select'); } else askMode('rush', RUSH_PICK.slice()); }
+function rushPickClick(x, y) { if (inRect(x, y, RUSH_BACK)) { screen = inPartyLobby() ? 'lobby' : 'modes'; return; } if (inRect(x, y, RUSH_GO)) { rushStart(); return; } RUSH_GUNS.forEach((id, i) => { if (inRect(x, y, rushCard(i))) rushToggle(id); }); }
 
 const giveModeGun = (p, id, res) => { const g = { id, mag: GUNS[id].mag, res: res === undefined ? GUNS[id].ammo * 4 : res, lv: 0 }, eq = modeEq(id); if (eq) g.eq = eq; p.guns.push(g); };
 function beginMode(id, guns, diff, day) {
@@ -5703,7 +5778,7 @@ function drawModeRanks() {
 function modeRanksClick(x, y) { if (inRect(x, y, MENU_BACK)) { screen = 'modes'; return; } if (inRect(x, y, MR_DIFF)) { MRANKS.diff = (MRANKS.diff + 1) % 3; openModeRanks(MRANKS.mode); return; } if (inRect(x, y, MR_PARTY)) { MRANKS.party = MRANKS.party % 4 + 1; openModeRanks(MRANKS.mode); return; } MR_MODES.forEach((id, i) => { if (inRect(x, y, mrTab(i))) openModeRanks(id); }); }
 function modeScreenKey(code) {      // keys on the mode screens
   if (screen === 'modes') { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code); if (i >= 0) chooseMode(MODES[i].id); else if (code === 'Digit5') chooseMode('weekly'); else if (code === 'ArrowRight' || code === 'KeyD') { modeSel = (modeSel + 1) % 4; SFX.play('menu'); } else if (code === 'ArrowLeft' || code === 'KeyA') { modeSel = modeSel < 0 ? 3 : (modeSel + 3) % 4; SFX.play('menu'); } else if ((code === 'Enter' || code === 'Space') && modeSel >= 0) chooseMode(MODES[modeSel].id); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return true; }
-  if (screen === 'rushpick') { const d = /^Digit([1-8])$/.exec(code); if (d) rushToggle(RUSH_GUNS[+d[1] - 1]); else if (code === 'Enter' || code === 'Space') rushStart(); else if (code === 'Escape' || code === 'Backspace') screen = 'modes'; return true; }
+  if (screen === 'rushpick') { const d = /^Digit([1-8])$/.exec(code); if (d) rushToggle(RUSH_GUNS[+d[1] - 1]); else if (code === 'Enter' || code === 'Space') rushStart(); else if (code === 'Escape' || code === 'Backspace') screen = inPartyLobby() ? 'lobby' : 'modes'; return true; }
   if (screen === 'rushreward') { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(code); if (i >= 0) rushPickReward(i); else if (code === 'Escape') toTitle(); return true; }
   if (screen === 'moderanks') { if (code === 'Escape' || code === 'Backspace') screen = 'modes'; return true; }
   if (screen === 'modeover') { if (G.endT > 0.6) { if (code === 'Enter' || code === 'Space' || code === 'KeyR') retryMode(); else if (code === 'Escape') toTitle(); } return true; }
@@ -5716,58 +5791,33 @@ function modeScreenKey(code) {      // keys on the mode screens
 const COOP_MAX = 4;
 const coop = () => Net.online && Net.playing && !!G.mode && !Net.race;      // a shared mode world is running
 const waveMode = () => G && (G.mode === 'survival' || G.mode === 'defense');
-const HOW = { id: 'daily', guns: null, size: 2, msg: '', busy: false };
-const HOW_BTN = i => [W / 2 - 370 + i * 250, 190, 240, 170], HOW_SIZE = i => [W / 2 + 130 + i * 76, 372, 68, 36];
-const askHow = () => CONFIG.online && typeof process === 'undefined';      // the solo / friends / randoms screen (tests call it directly)
-function openHow(id, guns) { HOW.id = id; HOW.guns = guns || null; HOW.msg = ''; HOW.busy = false; screen = 'modehow'; SFX.play('select'); }
-function drawHow() {
-  const m = MODE_BY[HOW.id];
-  heading(m.name, 70, m.col, 42); ui('How do you want to play?', W / 2, 116, 15, UI.text, 'center', 800);
-  [['SOLO', 'Just you', 'Your own leaderboard'], ['FRIENDS', 'Up to 4 players', 'Make a room or join one'], ['RANDOMS', 'Meet other players', 'Pick how many below']].forEach(([t, a, b], i) => {
-    const r = HOW_BTN(i), hv = !touchUI && !HOW.busy && inRect(mouse.x, mouse.y, r), [x, y, w, h] = r; if (hv) uiHover = true;
-    panel(x, y - (hv ? 5 : 0), w, h, { accent: m.col, border: hv ? m.col : null }); const yy = y - (hv ? 5 : 0);
-    ui(t, x + w / 2, yy + 46, 26, m.col, 'center', 900); ui(a, x + w / 2, yy + 92, 14, INK, 'center', 800); ui(b, x + w / 2, yy + 118, 12, '#5b6394', 'center', 700); ui(touchUI ? 'Tap' : 'Press ' + (i + 1), x + w / 2, yy + h - 18, 11, '#6b7299', 'center', 700);
-  });
-  ui('Players with randoms:', W / 2 + 118, 391, 13, UI.text, 'right', 800); [2, 3, 4].forEach((n, i) => button(HOW_SIZE(i), '' + n, { size: 16, selected: HOW.size === n, primary: HOW.size === n }));
-  if (HOW.msg) pill(W / 2, 436, HOW.msg, UI.red, 'center', 13); else if (HOW.busy) pill(W / 2, 436, 'Connecting...', UI.gold, 'center', 13);
-  button(MENU_BACK, 'BACK', { hint: 'Esc' });
+// ----- CREATE PARTY: one box to make a party or join one with its 5-letter code (up to 4 friends) -----
+const PARTY = { mode: null };
+function openParty(mode) {
+  if (!CONFIG.online) return;
+  PARTY.mode = mode && MODE_BY[mode] ? mode : null;
+  if (!Account.user) { openAccount(); renderAccountBox('Sign in to play with friends'); return; }
+  openPartyBox();
 }
-function howSolo() { Net.leave(); askMode(HOW.id, HOW.guns); }
-function howSignIn() { if (Account.user && Account.profile) return true; HOW.msg = 'Sign in first to play with others (main menu, top left)'; SFX.play('menu'); if (Account.on()) openAccount(); return false; }
-function howFriends() { if (HOW.busy || !howSignIn()) return; HOW.msg = ''; openRoomBox(); }
-function howRandoms() {
-  if (HOW.busy || !howSignIn()) return; const id = HOW.id, size = HOW.size;
-  Diff.ask(() => { screen = 'modehow'; HOW.busy = true; HOW.msg = ''; Net.diff = Diff.cur; Net.pendingMode = id;
-    Net.quickPlay(size, id).then(() => { HOW.busy = false; if (screen !== 'modehow') { Net.leave(); return; } enterLobby(); SFX.play('select'); }).catch(e => { HOW.busy = false; HOW.msg = e.message; }); }, () => { screen = 'modehow'; });
+async function makeParty() {
+  await Net.open(Net.makeCode(), true, COOP_MAX); Net.mode = PARTY.mode; Net.diff = Diff.cur; enterLobby(); SFX.play('select');
 }
-function howClick(x, y) {
-  if (inRect(x, y, MENU_BACK)) { HOW.busy = false; screen = 'modes'; SFX.play('menu'); return; }
-  if (inRect(x, y, HOW_BTN(0))) howSolo(); else if (inRect(x, y, HOW_BTN(1))) howFriends(); else if (inRect(x, y, HOW_BTN(2))) howRandoms();
-  else [2, 3, 4].forEach((n, i) => { if (inRect(x, y, HOW_SIZE(i))) { HOW.size = n; SFX.play('menu'); } });
-}
-function howKey(code) {
-  if (code === 'Escape' || code === 'Backspace') { HOW.busy = false; screen = 'modes'; }
-  else if (code === 'Digit1') howSolo(); else if (code === 'Digit2') howFriends(); else if (code === 'Digit3') howRandoms();
-  else if (code === 'ArrowLeft') HOW.size = Math.max(2, HOW.size - 1); else if (code === 'ArrowRight') HOW.size = Math.min(4, HOW.size + 1);
-}
-// the box for making or joining a room by its code (also used by PLAY ONLINE)
-function openRoomBox(msg) {
+async function joinParty(code) { await Net.open(code, false, COOP_MAX); enterLobby(); SFX.play('select'); }
+function openPartyBox(msg) {
   buildAccountBox(); if (!acctBox) return; Inbox.want = true; Inbox.start();
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  acctBox.innerHTML = '<div class="card"><h2>Play with friends</h2><p>Make a room and give your friends the 5-letter code, or type the code they gave you.</p>' +
-    '<button class="main" data-a="make">MAKE A ROOM</button><input id="rcode" maxlength="5" placeholder="CODE" autocomplete="off" style="text-transform:uppercase;text-align:center"><button class="main" data-a="join">JOIN WITH CODE</button>' +
+  acctBox.innerHTML = '<div class="card"><h2>Party</h2><p>Make a party and give your friends the 5-letter code, or type the code they gave you. Up to ' + COOP_MAX + ' players.</p>' +
+    '<button class="main" data-a="make">MAKE A PARTY</button><input id="rcode" maxlength="5" placeholder="CODE" autocomplete="off" style="text-transform:uppercase;text-align:center"><button class="main" data-a="join">JOIN WITH CODE</button>' +
     '<div class="msg">' + esc(msg || '') + '</div><button data-a="close">BACK</button></div>';
   const act = async a => {
     if (a === 'close') { closeAccount(); return; }
     const code = (acctBox.querySelector('#rcode') || {}).value || '';
     acctBox.querySelectorAll('button').forEach(b => { b.disabled = true; });
-    try {
-      if (a === 'make') { Net.pendingMode = HOW.id; await new Promise(res => { closeAccount(); Diff.ask(() => { Net.diff = Diff.cur; res(); }, () => { screen = 'modehow'; }); }); await Net.open(Net.makeCode(), true, COOP_MAX); Net.mode = HOW.id; }
-      else { Net.pendingMode = null; await Net.open(code, false, COOP_MAX); }
-      closeAccount(); enterLobby(); SFX.play('select');
-    } catch (e) { openRoomBox(e.message); }
+    try { if (a === 'make') await makeParty(); else await joinParty(code); closeAccount(); }
+    catch (e) { openPartyBox(e.message); }
   };
   acctBox.querySelectorAll('button').forEach(b => b.addEventListener('click', () => act(b.getAttribute('data-a'))));
+  const inp = acctBox.querySelector('#rcode'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') act('join'); });
   acctBox.style.display = 'flex';
 }
 // what the leader tells everyone to load
@@ -7178,7 +7228,7 @@ const BOOK_TAB = n => [W / 2 - 394 + n * 158, 56, 150, 34];
 const bookCard = i => [W / 2 - 453 + (i % 5) * 182, 102 + Math.floor(i / 5) * 180, 174, 172];
 const gunCard = i => [W / 2 - 453 + (i % 4) * 228, 102 + Math.floor(i / 4) * 120, 220, 112];
 const mapCard = i => [W / 2 - 453 + (i % 3) * 304, 102 + Math.floor(i / 3) * 120, 296, 112];
-const BOOK_BTN = [W / 2 - 330, 150, 212, 76], SEASON_BTN = [30, 478, 172, 40], HOWTO_BTN = [W - 186, 14, 170, 42];      // BOOK is the first button of the MORE menu
+const BOOK_BTN = [286, 12, 104, 44], SEASON_BTN = [398, 12, 166, 44], PARTY_BTN = [W - 214, 12, 200, 48], INSTALL_BTN = [W - 214, 70, 200, 34], MODES_PARTY_BTN = [W - 206, 14, 190, 46];      // the top of the main menu + CREATE PARTY
 const bookList = () => BK.tab === 'bosses' ? BOOK_BOSSES : BK.tab === 'zombies' ? BOOK_Z : BK.tab === 'guns' ? BOOK_GUNS : BK.tab === 'maps' ? BOOK_PLACES : [];
 const bookPer = () => BK.tab === 'guns' ? 12 : BK.tab === 'maps' ? 9 : 10;      // bigger cards, fewer per page (the old ones were hard to read)
 const bookPages = () => BK.tab === 'stats' ? 1 : Math.ceil(bookList().length / bookPer());
@@ -10260,7 +10310,7 @@ function drawCard() {
   ctx.restore();
 }
 // ===== main menu: a night rooftop. Your hero swings on a grapple above the zombies. =====
-const PLAY_BTN = [48, 264, 270, 64], modeChip = i => [48 + i * 92, 336, 86, 50], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
+const PLAY_BTN = [48, 270, 270, 60], modeChip = i => [48 + i * 92, 340, 86, 46], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
 let titleCity = null;
 function tbtn(r, label, o) {      // menu button: dark slab with a colour strip (not the chunky blue pills used in-game)
   o = o || {}; const hv = !touchUI && inRect(mouse.x, mouse.y, r), on = o.selected || hv; if (hv) uiHover = true;
@@ -10270,9 +10320,40 @@ function tbtn(r, label, o) {      // menu button: dark slab with a colour strip 
   ctx.save(); rr(x, y + up, w, h, rad); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fillRect(x, y + up, w, h * 0.42); ctx.fillStyle = acc; ctx.fillRect(x, y + up + h - 6, w, 6);
   if (on) { const sx = x + ((G.t * 260) % (w + 80)) - 40; ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.moveTo(sx, y + up); ctx.lineTo(sx + 22, y + up); ctx.lineTo(sx + 8, y + up + h); ctx.lineTo(sx - 14, y + up + h); ctx.fill(); }      // shine sweep on hover
   ctx.restore();
-  const was = uiSurf; uiSurf = 'force-dark'; ui(label, x + w / 2, y + up + h / 2 - 2, o.size || 14, o.primary ? '#ffe680' : '#ffffff', 'center'); uiSurf = was;
+  if (o.icon) menuIcon(o.icon, x + 24, y + up + h / 2 - 2, 0.8);
+  const was = uiSurf; uiSurf = 'force-dark'; ui(label, x + w / 2 + (o.icon ? 14 : 0), y + up + h / 2 - 2, o.size || 14, o.primary ? '#ffe680' : '#ffffff', 'center'); uiSurf = was;
   if (o.hint && !touchUI) keyChip(o.hint, x + w - 12 - uiW(o.hint, 10) - 10, y + up + h / 2 - 2, true);
 }
+function menuIcon(id, cx, cy, k) {      // little drawn pictures for the main menu (no image files)
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(k || 1, k || 1); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const path = (pts, col, lw) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); fs(col, lw || 3); };
+  if (id === 'skins') path([[-7, -13], [-16, -7], [-12, 1], [-8, -1], [-8, 13], [8, 13], [8, -1], [12, 1], [16, -7], [7, -13], [3, -9], [-3, -9]], '#ff6aa8');
+  else if (id === 'daily') { rr(-12, -3, 24, 16, 3); fs('#ff5a5a', 3); rr(-14, -9, 28, 8, 3); fs('#ff7a6a', 3); ctx.fillStyle = '#ffe04a'; ctx.fillRect(-2.5, -9, 5, 22); for (const d of [-1, 1]) { circ(d * 5, -12, 4); fs('#ffe04a', 2.5); } }
+  else if (id === 'create') { ctx.rotate(0.75); rr(-5, -13, 10, 19, 2); fs('#ffc51e', 3); path([[-5, 6], [5, 6], [0, 15]], '#f4e2b4'); rr(-5, -16, 10, 6, 2); fs('#ff8ab0', 2.5); }
+  else if (id === 'levels') { path([[-14, -11], [-5, -14], [5, -10], [14, -13], [14, 11], [5, 14], [-5, 10], [-14, 13]], '#7ee08a'); ctx.strokeStyle = INK; ctx.lineWidth = 2; for (const q of [-5, 5]) { ctx.beginPath(); ctx.moveTo(q, q < 0 ? -13 : -9); ctx.lineTo(q, q < 0 ? 10 : 13); ctx.stroke(); } circ(0, 0, 4); fs('#ff4d5e', 2); }
+  else if (id === 'ranks') { for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(d * 10, -7, 5.5, 0, Math.PI * 2); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#ffc51e'; ctx.lineWidth = 2.5; ctx.stroke(); } path([[-10, -13], [10, -13], [8, -2], [3, 3], [3, 8], [8, 9], [8, 13], [-8, 13], [-8, 9], [-3, 8], [-3, 3], [-8, -2]], '#ffd21e'); }
+  else if (id === 'settings') { ctx.rotate((G ? G.t : 0) * 0.6); const pts = []; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, r = (i % 4 < 2) ? 14 : 10; pts.push([Math.cos(a) * r, Math.sin(a) * r]); } path(pts, '#cfd6ea'); circ(0, 0, 4.5); fs('#3e3596', 2.5); }
+  else if (id === 'more') for (const d of [-10, 0, 10]) { circ(d, 0, 4.5); fs('#ffffff', 2.5); }
+  else if (id === 'book') { path([[0, -8], [-8, -12], [-14, -10], [-14, 10], [-8, 8], [0, 12]], '#fff3d6'); path([[0, -8], [8, -12], [14, -10], [14, 10], [8, 8], [0, 12]], '#ffe0a0'); }
+  else if (id === 'season') { const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 6.5 : 15; pts.push([Math.cos(a) * r, Math.sin(a) * r]); } path(pts, '#ffd21e'); }
+  else if (id === 'party' || id === 'friends') for (const [ox, oy, col] of [[6, -2, '#7ec8ff'], [-6, 2, '#7dff8a']]) { rr(ox - 8, oy + 1, 16, 12, 6); fs(col, 2.5); circ(ox, oy - 6, 6.5); fs(col, 2.5); }
+  else if (id === 'install') { path([[-4, -13], [4, -13], [4, -2], [11, -2], [0, 9], [-11, -2], [-4, -2]], '#7dff8a'); rr(-12, 11, 24, 5, 2); fs('#ffffff', 2); }
+  else if (id === 'howto') { circ(0, 0, 14); fs('#2fb84a', 3); path([[-4, -7], [8, 0], [-4, 7]], '#ffffff', 2); }
+  else if (id === 'intro') { circ(0, 0, 14); fs('#2f7bff', 3); ctx.fillStyle = '#ffffff'; circ(0, -7, 2.6); ctx.fill(); rr(-2.5, -2, 5, 11, 2); ctx.fill(); }
+  else if (id === 'bug') { for (const d of [-1, 1]) for (const q of [-5, 1, 7]) { ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(d * 6, q); ctx.lineTo(d * 14, q + (q - 1) * 0.5); ctx.stroke(); } circ(0, -9, 5); fs('#3a2a32', 2.5); ctx.beginPath(); ctx.ellipse(0, 3, 9, 11, 0, 0, Math.PI * 2); fs('#ff5a5a', 3); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(0, 14); ctx.stroke(); }
+  ctx.restore();
+}
+const TILE_COL = { skins: ['#8a3ab8', '#4e1f78'], daily: ['#c23a4a', '#701d30'], create: ['#c07a10', '#6e4200'], levels: ['#1f8a58', '#0c4a30'], ranks: ['#a8861a', '#5c4806'], settings: ['#4a5688', '#262e54'], more: ['#3e3596', '#272066'] };
+function menuTile(b) {      // one big square-ish button in the bottom row: picture on top, word below
+  const hv = !touchUI && inRect(mouse.x, mouse.y, b.r), [x, y, w, h] = b.r, up = hv ? -3 : 0, c = TILE_COL[b.id] || TILE_COL.more; if (hv) uiHover = true;
+  rr(x, y + up + 5, w, h, 16); ctx.fillStyle = INK; ctx.fill();
+  rr(x, y + up, w, h, 16); const bg = ctx.createLinearGradient(0, y + up, 0, y + up + h); bg.addColorStop(0, c[0]); bg.addColorStop(1, c[1]); ctx.fillStyle = bg; ctx.fill();
+  ctx.save(); rr(x, y + up, w, h, 16); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(x, y + up, w, h * 0.4); const sx = x - 50 + ((G.t * 90 + x) % 520); ctx.fillStyle = 'rgba(255,255,255,' + (hv ? 0.22 : 0.1) + ')'; ctx.beginPath(); ctx.moveTo(sx, y + up); ctx.lineTo(sx + 18, y + up); ctx.lineTo(sx - 6, y + up + h); ctx.lineTo(sx - 24, y + up + h); ctx.fill(); ctx.restore();
+  rr(x, y + up, w, h, 16); ctx.strokeStyle = b.hot ? '#ffd21e' : INK; ctx.lineWidth = 3.5; ctx.stroke();
+  const bob = hv || b.hot ? Math.sin(G.t * 7) * 2 : 0; menuIcon(b.id, x + w / 2, y + up + 22 + bob, 1);
+  const was = uiSurf; uiSurf = 'force-dark'; ui(b.label, x + w / 2, y + up + h - 14, 13, b.hot ? '#ffe680' : '#ffffff', 'center', 900); uiSurf = was;
+}
+function menuBadge(x, y, text) { circ(x, y, 11); ctx.fillStyle = '#ff3a3f'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); const was = uiSurf; uiSurf = 'force-dark'; ui(text, x, y + 1, 10, '#ffffff', 'center', 900); uiSurf = was; }
 function drawTitleLogo() {
   const bounce = (i, k) => Math.sin(G.t * 2.2 + i * 0.9 + k) * 2.2;
   const word = (s, x, y, size, col, hi, tilt) => {
@@ -10327,7 +10408,6 @@ function drawTitleScreen() {
   if (EVENT) pill(W - 16, 436, EVENTS[EVENT].label, EVENTS[EVENT].col, 'right', 11);
   if (weekend2x()) pill(W - 16, EVENT ? 408 : 436, '2X COINS WEEKEND!', '#ff3a6a', 'right', 13);
   if (Account.on()) tbtn(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
-  if (CONFIG.online && Account.user) { const n = Account.requests(); tbtn(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
   if (G.best > 1) pill(16, 84, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
   // PLAY + who is playing
   { const [x, y, w, h] = PLAY_BTN, hv = !touchUI && inRect(mouse.x, mouse.y, PLAY_BTN), up = hv ? -3 : 0; if (hv) uiHover = true;
@@ -10349,10 +10429,12 @@ function drawTitleScreen() {
   { const cb = careerBtn(), sv = Career.load(), was = uiSurf; tbtn(cb, 'CAREER', { size: 15, primary: true }); tbtn(MODES_BTN, 'GAME MODES', { size: 14, primary: true }); uiSurf = 'force-dark';
     ui((Rec.pr.lv ? '\u2605' + Rec.pr.lv + ' ' : Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, '#7dff8a', 'center', 800);
     ui('4 modes + weekly', MODES_BTN[0] + MODES_BTN[2] / 2, MODES_BTN[1] + MODES_BTN[3] + 15, 11, '#9ad8ff', 'center', 800); uiSurf = was; }
-  for (const b of titleExtras()) tbtn(b.r, b.label, { size: 13, primary: !!b.hot });
-  { const nw = !tutDone(); tbtn(HOWTO_BTN, 'HOW TO PLAY', { size: 13, hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 }); if (nw) ui('New? Start here', HOWTO_BTN[0] + HOWTO_BTN[2] / 2, HOWTO_BTN[1] + HOWTO_BTN[3] + 17, 11, UI.green, 'center'); }
-  { const rd = Season.ready(); if (rd > 0) { const bx = SEASON_BTN[0] + SEASON_BTN[2] - 4, by = SEASON_BTN[1] + 2; circ(bx, by, 11); ctx.fillStyle = '#ff3a3f'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); const was = uiSurf; uiSurf = 'force-dark'; ui(rd > 9 ? '9+' : '' + rd, bx, by + 1, 10, '#ffffff', 'center', 900); uiSurf = was; } }
-  ui(touchUI ? 'Pick who plays, then tap PLAY' : 'Left / Right or 1-3 to pick  \u00b7  Enter or PLAY to start', W / 2, H - 9, 11, '#d8d4ff', 'center', 700);
+  for (const b of titleExtras()) {
+    if (TILE_COL[b.id]) menuTile(b); else tbtn(b.r, b.label, { size: b.id === 'party' ? 16 : 13, primary: !!b.hot || b.id === 'party', icon: b.id });
+  }
+  { const n = Account.user ? Account.requests() : 0; if (n && CONFIG.online) menuBadge(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 6, FRIENDS_BTN[1] + 3, '' + n); }
+  { const rd = Season.ready(); if (rd > 0) menuBadge(SEASON_BTN[0] + SEASON_BTN[2] - 6, SEASON_BTN[1] + 3, rd > 9 ? '9+' : '' + rd); }
+  if (!tutDone()) { const m = titleExtras().find(q => q.id === 'more'); menuBadge(m.r[0] + m.r[2] - 8, m.r[1] + 4, '!'); }
 }
 const LANG_BTN = i => [W / 2 - 330 + (i % 3) * 226, 150 + Math.floor(i / 3) * 78, 208, 62];
 function drawLang() {
@@ -10366,7 +10448,6 @@ function drawScreen() {
   if (screen === 'diff') { drawDiff(); return; }
   if (screen === 'title') { drawTitleScreen(); return; }
   if (screen === 'modes') { drawModes(); return; }
-  if (screen === 'modehow') { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, '#1b1550'); vg.addColorStop(1, '#0d0a26'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); drawHow(); return; }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
   if (screen === 'skins') { drawSkins(); return; }
   if (screen === 'book') { drawBook(); return; }
@@ -10387,33 +10468,6 @@ function drawScreen() {
   if (screen === 'modeover') { drawModeOver(true); return; }
   if (screen === 'over' && G.mode) { drawModeOver(false); return; }
   if (screen === 'ranks') { drawRanks(); return; }
-  if (screen === 'title') {
-    ctx.save(); ctx.shadowColor = 'rgba(255,160,60,0.7)'; ctx.shadowBlur = 34; txt('DEAD DROP', W / 2, 98, 82, '#ffcf4a', 'center', 12); ctx.restore();
-    ui('G R A P P L E   \u00b7   R U N   \u00b7   S U R V I V E', W / 2, 152, 12, UI.dim, 'center', 800);
-    if (EVENT) pill(W / 2, 184, EVENTS[EVENT].label, EVENTS[EVENT].col, 'center', 12);
-    if (Account.on()) button(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
-    if (CONFIG.online && Account.user) { const n = Account.requests(); button(FRIENDS_BTN, 'FRIENDS', { size: 13 }); if (n) { circ(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 4, 10); ctx.fillStyle = '#ff4d5e'; ctx.fill(); ui('' + n, FRIENDS_BTN[0] + FRIENDS_BTN[2] - 8, FRIENDS_BTN[1] + 5, 11, '#fff', 'center', 900); } }
-    if (G.best > 1) pill(16, Account.user ? 128 : Account.on() ? 82 : 30, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
-    for (let i = 0; i < 3; i++) {
-      const x = W / 2 - 330 + i * 230, sel = menuSel === i, info = MODE_INFO[i + 1], hv = !touchUI && inRect(mouse.x, mouse.y, [x, 222, 200, 138]), o = sel ? -8 : 0;
-      if (hv) uiHover = true;
-      panel(x, 230 + o, 200, 130, { fill: sel ? 'rgba(46,30,70,0.96)' : 'rgba(20,14,32,0.9)', border: sel || hv ? info.color : UI.line, bw: sel ? 2.5 : 1.5, accent: sel ? info.color : null });
-      for (let k = 0; k <= i; k++) { const hx = x + 100 + (k - i / 2) * 34, hy = 270 + o, LK = k === 0 ? myLook() : LOOKS[k]; ctx.save(); ctx.translate(hx, hy); drawCuteHead(LK, 0, 0, false, false); ctx.restore(); }
-      ui((i + 1) + ' PLAYER' + (i ? 'S' : ''), x + 100, 304 + o, 11, UI.dim, 'center', 900);
-      ui(info.name, x + 100, 324 + o, 17, sel ? info.color : UI.text, 'center', 900);
-      ui(i === 0 ? 'just you' : i === 1 ? 'you + 1 bot' : 'you + 2 bots', x + 100, 344 + o, 10, UI.dim, 'center', 700);
-    }
-    const info = MODE_INFO[menuSel + 1], lines = info.lines;
-    panel(W / 2 - 330, 376, 660, 18 + lines.length * 19, { r: 12, flat: true });
-    lines.forEach((l, i) => { ctx.fillStyle = info.color; circ(W / 2 - 312, 389 + i * 19, 2.5); ctx.fill(); ui(l, W / 2 - 302, 389 + i * 19, 12, i === 0 ? UI.text : UI.dim, 'left', i === 0 ? 800 : 600); });
-    if (CONFIG.online && Account.on()) button(ONLINE_BTN, 'PLAY ONLINE', { primary: !!Account.user });
-    { const cb = careerBtn(), sv = Career.load(); button(cb, 'PLAY CAREER', { hint: 'C' }); ui((Rec.pr.lv ? '\u2605' + Rec.pr.lv + ' ' : Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, UI.green, 'center'); }
-    for (const b of titleExtras()) button(b.r, b.label, { size: 12, primary: !!b.hot });
-    const nw = !tutDone(); button(TUT_BTN, 'HOW TO PLAY', { hint: 'T', selected: nw && Math.sin(G.t * 4) > 0 });
-    if (nw) ui('New? Start here', TUT_BTN[0] + TUT_BTN[2] / 2, TUT_BTN[1] + TUT_BTN[3] + 16, 11, UI.green, 'center');
-    ui(touchUI ? 'Tap a mode, then tap it again to start' : 'Left / Right or 1-3 to pick  \u00b7  Enter or click to choose', W / 2, H - 9, 11, UI.dim, 'center', 700);
-    return;
-  }
   if (screen === 'controls') {
     const n = menuSel + 1, info = MODE_INFO[n];
     heading(info.name, 62, info.color, 34); ui('CONTROLS', W / 2, 92, 11, UI.dim, 'center', 900);
@@ -10437,8 +10491,7 @@ function drawScreen() {
   if (screen === 'careermenu') { drawCareerMenu(); return; }
   if (screen === 'careerwin') { drawCareerWin(); return; }
   if (screen === 'reward') { drawReward(); return; }
-  if (screen === 'qpick') { drawQuickPick(); return; }
-  if (screen === 'lobby') { if (Net.quick) drawLobbyQuick(); else drawLobbyParty(); return; }
+  if (screen === 'lobby') { drawLobbyParty(); return; }
   if (screen === 'tutdone') {
     panel(W / 2 - 260, 140, 520, 230, { accent: UI.green });
     heading('TUTORIAL COMPLETE', 196, UI.green, 30);
@@ -10937,7 +10990,7 @@ async function customEndClick(x, y) {
 // Fill these in from Supabase (Project Settings > API). The anon/public key is meant to be in the page; data is
 // protected by the row-level-security rules in supabase/setup.sql. Leave empty = accounts switched off.
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
-const ACCT_BTN = [16, 14, 150, 42], FRIENDS_BTN = [176, 14, 124, 42], ONLINE_BTN = [W - 336, 14, 150, 42];
+const ACCT_BTN = [14, 12, 140, 44], FRIENDS_BTN = [162, 12, 116, 44];
 const LOBBY_START = [W / 2 + 10, 400, 200, 44], LOBBY_LEAVE = [W / 2 - 210, 400, 200, 44];
 const Account = {
   user: null, profile: null, session: null, busy: false, msg: '',
@@ -11072,23 +11125,21 @@ try { addEventListener('beforeinstallprompt', e => { e.preventDefault(); install
 function isInstalled() { try { return matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } }
 function isIOS() { try { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } }
 // ----- the MORE menu (everything that is not a main button) + the first-time intro -----
-const moreRect = i => [W / 2 - 330 + (i % 3) * 224, 150 + Math.floor(i / 3) * 96, 212, 76];
-function moreItems() {
-  const L = [{ id: 'book', label: 'BOOK', go: () => openBook() }, { id: 'create', label: 'CREATE', go: openMyLevels }];
-  if (Account.on()) L.push({ id: 'levels', label: 'LEVELS', go: openLevels }, { id: 'ranks', label: 'RANKS', go: openRanks });
-  L.push({ id: 'bug', label: 'REPORT A BUG', go: () => openBugBox() }, { id: 'howto', label: 'HOW TO PLAY', go: () => startTutorial() }, { id: 'intro', label: 'QUICK GUIDE', go: () => openIntro() }, { id: 'settings', label: 'SETTINGS', go: openSettings });
-  if (!isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', go: installApp });
+const moreRect = i => [W / 2 - 190, 160 + i * 94, 380, 72];
+function moreItems() {      // only the small things live here
+  const L = [{ id: 'howto', label: 'HOW TO PLAY', go: () => startTutorial() }, { id: 'intro', label: 'QUICK GUIDE', go: () => openIntro() }, { id: 'bug', label: 'REPORT A BUG', go: () => openBugBox() }];
   L.forEach((b, i) => { b.r = moreRect(i); }); return L;
 }
 function openMore() { screen = 'more'; }
 function drawMore() {
-  heading('MORE', 80, UI.gold, 42);
-  moreItems().forEach(b => button(b.r, b.label, { size: 19, primary: b.id === 'install' }));
+  heading('MORE', 90, UI.gold, 46);
+  moreItems().forEach(b => tbtn(b.r, b.label, { size: 22, primary: b.id === 'howto' && !tutDone(), icon: b.id }));
+  if (!tutDone()) ui('New? Start here', W / 2, 143, 13, UI.green, 'center', 900);
   button(MENU_BACK, 'BACK', { hint: 'Esc' });
 }
 function moreClick(x, y) {
   if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
-  const b = moreItems().find(q => inRect(x, y, q.r)); if (b) { SFX.play('menu'); if (b.id === 'settings' || b.id === 'install' || b.id === 'bug') b.go(); else { screen = 'title'; b.go(); } }
+  const b = moreItems().find(q => inRect(x, y, q.r)); if (b) { SFX.play('menu'); if (b.id === 'bug') b.go(); else { screen = 'title'; b.go(); } }
 }
 const INTRO = [
   { title: 'YOUR GUNS', col: '#ffb01e', lines: ['A gun that costs more is stronger.', 'You start with a free pistol. Buy guns in the SHOP (B).', 'Upgrade a gun up to level 5.', 'Press 1 to 9, or tap a slot, to switch guns.'] },
@@ -11130,14 +11181,20 @@ function drawBossDown() {
   ctx.save(); ctx.translate(W / 2, H * 0.36); ctx.scale(s, s); txt('BOSS DOWN!', 0, 0, 64, '#ffd21e', 'center', 12); ctx.restore();
 }
 
-const BAR_SLOT = i => [30 + i * 182, 478, 172, 40];      // the bottom row of the main menu
-function titleExtras() {
-  const L = [{ id: 'season', slot: 0, label: 'SEASON  ' + Season.info().tier + '/50', hot: Season.ready() > 0, go: () => openSeason() },
-    { id: 'skins', slot: 1, label: 'LOCKER', go: () => { screen = 'skins'; } },
-    { id: 'daily', slot: 2, label: (rewardPending() ? 'GIFT! ' : 'DAILY ') + Daily.doneCount() + '/3', hot: rewardPending(), go: () => { Streak.got = 0; Gifts.got = ''; screen = rewardPending() ? 'reward' : 'daily'; } }];
-  if (CONFIG.online && Account.on()) L.push({ id: 'online', slot: 3, label: 'PLAY ONLINE', go: () => openOnline() }); else L.push({ id: 'book2', slot: 3, label: 'BOOK', go: () => openBook() });
-  L.push({ id: 'more', slot: 4, label: 'MORE  \u25b8', go: openMore });
-  L.forEach(b => { b.r = BAR_SLOT(b.slot); }); return L;
+const BAR_SLOT = (i, n) => [W / 2 - (n * 134 - 10) / 2 + i * 134, 464, 124, 64];      // the bottom row of the main menu (n tiles, centred)
+function titleExtras() {      // every button on the main menu except PLAY, CAREER, GAME MODES and SIGN IN
+  const L = [{ id: 'book', label: 'BOOK', r: BOOK_BTN, go: () => openBook() },
+    { id: 'season', label: 'SEASON  ' + Season.info().tier + '/50', r: SEASON_BTN, hot: Season.ready() > 0, go: () => openSeason() }];
+  if (CONFIG.online && Account.on() && Account.user) L.push({ id: 'friends', label: 'FRIENDS', r: FRIENDS_BTN, go: () => openFriends() });
+  if (CONFIG.online && Account.on()) L.push({ id: 'party', label: 'CREATE PARTY', r: PARTY_BTN, go: () => openParty(null) });
+  if (!isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', r: INSTALL_BTN, go: installApp });
+  const bar = [{ id: 'skins', label: 'LOCKER', go: () => { screen = 'skins'; } },
+    { id: 'daily', label: (rewardPending() ? 'GIFT! ' : 'DAILY ') + Daily.doneCount() + '/3', hot: rewardPending(), go: () => { Streak.got = 0; Gifts.got = ''; screen = rewardPending() ? 'reward' : 'daily'; } },
+    { id: 'create', label: 'CREATE', go: openMyLevels }];
+  if (Account.on()) bar.push({ id: 'levels', label: 'LEVELS', go: openLevels }, { id: 'ranks', label: 'RANKS', go: openRanks });
+  bar.push({ id: 'settings', label: 'SETTINGS', go: openSettings }, { id: 'more', label: 'MORE', go: openMore });
+  bar.forEach((q, i) => { q.r = BAR_SLOT(i, bar.length); });
+  return L.concat(bar);
 }
 // ----- SKINS / DAILY / LEADERBOARD screens (drawn in the 960x540 menu space) -----
 const MENU_BACK = [24, 478, 150, 42];
@@ -11632,7 +11689,7 @@ async function bellKeys(name) {      // room code -> secret topic name + encrypt
   return { topic: 'ddz/v1/' + Array.from(t.subarray(0, 16), b => b.toString(16).padStart(2, '0')).join(''), key: await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']) };
 }
 class BrokerRT {
-  constructor(urls, makeClient) { this.urls = urls || BROKERS; this.makeClient = makeClient || (u => new MQTTWS(u)); this.h = {}; this.members = {}; this.meta = null; this.onclose = null; this.queue = []; this.closed = false; this.quiet = false; this.hereN = 0; }
+  constructor(urls, makeClient) { this.urls = urls || BROKERS; this.makeClient = makeClient || (u => new MQTTWS(u)); this.h = {}; this.members = {}; this.meta = null; this.onclose = null; this.queue = []; this.closed = false; }
   on(e, f) { this.h[e] = f; }
   async connect() {}      // the real connection happens in join(), because the "goodbye" message depends on the room
   async seal(obj) { const iv = crypto.getRandomValues(new Uint8Array(12)), data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, new TextEncoder().encode(JSON.stringify(obj)))), out = new Uint8Array(12 + data.length); out.set(iv); out.set(data, 12); return out; }
@@ -11653,20 +11710,15 @@ class BrokerRT {
   }
   async send(obj) { if (!this.c) return; const b = await this.seal(obj); if (this.c) this.c.pub(this.topic, b); }
   track(meta) { this.meta = meta; this.members[this.me] = meta; this.send({ t: 'hi', key: this.me, meta }); this.state(); }
-  look() { return this.send({ t: 'look', key: this.me }); }      // ask who is here without listing ourselves
-  reply() {      // quiet channels (Quick play): answer after a short random wait, and not at all if enough others already did, so a big crowd can't flood it
-    const here = () => { if (this.c && this.meta) this.send({ t: 'here', key: this.me, meta: this.meta }); };
-    if (!this.quiet) { here(); return; } const n = this.hereN; setTimeout(() => { if (this.hereN - n < 8) here(); }, Math.random() * 700);
-  }
+  reply() { if (this.c && this.meta) this.send({ t: 'here', key: this.me, meta: this.meta }); }
   state() { const s = {}; for (const k in this.members) s[k] = { metas: [this.members[k]] }; this.h.presence_state && this.h.presence_state(s); }
   async got(bytes) {
     const m = await this.open(bytes); if (!m || typeof m.key !== 'string' || m.key === this.me || m.key.length > 64) return;
     if ((m.t === 'hi' || m.t === 'here') && m.meta && typeof m.meta === 'object') {
-      if (m.t === 'here') this.hereN++;
-      const isNew = !this.members[m.key] || (this.quiet && JSON.stringify(this.members[m.key]) !== JSON.stringify(m.meta)); if (this.quiet && !this.members[m.key] && Object.keys(this.members).length >= 200) return; this.members[m.key] = m.meta;
+      const isNew = !this.members[m.key]; this.members[m.key] = m.meta;
       if (isNew) this.h.presence_diff && this.h.presence_diff({ joins: { [m.key]: { metas: [m.meta] } } });
       if (m.t === 'hi' && this.meta) this.reply();
-    } else if (m.t === 'look') { if (this.meta) this.reply(); }
+    }
     else if (m.t === 'bye') { const meta = this.members[m.key]; if (meta) { delete this.members[m.key]; this.h.presence_diff && this.h.presence_diff({ leaves: { [m.key]: { metas: [meta] } } }); } }
     else if (m.t === 'bc' && typeof m.ev === 'string' && m.p && typeof m.p === 'object') this.h.broadcast && this.h.broadcast({ event: m.ev, payload: m.p });
   }
@@ -11749,7 +11801,7 @@ const RELAY_EV = ['pos', 'chat', 'revived', 'cleared', 'door', 'mis', 'done', 'b
 const Net = {
   diff: 1,      // the party's difficulty (the leader picks it): 0 easy, 1 medium, 2 hard
   kills: [], hitsQ: [], snapT: 0, hitT: 0,
-  race: false, mode: null, pendingMode: null, leader: null, tag: '',
+  race: false, mode: null, leader: null,
   isClient() { return this.online && this.playing && !this.race && !this.isLead(); },
   presence: {}, extra: {}, extraUntil: {}, rt: null, online: false, code: '', me: '', members: {}, playing: false, level: null, sendT: 0, status: '', known: {}, makeRT: (u, k) => new RTClient(u, k), makeBell: () => new BrokerRT(BROKERS), bell: 'supabase',
   bells() { return CONFIG.doorbell === 'broker' && (typeof WebSocket !== 'undefined' && typeof crypto !== 'undefined' && crypto.subtle || this.makeBell !== Net._realBell) ? ['broker', 'supabase'] : ['supabase']; },
@@ -11767,14 +11819,14 @@ const Net = {
   isHost() { return !this.race && this.isLead(); },      // runs the shared world (nobody does in a race)
   rank(id) { const i = this.order().indexOf(id); return i < 0 ? 0 : i; },
   hz() { if (this.count() > 4) return NET_HZ; for (const id in this.members) if (id !== this.me && !P2P.isOpen(id)) return NET_HZ; return 15; },      // direct links to everyone: send twice as often
-  cap: 10, cd: null,
+  cap: 10,
   capNow() { const h = this.members[this.order()[0]]; return Math.max(2, Math.min(ROOM_MAX, (h && h.cap) || this.cap || ROOM_MAX)); },
   async open(code, create, cap) {
     if (!Account.user || !Account.profile) throw new Error('Sign in first');
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) throw new Error('Room codes have 5 letters or numbers');
     this.leave();
-    this.cap = cap || ROOM_MAX; this.cd = null; const kinds = this.bells(); let lastErr = null, found = false;
+    this.cap = cap || ROOM_MAX; const kinds = this.bells(); let lastErr = null, found = false;
     for (let ki = 0; ki < kinds.length && !found; ki++) {      // public doorbell first, Supabase as the backup
       P2P.reset(); const rt = this.newRT(kinds[ki]); this.rt = rt; this.bell = kinds[ki]; this.members = {}; this.presence = {}; this.extra = {}; this.extraUntil = {}; this.known = {}; this.status = '';
       this.bind(rt);
@@ -11858,7 +11910,6 @@ const Net = {
     this.known = {}; for (const id in this.members) this.known[id] = this.members[id].name; if (fresh) this.sendRoster();
     if (this.online) { P2P.sync(); if (this.isLead() && !this.rt && !this.playing) this.attach(); if (this.leader && this.order()[0] !== this.leader && this.playing && this.mode && !this.race) hostGone(); this.leader = this.order()[0]; }
     if (G && G.players && G.players[0] && this.online) { const p = G.players[0]; p.look = myLook(); p.name = Account.profile ? Account.profile.username : p.name; }
-    if (this.mm) { if (this.playing || this.count() >= this.capNow() || !this.isLead()) this.stopAdvertising(); else this.advertise(); }
   },
   validLevel(l) { return l && (l.m === undefined || (!!MODE_BY[l.m] && Number.isInteger(l.bn) && l.bn >= 1 && l.bn < 10000 &&  Number.isInteger(l.p) && l.p >= 1 && l.p <= 4 && typeof l.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.day))) && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed) && (l.d === undefined || l.d === 0 || l.d === 1 || l.d === 2) && (l.map === undefined || l.map === null || (Number.isInteger(l.map) && l.map >= 0 && l.map < MAPS.length)); },
   onMsg(ev, p) {
@@ -11882,7 +11933,7 @@ const Net = {
     if (ev === 'room') { if (fromHost && !this.playing) { this.mode = MODE_BY[p.m] ? p.m : null; if (p.d === 0 || p.d === 1 || p.d === 2) this.diff = p.d; } return; }
     if (ev === 'ready' || ev === 'build' || ev === 'built' || ev === 'done') { modeNet(ev, p, from, fromHost); return; }
     if (this.race && (ev === 'snap' || ev === 'hits' || ev === 'dmg' || ev === 'teamover' || ev === 'cleared' || ev === 'door' || ev === 'gate' || ev === 'lever' || ev === 'horde' || ev === 'mis' || ev === 'revived')) return;
-    if (ev === 'hello') { if (this.isLead()) { if (this.count() > this.capNow()) { this.send('full', { to: from }); return; } this.send('roster', { r: Object.keys(this.members).map(i => [i, this.members[i]]) }); if (this.playing) this.send('level', this.level); else if (this.mode) this.send('room', { m: this.mode, d: this.diff }); } }
+    if (ev === 'hello') { if (this.isLead()) { if (this.count() > this.capNow()) { this.send('full', { to: from }); return; } this.send('roster', { r: Object.keys(this.members).map(i => [i, this.members[i]]) }); if (this.playing) this.send('level', this.level); else this.send('room', { m: this.mode, d: this.diff }); } }
     else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed, map: p.map, d: p.d, m: p.m, bn: p.bn, p: p.p, day: p.day, fresh: p.fresh }; this.enterLevel(this.level); } }
     else if (ev === 'pos') this.gotPos(from, p);
     else if (ev === 'mis') misNet(p, fromHost);
@@ -11975,10 +12026,10 @@ const Net = {
   start() { if (!this.isLead()) return; if (this.mode) { const l = modeLevelMsg(); this.playing = false; this.level = l; this.send('level', l); this.enterLevel(l); return; } let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, map, d: this.diff }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   enterLevel(l, retry) {
     if (!this.validLevel(l)) return;
-    if (l.m) { const first = !this.playing; enterMode(l); this.playing = true; this.stopAdvertising(); closeAccount(); this.membersChanged(); if (first || l.fresh) { SFX.play('start'); toast(MODE_BY[l.m].name + '  ·  ' + DIFFS[G.diff].name, MODE_BY[l.m].col, 2.6); } return; }
+    if (l.m) { const first = !this.playing; enterMode(l); this.playing = true; closeAccount(); this.membersChanged(); if (first || l.fresh) { SFX.play('start'); toast(MODE_BY[l.m].name + '  ·  ' + DIFFS[G.diff].name, MODE_BY[l.m].col, 2.6); } return; }
     this.race = false; this.mode = null;
     if (!this.playing || !G || G.online !== this.code) { G = newGame(1); G.online = this.code; }
-    this.playing = true; this.stopAdvertising(); closeAccount(); shopOpen = false; paused = false; emoteMenu = false;
+    this.playing = true; closeAccount(); shopOpen = false; paused = false; emoteMenu = false;
     G.stage = l.stage; G.diff = l.d === 0 || l.d === 1 || l.d === 2 ? l.d : 1; loadLevel(l.idx, !!retry, l.seed, l.map); screen = 'play'; G.clearT = 0; if (l.stage === 1 && !retry) toast(DIFFS[G.diff].name + ' MODE', DIFFS[G.diff].col, 2.4);
     this.kills = []; this.hitsQ = [];
     if (!this.isHost()) { G.zs = []; G.eshots = []; }       // friends get the zombies from the host
@@ -12016,40 +12067,8 @@ const Net = {
     if (this.isHost()) this.checkTeam();
     if (m.fl && !r.away) { const sh = shoulder(r); G.parts.push({ k: 'flash', x: sh.x + Math.cos(r.aim) * 30, y: sh.y + Math.sin(r.aim) * 30, vx: 0, vy: 0, life: 0.06, max: 0.06, r: 14, c: '#fff2a8', g: 0, rot: r.aim }); }
   },
-  mm: null, mmRooms: {}, mmAt: 0, mmTimer: null, quick: false,
-  okRoom(m, now, size) { return !!m && typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code) && Number.isInteger(m.cap) && m.cap === size && Number.isInteger(m.n) && m.n >= 1 && m.n < m.cap && typeof m.at === 'number' && now - m.at < 900000; },
-  async quickPlay(size, mode) {      // size = 2 or 3 players (game modes: up to 4)      // join a public match with random players (or open one and wait for them)
-    if (!Account.user || !Account.profile) throw new Error('Sign in first');
-    if (size !== 2 && size !== 3 && !(mode && size === 4)) size = 3;
-    const diff = this.diff; this.leave(); this.diff = diff; const tag = mode ? mode + ':' + diff : ''; const rooms = {}, put = (k, m) => { if (m && typeof m.code === 'string') rooms[k] = m; }; let rt = null, err = null;
-    for (const kind of this.bells()) {      // the free public servers first, Supabase as the backup
-    rt = this.newRT(kind); if (kind === 'broker') rt.quiet = true;
-    rt.on('presence_state', p => { for (const k in rooms) delete rooms[k]; for (const k in p) if (p[k] && p[k].metas) put(k, p[k].metas[0]); });
-    rt.on('presence_diff', p => { for (const k in (p.leaves || {})) delete rooms[k]; for (const k in (p.joins || {})) if (p.joins[k].metas) put(k, p.joins[k].metas[0]); });
-    try { await rt.connect(); await rt.join(kind === 'broker' ? 'dd-match-' + size : 'dd-match', Account.user.id, Account.session && Account.session.access_token); if (rt.look) rt.look(); break; } catch (e) { rt.close(); rt = null; err = e; }
-    }
-    if (!rt) throw err;
-    await new Promise(r => setTimeout(r, rt.look ? 1800 : 1300));
-    const now = Date.now(), pool = Object.keys(rooms).filter(k => k !== Account.user.id && this.okRoom(rooms[k], now, size) && (rooms[k].m || '') === tag);
-    let tries = 4; while (pool.length && tries-- > 0) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; try { await this.open(rooms[k].code, false, size); rt.close(); this.quick = true; return 'joined'; } catch (e) { /* that room closed: try the next */ } }
-    try { await this.open(this.makeCode(), true, size); } catch (e) { rt.close(); throw e; }
-    this.mode = mode || null; this.tag = tag; this.quick = true; this.mm = rt; this.mmRooms = rooms; this.mmAt = Date.now(); this.advertise(); this.mmTimer = setInterval(() => this.mmCheck(), 3000); return 'hosting';
-  },
-  advertise() { if (this.mm) this.mm.track({ code: this.code, n: this.count(), cap: this.cap, at: this.mmAt, m: this.tag || '' }); },
-  stopAdvertising() { if (this.mmTimer) { clearInterval(this.mmTimer); this.mmTimer = null; } if (this.mm) { const m = this.mm; this.mm = null; m.close(); } },
-  mmCheck() {      // two people searching at once: the later one joins the earlier one
-    if (!this.mm || this.playing || this.count() > 1 || screen !== 'lobby') return; const now = Date.now(); let best = null;
-    for (const k in this.mmRooms) { const m = this.mmRooms[k]; if (k === this.me || m.code === this.code || !this.okRoom(m, now, this.cap) || (m.m || '') !== (this.tag || '')) continue; if ((m.at < this.mmAt || (m.at === this.mmAt && m.code < this.code)) && (!best || m.at < best.at)) best = m; }
-    if (best) { const size = this.cap, mode = this.mode; this.stopAdvertising(); this.open(best.code, false, size).then(() => { this.quick = true; enterLobby(); }).catch(() => this.quickPlay(size, mode).then(() => enterLobby()).catch(() => toTitle())); }
-  },
-  lobbyTick(dt) {      // public match: starts by itself once enough players are here (nobody has to press anything)
-    if (!this.quick || this.playing || !this.online) return; const n = this.count(), cap = this.capNow();
-    if (n < 2) { this.cd = null; return; }
-    if (this.cd === null) this.cd = n >= cap ? 3 : 15; else if (n >= cap && this.cd > 3) this.cd = 3;
-    this.cd -= dt; if (this.cd <= 0) { this.cd = 0; if (this.isLead()) { this.cd = null; this.start(); } }
-  },
   leave() {
-    this.stopAdvertising(); this.quick = false; this.cd = null; this.snapT = 0; this.sendT = 0; this.hitT = 0;
+    this.snapT = 0; this.sendT = 0; this.hitT = 0;
     P2P.closeAll(); clearTimeout(this.detachT); this.detachT = null; this.presence = {}; this.extra = {}; this.extraUntil = {}; if (this.rt) { const rt = this.rt; this.rt = null; rt.close(); }
     this.online = false; this.playing = false; this.race = false; this.mode = null; this.leader = null; this.kills = []; this.hitsQ = []; this.members = {}; this.known = {}; this.code = ''; this.level = null; this.status = '';
     if (G) { G.remotes = {}; G.online = false; }
@@ -12075,61 +12094,23 @@ function drawRemote(r) {
   pill(cx, ty - 8, r.name + (r.away ? ' (menu)' : ''), r.look.tag, 'center', 10);
   rr(cx - 18, ty + 8, 36, 4, 2); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(); rr(cx - 18, ty + 8, 36 * clamp(r.hp / (r.mh || 100), 0, 1), 4, 2); ctx.fillStyle = r.downed ? UI.red : UI.green; ctx.fill();
 }
-const LOB = { invited: {}, msg: '' }, QP = { busy: false, msg: '', size: 0, cancelled: false };
+const LOB = { invited: {}, msg: '' };
 const lobFriend = i => [662, 140 + i * 46, 256, 38], lobFriends = () => (Account.friends || []).filter(f => f.status === 'accepted').slice(0, 6);
-const LOB_LEAVE_Q = [W / 2 - 210, 442, 200, 46], LOB_BOTS = [W / 2 + 10, 442, 200, 46], LOB_LEAVE_P = [36, 462, 190, 46], LOB_START = [236, 462, 190, 46], LOB_DIFF = [436, 462, 190, 46];
-const qpCard = i => [W / 2 - 250 + i * 280, 150, 220, 240];
-function startQuick(size) {
-  if (QP.busy) return; Net.diff = 1; QP.busy = true; QP.size = size;      // Quick Play is Medium
-  QP.msg = ''; QP.cancelled = false;
-  Net.quickPlay(size).then(() => { QP.busy = false; if (QP.cancelled) { Net.leave(); return; } enterLobby(); SFX.play('select'); }).catch(e => { QP.busy = false; QP.msg = e.message; });
-}
-function playWithBots() { const n = Net.capNow(), m = Net.mode, d = Net.diff; if (m) { Net.leave(); Diff.cur = d; beginMode(m, m === 'rush' && RUSH_PICK.length === 3 ? RUSH_PICK.slice() : m === 'rush' ? ['smg', 'rifle', 'shotgun'] : null, d); return; } Net.leave(); startRun(n === 2 ? 2 : 3); toast('Playing with bots', '#ffe07a', 2); }
-function drawQuickPick() {
-  heading('QUICK PLAY', 66, UI.gold, 46); ui('Play with real players. How many?', W / 2, 108, 14, UI.dim, 'center', 800);
-  [2, 3].forEach((n, i) => {
-    const r = qpCard(i), hv = !QP.busy && inRect(mouse.x, mouse.y, r), col = i ? '#ff9a2a' : '#46a8ff', o = hv ? -6 : 0, cx = r[0] + r[2] / 2; if (hv) uiHover = true;
-    panel(r[0], r[1] + o, r[2], r[3], { fill: 'rgba(20,14,32,0.92)', border: hv ? col : UI.line, bw: hv ? 3 : 2, accent: col });
-    for (let k = 0; k < n; k++) { const L = k === 0 ? myLook() : LOOKS[k], hx = cx + (k - (n - 1) / 2) * 62, hy = r[1] + 78 + o + Math.sin(G.t * 3 + k * 1.3) * 4; ctx.save(); ctx.translate(hx, hy); ctx.scale(1.5, 1.5); drawCuteHead(L, 0, 0, false, false); ctx.restore(); }
-    ui(n + ' PLAYERS', cx, r[1] + 150 + o, 26, '#ffffff', 'center', 900); ui('you + ' + (n - 1) + ' real player' + (n > 2 ? 's' : ''), cx, r[1] + 182 + o, 13, col, 'center', 800);
-    pill(cx, r[1] + 214 + o, touchUI ? 'TAP TO PLAY' : 'PRESS ' + n, col, 'center', 10);
-  });
-  if (QP.busy) pill(W / 2, 428, 'Finding ' + QP.size + ' players' + '...'.slice(0, 1 + Math.floor(G.t * 3) % 3), UI.gold, 'center', 14);
-  else if (QP.msg) pill(W / 2, 428, QP.msg, UI.red, 'center', 12);
-  button(MENU_BACK, QP.busy ? 'CANCEL' : 'BACK', { hint: 'Esc' });
-}
-function drawLobbyQuick() {
-  const cap = Net.capNow(), ids = Net.order(), n = ids.length;
-  heading('FINDING PLAYERS', 62, UI.gold, 42); if (Net.mode) pill(W / 2, 24, MODE_BY[Net.mode].name + '  ·  ' + DIFFS[Net.diff].name, MODE_BY[Net.mode].col, 'center', 12); ui(n + ' of ' + cap + ' players here', W / 2, 104, 15, UI.text, 'center', 900);
-  const cw = 190, gap = 24, x0 = W / 2 - (cap * cw + (cap - 1) * gap) / 2;
-  for (let i = 0; i < cap; i++) {
-    const x = x0 + i * (cw + gap), y = 136, id = ids[i], m = id && Net.members[id];
-    if (m) {
-      const L = skinById(m.skin) || LOOKS[i % LOOKS.length], me = id === Net.me;
-      panel(x, y, cw, 216, { fill: 'rgba(36,26,70,0.95)', border: me ? UI.gold : '#46a8ff', bw: 3, accent: me ? UI.gold : '#46a8ff' });
-      ctx.save(); ctx.translate(x + cw / 2, y + 96 + Math.sin(G.t * 3 + i) * 5); ctx.scale(2.6, 2.6); drawCuteHead(L, 0, 0, (G.t + i) % 3.2 < 0.12, false); ctx.restore();
-      ui(Net.cleanName(m.name), x + cw / 2, y + 172, 17, '#ffffff', 'center', 900); if (me) pill(x + cw / 2, y + 196, 'YOU', UI.gold, 'center', 11);
-    } else {
-      panel(x, y, cw, 216, { fill: 'rgba(20,14,32,0.55)', border: UI.line, bw: 2 });
-      ctx.save(); ctx.globalAlpha = 0.45 + 0.4 * (0.5 + 0.5 * Math.sin(G.t * 3 + i)); ui('?', x + cw / 2, y + 96, 84, '#8a93c8', 'center', 900); ctx.restore();
-      for (let d = 0; d < 3; d++) { circ(x + cw / 2 - 14 + d * 14, y + 172, 3 + (Math.floor(G.t * 3) % 3 === d ? 2.5 : 0)); ctx.fillStyle = '#8a93c8'; ctx.fill(); }
-      ui('searching', x + cw / 2, y + 196, 12, UI.dim, 'center', 800);
-    }
-  }
-  if (n >= 2 && Net.cd !== null) heading('STARTING IN ' + Math.max(0, Math.ceil(Net.cd)), 396, UI.green, 30);
-  else ui(n >= cap ? 'Everyone is here!' : 'Waiting for ' + (cap - n) + ' more player' + (cap - n > 1 ? 's' : '') + '...', W / 2, 396, 17, UI.text, 'center', 900);
-  if (Net.status) ui(Net.status, W / 2, 422, 12, UI.red, 'center', 800);
-  button(LOB_LEAVE_Q, 'LEAVE', { hint: 'ESC' }); button(LOB_BOTS, Net.mode ? 'PLAY SOLO' : 'PLAY WITH BOTS', { primary: true });
-  ui('You are matched with real players. No codes needed.', W / 2, 508, 11, UI.dim, 'center', 700);
-}
+const LOB_LEAVE_P = [36, 462, 190, 46], LOB_START = [236, 462, 190, 46], LOB_DIFF = [436, 462, 190, 46], LOB_GUNS = [646, 462, 190, 46];
+const LOB_GAME = i => [36 + (i % 3) * 200, 314 + Math.floor(i / 3) * 54, 190, 44];
+const PARTY_GAMES = [[null, 'PLAY'], ['rush', 'BOSS RUSH'], ['daily', 'DAILY RUN'], ['survival', 'SURVIVAL'], ['defense', 'BASE DEFENSE'], ['weekly', 'WEEKLY']];
+function pickPartyGame(id) { Net.mode = id; SFX.play('menu'); Net.send('room', { m: id, d: Net.diff }); }
 function drawLobbyParty() {
-  heading(Net.mode ? MODE_BY[Net.mode].name : 'PARTY', 56, UI.gold, 42); ui('Room code: ' + Net.code + '   ·   up to ' + Net.capNow() + ' players', 330, 96, 15, UI.text, 'center', 900);
-  Net.order().forEach((id, i) => {
-    const m = Net.members[id] || {}, L = skinById(m.skin) || LOOKS[i % LOOKS.length], x = 36 + (i % 3) * 200, y = 124 + Math.floor(i / 3) * 76, me = id === Net.me;
-    panel(x, y, 190, 66, { r: 14, fill: 'rgba(36,26,70,0.95)', border: me ? UI.gold : UI.line, bw: me ? 3 : 2 });
-    ctx.save(); ctx.translate(x + 32, y + 42 + Math.sin(G.t * 3 + i) * 1.5); ctx.scale(0.95, 0.95); drawCuteHead(L, 0, 0, false, false); ctx.restore();
-    ui(Net.cleanName(m.name), x + 62, y + 26, 14, '#ffffff', 'left', 900); if (i === 0) pill(x + 94, y + 48, 'LEADER', UI.gold, 'center', 9); else if (me) pill(x + 82, y + 48, 'YOU', UI.accent, 'center', 9);
+  heading('PARTY', 44, UI.gold, 38); ui('PARTY CODE', 330, 80, 12, UI.dim, 'center', 900); heading_at(Net.code, 330, 108, '#ffffff', 36);
+  Net.order().slice(0, COOP_MAX).forEach((id, i) => {
+    const m = Net.members[id] || {}, L = skinById(m.skin) || LOOKS[i % LOOKS.length], x = 36 + (i % 2) * 300, y = 134 + Math.floor(i / 2) * 72, me = id === Net.me;
+    panel(x, y, 290, 62, { r: 14, fill: 'rgba(36,26,70,0.95)', border: me ? UI.gold : UI.line, bw: me ? 3 : 2 });
+    ctx.save(); ctx.translate(x + 34, y + 40 + Math.sin(G.t * 3 + i) * 1.5); ctx.scale(0.92, 0.92); drawCuteHead(L, 0, 0, false, false); ctx.restore();
+    ui(Net.cleanName(m.name), x + 66, y + 31, 15, '#ffffff', 'left', 900); if (i === 0) pill(x + 250, y + 31, 'LEADER', UI.gold, 'center', 9); else if (me) pill(x + 250, y + 31, 'YOU', UI.accent, 'center', 9);
   });
+  for (let i = Net.count(); i < COOP_MAX; i++) { const x = 36 + (i % 2) * 300, y = 134 + Math.floor(i / 2) * 72; panel(x, y, 290, 62, { r: 14, fill: 'rgba(20,14,32,0.55)', border: UI.line, bw: 2 }); ui('Empty spot', x + 145, y + 31, 13, UI.dim, 'center', 800); }
+  ui(Net.isLead() ? 'WHAT DO YOU WANT TO PLAY?' : 'THE LEADER PICKS THE GAME', 330, 294, 13, UI.text, 'center', 900);
+  PARTY_GAMES.forEach(([id, name], i) => { const on = Net.mode === id; button(LOB_GAME(i), name, { size: 14, primary: on, selected: on }); });
   panel(650, 112, 280, 330, { accent: UI.accent }); ui('INVITE FRIENDS', 790, 134, 15, INK, 'center', 900);
   lobFriends().forEach((fr, i) => { const r = lobFriend(i), sent = LOB.invited[fr.username], hv = inRect(mouse.x, mouse.y, r); if (hv && !sent) uiHover = true;
     panel(r[0], r[1], r[2], r[3], { r: 10, flat: true, fill: hv ? '#fff8d6' : '#f0f3ff', border: hv ? UI.gold : '#c8d0f0' });
@@ -12138,9 +12119,10 @@ function drawLobbyParty() {
   if (LOB.msg) ui(LOB.msg, 790, 424, 10, '#e0262c', 'center', 800);
   if (Net.status) ui(Net.status, 330, 440, 12, UI.red, 'center', 800);
   button(LOB_LEAVE_P, 'LEAVE', { hint: 'ESC' });
-  if (Net.isLead()) { button(LOB_START, 'START', { primary: true, hint: 'ENTER' }); button(LOB_DIFF, DIFFS[Net.diff].name, { size: 17 }); ui('DIFFICULTY (tap to change)', LOB_DIFF[0] + LOB_DIFF[2] / 2, LOB_DIFF[1] - 10, 11, UI.dim, 'center', 800); } else ui('Waiting for the leader to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), 330, 486, 14, UI.text, 'center', 800);
-  ui(Net.count() + ' / ' + Net.capNow() + ' in your party', 700, 486, 13, UI.text, 'center', 800);
+  if (Net.isLead()) { button(LOB_START, 'START', { primary: true, hint: 'ENTER' }); button(LOB_DIFF, DIFFS[Net.diff].name, { size: 17 }); ui('DIFFICULTY (tap to change)', LOB_DIFF[0] + LOB_DIFF[2] / 2, LOB_DIFF[1] - 14, 11, UI.dim, 'center', 800); } else ui('Waiting for the leader to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), 436, 486, 14, UI.text, 'center', 800);
+  if (Net.mode === 'rush') button(LOB_GUNS, 'PICK GUNS', { size: 15 });
 }
+function heading_at(text, x, y, color, size) { ctx.save(); ctx.font = size + 'px ' + UI.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.24; ctx.strokeStyle = INK; ctx.strokeText(text, x, y + size * 0.09); ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore(); }
 function enterLobby() { LOB.invited = {}; LOB.msg = ''; if (Account.user && !(Account.friends || []).length) Account.loadFriends().catch(() => {}); closeAccount(); shopOpen = false; paused = false; emoteMenu = false; G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'lobby'; Net.membersChanged(); }
 // ---------- invites: every signed-in player listens on their own inbox channel ----------
 const Inbox = {
@@ -12168,7 +12150,7 @@ const Inbox = {
   },
   async invite(name) {      // make a room if needed, then knock on the friend's inbox
     if (!Account.user) throw new Error('Sign in first');
-    if (!Net.online) { await Net.open(Net.makeCode(), true); enterLobby(); }
+    if (!Net.online) { await Net.open(Net.makeCode(), true, COOP_MAX); Net.diff = Diff.cur; enterLobby(); }
     // the friend may be listening on any of the public servers (or on Supabase), so knock on all of them at once and hang up
     const doors = (Net.bells().includes('broker') ? BROKERS.map(u => () => { const b = Net.makeBell(); b.urls = [u]; return b; }) : []).concat(() => this.makeRT(SUPA.url, SUPA.key));
     const msg = { from: Account.profile.username, code: Net.code }, key = Account.user.id + '-out-' + Date.now(), topic = this.topic(name);
@@ -12200,34 +12182,6 @@ const Inbox = {
   },
 };
 Inbox.makeRT = Inbox.realRT;
-// ---------- PLAY ONLINE menu (HTML overlay, same style as the account box) ----------
-let onlineMsg = '', onlineBusy = false;
-function openOnline() {
-  if (!CONFIG.online) return;
-  buildAccountBox(); if (!acctBox) return;
-  if (!Account.user) { openAccount(); renderAccountBox('Sign in to play online with friends'); return; }
-  onlineMsg = ''; renderOnline(); acctBox.style.display = 'flex'; SFX.play('menu');
-}
-function renderOnline() {
-  if (!acctBox) return; Inbox.want = true; Inbox.start();
-  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  acctBox.innerHTML = '<div class="card"><h2>Play online (beta)</h2><p>' + (CONFIG.quickPlay ? 'Quick play matches you with real players (2 or 3). A party is a private room for up to ' + ROOM_MAX + ' friends.' : 'Make a private party and share the 5-letter code with your friends. Up to ' + ROOM_MAX + ' friends. Online play is in beta.') + '</p>' +
-    (CONFIG.quickPlay ? '<button class="main" data-a="quick">QUICK PLAY</button>' : '') + '<button class="main" data-a="create">CREATE A PARTY</button>' +
-    '<div class="msg">' + esc(onlineBusy ? 'Connecting...' : onlineMsg) + '</div><button data-a="close">BACK</button>' +
-    '<div class="you">Invite friends from the party lobby or from your Friends list. Coins and loot are your own.</div></div>';
-  acctBox.querySelectorAll('button').forEach(el => { el.disabled = onlineBusy; el.addEventListener('click', () => onlineAction(el.getAttribute('data-a'))); });
-}
-async function onlineAction(a) {
-  if (a === 'close') { closeAccount(); return; }
-  if (onlineBusy) return;
-  if (a === 'quick' && CONFIG.quickPlay) { closeAccount(); QP.busy = false; QP.msg = ''; screen = 'qpick'; SFX.play('menu'); return; }
-  onlineBusy = true; renderOnline();
-  try {
-    await Net.open(Net.makeCode(), true);
-    onlineBusy = false; onlineMsg = ''; enterLobby(); SFX.play('select');
-  } catch (e) { onlineBusy = false; onlineMsg = e.message; renderOnline(); }
-}
-
 // ================= loop =================
 let lastTs = 0;
 function worldLive() {      // alone or with bots: pause + shop stop the game. With other real players the game never stops.
@@ -12728,7 +12682,6 @@ function frame(ts) {
     if (screen === 'title') cam.x = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * Math.max(0, LV.w * T - W);
     if (screen !== 'play') stepParts(dt);
     if (Net.online && screen !== 'title' && screen !== 'lobby') Net.tick(dt);
-    if (screen === 'lobby') Net.lobbyTick(dt);
   }
   render();
   requestAnimationFrame(frame);
@@ -12752,7 +12705,7 @@ G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undef
 if (!SIM_STAGE) Account.restore();
 requestAnimationFrame(frame);
 if (SIM_STAGE && typeof process === 'undefined') simStart(SIM_STAGE);
-window.DD = { dqLocal, STORY, STORY_BOSS, storyBoss, maybeStory, closeStory, readChallenge, challengeLink, myResult, goalText, openChallenge, playChallenge, challengeVerdict, CHAL_BTN, sendBug, openBugBox, b64u, coop, waveMode, openHow, HOW, howClick, howKey, HOW_BTN, modeLevelMsg, enterMode, modeSnap, applyModeSnap, modeNet, modeWaitTick, hostGone, placeItem, boardName, wavePay, setupMode, applyRushReward, COOP_MAX, MR_PARTY, moreItems, openMore, openIntro, introNext, INTRO, HOWTO_BTN, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, Gifts, giftOf, giftClaim, rewardPending, GIFT_CARD, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { openParty, PARTY, makeParty, joinParty, PARTY_BTN, MODES_PARTY_BTN, INSTALL_BTN, LOB_GAME, LOB_GUNS, PARTY_GAMES, pickPartyGame, dqLocal, STORY, STORY_BOSS, storyBoss, maybeStory, closeStory, readChallenge, challengeLink, myResult, goalText, openChallenge, playChallenge, challengeVerdict, CHAL_BTN, sendBug, openBugBox, b64u, coop, waveMode, modeLevelMsg, enterMode, modeSnap, applyModeSnap, modeNet, modeWaitTick, hostGone, placeItem, boardName, wavePay, setupMode, applyRushReward, COOP_MAX, MR_PARTY, moreItems, openMore, openIntro, introNext, INTRO, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, Gifts, giftOf, giftClaim, rewardPending, GIFT_CARD, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  drawLobbyParty, LOB_LEAVE_P, LOB_START, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

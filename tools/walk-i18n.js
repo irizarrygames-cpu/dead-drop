@@ -4,7 +4,7 @@ const D = window.DD, errs = [];
 const R = (n) => { for (let i = 0; i < (n || 2); i++) { try { D.render(); } catch (e) { errs.push(String(e.message)); } } };
 const S = (name) => { D.screen = name; R(3); };
 try {
-  for (const s of ['title', 'controls', 'daily', 'ranks', 'careermenu', 'qpick', 'reward', 'mylevels', 'levels']) { try { S(s); } catch (e) { errs.push(s + ':' + e.message); } }
+  for (const s of ['title', 'controls', 'daily', 'ranks', 'careermenu', 'reward', 'mylevels', 'levels']) { try { S(s); } catch (e) { errs.push(s + ':' + e.message); } }
   D.screen = 'skins'; for (const tab of ['skins', 'emotes', 'crates']) { D.LOCK.tab = tab; for (let p = 0; p < 3; p++) { D.LOCK.page = p; R(2); } }
   D.CR = { t: 2, res: { crate: 5, kind: 'chat', i: 140, rar: 3, dup: true, refund: 250 } }; R(2); D.CR = null;
   D.startRun(1); D.loadLevel(1, false, 5); R(3);

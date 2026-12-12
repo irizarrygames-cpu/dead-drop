@@ -308,7 +308,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 { const S = D.SFX, saved = {}, ls = global.localStorage; global.localStorage = { getItem: k => (k in saved ? saved[k] : null), setItem: (k, v) => { saved[k] = String(v); } }; S.setVol('music', 0.3); S.setVol('fx', 1.7); ok(S.vol.music === 0.3 && S.vol.fx === 1, 'music + effects volume can be set (and stay in range)');
   ok(JSON.parse(saved.dd_vol || '{}').music === 0.3, 'volume is saved on this device'); global.localStorage = ls;
   S.setVol('music', 0.8); S.setVol('fx', 0.8);
-  D.screen = 'title'; const ex = D.titleExtras(); ok(D.moreItems().some(b => b.id === 'settings') && ex.some(b => b.id === 'more') && ex.every(b => b.r[1] + b.r[3] < 540 - 20), 'title has a SETTINGS button above the hint line');
+  D.screen = 'title'; const ex = D.titleExtras(); ok(ex.some(b => b.id === 'settings') && ex.some(b => b.id === 'more') && ex.every(b => b.r[1] + b.r[3] <= 532), 'the main menu has SETTINGS and MORE, all on screen'); ok(D.moreItems().map(b => b.id).join() === 'howto,intro,bug', 'MORE only has HOW TO PLAY, QUICK GUIDE and REPORT A BUG');
   let e1 = ''; try { D.openSettings(); D.render(); } catch (e) { e1 = e.message; } ok(!e1, 'settings opens without errors' + (e1 ? ' (' + e1 + ')' : ''));
   ok(D.PAUSE_BTNS.length === 4 && D.PAUSE_BTNS[2][0] === 'SETTINGS' && D.PAUSE_BTNS[3][1] + 44 < 540 - 40, 'pause menu has SETTINGS');
   const html = require('fs').readFileSync(__dirname + '/../zombie.html', 'utf8'), man = JSON.parse(require('fs').readFileSync(__dirname + '/../app/manifest.json', 'utf8'));
@@ -418,7 +418,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.emoteMenu = 'dance'; D.dancePage = 0; let e6 = ''; try { for (let pg = 0; pg < 3; pg++) { D.dancePage = pg; D.render(); } } catch (e) { e6 = e.message; } ok(!e6, 'dance menu pages draw'); D.dancePage = 0;
   D.emoteClick(D.DANCE_NEXT[0] + 5, D.DANCE_NEXT[1] + 5); ok(D.dancePage === 1, 'dance menu next page'); D.onKey('Digit1'); const pe = D.G.players[0]; pe.emote = null; for (let i = 0; i < 3; i++) D.tick(1 / 60); ok(pe.emote && pe.emote.id === 15, 'page 2, key 1 = dance #16 (SHUFFLE)');
   B.coins = pb.c; B.owned = pb.o; B.skin = pb.s; B.chatOwned = pb.co; B.chatSlots = pb.sl; D.emoteMenu = false;
-  D.screen = 'title'; ok(D.titleExtras().every(b => b.r[1] >= 478 && b.r[1] + b.r[3] <= 520), 'title buttons sit below the info panel (no overlap)');
+  D.screen = 'title'; { const rs = D.titleExtras().map(b => b.r).concat([D.PLAY_BTN, D.careerBtn(), D.MODES_BTN, D.modeChip(0), D.modeChip(1), D.modeChip(2)]); let hit = 0; for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) hit++; } ok(!hit, 'no two main menu buttons overlap'); }
 }
 // ---------- pause rules (bots vs real people) + on-screen emote buttons ----------
 { const N = D.Net; custom(60, 20, L => { flat(L); L.start = [5, 14]; }); D.startRun(1); const p = D.G.players[0]; D.paused = true;
@@ -614,7 +614,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   delete store.dd_career;
   // career screens
   { D.toTitle(); D.screen = 'title'; let e = ''; try { D.render(); store.dd_career = JSON.stringify({ v: 1, stage: 9, coins: 12, guns: [] }); D.render(); } catch (er) { e = er.message; } ok(!e, 'the title screen draws with the PLAY CAREER button' + (e ? ' ' + e : ''));
-    const cb = D.careerBtn(); ok(cb[0] >= 0 && cb[0] + cb[2] <= 960 && cb[1] + cb[3] < 478, 'the career button is on screen, under PLAY');
+    const cb = D.careerBtn(); ok(cb[0] >= 0 && cb[0] + cb[2] <= 960 && cb[1] + cb[3] < 464, 'the career button is on screen, under PLAY');
     D.mouse.x = cb[0] + 10; D.mouse.y = cb[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'careermenu', 'clicking PLAY CAREER with a save opens the CONTINUE / NEW CAREER menu');
     e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the career menu draws');
     D.mouse.x = D.CAREER_NEW[0] + 10; D.mouse.y = D.CAREER_NEW[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'careermenu' && !!store.dd_career, 'NEW CAREER asks "are you sure" first (nothing erased yet)');
@@ -1186,40 +1186,8 @@ const onlineTests = async () => {
   N.makeRT = () => makeFake({}); let e = ''; try { await N.open('QQ2QQ', false); } catch (x) { e = x.message; } ok(/No room/.test(e) && !N.online, 'joining a code nobody is using says no room');
   N.makeRT = () => makeFake(Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['m' + i, meta('M' + i, t0 + i)]))); e = ''; try { await N.open('FULL1', false); } catch (x) { e = x.message; } ok(/full/.test(e) && /10/.test(e) && !N.online, 'a party room with 10 players is full (the limit is 10)');
   N.makeRT = () => makeFake(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['m' + i, meta('M' + i, t0 + i)]))); await N.open('NINE9', false); ok(N.online && N.count() === 10 && N.capNow() === 10, 'you can still join a party that has 9 players (the 10th spot)'); N.leave();
-  // ----- quick play with random players + party invites + online chat -----
-  { N.leave(); const mkMM = rooms => { const f = { h: {}, on(ev, fn) { this.h[ev] = fn; }, connect: async () => {}, join: async function () { setTimeout(() => this.h.presence_state(rooms), 5); }, track(m) { this.tracked = m; }, close() { this.closed = true; }, broadcast() {} }; f.join = f.join.bind(f); f.on = f.on.bind(f); return f; };
-    const room = (code, n, at, cap) => ({ metas: [{ code, n, cap: cap || 3, at: at === undefined ? Date.now() : at }] });
-    const runQP = async (rooms, roomInitial, size) => { let n = 0; const mm = mkMM(rooms); N.makeRT = () => (++n === 1 ? mm : makeFake(roomInitial || {})); const r = await N.quickPlay(size || 3); return { r, mm }; };
-    let q = await runQP({});
-    ok(q.r === 'hosting' && N.online && N.quick && N.isHost() && q.mm.tracked && q.mm.tracked.code === N.code && q.mm.tracked.n === 1, 'QUICK PLAY with nobody else searching: you open a public match and advertise it');
-    fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5), r2: meta('RandomTwo', Date.now() + 6) } });
-    ok(N.count() === 3 && !N.mm && q.mm.closed, 'a full public match stops advertising'); N.leave();
-    q = await runQP({ hostA: room('ABCDE', 1) }, { hostA: meta('Stranger', t0) });
-    ok(q.r === 'joined' && N.code === 'ABCDE' && N.online && N.quick && !N.isHost() && q.mm.closed, 'QUICK PLAY joins a random open match');
-    N.leave(); q = await runQP({ a: room('FULL1', 3), b: room('bad', 1), c: room('OLD11', 1, Date.now() - 3600000), d: room('NOP22', 'x') });
-    ok(q.r === 'hosting', 'full, broken and stale matches are ignored (you host instead)'); N.leave();
-    q = await runQP({ a: room('GONE1', 1) }, {}); ok(q.r === 'hosting' && N.code !== 'GONE1', 'if the match you picked is already gone, you host your own'); N.leave();
-    ok(!N.mm && !N.quick && !N.online, 'leaving cleans everything up');
-    let e = ''; A.user = null; try { await N.quickPlay(3); } catch (x) { e = x.message; } A.user = { id: 'me1' }; ok(/Sign in/.test(e), 'QUICK PLAY needs an account');
-    // 2 or 3 players
-    q = await runQP({}, {}, 2); ok(q.r === 'hosting' && N.cap === 2 && q.mm.tracked.cap === 2 && N.capNow() === 2, 'QUICK PLAY for 2 players opens a 2-player match');
-    fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5) } }); ok(N.count() === 2 && !N.mm && q.mm.closed, 'a 2-player match is full with 2 (stops advertising)'); N.leave();
-    q = await runQP({ a: room('THREE', 1, undefined, 3) }, { a: meta('S', t0) }, 2); ok(q.r === 'hosting' && N.code !== 'THREE', 'a 2-player search ignores 3-player matches'); N.leave();
-    q = await runQP({ a: room('TWOTW', 1, undefined, 2) }, { a: { metas: [{ name: 'Stranger', at: t0, cap: 2 }] } }, 2); ok(q.r === 'joined' && N.code === 'TWOTW' && N.capNow() === 2, 'a 2-player search joins 2-player matches'); N.leave();
-    q = await runQP({ a: room('TWOTW', 1, undefined, 2) }, {}, 3); ok(q.r === 'hosting', 'a 3-player search ignores 2-player matches'); N.leave();
-    N.makeRT = () => makeFake({ a: { metas: [{ name: 'A', at: t0, cap: 2 }] }, b: meta('B', t0 + 1) }); e = ''; try { await N.open('CAP22', false, 2); } catch (x) { e = x.message; } ok(/full/.test(e) && /2/.test(e) && !N.online, 'a 3rd player cannot squeeze into a 2-player match');
-    // the match starts by itself
-    q = await runQP({}, {}, 3); N.lobbyTick(1); ok(N.cd === null, 'alone: no countdown'); fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5) } }); N.lobbyTick(1); ok(N.cd === 14, '2 of 3 here: 15 second countdown starts');
-    fake.h.presence_diff({ joins: { r2: meta('RandomTwo', Date.now() + 6) } }); N.lobbyTick(0.1); ok(N.cd <= 3, 'everyone here: it speeds up to 3 seconds');
-    sent = []; for (let i = 0; i < 40; i++) N.lobbyTick(0.1); ok(sent.some(x => x.ev === 'level') && N.playing, 'the match starts by itself when the countdown ends'); N.leave();
-    q = await runQP({}, {}, 3); fake.h.presence_diff({ joins: { r1: meta('RandomOne', Date.now() + 5) } }); N.lobbyTick(5); fake.h.presence_diff({ leaves: { r1: {} } }); N.lobbyTick(0.1); ok(N.cd === null, 'if a player leaves and you are alone again, the countdown stops'); N.leave();
-    // the pick screen + the cute lobby screens
-    const realQP = N.quickPlay; let asked = 0; N.quickPlay = async s => { asked = s; N.quick = true; N.online = true; N.code = 'ZZZZZ'; N.me = 'me1'; N.members = { me1: { name: 'Hosty', at: 1, skin: 'rook', cap: s } }; N.cap = s; };
-    D.screen = 'qpick'; D.QP.busy = false; let eq = ''; try { D.render(); } catch (x) { eq = x.message; } ok(!eq, 'the "how many players" screen draws');
-    const c3 = D.qpCard(1); D.mouse.x = c3[0] + 10; D.mouse.y = c3[1] + 10; D.onClick(); await new Promise(r => setTimeout(r, 20)); ok(asked === 3 && D.screen === 'lobby', 'tapping 3 PLAYERS starts a 3-player search and opens the lobby');
-    let el = ''; try { D.render(); N.members.f1 = { name: 'Friendly', at: 2, skin: 's5' }; D.render(); } catch (x) { el = x.message; } ok(!el, 'the finding-players lobby draws (empty slots + filled slots)');
-    D.screen = 'qpick'; D.onKey('Digit2'); await new Promise(r => setTimeout(r, 20)); ok(asked === 2 && D.screen === 'lobby', 'pressing 2 starts a 2-player search'); N.leave(); N.quickPlay = realQP; N.quick = false; D.screen = 'title';
-    D.screen = 'qpick'; D.onKey('Escape'); ok(D.screen === 'title', 'Esc goes back from the pick screen');
+  // ----- party invites + online chat -----
+  { N.leave();
     N.makeRT = () => makeFake(Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['m' + i, meta('M' + i, t0 + i)]))); await N.open('BIGP1', false); D.enterLobby(); D.render(); ok(N.count() === 10 && D.screen === 'lobby', 'a 10-player party lobby draws'); ok(D.teamN() === 10, 'zombies get tougher for bigger parties (' + D.teamN() + ' players)');
     const realSend = N.send; N.send = () => {}; D.startRun(1); N.online = true; N.playing = true; N.sendT = 0; N.tick(0.01); ok(N.sendT > 0.2, 'big rooms send updates slower (keeps under the realtime message limit)'); N.send = realSend; N.leave(); D.screen = 'title';
     // party: invite friends from the lobby
@@ -1531,7 +1499,7 @@ const onlineTests = async () => {
     const fakeS = { h: {}, on(e, f) { this.h[e] = f; }, async connect() {}, async join() {}, track(m) { setTimeout(() => this.h.presence_state({ host1: { metas: [m] } }), 5); }, broadcast() {}, close() {} };
     N.makeRT = () => fakeS; await N.open('ASDFG', true); ok(N.online && N.bell === 'supabase', 'if the public servers are down, the room uses Supabase instead');
     N.leave();
-    // ---------- invites + quick play use the public servers, not Supabase ----------
+    // ---------- invites use the public servers, not Supabase ----------
     { D.CONFIG.doorbell = 'broker'; SUBS.length = 0; let supa = 0; const I = D.Inbox, oI = I.makeRT, oS = [Acc.user, Acc.profile, Acc.session, Acc.friends, D.SUPA.url, D.SUPA.key]; D.SUPA.url = 'https://x'; D.SUPA.key = 'k'; N.makeBell = () => new D.BrokerRT(['wss://x'], mkClient);
       I.stop(); const down = () => { supa++; return { on() {}, async connect() { throw new Error('down'); }, close() {} }; }; N.makeRT = down; I.makeRT = down;
       Acc.user = { id: 'pal1' }; Acc.profile = { username: 'Pal' }; Acc.session = { access_token: 't' }; Acc.friends = [{ username: 'Hosty', status: 'accepted' }]; I.want = true; await I.start();
@@ -1539,18 +1507,12 @@ const onlineTests = async () => {
       const gotI = []; const oG = I.got; I.got = m => gotI.push(m); const listen = I.rt; Acc.user = { id: 'host1' }; Acc.profile = { username: 'Hosty' }; N.online = true; N.code = 'QWERT'; let e1 = ''; try { await I.invite('Pal'); } catch (e) { e1 = e.message; } await wait(100);
       ok(!e1 && gotI.length >= 1 && gotI[0].code === 'QWERT' && gotI[0].from === 'Hosty', 'an invite arrives through the public servers even with Supabase down'); N.online = false; N.code = ''; I.got = oG; I.stop(); listen.close();
       const slow = new D.BrokerRT(['wss://x'], () => { const c = mkClient(); const oc = c.connect; c.connect = async (...a) => { await wait(60); return oc(...a); }; slow.client = c; return c; }); const j = slow.join('x', 'y').catch(() => {}); await wait(20); slow.close(); await j; ok(slow.client.closed, 'closing a connection that is still being made does not leave it open');
-      supa = 0; const other = new D.BrokerRT(['wss://x'], mkClient); other.quiet = true; await other.join('dd-match-3', 'zed'); const zroom = new D.BrokerRT(['wss://x'], mkClient); await zroom.join('dd-room-ZZZZZ', 'zed'); zroom.track({ name: 'Zed', at: 1, cap: 3 }); other.track({ code: 'ZZZZZ', n: 1, cap: 3, at: Date.now() });
-      const r1 = await N.quickPlay(3); ok(r1 === 'joined' && N.code === 'ZZZZZ' && supa === 0, 'Quick play finds an open match on the public servers (no Supabase)'); N.leave(); await wait(300);
-      const r2 = await N.quickPlay(2); ok(r2 === 'hosting' && supa === 0, 'a 2-player search does not see 3-player matches, so it opens its own'); N.leave(); other.close(); zroom.close(); await wait(300);
-      // 300 waiting matches, one searcher: only a few answer
-      let heres = 0; const crowd = []; for (let i = 0; i < 300; i++) { const b = new D.BrokerRT(['wss://x'], () => ({ async connect() {}, sub() {}, close() {}, pub(tp, by) { heres++; for (const o of crowd) if (o !== b) o.hereN++; } })); b.quiet = true; await b.join('dd-match-3', 'p' + i); b.meta = { code: 'AAAAA' }; crowd.push(b); }
-      const ask = await crowd[0].seal({ t: 'look', key: 'me' }); await Promise.all(crowd.map(b => b.got(ask))); await wait(1200); ok(heres >= 5 && heres < 60, 'with 300 matches waiting, a search gets a handful of answers instead of 300 (' + heres + ')');
       I.makeRT = oI; [Acc.user, Acc.profile, Acc.session, Acc.friends, D.SUPA.url, D.SUPA.key] = oS; I.want = false; }
     N.leave(); N.rt = keepN.rt; N.online = keepN.on; N.me = keepN.me; N.makeBell = keepN.mb; N.makeRT = keepN.mr; D.CONFIG.doorbell = 'supabase'; }
   // ---------- ONLINE PLAY IS ON ----------
-  { ok(D.CONFIG.online === true && D.CONFIG.p2p === true && D.CONFIG.quickPlay === true, 'online play, direct links and quick play are all switched on');
-    D.toTitle(); const oc = D.Account.user, op = D.Account.profile; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; D.screen = 'title'; let errT = ''; try { D.render(); D.render(); } catch (e) { errT = e.message; } ok(!errT, 'the title draws with the PLAY ONLINE and FRIENDS buttons');
-    D.Account.user = oc; D.Account.profile = op; D.CONFIG.online = false; D.screen = 'title'; const sc = D.screen; D.openFriends(); ok(D.screen === sc && !D.Inbox.rt, 'with the master switch off, Friends does nothing and no invite connection opens'); D.CONFIG.online = true; }
+  { ok(D.CONFIG.online === true && D.CONFIG.p2p === true && !('quickPlay' in D.CONFIG) && typeof D.Net.quickPlay === 'undefined', 'online play and direct links are on; playing with strangers is gone');
+    D.toTitle(); const oc = D.Account.user, op = D.Account.profile; D.Account.user = { id: 'u1' }; D.Account.profile = { username: 'Zed' }; const su = [D.SUPA.url, D.SUPA.key]; D.SUPA.url = 'https://x'; D.SUPA.key = 'k'; D.screen = 'title'; let errT = ''; try { D.render(); D.render(); } catch (e) { errT = e.message; } ok(!errT, 'the title draws with the CREATE PARTY and FRIENDS buttons'); ok(['party', 'friends'].every(i => D.titleExtras().some(b => b.id === i)) && !D.titleExtras().some(b => b.id === 'online'), 'main menu has CREATE PARTY (top right) and FRIENDS, no PLAY ONLINE');
+    D.Account.user = oc; D.Account.profile = op; [D.SUPA.url, D.SUPA.key] = su; D.CONFIG.online = false; D.screen = 'title'; const sc = D.screen; D.openFriends(); ok(D.screen === sc && !D.Inbox.rt, 'with the master switch off, Friends does nothing and no invite connection opens'); D.CONFIG.online = true; }
   // ---------- 10 CAREER ACHIEVEMENTS (stage 100 ... 1000) ----------
   { const A = D.Ach, B = D.Bank; const keep = { own: A.own.slice(), best: A.best, coins: B.coins };
     const ST = [25, 50, 75, 100, 150, 200, 250, 500, 750, 1000], RW = [250, 500, 750, 1000, 1500, 2000, 5000, 6000, 8000, 10000];

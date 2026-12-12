@@ -50,7 +50,7 @@ if (PART === 'all' || PART === 'play') {
 }
 // ---------- 3. every menu screen: draw + random taps and keys ----------
 if (PART === 'all' || PART === 'ui') {
-  const screens = ['title', 'lang', 'skins', 'daily', 'ranks', 'levels', 'mylevels', 'create', 'qpick', 'lobby', 'reward', 'careerwin', 'clear', 'over', 'lvdone', 'play'];
+  const screens = ['title', 'lang', 'skins', 'daily', 'ranks', 'levels', 'mylevels', 'create', 'lobby', 'reward', 'careerwin', 'clear', 'over', 'lvdone', 'play'];
   const keys = ['Enter', 'Space', 'Escape', 'KeyP', 'KeyB', 'KeyO', 'KeyN', 'KeyH', 'KeyT', 'KeyC', 'KeyX', 'KeyG', 'Digit1', 'Digit2', 'Digit3', 'ArrowLeft', 'ArrowRight', 'KeyM', 'KeyI', 'Tab'];
   let acts = 0; for (const touch of [false, true]) for (const sc of screens) { for (let k = 0; k < 140; k++) { try {
     if (k === 0) { D.toTitle(); D.touchUI = touch; if (sc === 'play') { D.startRun(1); } else D.screen = sc; }

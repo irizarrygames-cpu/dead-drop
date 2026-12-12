@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), tsrc = fs.readFileSync(path.jo
 eval(tsrc.slice(0, tsrc.indexOf('const sig =')).replace('const D = window.DD, T = D.T,', 'var D = window.DD, T = D.T,') + `
 D.CONFIG.missions = true; D.CONFIG.easyPaths = true; D.CONFIG.calmer = true; D.CONFIG.randomMaps = true; D.CONFIG.weekend2x = false;
 const B = D.Bank, errs = [], seen = {}; let steps = 0;
-const SCREENS = new Set(['book', 'season', 'title', 'lang', 'skins', 'daily', 'ranks', 'levels', 'mylevels', 'create', 'qpick', 'lobby', 'reward', 'careerwin', 'careermenu', 'clear', 'over', 'lvdone', 'tutdone', 'victory', 'controls', 'play', 'pwPick', 'story']);
+const SCREENS = new Set(['book', 'season', 'title', 'lang', 'skins', 'daily', 'ranks', 'levels', 'mylevels', 'create', 'lobby', 'reward', 'careerwin', 'careermenu', 'clear', 'over', 'lvdone', 'tutdone', 'victory', 'controls', 'play', 'pwPick', 'story']);
 const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = a => a[Math.floor(Math.random() * a.length)];
 const playFor = s => { for (let f = 0; f < s * 60 && D.screen === 'play'; f++) { if (D.pwPick && f % 20 === 0) D.pwChoose(R(0, 2)); D.tick(1 / 60, [In({ x: Math.sin(f / 30 + s) > -0.4 ? 1 : -1, jump: f % 29 < 5, shoot: f % 40 < 25, rope: f % 110 === 7, sprint: f % 200 < 100, down: f % 170 === 3, heal: f % 400 === 1, throw: f % 350 === 9, ab1: f % 500 === 2, ab3: f % 450 === 4, use: f % 90 < 10, swapTo: f % 250 === 5 ? R(1, 4) : 0 })]); if (f % 45 === 0) D.render(); } };
 const ACTIONS = {
@@ -23,7 +23,7 @@ const ACTIONS = {
   tutorial: () => { D.startTutorial(); D.screen = 'play'; playFor(3); },
   creator: () => { D.toTitle(); if (D.openCreator) D.openCreator(); else D.screen = 'mylevels'; D.render(); D.onClick(); D.render(); },
   pause: () => { if (D.screen === 'play') { D.paused = true; D.render(); D.paused = false; } }, title: () => D.toTitle(),
-  menus: () => { D.screen = pick(['daily', 'ranks', 'controls', 'careermenu', 'qpick', 'levels', 'mylevels']); D.render(); D.mouse.x = R(0, 960); D.mouse.y = R(0, 540); D.onClick(); D.render(); },
+  menus: () => { D.screen = pick(['daily', 'ranks', 'controls', 'careermenu', 'levels', 'mylevels']); D.render(); D.mouse.x = R(0, 960); D.mouse.y = R(0, 540); D.onClick(); D.render(); },
   keys: () => { D.onKey(pick(['Escape', 'Enter', 'KeyP', 'KeyB', 'KeyN', 'KeyH', 'KeyM', 'KeyI', 'KeyO', 'Digit1', 'Digit5', 'KeyT', 'KeyC', 'Space'])); D.render(); },
   bigStage: () => { D.startRun(1); D.G.stage = R(20, 400); D.nextLevel(); D.screen = 'play'; playFor(2); },
 };

@@ -99,7 +99,7 @@ if (PART === 'all' || PART === 'stages') {
 // ---------- 6. every screen, every language, mouse + touch ----------
 if (PART === 'all' || PART === 'screens') {
   const D = boot({ dd_lang: 'en' }); let bad = [];
-  const screens = ['title', 'lang', 'skins', 'daily', 'ranks', 'levels', 'mylevels', 'create', 'qpick', 'lobby', 'reward', 'careerwin', 'careermenu', 'clear', 'over', 'lvdone', 'tutdone', 'victory', 'controls', 'play'];
+  const screens = ['title', 'lang', 'skins', 'daily', 'ranks', 'levels', 'mylevels', 'create', 'lobby', 'reward', 'careerwin', 'careermenu', 'clear', 'over', 'lvdone', 'tutdone', 'victory', 'controls', 'play'];
   for (const lang of D.LANGS.map(l => l.id || l[0] || l)) { D.setLang(lang); for (const touch of [false, true]) for (const sc of screens) { try { D.touchUI = touch; D.toTitle(); if (sc === 'play') D.startRun(1); else D.screen = sc; D.render(); for (let k = 0; k < 6; k++) { D.mouse.x = (k * 173) % 960; D.mouse.y = (k * 97) % 540; D.onClick(); D.render(); } } catch (e) { bad.push(lang + '/' + sc + (touch ? '/touch' : '') + ': ' + e.message); } } }
   D.setLang('en'); ok(!bad.length, 'all 20 screens x 12 languages x mouse + touch draw and take taps ' + bad.slice(0, 5).join(' | '));
 }
