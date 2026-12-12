@@ -123,7 +123,9 @@ const gunUpOf = id => GUN_UP[(GUNS[id] && GUNS[id].tier) || 0];
 const gunDmgMul = g => g.eq ? g.eq * (1 + 0.2 * (g.lv || 0)) : 1 + gunUpOf(g.id) * (g.lv || 0);      // g.eq: Boss Rush + Daily Run make every gun equally strong
 const MODE_GUN_POWER = 150;
 const modeEq = id => G && (G.mode === 'rush' || G.mode === 'daily') && id !== 'pistol' && GUNS[id].power ? MODE_GUN_POWER / GUNS[id].power : 0;
-const EASY = 0.5;      // enemy damage is 40% lower than before (user: make the game 2x easier); later stages still get harder
+const EASY = 0.7;      // how hard enemies hit (was 0.5; user: zombies and bosses should do more damage)
+const BOSS_HIT = 1.3;      // bosses hit harder still
+const mercyHit = () => CONFIG.calmer ? Math.min(1, 0.55 + 0.075 * (G.stage - 1)) : 1;      // the first stages still go a bit easier
 const DIFFSTEP = { hp: 0.045, dmg: 0.0175, spd: 0.006 };      // how much harder each stage gets (HP, damage, speed)
 const ZTYPES = {
   walker:  { hp: 40,  speed: 62,  touch: 12, w: 30, h: 54, sight: 460, climb: 70,  skin: '#7cc46a', shirt: '#5a6f9c' },
@@ -4965,6 +4967,7 @@ const ModeScores = {      // best results, saved on this device
     if (id === 'daily') return v.day === utcDay() && v.ms > 0 ? 'Today: ' + fmtRun(v.ms) : '';
     return v.score > 0 ? 'Best: ' + (id === 'rush' ? v.score + (v.score === 1 ? ' boss' : ' bosses') : 'wave ' + v.score) : '';
   },
+  played(id) { const q = this.get('plays-' + id); return q && q.n > 0 ? q.n : [0, 1, 2].some(d => this.get(this.key(id, d))) ? 1 : 0; },
   best(id) { for (const d of [2, 1, 0]) { const t = this.text(id, d); if (t) return t + ' (' + ['Easy', 'Medium', 'Hard'][d] + ')'; } return ''; },
 };
 // ----- the GAME MODES screen: four big animated cards -----
@@ -5043,7 +5046,7 @@ function drawModes() {
     ctx.beginPath(); ctx.moveTo(x - 2, y + 172); ctx.lineTo(x + w + 2, y + 164); ctx.lineTo(x + w + 2, y + 208); ctx.lineTo(x - 2, y + 216); ctx.closePath(); ctx.fillStyle = m.col; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
     ctx.save(); ctx.translate(x + w / 2, y + 190); ctx.rotate(-0.036); txt(m.name, 0, 0, m.name.length > 10 ? 23 : 27, '#ffffff', 'center', 7); ctx.restore();
     m.lines.forEach((l, k) => { mzStar(x + 18, y + 232 + k * 19, 5, m.col); ui(l, x + 30, y + 232 + k * 19, 11.5, '#e8e4ff', 'left', 700); });
-    const b = ModeScores.best(m.id); ui(b || 'Not played yet', x + 14, y + 298, 12, b ? '#ffd21e' : '#8f87c8', 'left', 900);
+    const b = ModeScores.best(m.id), np = ModeScores.played(m.id), bt = b || (np ? 'Played ' + np + (np === 1 ? ' time' : ' times') : 'Not played yet'); ui(bt, x + 14, y + 298, bt.length > 20 ? 10.5 : 12, b ? '#ffd21e' : np ? '#9ad8ff' : '#8f87c8', 'left', 900);
     for (let k = 0; k < 3; k++) { const fx = x + w - 52 + k * 15, fy = y + 298, lit = k < L.heat, fl = lit ? Math.sin(t * 9 + k) * 1.5 : 0; ctx.beginPath(); ctx.moveTo(fx, fy - 9 - fl); ctx.quadraticCurveTo(fx + 8, fy - 1, fx + 5, fy + 5); ctx.quadraticCurveTo(fx, fy + 9, fx - 5, fy + 5); ctx.quadraticCurveTo(fx - 8, fy - 1, fx, fy - 9 - fl); ctx.fillStyle = lit ? '#ff8a2a' : '#3a3460'; ctx.fill(); }
     const pl = on ? 1 + Math.sin(t * 7) * 0.025 : 1; ctx.save(); ctx.translate(x + w / 2, y + h - 30); ctx.scale(pl, pl);
     rr(-w / 2 + 12, -18, w - 24, 42, 14); ctx.fillStyle = INK; ctx.fill(); rr(-w / 2 + 12, -22, w - 24, 42, 14); ctx.fillStyle = on ? '#ffe04a' : '#ffc51e'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
@@ -5077,6 +5080,7 @@ function rushPickClick(x, y) { if (inRect(x, y, RUSH_BACK)) { screen = 'modes'; 
 
 const giveModeGun = (p, id, res) => { const g = { id, mag: GUNS[id].mag, res: res === undefined ? GUNS[id].ammo * 4 : res, lv: 0 }, eq = modeEq(id); if (eq) g.eq = eq; p.guns.push(g); };
 function beginMode(id, guns, diff) {
+  { const q = ModeScores.get('plays-' + id); ModeScores.put('plays-' + id, { n: Math.min(1e6, (q && q.n > 0 ? q.n : 0) + 1) }); }
   tryFullscreen(); G = newGame(1); G.mode = id; G.diff = diff === 0 || diff === 2 ? diff : 1; shopOpen = false; paused = false; emoteMenu = false;
   const p = G.players[0], md = G.md = { t: 0, score: 0, n: 1, wave: 0, brk: 0, queue: [], cd: 0, stuck: 0, pws: [], won: false, lost: false, ms: 0, day: utcDay(), guns: guns || null, house: HOUSE_HP, spots: [], ko: 0 };
   let list = guns || [];
@@ -5132,7 +5136,7 @@ function waveList(n) {      // which zombies come in wave n
 function startWave() {
   const md = G.md; md.brk = 0; md.wave++; G.stage = md.wave; md.queue = waveList(md.wave); md.cd = 0; md.stuck = 0; if (shopOpen) closeShop();
   if (G.mode === 'survival') { md.score = md.wave; if (md.wave % 10 === 0) { LV.boss = rushBoss(md.wave / 10 + 2); LV.bossAt = [LV.w - 12, 15]; spawnBoss(LV.bossAt[0], LV.bossAt[1]); } }
-  toast('WAVE ' + md.wave, '#ffe07a', 2.5); SFX.play('horde'); shake(6);
+  toast('WAVE ' + md.wave, '#ffe07a', 2.5); SFX.play('horde'); shake(6); if (G.mode === 'survival') saveModeScore();
 }
 function modeSpawn() {
   const md = G.md, type = md.queue.shift(), p = G.players[0], sp = LV.spawns;
@@ -5160,7 +5164,7 @@ function modeStep(dt) {
 function waveCleared() {
   const md = G.md; Daily.bump(G.mode === 'defense' ? 'defwave' : 'survwave');
   if (G.mode === 'defense') {
-    md.score = md.wave; const pay = 50 + 10 * md.wave; G.coins += pay; G.coinsTotal += pay; toast('WAVE CLEAR!  +' + pay + ' coins', '#7dff8a', 3);
+    md.score = md.wave; saveModeScore(); const pay = 50 + 10 * md.wave; G.coins += pay; G.coinsTotal += pay; toast('WAVE CLEAR!  +' + pay + ' coins', '#7dff8a', 3);
     if (md.wave === DEF_WAVES) { md.won = true; G.coins += 200; G.coinsTotal += 200; toast('THE HOUSE IS SAFE! +200 coins. Now it gets harder...', '#ffd21e', 4); SFX.play('win'); }
     md.brk = 20;
   } else { const pay = 10 + 5 * md.wave; G.coins += pay; G.coinsTotal += pay; toast('WAVE CLEAR!  +' + pay + ' coins. Shop is open!', '#7dff8a', 3); md.brk = 15; }
@@ -5203,7 +5207,7 @@ function saveModeScore() {      // keep the best one for this difficulty; Medium
   } else if (id === 'rush') { better = md.score > 0 && (!old || md.score > old.score || (md.score === old.score && md.ms < old.ms)); if (better) ModeScores.put(key, { score: md.score, ms: md.ms }); }
   else { better = md.score > 0 && (!old || md.score > old.score); if (better) ModeScores.put(key, { score: md.score }); }
   md.better = md.better || better;
-  if (better && id !== 'defense' && G.diff >= 1 && Account.user) Account.submitMode(id + (G.diff === 2 ? '-hard' : ''), id === 'daily' ? md.day : 'all', md.score, md.ms);
+  if (better && Account.user) Account.submitMode(id + BOARD_END[G.diff], id === 'daily' ? md.day : 'all', md.score, md.ms);
 }
 function modeFinish() {      // won: daily finished, or the house held
   saveModeScore(); screen = 'modeover'; G.endT = 0; shopOpen = false; SFX.play('win');
@@ -5223,7 +5227,7 @@ function drawModeOver(won) {
   if (md.better) pill(W / 2, 278, 'NEW BEST!', UI.green, 'center', 13);
   if (!won) drawCauseBox(300);
   if (won && md.bonus) ui('+' + md.bonus + ' bank coins for today', W / 2, 330, 13, '#c08a00', 'center', 900);
-  ui(id === 'defense' ? '' : G.diff === 0 ? 'Easy scores stay on this device' : Account.on() && !Account.user ? 'Sign in to get on the leaderboard' : '', W / 2, 378, 12, UI.dim, 'center', 700);
+  ui(Account.on() && !Account.user ? 'Sign in to get on the leaderboard' : '', W / 2, 378, 12, UI.dim, 'center', 700);
   if (G.endT > 0.6) { button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); button(OVER_RETRY_BTN, 'PLAY AGAIN', { primary: true, hint: 'ENTER' }); drawShareBtn(); }
 }
 function modeObjective() {
@@ -5260,7 +5264,7 @@ function siegeStep(z, d, dt) {      // defense zombies march on the house and br
     if (wall || atHouse) {
       z.vx = 0;
       if (z.atkCd <= 0) {
-        const boom = z.type === 'exploder', dmg = (boom ? 70 : d.touch * (z.elite ? 1.3 : 1) * (d.heavy ? 1.6 : 1)) * dm().dmg * (1 + 0.04 * (md.wave - 1)); z.atkCd = 0.7;
+        const boom = z.type === 'exploder', dmg = (boom ? 70 : d.touch * (z.elite ? 1.3 : 1) * (d.heavy ? 1.6 : 1)) * 1.3 * dm().dmg * (1 + 0.04 * (md.wave - 1)); z.atkCd = 0.7;
         if (wall) { wall.hp -= dmg; if (wall.hp <= 0) { wall.kind = null; burst(wall.x, 15 * T - 20, 16, { colors: ['#a07040', '#6a4a28'], smin: 80, smax: 300 }); SFX.play('boom', 0.1); } } else md.house -= dmg;
         burst(zx + dir * z.w / 2, z.y + z.h / 2, 4, { colors: ['#c8a878', '#ffffff'], smin: 40, smax: 160, life: 0.3 });
         if (boom) { z.selfBoom = true; z.hp = 0; killZombie(z, null); return; }
@@ -5306,11 +5310,14 @@ function drawModeWorld() {      // the safe house and what you built (world spac
   }
 }
 // ---------- online boards for the modes ----------
-const MRANKS = { mode: 'rush', rows: null, msg: '', busy: false, hard: false }, MR_MODES = ['rush', 'daily', 'survival'], mrTab = i => [W / 2 - 288 + i * 196, 108, 184, 36], MR_DIFF = [W / 2 + 130, 478, 170, 42];
+const BOARD_END = ['-easy', '', '-hard'];      // the online board of each difficulty
+const MRANKS = { mode: 'rush', rows: null, msg: '', busy: false, diff: 1 }, MR_MODES = ['rush', 'daily', 'survival', 'defense'], mrTab = i => [W / 2 - 300 + i * 152, 108, 144, 36], MR_DIFF = [W / 2 + 130, 478, 170, 42];
 async function openModeRanks(mode) {
   screen = 'moderanks'; MRANKS.mode = MR_MODES.includes(mode) ? mode : 'rush'; const want = MRANKS.mode; MRANKS.rows = null; MRANKS.msg = 'Loading...';
   try {
-    const hard = MRANKS.hard, r = await Account.modeBoard(want + (hard ? '-hard' : ''), want === 'daily' ? utcDay() : 'all'); if (MRANKS.mode !== want || MRANKS.hard !== hard) return;
+    const dif = MRANKS.diff, mine = ModeScores.get(ModeScores.key(want, dif));      // send your own best again: the server keeps the best one
+    if (mine && Account.user && (want === 'daily' ? mine.day === utcDay() && mine.ms > 0 : mine.score > 0)) await Account.submitMode(want + BOARD_END[dif], want === 'daily' ? utcDay() : 'all', mine.score || 0, mine.ms || 0);
+    const r = await Account.modeBoard(want + BOARD_END[dif], want === 'daily' ? utcDay() : 'all'); if (MRANKS.mode !== want || MRANKS.diff !== dif) return;
     MRANKS.rows = Array.isArray(r) ? r.filter(x => x && typeof x === 'object').slice(0, 14).map(x => ({ username: String(x.username == null ? '?' : x.username).slice(0, 16), score: cleanStage(x.score), ms: Math.max(0, Math.floor(+x.ms) || 0) })) : []; MRANKS.msg = MRANKS.rows.length ? '' : 'No scores yet. Be the first!';
   } catch (e) { if (MRANKS.mode === want) MRANKS.msg = /find|exist|404|PGRST/i.test(e.message) ? 'These boards are not set up yet' : 'Could not load (' + e.message + ')'; }
 }
@@ -5321,9 +5328,9 @@ function drawModeRanks() {
     ui('' + (i + 1), W / 2 - 270, y, 14, INK, 'left', 900); ui(r.username, W / 2 - 220, y, 14, INK, 'left', mine ? 900 : 700);
     ui(MRANKS.mode === 'daily' ? fmtRun(r.ms) : MRANKS.mode === 'rush' ? r.score + ' bosses  ' + fmtRun(r.ms) : 'wave ' + r.score, W / 2 + 270, y, 14, '#2f7bff', 'right', 900); });
   if (MRANKS.msg) ui(MRANKS.msg, W / 2, 300, 15, '#6b7299', 'center', 800);
-  button(MENU_BACK, 'BACK', { hint: 'Esc' }); button(MR_DIFF, MRANKS.hard ? 'HARD' : 'MEDIUM', { size: 14, selected: true });
+  button(MENU_BACK, 'BACK', { hint: 'Esc' }); button(MR_DIFF, DIFFS[MRANKS.diff].name + '  \u25b8', { size: 14, selected: true });
 }
-function modeRanksClick(x, y) { if (inRect(x, y, MENU_BACK)) { screen = 'modes'; return; } if (inRect(x, y, MR_DIFF)) { MRANKS.hard = !MRANKS.hard; openModeRanks(MRANKS.mode); return; } MR_MODES.forEach((id, i) => { if (inRect(x, y, mrTab(i))) openModeRanks(id); }); }
+function modeRanksClick(x, y) { if (inRect(x, y, MENU_BACK)) { screen = 'modes'; return; } if (inRect(x, y, MR_DIFF)) { MRANKS.diff = (MRANKS.diff + 1) % 3; openModeRanks(MRANKS.mode); return; } MR_MODES.forEach((id, i) => { if (inRect(x, y, mrTab(i))) openModeRanks(id); }); }
 function modeScreenKey(code) {      // keys on the mode screens
   if (screen === 'modes') { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code); if (i >= 0) chooseMode(MODES[i].id); else if (code === 'ArrowRight' || code === 'KeyD') { modeSel = (modeSel + 1) % 4; SFX.play('menu'); } else if (code === 'ArrowLeft' || code === 'KeyA') { modeSel = modeSel < 0 ? 3 : (modeSel + 3) % 4; SFX.play('menu'); } else if ((code === 'Enter' || code === 'Space') && modeSel >= 0) chooseMode(MODES[modeSel].id); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return true; }
   if (screen === 'rushpick') { const d = /^Digit([1-8])$/.exec(code); if (d) rushToggle(RUSH_GUNS[+d[1] - 1]); else if (code === 'Enter' || code === 'Space') rushStart(); else if (code === 'Escape' || code === 'Backspace') screen = 'modes'; return true; }
@@ -6255,7 +6262,7 @@ function hurtPlayer(p, dmg, dir, raw, src) {
   if (!p || p.inv > 0 || screen !== 'play' || p.hp <= 0 || p.dead || p.downed) return;
   if (p.petGuard && !raw && dmg > 0) { p.petGuard = 0; numPop(p.x + p.w / 2, p.y - 10, 'BLOCKED!', '#5ad1ff'); p.inv = CONFIG.iframes * 0.6; return; }
   if (p === G.players[0] && dmg > 0) G.lvlHits = (G.lvlHits || 0) + 1;      // for 'a level without a hit'
-  if (raw) dmg *= mercy(); else dmg *= squadDmg() * mercy() * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * dm().dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
+  if (raw) dmg *= mercy(); else dmg *= squadDmg() * mercyHit() * (src && (src.k === 'boss' || (src.k === 'shot' && G.boss && G.boss.state !== 'dead')) ? BOSS_HIT : 1) * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * dm().dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
   misHit(p);
   if (p.shield > 0) {      // the shield soaks up damage first
     const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; p.shieldFlash = 0.35; numPop(p.x + p.w / 2, p.y - 6, '-' + Math.round(ab), '#5ad1ff'); burst(p.x + p.w / 2, p.y + 20, 6, { colors: ['#5ad1ff', '#ffffff'], smin: 80, smax: 220, life: 0.3 }); SFX.play('stun', 0.05);
@@ -10481,9 +10488,97 @@ function drawCrateBox(cx, cy, col, s, shake) {
   rr(-30, -10, 60, 40, 6); fs(col, 3.5); rr(-33, -26, 66, 20, 6); fs(mixHex(col, '#ffffff', 0.3), 3.5); ctx.fillStyle = mixHex(col, '#000000', 0.3); ctx.fillRect(-5, -24, 10, 52);
   circ(0, -4, 6); fs('#ffd21e', 2.4); ctx.fillStyle = OUT; ctx.fillRect(-1.2, -5, 2.4, 6); ctx.restore();
 }
+// ----- the LOCKER's look: a dark stage, glowing cards -----
+function lockerBack() {
+  const t = G ? G.t : 0;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const g = ctx.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#1b1550'); g.addColorStop(0.55, '#24174e'); g.addColorStop(1, '#0d0a26'); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+  for (let k = 0; k < 34; k++) { const q = (t * (0.03 + (k % 4) * 0.01) + k * 0.271) % 1; ctx.globalAlpha = 0.35 * Math.sin(q * Math.PI); ctx.fillStyle = k % 3 ? '#8ab4ff' : '#ffd86a'; circ((k * 173) % W, H - q * H, 1.4 + (k % 3) * 0.6); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+function glowCard(x, y, w, h, col, on, hv) {      // the shared card: dark body, coloured rim that glows when picked or pointed at
+  if (on || hv) { ctx.save(); ctx.shadowColor = on ? '#ffd21e' : col; ctx.shadowBlur = on ? 22 : 18; rr(x, y, w, h, 14); ctx.fillStyle = on ? '#ffd21e' : col; ctx.fill(); ctx.restore(); }
+  rr(x, y + 5, w, h, 14); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill(); rr(x, y, w, h, 14); ctx.fillStyle = '#1a1436'; ctx.fill();
+}
+function cardRim(x, y, w, h, col, on) { rr(x, y, w, h, 14); ctx.strokeStyle = on ? '#ffd21e' : col; ctx.lineWidth = on ? 4 : 2.5; ctx.stroke(); rr(x + 3.5, y + 3.5, w - 7, h - 7, 11); ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1; ctx.stroke(); }
+function cardSky(x, y, w, h, col, t, spin) {      // the picture strip at the top of a card
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, mixHex(col, '#000000', 0.55)); g.addColorStop(1, mixHex(col, '#000000', 0.05)); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(t * spin); ctx.fillStyle = 'rgba(255,255,255,0.11)'; for (let k = 0; k < 8; k++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(130, -17); ctx.lineTo(130, 17); ctx.closePath(); ctx.fill(); } ctx.restore();
+}
+function cardShine(x, y, w, h, t, i) { const q = (t * 0.45 + i * 0.13) % 1.6; if (q > 1) return; const sx = x - 70 + q * (w + 120); ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx + 28, y); ctx.lineTo(sx - 22, y + h); ctx.lineTo(sx - 50, y + h); ctx.closePath(); ctx.fill(); }
+function cardButton(cx, y, w, label, col, size) { rr(cx - w / 2, y + 2, w, 20, 10); ctx.fillStyle = INK; ctx.fill(); rr(cx - w / 2, y, w, 20, 10); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); ui(label, cx, y + 10.5, size || 11, '#ffffff', 'center', 900); }
+function rarStars(x, y, n, col) { for (let k = 0; k < n; k++) mzStar(x + k * 11, y, 5.5, col); }
+function drawClassCard(c, r, j) {
+  const t = G.t, own = Bank.clsOwned.includes(c.id), on = Bank.cls === c.id, hv = !touchUI && inRect(mouse.x, mouse.y, r) && !CR, [x, y0, w, h] = r, y = y0 - (hv ? 3 : 0), cx = x + w / 2, rc = RARITY[c.rar].col; if (hv) uiHover = true;
+  glowCard(x, y, w, h, rc, on, hv);
+  ctx.save(); rr(x, y, w, h, 14); ctx.clip();
+  cardSky(x, y, w, 58, c.col, t + j, 0.35);
+  ctx.strokeStyle = 'rgba(255,255,255,' + (0.45 + Math.sin(t * 4 + j) * 0.2) + ')'; ctx.lineWidth = 2; circ(cx, y + 34, 21 + Math.sin(t * 3 + j) * 1.5); ctx.stroke();
+  for (let k = 0; k < 6; k++) { const q = (t * 0.8 + k / 6 + j * 0.1) % 1; ctx.globalAlpha = 1 - q; ctx.fillStyle = '#ffffff'; circ(cx - 34 + (k * 29) % 68, y + 58 - q * 46, 1.6); ctx.fill(); } ctx.globalAlpha = 1;
+  ctx.save(); ctx.translate(cx, y + 36 - Math.abs(Math.sin(t * 2.5 + j)) * 3); drawCuteHead(myLook(), 0, 0, false, false); ctx.restore();
+  drawAbilTag(Object.assign({}, ABIL_BY[c.pow], { col: c.col }), x + w - 40, y + 32, 34, 22, true);
+  if (!own) { ctx.fillStyle = 'rgba(12,10,36,0.6)'; ctx.fillRect(x, y, w, 58); awGlyph('lock', x + 22, y + 40, 1, '#ffffff'); }
+  ctx.fillStyle = mixHex(rc, '#000000', 0.35); ctx.fillRect(x, y + 58, w, 21); ctx.fillStyle = rc; ctx.fillRect(x, y + 58, w, 2);
+  cardShine(x, y, w, h, t, j);
+  ctx.restore();
+  rarStars(x + 13, y + 12, c.rar + 1, '#ffd21e'); ui(RARITY[c.rar].name, x + w - 10, y + 12, 10, '#ffffff', 'right', 900);
+  ui(c.name, cx, y + 69.5, c.name.length > 14 ? 12 : 14, '#ffffff', 'center', 900);
+  ui('POWER: ' + ABIL_BY[c.pow].name, cx, y + 89, 10, '#c9b8ff', 'center', 800);
+  const lines = classFxLines(c).slice(0, 3).map(l => [l, l[0] === '-' ? '#ff8a92' : '#8affa8']); if (c.trait) lines.push([TRAITS[c.trait], '#ffd86a']);
+  lines.slice(0, 4).forEach(([l, col], q) => ui(l, cx, y + 101 + q * 11, l.length > 34 ? 8.5 : 9.5, col, 'center', 800));
+  cardButton(cx, y + h - 25, 120, on ? 'EQUIPPED' : own ? 'TAP TO USE' : 'IN CRATES', on ? '#2fb84a' : own ? '#2f7bff' : '#4a4478');
+  cardRim(x, y, w, h, rc, on);
+}
+function drawAwardCard(a, r, j) {
+  const t = G.t, car = !!a.stage, got = car ? Ach.has(a.id) : Awards.has(a.id), [x, y, w, h] = r, cx = x + w / 2, need = car ? a.stage : awNeed(a), have = car ? Math.max(0, Ach.best) : awValue(a), kind = car ? 'trophy' : a.icon, col = got ? '#ffb01e' : '#5a5690';
+  glowCard(x, y, w, h, col, false, false);
+  ctx.save(); rr(x, y, w, h, 14); ctx.clip();
+  if (got) cardSky(x, y, w, 66, '#e8961a', t + j, 0.4); else { ctx.fillStyle = '#262050'; ctx.fillRect(x, y, w, 66); }
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + s * 4, y + 40); ctx.lineTo(cx + s * 22, y + 66); ctx.lineTo(cx + s * 13, y + 62); ctx.lineTo(cx + s * 9, y + 70); ctx.lineTo(cx - s * 4, y + 46); ctx.closePath(); fs(got ? (s < 0 ? '#e0262c' : '#2f7bff') : '#4a4478', 2); }
+  if (got) cardShine(x, y, w, h, t, j);
+  ctx.restore();
+  medal(kind, cx, y + 33, 22, got);
+  if (got) for (let k = 0; k < 3; k++) { const q = (t * 0.9 + k / 3 + j * 0.17) % 1; mzStar(cx - 46 + k * 46, y + 18 + (k % 2) * 24, 6 * Math.sin(q * Math.PI), '#fff8c8'); }
+  ui(a.name, cx, y + 79, a.name.length > 16 ? 11 : 13, got ? '#ffd86a' : '#ffffff', 'center', 900);
+  const what = car ? 'Reach stage ' + fmtN(a.stage) + ' in CAREER' : a.what.replace('#', fmtN(need)); ui(what, cx, y + 96, what.length > 30 ? 8.5 : 10, '#b9b4e6', 'center', 800);
+  if (got) cardButton(cx, y + 108, 110, 'UNLOCKED', '#2fb84a');
+  else { const f = clamp(have / need, 0, 1); rr(x + 16, y + 107, w - 32, 11, 5); ctx.fillStyle = '#0c0a24'; ctx.fill(); if (f > 0) { rr(x + 16, y + 107, Math.max(11, (w - 32) * f), 11, 5); ctx.fillStyle = '#4aa8ff'; ctx.fill(); } ui(fmtN(Math.min(have, need)) + ' / ' + fmtN(need), cx, y + 128, 10, '#c9d0ff', 'center', 900); }
+  rr(cx - 44, y + h - 30, 88, 22, 11); ctx.fillStyle = 'rgba(255,210,30,0.16)'; ctx.fill(); coinIcon(cx - 26, y + h - 19); ui('+' + fmtN(a.reward), cx - 12, y + h - 18, 13, '#ffd21e', 'left', 900);
+  cardRim(x, y, w, h, col, false);
+}
+function drawCrateCard(c, r, j) {
+  const t = G ? G.t : 0, hv = !touchUI && inRect(mouse.x, mouse.y, r) && !CR, can = Bank.coins >= c.price, [x, y0, w, h] = r, y = y0 - (hv ? 3 : 0), cx = x + w / 2; if (hv) uiHover = true;
+  glowCard(x, y, w, h, c.col, false, hv);
+  ctx.save(); rr(x, y, w, h, 14); ctx.clip(); cardSky(x, y, w, 88, c.col, t + j, hv ? 1.4 : 0.3);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(cx, y + 78, 38, 7, 0, 0, Math.PI * 2); ctx.fill();
+  cardShine(x, y, w, h, t, j); ctx.restore();
+  drawCrateBox(cx, y + 48 + Math.sin(t * 2.4 + j) * 3, c.col, hv ? 1.12 : 1, hv ? Math.sin(t * 20) * 0.08 : Math.sin(t * 1.6 + j) * 0.03);
+  for (let k = 0; k < 4; k++) { const q = (t * 0.7 + k / 4 + j * 0.23) % 1; mzStar(x + 20 + (k * 47) % (w - 40), y + 14 + (k * 31) % 58, 5 * Math.sin(q * Math.PI), '#ffffff'); }
+  ui(c.name, cx, y + 101, c.name.length > 15 ? 12 : 14, '#ffffff', 'center', 900);
+  let bx = x + 14; const tot = c.odds.reduce((a, b) => a + b, 0) || 1; for (let q = 0; q < 5; q++) { const sw = (w - 28) * c.odds[q] / tot; ctx.fillStyle = RARITY[q].col; ctx.fillRect(bx, y + 112, sw, 9); bx += sw; }
+  rr(x + 14, y + 112, w - 28, 9, 4); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  const lp = Math.round(c.odds[3] * 100 + c.odds[4] * 100); ui(lp + '% LEGENDARY+', cx, y + 132, 10, lp > 20 ? '#ffd21e' : '#b9b4e6', 'center', 900);
+  rr(x + 22, y + h - 28, w - 44, 23, 11); ctx.fillStyle = INK; ctx.fill(); rr(x + 22, y + h - 30, w - 44, 23, 11); ctx.fillStyle = can ? '#2fb84a' : '#5a2a44'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  coinIcon(cx - 24, y + h - 18); ui('' + c.price, cx - 9, y + h - 18, 14, can ? '#ffffff' : '#ff9aa8', 'left', 900);
+  cardRim(x, y, w, h, c.col, false);
+}
+// extra show for opening a crate
+function crateCharge(cx, cy, pw, col, t) {      // beams of light leak out of the crate as it charges, and a charge ring fills
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++) { if (i / 9 > pw) break; const a = i * 2.4 + Math.sin(t * 2 + i) * 0.15, len = 60 + pw * 150 + Math.sin(t * 17 + i) * 12; ctx.fillStyle = col + '55'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a - 0.05) * len, cy + Math.sin(a - 0.05) * len); ctx.lineTo(cx + Math.cos(a + 0.05) * len, cy + Math.sin(a + 0.05) * len); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 8; circ(cx, cy, 108); ctx.stroke(); ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(cx, cy, 108, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pw); ctx.stroke(); ctx.lineCap = 'butt';
+}
+function crateShock(cx, cy, e, col, rar) {      // rings blasting out, then confetti rain for the good ones
+  for (let k = 0; k < 3; k++) { const q = e * 1.7 - k * 0.18; if (q <= 0 || q >= 1) continue; ctx.strokeStyle = col; ctx.globalAlpha = 1 - q; ctx.lineWidth = 14 * (1 - q) + 2; circ(cx, cy, 40 + q * 460); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  if (rar >= 2) for (let i = 0; i < 24 + rar * 12; i++) { const q = (e * (0.22 + (i % 5) * 0.03) + i * 0.137) % 1, x = (i * 151 + Math.sin(e * 2 + i) * 30) % W; ctx.save(); ctx.translate(x, -12 + q * (H + 24)); ctx.rotate(e * 4 + i); ctx.fillStyle = ['#ffd21e', '#ff5a9a', '#5ad1ff', '#7dff8a', col][i % 5]; ctx.fillRect(-4, -2.5, 8, 5); ctx.restore(); }
+  if (rar >= 3) for (let i = 0; i < 14; i++) { const q = (e * 0.8 + i * 0.071) % 1, a = i * 2.39; mzStar(cx + Math.cos(a) * (150 + (i % 4) * 34), cy + Math.sin(a) * (120 + (i % 3) * 30), 11 * Math.sin(q * Math.PI), i % 2 ? '#ffffff' : '#ffe14d'); }
+}
+
 function drawSkins() {
+  lockerBack();
   const list = lockList(), per = lockPer(), pages = Math.ceil(list.length / per); LOCK.page = clamp(LOCK.page, 0, pages - 1);
-  heading('LOCKER', 36, UI.text, 32); drawBankPill();
+  heading('LOCKER', 34, '#ffd21e', 34); drawBankPill();
   ['SKINS', 'EMOTES', 'CLASSES', 'PETS', 'CRATES', 'AWARDS'].forEach((lab, n) => button(LOCK_TAB(n), lab, { size: 13, primary: LOCK_TABS[n] === LOCK.tab }));
   const base = LOCK.page * per;
   if (LOCK.tab === 'skins') SKINS.slice(base, base + per).forEach((k, j) => {
@@ -10507,30 +10602,15 @@ function drawSkins() {
       ui(q.name, cx, y0 + 82, q.name.length > 13 ? 11 : 13, INK, 'center', 900); q.jobs.forEach((jb, n) => { const l = petLine(jb); ui(l, cx, y0 + 100 + n * 14, l.length > 30 ? 8 : 9, '#1f8f37', 'center', 800); });
       pill(cx, y0 + 152, on ? 'WITH YOU' : own ? 'TAP TO BRING' : q.season ? 'SEASON PASS' : 'IN CRATES', on ? UI.green : own ? UI.accent : q.season ? '#c08a00' : '#8a94c8', 'center', 9);
     });
-    ui('Your pet follows you every run and helps in its own way. Win pets in CRATES.', W / 2, 466, 11, UI.dim, 'center', 700);
+    ui('Your pet follows you every run and helps in its own way. Win pets in CRATES.', W / 2, 470, 11, UI.dim, 'center', 700);
   }
   else if (LOCK.tab === 'classes') {
-    CLASSES.slice(base, base + per).forEach((c, j) => {
-      const r = awardRect(j), own = Bank.clsOwned.includes(c.id), on = Bank.cls === c.id, hv = inRect(mouse.x, mouse.y, r) && !CR, cx = r[0] + r[2] / 2, rc = RARITY[c.rar].col; if (hv) uiHover = true;
-      panel(r[0], r[1] - (hv ? 3 : 0), r[2], r[3], { fill: on ? '#fff8d6' : '#ffffff', border: rc, accent: rc }); const y0 = r[1] - (hv ? 3 : 0);
-      ui(RARITY[c.rar].name, cx, y0 + 12, 9, rc, 'center', 900); ctx.save(); if (!own) ctx.globalAlpha = 0.5; drawAbilTag(Object.assign({}, ABIL_BY[c.pow], { col: c.col }), cx - 22, y0 + 20, 44, 30, true); ctx.restore();
-      ui(c.name, cx, y0 + 62, c.name.length > 13 ? 11 : 13, INK, 'center', 900); ui('POWER: ' + ABIL_BY[c.pow].name, cx, y0 + 78, 9, '#5b6394', 'center', 800);
-      classFxLines(c).slice(0, 3).forEach((l, q) => ui(l, cx, y0 + 93 + q * 12, 9, l[0] === '-' ? '#e0262c' : '#1f8f37', 'center', 800)); if (c.trait) ui(TRAITS[c.trait], cx, y0 + 133, 8, '#7a3ac0', 'center', 800);
-      pill(cx, y0 + 152, on ? 'EQUIPPED' : own ? 'TAP TO USE' : 'IN CRATES', on ? UI.green : own ? UI.accent : '#8a94c8', 'center', 9);
-    });
-    ui('Your class changes how you play. Its POWER is on F (phones: POW). Win classes in CRATES.', W / 2, 466, 11, UI.dim, 'center', 700);
+    CLASSES.slice(base, base + per).forEach((c, j) => drawClassCard(c, awardRect(j), j));
+    ui('Your class changes how you play. Its POWER is on F (phones: POW). Win classes in CRATES.', W / 2, 470, 11, UI.dim, 'center', 700);
   }
   else if (LOCK.tab === 'awards') {
-    trRoom = 118; ACH.concat(AW).slice(base, base + per).forEach((a, j) => {
-      const r = awardRect(j), car = !!a.stage, got = car ? Ach.has(a.id) : Awards.has(a.id), cx = r[0] + r[2] / 2, need = car ? a.stage : awNeed(a), have = car ? Math.max(0, Ach.best) : awValue(a), col = got ? UI.gold : '#8a94c8';
-      panel(r[0], r[1], r[2], r[3], { fill: got ? '#fff8d6' : '#ffffff', border: col, accent: col });
-      medal(car ? 'trophy' : a.icon, cx, r[1] + 36, 22, got);
-      ui(a.name, cx, r[1] + 72, a.name.length > 16 ? 10 : 12, INK, 'center', 900);
-      const what = car ? 'Reach stage ' + fmtN(a.stage) + ' in CAREER' : a.what.replace('#', fmtN(need)); ui(what, cx, r[1] + 88, what.length > 27 ? 8 : 9, '#5b6394', 'center', 800);
-      if (got) pill(cx, r[1] + 110, 'UNLOCKED', UI.green, 'center', 9); else { pbar(r[0] + 16, r[1] + 100, r[2] - 32, 10, have / need, '#2f7bff'); ui(fmtN(Math.min(have, need)) + ' / ' + fmtN(need), cx, r[1] + 122, 9, '#3a4170', 'center', 900); }
-      coinIcon(cx - 24, r[1] + 148); ui('+' + fmtN(a.reward), cx - 10, r[1] + 149, 13, '#c08a00', 'left', 900);
-    });
-    trRoom = 0; ui('Awards pay coins into your bank  \u00b7  ' + Awards.got() + ' / ' + Awards.total() + ' unlocked', W / 2, 466, 11, UI.dim, 'center', 700);
+    trRoom = 118; ACH.concat(AW).slice(base, base + per).forEach((a, j) => drawAwardCard(a, awardRect(j), j));
+    trRoom = 0; ui('Awards pay coins into your bank  \u00b7  ' + Awards.got() + ' / ' + Awards.total() + ' unlocked', W / 2, 470, 11, UI.dim, 'center', 700);
   } else if (LOCK.tab === 'emotes') {
     CHAT.slice(base, base + per).forEach((it, j) => {
       const i = base + j, r = chatCardRect(j), own = Bank.chatOwned.includes(i), eq = Bank.chatSlots.includes(i), hv = inRect(mouse.x, mouse.y, r) && !CR; if (hv) uiHover = true; const rc = RARITY[it.rar].col;
@@ -10544,17 +10624,7 @@ function drawSkins() {
     ui('EQUIPPED ' + Bank.chatSlots.length + '/' + CHAT_SLOTS, W / 2 - 330, 414, 12, UI.text, 'right', 900); ui('tap to remove', W / 2 - 330, 430, 10, UI.dim, 'right', 700);
     for (let i = 0; i < CHAT_SLOTS; i++) { const r = slotRect(i), it = CHAT[Bank.chatSlots[i]]; panel(r[0], r[1], r[2], r[3], { r: 9, fill: it ? '#ffffff' : 'rgba(255,255,255,0.3)' }); if (it) drawChatItem(it, r[0] + r[2] / 2, r[1] + r[3] / 2, false); }
   } else {
-    CRATES.slice(base, base + per).forEach((c, j) => {
-      const r = crateRect(j), hv = inRect(mouse.x, mouse.y, r) && !CR, can = Bank.coins >= c.price; if (hv) uiHover = true;
-      panel(r[0], r[1] - (hv ? 3 : 0), r[2], r[3], { fill: '#ffffff', border: c.col, accent: c.col });
-      const cx = r[0] + r[2] / 2, y0 = r[1] - (hv ? 3 : 0);
-      drawCrateBox(cx, y0 + 50, c.col, 1, hv ? Math.sin(G ? G.t * 18 : 0) * 0.05 : 0);
-      ui(c.name, cx, y0 + 92, 13, INK, 'center', 900);
-      for (let q = 0; q < 5; q++) { const hgt = Math.max(2, c.odds[q] * 22); ctx.fillStyle = RARITY[q].col; ctx.fillRect(cx - 40 + q * 17, y0 + 141 - hgt, 13, hgt); }
-      ui('C  R  E  L  M', cx, y0 + 147, 7, UI.dim, 'center', 700);
-      coinIcon(cx - 22, y0 + 110); ui('' + c.price, cx - 8, y0 + 111, 14, can ? '#c08a00' : '#e0262c', 'left', 900);
-      ui(Math.round(c.odds[3] * 100 + c.odds[4] * 100) + '% LEGENDARY+', cx, y0 + 159, 8, c.odds[3] + c.odds[4] > 0.2 ? RARITY[3].col : UI.dim, 'center', 900);
-    });
+    CRATES.slice(base, base + per).forEach((c, j) => drawCrateCard(c, crateRect(j), j));
     button(CRATE_X5, LOCK.x5 ? 'OPEN x5: ON' : 'OPEN x5: OFF', { size: 11, primary: !!LOCK.x5 });
   }
   if (skinMsgT > 0) { skinMsgT -= 1 / 60; pill(W / 2, 458, skinMsg, '#ffe07a', 'center', 13); }
@@ -10592,7 +10662,7 @@ function drawCrateOpen() {
     const kc = RARITY[k].col, pw = t / T1, glow = 60 + pw * 120 + Math.sin(t * 30) * 8;
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(cx, cy + 20, 10, cx, cy + 20, glow); g.addColorStop(0, kc + 'aa'); g.addColorStop(1, kc + '00'); ctx.fillStyle = g; ctx.fillRect(cx - glow, cy + 20 - glow, glow * 2, glow * 2); ctx.restore();
     for (let i = 0; i < 10; i++) { const a = i * 0.63 + t * 3, d = 140 * (1 - ((t * 1.5 + i / 10) % 1)); ctx.fillStyle = kc; ctx.globalAlpha = 0.8; circ(cx + Math.cos(a) * d, cy + 20 + Math.sin(a) * d, 3); ctx.fill(); ctx.globalAlpha = 1; }      // sparks pulled in
-    const sh = (0.03 + pw * 0.16) * (1 + res.rar * 0.25); drawCrateBox(cx + Math.sin(t * 47) * pw * 6, cy + 20, c.col, 1.7 + pw * 0.35, Math.sin(t * 40) * sh);
+    crateCharge(cx, cy + 20, pw, kc, t); const sh = (0.03 + pw * 0.16) * (1 + res.rar * 0.25); drawCrateBox(cx + Math.sin(t * 47) * pw * 6, cy + 20, c.col, 1.7 + pw * 0.35, Math.sin(t * 40) * sh);
     ui(k > 0 ? RARITY[k].name + '...?' : 'OPENING...', cx, cy + 140, 20 + k * 2, k > 0 ? kc : '#ffffff', 'center', 900); ui('tap to skip', cx, cy + 170, 11, UI.dim, 'center', 700);
     return;
   }
@@ -10602,8 +10672,9 @@ function drawCrateOpen() {
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + t * (0.4 + res.rar * 0.15); ctx.fillStyle = rc + (res.rar >= 3 ? '44' : '2a'); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 320 * Math.min(1, e * 2.5), a, a + 0.13); ctx.closePath(); ctx.fill(); } ctx.restore();
   for (const q of CR.parts) { q.life -= dt; q.vy += 520 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt; q.vx *= 0.99; if (q.life <= 0) continue; ctx.save(); ctx.globalAlpha = Math.min(1, q.life); ctx.translate(q.x, q.y); ctx.rotate(q.rot); if (q.lid) { rr(-34, -10, 68, 20, 6); fs(mixHex(q.c, '#ffffff', 0.3), 3); } else { ctx.fillStyle = q.c; ctx.fillRect(-q.r, -q.r * 0.5, q.r * 2, q.r); } ctx.restore(); }
   CR.parts = CR.parts.filter(q => q.life > 0);
+  crateShock(cx, cy, e, rc, res.rar);
   ctx.save(); ctx.translate(cx, cy); ctx.scale(k * pop, k * pop); ctx.translate(-cx, -cy);
-  const border = res.rar === 4 ? 'hsl(' + Math.round(t * 200) % 360 + ',95%,60%)' : rc; panel(cx - 130, cy - 130, 260, 260, { fill: '#ffffff', border, accent: border });
+  const border = res.rar === 4 ? 'hsl(' + Math.round(t * 200) % 360 + ',95%,60%)' : rc; ctx.save(); ctx.shadowColor = border; ctx.shadowBlur = 36 + Math.sin(t * 6) * 10; rr(cx - 130, cy - 130, 260, 260, 16); ctx.fillStyle = border; ctx.fill(); ctx.restore(); panel(cx - 130, cy - 130, 260, 260, { fill: '#ffffff', border, accent: border });
   ctx.restore();
   if (k < 1) return;
   { const slam = Math.max(1, 2.6 - e * 6); ctx.save(); ctx.translate(cx, cy - 106); ctx.scale(slam, slam); ui(RARITY[res.rar].name, 0, 0, 20, rc, 'center', 900); ctx.restore(); }
@@ -12000,7 +12071,7 @@ G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undef
 if (!SIM_STAGE) Account.restore();
 requestAnimationFrame(frame);
 if (SIM_STAGE && typeof process === 'undefined') simStart(SIM_STAGE);
-window.DD = { MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, Gifts, giftOf, giftClaim, rewardPending, GIFT_CARD, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, Gifts, giftOf, giftClaim, rewardPending, GIFT_CARD, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

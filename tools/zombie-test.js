@@ -594,7 +594,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   const keepL0 = D.LEVELS[0];
   // --- easier stages ---
   D.startRun(1); D.G.stage = 1; const zs1 = D.zScale(); D.G.stage = 11; const zs11 = D.zScale(); ok(Math.abs(zs11 / zs1 - 1.45) < 0.01, 'zombie HP grows half as fast: stage 11 is x' + (zs11 / zs1).toFixed(2) + ' (was x2.8)');
-  D.G.stage = 1; { const p = D.G.players[0]; p.inv = 0; p.up.armor = 0; const h0 = p.hp; D.hurtPlayer(p, 10); const lost1 = h0 - p.hp; D.G.stage = 11; p.inv = 0; const h1 = p.hp; D.hurtPlayer(p, 10); ok(lost1 === 5 && h1 - p.hp >= 6 && h1 - p.hp <= 7, 'damage grows half as fast too (stage 11: ' + (h1 - p.hp) + ' instead of 17)'); }
+  D.G.stage = 1; { const p = D.G.players[0]; p.inv = 0; p.up.armor = 0; const h0 = p.hp; D.hurtPlayer(p, 10); const lost1 = h0 - p.hp; D.G.stage = 11; p.inv = 0; const h1 = p.hp; D.hurtPlayer(p, 10); ok(lost1 === 7 && h1 - p.hp >= 8 && h1 - p.hp <= 9, 'damage grows half as fast too (stage 11: ' + (h1 - p.hp) + ' instead of 17)'); }
   ok(D.DIFFSTEP.hp === 0.045 && D.DIFFSTEP.dmg === 0.0175 && D.DIFFSTEP.spd === 0.006, 'difficulty steps are half of the old ones (game is 2x easier)');
   // --- career ---
   D.startRun(1); ok(!D.G.career && !store.dd_career, 'a normal run is not career and saves no career');

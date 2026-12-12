@@ -1,10 +1,10 @@
--- Dead Drop mode leaderboards (Boss Rush, Daily Run, Survival).
+-- Dead Drop mode leaderboards (Boss Rush, Daily Run, Survival, Base Defense).
 -- Run this ONCE in Supabase: SQL Editor > New query > paste all of this > Run. It is safe to run twice.
 -- (setup.sql must have been run before, which it already has.)
 
 create table if not exists public.mode_scores (
   user_id    uuid not null references auth.users (id) on delete cascade,
-  mode       text not null check (mode in ('rush', 'daily', 'survival')),
+  mode       text not null,
   day        text not null check (day = 'all' or day ~ '^\d{4}-\d{2}-\d{2}$'),
   score      integer not null default 0 check (score between 0 and 100000),
   ms         integer not null default 0 check (ms between 0 and 86400000),
@@ -12,9 +12,9 @@ create table if not exists public.mode_scores (
   primary key (user_id, mode, day)
 );
 
--- Medium boards are 'rush', 'daily', 'survival'; Hard boards end in -hard (Easy scores stay on the device)
+-- Medium boards are 'rush', 'daily', 'survival', 'defense'; Easy boards end in -easy, Hard boards end in -hard
 alter table public.mode_scores drop constraint if exists mode_scores_mode_check;
-alter table public.mode_scores add constraint mode_scores_mode_check check (mode in ('rush', 'daily', 'survival', 'rush-hard', 'daily-hard', 'survival-hard'));
+alter table public.mode_scores add constraint mode_scores_mode_check check (mode in ('rush', 'daily', 'survival', 'defense', 'rush-hard', 'daily-hard', 'survival-hard', 'defense-hard', 'rush-easy', 'daily-easy', 'survival-easy', 'defense-easy'));
 
 -- nobody touches the table directly: only through the two functions below
 alter table public.mode_scores enable row level security;
