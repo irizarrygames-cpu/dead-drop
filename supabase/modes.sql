@@ -12,6 +12,10 @@ create table if not exists public.mode_scores (
   primary key (user_id, mode, day)
 );
 
+-- Medium boards are 'rush', 'daily', 'survival'; Hard boards end in -hard (Easy scores stay on the device)
+alter table public.mode_scores drop constraint if exists mode_scores_mode_check;
+alter table public.mode_scores add constraint mode_scores_mode_check check (mode in ('rush', 'daily', 'survival', 'rush-hard', 'daily-hard', 'survival-hard'));
+
 -- nobody touches the table directly: only through the two functions below
 alter table public.mode_scores enable row level security;
 revoke all on public.mode_scores from anon, authenticated;
@@ -25,7 +29,7 @@ set search_path = public
 as $$
 begin
   if auth.uid() is null then raise exception 'sign in first'; end if;
-  if p_mode = 'daily' then
+  if p_mode like 'daily%' then
     if p_day !~ '^\d{4}-\d{2}-\d{2}$' or abs(p_day::date - (now() at time zone 'utc')::date) > 1 or p_ms < 1000 then return; end if;
   elsif p_day <> 'all' or p_score < 1 then return;
   end if;
@@ -33,8 +37,8 @@ begin
   values (auth.uid(), p_mode, p_day, p_score, p_ms)
   on conflict (user_id, mode, day) do update
     set score = excluded.score, ms = excluded.ms, updated_at = now()
-    where (s.mode = 'daily' and excluded.ms < s.ms)
-       or (s.mode <> 'daily' and (excluded.score > s.score or (excluded.score = s.score and excluded.ms < s.ms)));
+    where (s.mode like 'daily%' and excluded.ms < s.ms)
+       or (s.mode not like 'daily%' and (excluded.score > s.score or (excluded.score = s.score and excluded.ms < s.ms)));
 end;
 $$;
 revoke all on function public.submit_mode_score(text, text, integer, integer) from public, anon;
@@ -52,7 +56,7 @@ as $$
   from public.mode_scores s
   join public.profiles p on p.id = s.user_id
   where s.mode = p_mode and s.day = p_day
-  order by case when p_mode = 'daily' then 0 else s.score end desc, s.ms asc, p.username
+  order by case when p_mode like 'daily%' then 0 else s.score end desc, s.ms asc, p.username
   limit least(greatest(coalesce(lim, 14), 1), 100);
 $$;
 revoke all on function public.mode_leaderboard(text, text, integer) from public;

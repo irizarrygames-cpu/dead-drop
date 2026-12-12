@@ -10,6 +10,7 @@ let seed = 5; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; 
 eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0]);
 const D = window.DD, T = D.T; let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 D.CONFIG.randomMaps = true; D.CONFIG.missions = true; const In = () => D.idleInput();
+D.Diff.cur = 1;      // the difficulty picked on the screen (tests skip the screen)
 const tick = (n, f) => { for (let i = 0; i < n; i++) { if (f) f(); D.pwPick = null; D.pwPending = false; D.tick(1 / 60, [In()]); } };
 const god = () => { const p = D.G.players[0]; p.inv = 9; p.hp = 1e9; };
 const draw = what => { try { D.render(); ok(true, what + ' draws'); } catch (e) { ok(false, what + ' draws: ' + e.stack); } };
@@ -41,7 +42,7 @@ D.onKey('Digit1'); ok(D.screen === 'rushpick', 'boss rush asks for guns'); draw(
   D.finishDaily(); ok(D.screen === 'modeover' && G.md.ms > 0, 'finishing shows your time'); draw('daily finished'); ok(D.Bank.coins >= coins + 100, '+100 coins the first finish'); const c2 = D.Bank.coins; D.beginMode('daily'); D.G.md.t = 999; D.finishDaily(); ok(D.Bank.coins === c2, 'no second daily bonus'); ok(D.ModeScores.get('daily').ms < 900000, 'keeps your best time'); }
 // ---- survival
 { D.toTitle(); D.beginMode('survival'); let G = D.G; ok(G.mode === 'survival' && G.md.brk > 0 && !G.zs.length, 'survival starts with a short break'); draw('survival break');
-  tick(60 * 6, god); ok(G.md.wave === 1 && G.md.queue.length + D.modeAlive() === 8, 'wave 1 has 8 zombies'); tick(60 * 8, god); ok(D.modeAlive() > 0 && G.zs.every(z => z.awake), 'they come for you'); draw('wave 1');
+  tick(60 * 6, god); ok(G.md.wave === 1 && G.md.queue.length + D.modeAlive() === 12, 'wave 1 has 12 zombies on Medium'); tick(60 * 8, god); ok(D.modeAlive() > 0 && G.zs.every(z => z.awake), 'they come for you'); draw('wave 1');
   const kill = () => { for (const z of D.G.zs) if (!z.dead) { z.revived = true; D.killZombie(z, null); } if (D.G.boss && D.G.boss.state !== 'dead') { D.G.boss.hp = 0; D.G.boss.state = 'dead'; D.G.bossDeadT = 0.1; } };
   let stuck = null;
   for (let w = 1; w <= 21; w++) {
@@ -56,13 +57,24 @@ D.onKey('Digit1'); ok(D.screen === 'rushpick', 'boss rush asks for guns'); draw(
 { D.toTitle(); D.beginMode('defense'); let G = D.G; ok(G.mode === 'defense' && G.md.spots.length === 8 && G.coins === 220, 'base defense starts with 8 spots and 220 coins'); draw('defense build');
   const p = G.players[0], at = i => { p.x = G.md.spots[i].x - p.w / 2; p.y = 15 * D.T - p.h; };
   at(3); ok(D.buildItem('turret') && G.coins === 120 && G.turrets.length === 1, 'build a turret'); at(4); ok(D.buildItem('wall') && G.md.spots[4].kind === 'wall', 'build a barricade'); at(2); ok(D.buildItem('spikes') && G.coins === 20, 'build spikes'); ok(!D.buildItem('turret'), 'no money, no turret'); ok(!D.buildItem('repair'), 'nothing to repair'); draw('defense built');
-  D.startWave(); ok(G.md.wave === 1 && G.md.queue.length === 8, 'wave 1 has 8 zombies'); p.x = 100; p.y = 200; let hurtHouse = false;
+  D.startWave(); ok(G.md.wave === 1 && G.md.queue.length === 12, 'wave 1 has 12 zombies on Medium'); p.x = 100; p.y = 200; let hurtHouse = false;
   G.turrets.length = 0; for (const s of G.md.spots) s.kind = null;
   tick(60 * 60, () => { god(); p.x = 40; p.y = 60; if (G.md.house < 1000) hurtHouse = true; }); ok(hurtHouse, 'undefended zombies reach and damage the house (' + Math.round(G.md.house) + ')'); draw('defense fight');
   G.md.house = 5; if (D.screen === 'play' && !G.zs.length) D.startWave(); tick(60 * 90, god); ok(D.screen === 'over' && G.md.lost, 'the house breaking ends the game'); draw('defense lost'); ok(D.causeInfo({ k: 'house' })[0].length > 0, 'house cause');
   D.beginMode('defense'); G = D.G; const q = G.players[0]; q.inv = 0; q.hp = 1; q.shield = 0; D.hurtPlayer(q, 500, 1, true, { k: 'spikes' }); ok(!q.dead && G.md.ko > 0 && q.hp > 1 && G.deadT === 0, 'dying only knocks you out'); tick(400); ok(G.md.ko <= 0, 'back after 5 seconds');
-  let stuck = null; for (let w = 1; w <= D.DEF_WAVES; w++) { if (D.G.md.brk > 0) D.startWave(); let guard = 0; while (D.screen === 'play' && !(D.G.md.brk > 0) && guard++ < 3000) tick(5, () => { god(); D.G.md.house = 1000; for (const z of D.G.zs) if (!z.dead) { z.revived = true; D.killZombie(z, null); } }); if (guard >= 3000) { stuck = w; break; } }
-  ok(!stuck && D.screen === 'modeover' && D.G.md.won, 'all 15 waves can be won' + (stuck ? ' (stuck at ' + stuck + ')' : '')); draw('defense won'); }
+  let stuck = null; const sizes = []; for (let w = 1; w <= 25; w++) { if (D.G.md.brk > 0) D.startWave(); sizes.push(D.G.md.queue.length); let guard = 0; while (D.screen === 'play' && !(D.G.md.brk > 0) && guard++ < 6000) tick(5, () => { god(); D.G.md.house = 1000; for (const z of D.G.zs) if (!z.dead) { z.revived = true; D.killZombie(z, null); } }); if (guard >= 6000) { stuck = w; break; } }
+  ok(!stuck && D.screen === 'play' && D.G.md.won && D.G.md.wave === 25, 'base defense is endless: 25 waves and still going' + (stuck ? ' (stuck at ' + stuck + ')' : '')); ok(sizes[24] > sizes[14] && sizes[14] > sizes[0], 'waves keep getting bigger ' + sizes[0] + ' ' + sizes[14] + ' ' + sizes[24]); }
+// ---- difficulty on every mode
+{ const size = d => { D.toTitle(); D.beginMode('survival', null, d); D.startWave(); return D.G.md.queue.length; }; const a = [size(0), size(1), size(2)]; ok(a[0] === 8 && a[1] > a[0] && a[2] > a[1], 'survival waves grow with the difficulty ' + a.join(' '));
+  const boss = d => { D.toTitle(); D.beginMode('rush', ['smg', 'rifle', 'shotgun'], d); return D.G.boss.max; }; const b = [boss(0), boss(1), boss(2)]; ok(b[0] < b[1] && b[1] < b[2], 'bosses are tougher on harder levels ' + b.join(' '));
+  D.toTitle(); D.Diff.testAsk = true; D.CONFIG.askDifficulty = true;
+  for (const [key, id] of [['Digit2', 'daily'], ['Digit3', 'survival'], ['Digit4', 'defense']]) { D.screen = 'modes'; D.onKey(key); ok(D.screen === 'diff', id + ' asks Easy / Medium / Hard'); draw('difficulty screen'); D.onKey('Digit3'); ok(D.screen === 'play' && D.G.mode === id && D.G.diff === 2, id + ' starts on Hard'); D.toTitle(); }
+  D.screen = 'rushpick'; D.RUSH_PICK.length = 0; D.rushToggle('smg'); D.rushToggle('rifle'); D.rushToggle('raygun'); D.onKey('Enter'); ok(D.screen === 'diff', 'boss rush asks too'); D.onKey('Escape'); ok(D.screen === 'modes', 'back returns to the modes'); D.screen = 'rushpick'; D.onKey('Enter'); D.onKey('Digit1'); ok(D.G.mode === 'rush' && D.G.diff === 0, 'boss rush on Easy');
+  D.Diff.testAsk = false; D.Diff.cur = 1;
+  const hit = g => D.GUNS[g.id].power * D.gunDmgMul(g); const guns = D.G.players[0].guns.filter(g => g.id !== 'pistol'); ok(guns.every(g => Math.abs(hit(g) - D.MODE_GUN_POWER) < 0.5), 'every Boss Rush gun is equally strong ' + guns.map(g => Math.round(hit(g))).join()); }
+// ---- gun prices
+{ const G2 = D.GUNS, ids = Object.keys(G2).filter(i => i !== 'pistol'); ok(ids.every(i => G2[i].power >= G2.pistol.power * 1.25), 'every gun you buy is at least 25% better than the free pistol (weakest ' + Math.min(...ids.map(i => G2[i].power)) + ')');
+  ok(!ids.some(a => ids.some(b => G2[a].price > G2[b].price && G2[a].power < G2[b].power)), 'a gun that costs more is never weaker'); ok(Math.max(...ids.map(i => G2[i].power)) <= 510, 'the best guns are capped'); }
 // ---- 3 x 5,000 rewards
 { const cat = D.dailyCatalog(), ex = cat.filter(c => c.extra); ok(ex.length === 5000, '5,000 new daily challenges (' + ex.length + ', ' + cat.length + ' in all)'); ok(new Set(ex.map(c => c.text)).size === 5000 && new Set(cat.map(c => c.text)).size === cat.length, 'all different, also from the old ones'); ok(ex.every(c => c.pay >= 60 && c.pay <= 440 && c.n > 0 && !/#/.test(c.text)), 'all have a sensible goal and reward');
   for (const kind of ['day', 'week']) { const all = []; for (let i = 0; i < 5000; i++) all.push(D.giftOf(kind, i)); ok(new Set(all.map(g => g.name)).size === 5000 && all.every(g => g.coins > 0 && g.xp > 0 && !/undefined/.test(g.name)), '5,000 different ' + kind + ' gifts'); }
