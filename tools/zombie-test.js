@@ -319,6 +319,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 { const B = D.Bank; B.coins = 0; B.owned = ['rook']; B.skin = 'rook';
   ok(D.SKINS.length >= 12 && new Set(D.SKINS.map(k => k.id)).size === D.SKINS.length && D.SKINS[0].price === 0, D.SKINS.length + ' skins, the first one is free');
   D.startRun(1); let p = D.G.players[0]; D.G.items = []; D.dropItem ? 0 : 0; const c0 = B.coins;
+  D.CONFIG.weekend2x = false;
   D.G.items.push({ type: 'coin', val: 25, x: p.x, y: p.y + 10, w: 16, h: 16, vx: 0, vy: 0, t: 1, bob: 0 }); run(5, () => ({})); ok(B.coins === c0 + 25, 'picking up coins also fills your coin bank');
   ok(!B.buy('goldie') && B.skin === 'rook', "can't buy a skin you can't afford");
   B.coins = 5000; ok(B.buy('goldie') && B.skin === 'goldie' && B.coins === 5000 - D.skinById('goldie').price, 'buying a skin spends bank coins and puts it on');
@@ -363,26 +364,26 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.screen = 'skins'; D.LOCK.tab = 'skins'; let e2 = ''; try { for (let pg = 0; pg < Math.ceil(D.SKINS.length / D.SKIN_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e2 = e.message; } ok(!e2, 'every LOCKER skin page draws' + (e2 ? ' ' + e2 : ''));
   B.coins = 99999; B.owned = ['rook']; B.skin = 'rook'; D.LOCK.page = 0; const r0 = D.skinRect(1); D.skinsClick(r0[0] + 5, r0[1] + 5); ok(!B.owned.includes('vee') && B.coins === 99999, 'tapping a skin you do not own does NOT buy it (crates only)'); B.owned = ['rook', 'vee']; D.skinsClick(r0[0] + 5, r0[1] + 5); ok(B.skin === 'vee', 'tapping a skin you own wears it');
   D.LOCK.page = 3; const r5 = D.skinRect(2), k5 = D.SKINS[3 * D.SKIN_PER + 2], cb = B.coins; D.skinsClick(r5[0] + 5, r5[1] + 5); ok(!B.owned.includes(k5.id) && B.coins === cb, 'skins on later pages cannot be bought either');
-  ok(D.CHAT.length === 275 && D.CHAT.filter(c => c.t === 's').length === 70 && D.CHAT.filter(c => c.t === 'e').length === 205 && new Set(D.CHAT.map(c => c.v)).size === 275, '250 quick-chat items: 70 phrases + 180 drawn emotes (50 of them animated), all different');
+  ok(D.CHAT.length === 300 && D.CHAT.filter(c => c.t === 's').length === 70 && D.CHAT.filter(c => c.t === 'e').length === 230 && new Set(D.CHAT.map(c => c.v)).size === 300, '250 quick-chat items: 70 phrases + 180 drawn emotes (50 of them animated), all different');
   ok(D.CHAT_FREE.length === 8 && D.CHAT_FREE.every(i => D.CHAT[i].price === 0) && D.CHAT.filter(c => c.price === 0).length === 8 && D.CHAT.every(c => c.price >= 0 && c.price < 3000), '8 starter items are free, the rest cost coins');
   B.coins = 0; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); ok(!B.buyChat(10) && !B.chatOwned.includes(10), "can't buy chat items without enough coins");
   B.coins = 5000; B.chatSlots = D.CHAT_FREE.slice(0, 5); ok(B.buyChat(10) && B.chatOwned.includes(10) && B.chatSlots.includes(10) && B.coins === 5000 - D.CHAT[10].price, 'buying a chat item spends coins and equips it (free slot)');
   B.chatSlots = D.CHAT_FREE.slice(); ok(B.buyChat(11) && !B.chatSlots.includes(11) && B.chatSlots.length === 8, 'you can only equip 8: a 9th bought item waits unequipped');
   ok(B.toggleChat(11) === 'full' && B.toggleChat(0) === 'removed' && B.chatSlots.length === 7 && B.toggleChat(11) === 'added' && B.chatSlots.length === 8 && B.toggleChat(120) === 'locked', 'equip / remove / full / locked all work');
-  { const ks = Object.keys(D.ICONS), want = D.EMOTE_LIST.map(e => e[0]); ok(ks.length === 205 && want.length === 205 && want.every(k => D.ICONS[k]) && new Set(want).size === 205, '180 hand-drawn game emotes (no emoji)');
+  { const ks = Object.keys(D.ICONS), want = D.EMOTE_LIST.map(e => e[0]); ok(ks.length === 230 && want.length === 230 && want.every(k => D.ICONS[k]) && new Set(want).size === 230, '180 hand-drawn game emotes (no emoji)');
     ok(D.CHAT.filter(c => c.t === 'e').every(c => c.ic && D.ICONS[c.ic]), 'every emote item points to a drawn icon');
     const bad = []; for (const k of ks) { try { D.drawIcon(k, 50, 50, 40); D.drawIcon(k, 50, 50, 58); } catch (e) { bad.push(k + ': ' + e.message); } } ok(!bad.length, 'every emote icon draws' + (bad.length ? ' (' + bad.join('; ') + ')' : ''));
     const ms = new Set(D.CHAT.map(c => c.mult)); ok([1, 2, 3, 4, 5].every(m => ms.has(m)), 'some items cost 2x, 3x, 4x and 5x more (' + [...ms].sort().join(',') + ')');
     ok(D.CHAT.every(c => c.price === 0 || c.price % c.mult === 0) && D.CHAT.filter(c => c.mult > 1).every(c => c.price > 0), 'prices include the multiplier');
     const boss = D.CHAT.find(c => c.v === 'BIG BOSS'), idx = D.CHAT.indexOf(boss); ok(boss.mult === 5 && boss.price === (50 + (idx - 70) * 6) * 5, 'BIG BOSS costs 5x'); }
-  const pk = B.pack(); ok(pk.length < 400 && /^v3:/.test(pk), 'saved format is small (' + pk.length + ' chars)'); const up = B.unpack(pk); ok(up.skins.length === B.owned.length && up.chat.length === B.chatOwned.length && up.slots.join() === B.chatSlots.join(), 'saved format reads back exactly');
+  const pk = B.pack(); ok(pk.length < 400 && /^v4:/.test(pk), 'saved format is small (' + pk.length + ' chars)'); const up = B.unpack(pk); ok(up.skins.length === B.owned.length && up.chat.length === B.chatOwned.length && up.slots.join() === B.chatSlots.join(), 'saved format reads back exactly');
   ok(B.unpack('rook,camo').skins.join() === 'rook,camo', 'old saved accounts (plain list) still load');
   D.screen = 'skins'; D.LOCK.tab = 'emotes'; let e3 = ''; try { for (let pg = 0; pg < Math.ceil(D.CHAT.length / D.CHAT_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e3 = e.message; } ok(!e3, 'EMOTES shop pages draw' + (e3 ? ' ' + e3 : ''));
   D.LOCK.page = 0; B.coins = 1000; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); const cr = D.chatCardRect(5); D.skinsClick(cr[0] + 5, cr[1] + 5); ok(!B.chatOwned.includes(5) && B.coins === 1000, 'tapping an emote you do not own does not buy it');
   // ---- RARITIES + 20 CRATES ----
-  { const R = D.RARITY; ok(R.length === 5 && D.SKINS.length === 271 && D.SKINS.every(k => k.rar >= 0 && k.rar <= 4) && D.CHAT.every(c => c.rar >= 0 && c.rar <= 4), 'every skin (271) and emote (275) has a rarity');
+  { const R = D.RARITY; ok(R.length === 5 && D.SKINS.length === 296 && D.SKINS.every(k => k.rar >= 0 && k.rar <= 4) && D.CHAT.every(c => c.rar >= 0 && c.rar <= 4), 'every skin (296) and emote (300) has a rarity');
     for (let q = 0; q < 5; q++) ok(D.SKINS.some(k => k.rar === q) && D.CHAT.some(c => c.rar === q), R[q].name + ' skins and emotes exist');
-    ok(new Set(D.SKINS.map(k => k.id)).size === 271 && D.SKINS.slice(134, 184).every(k => k.hat && k.aura && k.rar >= 2) && D.SKINS.slice(184).every(k => k.hat && k.rar >= 2), '137 newer skins (all epic or better, all with hats)');
+    ok(new Set(D.SKINS.map(k => k.id)).size === 296 && D.SKINS.slice(134, 184).every(k => k.hat && k.aura && k.rar >= 2) && D.SKINS.slice(184).every(k => k.hat && k.rar >= 2), '137 newer skins (all epic or better, all with hats)');
     ok(D.SKINS.filter(k => k.season).length === 12 && D.SKINS.filter(k => k.season).every(k => k.price === 0 && k.rar === 4 && k.aura && k.fx), '12 season-pass skins (mythic, never in crates)');
     ok(D.CRATES.length === 20 && D.CRATES.every((c, i) => i === 0 || c.price > D.CRATES[i - 1].price) && D.CRATES.every(c => Math.abs(c.odds.reduce((a, b) => a + b, 0) - 1) < 1e-9), '20 crates, each one costs more, odds add up to 100%');
     ok(D.CRATES.every((c, i) => i === 0 || c.odds[3] + c.odds[4] > D.CRATES[i - 1].odds[3] + D.CRATES[i - 1].odds[4]) && D.CRATES[0].odds[0] > 0.5 && D.CRATES[19].odds[4] > 0.5, 'better crates give better odds');
@@ -530,7 +531,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   const mk = (build) => { custom(80, 20, L => { flat(L); L.start = [5, 14]; L.exitX = 75 * T; if (build) build(L); }); D.startRun(1); D.G.zs = []; const p = D.G.players[0]; p.inv = 5; return p; };
   const up = z => { z.awake = true; return z; };
   const real = Object.keys(D.ZTYPES).filter(k => !D.ZTYPES[k].static);
-  ok(real.length === 90, 'there are 90 real zombie types (' + real.length + ') plus nests and barrels');
+  ok(real.length === 115, 'there are 115 real zombie types (' + real.length + ') plus nests and barrels');
   { const opts = D.ED_TOOLS.find(q => q.id === 'z').opts; ok(NEW.every(n => opts.includes(n)), 'the creator can place every new zombie'); }
   ok(NEW.every(n => D.UNLOCK[n] >= 6) && NEW.map(n => D.UNLOCK[n]).every((v, i, a) => i === 0 || v > a[i - 1]), 'they unlock one after another (stage ' + NEW.map(n => D.UNLOCK[n]).join(', ') + ')');
   D.startRun(1); D.loadLevel(1, false);
@@ -547,7 +548,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     let e = ''; try { D.G.zs.forEach((z, i) => { if (i % 2) z.stun = 1; if (i % 3 === 0) D.makeElite(z); z.rage = 2; z.flash = 0.1; }); D.render(); run(200, () => ({ x: 0 })); D.render(); } catch (er) { e = er.message; } ok(!e, 'all six draw and move without errors' + (e ? ' ' + e : ''));
     ok(D.G.zs.every(z => Number.isFinite(z.x) && Number.isFinite(z.y) && Number.isFinite(z.hp)), 'no NaN positions'); }
   // the 50 newest zombies: each one lives, acts, draws, dies without errors
-  { const ids = D.NEWZ_IDS; ok(ids.length === 75 && ids.every(n => D.ZTYPES[n] && D.UNLOCK[n] >= 4), '75 new zombie types are registered');
+  { const ids = D.NEWZ_IDS; ok(ids.length === 100 && ids.every(n => D.ZTYPES[n] && D.UNLOCK[n] >= 4), '100 new zombie types are registered');
     ok(ids.every(n => D.ZT_LIST.includes(n)), 'all 50 are in the online list');
     let bad = '';
     for (const n of ids) { try {
@@ -628,7 +629,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     S.now = () => new Date(2026, 11, 10, 9); ok(S.info().next === 1, 'missing a day resets the streak to day 1'); S.claim();
     S.now = () => new Date(2027, 0, 1, 9); store.dd_streak = JSON.stringify({ last: '2026-12-31', day: 3 }); ok(S.info().next === 4, 'the streak carries over a new year / month');
     store.dd_streak = '{"last":"x","day":99}'; ok(S.info().next === 1, 'a broken streak save is ignored'); store.dd_streak = 'nope'; ok(S.canClaim(), 'garbage in the streak save is ignored');
-    delete store.dd_streak; S.now = () => new Date(2026, 5, 1, 9); D.toTitle(); D.screen = 'reward'; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the daily gift screen draws'); const b0 = D.Bank.coins; D.onKey('Enter'); ok(D.Bank.coins === b0 + 40 && S.got === 40, 'ENTER claims the gift'); e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'it draws after claiming'); D.onKey('Enter'); ok(D.screen === 'title', 'ENTER again goes back to the menu');
+    delete store.dd_streak; S.now = () => new Date(2026, 5, 1, 9); D.toTitle(); D.screen = 'reward'; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the daily gift screen draws'); const b0 = D.Bank.coins; D.onKey('Enter'); ok(D.Bank.coins === b0 + 40 && S.got === 40, 'ENTER claims the gift'); e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'it draws after claiming'); D.onKey('Enter'); D.onKey('Enter'); D.onKey('Enter'); ok(D.screen === 'title', 'ENTER claims the two free gifts, then goes back to the menu');
     D.screen = 'title'; ok(D.titleExtras().find(b => b.id === 'daily').label.startsWith('DAILY'), 'the DAILY button shows no gift once claimed'); S.now = () => new Date(2026, 5, 2, 9); ok(D.titleExtras().find(b => b.id === 'daily').label.startsWith('GIFT'), 'a new day shows GIFT! on the button');
     D.screen = 'reward'; S.got = 0; e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'day 2 draws'); S.now = () => new Date(); D.screen = 'title'; }
   // --- elite bosses ---
@@ -668,9 +669,9 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     ok(sh >= 40 && sh > ban * 0.6, 'levels have plenty of shields lying around (' + sh + ' shields vs ' + ban + ' bandages in ' + mm.slice(0, 60).length + ' levels)'); }
   // --- shop ---
   { const p = mk(); D.G.coins = 100000; const th = D.shopItems('throw'), ab = D.shopItems('abil'), gear = D.shopItems('gear');
-    ok(th.length === 50 && th.every((it, i) => i === 0 || it.price > th[i - 1].price), '50 throwables in the shop, each one more expensive (' + th[0].price + ' to ' + th[49].price + ')');
-    ok(ab.length === 55 && ab.every((it, i) => i === 0 || it.price > ab[i - 1].price), '55 abilities in the shop, each one more expensive (' + ab[0].price + ' to ' + ab[54].price + ')');
-    ok(D.THROWS.length === 50 && new Set(D.THROWS.map(q => q.id)).size === 50 && D.ABILS.length === 55 && new Set(D.ABILS.map(q => q.id)).size === 55, 'all ids are different');
+    ok(th.length === 75 && th.every((it, i) => i === 0 || it.price > th[i - 1].price), '75 throwables in the shop, each one more expensive (' + th[0].price + ' to ' + th[74].price + ')');
+    ok(ab.length === 80 && ab.every((it, i) => i === 0 || it.price > ab[i - 1].price), '80 abilities in the shop, each one more expensive (' + ab[0].price + ' to ' + ab[79].price + ')');
+    ok(D.THROWS.length === 75 && new Set(D.THROWS.map(q => q.id)).size === 75 && D.ABILS.length === 80 && new Set(D.ABILS.map(q => q.id)).size === 80, 'all ids are different');
     ok(gear.some(it => /^Shield/.test(it.label)), 'you can also buy shields'); const s0 = p.shields, c0 = D.G.coins; D.buyItem(gear.find(it => /^Shield/.test(it.label))); ok(p.shields === s0 + 1 && D.G.coins === c0 - 20, 'buying a shield costs 20');
     const thr = name => D.shopItems('throw').find(i => i.label.startsWith(name)); D.buyItem(thr('Grenade')); ok(p.throws.frag === 3 && p.thrSel === 'frag' && D.G.coins === c0 - 20 - 25, 'buying a Grenade pack gives 3 and costs 25'); D.buyItem(thr('Grenade')); D.buyItem(thr('Grenade')); D.buyItem(thr('Grenade')); ok(p.throws.frag === 12 && thr('Grenade').can === false, 'you can carry up to 12 of one throwable');
     D.buyItem(thr('Pipe Bomb')); ok(p.throws.pipe === 3 && D.hotbarSlots(p).some(s => s.type === 'throw'), 'throwables get a hotbar slot');
@@ -756,13 +757,29 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
       vac: p => { D.G.items = []; D.dropItem('ammo', p.x + 380, p.y + 30, undefined, true); D.useAbility(p, 0); return Math.abs(D.G.items[0].x - p.x) < 40; },
       starfall: (p, zs) => { D.useAbility(p, 0); run(240, () => { p.inv = 5; return { x: 0 }; }); return lost(zs) > 100; },
       hero: p => { D.useAbility(p, 0); return p.ampM === 1.3 && p.hasteT > 5 && p.shield >= 15; },
+      nudge: p => { const x0 = p.x; run(1, () => ({ x: 0 })); D.useAbility(p, 0); run(10, () => ({ x: 0 })); return Math.abs(p.x - x0) > 30; },
+      dash3: p => { const x0 = p.x; run(1, () => ({ x: 0 })); D.useAbility(p, 0); run(25, () => ({ x: 0 })); return Math.abs(p.x - x0) > 150; },
+      rocket: p => { const y0 = p.y; D.useAbility(p, 0); let top = y0; run(30, () => { top = Math.min(top, p.y); return { x: 0 }; }); return y0 - top > 100; },
+      jog: p => { D.useAbility(p, 0); return p.hasteT > 4 && p.hasteM === 1.35; }, zoom: p => { D.useAbility(p, 0); return p.hasteT > 4 && p.hasteM === 2; },
+      snack: p => { p.hp = 50; D.useAbility(p, 0); return p.hp === 58; }, feast: p => { p.hp = 1; D.useAbility(p, 0); return p.hp > 90; },
+      shell: p => { D.useAbility(p, 0); return p.shield === 50; },
+      push: (p, zs) => { zs[0].x = p.x + 60; D.useAbility(p, 0); return zs[0].vx > 100 || lost(zs) > 0; },
+      tremor: (p, zs) => { D.useAbility(p, 0); return zs.some(z => z.stun > 1.2) && lost(zs) > 0; },
+      mist: (p, zs) => { zs[0].x = p.x + 60; D.useAbility(p, 0); return zs.some(z => z.slowT > 4); }, glacier: (p, zs) => { D.useAbility(p, 0); return zs.every(z => z.stun > 3); },
+      ember: (p, zs) => { zs[0].x = p.x + 60; D.useAbility(p, 0); return zs.some(z => z.burn > 0); }, inferno: (p, zs) => { D.useAbility(p, 0); return lost(zs) > 50; },
+      zapper: (p, zs) => { D.useAbility(p, 0); return lost(zs) > 0; }, tempest: (p, zs) => { D.useAbility(p, 0); return lost(zs) > 100; },
+      focus: p => { D.useAbility(p, 0); return p.ampT > 9 && p.ampM === 1.2; }, fury: p => { D.useAbility(p, 0); return p.ampT > 7 && p.ampM === 1.6; },
+      volley: p => { D.useAbility(p, 0); return p.rapidT > 5; }, storm2: p => { D.useAbility(p, 0); return p.rapidT > 17; },
+      leech: (p, zs) => { p.hp = 50; D.useAbility(p, 0); D.hurtZombie(zs[0], 100, 1, 0, p); return p.hp > 50; }, bloom: p => { D.useAbility(p, 0); return p.regenT > 23; },
+      cloak: p => { D.useAbility(p, 0); return p.ghostT > 2.5 && p.inv > 2.5; }, tur2: p => { D.useAbility(p, 0); return D.G.turrets.length === 2; },
+      meteors2: (p, zs) => { D.useAbility(p, 0); run(300, () => { p.inv = 5; return { x: 0 }; }); return lost(zs) > 100; },
       phoenix: p => { D.useAbility(p, 0); p.inv = 0; p.hp = 10; p.shield = 0; D.hurtPlayer(p, 500); return p.hp > 40 && !p.dead && !p.downed && !p.phoenix; },
     };
     for (const a of D.ABILS) {
       const p = mk(null, a.id === 'hteam' ? 2 : 1), zs = Z3(); D.G.turrets = []; eqA(p, a.id); let r = false, e = '';
       try { r = ATEST[a.id](p, zs); const cd = p.abil.cd[a.id], again = D.useAbility(p, 0); ok(r && cd > 0 && cd <= a.cd && again === false, a.name + ' works and has a ' + a.cd + ' s cool-down' + (r ? '' : ' (effect missing)')); } catch (er) { ok(false, a.name + ' crashed: ' + er.message); }
     }
-    ok(Object.keys(ATEST).length === 55, 'every one of the 55 abilities is tested');
+    ok(Object.keys(ATEST).length === 80, 'every one of the 80 abilities is tested');
     { const p = mk(); eqA(p, 'dash'); p.abil.cd.dash = 0; D.useAbility(p, 0); run(60, () => ({ x: 0 })); ok(p.abil.cd.dash < 3, 'cool-downs count down (' + p.abil.cd.dash.toFixed(1) + ')'); run(240, () => ({ x: 0 })); ok(p.abil.cd.dash === 0 && D.useAbility(p, 0), 'and you can use it again'); }
     { const p = mk(); eqA(p, 'qheal'); p.hp = 50; run(2, (i) => ({ x: 0, ab1: i === 0 })); ok(p.hp === 75, 'key C uses skill 1'); p.abil.eq = [null, 'qheal']; p.abil.cd = {}; p.hp = 50; run(2, (i) => ({ x: 0, ab2: i === 0 })); ok(p.hp === 75, 'key Y uses skill 2'); }
     { const p = mk(); eqA(p, 'dash'); D.screen = 'play'; let e = ''; try { D.useAbility(p, 0); D.render(); p.abil.eq = ['dash', 'phoenix']; p.shield = 25; p.ghostT = 2; p.ampT = 3; D.render(); D.touchUI = true; D.render(); D.touchUI = false; } catch (er) { e = er.message; } ok(!e, 'the skill bar draws (ready, cooling down, touch)' + (e ? ' ' + e : '')); }
@@ -783,7 +800,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 // ---------- 122 DIFFERENT BOSSES ----------
 { const DEFS = D.BOSS_DEFS, keepL0 = D.LEVELS[0], arena = D.MAPS.findIndex(m => m.gen === 2);
   ok(DEFS.length >= 100 && new Set(DEFS.map(d => d.name)).size === DEFS.length, 'there are ' + DEFS.length + ' bosses and every name is different');
-  const species = new Set(DEFS.map(d => d.species)); ok(species.size === 24 && DEFS.length === 167 && [...species].every(s => D.BOSS_DRAW[s] || s === 'brute'), '24 completely different body types (' + [...species].join(', ') + ')');
+  const species = new Set(DEFS.map(d => d.species)); ok(species.size === 24 && DEFS.length === 192 && [...species].every(s => D.BOSS_DRAW[s] || s === 'brute'), '24 completely different body types (' + [...species].join(', ') + ')');
   ok(DEFS.every(d => d.sub && d.pa && d.pb && d.bw > 0 && d.bh > 0 && Object.values(d.w).some(x => x > 0) && Object.keys(d.w).every(a => D.bossCan(d.move, a))), 'every boss has a title, colours, a size and attacks its body can really do');
   ok(new Set(DEFS.map(d => d.species + Object.keys(d.w).sort().join() + d.feat + d.pa)).size === DEFS.length, 'no two bosses are the same look + attack set');
   const kinds = { walk: 0, hover: 0, static: 0 }; DEFS.forEach(d => kinds[d.move]++); ok(kinds.walk > 50 && kinds.hover >= 30 && kinds.static >= 15, 'bosses walk (' + kinds.walk + '), fly (' + kinds.hover + ') or stand still (' + kinds.static + ')');
@@ -834,8 +851,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 }
 // ---------- 10 MORE MAP TYPES (100 maps) ----------
 { const names = { 16: 'bridges', 17: 'temple', 18: 'flood', 19: 'warp', 20: 'warehouse', 21: 'tesla', 22: 'swamp', 23: 'bunker', 24: 'train', 25: 'war zone' }, keepL0 = D.LEVELS[0];
-  ok(Object.keys(names).every(g => D.MAPS.filter(m => m.gen === +g).length === 10) && D.MAPS.filter(m => m.gen >= 16 && m.gen <= 25).length === 100, '10 new map types with 10 different maps each (100 maps)'); ok(D.MAPS.length === 1041 && new Set(D.MAPS.map(m => m.name)).size === 1041, 'now ' + D.MAPS.length + ' maps, all with different names');
-  ok(D.LEVELS.length === 71, 'there are 70 map types plus the boss arena (' + D.LEVELS.length + ' generators)');
+  ok(Object.keys(names).every(g => D.MAPS.filter(m => m.gen === +g).length === 10) && D.MAPS.filter(m => m.gen >= 16 && m.gen <= 25).length === 100, '10 new map types with 10 different maps each (100 maps)'); ok(D.MAPS.length === 1291 && new Set(D.MAPS.map(m => m.name)).size === 1291, 'now ' + D.MAPS.length + ' maps, all with different names');
+  ok(D.LEVELS.length === 96, 'there are 95 map types plus the boss arena (' + D.LEVELS.length + ' generators)');
   for (const g of Object.keys(names)) for (const fl of ['normal', 'long']) { const m = D.MAPS.findIndex(q => q.gen === +g && q.flavor === fl); let e = '', L = null;
     try { D.startRun(1); D.G.stage = 4; D.loadLevel(+g, false, 40 + +g, m); L = D.LV; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; D.G.players[0].inv = 99; run(240, () => ({ x: 1 })); D.render(); } catch (er) { e = er.message; }
     ok(!e && L && L.sub && D.G.zs.length > 3, names[g] + ' (' + fl + ') loads, plays and draws: ' + (L ? L.sub : '') + ' (' + D.G.zs.length + ' zombies)' + (e ? ' ' + e : '')); }
@@ -1581,9 +1598,9 @@ const onlineTests = async () => {
     D.screen = 'lang'; D.render(); const b5 = D.LANG_BTN(5); D.langClick(b5[0] + 5, b5[1] + 5); ok(D.LANG === 'ar' && D.screen === 'title', 'the first-time language picker sets the language (Arabic = button 6)'); D.setLang('en'); }
   // ---------- 1000 LEVEL POWER-UPS + MAPS THAT ALWAYS LOOK DIFFERENT ----------
   { const P = D.PW, E = D.PW_EFF;
-    ok(P.length === 1025 && new Set(P.map(q => q.name)).size === 1025 && new Set(P.map(q => q.fx.map(f => f.join(':')).join('|'))).size === 1025, '1025 power-ups, every name and every effect mix is different');
+    ok(P.length === 1050 && new Set(P.map(q => q.name)).size === 1050 && new Set(P.map(q => q.fx.map(f => f.join(':')).join('|'))).size === 1050, '1050 power-ups, every name and every effect mix is different');
     ok(E.length >= 25 && P.every(q => q.fx.length >= 1 && q.fx.length <= 2 && q.rar >= 0 && q.rar <= 4 && q.anim >= 0 && q.anim < 10 && q.shape >= 0 && q.shape < 6), E.length + ' effect kinds, each power-up has a rarity, animation and badge shape');
-    ok(new Set(P.map(q => q.hue + ':' + q.anim + ':' + q.shape)).size === 1025, 'every power-up has its own colour + animation + badge');
+    ok(new Set(P.map(q => q.hue + ':' + q.anim + ':' + q.shape)).size === 1050, 'every power-up has its own colour + animation + badge');
     ok(P.every(q => D.pwLines(q).every(l => !/undefined|NaN/.test(l))), 'every power-up describes itself');
     ok([0, 1, 2, 3, 4].every(r => P.some(q => q.rar === r)), 'all 5 rarities are used');
     // the picker opens when a level starts, offers 3 new ones, gives the effect for that level only

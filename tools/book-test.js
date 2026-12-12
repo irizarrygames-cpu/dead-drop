@@ -25,10 +25,10 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
 
 // ================= 1. WHAT THE BOOK LISTS =================
 { const D = boot({});
-  ok(D.BOOK_BOSSES.length === 168 && new Set(D.BOOK_BOSSES.map(b => b.id)).size === 168 && D.BOOK_BOSSES[167].final, 'the book lists all 167 bosses + OMEGA (168, all different)');
-  ok(D.BOOK_Z.length === 90 && !D.BOOK_Z.includes('nest') && !D.BOOK_Z.includes('barrel'), 'the book lists all 90 zombie kinds (no nests or barrels)');
-  ok(D.BOOK_GUNS.length === 135 && new Set(D.BOOK_GUNS).size === 135 && D.BOOK_GUNS.every(id => D.GUNS[id]), 'the book lists all 135 guns');
-  ok(D.BOOK_PLACES.length === 81 && D.BOOK_PLACES.reduce((a, p) => a + p.maps.length, 0) === D.MAPS.length && D.BOOK_PLACES.every(p => p.name && !/undefined/.test(p.name)), 'the book lists 56 kinds of map covering all ' + D.MAPS.length + ' maps');
+  ok(D.BOOK_BOSSES.length === 193 && new Set(D.BOOK_BOSSES.map(b => b.id)).size === 193 && D.BOOK_BOSSES[192].final, 'the book lists all 192 bosses + OMEGA (193, all different)');
+  ok(D.BOOK_Z.length === 115 && !D.BOOK_Z.includes('nest') && !D.BOOK_Z.includes('barrel'), 'the book lists all 115 zombie kinds (no nests or barrels)');
+  ok(D.BOOK_GUNS.length === 160 && new Set(D.BOOK_GUNS).size === 160 && D.BOOK_GUNS.every(id => D.GUNS[id]), 'the book lists all 160 guns');
+  ok(D.BOOK_PLACES.length === 106 && D.BOOK_PLACES.reduce((a, p) => a + p.maps.length, 0) === D.MAPS.length && D.BOOK_PLACES.every(p => p.name && !/undefined/.test(p.name)), 'the book lists 56 kinds of map covering all ' + D.MAPS.length + ' maps');
   ok(D.PLACE_OF.every(i => i >= 0), 'every map belongs to a map kind');
   ok(D.AW.length === 50 && new Set(D.AW.map(a => a.id)).size === 50 && new Set(D.AW.map(a => a.name)).size === 50 && D.AW.every(a => a.reward > 0 && a.what && a.icon), '50 new awards (all with their own name, picture and reward)');
   ok(D.AW.every(a => D.awNeed(a) > 0), 'every award has a goal');
@@ -176,7 +176,7 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
   D.BOOK_BOSSES.forEach(b => { R.boss[b.id] = 9; }); D.BOOK_Z.forEach(t => { R.zom[t] = 9; }); D.BOOK_GUNS.forEach(id => { R.guns[id] = 1; }); D.BOOK_PLACES.forEach(p => { R.places[p.key] = 1; }); R.aw = D.AW.map(a => a.id);
   ['kills', 'bossKills', 'levels', 'missions', 'nohit', 'deaths', 'runs', 'crates', 'playSec', 'earned', 'maxBank', 'bestRunCoins', 'seasons'].forEach(k => { R.s[k] = 1e9; }); R.pr = { lv: 10, ready: true }; R.se = { id: '2026-12', xp: 34700, got: Array.from({ length: 50 }, (_, i) => i + 1) };
   const pk = B.pack(); ok(pk.length <= 400, 'with EVERYTHING maxed the account string is ' + pk.length + ' characters (server limit 400)');
-  ok(/:x1\./.test(pk), 'and it still carries the book, awards, prestige and season');
+  ok(/:x2\./.test(pk), 'and it still carries the book, awards, prestige and season');
   const D2 = boot({}); D2.Bank.merge(0, pk, 'rook'); const R2 = D2.Rec;
   ok(R2.aw.length === 50 && D2.BOOK_BOSSES.every(b => R2.boss[b.id]) && D2.BOOK_Z.every(t => R2.zom[t]) && D2.BOOK_GUNS.every(id => R2.guns[id]) && D2.BOOK_PLACES.every(p => R2.places[p.key]), 'a new device gets the whole book and every award back');
   ok(R2.pr.lv === 10 && R2.s.kills === 1e9 && R2.s.playSec === 1e9, 'and your prestige and stats');
@@ -185,7 +185,7 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
   const D4 = boot({}), R4 = D4.Rec; R4.s.kills = 7000; R4.s.levels = 3; R4.se = { id: '2026-12', xp: 500, got: [3] }; D4.Bank.merge(0, pk3, 'rook');
   ok(R4.s.kills === 7000 && R4.s.levels === 3 && R4.boss[D4.BOOK_BOSSES[3].id] && R4.aw.includes('ak1') && R4.pr.lv === 2 && R4.se.xp === 999 && [1, 2, 3].every(t => R4.se.got.includes(t)), 'device + account are combined (the best of both, nothing lost)');
   // junk from the server never breaks anything
-  const junk = ['x1', 'x1........', 'x1.zzz.ZZ.999999~x~@@.!!!.##.$$.%%.-1,abc,NaN', 'x2.aaa', 'x1.' + 'A'.repeat(300), 'x1....' + '9'.repeat(50), 'x1..zzzzzzzzzzzz', 'x1...999913~zz~__', null, undefined, 42, {}];
+  const junk = ['x1', 'x1........', 'x1.zzz.ZZ.999999~x~@@.!!!.##.$$.%%.-1,abc,NaN', 'x2.aaa', 'x2.' + '\u7fff'.repeat(60), 'x1.' + 'A'.repeat(300), 'x1....' + '9'.repeat(50), 'x1..zzzzzzzzzzzz', 'x1...999913~zz~__', null, undefined, 42, {}];
   let bad = ''; for (const j of junk) { bad += noErr(() => { D4.Rec.mergeFrom(j); }); }
   ok(!bad && Object.values(R4.s).every(v => Number.isFinite(v) && v >= 0 && v <= 1e9) && R4.pr.lv >= 0 && R4.pr.lv <= 10 && R4.se.xp >= 0 && R4.se.xp <= 34700, 'junk account data never breaks the book ' + bad);
   ok(R4.se.id <= D4.Season.cur(), 'a season from the future is never taken');

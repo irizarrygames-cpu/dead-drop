@@ -1,0 +1,79 @@
+// Headless test for the game modes (Boss Rush, Daily Run, Survival, Base Defense), "what got me", share and the rewards. Usage: node tools/modes-test.js
+global.setInterval = () => 0;
+const noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : (k === 'measureText' ? () => ({ width: 10 }) : noop), apply: () => noop, set: () => true });
+const el = () => new Proxy({ style: {}, getContext: () => noop, addEventListener() {}, width: 960, height: 540 }, { get: (t, k) => k in t ? t[k] : noop, set: (t, k, v) => (t[k] = v, true) });
+global.window = global; global.document = { getElementById: el, createElement: el };
+global.addEventListener = () => {}; global.innerWidth = 960; global.innerHeight = 540;
+const store = {}; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+global.requestAnimationFrame = () => {};
+let seed = 5; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0]);
+const D = window.DD, T = D.T; let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+D.CONFIG.randomMaps = true; D.CONFIG.missions = true; const In = () => D.idleInput();
+const tick = (n, f) => { for (let i = 0; i < n; i++) { if (f) f(); D.pwPick = null; D.pwPending = false; D.tick(1 / 60, [In()]); } };
+const god = () => { const p = D.G.players[0]; p.inv = 9; p.hp = 1e9; };
+const draw = what => { try { D.render(); ok(true, what + ' draws'); } catch (e) { ok(false, what + ' draws: ' + e.stack); } };
+const click = r => { D.mouse.x = r[0] + 5; D.mouse.y = r[1] + 5; D.onClick(); };
+store.dd_tut = '1';
+D.screen = 'title'; draw('title'); D.onKey('KeyG'); ok(D.screen === 'modes', 'G opens game modes'); draw('modes screen');
+// ---- boss rush
+D.onKey('Digit1'); ok(D.screen === 'rushpick', 'boss rush asks for guns'); draw('gun pick'); D.onKey('Digit1'); D.onKey('Digit3'); D.onKey('Enter'); ok(D.screen === 'rushpick', 'needs 3 guns'); D.onKey('Digit7'); D.onKey('Enter');
+{ let G = D.G; ok(D.screen === 'play' && G.mode === 'rush' && G.diff === 1 && G.players[0].guns.length === 4 && G.boss && D.LV.noExit, 'boss rush starts: pistol + 3 guns, a boss, no exit');
+  ok(!G.mis && !D.LV.gm.length && G.players[0].shields === 3, 'no missions or traps; 3 shields');
+  const names = [], hps = [];
+  for (let n = 1; n <= 27; n++) {
+    G = D.G; names.push(G.boss.v.name); hps.push(G.boss.max); tick(60, god); draw('rush fight ' + n);
+    G.boss.hp = 0; G.boss.state = 'dead'; G.bossDeadT = 0.1; tick(20, god);
+    if (n === 1) { ok(D.screen === 'rushreward' && G.md.score === 1, 'beating a boss gives a reward screen'); draw('reward screen'); }
+    if (D.screen !== 'rushreward') { ok(false, 'no reward screen at boss ' + n); break; }
+    G.clearT = 1; D.rushPickReward(n % 3); if (D.screen !== 'play') { ok(false, 'reward did not continue at ' + n); break; }
+  }
+  ok(new Set(names.slice(0, 24)).size === 24, 'the first 24 bosses are all different'); ok(names[24] === D.FINAL_BOSS.name, 'boss 25 is OMEGA (' + names[24] + ')'); ok(hps[20] > hps[0] * 1.5, 'later bosses are tougher ' + hps[0] + ' -> ' + hps[20]);
+  ok(D.G.md.pws.length > 0 && Object.keys(D.G.players[0].pw).length > 0, 'picked power-ups stay on');
+  const p = D.G.players[0]; p.inv = 0; p.hp = 1; p.shield = 0; D.hurtPlayer(p, 500, 1, true, { k: 'boss' }); ok(p.dead, 'you can die'); tick(200); ok(D.screen === 'over', 'game over screen'); draw('rush game over'); ok(D.ModeScores.get('rush').score === 27, 'best score saved (27 bosses)'); ok(/27 bosses/.test(D.shareText()), 'share text: ' + D.shareText());
+  D.G.endT = 1; D.onKey('Enter'); ok(D.screen === 'play' && D.G.mode === 'rush' && D.G.md.n === 1 && D.G.players[0].guns.length === 4, 'play again keeps your guns'); }
+// ---- daily run
+{ D.toTitle(); D.beginMode('daily'); let G = D.G; const snap = () => D.LV.grid.map(r => r.join('')).join('') + '|' + D.G.zs.map(z => z.type + Math.round(z.x) + ',' + Math.round(z.y)).join(';') + '|' + D.G.players[0].guns.map(g => g.id).join() + '|' + D.G.furn.map(f => f.loot.join('+')).join();
+  const a = snap(); ok(G.mode === 'daily' && G.players[0].guns.length === 4 && !D.LV.boss && !D.LV.waves && !D.LV.nestN, 'daily run starts on a run-to-the-exit map');
+  seed = 999; store.dd_fail = JSON.stringify({ s: 5, n: 9 }); D.beginMode('daily'); ok(snap() === a, 'daily map, zombies, cabinets and guns are the same every try'); delete store.dd_fail;
+  tick(90, god); draw('daily run'); G = D.G; const coins = D.Bank.coins; G.left = 0; G.need = 0; G.exitLock = false; const p = G.players[0];
+  if (D.LV.exitY === undefined) p.x = D.LV.exitX + 10; else { p.x = D.LV.exitX + D.T / 2 - p.w / 2; p.y = D.LV.exitY - p.h; }
+  D.finishDaily(); ok(D.screen === 'modeover' && G.md.ms > 0, 'finishing shows your time'); draw('daily finished'); ok(D.Bank.coins >= coins + 100, '+100 coins the first finish'); const c2 = D.Bank.coins; D.beginMode('daily'); D.G.md.t = 999; D.finishDaily(); ok(D.Bank.coins === c2, 'no second daily bonus'); ok(D.ModeScores.get('daily').ms < 900000, 'keeps your best time'); }
+// ---- survival
+{ D.toTitle(); D.beginMode('survival'); let G = D.G; ok(G.mode === 'survival' && G.md.brk > 0 && !G.zs.length, 'survival starts with a short break'); draw('survival break');
+  tick(60 * 6, god); ok(G.md.wave === 1 && G.md.queue.length + D.modeAlive() === 8, 'wave 1 has 8 zombies'); tick(60 * 8, god); ok(D.modeAlive() > 0 && G.zs.every(z => z.awake), 'they come for you'); draw('wave 1');
+  const kill = () => { for (const z of D.G.zs) if (!z.dead) { z.revived = true; D.killZombie(z, null); } if (D.G.boss && D.G.boss.state !== 'dead') { D.G.boss.hp = 0; D.G.boss.state = 'dead'; D.G.bossDeadT = 0.1; } };
+  let stuck = null;
+  for (let w = 1; w <= 21; w++) {
+    let guard = 0; while (!(D.G.md.brk > 0) && guard++ < 3000) tick(5, () => { god(); kill(); });
+    if (!(D.G.md.brk > 0)) { stuck = w; break; }
+    if (w === 1) { ok(G.md.brk > 10, 'break after a wave'); D.openShop(); }
+    D.G.md.brk = 0.01; tick(2, god); if (D.G.md.wave === 10) ok(!!D.G.boss, 'wave 10 has a boss');
+  }
+  ok(!stuck && D.G.md.wave >= 21, 'waves 1-21 can all be cleared' + (stuck ? ' (stuck at ' + stuck + ')' : ''));
+  const p = D.G.players[0]; for (let i = 0; i < 20; i++) { p.inv = 0; p.hp = 1; p.shield = 0; p.petRev = 0; D.hurtPlayer(p, 500, 1, false, { k: 'z', t: 'brute', a: 'slam' }); } tick(200); ok(D.screen === 'over', 'survival game over'); draw('survival game over'); ok(D.causeInfo(p.cause)[0] === 'BRUTE (slam)', 'what got me: ' + D.causeInfo(p.cause)); ok(D.ModeScores.get('survival').score === D.G.md.wave, 'best wave saved'); }
+// ---- base defense
+{ D.toTitle(); D.beginMode('defense'); let G = D.G; ok(G.mode === 'defense' && G.md.spots.length === 8 && G.coins === 220, 'base defense starts with 8 spots and 220 coins'); draw('defense build');
+  const p = G.players[0], at = i => { p.x = G.md.spots[i].x - p.w / 2; p.y = 15 * D.T - p.h; };
+  at(3); ok(D.buildItem('turret') && G.coins === 120 && G.turrets.length === 1, 'build a turret'); at(4); ok(D.buildItem('wall') && G.md.spots[4].kind === 'wall', 'build a barricade'); at(2); ok(D.buildItem('spikes') && G.coins === 20, 'build spikes'); ok(!D.buildItem('turret'), 'no money, no turret'); ok(!D.buildItem('repair'), 'nothing to repair'); draw('defense built');
+  D.startWave(); ok(G.md.wave === 1 && G.md.queue.length === 8, 'wave 1 has 8 zombies'); p.x = 100; p.y = 200; let hurtHouse = false;
+  G.turrets.length = 0; for (const s of G.md.spots) s.kind = null;
+  tick(60 * 60, () => { god(); p.x = 40; p.y = 60; if (G.md.house < 1000) hurtHouse = true; }); ok(hurtHouse, 'undefended zombies reach and damage the house (' + Math.round(G.md.house) + ')'); draw('defense fight');
+  G.md.house = 5; if (D.screen === 'play' && !G.zs.length) D.startWave(); tick(60 * 90, god); ok(D.screen === 'over' && G.md.lost, 'the house breaking ends the game'); draw('defense lost'); ok(D.causeInfo({ k: 'house' })[0].length > 0, 'house cause');
+  D.beginMode('defense'); G = D.G; const q = G.players[0]; q.inv = 0; q.hp = 1; q.shield = 0; D.hurtPlayer(q, 500, 1, true, { k: 'spikes' }); ok(!q.dead && G.md.ko > 0 && q.hp > 1 && G.deadT === 0, 'dying only knocks you out'); tick(400); ok(G.md.ko <= 0, 'back after 5 seconds');
+  let stuck = null; for (let w = 1; w <= D.DEF_WAVES; w++) { if (D.G.md.brk > 0) D.startWave(); let guard = 0; while (D.screen === 'play' && !(D.G.md.brk > 0) && guard++ < 3000) tick(5, () => { god(); D.G.md.house = 1000; for (const z of D.G.zs) if (!z.dead) { z.revived = true; D.killZombie(z, null); } }); if (guard >= 3000) { stuck = w; break; } }
+  ok(!stuck && D.screen === 'modeover' && D.G.md.won, 'all 15 waves can be won' + (stuck ? ' (stuck at ' + stuck + ')' : '')); draw('defense won'); }
+// ---- 3 x 5,000 rewards
+{ const cat = D.dailyCatalog(), ex = cat.filter(c => c.extra); ok(ex.length === 5000, '5,000 new daily challenges (' + ex.length + ', ' + cat.length + ' in all)'); ok(new Set(ex.map(c => c.text)).size === 5000 && new Set(cat.map(c => c.text)).size === cat.length, 'all different, also from the old ones'); ok(ex.every(c => c.pay >= 60 && c.pay <= 440 && c.n > 0 && !/#/.test(c.text)), 'all have a sensible goal and reward');
+  for (const kind of ['day', 'week']) { const all = []; for (let i = 0; i < 5000; i++) all.push(D.giftOf(kind, i)); ok(new Set(all.map(g => g.name)).size === 5000 && all.every(g => g.coins > 0 && g.xp > 0 && !/undefined/.test(g.name)), '5,000 different ' + kind + ' gifts'); }
+  const Y = D.Daily; D.toTitle(); Y.check(); const pick = ex.find(c => c.parts && !c.mode && c.parts[0][0] === 'x:jumps'); ok(!!pick, 'a two-goal challenge exists'); Y.list = [pick, ex[0], ex[1]]; Y.prog = [0, 0, 0]; Y.paid = [false, false, false]; Y.sub = [[0, 0], [0, 0], [0, 0]];
+  const before = D.Bank.coins, other = pick.parts[1][0].slice(2); Y.bump('jumps', 9999); ok(!Y.paid[0], 'one half is not enough'); Y.bump(other, 99999); ok(Y.paid[0] && D.Bank.coins >= before + pick.pay, 'both halves pay out: ' + pick.text);
+  const G0 = D.Gifts, b0 = D.Bank.coins; delete store.dd_gifts; ok(G0.can('day') && G0.can('week'), 'a new player has both gifts'); D.screen = 'reward'; draw('gift screen'); D.giftClaim('day'); D.giftClaim('week'); ok(D.Bank.coins > b0 && !G0.can('day') && !G0.can('week'), 'claimed once'); const b1 = D.Bank.coins; D.giftClaim('day'); ok(D.Bank.coins === b1, 'not twice'); draw('gift screen claimed');
+  const names = new Set(); let t = Date.now(); const real = D.Gifts.dayNo; for (let d = 1; d <= 30; d++) { const base = real.call(G0); G0.dayNo = () => base + d; names.add(G0.today('day').name); G0.dayNo = real; } ok(names.size === 30, 'a different gift every day');
+  G0.dayNo = () => real.call(G0) + 1; ok(G0.can('day'), 'next day: claimable again'); G0.dayNo = () => real.call(G0) - 5; ok(!G0.can('day'), 'clock set back: nothing'); G0.dayNo = real;
+  D.screen = 'daily'; draw('daily challenges'); }
+// ---- normal game untouched
+{ D.toTitle(); ok(!D.G.mode, 'back to the menu clears the mode'); D.startRun(1); ok(!D.G.mode && D.LV.title === 'STAGE 1' && !D.LV.noExit, 'a normal run is normal'); const p = D.G.players[0]; D.screen = 'play'; p.inv = 0; p.hp = 1; p.shield = 0; p.petRev = 0; p.petGuard = 0; p.cp = null; D.hurtPlayer(p, 90, 1, true, { k: 'spikes' }); tick(200); ok(D.screen === 'over', 'normal game over'); draw('normal game over'); ok(D.causeInfo(p.cause)[0] === 'spikes', 'what got me: spikes'); ok(/stage 1/.test(D.shareText()), 'share: ' + D.shareText());
+  let shared = null; global.navigator.share && 0; }
+for (const l of D.LANGS.map(l => l[0])) { D.setLang(l); try { D.screen = 'modes'; D.render(); D.screen = 'rushpick'; D.render(); D.beginMode('defense'); D.render(); } catch (e) { ok(false, l + ' ' + e.message); } } D.setLang('en'); ok(true, 'mode screens draw in all languages');
+console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
