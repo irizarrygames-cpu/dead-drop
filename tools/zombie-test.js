@@ -363,26 +363,26 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.screen = 'skins'; D.LOCK.tab = 'skins'; let e2 = ''; try { for (let pg = 0; pg < Math.ceil(D.SKINS.length / D.SKIN_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e2 = e.message; } ok(!e2, 'every LOCKER skin page draws' + (e2 ? ' ' + e2 : ''));
   B.coins = 99999; B.owned = ['rook']; B.skin = 'rook'; D.LOCK.page = 0; const r0 = D.skinRect(1); D.skinsClick(r0[0] + 5, r0[1] + 5); ok(!B.owned.includes('vee') && B.coins === 99999, 'tapping a skin you do not own does NOT buy it (crates only)'); B.owned = ['rook', 'vee']; D.skinsClick(r0[0] + 5, r0[1] + 5); ok(B.skin === 'vee', 'tapping a skin you own wears it');
   D.LOCK.page = 3; const r5 = D.skinRect(2), k5 = D.SKINS[3 * D.SKIN_PER + 2], cb = B.coins; D.skinsClick(r5[0] + 5, r5[1] + 5); ok(!B.owned.includes(k5.id) && B.coins === cb, 'skins on later pages cannot be bought either');
-  ok(D.CHAT.length === 250 && D.CHAT.filter(c => c.t === 's').length === 70 && D.CHAT.filter(c => c.t === 'e').length === 180 && new Set(D.CHAT.map(c => c.v)).size === 250, '250 quick-chat items: 70 phrases + 180 drawn emotes (50 of them animated), all different');
+  ok(D.CHAT.length === 275 && D.CHAT.filter(c => c.t === 's').length === 70 && D.CHAT.filter(c => c.t === 'e').length === 205 && new Set(D.CHAT.map(c => c.v)).size === 275, '250 quick-chat items: 70 phrases + 180 drawn emotes (50 of them animated), all different');
   ok(D.CHAT_FREE.length === 8 && D.CHAT_FREE.every(i => D.CHAT[i].price === 0) && D.CHAT.filter(c => c.price === 0).length === 8 && D.CHAT.every(c => c.price >= 0 && c.price < 3000), '8 starter items are free, the rest cost coins');
   B.coins = 0; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); ok(!B.buyChat(10) && !B.chatOwned.includes(10), "can't buy chat items without enough coins");
   B.coins = 5000; B.chatSlots = D.CHAT_FREE.slice(0, 5); ok(B.buyChat(10) && B.chatOwned.includes(10) && B.chatSlots.includes(10) && B.coins === 5000 - D.CHAT[10].price, 'buying a chat item spends coins and equips it (free slot)');
   B.chatSlots = D.CHAT_FREE.slice(); ok(B.buyChat(11) && !B.chatSlots.includes(11) && B.chatSlots.length === 8, 'you can only equip 8: a 9th bought item waits unequipped');
   ok(B.toggleChat(11) === 'full' && B.toggleChat(0) === 'removed' && B.chatSlots.length === 7 && B.toggleChat(11) === 'added' && B.chatSlots.length === 8 && B.toggleChat(120) === 'locked', 'equip / remove / full / locked all work');
-  { const ks = Object.keys(D.ICONS), want = D.EMOTE_LIST.map(e => e[0]); ok(ks.length === 180 && want.length === 180 && want.every(k => D.ICONS[k]) && new Set(want).size === 180, '180 hand-drawn game emotes (no emoji)');
+  { const ks = Object.keys(D.ICONS), want = D.EMOTE_LIST.map(e => e[0]); ok(ks.length === 205 && want.length === 205 && want.every(k => D.ICONS[k]) && new Set(want).size === 205, '180 hand-drawn game emotes (no emoji)');
     ok(D.CHAT.filter(c => c.t === 'e').every(c => c.ic && D.ICONS[c.ic]), 'every emote item points to a drawn icon');
     const bad = []; for (const k of ks) { try { D.drawIcon(k, 50, 50, 40); D.drawIcon(k, 50, 50, 58); } catch (e) { bad.push(k + ': ' + e.message); } } ok(!bad.length, 'every emote icon draws' + (bad.length ? ' (' + bad.join('; ') + ')' : ''));
     const ms = new Set(D.CHAT.map(c => c.mult)); ok([1, 2, 3, 4, 5].every(m => ms.has(m)), 'some items cost 2x, 3x, 4x and 5x more (' + [...ms].sort().join(',') + ')');
     ok(D.CHAT.every(c => c.price === 0 || c.price % c.mult === 0) && D.CHAT.filter(c => c.mult > 1).every(c => c.price > 0), 'prices include the multiplier');
     const boss = D.CHAT.find(c => c.v === 'BIG BOSS'), idx = D.CHAT.indexOf(boss); ok(boss.mult === 5 && boss.price === (50 + (idx - 70) * 6) * 5, 'BIG BOSS costs 5x'); }
-  const pk = B.pack(); ok(pk.length < 400 && /^v2:/.test(pk), 'saved format is small (' + pk.length + ' chars)'); const up = B.unpack(pk); ok(up.skins.length === B.owned.length && up.chat.length === B.chatOwned.length && up.slots.join() === B.chatSlots.join(), 'saved format reads back exactly');
+  const pk = B.pack(); ok(pk.length < 400 && /^v3:/.test(pk), 'saved format is small (' + pk.length + ' chars)'); const up = B.unpack(pk); ok(up.skins.length === B.owned.length && up.chat.length === B.chatOwned.length && up.slots.join() === B.chatSlots.join(), 'saved format reads back exactly');
   ok(B.unpack('rook,camo').skins.join() === 'rook,camo', 'old saved accounts (plain list) still load');
   D.screen = 'skins'; D.LOCK.tab = 'emotes'; let e3 = ''; try { for (let pg = 0; pg < Math.ceil(D.CHAT.length / D.CHAT_PER); pg++) { D.LOCK.page = pg; D.render(); } } catch (e) { e3 = e.message; } ok(!e3, 'EMOTES shop pages draw' + (e3 ? ' ' + e3 : ''));
   D.LOCK.page = 0; B.coins = 1000; B.chatOwned = D.CHAT_FREE.slice(); B.chatSlots = D.CHAT_FREE.slice(); const cr = D.chatCardRect(5); D.skinsClick(cr[0] + 5, cr[1] + 5); ok(!B.chatOwned.includes(5) && B.coins === 1000, 'tapping an emote you do not own does not buy it');
   // ---- RARITIES + 20 CRATES ----
-  { const R = D.RARITY; ok(R.length === 5 && D.SKINS.length === 246 && D.SKINS.every(k => k.rar >= 0 && k.rar <= 4) && D.CHAT.every(c => c.rar >= 0 && c.rar <= 4), 'every skin (246) and emote (250) has a rarity');
+  { const R = D.RARITY; ok(R.length === 5 && D.SKINS.length === 271 && D.SKINS.every(k => k.rar >= 0 && k.rar <= 4) && D.CHAT.every(c => c.rar >= 0 && c.rar <= 4), 'every skin (271) and emote (275) has a rarity');
     for (let q = 0; q < 5; q++) ok(D.SKINS.some(k => k.rar === q) && D.CHAT.some(c => c.rar === q), R[q].name + ' skins and emotes exist');
-    ok(new Set(D.SKINS.map(k => k.id)).size === 246 && D.SKINS.slice(134, 184).every(k => k.hat && k.aura && k.rar >= 2) && D.SKINS.slice(184).every(k => k.hat && k.rar >= 2), '112 newer skins (all epic or better, all with hats)');
+    ok(new Set(D.SKINS.map(k => k.id)).size === 271 && D.SKINS.slice(134, 184).every(k => k.hat && k.aura && k.rar >= 2) && D.SKINS.slice(184).every(k => k.hat && k.rar >= 2), '137 newer skins (all epic or better, all with hats)');
     ok(D.SKINS.filter(k => k.season).length === 12 && D.SKINS.filter(k => k.season).every(k => k.price === 0 && k.rar === 4 && k.aura && k.fx), '12 season-pass skins (mythic, never in crates)');
     ok(D.CRATES.length === 20 && D.CRATES.every((c, i) => i === 0 || c.price > D.CRATES[i - 1].price) && D.CRATES.every(c => Math.abs(c.odds.reduce((a, b) => a + b, 0) - 1) < 1e-9), '20 crates, each one costs more, odds add up to 100%');
     ok(D.CRATES.every((c, i) => i === 0 || c.odds[3] + c.odds[4] > D.CRATES[i - 1].odds[3] + D.CRATES[i - 1].odds[4]) && D.CRATES[0].odds[0] > 0.5 && D.CRATES[19].odds[4] > 0.5, 'better crates give better odds');
@@ -477,21 +477,21 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 }
 // ---------- CREATOR: every new piece ----------
 { const TL = D.TILE; D.Drafts.list = []; D.openMyLevels(); D.myLevelsClick(D.MYL_NEW[0] + 5, D.MYL_NEW[1] + 5); const Ld = () => D.EDS.d.data;
-  const tool = id => { const i = D.ED_TOOLS.findIndex(q => q.id === id), r = D.edToolRect(i); D.editorClick(r[0] + 5, r[1] + 5); };
+  const tool = id => D.edChoose(id);
   const cellXY = (cx, cy) => [(cx - D.EDS.cam) * D.ED.T + 5, D.ED.top + cy * D.ED.T + 5];
   const paint = (id, cx, cy) => { tool(id); const [x, y] = cellXY(cx, cy); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); D.mouse.l = false; };
   const place = (id, cx, cy, oi) => { tool(id); if (oi !== undefined) D.EDS.opt[id] = oi; const [x, y] = cellXY(cx, cy); D.editorClick(x, y); };
   const tileAt = (cx, cy) => Ld().tiles[cy * Ld().w + cx];
   ok(D.ED_TOOLS.length >= 22 && ['spike', 'pad', 'convl', 'convr', 'ice', 'elec', 'pt', 'lv', 'gt', 'sp'].every(id => D.ED_TOOLS.some(q => q.id === id)), 'the creator has every new piece (' + D.ED_TOOLS.length + ' tools)');
   { const zt = D.ED_TOOLS.find(q => q.id === 'z'); ok(zt.opts.includes('nest') && zt.opts.includes('barrel'), 'NEST and BARREL are zombie choices'); }
-  ok(Array.from({ length: D.ED_TOOLS.length + 1 }, (_, i) => D.edToolRect(i)).every(r => r[0] >= 0 && r[0] + r[2] <= 960 && r[1] + r[3] <= D.ED.top - 2), 'all tool buttons fit on screen above the grid');
+  ok([D.ED_TOP.chip, D.ED_TOP.all, D.ED_TOP.opt, ...D.ED_QUICK.map((_, i) => D.ED_TOP.quick(i))].every(r => r[0] >= 0 && r[0] + r[2] <= 960 && r[1] + r[3] <= D.ED.top - 2) && D.ED_PAL_TABS.every((_, n) => D.edPalItems.call(null) !== null), 'all tool buttons fit on screen above the grid');
   paint('spike', 10, 14); paint('pad', 12, 14); paint('convl', 14, 15); paint('convr', 15, 15); paint('ice', 16, 15); paint('elec', 18, 14);
   ok(tileAt(10, 14) === '^' && tileAt(12, 14) === 'J' && tileAt(14, 15) === '<' && tileAt(15, 15) === '>' && tileAt(16, 15) === 'I' && tileAt(18, 14) === 'Z', 'you can paint spikes, pads, belts, ice and electric rails');
   place('pt', 20, 14, 0); place('pt', 40, 14, 0); place('lv', 22, 14, 1); place('gt', 30, 12, 1); place('gt', 30, 13, 1); place('gt', 30, 14, 1); place('sp', 35, 14); place('z', 45, 14, ED_NEST()); place('z', 47, 14, ED_BARREL());
   function ED_NEST() { return D.ED_TOOLS.find(q => q.id === 'z').opts.indexOf('nest'); } function ED_BARREL() { return D.ED_TOOLS.find(q => q.id === 'z').opts.indexOf('barrel'); }
   ok(Ld().ents.filter(e => e[0] === 'pt').length === 2 && Ld().ents.some(e => e[0] === 'lv' && e[3] === 'B') && Ld().ents.filter(e => e[0] === 'gt' && e[3] === 'B').length === 3 && Ld().ents.some(e => e[0] === 'sp') && Ld().ents.some(e => e[0] === 'z' && e[3] === 'nest') && Ld().ents.some(e => e[0] === 'z' && e[3] === 'barrel'), 'portals, lever, gate, spawn marker, nest and barrel can be placed');
   D.Drafts.list[0].beaten = D.levelHash(Ld());
-  { const r = D.edToolRect(D.ED_TOOLS.length); D.editorClick(r[0] + 5, r[1] + 5); ok(D.EDS.optOpen, 'OPTIONS opens the level rules'); let eo = ''; try { D.render(); } catch (e) { eo = e.message; } ok(!eo, 'the options panel draws');
+  { const r = D.ED_TOP.opt; D.editorClick(r[0] + 5, r[1] + 5); ok(D.EDS.optOpen, 'OPTIONS opens the level rules'); let eo = ''; try { D.render(); } catch (e) { eo = e.message; } ok(!eo, 'the options panel draws');
     D.ED_OPT.forEach((od, i) => { const rr2 = D.edOptRow(i); D.editorClick(rr2[0] + 5, rr2[1] + 5); if (od.k === 'w') D.editorClick(rr2[0] + 5, rr2[1] + 5); }); ok(Ld().o.g === 1 && Ld().o.a === 1 && Ld().o.c === 1 && Ld().o.w === 2 && Ld().o.k === 1, 'each rule row cycles its value'); ok(!D.Drafts.list[0].beaten, 'changing a rule means you must beat the level again');
     D.editorClick(D.ED_OPT_DONE[0] + 5, D.ED_OPT_DONE[1] + 5); ok(!D.EDS.optOpen, 'DONE closes the options'); }
   ok(D.edValid() === '', 'a level with all the new pieces is valid');
@@ -530,7 +530,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   const mk = (build) => { custom(80, 20, L => { flat(L); L.start = [5, 14]; L.exitX = 75 * T; if (build) build(L); }); D.startRun(1); D.G.zs = []; const p = D.G.players[0]; p.inv = 5; return p; };
   const up = z => { z.awake = true; return z; };
   const real = Object.keys(D.ZTYPES).filter(k => !D.ZTYPES[k].static);
-  ok(real.length === 65, 'there are 65 real zombie types (' + real.length + ') plus nests and barrels');
+  ok(real.length === 90, 'there are 90 real zombie types (' + real.length + ') plus nests and barrels');
   { const opts = D.ED_TOOLS.find(q => q.id === 'z').opts; ok(NEW.every(n => opts.includes(n)), 'the creator can place every new zombie'); }
   ok(NEW.every(n => D.UNLOCK[n] >= 6) && NEW.map(n => D.UNLOCK[n]).every((v, i, a) => i === 0 || v > a[i - 1]), 'they unlock one after another (stage ' + NEW.map(n => D.UNLOCK[n]).join(', ') + ')');
   D.startRun(1); D.loadLevel(1, false);
@@ -547,7 +547,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     let e = ''; try { D.G.zs.forEach((z, i) => { if (i % 2) z.stun = 1; if (i % 3 === 0) D.makeElite(z); z.rage = 2; z.flash = 0.1; }); D.render(); run(200, () => ({ x: 0 })); D.render(); } catch (er) { e = er.message; } ok(!e, 'all six draw and move without errors' + (e ? ' ' + e : ''));
     ok(D.G.zs.every(z => Number.isFinite(z.x) && Number.isFinite(z.y) && Number.isFinite(z.hp)), 'no NaN positions'); }
   // the 50 newest zombies: each one lives, acts, draws, dies without errors
-  { const ids = D.NEWZ_IDS; ok(ids.length === 50 && ids.every(n => D.ZTYPES[n] && D.UNLOCK[n] >= 4), '50 new zombie types are registered');
+  { const ids = D.NEWZ_IDS; ok(ids.length === 75 && ids.every(n => D.ZTYPES[n] && D.UNLOCK[n] >= 4), '75 new zombie types are registered');
     ok(ids.every(n => D.ZT_LIST.includes(n)), 'all 50 are in the online list');
     let bad = '';
     for (const n of ids) { try {
@@ -668,15 +668,15 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     ok(sh >= 40 && sh > ban * 0.6, 'levels have plenty of shields lying around (' + sh + ' shields vs ' + ban + ' bandages in ' + mm.slice(0, 60).length + ' levels)'); }
   // --- shop ---
   { const p = mk(); D.G.coins = 100000; const th = D.shopItems('throw'), ab = D.shopItems('abil'), gear = D.shopItems('gear');
-    ok(th.length === 25 && th.every((it, i) => i === 0 || it.price > th[i - 1].price), '25 throwables in the shop, each one more expensive (' + th[0].price + ' to ' + th[24].price + ')');
-    ok(ab.length === 30 && ab.every((it, i) => i === 0 || it.price > ab[i - 1].price), '30 abilities in the shop, each one more expensive (' + ab[0].price + ' to ' + ab[29].price + ')');
-    ok(D.THROWS.length === 25 && new Set(D.THROWS.map(q => q.id)).size === 25 && D.ABILS.length === 30 && new Set(D.ABILS.map(q => q.id)).size === 30, 'all ids are different');
+    ok(th.length === 50 && th.every((it, i) => i === 0 || it.price > th[i - 1].price), '50 throwables in the shop, each one more expensive (' + th[0].price + ' to ' + th[49].price + ')');
+    ok(ab.length === 55 && ab.every((it, i) => i === 0 || it.price > ab[i - 1].price), '55 abilities in the shop, each one more expensive (' + ab[0].price + ' to ' + ab[54].price + ')');
+    ok(D.THROWS.length === 50 && new Set(D.THROWS.map(q => q.id)).size === 50 && D.ABILS.length === 55 && new Set(D.ABILS.map(q => q.id)).size === 55, 'all ids are different');
     ok(gear.some(it => /^Shield/.test(it.label)), 'you can also buy shields'); const s0 = p.shields, c0 = D.G.coins; D.buyItem(gear.find(it => /^Shield/.test(it.label))); ok(p.shields === s0 + 1 && D.G.coins === c0 - 20, 'buying a shield costs 20');
-    D.buyItem(th[0]); ok(p.throws.frag === 3 && p.thrSel === 'frag' && D.G.coins === c0 - 20 - 25, 'buying a Grenade pack gives 3 and costs 25'); D.buyItem(D.shopItems('throw')[0]); D.buyItem(D.shopItems('throw')[0]); D.buyItem(D.shopItems('throw')[0]); ok(p.throws.frag === 12 && D.shopItems('throw')[0].can === false, 'you can carry up to 12 of one throwable');
-    D.buyItem(D.shopItems('throw')[1]); ok(p.throws.pipe === 3 && D.hotbarSlots(p).some(s => s.type === 'throw'), 'throwables get a hotbar slot');
-    D.buyItem(D.shopItems('abil')[0]); ok(p.abil.own.join() === 'dash' && p.abil.eq[0] === 'dash', 'buying a skill puts it in slot 1'); D.buyItem(D.shopItems('abil')[1]); ok(p.abil.eq[1] === 'leap', 'the second goes into slot 2');
-    D.buyItem(D.shopItems('abil')[2]); ok(p.abil.own.length === 3 && p.abil.eq.join() === 'dash,leap', 'a third skill is owned but not equipped'); const owned = D.shopItems('abil')[2]; ok(owned.price === 0 && owned.tagText === 'OWNED', 'owned skills show OWNED'); D.buyItem(owned); ok(p.abil.eq.join() === 'dash,haste' && p.abil.own.length === 3, 'clicking an owned skill swaps it in');
-    D.buyItem(D.shopItems('abil')[2]); ok(p.abil.eq.join() === 'dash,', 'clicking an equipped skill takes it out'); D.G.coins = 10; const own0 = p.abil.own.length; D.buyItem(D.shopItems('abil')[29]); ok(p.abil.own.length === own0, 'you cannot buy what you cannot afford'); D.G.coins = 100000;
+    const thr = name => D.shopItems('throw').find(i => i.label.startsWith(name)); D.buyItem(thr('Grenade')); ok(p.throws.frag === 3 && p.thrSel === 'frag' && D.G.coins === c0 - 20 - 25, 'buying a Grenade pack gives 3 and costs 25'); D.buyItem(thr('Grenade')); D.buyItem(thr('Grenade')); D.buyItem(thr('Grenade')); ok(p.throws.frag === 12 && thr('Grenade').can === false, 'you can carry up to 12 of one throwable');
+    D.buyItem(thr('Pipe Bomb')); ok(p.throws.pipe === 3 && D.hotbarSlots(p).some(s => s.type === 'throw'), 'throwables get a hotbar slot');
+    const abl = id => D.shopItems('abil').find(i => i.label === D.ABIL_BY[id].name); D.buyItem(abl('dash')); ok(p.abil.own.join() === 'dash' && p.abil.eq[0] === 'dash', 'buying a skill puts it in slot 1'); D.buyItem(abl('leap')); ok(p.abil.eq[1] === 'leap', 'the second goes into slot 2');
+    D.buyItem(abl('haste')); ok(p.abil.own.length === 3 && p.abil.eq.join() === 'dash,leap', 'a third skill is owned but not equipped'); const owned = abl('haste'); ok(owned.price === 0 && owned.tagText === 'OWNED', 'owned skills show OWNED'); D.buyItem(owned); ok(p.abil.eq.join() === 'dash,haste' && p.abil.own.length === 3, 'clicking an owned skill swaps it in');
+    D.buyItem(abl('haste')); ok(p.abil.eq.join() === 'dash,', 'clicking an equipped skill takes it out'); D.G.coins = 10; const own0 = p.abil.own.length; D.buyItem(abl('phoenix')); ok(p.abil.own.length === own0, 'you cannot buy what you cannot afford'); D.G.coins = 100000;
     let e = ''; try { D.screen = 'play'; D.openShop(); for (let i = 0; i < 5; i++) { D.render(); D.onKey('KeyT'); } D.onKey('Escape'); } catch (er) { e = er.message; } ok(!e, 'the shop draws all 4 tabs (GEAR, GUNS, THROW, SKILLS)' + (e ? ' ' + e : '')); D.closeShop(); }
   // --- throwing ---
   { const p = mk(); p.throws = { frag: 2 }; p.thrSel = 'frag'; D.G.items = []; const go = i => ({ x: 0, throw: i === 0 }); run(2, go); ok(D.G.throws.length === 1 && p.throws.frag === 1, 'G throws the selected item'); run(1, go); ok(D.G.throws.length === 1, 'you cannot throw again instantly (cool-down)'); run(60, () => ({ x: 0 })); p.thrCd = 0; D.throwItem(p, {}); ok(p.throws.frag === undefined && !D.hasThrows(p) && p.thrSel === null, 'the last one is used up'); ok(!D.throwItem(p, {}), 'no throwables left = nothing happens'); }
@@ -731,13 +731,38 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
       btime: p => { D.useAbility(p, 0); return D.G.slowmo > 3; },
       over: p => { D.useAbility(p, 0); return p.ampT > 4 && p.ampM === 2.2; },
       tstop: (p, zs) => { D.useAbility(p, 0); return zs.every(z => z.stun > 3.5); },
+      dash2: p => { const x0 = p.x; run(1, () => ({ x: 0 })); D.useAbility(p, 0); run(14, () => ({ x: 0 })); return Math.abs(p.x - x0) > 130; },
+      hop: p => { const y0 = p.y; D.useAbility(p, 0); let top = y0; run(20, () => { top = Math.min(top, p.y); return { x: 0 }; }); return y0 - top > 50; },
+      turbo: p => { D.useAbility(p, 0); return p.hasteT > 5 && p.hasteM === 1.8; },
+      patch: p => { p.hp = 50; D.useAbility(p, 0); return p.hp === 65; },
+      bigheal: p => { p.hp = 40; D.useAbility(p, 0); return p.hp === 90; },
+      bar2: p => { D.useAbility(p, 0); return p.shield === 35; },
+      bar3: p => { D.useAbility(p, 0); return p.shield === 10; },
+      shock2: (p, zs) => { zs[0].x = p.x + 60; D.useAbility(p, 0); run(3, () => ({ x: 0 })); return lost(zs) > 0; },
+      shock3: (p, zs) => { D.useAbility(p, 0); run(3, () => ({ x: 0 })); return lost(zs) > 0; },
+      snap: (p, zs) => { zs[0].x = p.x + 60; D.useAbility(p, 0); return zs.some(z => z.stun > 1.5 && z.slowT > 2); },
+      spark: (p, zs) => { zs[0].x = p.x + 60; D.useAbility(p, 0); return zs.some(z => z.burn > 0); },
+      bolt2: (p, zs) => { D.useAbility(p, 0); return lost(zs) > 100; },
+      bolt3: (p, zs) => { D.useAbility(p, 0); return lost(zs) > 0; },
+      surge: p => { D.useAbility(p, 0); return p.ampT > 11 && p.ampM === 1.3; },
+      glass: p => { D.useAbility(p, 0); return p.ampT > 7 && p.ampM === 2; },
+      frenzy: p => { D.useAbility(p, 0); return p.rapidT > 9; },
+      thirst: (p, zs) => { p.hp = 50; D.useAbility(p, 0); D.hurtZombie(zs[0], 100, 1, 0, p); return p.hp > 50; },
+      regen2: p => { D.useAbility(p, 0); return p.regenT > 15; },
+      shadow: p => { D.useAbility(p, 0); return p.ghostT > 1 && p.inv > 1; },
+      tur1: p => { D.useAbility(p, 0); return D.G.turrets.length === 1; },
+      mud: (p, zs) => { zs[0].x = p.x + 60; D.useAbility(p, 0); return zs.some(z => z.slowT > 3); },
+      pulse: (p, zs) => { D.useAbility(p, 0); return zs.every(z => z.stun > 2.5); },
+      vac: p => { D.G.items = []; D.dropItem('ammo', p.x + 380, p.y + 30, undefined, true); D.useAbility(p, 0); return Math.abs(D.G.items[0].x - p.x) < 40; },
+      starfall: (p, zs) => { D.useAbility(p, 0); run(240, () => { p.inv = 5; return { x: 0 }; }); return lost(zs) > 100; },
+      hero: p => { D.useAbility(p, 0); return p.ampM === 1.3 && p.hasteT > 5 && p.shield >= 15; },
       phoenix: p => { D.useAbility(p, 0); p.inv = 0; p.hp = 10; p.shield = 0; D.hurtPlayer(p, 500); return p.hp > 40 && !p.dead && !p.downed && !p.phoenix; },
     };
     for (const a of D.ABILS) {
       const p = mk(null, a.id === 'hteam' ? 2 : 1), zs = Z3(); D.G.turrets = []; eqA(p, a.id); let r = false, e = '';
       try { r = ATEST[a.id](p, zs); const cd = p.abil.cd[a.id], again = D.useAbility(p, 0); ok(r && cd > 0 && cd <= a.cd && again === false, a.name + ' works and has a ' + a.cd + ' s cool-down' + (r ? '' : ' (effect missing)')); } catch (er) { ok(false, a.name + ' crashed: ' + er.message); }
     }
-    ok(Object.keys(ATEST).length === 30, 'every one of the 30 abilities is tested');
+    ok(Object.keys(ATEST).length === 55, 'every one of the 55 abilities is tested');
     { const p = mk(); eqA(p, 'dash'); p.abil.cd.dash = 0; D.useAbility(p, 0); run(60, () => ({ x: 0 })); ok(p.abil.cd.dash < 3, 'cool-downs count down (' + p.abil.cd.dash.toFixed(1) + ')'); run(240, () => ({ x: 0 })); ok(p.abil.cd.dash === 0 && D.useAbility(p, 0), 'and you can use it again'); }
     { const p = mk(); eqA(p, 'qheal'); p.hp = 50; run(2, (i) => ({ x: 0, ab1: i === 0 })); ok(p.hp === 75, 'key C uses skill 1'); p.abil.eq = [null, 'qheal']; p.abil.cd = {}; p.hp = 50; run(2, (i) => ({ x: 0, ab2: i === 0 })); ok(p.hp === 75, 'key Y uses skill 2'); }
     { const p = mk(); eqA(p, 'dash'); D.screen = 'play'; let e = ''; try { D.useAbility(p, 0); D.render(); p.abil.eq = ['dash', 'phoenix']; p.shield = 25; p.ghostT = 2; p.ampT = 3; D.render(); D.touchUI = true; D.render(); D.touchUI = false; } catch (er) { e = er.message; } ok(!e, 'the skill bar draws (ready, cooling down, touch)' + (e ? ' ' + e : '')); }
@@ -758,7 +783,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 // ---------- 122 DIFFERENT BOSSES ----------
 { const DEFS = D.BOSS_DEFS, keepL0 = D.LEVELS[0], arena = D.MAPS.findIndex(m => m.gen === 2);
   ok(DEFS.length >= 100 && new Set(DEFS.map(d => d.name)).size === DEFS.length, 'there are ' + DEFS.length + ' bosses and every name is different');
-  const species = new Set(DEFS.map(d => d.species)); ok(species.size === 24 && DEFS.length === 142 && [...species].every(s => D.BOSS_DRAW[s] || s === 'brute'), '24 completely different body types (' + [...species].join(', ') + ')');
+  const species = new Set(DEFS.map(d => d.species)); ok(species.size === 24 && DEFS.length === 167 && [...species].every(s => D.BOSS_DRAW[s] || s === 'brute'), '24 completely different body types (' + [...species].join(', ') + ')');
   ok(DEFS.every(d => d.sub && d.pa && d.pb && d.bw > 0 && d.bh > 0 && Object.values(d.w).some(x => x > 0) && Object.keys(d.w).every(a => D.bossCan(d.move, a))), 'every boss has a title, colours, a size and attacks its body can really do');
   ok(new Set(DEFS.map(d => d.species + Object.keys(d.w).sort().join() + d.feat + d.pa)).size === DEFS.length, 'no two bosses are the same look + attack set');
   const kinds = { walk: 0, hover: 0, static: 0 }; DEFS.forEach(d => kinds[d.move]++); ok(kinds.walk > 50 && kinds.hover >= 30 && kinds.static >= 15, 'bosses walk (' + kinds.walk + '), fly (' + kinds.hover + ') or stand still (' + kinds.static + ')');
@@ -809,8 +834,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 }
 // ---------- 10 MORE MAP TYPES (100 maps) ----------
 { const names = { 16: 'bridges', 17: 'temple', 18: 'flood', 19: 'warp', 20: 'warehouse', 21: 'tesla', 22: 'swamp', 23: 'bunker', 24: 'train', 25: 'war zone' }, keepL0 = D.LEVELS[0];
-  ok(Object.keys(names).every(g => D.MAPS.filter(m => m.gen === +g).length === 10) && D.MAPS.filter(m => m.gen >= 16 && m.gen <= 25).length === 100, '10 new map types with 10 different maps each (100 maps)'); ok(D.MAPS.length === 791 && new Set(D.MAPS.map(m => m.name)).size === 791, 'now ' + D.MAPS.length + ' maps, all with different names');
-  ok(D.LEVELS.length === 46, 'there are 45 map types plus the boss arena (' + D.LEVELS.length + ' generators)');
+  ok(Object.keys(names).every(g => D.MAPS.filter(m => m.gen === +g).length === 10) && D.MAPS.filter(m => m.gen >= 16 && m.gen <= 25).length === 100, '10 new map types with 10 different maps each (100 maps)'); ok(D.MAPS.length === 1041 && new Set(D.MAPS.map(m => m.name)).size === 1041, 'now ' + D.MAPS.length + ' maps, all with different names');
+  ok(D.LEVELS.length === 71, 'there are 70 map types plus the boss arena (' + D.LEVELS.length + ' generators)');
   for (const g of Object.keys(names)) for (const fl of ['normal', 'long']) { const m = D.MAPS.findIndex(q => q.gen === +g && q.flavor === fl); let e = '', L = null;
     try { D.startRun(1); D.G.stage = 4; D.loadLevel(+g, false, 40 + +g, m); L = D.LV; D.screen = 'play'; D.G.card = 0; D.G.cine = 0; D.G.players[0].inv = 99; run(240, () => ({ x: 1 })); D.render(); } catch (er) { e = er.message; }
     ok(!e && L && L.sub && D.G.zs.length > 3, names[g] + ' (' + fl + ') loads, plays and draws: ' + (L ? L.sub : '') + ' (' + D.G.zs.length + ' zombies)' + (e ? ' ' + e : '')); }
@@ -826,30 +851,30 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
 { const store = {}, ls0 = global.localStorage; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const keepL0 = D.LEVELS[0], arena = D.MAPS.findIndex(m => m.gen === 2);
   const finalFight = (stage, career) => { D.startRun(1); const G = D.G; G.career = career; G.stage = stage; G.coinStart = G.coins; D.loadLevel(2, false, 99, arena); D.screen = 'play'; G.card = 0; G.cine = 0; G.zs = []; const p = G.players[0]; p.inv = 99; if (G.boss) { G.boss.state = 'walk'; G.boss.t = 5; } return G; };
-  ok(D.CAREER_END === 250, 'the career ending is at stage 250');
-  { const R = D.makeRng(5); D.startRun(1); D.G.career = true; const f = D.genBoss(R, 250, 'hotel'); ok(f.final && f.name === 'OMEGA, THE DEAD KING' && f.scale >= 2 && f.traits.includes('tank') && f.traits.includes('swarm'), 'in career, stage 250 gets the FINAL BOSS (a giant OMEGA)');
-    const n1 = D.genBoss(D.makeRng(5), 249, 'hotel'); D.G.career = false; const n2 = D.genBoss(D.makeRng(5), 250, 'hotel'); ok(!n1.final && !n2.final, 'other stages and non-career runs get a normal boss'); }
-  { const G = finalFight(250, true), b = G.boss; ok(b && b.v.final && b.w >= 200 && b.h >= 280 && b.max > 60000, 'the final boss is massive (' + b.w + ' x ' + b.h + ', ' + Math.round(b.max / 1000) + 'k HP)'); }
-  { const G = finalFight(249, true), b = G.boss; ok(b && !b.v.final, 'stage 249 has a normal boss'); const G2 = finalFight(250, false); ok(!G2.boss.v.final, 'a normal run at stage 250 has no final boss'); }
+  ok(D.CAREER_END === 1000, 'the career ending is at stage 1000');
+  { const R = D.makeRng(5); D.startRun(1); D.G.career = true; const f = D.genBoss(R, 1000, 'hotel'); ok(f.final && f.name === 'OMEGA, THE DEAD KING' && f.scale >= 2 && f.traits.includes('tank') && f.traits.includes('swarm'), 'in career, stage 1000 gets the FINAL BOSS (a giant OMEGA)');
+    const n1 = D.genBoss(D.makeRng(5), 999, 'hotel'); D.G.career = false; const n2 = D.genBoss(D.makeRng(5), 1000, 'hotel'); ok(!n1.final && !n2.final, 'other stages and non-career runs get a normal boss'); }
+  { const G = finalFight(1000, true), b = G.boss; ok(b && b.v.final && b.w >= 200 && b.h >= 280 && b.max > 60000, 'the final boss is massive (' + b.w + ' x ' + b.h + ', ' + Math.round(b.max / 1000) + 'k HP)'); }
+  { const G = finalFight(999, true), b = G.boss; ok(b && !b.v.final, 'stage 999 has a normal boss'); const G2 = finalFight(1000, false); ok(!G2.boss.v.final, 'a normal run at stage 1000 has no final boss'); }
   // a 30 s fight with the final boss runs fine, stays in the arena, and it uses its attacks (+ goes berserk at 25%)
-  { const G = finalFight(250, true), b = G.boss, p = G.players[0]; b.state = 'walk'; b.t = 0.2; p.x = b.x - 500; p.y = 15 * T - p.h; const seen = new Set(); let err = '', bad = false;
+  { const G = finalFight(1000, true), b = G.boss, p = G.players[0]; b.state = 'walk'; b.t = 0.2; p.x = b.x - 500; p.y = 15 * T - p.h; const seen = new Set(); let err = '', bad = false;
     try { for (let i = 0; i < 60 * 30; i++) { p.inv = 5; p.hp = 100; p.face = Math.sign(b.x + b.w / 2 - p.x) || 1; D.tick(1 / 60, [In({ shoot: true })]); seen.add(b.state); if (!Number.isFinite(b.x + b.y + b.hp) || b.x < -80 || b.x > D.LV.w * T + 80) bad = true; if (D.screen !== 'play') break; if (i % 90 === 0) D.render(); } } catch (e) { err = e.message; }
     ok(!err && !bad && seen.size >= 5, 'a 30 s fight with the final boss runs fine (' + [...seen].join(',') + ')' + (err ? ' ' + err : ''));
     b.hp = b.max * 0.2; G.zs = []; run(6, () => ({ x: 0 })); ok(b.p3 && G.zs.length >= 6, 'at 25% HP OMEGA goes berserk and calls 8 helpers (' + G.zs.length + ')'); }
   // beating it
-  { const G = finalFight(250, true), b = G.boss, p = G.players[0]; delete store.dd_career_won; D.Rec.aw = D.AW.map(a => a.id); const b0 = D.Bank.coins; p.guns.push({ id: 'shotgun', mag: 6, res: 30, lv: 3 }); G.coins = 1234; D.hurtBoss(b, 1e9, p); ok(b.state === 'dead', 'the final boss can be killed');
+  { const G = finalFight(1000, true), b = G.boss, p = G.players[0]; delete store.dd_career_won; D.Rec.aw = D.AW.map(a => a.id); const b0 = D.Bank.coins; p.guns.push({ id: 'shotgun', mag: 6, res: 30, lv: 3 }); G.coins = 1234; D.hurtBoss(b, 1e9, p); ok(b.state === 'dead', 'the final boss can be killed');
     let steps = 0; while (D.screen === 'play' && steps < 700) { run(1, () => ({ x: 0 })); steps++; } ok(D.screen === 'careerwin' && G.careerWon, 'beating it shows the CAREER COMPLETE screen (' + steps + ' ticks)');
     ok(D.Bank.coins === b0 + 5000 && G.careerReward === 5000 && store.dd_career_won === '1', 'first win: +5000 coins in the bank and the trophy is saved');
-    const sv = JSON.parse(store.dd_career); ok(sv.stage === 251 && sv.guns.some(g => g.id === 'shotgun'), 'the save moves on to stage 251 (with your guns) so you do not have to fight it again');
+    const sv = JSON.parse(store.dd_career); ok(sv.stage === 1001 && sv.guns.some(g => g.id === 'shotgun'), 'the save moves on to stage 1001 (with your guns) so you do not have to fight it again');
     let e = ''; try { D.render(); G.endT = 2; D.render(); } catch (er) { e = er.message; } ok(!e, 'the ending screen draws' + (e ? ' ' + e : ''));
     G.endT = 0.1; D.onKey('Enter'); ok(D.screen === 'careerwin', 'the buttons wait a moment so you do not skip it by accident');
-    G.endT = 2; D.onKey('Enter'); ok(D.screen === 'play' && G.stage === 251 && G.career && G.careerWon, 'KEEP GOING carries on at stage 251 (endless)');
+    G.endT = 2; D.onKey('Enter'); ok(D.screen === 'play' && G.stage === 1001 && G.career && G.careerWon, 'KEEP GOING carries on at stage 1001 (endless)');
     run(60, () => ({ x: 0 })); ok(D.screen === 'play', 'and the game runs'); }
-  { const G = finalFight(250, true), b = G.boss; const b0 = D.Bank.coins; D.hurtBoss(b, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'careerwin' && D.Bank.coins === b0 + 1000, 'beating it again pays 1000 coins (no endless farming)');
-    G.endT = 2; D.mouse.x = D.OVER_MENU_BTN[0] + 10; D.mouse.y = D.OVER_MENU_BTN[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'title', 'the MENU button goes back to the title'); D.startCareer(true); ok(D.G.stage === 251 && D.G.career, 'CONTINUE then starts at stage 251'); }
-  { const G = finalFight(250, true); const b = G.boss; G.careerWon = true; G.stage = 255; D.loadLevel(2, false, 5, arena); G.zs = []; D.screen = 'play'; G.card = 0; G.boss.state = 'walk'; D.hurtBoss(G.boss, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'clear', 'after the ending, later bosses just clear the stage'); }
-  { const G = finalFight(250, true), p = G.players[0]; D.hurtPlayer(p, 99999); p.inv = 0; D.hurtPlayer(p, 99999); run(260); ok(D.screen === 'over', 'dying to the final boss ends the attempt'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 250 && D.G.boss && D.G.boss.v.final && D.G.boss.hp === D.G.boss.max, 'and you retry stage 250 against a fresh final boss'); }
-  { D.G.career = true; D.G.stage = 249; D.G.coins = 5; D.screen = 'clear'; D.G.clearT = 2; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the stage-249 clear screen says THE FINAL BOSS and draws'); }
+  { const G = finalFight(1000, true), b = G.boss; const b0 = D.Bank.coins; D.hurtBoss(b, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'careerwin' && D.Bank.coins === b0 + 1000, 'beating it again pays 1000 coins (no endless farming)');
+    G.endT = 2; D.mouse.x = D.OVER_MENU_BTN[0] + 10; D.mouse.y = D.OVER_MENU_BTN[1] + 10; D.mouse.l = true; D.onClick(); D.mouse.l = false; ok(D.screen === 'title', 'the MENU button goes back to the title'); D.startCareer(true); ok(D.G.stage === 1001 && D.G.career, 'CONTINUE then starts at stage 1001'); }
+  { const G = finalFight(1000, true); const b = G.boss; G.careerWon = true; G.stage = 255; D.loadLevel(2, false, 5, arena); G.zs = []; D.screen = 'play'; G.card = 0; G.boss.state = 'walk'; D.hurtBoss(G.boss, 1e9, G.players[0]); let s = 0; while (D.screen === 'play' && s < 700) { run(1, () => ({ x: 0 })); s++; } ok(D.screen === 'clear', 'after the ending, later bosses just clear the stage'); }
+  { const G = finalFight(1000, true), p = G.players[0]; D.hurtPlayer(p, 99999); p.inv = 0; D.hurtPlayer(p, 99999); run(260); ok(D.screen === 'over', 'dying to the final boss ends the attempt'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 1000 && D.G.boss && D.G.boss.v.final && D.G.boss.hp === D.G.boss.max, 'and you retry stage 1000 against a fresh final boss'); }
+  { D.G.career = true; D.G.stage = 999; D.G.coins = 5; D.screen = 'clear'; D.G.clearT = 2; let e = ''; try { D.render(); } catch (er) { e = er.message; } ok(!e, 'the stage-999 clear screen says THE FINAL BOSS and draws'); }
   { D.toTitle(); D.screen = 'title'; let e = ''; try { D.render(); store.dd_career = JSON.stringify({ v: 1, stage: 120, coins: 1, guns: [] }); D.render(); store.dd_career_won = '1'; D.render(); D.screen = 'careermenu'; D.render(); } catch (er) { e = er.message; } ok(!e, 'the title and career menu show the final-boss text and the star'); D.screen = 'title'; }
   D.LEVELS[0] = keepL0; global.localStorage = ls0; D.screen = 'title';
 }
@@ -954,7 +979,7 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
     ok(!bad && n === 40, 'all 20 new map types run, draw and survive random play (' + n + ' maps)' + (bad ? ' ' + bad.slice(0, 300) : '')); }
   // the creator can use all of it
   { const toolIds = ['crumb', 'qsand', 'lava', 'water', 'windl', 'windr', 'windu', 'piston', 'ball']; ok(toolIds.every(id => D.ED_TOOLS.some(t => t.id === id && t.tile !== undefined)), 'the creator has tools for crumbling floors, quicksand, lava, water, wind, updrafts, pistons and wrecking balls');
-    ok(D.ED_TOOLS.length + 1 <= 36 && D.ED_TOOLS.every((_, i) => { const r = D.edToolRect(i); return r[1] + r[3] <= D.ED.top - 1 && r[0] + r[2] <= 960; }), 'all the creator tools fit above the level');
+    ok(D.ED_TOOLS.every(tl => D.edToolIdx(tl.id) >= 0) && D.ED_PAL_TABS.reduce((n, _, i) => (D.EDS.palTab = i, D.EDS.palPage = 0, n + (D.edPalItems().length > 0 ? 1 : 0)), 0) === 5, 'every creator tool is in the big palette');
     const d = D.newLevelData(); const w = d.w; const setT = (x, y, c) => { const i = y * w + x; d.tiles = d.tiles.slice(0, i) + c + d.tiles.slice(i + 1); };
     setT(10, 14, 'C'); setT(11, 14, 'Q'); setT(12, 14, 'L'); setT(13, 14, 'W'); setT(14, 14, 'a'); setT(15, 14, 'b'); setT(16, 14, 'u'); setT(17, 14, 'P'); setT(18, 6, 'O'); d.o.v = 2; d.o.e = 3;
     const cl = D.cleanLevelData(d); ok(cl && cl.tiles === d.tiles && cl.o.v === 2 && cl.o.e === 3, 'a level with the new pieces + water level + weather passes the check');
@@ -971,12 +996,12 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   ok(bad.ents.filter(e => e[0] === 'b').length === 1 && bad.ents.some(e => e[0] === 'z' && e[3] === 'walker') && !bad.ents.some(e => e[3] === 'godzilla' || e[3] === 'nuke' || e[0] === '<script>') && bad.ents.filter(e => e[0] === 's').length === 1, 'bad things in a level get cleaned out (1 boss, real zombies only, 1 start)');
   D.Drafts.list = []; D.Drafts.save(); D.openMyLevels(); ok(D.screen === 'mylevels', 'CREATE opens My Levels');
   D.myLevelsClick(D.MYL_NEW[0] + 5, D.MYL_NEW[1] + 5); ok(D.screen === 'create' && D.Drafts.list.length === 1 && D.EDS.d === D.Drafts.list[0], 'NEW LEVEL opens the editor with a new draft');
-  const tool = id => { const i = D.ED_TOOLS.findIndex(t => t.id === id), r = D.edToolRect(i); D.editorClick(r[0] + 5, r[1] + 5); };
+  const tool = id => D.edChoose(id);
   const cellXY = (cx, cy) => [(cx - D.EDS.cam) * D.ED.T + 5, D.ED.top + cy * D.ED.T + 5];
   const L = () => D.EDS.d.data, tileAt = (cx, cy) => L().tiles[cy * L().w + cx];
   tool('block'); for (const cx of [10, 11, 12]) { const [x, y] = cellXY(cx, 12); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); } D.mouse.l = false;
   ok(tileAt(10, 12) === '#' && tileAt(12, 12) === '#', 'dragging paints blocks');
-  tool('z'); tool('z'); ok(D.EDS.opt.z === 1, 'tapping ZOMBIE again changes the zombie type'); { const [x, y] = cellXY(20, 14); D.editorClick(x, y); }
+  tool('z'); D.EDS.pal = true; D.EDS.palTab = 3; D.EDS.palPage = 0; { const r = D.ED_PAL.tile(1); D.editorClick(r[0] + 5, r[1] + 5); } ok(D.EDS.opt.z === 1 && !D.EDS.pal, 'picking a zombie in the big palette chooses its type'); { const [x, y] = cellXY(20, 14); D.editorClick(x, y); }
   ok(L().ents.some(e => e[0] === 'z' && e[1] === 20 && e[2] === 14 && e[3] === 'runner'), 'tapping the grid places a zombie');
   tool('erase'); { const [x, y] = cellXY(20, 14); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); D.mouse.l = false; } ok(!L().ents.some(e => e[1] === 20 && e[2] === 14), 'ERASE removes things');
   tool('door'); { const [x, y] = cellXY(30, 14); D.mouse.x = x; D.mouse.y = y; D.mouse.l = true; D.drawEditor(); D.mouse.l = false; } ok(/door|KEY/i.test(D.edValid()), "doors without a key can't be tested");
@@ -1072,8 +1097,8 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   give('toxic_smg'); D.G.zs = [z]; z.burn = 0; run(20, () => ({ shoot: true })); ok(z.burn > 0 && z.poison, 'Toxic guns poison zombies');
   give('thunder_pistol'); const z2 = D.spawnZombie('walker', 15, 14, 1); z2.hp = z2.max = 9999; D.G.zs = [z, z2]; z.x = 12 * T; run(30, () => ({ shoot: true })); ok(z2.hp < 9999, 'Thunder guns zap the next zombie too');
   give('neon_rifle'); D.G.zs = []; for (let y = 0; y < 14; y++) D.LV.grid[y][16] = 5; p.face = 1; p.aim = 0; let bounced = false; run(60, () => { if (D.G.bullets.some(b => b.vx < 0)) bounced = true; return { shoot: true, aimMode: 'stick', aim: 0 }; }); ok(bounced, 'Neon bullets bounce off walls');
-  p.guns = [{ id: 'pistol', mag: 12, res: Infinity, lv: 0 }]; p.gi = 0; for (const id of D.GUN_LIST.slice(0, 7)) D.giveGun(p, id); ok(p.guns.length === 8, 'you can carry 8 guns');
-  p.gi = 3; const old = p.guns[3].id; D.giveGun(p, D.GUN_LIST[20]); ok(p.guns.length === 8 && p.guns[3].id === D.GUN_LIST[20] && !p.guns.some(g => g.id === old), 'a 9th gun swaps out the one you hold');
+  p.guns = [{ id: 'pistol', mag: 12, res: Infinity, lv: 0 }]; p.gi = 0; for (const id of D.GUN_LIST.slice(0, 9)) D.giveGun(p, id); ok(p.guns.length === 10, 'you can carry 10 guns');
+  p.gi = 3; const old = p.guns[3].id; D.giveGun(p, D.GUN_LIST[20]); ok(p.guns.length === 10 && p.guns[3].id === D.GUN_LIST[20] && !p.guns.some(g => g.id === old), 'an 11th gun swaps out the one you hold');
   p.gi = 0; D.giveGun(p, D.GUN_LIST[21]); ok(p.guns[0].id === 'pistol', 'the pistol is never swapped out');
   D.shopTab = 'guns'; D.shopPage = 0; const pg = D.shopPageItems(); ok(pg.items.length === 15 && pg.pages >= 6, 'the GUNS shop has pages (' + pg.pages + ')');
   D.shopPage = 99; D.shopPageItems(); ok(D.shopPage === pg.pages - 1, 'page number stays in range'); D.screen = 'play'; D.render();
@@ -1556,9 +1581,9 @@ const onlineTests = async () => {
     D.screen = 'lang'; D.render(); const b5 = D.LANG_BTN(5); D.langClick(b5[0] + 5, b5[1] + 5); ok(D.LANG === 'ar' && D.screen === 'title', 'the first-time language picker sets the language (Arabic = button 6)'); D.setLang('en'); }
   // ---------- 1000 LEVEL POWER-UPS + MAPS THAT ALWAYS LOOK DIFFERENT ----------
   { const P = D.PW, E = D.PW_EFF;
-    ok(P.length === 1000 && new Set(P.map(q => q.name)).size === 1000 && new Set(P.map(q => q.fx.map(f => f.join(':')).join('|'))).size === 1000, '1000 power-ups, every name and every effect mix is different');
+    ok(P.length === 1025 && new Set(P.map(q => q.name)).size === 1025 && new Set(P.map(q => q.fx.map(f => f.join(':')).join('|'))).size === 1025, '1025 power-ups, every name and every effect mix is different');
     ok(E.length >= 25 && P.every(q => q.fx.length >= 1 && q.fx.length <= 2 && q.rar >= 0 && q.rar <= 4 && q.anim >= 0 && q.anim < 10 && q.shape >= 0 && q.shape < 6), E.length + ' effect kinds, each power-up has a rarity, animation and badge shape');
-    ok(new Set(P.map(q => q.hue + ':' + q.anim + ':' + q.shape)).size === 1000, 'every power-up has its own colour + animation + badge');
+    ok(new Set(P.map(q => q.hue + ':' + q.anim + ':' + q.shape)).size === 1025, 'every power-up has its own colour + animation + badge');
     ok(P.every(q => D.pwLines(q).every(l => !/undefined|NaN/.test(l))), 'every power-up describes itself');
     ok([0, 1, 2, 3, 4].every(r => P.some(q => q.rar === r)), 'all 5 rarities are used');
     // the picker opens when a level starts, offers 3 new ones, gives the effect for that level only

@@ -5,10 +5,10 @@ const B = D.Bank, C = D.CLASSES; D.CONFIG.weekend2x = false; let errs = [];
 const flatLevel = () => { custom(160, 20, flat); D.startRun(1); D.loadLevel(0, false, 3); D.pwPick = null; D.pwPending = false; D.screen = 'play'; D.G.card = 0; return D.G.players[0]; };
 const use = id => { B.clsOwned = C.map(c => c.id); B.cls = id; };
 // ---------- the 50 classes ----------
-ok(C.length === 50 && new Set(C.map(c => c.name)).size === 50, '50 classes, each with its own name');
-const rc = [0, 0, 0, 0, 0]; for (const c of C) rc[c.rar]++; ok(rc[0] === 0 && rc[1] === 10 && rc[2] === 18 && rc[3] === 14 && rc[4] === 8, 'rarities: 10 rare, 18 epic, 14 legendary, 8 mythic');
+ok(C.length === 75 && new Set(C.map(c => c.name)).size === 75, '75 classes, each with its own name');
+const rc = [0, 0, 0, 0, 0]; for (const c of C) rc[c.rar]++; ok(rc[0] === 0 && rc[1] === 15 && rc[2] === 24 && rc[3] === 20 && rc[4] === 16, 'rarities: 15 rare, 24 epic, 20 legendary, 16 mythic');
 ok(C.every(c => D.ABIL_BY[c.pow] && c.cdx > 0 && Object.keys(c.fx).every(k => k in { dmg: 1, rate: 1, spd: 1, armor: 1, jump: 1, hook: 1, magnet: 1, coins: 1, vamp: 1, regen: 1, frost: 1, poison: 1, chain: 1, bounce: 1, pierce: 1, boom: 1, crit: 1, kb: 1, shield: 1, maxhp: 1, ammo: 1, reload: 1, range: 1, iframe: 1, stun: 1, killcoin: 1, bandage: 1 }) && (!c.trait || D.TRAITS[c.trait])), 'every class has a real power, real bonuses and a real trait');
-ok(new Set(C.map(c => c.pow + JSON.stringify(c.fx) + c.trait)).size === 50, 'no two classes play the same (power + bonuses + trait all differ)');
+ok(new Set(C.map(c => c.pow + JSON.stringify(c.fx) + c.trait)).size === 75, 'no two classes play the same (power + bonuses + trait all differ)');
 { const score = c => Object.entries(c.fx).reduce((s, [k, v]) => s + (v > 0 ? 1 : 0), 0) + (c.trait ? 1 : 0); const avg = r => { const l = C.filter(c => c.rar === r); return l.reduce((s, c) => s + score(c), 0) / l.length; }; ok(avg(4) > avg(3) && avg(3) > avg(1), 'rarer classes are stronger (' + [1, 2, 3, 4].map(r => avg(r).toFixed(1)).join(' < ') + ' good things)'); }
 // every class: start a level with it, use the power, play 6 s, nothing breaks
 for (const c of C) { try { use(c.id); const p = flatLevel(); if (p.clsId !== c.id || p.clsPow !== c.pow) { errs.push(c.name + ' not applied'); continue; }
@@ -16,7 +16,7 @@ for (const c of C) { try { use(c.id); const p = flatLevel(); if (p.clsId !== c.i
   const used = D.useClassPower(p), again = D.useClassPower(p); if (!used || again) errs.push(c.name + ' power: ' + used + '/' + again);
   for (let f = 0; f < 360; f++) { D.tick(1 / 60, [In({ x: f % 120 < 80 ? 1 : -1, jump: f % 40 < 10, shoot: true, ab3: f === 200 })]); if (f % 60 === 0) D.render(); if (!Number.isFinite(p.x + p.y + p.hp)) { errs.push(c.name + ' NaN'); break; } }
 } catch (e) { errs.push(c.name + ': ' + e.stack.split('\\n').slice(0, 2).join(' ')); } }
-ok(!errs.length, 'all 50 classes start, use their power (then wait for the cooldown) and play without errors ' + errs.slice(0, 6).join(' | ')); errs = [];
+ok(!errs.length, 'all 75 classes start, use their power (then wait for the cooldown) and play without errors ' + errs.slice(0, 6).join(' | ')); errs = [];
 ok((() => { use('c0'); const p = flatLevel(); D.useClassPower(p); return (p.abil.cd['cls:dash'] || 0) > 0 && !(p.abil.cd.dash > 0); })(), 'the class power has its own cooldown (does not block your other abilities)');
 // traits really do something
 { use(C.find(c => c.trait === 'dbljump').id); let p = flatLevel(); for (let f = 0; f < 30; f++) D.tick(1 / 60, [In({})]); D.tick(1 / 60, [In({ jump: true })]); for (let f = 0; f < 25; f++) D.tick(1 / 60, [In({ jump: true })]); D.tick(1 / 60, [In({})]); const vy0 = p.vy; D.tick(1 / 60, [In({ jump: true })]); ok(p.vy < vy0 - 300 && !p.onGround, 'DOUBLE JUMP works in the air'); D.tick(1 / 60, [In({})]); const vy1 = p.vy; D.tick(1 / 60, [In({ jump: true })]); ok(p.vy >= vy1 - 60, '...only once until you land'); }
@@ -30,7 +30,7 @@ ok((() => { use('c0'); const p = flatLevel(); D.useClassPower(p); return (p.abil
 { use(C.find(c => c.trait === 'slider').id); const p = flatLevel(); D.G.zs = []; const z = D.spawnZombie('brute', Math.floor(p.x / T) + 4, 14, 1); const hp0 = z.hp; for (let f = 0; f < 40 && z.hp === hp0; f++) D.tick(1 / 60, [In({ x: 1, sprint: true, down: f > 10 && f < 14 })]); ok(hp0 - z.hp >= D.CONFIG.slideDamage * 2.5, 'SLIDER: slide kicks hit 3x (' + Math.round(hp0 - z.hp) + ')'); }
 { B.cls = null; const p = flatLevel(); ok(!p.clsPow && Object.keys(p.cls).length === 0, 'no class equipped = no bonuses'); }
 // crates, locker, saving
-{ B.clsOwned = []; B.cls = null; B.coins = 1e7; let got = 0, n = 0; for (let i = 0; i < 3000; i++) { B.coins = 1e7; const r = B.openCrate(i % 20); n++; if (r && r.kind === 'class') got++; } ok(got > 300 && B.clsOwned.length === 50, 'crates give classes (' + got + ' of ' + n + ' openings, now own ' + B.clsOwned.length + ')'); ok(B.cls && B.clsOwned.includes(B.cls), 'your first class gets equipped by itself');
+{ B.clsOwned = []; B.cls = null; B.coins = 1e7; let got = 0, n = 0; for (let i = 0; i < 9000; i++) { B.coins = 1e7; const r = B.openCrate(i % 20); n++; if (r && r.kind === 'class') got++; } ok(got > 600 && B.clsOwned.length === 75, 'crates give classes (' + got + ' of ' + n + ' openings, now own ' + B.clsOwned.length + ')'); ok(B.cls && B.clsOwned.includes(B.cls), 'your first class gets equipped by itself');
   const packed = B.pack(), keep = B.clsOwned.slice(), eq = B.cls; B.clsOwned = []; B.cls = null; B.merge(0, packed, B.skin); ok(B.clsOwned.length === keep.length && B.cls === eq, 'classes are saved on your account (pack + load) [' + packed.length + ' chars]');
   B.clsOwned = []; B.cls = null; B.merge(0, 'v2:' + packed.split(':')[1] + ':' + packed.split(':')[2] + ':' + packed.split(':')[3], 'rook'); ok(B.clsOwned.length === 0, 'old saves (from before classes) still load');
   D.screen = 'skins'; D.LOCK.tab = 'classes'; for (let pg = 0; pg < 5; pg++) { D.LOCK.page = pg; D.render(); } B.clsOwned = ['c3']; B.cls = null; D.LOCK.page = 0; const rct = D.awardRect(3); D.skinsClick(rct[0] + 5, rct[1] + 5); ok(B.cls === 'c3', 'tap a class in the locker to equip it'); D.skinsClick(rct[0] + 5, rct[1] + 5); ok(B.cls === null, '...tap again to take it off');
@@ -43,7 +43,7 @@ ok((() => { use('c0'); const p = flatLevel(); D.useClassPower(p); return (p.abil
 { const rs = D.SKINS.filter(k => /^r\\d+$/.test(k.id)); ok(rs.length === 50 && new Set(D.SKINS.map(k => k.id)).size === D.SKINS.length && new Set(D.SKINS.map(k => k.name)).size === D.SKINS.length, '50 new rare skins, every name and id unique (' + D.SKINS.length + ' skins)');
   const rr2 = [0, 0, 0, 0, 0]; for (const k of rs) rr2[k.rar]++; ok(rr2[2] === 10 && rr2[3] === 25 && rr2[4] === 15, 'new skins: 10 epic, 25 legendary, 15 mythic');
   let bad = 0; for (const k of rs) { try { D.drawAvatar(k, 100, 100, 1); D.drawSkinFx(k, 100, 70, 1.3); } catch (e) { bad++; } } ok(!bad, 'every new skin + its moving effect draws');
-  const em = D.NEWE2; ok(em.length === 50 && D.NEWE2_RAR.length === 50 && new Set(D.CHAT.map(c => c.v)).size === D.CHAT.length, '50 new emotes, every name unique (' + D.CHAT.length + ' chat items)'); let eb = 0; for (const [k] of em) { try { if (!D.ICONS[k]) eb++; else D.drawIcon(k, 50, 50, 40); } catch (e) { eb++; } } ok(!eb, 'every new emote draws (' + eb + ' broken)');
-  const last = D.CHAT.slice(-50); ok(last.every((c, i) => c.ic === em[i][0] && c.rar === D.NEWE2_RAR[i] && c.rar >= 1), 'new emotes are rare or better, and come last (old saves keep their emotes)'); }
+  const em = D.NEWE2.concat(D.NEWE3); ok(em.length === 75 && D.NEWE2_RAR.length === 75 && new Set(D.CHAT.map(c => c.v)).size === D.CHAT.length, '75 animated emotes, every name unique (' + D.CHAT.length + ' chat items)'); let eb = 0; for (const [k] of em) { try { if (!D.ICONS[k]) eb++; else D.drawIcon(k, 50, 50, 40); } catch (e) { eb++; } } ok(!eb, 'every new emote draws (' + eb + ' broken)');
+  const last = D.CHAT.slice(-75); ok(last.every((c, i) => c.ic === em[i][0] && c.rar === D.NEWE2_RAR[i] && c.rar >= 1), 'new emotes are rare or better, and come last (old saves keep their emotes)'); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
 `);

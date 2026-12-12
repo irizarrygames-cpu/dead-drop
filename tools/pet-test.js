@@ -4,12 +4,12 @@ eval(tsrc.slice(0, tsrc.indexOf('const sig =')).replace('const D = window.DD, T 
 const B = D.Bank, PS = D.PETS.filter(q => !q.season); D.CONFIG.weekend2x = false; let errs = [];
 const level = (n) => { custom(160, 20, flat); D.startRun(1); D.loadLevel(0, false, 3); D.pwPick = null; D.pwPending = false; D.screen = 'play'; D.G.card = 0; const p = D.G.players[0]; D.G.zs = []; for (let i = 0; i < (n === undefined ? 6 : n); i++) { const z = D.spawnZombie('walker', 9 + i * 2, 14, 1); z.awake = true; } return p; };
 const bring = id => { B.petOwned = PS.map(q => q.id); B.pet = id; };
-ok(PS.length === 60 && new Set(PS.map(q => q.name)).size === 60, '60 pets, each with its own name');
-ok(new Set(PS.map(q => q.body + q.c1 + q.c2)).size === 60 && new Set(PS.map(q => q.body)).size >= 25, 'every pet looks different (' + new Set(PS.map(q => q.body)).size + ' kinds of creature)');
-ok(new Set(PS.map(q => JSON.stringify(q.jobs))).size === 60, 'no two pets do exactly the same thing');
-ok(D.PETS.length === 72 && D.PETS.filter(q => q.season).length === 12 && new Set(D.PETS.map(q => JSON.stringify(q.jobs))).size === 72 && new Set(D.PETS.map(q => q.name)).size === 72, '+ 12 season-pass pets, all different');
+ok(PS.length === 85 && new Set(PS.map(q => q.name)).size === 85, '85 pets, each with its own name');
+ok(new Set(PS.map(q => q.body + q.c1 + q.c2)).size === 85 && new Set(PS.map(q => q.body)).size >= 25, 'every pet looks different (' + new Set(PS.map(q => q.body)).size + ' kinds of creature)');
+ok(new Set(PS.map(q => JSON.stringify(q.jobs))).size === 85, 'no two pets do exactly the same thing');
+ok(D.PETS.length === 97 && D.PETS.filter(q => q.season).length === 12 && new Set(D.PETS.map(q => JSON.stringify(q.jobs))).size === 97 && new Set(D.PETS.map(q => q.name)).size === 97, '+ 12 season-pass pets, all different');
 { const jobs = new Set(PS.flatMap(q => q.jobs.map(j => j[0]))); ok(jobs.size === 20 && [...jobs].every(j => D.PET_JOBS[j]), '20 different jobs'); }
-{ const rc = [0, 0, 0, 0, 0]; for (const q of PS) rc[q.rar]++; ok(rc[1] > 10 && rc[4] === 8 && PS.filter(q => q.rar === 4).every(q => q.jobs.length === 2), 'rare to mythic; the 8 mythic pets do two jobs (' + rc.join('/') + ')'); }
+{ const rc = [0, 0, 0, 0, 0]; for (const q of PS) rc[q.rar]++; ok(rc[1] > 10 && rc[4] === 12 && PS.filter(q => q.rar === 4).every(q => q.jobs.length === 2), 'rare to mythic; the 12 mythic pets do two jobs (' + rc.join('/') + ')'); }
 // every pet: comes along, follows you, does its job, nothing breaks
 const evid = {};
 for (const q of PS) { try { bring(q.id); const p = level(); if (!p.pet || p.pet.id !== q.id) { errs.push(q.name + ' not with you'); continue; }
@@ -19,7 +19,7 @@ for (const q of PS) { try { bring(q.id); const p = level(); if (!p.pet || p.pet.
   for (const [job] of q.jobs) { const e = evid[job] || (evid[job] = []);
     e.push(job === 'heal' || job === 'light' ? p.hp > 50 : job === 'shoot' || job === 'zap' || job === 'bomb' || job === 'fire' || job === 'bite' || job === 'scare' ? zhp() < h0 : job === 'shield' ? p.shield > 0 : job === 'freeze' ? stun > 0 : job === 'ammo' ? p.guns[p.guns.length - 1].res > ammo0 : job === 'coins' ? D.pv(p, 'magnet') >= 260 : job === 'speed' ? D.pv(p, 'spd') > 0 : job === 'power' ? D.pv(p, 'dmg') > 0 : job === 'bounty' ? D.pv(p, 'killcoin') > 0 : job === 'jump' ? D.pv(p, 'jump') > 0 && D.trait(p, 'dbljump') : job === 'slow' ? p.petAura > 0 : job === 'revive' ? p.petRev > 0 : job === 'guard' ? p.petGuard === 1 : job === 'loot' ? true : false); }
 } catch (e) { errs.push(q.name + ': ' + e.stack.split('\\n').slice(0, 2).join(' ')); } }
-ok(!errs.length, 'all 60 pets come along, follow you and play 12 s without errors ' + errs.slice(0, 5).join(' | '));
+ok(!errs.length, 'all 85 pets come along, follow you and play 12 s without errors ' + errs.slice(0, 5).join(' | '));
 const badJobs = Object.entries(evid).filter(([, a]) => !a.every(Boolean)).map(([j, a]) => j + ' ' + a.filter(Boolean).length + '/' + a.length); ok(!badJobs.length, 'every pet really does its job (' + Object.keys(evid).length + ' jobs checked) ' + badJobs.join(', '));
 { bring(PS.find(q => q.name === 'GUARDIAN GHOST').id); const p = level(0); p.inv = 0; D.hurtPlayer(p, 999, 0, true); ok(p.hp > 0 && !p.downed && !p.dead, 'REVIVE pet saves you from a deadly hit'); p.inv = 0; D.hurtPlayer(p, 999, 0, true); ok(p.hp <= 0 || p.dead || p.downed || D.G.deadT > 0, '...once a level'); }
 { bring(PS.find(q => q.name === 'STONE TURTLE').id); const p = level(0); for (let f = 0; f < 60 * 14; f++) D.tick(1 / 60, [In({})]); const h = p.hp; p.inv = 0; D.hurtPlayer(p, 30, 1); ok(p.hp === h && !p.petGuard, 'GUARD pet blocks a whole hit'); p.inv = 0; D.hurtPlayer(p, 30, 1); ok(p.hp < h, '...then needs time to get ready again'); }
@@ -27,7 +27,7 @@ const badJobs = Object.entries(evid).filter(([, a]) => !a.every(Boolean)).map(([
 { B.pet = null; const p = level(); ok(!p.pet && Object.keys(p.petfx).length === 0, 'no pet = no bonuses'); }
 { bring('p0'); const p = level(); const l = D.LV; D.loadLevel(0, false, 4); ok(D.G.players[0].pet && D.G.players[0].pet.id === 'p0', 'your pet comes to every new level of the run'); }
 // crates, locker, saving
-{ B.petOwned = []; B.pet = null; B.coins = 1e7; let got = 0; for (let i = 0; i < 8000; i++) { B.coins = 1e6; const r = B.openCrate(i % 20); if (r && r.kind === 'pet') got++; } ok(got > 800 && B.petOwned.length === 60, 'crates give pets (' + got + ' of 8000, all 60 found)'); ok(B.pet && B.petOwned.includes(B.pet), 'your first pet comes with you by itself');
+{ B.petOwned = []; B.pet = null; B.coins = 1e7; let got = 0; for (let i = 0; i < 16000; i++) { B.coins = 1e6; const r = B.openCrate(i % 20); if (r && r.kind === 'pet') got++; } ok(got > 1600 && B.petOwned.length === 85, 'crates give pets (' + got + ' of 16000, all 85 found)'); ok(B.pet && B.petOwned.includes(B.pet), 'your first pet comes with you by itself');
   const packed = B.pack(), keep = B.petOwned.length, eq = B.pet; B.petOwned = []; B.pet = null; B.merge(0, packed, B.skin); ok(B.petOwned.length === keep && B.pet === eq && packed.length < 600, 'pets are saved on your account (' + packed.length + ' chars)');
   const old = packed.split(':').slice(0, 7).join(':'); B.petOwned = []; B.pet = null; B.merge(0, old, 'rook'); ok(B.petOwned.length === 0, 'older saves still load');
   D.screen = 'skins'; D.LOCK.tab = 'pets'; for (let pg = 0; pg < 6; pg++) { D.LOCK.page = pg; D.render(); } D.LOCK.page = 0; B.petOwned = ['p2']; B.pet = null; const rc = D.awardRect(2); D.skinsClick(rc[0] + 5, rc[1] + 5); ok(B.pet === 'p2', 'tap a pet in the locker to bring it'); D.skinsClick(rc[0] + 5, rc[1] + 5); ok(B.pet === null, '...tap again to leave it at home');

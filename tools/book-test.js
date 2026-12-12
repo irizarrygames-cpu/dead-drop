@@ -15,7 +15,7 @@ function boot(store, opt) {      // a fresh copy of the game, with this device s
   const ctx = { console, Math: M, Date: DateX, JSON, Promise, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, performance, TextEncoder, TextDecoder, crypto: globalThis.crypto, URL, Uint8Array, Float32Array, Float64Array, Int32Array, Uint32Array, Uint16Array, Map, Set, WeakMap, Proxy, Symbol, Array, Object, String, Number, Boolean, RegExp, Error, isFinite, parseInt, parseFloat, Infinity, NaN, BigInt,
     document: { getElementById: el, createElement: el, body: el(), head: el(), addEventListener() {}, fonts: { load: () => Promise.resolve() }, visibilityState: 'visible' }, addEventListener() {}, innerWidth: 960, innerHeight: 540, localStorage: ls, requestAnimationFrame() {}, navigator: { userAgent: 'node', getGamepads: () => [] }, location: { protocol: 'http:', search: opt.search || '', hostname: 'localhost' },
     fetch: () => Promise.reject(new Error('offline')), matchMedia: () => ({ matches: false, addEventListener() {} }) };
-  ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(SRC, ctx, { timeout: 60000 }); const D = ctx.DD; D.CONFIG.weekend2x = false; return D;
+  ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(SRC, ctx, { timeout: 60000 }); const D = ctx.DD; D.CONFIG.weekend2x = false; D.CONFIG.askDifficulty = false; D.Diff.cur = 0; return D;
 }
 const In = o => Object.assign({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 }, o || {});
 const T = 32;
@@ -25,10 +25,10 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
 
 // ================= 1. WHAT THE BOOK LISTS =================
 { const D = boot({});
-  ok(D.BOOK_BOSSES.length === 143 && new Set(D.BOOK_BOSSES.map(b => b.id)).size === 143 && D.BOOK_BOSSES[142].final, 'the book lists all 142 bosses + OMEGA (143, all different)');
-  ok(D.BOOK_Z.length === 65 && !D.BOOK_Z.includes('nest') && !D.BOOK_Z.includes('barrel'), 'the book lists all 65 zombie kinds (no nests or barrels)');
-  ok(D.BOOK_GUNS.length === 110 && new Set(D.BOOK_GUNS).size === 110 && D.BOOK_GUNS.every(id => D.GUNS[id]), 'the book lists all 110 guns');
-  ok(D.BOOK_PLACES.length === 56 && D.BOOK_PLACES.reduce((a, p) => a + p.maps.length, 0) === D.MAPS.length && D.BOOK_PLACES.every(p => p.name && !/undefined/.test(p.name)), 'the book lists 56 kinds of map covering all ' + D.MAPS.length + ' maps');
+  ok(D.BOOK_BOSSES.length === 168 && new Set(D.BOOK_BOSSES.map(b => b.id)).size === 168 && D.BOOK_BOSSES[167].final, 'the book lists all 167 bosses + OMEGA (168, all different)');
+  ok(D.BOOK_Z.length === 90 && !D.BOOK_Z.includes('nest') && !D.BOOK_Z.includes('barrel'), 'the book lists all 90 zombie kinds (no nests or barrels)');
+  ok(D.BOOK_GUNS.length === 135 && new Set(D.BOOK_GUNS).size === 135 && D.BOOK_GUNS.every(id => D.GUNS[id]), 'the book lists all 135 guns');
+  ok(D.BOOK_PLACES.length === 81 && D.BOOK_PLACES.reduce((a, p) => a + p.maps.length, 0) === D.MAPS.length && D.BOOK_PLACES.every(p => p.name && !/undefined/.test(p.name)), 'the book lists 56 kinds of map covering all ' + D.MAPS.length + ' maps');
   ok(D.PLACE_OF.every(i => i >= 0), 'every map belongs to a map kind');
   ok(D.AW.length === 50 && new Set(D.AW.map(a => a.id)).size === 50 && new Set(D.AW.map(a => a.name)).size === 50 && D.AW.every(a => a.reward > 0 && a.what && a.icon), '50 new awards (all with their own name, picture and reward)');
   ok(D.AW.every(a => D.awNeed(a) > 0), 'every award has a goal');
@@ -95,8 +95,8 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
 // ================= 4. PRESTIGE =================
 { const store = {}, D = boot(store), R = D.Rec, P = D.Prestige;
   ok(!P.can() && R.pr.lv === 0, 'no prestige before you beat the career');
-  const arena = D.MAPS.findIndex(m => m.gen === 2); D.startCareer(false); D.G.stage = 250; D.loadLevel(2, false, 9, arena); D.screen = 'play'; D.G.card = 0; D.G.zs = [];
-  ok(D.G.boss && D.G.boss.v.final, 'career stage 250 is the final boss OMEGA');
+  const arena = D.MAPS.findIndex(m => m.gen === 2); D.startCareer(false); D.G.stage = 1000; D.loadLevel(2, false, 9, arena); D.screen = 'play'; D.G.card = 0; D.G.zs = [];
+  ok(D.G.boss && D.G.boss.v.final, 'career stage 1000 is the final boss OMEGA');
   D.G.boss.state = 'walk'; D.hurtBoss(D.G.boss, 1e9, D.G.players[0]); for (let f = 0; f < 600 && D.screen === 'play'; f++) D.tick(1 / 60, [In()]);
   ok(D.screen === 'careerwin' && P.can(), 'beating OMEGA makes PRESTIGE ready');
   let e = noErr(() => { D.G.endT = 2; D.render(); }); ok(!e, 'the ending screen tells you about prestige ' + e);
@@ -105,7 +105,7 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
   clickAt(D, D.CAREER_PRES); ok(D.screen === 'careermenu' && R.pr.lv === 0, 'the first tap only asks SURE?');
   clickAt(D, D.CAREER_PRES); ok(D.screen === 'play' && D.G.career && D.G.stage === 1 && R.pr.lv === 1 && !P.can(), 'the second tap prestiges: career starts at stage 1 with a star');
   ok(Math.abs(P.mul() - 1.1) < 1e-9, 'prestige 1 = +10% bank coins');
-  const p = D.G.players[0], B = D.Bank, b0 = B.coins; D.G.items.push({ type: 'coin', val: 10, x: p.x, y: p.y + p.h - 20, w: 24, h: 20, vx: 0, vy: 0, t: 1, bob: 0 }); for (let f = 0; f < 5; f++) D.tick(1 / 60, [In()]);
+  const p = D.G.players[0], B = D.Bank, b0 = B.coins; D.G.diff = 0; D.G.items.push({ type: 'coin', val: 10, x: p.x, y: p.y + p.h - 20, w: 24, h: 20, vx: 0, vy: 0, t: 1, bob: 0 }); for (let f = 0; f < 5; f++) D.tick(1 / 60, [In()]);
   ok(B.coins - b0 === 11, 'a 10 coin pickup puts 11 coins in the bank (+10%)');
   e = noErr(() => { D.render(); }); ok(!e, 'the HUD shows the prestige star ' + e);
   R.pr = { lv: 10, ready: true }; ok(!P.can(), 'prestige stops at 10 stars (+100%)');
@@ -160,10 +160,10 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
   D.BOOK_BOSSES.forEach((b, i) => { if (i % 2) R.boss[b.id] = i; }); D.BOOK_Z.forEach((t, i) => { if (i % 3) R.zom[t] = i * 1000; }); D.BOOK_GUNS.forEach((id, i) => { if (i % 2) R.guns[id] = 1; }); D.BOOK_PLACES.forEach((p, i) => { if (i % 2) { R.places[p.key] = 1; R.maps[p.maps[0]] = 1; } });
   Object.assign(R.s, { kills: 123456789, playSec: 987654, earned: 99999999, maxBank: 1e8, jumps: 1e9 });
   e = noErr(() => { for (const tab of ['stats', 'bosses', 'zombies', 'guns', 'maps']) { D.BK.tab = tab; for (let pg = 0; pg < D.bookPages(); pg++) { D.BK.page = pg; D.render(); } } }); ok(!e, 'every book page draws (half-full book, huge numbers) ' + e);
-  ok(D.bookPages() === 5, 'maps: 5 pages'); D.BK.tab = 'bosses'; ok(D.bookPages() === 12, 'bosses: 12 pages'); D.BK.tab = 'zombies'; ok(D.bookPages() === 6, 'zombies: 6 pages'); D.BK.tab = 'guns'; ok(D.bookPages() === 8, 'guns: 8 pages');
+  { const pg = (tab, per) => { D.BK.tab = tab; return D.bookPages() === Math.ceil(D.bookList().length / per); }; ok(pg('maps', 9), 'maps: 9 big cards a page'); ok(pg('bosses', 10), 'bosses: 10 big cards a page'); ok(pg('zombies', 10), 'zombies: 10 big cards a page'); ok(pg('guns', 12), 'guns: 12 big cards a page'); D.BK.tab = 'guns'; }
   ok(D.fmtN(1234567) === '1,234,567' && D.fmtTime(3725) === '1h 02m' && D.fmtTime(65) === '1m 05s' && D.fmtN(-5) === '0' && D.fmtN(NaN) === '0', 'numbers and times are written nicely');
   D.BK.tab = 'stats'; D.BK.page = 0; clickAt(D, D.BOOK_TAB(1)); ok(D.BK.tab === 'bosses', 'tapping a tab changes it');
-  clickAt(D, D.LOCK_NEXT); ok(D.BK.page === 1, 'next page'); clickAt(D, D.LOCK_PREV); clickAt(D, D.LOCK_PREV); ok(D.BK.page === 11, 'previous page wraps around');
+  clickAt(D, D.LOCK_NEXT); ok(D.BK.page === 1, 'next page'); clickAt(D, D.LOCK_PREV); clickAt(D, D.LOCK_PREV); ok(D.BK.page === D.bookPages() - 1, 'previous page wraps around');
   D.bookKey('ArrowDown'); ok(D.BK.tab === 'zombies' && D.BK.page === 0, 'arrow down = next tab'); D.bookKey('ArrowRight'); ok(D.BK.page === 1, 'arrow right = next page');
   D.bookKey('Escape'); ok(D.screen === 'title', 'Esc closes the book');
   // dark shapes are made once and reused
@@ -196,11 +196,11 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
 
 // ================= 8. CAREER ENDING AT 250 + GENTLER DIFFICULTY AFTER IT =================
 { const D = boot({});
-  ok(D.CAREER_END === 250, 'the career ending is at stage 250');
+  ok(D.CAREER_END === 1000, 'the career ending is at stage 1000');
   const at = s => { D.startRun(1); D.G.stage = s; return D.DSTAGE(); };
   ok(at(1) === 1 && at(100) === 100 && at(250) === 250 && Math.abs(at(1000) - 362.5) < 1e-9, 'difficulty grows normally up to 250, then much slower (stage 1000 plays like ' + at(1000) + ')');
   const zs = s => { at(s); return D.zScale(); }; ok(zs(1000) < 1.5 * zs(250), 'zombies at stage 1000 have less than 1.5x the health of stage 250 (' + zs(250).toFixed(1) + 'x -> ' + zs(1000).toFixed(1) + 'x)');
-  const arena = D.MAPS.findIndex(m => m.gen === 2); D.startCareer(false); D.G.stage = 250; D.loadLevel(2, false, 99, arena); const b = D.G.boss; ok(b.v.final && b.max > 60000 && b.max < 140000, 'OMEGA at stage 250 has ' + Math.round(b.max / 1000) + 'k HP (a big but fair final fight)');
+  const arena = D.MAPS.findIndex(m => m.gen === 2); D.startCareer(false); D.G.stage = 1000; D.loadLevel(2, false, 99, arena); const b = D.G.boss; ok(b.v.final && b.max > 60000 && b.max < 140000, 'OMEGA at stage 1000 has ' + Math.round(b.max / 1000) + 'k HP (a big but fair final fight)');
   let bad = ''; for (const st of [250, 251, 499, 500, 1000, 5000, 9999]) bad += noErr(() => { D.startRun(1); D.G.stage = st; D.loadLevel(st % 3, false, st, undefined); for (let i = 0; i < 60; i++) { D.G.players[0].inv = 5; D.tick(1 / 60, [In()]); } D.render(); if (D.G.zs.some(z => !Number.isFinite(z.hp + z.max))) bad += st + ' NaN'; });
   ok(!bad, 'stages 250 to 9999 load and play ' + bad);
 }

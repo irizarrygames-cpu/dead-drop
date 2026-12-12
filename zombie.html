@@ -29,6 +29,7 @@ const CONFIG = {
   p2p: true,              // when online play is on: players connect DIRECTLY to each other (WebRTC). Supabase only introduces them and carries messages for anyone whose direct link failed.
   quickPlay: true,        // random matchmaking (QUICK PLAY)
   inboxAlways: false,     // invites: false = a player listens for invites only while the Friends / Play Online screens (or a room) are open, so idle players hold NO connection. true = every signed-in player listens all the time (uses 1 connection each)
+  askDifficulty: true,   // ask EASY / MEDIUM / HARD every time a run starts (tests turn it off)
   gimmicks: true,        // traps, moving platforms, ropes, secrets and stars (gmSetup)
   calmer: true,          // fewer zombies per screen and softer hits in the first stages (thinZombies, mercy)
   easyPaths: true,       // add planks wherever a normal jump is not enough (see easyPath)
@@ -62,8 +63,12 @@ const GUN_VARIANTS = [
   { k: 'neon', name: 'Neon', tier: 2, dmg: 1.1, bounce: 2, price: 1.9, tint: '#ff4dc4', blurb: 'bullets bounce off walls' },
   { k: 'golden', name: 'Golden', tier: 3, dmg: 1.65, mag: 1.2, price: 3, tint: '#ffd21e', blurb: 'huge damage' },
   { k: 'royal', name: 'Royal', tier: 3, dmg: 1.5, rate: 0.8, mag: 1.4, pierce: 1, price: 3.4, tint: '#c84dff', blurb: 'fast, piercing, bigger mag' },
+  { k: 'plasma', name: 'Plasma', tier: 2, dmg: 1.2, pierce: 1, chain: 1, price: 2.2, tint: '#4dffd6', blurb: 'plasma that pierces and arcs' },
+  { k: 'blizzard', name: 'Blizzard', tier: 3, dmg: 1.35, frost: 1, pierce: 2, price: 3.6, tint: '#bfefff', blurb: 'freezes and pierces' },
+  { k: 'venom', name: 'Venom', tier: 3, dmg: 1.3, poison: 1, chain: 1, price: 3.8, tint: '#9bff4a', blurb: 'poison that jumps zombie to zombie', fams: ['rifle', 'smg', 'sniper', 'shotgun', 'revolver'] },
 ];
 for (const [fam, label] of GUN_FAMILIES) for (const v of GUN_VARIANTS) {
+  if (v.fams && !v.fams.includes(fam)) continue;
   const b = GUNS[fam], id = v.k + '_' + fam;
   GUNS[id] = Object.assign({}, b, { name: v.name + ' ' + label, base: fam, tint: v.tint, tier: v.tier, dmg: Math.round(b.dmg * v.dmg * 10) / 10, rate: Math.round(b.rate * (v.rate || 1) * 1000) / 1000,
     mag: Math.max(1, Math.round(b.mag * (v.mag || 1))), kb: Math.round(b.kb * (v.kb || 1)), ammo: b.ammo || 24, price: Math.round(Math.max(40, b.price || 40) * v.price / 5) * 5, blurb: v.blurb,
@@ -76,16 +81,27 @@ const GUN_COST = [2, 3.5, 5, 8], GUN_STAGE = [1, 10, 25, 50];
 const dropTier = () => { let t = 0; while (t < 3 && G.stage >= GUN_STAGE[t + 1]) t++; return t; };      // the best rarity this stage can give
 for (const id in GUNS) if (id !== 'pistol') GUNS[id].price = Math.round(GUNS[id].price * GUN_COST[GUNS[id].tier] / 10) * 10;
 const GUN_LIST = SHOP_GUNS.concat(Object.keys(GUNS).filter(id => GUNS[id].base)).sort((a, b) => (GUNS[a].tier - GUNS[b].tier) || (GUNS[a].price - GUNS[b].price));
-const MAX_GUNS = 8;
-function giveGun(p, id, res) {      // carry up to 8 guns: a new one swaps out the gun you hold (never the pistol)
+const MAX_GUNS = 10;
+function giveGun(p, id, res, o) {      // carry up to 10 guns. o = { lv, mag } (a gun that was dropped keeps its level), { keepHeld } = put it in the bag without switching to it
   try { Rec.gun(id, p); } catch (e) {}
-  const gd = GUNS[id], ng = { id, mag: gd.mag, res: res === undefined ? gd.mag * 2 : res, lv: 0 };
-  if (p.guns.length >= MAX_GUNS) {
+  o = o || {}; const gd = GUNS[id], ng = { id, mag: o.mag !== undefined ? Math.min(o.mag, gd.mag * 3) : gd.mag, res: res === undefined ? gd.mag * 2 : res, lv: o.lv || 0 };
+  if (p.guns.length >= MAX_GUNS) {      // full: the gun you hold goes on the floor (you can pick it up again), never lost
     const i = p.gi > 0 ? p.gi : p.guns.length - 1, old = p.guns[i]; p.guns[i] = ng; p.gi = i;
-    if (!p.bot) toast('Swapped out the ' + GUNS[old.id].name + ' (max ' + MAX_GUNS + ' guns)', '#ffb36b', 2);
-  } else { p.guns.push(ng); p.gi = p.guns.length - 1; }
+    if (!p.bot && old) { dropItem('gun', p.x + p.w / 2, p.y + p.h - 2, old.id, true); const di = G.items[G.items.length - 1]; di.keep = { lv: old.lv || 0, mag: old.mag, res: old.res }; di.t = 1; toast('Swapped! The ' + GUNS[old.id].name + ' is on the floor', '#ffb36b', 2.4); }
+  } else {
+    p.guns.push(ng);
+    if (o.keepHeld) { toast('Picked up the ' + gd.name + ' (' + p.guns.length + '/' + MAX_GUNS + ')', '#ffe07a', 2); return; }
+    p.gi = p.guns.length - 1;
+  }
   p.hold = 'gun'; p.reload = 0;
 }
+const gunFull = p => p.guns.length >= MAX_GUNS;
+function floorGunNear(p) {      // a gun lying under you that you do not own yet
+  if (!p || p.bot || p.dead || p.downed || !G.items) return null;
+  for (const it of G.items) if (it.type === 'gun' && !it.gone && overlap(it, { x: p.x - 10, y: p.y - 10, w: p.w + 20, h: p.h + 20 }) && !p.guns.some(g => g.id === it.gun)) return it;
+  return null;
+}
+function takeFloorGun(p, it) { giveGun(p, it.gun, it.keep ? it.keep.res : undefined, { lv: it.keep ? it.keep.lv : 0, mag: it.keep ? it.keep.mag : undefined, keepHeld: false }); it.gone = true; SFX.play('gun'); toast('You took the ' + GUNS[it.gun].name + '!', '#ffe07a', 2); }
 const magOf = g => Math.round(GUNS[g.id].mag * (1 + 0.2 * (g.lv || 0)));            // gun upgrades: bigger mag,
 const reloadOf = g => GUNS[g.id].reload * (1 - 0.08 * (g.lv || 0));                 // faster reload,
 const gunDmgMul = g => 1 + 0.25 * (g.lv || 0);                                       // +25% damage per level
@@ -165,6 +181,31 @@ const NEWZ = [
   ['colossus', 34, 1400, 34, 34, 64, 78, 460, 0, '#6a8a5a', '#2a2a3a', [], {}, null, 'spikes', '#4a5a3a', { heavy: true, slam: 60 }],
   ['reaper', 40, 200, 110, 20, 34, 66, 620, 120, '#cfd0d8', '#1a1a22', ['blink', 'drain', 'ghost'], { cd: 4 }, null, 'cape', '#2a2a3a', {}],
   ['overlord', 46, 600, 62, 18, 50, 76, 620, 60, '#d8504a', '#2a0a14', ['drum', 'spawn', 'zap', 'regen'], { r: 150, cd: 4.6, dmg: 16 }, null, 'crown', '#ffd84a', { armor: 0.7 }],
+  ['gravedigger', 6, 70, 54, 10, 32, 56, 480, 60, '#a89a7a', '#4a3a2a', ['mine'], {}, 'beanie', 'bone', '#e0d8c0', {}],
+  ['cultist', 8, 46, 62, 8, 28, 54, 560, 70, '#c9a8d8', '#5a2a6a', ['fan3'], {}, null, 'horns', '#d8c8a0', {}],
+  ['firefly', 9, 26, 150, 6, 28, 28, 700, 0, '#ffd84a', '#c8701a', ['ignite'], {}, null, 'flame', '#ff8a2a', { fly: true }],
+  ['barber', 9, 40, 150, 8, 26, 52, 560, 130, '#e0c0a0', '#e8e8f0', ['steal'], {}, null, 'scarf', '#e0262c', {}],
+  ['magma', 12, 130, 46, 12, 36, 58, 480, 0, '#e86a2a', '#6a1a0a', ['ignite'], {}, null, 'flame', '#ffb02a', { armor: 0.6 }],
+  ['iceberg', 13, 170, 40, 12, 38, 60, 460, 0, '#bfe8ff', '#4a8ab8', ['chill'], {}, null, 'frost', '#e8f8ff', { armor: 0.5, heavy: true, slam: 24 }],
+  ['toxicologist', 14, 56, 56, 6, 30, 56, 700, 70, '#9ad86a', '#3a6a2a', ['poison', 'arrow'], { cd: 3, dmg: 8, range: 560, speed: 500 }, null, 'goggles', '#9bff4a', {}],
+  ['jester', 15, 60, 88, 9, 28, 54, 560, 100, '#f0a8d8', '#7a3ac8', ['blink', 'fan3'], { cd: 3 }, 'party', 'bandolier', '#ffd84a', {}],
+  ['gargoyle', 17, 120, 96, 12, 36, 34, 660, 0, '#8a8f9a', '#5a5f6a', [], {}, null, 'horns', '#6a6f7a', { fly: true, armor: 0.6 }],
+  ['witch', 18, 64, 52, 7, 30, 58, 600, 70, '#8ac86a', '#3a1a5a', ['slowfield', 'chill'], {}, 'party', 'cape', '#5a2a8a', {}],
+  ['bonepile', 19, 90, 48, 10, 34, 54, 480, 60, '#e8e0c8', '#a89a78', ['revive', 'split'], {}, null, 'bone', '#f4efe6', {}],
+  ['drillbot', 21, 150, 80, 14, 40, 60, 560, 0, '#a8b0c0', '#4a5060', [], {}, 'hardhat', 'plate', '#c0c8d8', { charge: true, armor: 0.8 }],
+  ['siren', 23, 70, 84, 8, 28, 58, 640, 100, '#a8e8e0', '#2a6a8a', ['drain'], {}, null, 'halo', '#bff8ff', { scream: 18 }],
+  ['stormtrooper', 24, 70, 104, 10, 30, 56, 600, 120, '#9ab0e8', '#2a3a7a', ['zap'], { r: 160, cd: 2.6, dmg: 12 }, 'cap', 'antenna', '#ffe04a', {}],
+  ['swarmqueen', 26, 150, 52, 10, 40, 62, 520, 70, '#e8c04a', '#6a4a0a', ['spawn'], {}, null, 'crown', '#ffd84a', {}],
+  ['scarecrow', 28, 90, 56, 9, 30, 60, 520, 80, '#d8b878', '#6a4a2a', ['ignite', 'regen'], {}, 'cap', 'stitches', '#4a3a2a', {}],
+  ['golem', 30, 480, 38, 22, 56, 74, 440, 0, '#9a8a6a', '#5a4a3a', [], {}, null, 'plate', '#b8a888', { heavy: true, slam: 36, armor: 0.55 }],
+  ['assassin', 32, 70, 170, 14, 26, 52, 620, 160, '#3a3a52', '#12121c', ['blink', 'drain'], { cd: 2.2 }, null, 'scarf', '#9a2ae8', {}],
+  ['warlord', 36, 160, 54, 14, 38, 62, 560, 60, '#c8a878', '#6a2a1a', ['drum', 'fan3'], {}, 'bucket', 'bandolier', '#e8c04a', { armor: 0.6 }],
+  ['plaguedoc', 38, 110, 50, 8, 32, 60, 560, 70, '#c8e0a0', '#3a5a2a', ['heal', 'poison'], {}, 'surgcap', 'medcross', '#3aa83a', {}],
+  ['shade', 42, 90, 108, 12, 28, 58, 640, 120, '#6a6a8a', '#1a1a2a', ['ghost', 'blink', 'drain'], { cd: 3 }, null, 'tentacles', '#4a4a7a', {}],
+  ['inferno', 48, 120, 60, 0, 42, 64, 560, 50, '#ff7a2a', '#5a0a0a', ['boom', 'ignite'], { fuse: 0.7, r: 190, dmg: 50, trig: 100 }, null, 'flame', '#ffd84a', {}],
+  ['frostgiant', 52, 900, 40, 26, 62, 78, 460, 0, '#cfeeff', '#3a6ab8', ['chill'], {}, null, 'frost', '#ffffff', { heavy: true, slam: 50, armor: 0.6 }],
+  ['voidling', 58, 130, 84, 16, 30, 58, 660, 140, '#4a2a7a', '#12081e', ['blink', 'zap', 'ghost'], { r: 200, cd: 3.4, dmg: 18 }, null, 'gem', '#c06aff', {}],
+  ['doomking', 70, 2200, 44, 36, 66, 80, 560, 0, '#8a1a2a', '#1a0a14', ['spawn', 'regen', 'slowfield'], {}, null, 'crown', '#ffd84a', { heavy: true, slam: 80, armor: 0.7 }],
 ];
 const NEWZ_IDS = NEWZ.map(a => a[0]);
 for (const [id, st, hp, spd, touch, w, h, sight, climb, skin, shirt, ab, p, hat, x, xc, o] of NEWZ) {
@@ -227,6 +268,9 @@ const NEWE2 = [['hdance', 'HERO DANCE'], ['hlaugh', 'CRY LAUGHING'], ['hrage', '
 const NEWE2_RAR = [2,2,2,3,2,2,1,2,3,2, 2,2,2,1,2,3,2,3,3,3, 3,3,2,3,3,4,4,4,3,2, 2,2,3,3,3,1,1,2,1,1, 2,2,3,4,3,3,2,4,4,4];      // the 50 animated emotes: rare to mythic
 const NEWE_RAR = [1,1,2,1,1,2,1,1,2,2,3,4,2,2,1,2,1,2,2,2,3,2,3,3,4,2,2,1,1,1,1,1,1,3,3,3,3,2,3,2,2,2,2,3,1,1,1,2,1,3];      // rarity of each of the 50 newest emotes (0 common ... 4 mythic)
 EMOTE_LIST.push(...NEWE2);
+const NEWE3 = [['ebcat', 'HAPPY CAT'], ['ebdog', 'PARTY DOG'], ['ebpanda', 'SNEAKY PANDA'], ['ebfox', 'CLEVER FOX'], ['ebfrog', 'HOP FROG'], ['ebpig', 'OINK DANCE'], ['ebdrag', 'DRAGON ROAR'], ['ebuni', 'MAGIC UNICORN'], ['ebpeng', 'WADDLE'], ['ebowl', 'WISE OWL'], ['ebbee', 'BUSY BEE'], ['ebalien', 'ALIEN HELLO'], ['ebrobot', 'ROBO DANCE'], ['ebghost', 'FLOATY GHOST'], ['ebskull', 'SPOOKY SKULL'], ['ebgem', 'SHINY GEM'], ['ebcrown', 'ROYAL CROWN'], ['ebtroph', 'WINNER'], ['ebrocket', 'LIFT OFF'], ['ebpizza', 'PIZZA TIME'], ['ebcake', 'CAKE DAY'], ['ebcoin', 'SPINNING COIN'], ['ebstar', 'TWINKLE'], ['ebfire', 'HOT FIRE'], ['ebheart', 'LOVE BEAT']];
+const NEWE3_RAR = [1, 1, 1, 2, 1, 1, 3, 3, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 2, 1, 1, 2, 2, 2, 3];
+EMOTE_LIST.push(...NEWE3); NEWE2_RAR.push(...NEWE3_RAR);      // +25 animated emotes (their pictures are made below)
 const CHAT_MULT = {      // premium items cost 2x / 3x / 4x / 5x more
   'Thanks for the revive!': 2, 'Great teamwork!': 2, 'Boss is down!': 3, "You're the best!": 3, 'Zombie party!': 4, 'Eat lead!': 4, 'Too easy!': 5,
   SHOTGUN: 2, RIFLE: 2, GRAPPLE: 2, TURRET: 2, 'LAND MINE': 2, MEDKIT: 2, 'LOOT CHEST': 2, 'DISCO BALL': 2, ROCKET: 2, MAGNET: 2,
@@ -302,6 +346,10 @@ const SEASON_THEMES = [      // [season name, colour, 2nd colour, skin name, hat
   ['SNOW KING', '#e0262c', '#ffffff', 'SNOW KING', 'crown', 'stareyes', 'cape', 'snow', 'NORTH STAR DRAGON', 'dragon', '#e8f4ff', '#e0262c', 'fire', 32, 3, 'guard', 1, 12],
 ];
 SEASON_THEMES.forEach((s, m) => SKINS.push({ id: 'sz' + m, name: s[3], price: 0, season: m + 1, jacket: s[1], dark: mixHex(s[1], '#000000', 0.3), band: s[2], pants: mixHex(s[2], '#000000', 0.6), hair: ['#2a1a10', '#f4d27a', '#7a3a1a', '#1a1a2a'][m % 4], skin: ['#f0c8a0', '#e0b088', '#c88a5a', '#8a5a3a', '#f4d8c0'][m % 5], tag: mixHex(s[1], '#ffffff', 0.45), pack: s[2], hat: s[4], face: s[5], back: s[6], aura: s[1], fx: s[7], rare: 4 }));
+// +25 more skins (added after the season skins so every saved skin keeps its place; crates only)
+{ const hairs = ['#3a2618', '#1b1b2a', '#7a3a1a', '#e8d080', '#c0300a', '#2a1a10'], tones = ['#f1c39b', '#c98d62', '#e8b48c', '#f4c8a0', '#8a5a3a', '#ffd8c0'];
+  [['MINT CHIP', '#8affd0', '#ffffff', 'beanie', '', '', 'bubble'], ['TACO KNIGHT', '#ffb04a', '#e0262c', 'knight', 'mustache', 'cape', 'spark'], ['SPACE CAT', '#c8d0e8', '#4a5ae8', 'helmet', 'visor', 'jetpack', 'spark'], ['BERRY BLAST', '#c02a8a', '#ffd0f0', 'party', '', 'wings', 'hearts'], ['SWAMP KING', '#3a6a3a', '#ffd21e', 'crown', 'eyepatch', 'cape', 'bubble'], ['SILVER SAMURAI', '#d8dce8', '#2a2a3a', 'samurai', 'mask', 'sword', 'snow'], ['CANDY COWBOY', '#ff7ab0', '#ffffff', 'cowboy', 'shades', 'tail', 'hearts'], ['MAGMA LORD','#ff5a1a', '#2a0a0a', 'horns', 'cyber', 'batwings', 'flame'], ['AURORA', '#7affd8', '#c8a0ff', 'icecrown', 'stareyes', 'wings', 'rainbow'], ['DESERT WIND', '#e8c878', '#8a4a1a', 'bandana', 'goggles', 'cape', 'spark'], ['GHOST CHEF', '#f4f8ff', '#c0c8e8', 'chef', '', '', 'void'], ['TURBO BEE', '#ffe04a', '#2a2a2a', 'antenna', 'goggles', 'wings', 'bolt'], ['COSMIC DINO', '#5a3ab8', '#7affd8', 'dino', 'stareyes', 'tail', 'void'], ['VELVET VAMP', '#5a0a2a', '#ffd0e0', 'tophat', 'monocle', 'cape', 'hearts'], ['GOLD RUSH', '#ffd21e', '#8a5a0a', 'pirate', 'eyepatch', 'sword', 'spark'], ['NEON NINJA', '#2a2a3a', '#2fe0ff', 'hood', 'visor', 'sword', 'bolt'], ['FROST WIZARD', '#a8d8ff', '#ffffff', 'wizard', '', 'cape', 'snow'], ['SUN PRINCESS', '#ffe880', '#ff8a3a', 'crown', 'heartglasses', 'wings', 'spark'], ['CHROME KING','#9aa8c0', '#ff4d5e', 'crown', 'cyber', 'jetpack', 'bolt'], ['SKY PILOT', '#4a8ae8', '#ffffff', 'cap', 'goggles', 'jetpack', 'rainbow'], ['LUNA BUNNY','#e8e0ff', '#9a8ad8', 'bunny', 'stareyes', 'tail', 'spark'], ['PIXEL HERO', '#46c85a', '#ff5a5a', 'headphones', 'shades', '', 'rainbow'], ['THUNDER BARD', '#7a5ad8', '#ffe04a', 'jester', '', 'guitar', 'bolt'], ['EMBER FOX', '#ff8a3a', '#fff0c0', 'catears', '', 'tail', 'flame'], ['STAR EMPEROR', '#fff6d6', '#ffd21e', 'crown', 'stareyes', 'cape', 'spark']].forEach(([name, c, band, hat, face, back, fx], n) => SKINS.push({ id: 'y' + n, name, price: 9000 + n * 100, jacket: c, dark: mixHex(c, '#000000', 0.3), band, pants: mixHex(band, '#000000', 0.6), hair: hairs[(n + 1) % 6], skin: tones[(n * 5 + 3) % 6], tag: mixHex(c, '#ffffff', 0.45), pack: band, hat, face: face || undefined, back: back || undefined, aura: c, fx, rar: n < 10 ? 3 : 4 }));
+}
 const skinById = id => SKINS.find(k => k.id === id) || null;
 // ----- RARITY: every skin and every emote has one -----
 const RARITY = [{ name: 'COMMON', col: '#8a94c8' }, { name: 'RARE', col: '#2fb0e8' }, { name: 'EPIC', col: '#c050f0' }, { name: 'LEGENDARY', col: '#f0b000' }, { name: 'MYTHIC', col: '#ff3a6a' }];
@@ -329,6 +377,15 @@ const CLASS_DEFS = [
   ['GOD OF THUNDER', 4, '#fff6a0', 'bolt', 0.5, { chain: 0.45, stun: 0.15, rate: 0.12 }, 'airdmg'], ['ETERNAL', 4, '#7dff8a', 'phoenix', 0.7, { regen: 5, maxhp: 40 }, 'laststand'], ['VOID REAPER', 4, '#b04aff', 'ghost', 0.8, { vamp: 5, dmg: 0.2, iframe: 0.3 }, 'streak'],
   ['CHRONOMANCER', 4, '#cfeeff', 'tstop', 0.7, { rate: 0.15, reload: 0.25 }, 'feather'], ['TITAN', 4, '#a08060', 'quake', 0.6, { maxhp: 100, armor: 0.25, kb: 0.8, spd: -0.12 }, 'berserk'], ['STORM DRAGON', 4, '#46d9ff', 'meteor', 0.6, { boom: 30, chain: 0.25, jump: 0.15 }, 'dbljump'],
   ['SHADOW KING', 4, '#1a1a26', 'blink', 0.5, { spd: 0.18, iframe: 0.6, crit: 0.2 }, 'dbljump'], ['THE LAST HERO', 4, '#ff3a6a', 'over', 0.7, { dmg: 0.15, armor: 0.1, maxhp: 30, spd: 0.08, regen: 2 }, 'streak'],
+  ['RANGER', 1, '#7acb5a', 'hop', 0.9, { range: 0.2, crit: 0.1 }, ''], ['TINKERER', 1, '#c8a050', 'tur1', 0.9, { ammo: 0.1, reload: 0.12 }, ''], ['JUGGLER', 1, '#ff8ad0', 'bolt3', 0.9, { rate: 0.1, bounce: 1 }, ''],
+  ['LOOTER', 1, '#ffd84a', 'vac', 0.8, { killcoin: 1, magnet: 100 }, ''], ['DODGER', 1, '#9ad8ff', 'shadow', 1, { iframe: 0.4, spd: 0.06 }, ''],
+  ['ICE KNIGHT', 2, '#bfe8ff', 'snap', 0.9, { armor: 0.1, frost: 0.2, maxhp: 15 }, 'aura'], ['EMBER MAGE', 2, '#ff7a3a', 'spark', 0.9, { boom: 22, dmg: 0.1 }, ''], ['SPARK RIDER', 2, '#fff06a', 'bolt2', 0.9, { chain: 0.15, spd: 0.1 }, 'dbljump'],
+  ['NIGHT OWL', 2, '#9a8ad8', 'shadow', 0.8, { crit: 0.15, jump: 0.08 }, 'feather'], ['TOXIN EXPERT', 2, '#8aff4a', 'mud', 0.8, { poison: 0.3, regen: 2 }, ''], ['SIEGE BREAKER', 2, '#c08a4a', 'shock2', 0.9, { kb: 0.5, dmg: 0.1 }, 'slider'],
+  ['MEDIC PRIME', 3, '#7dffa8', 'bigheal', 0.9, { regen: 4, bandage: 2, maxhp: 15 }, 'stillheal'], ['BATTLE LORD', 3, '#ff5a3a', 'surge', 0.9, { dmg: 0.2, armor: 0.1 }, 'berserk'], ['PHASE RUNNER', 3, '#b090ff', 'dash2', 0.8, { spd: 0.15, iframe: 0.4 }, 'airdmg'],
+  ['GLASS MAGE', 3, '#ff8aff', 'glass', 1, { dmg: 0.3, maxhp: -20 }, 'streak'], ['IRON TITAN', 3, '#8a9ab0', 'bar2', 0.9, { maxhp: 40, armor: 0.15, spd: -0.1 }, 'laststand'], ['FROST WARDEN', 3, '#9be8ff', 'pulse', 0.9, { frost: 0.3, shield: 20 }, 'aura'],
+  ['STARFALLER', 4, '#ffe880', 'starfall', 0.9, { dmg: 0.2, boom: 28, crit: 0.1 }, 'streak'], ['SUN KNIGHT', 4, '#ffb020', 'hero', 0.9, { dmg: 0.15, armor: 0.15, maxhp: 25 }, 'laststand'], ['VOID WALKER', 4, '#9a4aff', 'shadow', 0.7, { spd: 0.18, iframe: 0.6, chain: 0.2 }, 'dbljump'],
+  ['STORM LORD', 4, '#7ad8ff', 'bolt2', 0.8, { chain: 0.3, rate: 0.12, dmg: 0.1 }, 'aura'], ['BLOOD KING', 4, '#d02a4a', 'thirst', 0.9, { vamp: 3, dmg: 0.15 }, 'berserk'], ['GRAND MASTER', 4, '#ffd21e', 'frenzy', 0.8, { rate: 0.2, reload: 0.2, crit: 0.15 }, 'feather'],
+  ['DOOM SLAYER', 4, '#ff3a3a', 'shock3', 0.8, { dmg: 0.25, kb: 0.6, armor: 0.1 }, 'airdmg'], ['IMMORTAL', 4, '#ffffff', 'regen2', 0.8, { regen: 6, maxhp: 30, iframe: 0.3 }, 'stillheal'],
 ];
 const CLASSES = CLASS_DEFS.map(([name, rar, col, pow, cdx, fx, trait], i) => ({ id: 'c' + i, i, name, rar, col, pow, cdx, fx, trait }));
 const CLASS_BY = {}; CLASSES.forEach(c => { CLASS_BY[c.id] = c; });
@@ -355,7 +412,7 @@ function useClassPower(p) {
 function classKill(owner) { if (trait(owner, 'streak')) { owner.streak = Math.min(5, (owner.streak || 0) + 1); owner.streakT = 3; } }
 // ----- 2x coins every Saturday and Sunday (the date on this device). ?x2=1 / ?x2=0 to test -----
 function weekend2x() { try { const q = typeof location !== 'undefined' && /[?&]x2=([01])/.exec(location.search || ''); if (q) return q[1] === '1'; } catch (e) {} if (CONFIG.weekend2x === false) return false; const d = new Date().getDay(); return d === 0 || d === 6; }
-const coinMul = () => weekend2x() ? 2 : 1;
+const coinMul = () => (weekend2x() ? 2 : 1) * dm().coin;
 
 // ===== 60 PETS (won in crates): a little friend that follows you all run and helps in its own way =====
 // 20 jobs x 3 versions (different strength / speed / extra), on 30 creatures in 2 colours. Mythic pets do two jobs.
@@ -393,6 +450,34 @@ const PET_DEFS = [      // [name, body, colour, 2nd colour, rarity, job, strengt
 const PETS = PET_DEFS.map(([name, body, c1, c2, rar, job, v, cd, job2, v2, cd2], i) => ({ id: 'p' + i, i, name, body, c1, c2, rar, jobs: [[job, v, cd]].concat(job2 ? [[job2, v2, cd2]] : []) }));
 const PET_BY = {}; PETS.forEach(q => { PET_BY[q.id] = q; });
 SEASON_THEMES.forEach((s, m) => { const i = PETS.length, q = { id: 'p' + i, i, name: s[8], body: s[9], c1: s[10], c2: s[11], rar: 4, jobs: [[s[12], s[13], s[14]], [s[15], s[16], s[17]]], season: m + 1 }; PETS.push(q); PET_BY[q.id] = q; });      // season pass pets (not in crates)
+// +25 more pets (added after the season ones so every saved pet keeps its id)
+[
+  ['SPROUT', 'slime', '#a8ff7a', '#4ac84a', 1, 'heal', 5, 9],
+  ['PUFFY', 'chick', '#fff0a0', '#ffb04a', 1, 'coins', 25, 0],
+  ['NIBBLES', 'hamster', '#e0c8a0', '#8a6a4a', 1, 'loot', 10, 0],
+  ['BEEP', 'drone', '#a8e0ff', '#2a8ae8', 1, 'shoot', 12, 1.3],
+  ['FUZZ', 'fox', '#ffb070', '#ffffff', 1, 'speed', 9, 0],
+  ['DOT', 'bee', '#ffe04a', '#2a2a2a', 1, 'scare', 0, 7],
+  ['MOCHA', 'cat', '#c89a6a', '#6a4a2a', 2, 'shield', 8, 9],
+  ['BLAZE PUP', 'dog', '#ff8a3a', '#ffd84a', 2, 'bomb', 30, 3.5],
+  ['SNOW OWL', 'owl', '#f4f8ff', '#8fd8ff', 2, 'freeze', 2, 8],
+  ['COSMO', 'ufo', '#c8b0ff', '#4a2a8a', 2, 'zap', 3, 5],
+  ['BAMBOO BEAR', 'panda', '#ffffff', '#3a8a3a', 2, 'power', 12, 0],
+  ['JELLYBEAN', 'jelly', '#ff9ad0', '#7aeaff', 2, 'heal', 9, 8],
+  ['TUMBLE', 'monkey', '#c89a6a', '#ffe0a0', 2, 'ammo', 12, 6],
+  ['PAWS', 'dog', '#e8d8c0', '#8a6a4a', 2, 'guard', 1, 14],
+  ['THUNDER PUP', 'dog', '#ffe14d', '#3a5ab0', 3, 'zap', 4, 4.5],
+  ['MOON BUNNY', 'bunny', '#e8e8ff', '#8a7ad8', 3, 'light', 8, 6],
+  ['LAVA SLUG', 'snail', '#ff6a2a', '#ffd84a', 3, 'fire', 32, 2.8],
+  ['GLACIER CRAB', 'crab', '#bfe8ff', '#4a8ad8', 3, 'freeze', 3, 7],
+  ['ROYAL OWL', 'owl', '#7a5ad8', '#ffd21e', 3, 'coins', 60, 0],
+  ['TINY TITAN', 'golem', '#b8a888', '#6a8a5a', 3, 'shield', 14, 7],
+  ['SPEED SNAIL', 'snail', '#7aff9a', '#2a8a4a', 3, 'speed', 22, 0],
+  ['PHOENIX PRIME', 'phoenix', '#ff5a1a', '#fff06a', 4, 'revive', 2, 0, 'fire', 45, 3],
+  ['ASTRO UNICORN', 'unicorn', '#ffffff', '#7a9aff', 4, 'shoot', 24, 0.5, 'jump', 25, 0],
+  ['OMEGA DRAGON', 'dragon', '#2a0a14', '#ff3a3a', 4, 'power', 25, 0, 'bite', 50, 1],
+  ['PIXIE QUEEN', 'fairy', '#ff9aff', '#ffe0ff', 4, 'heal', 14, 5, 'coins', 60, 0]
+].forEach(([name, body, c1, c2, rar, job, v, cd, job2, v2, cd2]) => { const i = PETS.length, q = { id: 'p' + i, i, name, body, c1, c2, rar, jobs: [[job, v, cd]].concat(job2 ? [[job2, v2, cd2]] : []) }; PETS.push(q); PET_BY[q.id] = q; });
 const petLine = ([job, v, cd]) => PET_JOBS[job].replace('#', '' + v).replace('@', '' + cd);
 const myPet = () => (Bank.pet && Bank.petOwned.includes(Bank.pet) && PET_BY[Bank.pet]) || null;
 function petStart(p) {      // every level: your pet joins you (passive jobs go into the bonus bag)
@@ -491,10 +576,10 @@ const bitsHex = arr => { let o = ''; for (let i = 0; i < arr.length; i += 4) o +
 const hexBit = (str, i) => ((parseInt(str[i >> 2], 16) || 0) >> (3 - (i & 3))) & 1;
 const Bank = {      // your coin bank + skins + chat items, saved on this device (and on your account when signed in)
   coins: 0, owned: ['rook'], skin: 'rook', clsOwned: [], cls: null, petOwned: [], pet: null, chatOwned: CHAT_FREE.slice(), chatSlots: CHAT_FREE.slice(0, CHAT_SLOTS),
-  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} const base = 'v2:' + bitsHex(SKINS.map(k => this.owned.includes(k.id))) + ':' + bitsHex(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + ':' + ap + ':' + bitsHex(CLASSES.map(c => this.clsOwned.includes(c.id))) + ':' + (this.cls && CLASS_BY[this.cls] ? CLASS_BY[this.cls].i : '') + ':' + bitsHex(PETS.map(q => this.petOwned.includes(q.id))) + ':' + (this.pet && PET_BY[this.pet] ? PET_BY[this.pet].i : ''); let x = ''; try { x = Rec.pack(); if ((base + ':' + x).length > 400) x = Rec.pack(false); } catch (e) { x = ''; } return x && (base + ':' + x).length <= 400 ? base + ':' + x : base; },      // the server keeps at most 400 characters
+  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} const base = 'v3:' + bitsB64(SKINS.map(k => this.owned.includes(k.id))) + ':' + bitsB64(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + ':' + ap + ':' + bitsB64(CLASSES.map(c => this.clsOwned.includes(c.id))) + ':' + (this.cls && CLASS_BY[this.cls] ? CLASS_BY[this.cls].i : '') + ':' + bitsB64(PETS.map(q => this.petOwned.includes(q.id))) + ':' + (this.pet && PET_BY[this.pet] ? PET_BY[this.pet].i : ''); let x = ''; try { x = Rec.pack(); if ((base + ':' + x).length > 400) x = Rec.pack(false); } catch (e) { x = ''; } return x && (base + ':' + x).length <= 400 ? base + ':' + x : base; },      // the server keeps at most 400 characters
   unpack(str) {      // old accounts saved a plain list of skin names ('rook,vee'); new ones save compact bits
-    if (typeof str !== 'string' || str.length > 600) return null; if (!str.startsWith('v2:')) return { skins: str.split(','), chat: null, slots: null };
-    const [, a, b, c, d, e, f, g2, h2, x2] = str.split(':'); return { x: x2 || '', pets: PETS.filter((k, i) => hexBit(g2 || '', i)).map(k => k.id), petOn: /^\d+$/.test(h2 || '') && PETS[+h2] ? PETS[+h2].id : null, cls: CLASSES.filter((k, i) => hexBit(e || '', i)).map(k => k.id), clsOn: /^\d+$/.test(f || '') && CLASSES[+f] ? CLASSES[+f].id : null, ach: d || '', skins: SKINS.filter((k, i) => hexBit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => hexBit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
+    if (typeof str !== 'string' || str.length > 600) return null; const v3 = str.startsWith('v3:'); if (!v3 && !str.startsWith('v2:')) return { skins: str.split(','), chat: null, slots: null }; const bit = v3 ? b64Bit : hexBit;      // v3 = 6 bits a character (v2 was 4: the account string was getting too long)
+    const [, a, b, c, d, e, f, g2, h2, x2] = str.split(':'); return { x: x2 || '', pets: PETS.filter((k, i) => bit(g2 || '', i)).map(k => k.id), petOn: /^\d+$/.test(h2 || '') && PETS[+h2] ? PETS[+h2].id : null, cls: CLASSES.filter((k, i) => bit(e || '', i)).map(k => k.id), clsOn: /^\d+$/.test(f || '') && CLASSES[+f] ? CLASSES[+f].id : null, ach: d || '', skins: SKINS.filter((k, i) => bit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => bit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
   },
   load() {
     try { const v = JSON.parse(localStorage.getItem('dd_bank') || 'null'); if (v) { this.merge(v.coins, v.owned, v.skin);
@@ -694,6 +779,8 @@ Object.assign(BOSS_VARIANTS, {
   phoenix: [['EMBER BIRD', 'burns bright', '#ff7a2a', '#ffd84a', 'flame', 'meteors'], ['ASH WING', 'rises again', '#7a6a6a', '#ff5a2a', 'scar', 'dive'], ['SOLAR HAWK', 'comes from the sun', '#ffd84a', '#ff8a2a', 'crown', 'volley'], ['STORM EAGLE', 'rides lightning', '#4a6ab0', '#fff06a', 'glow', 'rain'], ['FROST FALCON', 'a bird of ice', '#a8e0f8', '#ffffff', 'frost', 'spin']],
   totem: [['TIKI TERROR', 'carved to scare', '#a8683a', '#2a8a4a', 'none', 'summon'], ['SKULL POLE', 'a stack of bones', '#e0d8c0', '#8a2a2a', 'spikes', 'volley'], ['STONE ELDER', 'older than the town', '#8a8a82', '#4aa8ff', 'glow', 'rain'], ['VOODOO POST', 'full of curses', '#7a4a8a', '#ffd84a', 'scar', 'mines'], ['GOLDEN IDOL', 'worth a fortune', '#e8c84a', '#8a2a1a', 'crown', 'spin']],
 });
+// +25 more bosses: one more variant for every body type (appended, so every old boss keeps its id)
+{ const MORE = {'brute': [['SIR SLOPPY', 'the polite one', '#9acb7a', '#6a4a8a', 'tophat', 'throw'], ['DEAN DREAD', 'hall monitor of doom', '#86b46a', '#2a3a5a', 'helmet', 'charge']], 'spider': [['SILK STALKER', 'never sleeps', '#5a3a6a', '#e0a0ff', 'crown', 'leap']], 'blob': [['JELLY JOE', 'very wobbly', '#ff9ad0', '#7aeaff', 'glow', 'acid']], 'tank': [['IRON PIG', 'armoured and angry', '#8a8f9a', '#c0392b', 'armor', 'charge']], 'worm': [['SANDY SNAP', 'comes from below', '#d8b878', '#6a4a2a', 'spikes', 'charge']], 'mech': [['CHROME CHARLIE', 'fresh from the factory', '#c8d0e0', '#2f7bff', 'glow', 'slam']], 'golem': [['MOSS MOUNTAIN', 'very old, very green', '#6a8a5a', '#3a5a2a', 'scar', 'slam']], 'crab': [['CLAW DADDY', 'big pinchers', '#ff6a4a', '#ffd21e', 'armor', 'slam']], 'king': [['KING CRUMB', 'rules the pantry', '#e8c878', '#8a4a1a', 'crown', 'summon']], 'tree': [['OLD ROOTS', 'remembers everything', '#5a7a3a', '#8a5a2a', 'scar', 'throw']], 'turtle': [['SHELL STORM', 'slow but strong', '#4aa85a', '#c8a050', 'armor', 'charge']], 'skull': [['BONE BALLOON', 'floats and cackles', '#e8e0c8', '#9a8a78', 'flame', 'volley']], 'ghost': [['WAILING WENDY', 'very loud', '#cfd8ff', '#7a8ad8', 'glow', 'volley']], 'bat': [['MOON FLAPPER', 'hunts at night', '#4a3a6a', '#9a8ad8', 'none', 'dive']], 'demon': [['IMP BARON', 'small but nasty', '#e84a3a', '#2a0a14', 'horns', 'dive']], 'eye': [['WATCHER NINE', 'sees everything', '#f4f0ff', '#c040ff', 'glow', 'volley']], 'dragon': [['EMBER WYRM', 'breathes tiny suns', '#ff7a2a', '#2a1a1a', 'flame', 'volley']], 'plant': [['SNAPDRAGON', 'bites back', '#5ac84a', '#ff5a8a', 'spikes', 'throw']], 'hydra': [['HYDRA HANK', 'three times the fun', '#4aa8c8', '#1a3a5a', 'scar', 'acid']], 'kraken': [['INK TITAN', 'from the deep', '#5a3a8a', '#ffd21e', 'glow', 'slam']], 'scorpion': [['DESERT STING', 'hidden under the sand', '#d8a850', '#6a2a1a', 'spikes', 'charge']], 'yeti': [['SNOWBALL SAM', 'big snowballs', '#eaf4ff', '#7ab0e8', 'frost', 'throw']], 'phoenix': [['ASH FLARE', 'rises again and again', '#ff7a2a', '#ffd84a', 'flame', 'dive']], 'totem': [['GRIN POLE', 'a very happy pole', '#c89a5a', '#2fa8a0', 'glow', 'volley']]}; for (const sp in MORE) if (BOSS_VARIANTS[sp]) for (const v of MORE[sp]) BOSS_VARIANTS[sp].push(v); }
 const BOSS_DEFS = [];
 for (const sp in BOSS_VARIANTS) BOSS_VARIANTS[sp].forEach((vr, i) => {
   const S = BOSS_SPECIES[sp], w = {}; S.pool.forEach((a, j) => { if (S.pool.length <= 4 || (i + j) % 4 !== 3) w[a] = 2; });
@@ -702,8 +789,43 @@ for (const sp in BOSS_VARIANTS) BOSS_VARIANTS[sp].forEach((vr, i) => {
     scale: S.sc * (0.94 + (i % 3) * 0.07), move: S.move, hpm: S.hpm || 1, spd: S.spd || 1, shot: S.shot || 'bone', w });
 });
 const bossCan = (move, atk) => !(move === 'hover' && (atk === 'slam' || atk === 'charge' || atk === 'leap')) && !(move === 'static' && (atk === 'charge' || atk === 'leap')) && !(move !== 'hover' && atk === 'dive');
-const CAREER_END = 250;      // career mode: the FINAL BOSS waits at this stage
-const DSTAGE = () => { const s = (typeof G !== 'undefined' && G && G.stage) || 1; return s <= CAREER_END ? s : CAREER_END + (s - CAREER_END) * 0.15; };      // after the career ending the game only gets a little harder each stage
+const CAREER_END = 1000;      // career mode: the FINAL BOSS waits at this stage
+const DIFFS = [      // how hard a run is: damage you take, zombies per level, zombie + boss health, coin bonus
+  { id: 'easy', name: 'EASY', dmg: 1, cnt: 1, hp: 1, coin: 1, col: '#2fb84a', lines: ['The way the game plays now', 'Soft bites, fewer zombies', 'Relaxed runs'] },
+  { id: 'medium', name: 'MEDIUM', dmg: 1.8, cnt: 1.45, hp: 1.15, coin: 1.25, col: '#e0a000', lines: ['About 3 times harder than Easy', 'Harder bites, more zombies', '+25% coins'] },
+  { id: 'hard', name: 'HARD', dmg: 2.8, cnt: 2, hp: 1.25, coin: 1.6, col: '#e0262c', lines: ['About 7 times harder than Easy', 'For experts only', '+60% coins'] },
+];
+const dm = () => (typeof LV !== 'undefined' && LV && (LV.tutorial || LV.custom)) || typeof G === 'undefined' || !G ? DIFFS[0] : DIFFS[G.diff >= 0 && G.diff < 3 ? G.diff : 0];      // tutorial + creator levels are always Easy
+const Diff = {      // the choice at the start of every run; online the party leader picks (Net.diff); career is always Medium
+  cur: 0, sel: 1, then: null, key: 'dd_diff',
+  init() { if (typeof process !== 'undefined') return; try { const v = +localStorage.getItem(this.key); this.cur = v === 0 || v === 1 || v === 2 ? v : 1; this.sel = this.cur; } catch (e) { this.cur = 1; } },
+  ask(fn) { if (!CONFIG.askDifficulty || (typeof process !== 'undefined' && !this.testAsk)) { fn(); return; } this.then = fn; this.sel = this.cur; screen = 'diff'; SFX.play('menu'); },
+  pick(i) { if (!(i >= 0 && i < 3)) return; this.cur = i; try { localStorage.setItem(this.key, '' + i); } catch (e) {} const f = this.then; this.then = null; SFX.play('select'); if (f) f(); },
+};
+const DIFF_CARD = i => [W / 2 - 345 + i * 235, 140, 220, 290];
+const DIFF_BACK = () => [W / 2 - 100, 452, 200, 46];
+function drawDiff() {
+  heading('CHOOSE DIFFICULTY', 66, UI.gold, 40); ui('You pick this every time you start a run', W / 2, 106, 16, UI.dim, 'center', 800);
+  DIFFS.forEach((d, i) => {
+    const [x, y, w, h] = DIFF_CARD(i), hv = !touchUI && inRect(mouse.x, mouse.y, [x, y, w, h]); if (hv) { uiHover = true; Diff.sel = i; }
+    const sel = Diff.sel === i, lift = sel ? -6 : 0;
+    panel(x, y + lift, w, h, { accent: d.col, border: sel ? d.col : null });
+    ui(d.name, x + w / 2, y + lift + 40, 32, INK, 'center', 900);
+    circ(x + w / 2, y + lift + 108, 38); fs(d.col, 4); ui(i === 0 ? 'x1' : i === 1 ? 'x3' : 'x7', x + w / 2, y + lift + 110, 30, '#ffffff', 'center', 900);
+    d.lines.forEach((l, k) => ui(l, x + w / 2, y + lift + 174 + k * 28, 15, k === 0 ? INK : '#5b6394', 'center', k === 0 ? 900 : 700));
+    if (!touchUI) keyChip(String(i + 1), x + w / 2 - 12, y + lift + 262, false);
+  });
+  button(DIFF_BACK(), 'BACK', { hint: 'Esc' });
+}
+function diffClick(x, y) { if (inRect(x, y, DIFF_BACK())) { Diff.then = null; screen = 'title'; SFX.play('menu'); return; } DIFFS.forEach((d, i) => { if (inRect(x, y, DIFF_CARD(i))) Diff.pick(i); }); }
+function diffKey(code) {
+  if (code === 'Escape' || code === 'Backspace') { Diff.then = null; screen = 'title'; return; }
+  const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[code]; if (n !== undefined) { Diff.pick(n); return; }
+  if (code === 'ArrowLeft' || code === 'KeyA') Diff.sel = (Diff.sel + 2) % 3; else if (code === 'ArrowRight' || code === 'KeyD') Diff.sel = (Diff.sel + 1) % 3; else if (code === 'Enter' || code === 'Space') Diff.pick(Diff.sel);
+}
+Diff.init();
+const DIFF_KNEE = 250;      // up to here every stage is much harder than the last; after it only a little harder each stage (so stage 1000 stays playable)
+const DSTAGE = () => { const s = (typeof G !== 'undefined' && G && G.stage) || 1; return s <= DIFF_KNEE ? s : DIFF_KNEE + (s - DIFF_KNEE) * 0.15; };      // after the career ending the game only gets a little harder each stage
 const FINAL_BOSS = { id: 'final', species: 'brute', name: 'OMEGA, THE DEAD KING', sub: 'the end of the line', pa: '#8a1a3a', pb: '#1a0a22', skin: '#8a1a3a', suit: '#1a0a22', hat: 'crown', feat: 'none', bw: 110, bh: 150, scale: 2.0, move: 'walk', hpm: 1.2, spd: 1, shot: 'bone', final: true,
   w: { slam: 4, throw: 3, charge: 3, leap: 3, summon: 3, acid: 3, mines: 2, rain: 2, quake: 2, spin: 2, meteors: 3 } };
 function genBoss(R, stage, kind) {
@@ -1022,6 +1144,32 @@ NEW_MAPS.push(
   [40, ['normal', 'long'], ['TORNADO ALLEY', 'TWISTER TOWN', 'CYCLONE FIELDS', 'DUST DEVILS', 'STORM CHASE']], [41, ['normal', 'long'], ['BLIZZARD PASS', 'WHITEOUT', 'SNOWDRIFT RUN', 'FROSTBITE RIDGE', 'ARCTIC GALE']],
   [42, ['normal', 'long'], ['SANDSTORM RUINS', 'DUST BOWL', 'BURIED CITY', 'DESERT GALE', 'MIRAGE MARKET']], [43, ['normal', 'long'], ['MONSOON ROOFTOPS', 'RAIN SLICK ROOFS', 'STORM SURGE ROOFS', 'DRIZZLE DISTRICT', 'SLIPPERY SKYLINE']],
   [44, ['normal', 'long'], ['FOG MARSH', 'MISTY MIRE', 'GHOST BOG', 'HAZE HOLLOW', 'GREY SWAMP']], [45, ['normal', 'long'], ['TIDE POOLS', 'LOW TIDE', 'COAST CRAWL', 'ROCKY SHORE', 'HIGH TIDE RUN']]);
+NEW_MAPS.push(
+  [46, ['normal', 'long'], ['DAISY HILL', 'CLOVER FIELD', 'BUTTERCUP LANE', 'HONEY MEADOW', 'SPRING BREEZE']],
+  [47, ['normal', 'long'], ['GREEN STALKS', 'PANDA PATH', 'WHISPER GROVE', 'BAMBOO MAZE', 'TIGER TRAIL']],
+  [48, ['normal', 'long'], ['LION PLAINS', 'TALL GRASS', 'ACACIA HILLS', 'DRY RIVER', 'SUNSET TRAIL']],
+  [49, ['normal', 'long'], ['RUBY WALLS', 'ECHO GORGE', 'COPPER CLIFFS', 'SCORCH PASS', 'EAGLE ROCK']],
+  [50, ['normal', 'long'], ['WHITE PLAINS', 'FROST BITE', 'SNOW DRIFT', 'ICE FIELD', 'POLAR WIND']],
+  [51, ['normal', 'long'], ['AMETHYST HALL', 'GLOW GROTTO', 'SHARD TUNNEL', 'PRISM DEPTHS', 'QUARTZ DEEP']],
+  [52, ['normal', 'long'], ['SPORE GLADE', 'TOADSTOOL TRAIL', 'PURPLE CAP', 'FUNGUS GARDEN', 'GLOW SHROOM']],
+  [53, ['normal', 'long'], ['SKULL WHARF', 'BARNACLE BAY', 'MAST AND ROPE', 'TREASURE PIER', 'SALTY QUAY']],
+  [54, ['normal', 'long'], ['SUGAR RUSH', 'LOLLIPOP LANE', 'GUMDROP HILLS', 'CHOCO RIVER', 'CUPCAKE TOWN']],
+  [55, ['normal', 'long'], ['PUFF PALACE', 'SKY STEPS', 'NIMBUS ROAD', 'RAINBOW BRIDGE', 'COTTON TOWERS']],
+  [56, ['normal', 'long'], ['LASER LANE', 'CYBER STREET', 'SIGN ROW', 'GLITCH DISTRICT', 'VOLT AVENUE']],
+  [57, ['normal', 'long'], ['PALM SPRINGS', 'MIRAGE POOL', 'DATE GROVE', 'CAMEL CROSSING', 'SAND SEA']],
+  [58, ['normal', 'long'], ['STONE KEEP', 'KNIGHT HALL', 'MOSSY RAMPART', 'OLD BASTION', 'WATCHTOWER']],
+  [59, ['normal', 'long'], ['CORN ROWS', 'HAY LOFT', 'TRACTOR TRAIL', 'APPLE ORCHARD', 'SCARECROW FIELD']],
+  [60, ['normal', 'long'], ['CLOWN ALLEY', 'FERRIS NIGHT', 'TICKET BOOTH', 'HALL OF MIRRORS', 'POPCORN PANIC']],
+  [61, ['normal', 'long'], ['DUSTY SHELVES', 'WHISPER ARCHIVE', 'LOST CHAPTER', 'INK CORRIDOR', 'QUIET WING']],
+  [62, ['normal', 'long'], ['COG STREET', 'TICK TOCK ROW', 'SPRING SQUARE', 'GEAR GARDEN', 'BRASS BRIDGE']],
+  [63, ['normal', 'long'], ['SLUDGE PIT', 'BARREL YARD', 'GREEN OOZE', 'WASTE HEAP', 'FUME FIELD']],
+  [64, ['normal', 'long'], ['FLOATING ROCKS', 'WINDY PERCH', 'CLOUD COVE', 'BIRD NEST', 'HIGH MEADOW']],
+  [65, ['normal', 'long'], ['COMET DOCK', 'MOON QUAY', 'NEBULA PIER', 'ORBIT BAY', 'STARDUST PORT']],
+  [66, ['normal', 'long'], ['EMBER FLATS', 'BLAZE RIDGE', 'CINDER ROAD', 'FORGE FIELD', 'ASH BASIN']],
+  [67, ['normal', 'long'], ['MURKY SHORE', 'FROG HOLLOW', 'DARK WATERS', 'LILY PATH', 'MIST COVE']],
+  [68, ['normal', 'long'], ['BOILER ROOM', 'PIPE WORKS', 'PISTON YARD', 'VALVE HALL', 'SMOKESTACK ROW']],
+  [69, ['normal', 'long'], ['CHERRY STEPS', 'TEMPLE GATE', 'TRAINING YARD', 'BAMBOO BRIDGE', 'MASTER PEAK']],
+  [70, ['normal', 'long'], ['GREEN LIGHTS', 'ICE HARBOR', 'NORTHERN SHORE', 'FROZEN COVE', 'SKY RIBBON']]);      // +25 map types (gens 46-70): new places built from the same pieces
 for (const [gen, flavors, names] of NEW_MAPS) for (const nm of names) for (const fl2 of flavors) MAPS.push({ gen, flavor: fl2, name: nm + (fl2 === 'normal' ? '' : ' (' + fl2.toUpperCase() + ')') });
 const MapBag = {      // maps come out of a shuffled bag, so none repeats until every one has been played
   normal: [], arena: [], types: [], byGen: {}, last: -1, lastGen: -1, reset() { this.normal = []; this.arena = []; this.types = []; this.byGen = {}; this.last = -1; this.lastGen = -1; },
@@ -1628,6 +1776,54 @@ function genTide(R) {
 }
 const LEVELS = [genRooftops, genBuilding, genArena, genTower, genSubway, genPrison, genFactory, genGraveyard, genStadium, genMoon, genLab, genIce, genStampede, genHive, genShaft, genCatacombs, genBridges, genTemple, genFlood, genWarp, genWarehouse, genTesla, genSwamp, genBunker, genTrain, genWarZone, genQuicksand, genCrumble, genConveyor, genUpdraft, genZipline, genBoulder, genSpring, genPiston, genMinecart, genWreck, genShipwreck, genWaterfall, genFloes, genLavaCave, genTornado, genBlizzard, genSandstorm, genMonsoon, genFogMarsh, genTide];   // the middle level rotates: hotel, office, school, restaurant
 
+// ----- 25 more map types: one factory, each with its own look, ground mix and music -----
+const THEMED = [{ key: 'meadow', sub: 'SUNNY MEADOW', dark: 0, pick: ['hill', 'pit', 'plank', 'spring'] },
+  { key: 'bamboo', sub: 'BAMBOO FOREST', dark: 0, pick: ['wall', 'plank', 'pit', 'crumb'] },
+  { key: 'savanna', sub: 'GOLDEN SAVANNA', dark: 0, pick: ['open', 'hill', 'sand', 'spikes'] },
+  { key: 'redcanyon', sub: 'RED CANYON', dark: 0, pick: ['pit', 'wall', 'hill', 'crumb'] },
+  { key: 'tundra', sub: 'FROZEN TUNDRA', dark: 0, pick: ['ice', 'hill', 'pit', 'wall'] },
+  { key: 'crystalcave', sub: 'CRYSTAL CAVERN', dark: 0.25, pick: ['pit', 'plank', 'ice', 'spikes'] },
+  { key: 'mushroomwood', sub: 'MUSHROOM WOODS', dark: 0, pick: ['spring', 'plank', 'wall', 'pit'] },
+  { key: 'piratedocks', sub: 'PIRATE DOCKS', dark: 0, pick: ['water', 'plank', 'wall', 'crumb'] },
+  { key: 'candyland', sub: 'CANDY LAND', dark: 0, pick: ['spring', 'hill', 'belt', 'pit'] },
+  { key: 'cloudkingdom', sub: 'CLOUD KINGDOM', dark: 0, pick: ['plank', 'pit', 'spring', 'ice'] },
+  { key: 'neonalley', sub: 'NEON ALLEY', dark: 0.2, pick: ['belt', 'wall', 'pit', 'spikes'] },
+  { key: 'oasis', sub: 'DESERT OASIS', dark: 0, pick: ['water', 'sand', 'hill', 'pit'] },
+  { key: 'ancientfort', sub: 'ANCIENT FORT', dark: 0, pick: ['wall', 'hill', 'crumb', 'spikes'] },
+  { key: 'harvestfarm', sub: 'HARVEST FARM', dark: 0, pick: ['open', 'hill', 'plank', 'wall'] },
+  { key: 'deadcarnival', sub: 'DEAD CARNIVAL', dark: 0.15, pick: ['belt', 'spring', 'spikes', 'pit'] },
+  { key: 'hauntedlibrary', sub: 'HAUNTED LIBRARY', dark: 0.3, pick: ['wall', 'plank', 'spikes', 'pit'] },
+  { key: 'clockwork', sub: 'CLOCKWORK TOWN', dark: 0, pick: ['belt', 'plank', 'crumb', 'wall'] },
+  { key: 'toxicdump', sub: 'TOXIC DUMP', dark: 0, pick: ['sand', 'spikes', 'pit', 'belt'] },
+  { key: 'skyisles', sub: 'SKY ISLANDS', dark: 0, pick: ['plank', 'pit', 'spring', 'hill'] },
+  { key: 'starharbor', sub: 'STAR HARBOR', dark: 0, pick: ['spring', 'plank', 'pit', 'ice'] },
+  { key: 'magmafields', sub: 'MAGMA FIELDS', dark: 0, pick: ['lava', 'hill', 'crumb', 'pit'] },
+  { key: 'blacklagoon', sub: 'BLACK LAGOON', dark: 0.1, pick: ['water', 'sand', 'plank', 'pit'] },
+  { key: 'steamfactory', sub: 'STEAM FACTORY', dark: 0.1, pick: ['belt', 'wall', 'spikes', 'crumb'] },
+  { key: 'dojo', sub: 'MOUNTAIN DOJO', dark: 0, pick: ['wall', 'plank', 'hill', 'ice'] },
+  { key: 'aurorabay', sub: 'AURORA BAY', dark: 0, pick: ['ice', 'water', 'pit', 'hill'] }];
+const THEMED_CHUNKS = {
+  open: (L, R, x, n, fy) => { putZ(L, R, x + 2, fy); putZ(L, R, x + n - 3, fy); if (R.ch(0.3)) addF(L, 'locker', x + 6, fy, LOOT(R)); },
+  wall: (L, R, x, n, fy) => { fill(L, x + 3, fy - 2, x + 4, fy - 1, B); putZ(L, R, x + n - 3, fy); putZ(L, R, x + 1, fy); },
+  hill: (L, R, x, n, fy) => { mound(L, x + 1, fy, 2); putZ(L, R, x + 5, fy - 4, ['jumper']); putZ(L, R, x + n - 1, fy); },
+  pit: (L, R, x, n, fy, W, H) => { pitSp(L, x + R.i(3, 5), 3, fy, H); putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy); },
+  plank: (L, R, x, n, fy) => { fill(L, x + 2, fy - 4, x + 7, fy - 4, P); addI(L, pickI(R), x + 5, fy - 4); putP(L, R, x + 4, fy - 4); putZ(L, R, x + n - 3, fy); },
+  spikes: (L, R, x, n, fy) => { const sx = x + R.i(3, 6); for (let i = 0; i < 3; i++) L.grid[fy - 1][sx + i] = SPIKE; putZ(L, R, x + 1, fy); putZ(L, R, sx + 5, fy); },
+  spring: (L, R, x, n, fy, W, H) => { pitSp(L, x + 4, 4, fy, H); L.grid[fy - 1][x + 3] = PAD; L.grid[fy - 1][x + 8] = PAD; putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy); },
+  ice: (L, R, x, n, fy) => { fill(L, x + 2, fy, x + n - 3, fy, ICE); putZ(L, R, x + 5, fy); putZ(L, R, x + n - 4, fy, ['crawler']); },
+  belt: (L, R, x, n, fy) => { fill(L, x + 2, fy, x + n - 3, fy, R.ch(0.5) ? CONV_R : CONV_L); putZ(L, R, x + 4, fy); putZ(L, R, x + n - 4, fy, ['shield']); },
+  water: (L, R, x, n, fy) => { fill(L, x + 3, fy - 1, x + n - 4, fy - 1, WATER); putZ(L, R, x + 5, fy, ['crawler']); putZ(L, R, x + n - 3, fy); },
+  lava: (L, R, x, n, fy) => { const px = x + R.i(3, 5); fill(L, px, fy, px + 2, fy + 1, E); fill(L, px, fy + 1, px + 2, fy + 1, LAVA); putZ(L, R, x + 1, fy, ['jumper']); putZ(L, R, x + n - 2, fy); },
+  sand: (L, R, x, n, fy) => { const sx = x + 2, sw = n - 4; fill(L, sx, fy - 2, sx + sw - 1, fy - 1, QSAND); putZ(L, R, sx + 2, fy, ['crawler']); putZ(L, R, sx + sw - 3, fy); },
+  crumb: (L, R, x, n, fy, W, H) => { pitSp(L, x + 1, n - 2, fy, H); fill(L, x + 1, fy, x + n - 2, fy, CRUMB); for (const gx of [x + 6, x + 11]) if (R.ch(0.7)) L.grid[fy][gx] = E; putZ(L, R, x + 3, fy); putZ(L, R, x + n - 4, fy, ['jumper']); },
+};
+function genThemed(R, spec) {
+  const kinds = {}; for (const k of spec.pick) kinds[k] = THEMED_CHUNKS[k];
+  return roadGen(R, { place: spec.key, sub: spec.sub, W: [170, 240], H: 18, fy: 14, dark: spec.dark, pick: spec.pick, len: { crumb: 17, plank: 14, spring: 15 }, hint: '', kinds });
+}
+if (LEVELS.length !== 46) throw new Error('new maps expect 46 generators, found ' + LEVELS.length);
+LEVELS.push(...THEMED.map(sp => R => genThemed(R, sp)));
+
 // ---------- tutorial: one hand-made level that teaches everything step by step ----------
 function genTutorial(R) {
   const L = newLevel(108, 18, { theme: 'dusk', title: 'TUTORIAL', sub: 'HOW TO PLAY', tutorial: true });
@@ -1756,6 +1952,7 @@ const SONG_SPECS = { office: [108, 110, 'dorian', 'triangle', 'sine', 'steady', 
   minecart: [136, 82.4, 'dorian', 'triangle', 'square', 'drive', 1], wreck: [104, 73.4, 'minor', 'square', 'sine', 'brk', 0], shipwreck: [80, 82.4, 'phrygian', 'sine', 'sine', 'sparse', 1], waterfall: [100, 110, 'pent', 'triangle', 'sine', 'half', 1],
   floes: [88, 98, 'whole', 'sine', 'triangle', 'sparse', 1], lava: [108, 65.4, 'phrygian', 'sawtooth', 'square', 'march', 0], tornado: [132, 82.4, 'harm', 'square', 'sine', 'drive', 1], blizzard: [92, 87.3, 'minor', 'triangle', 'sine', 'half', 1],
   sandstorm: [114, 73.4, 'phrygian', 'sawtooth', 'triangle', 'brk', 1], monsoon: [98, 82.4, 'blues', 'triangle', 'sine', 'steady', 1], fogmarsh: [76, 65.4, 'whole', 'triangle', 'sine', 'sparse', 1], tide: [102, 98, 'dorian', 'triangle', 'triangle', 'half', 1] };
+Object.assign(SONG_SPECS, {'meadow': [100, 98, 'major', 'triangle', 'sine', 'steady', 1], 'bamboo': [96, 87.3, 'pent', 'triangle', 'sine', 'half', 1], 'savanna': [104, 82.4, 'dorian', 'triangle', 'sine', 'march', 1], 'redcanyon': [112, 73.4, 'phrygian', 'sawtooth', 'sine', 'drive', 0], 'tundra': [84, 98, 'whole', 'sine', 'triangle', 'sparse', 1], 'crystalcave': [90, 110, 'pent', 'sine', 'sine', 'sparse', 1], 'mushroomwood': [108, 98, 'major', 'triangle', 'triangle', 'funk', 1], 'piratedocks': [118, 82.4, 'dorian', 'square', 'triangle', 'march', 1], 'candyland': [126, 110, 'major', 'square', 'triangle', 'funk', 1], 'cloudkingdom': [96, 110, 'pent', 'sine', 'sine', 'half', 1], 'neonalley': [130, 110, 'minor', 'sawtooth', 'square', 'drive', 0], 'oasis': [100, 87.3, 'harm', 'triangle', 'sine', 'half', 1], 'ancientfort': [104, 73.4, 'minor', 'square', 'sine', 'march', 0], 'harvestfarm': [110, 98, 'major', 'triangle', 'sine', 'steady', 1], 'deadcarnival': [124, 110, 'minor', 'square', 'triangle', 'funk', 0], 'hauntedlibrary': [88, 82.4, 'harm', 'sine', 'sine', 'sparse', 0], 'clockwork': [116, 98, 'dorian', 'square', 'triangle', 'steady', 1], 'toxicdump': [100, 65.4, 'phrygian', 'sawtooth', 'sine', 'brk', 0], 'skyisles': [102, 110, 'major', 'triangle', 'sine', 'steady', 1], 'starharbor': [92, 110, 'whole', 'sine', 'sine', 'sparse', 1], 'magmafields': [112, 65.4, 'phrygian', 'sawtooth', 'square', 'march', 0], 'blacklagoon': [86, 73.4, 'phrygian', 'sine', 'sine', 'half', 0], 'steamfactory': [118, 73.4, 'blues', 'sawtooth', 'triangle', 'brk', 0], 'dojo': [96, 87.3, 'pent', 'triangle', 'sine', 'march', 1], 'aurorabay': [88, 110, 'pent', 'sine', 'sine', 'sparse', 1]});
 for (const k in SONG_SPECS) SONGS[k] = makeSong(k, ...SONG_SPECS[k]);
 SONGS.rooftops = SONGS.dusk;
 function songFor() { const p = currentPlace(); if (p === 'arena') return 'garage'; return SONGS[p] ? p : (typeof LV !== 'undefined' && LV && SONGS[LV.theme]) ? LV.theme : 'dusk'; }
@@ -2173,7 +2370,12 @@ Object.assign(ICONS, {
   swing: () => { const t = aT(), a = Math.sin(t * 2.5) * 0.7; icLine([[0, -18], [Math.sin(a) * 22, -18 + Math.cos(a) * 22]], '#f3e2b4', 2.2); aAt(Math.sin(a) * 22, -18 + Math.cos(a) * 22, 0.5, () => icHero('n', 'grin')); rr(-6, -20, 12, 4, 2); fs('#8a94a8', 1.5); },
   dfire: () => { const t = aT(); ICONS.dragon(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { const ph = (t * 2 + i / 5) % 1; ctx.fillStyle = ph < 0.4 ? 'rgba(255,230,100,0.8)' : 'rgba(255,90,30,0.6)'; circ(12 + ph * 12, -2 + Math.sin(i * 3) * ph * 6, 2 + ph * 4); ctx.fill(); } ctx.restore(); },
   omega: () => { const t = aT(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,58,106,' + (0.3 + Math.sin(t * 4) * 0.15) + ')'; circ(0, 0, 19); ctx.fill(); ctx.restore(); icTxt('\u03a9', 0, 1, 26, '#ff3a6a'); for (let i = 0; i < 3; i++) { const a = t * 2.5 + i * 2.1; icStar(Math.cos(a) * 18, Math.sin(a) * 18, 3, '#ffd21e'); } },
-});
+});{ const MOVE = { bounce: (t, f) => aAt(0, -Math.abs(Math.sin(t * 5)) * 6, 1, f), spin: (t, f) => aAt(0, 0, 1, () => { ctx.save(); ctx.scale(Math.cos(t * 3), 1); f(); ctx.restore(); }), wiggle: (t, f) => aAt(0, 0, 1, () => aSpin(Math.sin(t * 8) * 0.3, f)),
+    pulse: (t, f) => aAt(0, 0, 1 + Math.sin(t * 5) * 0.14, f), shake: (t, f) => aAt(Math.sin(t * 30) * 2.5, 0, 1, f), float: (t, f) => aAt(Math.sin(t * 2) * 3, Math.sin(t * 3) * 5, 1, f) };
+  const BASE = {'ebcat': ['cat', 'bounce'], 'ebdog': ['dog', 'wiggle'], 'ebpanda': ['panda', 'float'], 'ebfox': ['fox', 'pulse'], 'ebfrog': ['frog', 'bounce'], 'ebpig': ['pig', 'wiggle'], 'ebdrag': ['dragon', 'shake'], 'ebuni': ['unicorn', 'float'], 'ebpeng': ['penguin', 'wiggle'], 'ebowl': ['owl', 'pulse'], 'ebbee': ['bee', 'float'], 'ebalien': ['alien', 'wiggle'], 'ebrobot': ['robot', 'bounce'], 'ebghost': ['ghost', 'float'], 'ebskull': ['skull', 'shake'], 'ebgem': ['gem', 'spin'], 'ebcrown': ['crown', 'pulse'], 'ebtroph': ['trophy', 'bounce'], 'ebrocket': ['rocket', 'shake'], 'ebpizza': ['pizza', 'spin'], 'ebcake': ['cake', 'wiggle'], 'ebcoin': ['coin', 'spin'], 'ebstar': ['star', 'pulse'], 'ebfire': ['fire', 'wiggle'], 'ebheart': ['heart', 'pulse']};
+  for (const id in BASE) { const [base, mv] = BASE[id], f0 = ICONS[base]; ICONS[id] = () => MOVE[mv](aT(), f0); }
+}      // +25 emotes: familiar pictures with their own moves
+
 function drawIcon(key, x, y, size) {      // draws one of the 80 game emotes, centred at x,y, about size px wide
   const f = ICONS[key]; if (!f) return; ctx.save(); ctx.translate(x, y); const k = size / 40; ctx.scale(k, k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   try { f(); } finally { ctx.restore(); }
@@ -3563,7 +3765,27 @@ TR_ROWS.push(
 ["FINAL STRETCH!","最后冲刺！","आख़िरी पड़ाव!","¡RECTA FINAL!","DERNIÈRE LIGNE DROITE !","المرحلة الأخيرة!","শেষ ধাপ!","RETA FINAL!","ФИНИШНАЯ ПРЯМАЯ!","آخری مرحلہ!","BABAK TERAKHIR!","ENDSPURT!"],
 ["STAR #/#","星星 #/#","तारा #/#","ESTRELLA #/#","ÉTOILE #/#","نجمة #/#","তারা #/#","ESTRELA #/#","ЗВЕЗДА #/#","ستارہ #/#","BINTANG #/#","STERN #/#"],
 ["ALL 3 STARS! +# coins","集齐 3 颗星！+# 金币","तीनों तारे! +# सिक्के","¡LAS 3 ESTRELLAS! +# monedas","LES 3 ÉTOILES ! +# pièces","النجوم الثلاث! +# عملة","৩টি তারাই! +# কয়েন","AS 3 ESTRELAS! +# moedas","ВСЕ 3 ЗВЕЗДЫ! +# монет","تینوں ستارے! +# سکے","3 BINTANG! +# koin","ALLE 3 STERNE! +# Münzen"],
-["Unlocks at stage #","第 # 关解锁","स्टेज # पर खुलेगा","Se desbloquea en la fase #","Débloqué au niveau #","يُفتح في المرحلة #","স্টেজ #-এ খুলবে","Libera na fase #","Откроется на этапе #","اسٹیج # پر کھلے گا","Terbuka di stage #","Ab Stufe #"]);      // the BOOK, SEASON PASS and new AWARDS
+["Unlocks at stage #","第 # 关解锁","स्टेज # पर खुलेगा","Se desbloquea en la fase #","Débloqué au niveau #","يُفتح في المرحلة #","স্টেজ #-এ খুলবে","Libera na fase #","Откроется на этапе #","اسٹیج # پر کھلے گا","Terbuka di stage #","Ab Stufe #"],
+["CHOOSE DIFFICULTY","选择难度","कठिनाई चुनें","ELIGE LA DIFICULTAD","CHOISIS LA DIFFICULTÉ","اختر مستوى الصعوبة","কঠিনতা বাছো","ESCOLHA A DIFICULDADE","ВЫБЕРИ СЛОЖНОСТЬ","مشکل کا انتخاب کریں","PILIH KESULITAN","WÄHLE DIE SCHWIERIGKEIT"],
+["You pick this every time you start a run","每次开始游戏都要选择","हर बार शुरू करते समय चुनें","Lo eliges cada vez que empiezas","Tu choisis à chaque départ","تختارها في كل مرة تبدأ","প্রতিবার শুরুতে বাছতে হবে","Você escolhe toda vez que começa","Выбираешь при каждом старте","ہر بار شروع کرتے وقت چنیں","Kamu memilih tiap mulai main","Du wählst bei jedem Start"],
+["EASY","简单","आसान","FÁCIL","FACILE","سهل","সহজ","FÁCIL","ЛЕГКО","آسان","MUDAH","LEICHT"],
+["HARD","困难","कठिन","DIFÍCIL","DIFFICILE","صعب","কঠিন","DIFÍCIL","СЛОЖНО","مشکل","SULIT","SCHWER"],
+["The way the game plays now","和现在一样","जैसा अभी खेल चलता है","Como se juega ahora","Comme le jeu actuel","كما تلعب اللعبة الآن","এখন যেমন খেলা হয়","Como o jogo é agora","Как игра сейчас","جیسا کھیل ابھی ہے","Seperti sekarang","So wie das Spiel jetzt ist"],
+["Soft bites, fewer zombies","轻咬，僵尸少","हल्के काटने, कम ज़ोंबी","Mordiscos suaves, menos zombis","Morsures douces, moins de zombies","عضات خفيفة، زومبي أقل","হালকা কামড়, কম জম্বি","Mordidas leves, menos zumbis","Слабые укусы, меньше зомби","ہلکے کاٹے، کم زومبی","Gigitan ringan, zombi lebih sedikit","Sanfte Bisse, weniger Zombies"],
+["Relaxed runs","轻松游玩","आराम से खेलें","Partidas tranquilas","Parties détendues","لعب مريح","আরামে খেলা","Partidas tranquilas","Спокойная игра","آرام سے کھیلیں","Main santai","Entspannte Runs"],
+["About 3 times harder than Easy","比简单难约 3 倍","आसान से लगभग 3 गुना कठिन","Unas 3 veces más difícil que Fácil","Environ 3 fois plus dur que Facile","أصعب بنحو 3 مرات من السهل","সহজের চেয়ে প্রায় ৩ গুণ কঠিন","Cerca de 3 vezes mais difícil que Fácil","Примерно в 3 раза сложнее Легкого","آسان سے تقریباً 3 گنا مشکل","Sekitar 3 kali lebih sulit dari Mudah","Etwa 3-mal schwerer als Leicht"],
+["Harder bites, more zombies","更猛的咬击，更多僵尸","तेज़ काटने, ज़्यादा ज़ोंबी","Mordiscos más fuertes, más zombis","Morsures plus fortes, plus de zombies","عضات أقوى، زومبي أكثر","জোরালো কামড়, বেশি জম্বি","Mordidas mais fortes, mais zumbis","Сильнее укусы, больше зомби","زیادہ زور کے کاٹے، زیادہ زومبی","Gigitan lebih kuat, zombi lebih banyak","Härtere Bisse, mehr Zombies"],
+["+25% coins","+25% 金币","+25% सिक्के","+25% de monedas","+25 % de pièces","+25% عملات","+২৫% কয়েন","+25% de moedas","+25% монет","+25% سکے","+25% koin","+25% Münzen"],
+["About 7 times harder than Easy","比简单难约 7 倍","आसान से लगभग 7 गुना कठिन","Unas 7 veces más difícil que Fácil","Environ 7 fois plus dur que Facile","أصعب بنحو 7 مرات من السهل","সহজের চেয়ে প্রায় ৭ গুণ কঠিন","Cerca de 7 vezes mais difícil que Fácil","Примерно в 7 раз сложнее Легкого","آسان سے تقریباً 7 گنا مشکل","Sekitar 7 kali lebih sulit dari Mudah","Etwa 7-mal schwerer als Leicht"],
+["For experts only","仅限高手","सिर्फ़ माहिरों के लिए","Solo para expertos","Réservé aux experts","للخبراء فقط","শুধু বিশেষজ্ঞদের জন্য","Só para especialistas","Только для экспертов","صرف ماہرین کے لیے","Hanya untuk ahli","Nur für Profis"],
+["+60% coins","+60% 金币","+60% सिक्के","+60% de monedas","+60 % de pièces","+60% عملات","+৬০% কয়েন","+60% de moedas","+60% монет","+60% سکے","+60% koin","+60% Münzen"],
+["{s} MODE","{s} 模式","{s} मोड","MODO {s}","MODE {s}","وضع {s}","{s} মোড","MODO {s}","РЕЖИМ {s}","{s} موڈ","MODE {s}","{s}-MODUS"],
+["DIFFICULTY (tap to change)","难度（点击更改）","कठिनाई (बदलने को टैप करें)","DIFICULTAD (toca para cambiar)","DIFFICULTÉ (touche pour changer)","الصعوبة (اضغط للتغيير)","কঠিনতা (বদলাতে ট্যাপ করো)","DIFICULDADE (toque para mudar)","СЛОЖНОСТЬ (нажми, чтобы сменить)","مشکل (بدلنے کے لیے ٹیپ کریں)","KESULITAN (ketuk untuk ganti)","SCHWIERIGKEIT (tippen zum Ändern)"],
+["PICK UP","拾取","उठाएं","RECOGER","RAMASSER","التقاط","তুলে নাও","PEGAR","ПОДОБРАТЬ","اٹھائیں","AMBIL","AUFHEBEN"],
+["USE: PICK UP","使用：拾取","USE: उठाएं","USAR: RECOGER","UTILISER : RAMASSER","استخدم: التقاط","USE: তুলে নাও","USAR: PEGAR","USE: ПОДОБРАТЬ","USE: اٹھائیں","USE: AMBIL","USE: AUFHEBEN"],
+["Picked up the {s} (#/#)","捡到了 {s} (#/#)","{s} उठाई (#/#)","Recogiste {s} (#/#)","Tu as ramassé {s} (#/#)","التقطت {s} (#/#)","{s} তুলেছ (#/#)","Pegou {s} (#/#)","Подобрано: {s} (#/#)","{s} اٹھا لی (#/#)","Mengambil {s} (#/#)","{s} aufgehoben (#/#)"],
+["Swapped! The {s} is on the floor","已交换！{s} 掉在地上","बदला! {s} ज़मीन पर है","¡Cambiado! {s} está en el suelo","Échangé ! {s} est par terre","تم التبديل! {s} على الأرض","বদল! {s} মেঝেতে আছে","Trocou! {s} está no chão","Обмен! {s} лежит на полу","بدل دیا! {s} فرش پر ہے","Ditukar! {s} ada di lantai","Getauscht! {s} liegt am Boden"],
+["You took the {s}!","你拿了 {s}！","तुमने {s} ली!","¡Tomaste {s}!","Tu as pris {s} !","أخذت {s}!","তুমি {s} নিলে!","Você pegou {s}!","Ты взял {s}!","آپ نے {s} لی!","Kamu mengambil {s}!","Du hast {s} genommen!"]);      // the BOOK, SEASON PASS and new AWARDS
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
 let TR_EXACT = new Map(), TR_PATS = [], TR_CACHE = new Map();
@@ -4095,9 +4317,14 @@ function easyPath() {
 function thinZombies() {      // not too many zombies on one screen: few at first, a few more every stage (same for online friends: uses the level seed)
   if (!CONFIG.calmer || LV.tutorial || LV.custom || LV.boss) return;
   const R = makeRng((LVSEED ^ 0x9e3779b9) >>> 0), per = Math.min(3.2, 0.9 + 0.2 * (G.stage - 1)), screens = LV.h > 40 ? LV.w * LV.h * T * T / (960 * 540) * 0.5 : LV.w * T / 960;
-  const zs = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static), cap = Math.max(3, Math.ceil(per * screens)); if (zs.length <= cap) return;
+  const dd = dm(), zs = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static), cap = Math.max(3, Math.ceil(per * dd.cnt * screens));
+  const grow = () => {      // Medium / Hard: more zombies in every level, placed next to the ones that are already there
+    if (!(dd.cnt > 1)) return; const now = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static), want = Math.min(Math.round(now.length * (dd.cnt - 1)), 70), R2 = makeRng((LVSEED ^ 0x1b873593) >>> 0), [sx0, sy0] = LV.start; let made = 0;
+    for (let t = 0; t < want * 8 && made < want && now.length; t++) { const e = now[R2.i(0, now.length - 1)], tx = e.tx + R2.pick([-4, -3, -2, 2, 3, 4]); if (tx < 2 || tx > LV.w - 3 || !solid(tx, e.fy) || solid(tx, e.fy - 1) || solid(tx, e.fy - 2)) continue; if (Math.abs(tx - sx0) < 9 && Math.abs(e.fy - sy0) < 6) continue; LV.ents.push({ k: 'z', type: e.type, tx, fy: e.fy }); made++; }
+  };
+  if (zs.length <= cap) { grow(); return; }
   const [sx, sy] = LV.start, near = e => Math.abs(e.tx - sx) < 14 && Math.abs(e.fy - sy) < 7, order = zs.map(e => [near(e) && G.stage <= 4 ? -1 : R(), e]).sort((a, b) => a[0] - b[0]), drop = new Set(order.slice(0, zs.length - cap).map(q => q[1]));
-  LV.ents = LV.ents.filter(e => !drop.has(e)); if (LV.horde && G.stage <= 4) LV.horde = LV.horde.slice(0, Math.ceil(LV.horde.length * (0.4 + 0.15 * G.stage)));
+  LV.ents = LV.ents.filter(e => !drop.has(e)); grow(); if (LV.horde && G.stage <= 4) LV.horde = LV.horde.slice(0, Math.ceil(LV.horde.length * (0.4 + 0.15 * G.stage)));
 }
 const mercy = () => CONFIG.calmer ? Math.min(1, 0.35 + 0.075 * (G.stage - 1)) : 1;      // early stages hurt less (stage 1 = half damage, normal from stage 6)
 function loadLevel(idx, retry, seed, mapId) {
@@ -4141,7 +4368,8 @@ function loadLevel(idx, retry, seed, mapId) {
   pwPick = null; pwPending = !L.tutorial && !L.custom;
 }
 function readInputSafe(i) { try { return readInput(i); } catch (e) { return {}; } }
-function startRun(n) { tryFullscreen(); G = newGame(n); let m; if (CONFIG.randomMaps) { MapBag.reset(); m = pickMap(1); } loadLevel(m === undefined ? 0 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Daily.bump('runs'); Rec.add('runs'); }
+function startRun(n) { Diff.ask(() => startRunNow(n)); }
+function startRunNow(n) { tryFullscreen(); G = newGame(n); G.diff = Diff.cur; let m; if (CONFIG.randomMaps) { MapBag.reset(); m = pickMap(1); } loadLevel(m === undefined ? 0 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Daily.bump('runs'); Rec.add('runs'); toast(DIFFS[G.diff].name + ' MODE', DIFFS[G.diff].col, 2.4); }
 // ================= CAREER (single player, no restart from stage 1) + DAILY GIFT =================
 const Career = {
   KEY: 'dd_career',
@@ -4149,7 +4377,7 @@ const Career = {
     try {
       const d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); if (!d || d.v !== 1 || !(d.stage >= 1) || d.stage > 9999) return null;
       const src = Array.isArray(d.guns) ? d.guns : [];
-      const guns = src.filter(g => g && typeof g.id === 'string' && GUNS[g.id] && g.id !== 'pistol').slice(0, 7).map(g => ({ id: g.id, lv: clamp(Math.floor(+g.lv || 0), 0, 5), mag: Math.max(0, Math.floor(+g.mag || 0)), res: Math.max(0, Math.floor(+g.res || 0)) }));
+      const guns = src.filter(g => g && typeof g.id === 'string' && GUNS[g.id] && g.id !== 'pistol').slice(0, MAX_GUNS - 1).map(g => ({ id: g.id, lv: clamp(Math.floor(+g.lv || 0), 0, 5), mag: Math.max(0, Math.floor(+g.mag || 0)), res: Math.max(0, Math.floor(+g.res || 0)) }));
       guns.unshift({ id: 'pistol', mag: GUNS.pistol.mag, res: Infinity }); const pg = src.find(g => g && g.id === 'pistol'); if (pg) guns[0].lv = clamp(Math.floor(+pg.lv || 0), 0, 5);
       const up = {}; for (const k of ['hp', 'armor', 'speed', 'rope', 'magnet']) up[k] = clamp(Math.floor(+(d.up && d.up[k]) || 0), 0, 20);
       const thr = {}; if (d.thr && typeof d.thr === 'object') for (const t of THROWS) { const n = Math.floor(+d.thr[t.id] || 0); if (n > 0) thr[t.id] = Math.min(99, n); }
@@ -4193,7 +4421,7 @@ const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 
 function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; CAREER_UI.psure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
 function startCareer(resume) {
   tryFullscreen(); const sv = resume ? Career.load() : null; if (!sv) Career.clear();
-  G = newGame(1); G.career = true;
+  G = newGame(1); G.career = true; G.diff = 1;      // career is always Medium
   if (sv) { const p = G.players[0]; G.stage = sv.stage; G.coins = sv.coins; p.guns = sv.guns; p.gi = sv.gi; p.bandages = sv.bandages; Object.assign(p.up, sv.up); p.hp = maxHp(p); p.shields = sv.sh; p.shield = sv.shp; p.throws = sv.thr; p.thrSel = sv.ts; p.abil = { own: sv.ab.own.slice(), eq: sv.ab.eq.slice(), cd: {} }; }
   G.coinStart = G.coins; MapBag.reset(); const m = CONFIG.randomMaps ? pickMap(G.stage) : undefined; if (!sv) Rec.add('runs');
   loadLevel(m === undefined ? (G.stage - 1) % 3 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Ach.check(G.stage);
@@ -4277,13 +4505,13 @@ function retryLevel() {      // game over = the run is over: start again from st
 }
 function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops again (harder) -> ...
   if (Net.online && !Net.isHost()) return;      // online: the host moves everyone on
-  G.stage++; if (!G.career && G.stage > G.best) { G.best = G.stage; saveBest(G.best); Account.saveBest(G.stage); }
+  G.stage++; if (!G.career && G.stage > G.best) { G.best = G.stage; saveBest(G.best); if (G.diff >= 1) Account.saveBest(G.stage); }
   if (G.career) { G.coinStart = G.coins; Ach.check(G.stage); }
   const lv = Math.min(5, Math.floor((G.stage - 1) / 2));
   for (const p of G.players) if (p.bot) for (const g of p.guns) g.lv = Math.max(g.lv || 0, lv);   // bots keep up
   const map = CONFIG.randomMaps ? pickMap(G.stage) : undefined, idx = map !== undefined ? MAPS[map].gen : (G.stage - 1) % 3, seed = (Math.random() * 4294967295) >>> 0;
   loadLevel(idx, false, seed, map); screen = 'play'; shopOpen = false;
-  if (Net.online) { Net.level = { stage: G.stage, idx, seed, map }; Net.send('level', Net.level); }
+  if (Net.online) { Net.level = { stage: G.stage, idx, seed, map, d: G.diff }; Net.send('level', Net.level); }
 }
 function toTitle() { Net.leave(); G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'title'; paused = false; shopOpen = false; emoteMenu = false; SFX.music('menu'); }
 const CLEAR_SHOP_BTN = [W / 2 - 210, 340, 200, 46], CLEAR_NEXT_BTN = [W / 2 + 10, 340, 200, 46], TUT_BTN = [W - 516, 14, 170, 42];
@@ -4321,7 +4549,7 @@ function onKey(code) {
   if (screen === 'create') {
     const ti = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(code);
     if (ti >= 0) { const t = ED_TOOLS[ti]; if (EDS.tool === ti && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = ti; }
-    else if (code === 'Escape' || code === 'Backspace') { if (EDS.optOpen) EDS.optOpen = false; else { edSave(true); screen = 'mylevels'; } }
+    else if (code === 'Escape' || code === 'Backspace') { if (EDS.pal) EDS.pal = false; else if (EDS.optOpen) EDS.optOpen = false; else { edSave(true); screen = 'mylevels'; } }
     return;
   }
   if (screen === 'mylevels') { if (code === 'Escape' || code === 'Backspace') screen = 'title'; else if (code === 'KeyN') myLevelsClick(MYL_NEW[0] + 5, MYL_NEW[1] + 5); return; }
@@ -4329,6 +4557,7 @@ function onKey(code) {
   if (screen === 'book') { bookKey(code); return; }
   if (screen === 'season') { seasonKey(code); return; }
   if (screen === 'skins' || screen === 'daily' || screen === 'ranks') { if (code === 'Escape' || code === 'Backspace' || code === 'Enter') screen = 'title'; return; }
+  if (screen === 'diff') { diffKey(code); return; }
   if (screen === 'controls') { if (code === 'Enter' || code === 'Space') startRun(menuSel + 1); else if (code === 'Escape' || code === 'Backspace') screen = 'title'; return; }
   if (screen === 'play') {
     if (emoteMenu === 'chat') {
@@ -4385,6 +4614,7 @@ function onClickMenu() {
   if (G.custom && (screen === 'lvdone' || screen === 'over')) { customEndClick(mouse.x, mouse.y); return; }
   if (screen === 'daily') { if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
   if (screen === 'careerwin') { if (G.endT > 0.8) { if (inRect(mouse.x, mouse.y, OVER_RETRY_BTN)) careerKeepGoing(); else if (inRect(mouse.x, mouse.y, OVER_MENU_BTN)) toTitle(); } return; }
+  if (screen === 'diff') { diffClick(mouse.x, mouse.y); mouse.l = false; return; }
   if (screen === 'careermenu') { if (Prestige.can() && inRect(mouse.x, mouse.y, CAREER_PRES)) { if (CAREER_UI.psure) Prestige.go(); else CAREER_UI.psure = true; return; } if (inRect(mouse.x, mouse.y, CAREER_CONT)) startCareer(true); else if (inRect(mouse.x, mouse.y, CAREER_NEW)) { if (CAREER_UI.sure) startCareer(false); else CAREER_UI.sure = true; } else if (inRect(mouse.x, mouse.y, MENU_BACK)) screen = 'title'; return; }
   if (screen === 'reward') { if (inRect(mouse.x, mouse.y, REW_BTN)) rewardAct(); else if (inRect(mouse.x, mouse.y, MENU_BACK)) { Streak.got = 0; screen = 'daily'; } return; }
   if (screen === 'title' && inRect(mouse.x, mouse.y, careerBtn())) { openCareer(); return; }
@@ -4399,7 +4629,7 @@ function onClickMenu() {
   if (screen === 'lobby') {
     lobFriends().forEach((fr, i) => { if (inRect(mouse.x, mouse.y, lobFriend(i)) && !LOB.invited[fr.username]) { LOB.invited[fr.username] = true; LOB.msg = ''; Inbox.invite(fr.username).catch(e => { LOB.invited[fr.username] = false; LOB.msg = e.message; }); SFX.play('menu'); } });
     if (Net.quick) { if (inRect(mouse.x, mouse.y, LOB_BOTS)) playWithBots(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_Q)) toTitle(); return; }
-    if (Net.isHost() && inRect(mouse.x, mouse.y, LOB_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_P)) toTitle(); return;
+    if (Net.isHost() && inRect(mouse.x, mouse.y, LOB_DIFF)) { Net.diff = (Net.diff + 1) % 3; SFX.play('menu'); return; } if (Net.isHost() && inRect(mouse.x, mouse.y, LOB_START)) Net.start(); else if (inRect(mouse.x, mouse.y, LOB_LEAVE_P)) toTitle(); return;
   }
   if (screen === 'tutdone') { if (G.endT > 0.6) toTitle(); return; }
   if (screen === 'title') {
@@ -4611,7 +4841,33 @@ const THROWS = [
   { id: 'orb', name: 'Plasma Orb', price: 960, pack: 2, kind: 'orb', life: 3.2, dmg: 22, col: '#b36bff', blurb: 'a slow orb that shreds everything it touches' },
   { id: 'nuke', name: 'Mini Nuke', price: 1100, pack: 1, kind: 'blast', fuse: 2, r: 360, dmg: 320, col: '#ffd84a', nuke: true, blurb: 'wipes out the whole area' },
   { id: 'vortex', name: 'Doom Vortex', price: 1250, pack: 1, kind: 'hole', fuse: 1, r: 380, life: 5, pull: 340, dps: 45, blast: { r: 260, dmg: 220 }, col: '#ff3a7a', blurb: 'the ultimate black hole' },
+  { id: 'mini', name: 'Mini Frag', price: 20, pack: 5, kind: 'blast', fuse: 0.8, r: 60, dmg: 30, col: '#8aa84a', blurb: 'small, quick and cheap' },
+  { id: 'lemon', name: 'Lemon Bomb', price: 70, pack: 3, kind: 'blast', fuse: 1.5, r: 100, dmg: 55, col: '#ffe14d', blurb: 'sour surprise, medium blast' },
+  { id: 'firecr', name: 'Firecrackers', price: 90, pack: 3, kind: 'cluster', fuse: 0.9, n: 8, r: 45, dmg: 18, col: '#ff4a4a', blurb: 'a pack of 8 tiny bangs' },
+  { id: 'bigpipe', name: 'Big Pipe Bomb', price: 150, pack: 2, kind: 'blast', imp: true, fuse: 4, r: 110, dmg: 90, col: '#6a7080', blurb: 'blows up on the first zombie it hits' },
+  { id: 'icek', name: 'Ice Knives', price: 120, pack: 4, kind: 'knives', n: 4, dmg: 30, col: '#bfe8ff', blurb: '4 cold knives in a fan' },
+  { id: 'ninja', name: 'Ninja Stars', price: 140, pack: 4, kind: 'knives', n: 5, dmg: 26, col: '#a8a8c8', blurb: '5 spinning stars' },
+  { id: 'glue', name: 'Glue Bomb', price: 100, pack: 3, kind: 'freeze', fuse: 1, r: 150, stun: 0.5, slow: 6, dmg: 5, col: '#f0e0a0', blurb: 'zombies get stuck and slow' },
+  { id: 'smoke', name: 'Smoke Bomb', price: 110, pack: 3, kind: 'flash', fuse: 0.9, r: 200, stun: 1.8, dmg: 0, col: '#b8b8c8', blurb: 'a cloud that confuses zombies' },
+  { id: 'sparkler', name: 'Sparkler', price: 160, pack: 3, kind: 'shock', fuse: 0.8, n: 3, dmg: 25, col: '#ffd0a0', blurb: 'zaps 3 zombies' },
+  { id: 'lava', name: 'Lava Flask', price: 210, pack: 3, kind: 'fire', imp: true, fuse: 4, r: 110, life: 5, dps: 42, col: '#e8501a', blurb: 'a puddle of hot lava' },
+  { id: 'acid', name: 'Acid Flask', price: 220, pack: 3, kind: 'gas', fuse: 1, r: 90, life: 5, dps: 30, col: '#a8e84a', blurb: 'a short strong acid cloud' },
+  { id: 'dryice', name: 'Dry Ice', price: 240, pack: 3, kind: 'freeze', fuse: 1, r: 200, stun: 3.2, slow: 4, dmg: 20, col: '#d8f4ff', blurb: 'freezes a wide area' },
+  { id: 'static', name: 'Static Orb', price: 270, pack: 3, kind: 'orb', life: 2.4, dmg: 16, col: '#c8b0ff', blurb: 'a small orb that buzzes zombies' },
+  { id: 'trip', name: 'Trip Mine', price: 190, pack: 4, kind: 'mine', r: 90, dmg: 80, col: '#6a7a5a', blurb: 'a small mine, cheap and quick' },
+  { id: 'bigmine', name: 'Heavy Mine', price: 310, pack: 2, kind: 'mine', r: 150, dmg: 170, col: '#3a4a5a', blurb: 'a big mine with a big boom' },
+  { id: 'pogo', name: 'Pogo Bomb', price: 320, pack: 3, kind: 'bounce', fuse: 4, bounces: 5, r: 55, dmg: 28, col: '#ff8ae0', blurb: 'bounces 5 times, boom each time' },
+  { id: 'swirl', name: 'Mini Hole', price: 350, pack: 2, kind: 'hole', fuse: 1, r: 200, life: 2.2, pull: 260, dps: 18, blast: { r: 90, dmg: 70 }, col: '#7a5ad8', blurb: 'a little black hole' },
+  { id: 'thunder', name: 'Thunder Ball', price: 400, pack: 2, kind: 'shock', fuse: 1.2, n: 8, dmg: 70, col: '#fff08a', blurb: 'lightning jumps to 8 zombies' },
+  { id: 'meteor', name: 'Meteor Call', price: 520, pack: 2, kind: 'strike', fuse: 1, n: 5, r: 110, dmg: 120, col: '#ff9a3a', blurb: '5 huge rocks fall from the sky' },
+  { id: 'carpet', name: 'Carpet Bomb', price: 600, pack: 2, kind: 'strike', fuse: 1, n: 12, r: 70, dmg: 60, col: '#c8a850', blurb: '12 bombs in a long line' },
+  { id: 'medkit', name: 'Med Pack', price: 280, pack: 3, kind: 'heal', fuse: 0.8, r: 160, heal: 30, col: '#8aff9a', blurb: 'heals you and friends (+30)' },
+  { id: 'burst', name: 'Life Burst', price: 720, pack: 2, kind: 'heal', fuse: 1.4, r: 300, heal: 90, col: '#4aff8a', blurb: 'a big healing burst (+90)' },
+  { id: 'razor', name: 'Razor Ring', price: 440, pack: 4, kind: 'boomerang', dmg: 60, col: '#e0e8f0', blurb: 'a sharp ring that comes back' },
+  { id: 'minitesla', name: 'Mini Tesla', price: 480, pack: 2, kind: 'tesla', r: 220, life: 6, dmg: 16, col: '#9ff8ff', blurb: 'a small coil that zaps for 6 s' },
+  { id: 'sun', name: 'Sun Bomb', price: 1400, pack: 1, kind: 'blast', fuse: 2.5, r: 300, dmg: 260, col: '#ffb020', blurb: 'a blazing blast, nearly a nuke' },
 ];
+THROWS.sort((a, b) => a.price - b.price);      // the shop lists them from cheap to expensive
 const THROW_BY = {}; THROWS.forEach(t => { THROW_BY[t.id] = t; });
 function cycleThrow(p) {
   const own = THROWS.filter(t => p.throws[t.id] > 0); if (!own.length) { p.thrSel = null; return; }
@@ -4821,7 +5077,33 @@ const ABILS = [
   { id: 'over', name: 'Overcharge', tag: 'OVR', price: 1660, cd: 35, col: '#ffb000', blurb: '+120% damage for 5 s', use: p => ampBuff(p, 5, 2.2) },
   { id: 'tstop', name: 'Time Stop', tag: 'STP', price: 1780, cd: 45, col: '#cfeeff', blurb: 'freezes every zombie for 4 s', use: p => { G.flashW = Math.max(G.flashW || 0, 0.2); for (const z of G.zs) if (!z.dead) zStatus(z, { stun: 4, ice: true }); ring(p.x + p.w / 2, p.y + p.h / 2, 600, '#cfeeff'); SFX.play('slowmo'); } },
   { id: 'phoenix', name: 'Phoenix', tag: 'PHX', price: 1900, cd: 90, col: '#ff8a3a', blurb: 'if you would die, you come back instead (once)', use: p => { p.phoenix = true; p.shield = Math.min(SHIELD.cap, p.shield + 20); ring(p.x + p.w / 2, p.y + p.h / 2, 70, '#ff8a3a'); toast('PHOENIX is ready!', '#ff8a3a', 2); } },
+  { id: 'dash2', name: 'Long Dash', tag: 'DS2', price: 125, cd: 6, col: '#5ad1ff', blurb: 'a long dash, you cannot be hit', use: p => { p.dashT = 0.35; p.dashDir = p.face >= 0 ? 1 : -1; p.inv = Math.max(p.inv, 0.45); dust(p.x + p.w / 2, p.y + p.h, 8); } },
+  { id: 'hop', name: 'Mini Hop', tag: 'HOP', price: 40, cd: 2, col: '#9aff9a', blurb: 'a quick small hop', use: p => { p.vy = -650; p.vx = (p.face >= 0 ? 1 : -1) * 200; p.noCut = 0.4; p.hang = null; dust(p.x + p.w / 2, p.y + p.h, 5); } },
+  { id: 'turbo', name: 'Turbo', tag: 'TRB', price: 180, cd: 12, col: '#ffcf4a', blurb: 'run 80% faster for 6 s', use: p => hasteBuff(p, 6, 1.8) },
+  { id: 'patch', name: 'Patch Up', tag: 'PAT', price: 60, cd: 8, col: '#ff8aa8', blurb: 'heal 15 right now', use: p => { healPlayer(p, 15); SFX.play('heal'); } },
+  { id: 'bigheal', name: 'Big Heal', tag: 'BHL', price: 325, cd: 30, col: '#ff5a7a', blurb: 'heal 50 right now', use: p => { healPlayer(p, 50); SFX.play('heal'); } },
+  { id: 'bar2', name: 'Big Barrier', tag: 'BB2', price: 300, cd: 22, col: '#4ac0ff', blurb: '+35 shield instantly', use: p => { p.shield = Math.min(SHIELD.cap, p.shield + 35); p.shieldFlash = 0.5; ring(p.x + p.w / 2, p.y + p.h / 2, 60, '#5ad1ff'); numPop(p.x + p.w / 2, p.y - 12, '+35 SHIELD', '#5ad1ff'); } },
+  { id: 'bar3', name: 'Mini Barrier', tag: 'MB3', price: 55, cd: 6, col: '#7ad8ff', blurb: '+10 shield instantly', use: p => { p.shield = Math.min(SHIELD.cap, p.shield + 10); p.shieldFlash = 0.4; numPop(p.x + p.w / 2, p.y - 12, '+10 SHIELD', '#5ad1ff'); } },
+  { id: 'shock2', name: 'Mini Shockwave', tag: 'SH2', price: 70, cd: 5, col: '#ffe08a', blurb: 'a small push that hurts', use: p => { ring(p.x + p.w / 2, p.y + p.h / 2, 120, '#ffd84a'); shake(5); SFX.play('slam', 0.05); abHit(p, 120, 20, 380); } },
+  { id: 'shock3', name: 'Mega Shockwave', tag: 'SH3', price: 420, cd: 14, col: '#ffb02a', blurb: 'a huge shockwave', use: p => { ring(p.x + p.w / 2, p.y + p.h / 2, 300, '#ffb02a'); shake(12); SFX.play('slam'); abHit(p, 300, 60, 700); } },
+  { id: 'snap', name: 'Cold Snap', tag: 'SNP', price: 260, cd: 10, col: '#aef0ff', blurb: 'freezes zombies close to you', use: p => { ring(p.x + p.w / 2, p.y + p.h / 2, 180, '#9be8ff'); abHit(p, 180, 10, 0, { stun: 1.8, slow: 3, ice: true }); SFX.play('boom', 0.05); } },
+  { id: 'spark', name: 'Spark Ring', tag: 'SPK', price: 150, cd: 7, col: '#ffa04a', blurb: 'a small ring of fire', use: p => { ring(p.x + p.w / 2, p.y + p.h / 2, 150, '#ff7a2a'); abHit(p, 150, 18, 120, { burn: 2 }); SFX.play('boom', 0.05); } },
+  { id: 'bolt2', name: 'Chain Bolt', tag: 'CB2', price: 380, cd: 12, col: '#fff27a', blurb: 'lightning hits 8 zombies', use: p => abLightning(p, 8, 45) },
+  { id: 'bolt3', name: 'Mini Bolt', tag: 'MB4', price: 90, cd: 5, col: '#fff7a8', blurb: 'lightning hits 3 zombies', use: p => abLightning(p, 3, 40) },
+  { id: 'surge', name: 'Power Surge', tag: 'SRG', price: 220, cd: 18, col: '#ff9a4a', blurb: '+30% damage for 12 s', use: p => ampBuff(p, 12, 1.3) },
+  { id: 'glass', name: 'Glass Cannon', tag: 'GLS', price: 455, cd: 40, col: '#ff4a6a', blurb: 'double damage for 8 s', use: p => ampBuff(p, 8, 2) },
+  { id: 'frenzy', name: 'Frenzy', tag: 'FRZ', price: 250, cd: 28, col: '#ffe04a', blurb: 'shoot much faster for 10 s', use: p => { p.rapidT = 10; } },
+  { id: 'thirst', name: 'Blood Drinker', tag: 'BLD', price: 340, cd: 30, col: '#d02a4a', blurb: 'kills heal you for 14 s', use: p => { p.vampT = 14; p.vampAcc = 0; } },
+  { id: 'regen2', name: 'Fast Regen', tag: 'RG2', price: 285, cd: 40, col: '#7aff9a', blurb: 'heal over time for 16 s', use: p => { p.regenT = 16; } },
+  { id: 'shadow', name: 'Shadow Step', tag: 'SHD', price: 205, cd: 10, col: '#9a8ad8', blurb: 'ghost form for 1.5 s', use: p => { p.ghostT = 1.5; p.inv = Math.max(p.inv, 1.5); } },
+  { id: 'tur1', name: 'Quick Turret', tag: 'TQ1', price: 120, cd: 16, col: '#c8d0e0', blurb: 'one turret for 30 s', use: p => { if (!abTurrets(p, 1, 30)) numPop(p.x + p.w / 2, p.y - 12, 'too many turrets', '#aaa'); } },
+  { id: 'mud', name: 'Mud Field', tag: 'MUD', price: 130, cd: 9, col: '#a88a5a', blurb: 'slows zombies around you', use: p => { ring(p.x + p.w / 2, p.y + p.h / 2, 300, '#a88a5a'); zones_slow(p, 300, 5); } },
+  { id: 'pulse', name: 'Freeze Pulse', tag: 'FPL', price: 520, cd: 26, col: '#cfeeff', blurb: 'stuns every zombie close by', use: p => { for (const z of G.zs) if (!z.dead && Math.hypot(z.x - p.x, z.y - p.y) < 350) zStatus(z, { stun: 3, ice: true }); ring(p.x + p.w / 2, p.y + p.h / 2, 350, '#cfeeff'); SFX.play('boom', 0.05); } },
+  { id: 'vac', name: 'Coin Vacuum', tag: 'VAC', price: 195, cd: 8, col: '#ffd84a', blurb: 'sucks in all coins and items', use: p => ABIL_BY.pull.use(p) },
+  { id: 'starfall', name: 'Star Fall', tag: 'STR', price: 600, cd: 22, col: '#ffe880', blurb: 'three heavy stars fall', use: p => { addZone({ k: 'strike', x: p.x + p.w / 2, y: p.y - 100, r: 120, left: 3, dmg: 120 * gearMul(), owner: p, life: 4 }); SFX.play('horde', 0.1); } },
+  { id: 'hero', name: 'Hero Mode', tag: 'HRO', price: 700, cd: 45, col: '#ffd21e', blurb: 'faster, stronger and a bit of shield', use: p => { ampBuff(p, 6, 1.3); hasteBuff(p, 6, 1.3); p.shield = Math.min(SHIELD.cap, p.shield + 15); ring(p.x + p.w / 2, p.y + p.h / 2, 80, '#ffd21e'); toast('HERO MODE!', '#ffd21e', 1.6); } },
 ];
+ABILS.sort((a, b) => a.price - b.price);
 const ABIL_BY = {}; ABILS.forEach(a => { ABIL_BY[a.id] = a; });
 function useAbility(p, slot) {
   if (!p || p.dead || p.downed || !p.abil) return false; const id = p.abil.eq[slot], d = id && ABIL_BY[id]; if (!d) return false;
@@ -5029,6 +5311,7 @@ function stepPlayer(p, raw, dt) {
       else { p.search.t += dt * (p.role === 'engineer' ? 2.5 : 1); if (p.search.t >= C.searchTime) { openFurn(p.search.f); p.search = null; } }
     } else if (inp.useP && near) { p.search = { f: near, t: 0 }; SFX.play('search'); }
   }
+  if (inp.useP && !p.bot && p.guns.length >= MAX_GUNS) { const fg = floorGunNear(p); if (fg) takeFloorGun(p, fg); }      // PICK UP
   if (inp.useP && !p.bot && pullNearLever(p)) { /* pulled a lever */ }
   // --- locked doors ---
   for (const d of G.doors) {
@@ -5243,7 +5526,7 @@ function hurtPlayer(p, dmg, dir, raw) {
   if (!p || p.inv > 0 || screen !== 'play' || p.hp <= 0 || p.dead || p.downed) return;
   if (p.petGuard && !raw && dmg > 0) { p.petGuard = 0; numPop(p.x + p.w / 2, p.y - 10, 'BLOCKED!', '#5ad1ff'); p.inv = CONFIG.iframes * 0.6; return; }
   if (p === G.players[0] && dmg > 0) G.lvlHits = (G.lvlHits || 0) + 1;      // for 'a level without a hit'
-  if (raw) dmg *= mercy(); else dmg *= squadDmg() * mercy() * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
+  if (raw) dmg *= mercy(); else dmg *= squadDmg() * mercy() * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * dm().dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
   misHit(p);
   if (p.shield > 0) {      // the shield soaks up damage first
     const ab = Math.min(p.shield, dmg); p.shield -= ab; dmg -= ab; p.shieldFlash = 0.35; numPop(p.x + p.w / 2, p.y - 6, '-' + Math.round(ab), '#5ad1ff'); burst(p.x + p.w / 2, p.y + 20, 6, { colors: ['#5ad1ff', '#ffffff'], smin: 80, smax: 220, life: 0.3 }); SFX.play('stun', 0.05);
@@ -5322,7 +5605,9 @@ function pickup(it, p) {
   if (it.type === 'gun') {
     const gd = GUNS[it.gun], own = p.guns.find(g => g.id === it.gun);
     if (own) { own.res += gd.ammo * 2; numPop(cx, cy, '+' + gd.name + ' ammo', '#ffe07a'); SFX.play('pickup'); }
-    else { giveGun(p, it.gun); toast(p.name + ' got the ' + gd.name + '!', '#ffe07a'); SFX.play('gun'); }
+    else if (!p.bot && p.guns.length >= MAX_GUNS) { it.ask = G.t; return false; }      // bag full: it stays on the floor until you press PICK UP
+    else if (p.bot) { giveGun(p, it.gun); toast(p.name + ' got the ' + gd.name + '!', '#ffe07a'); SFX.play('gun'); }
+    else { giveGun(p, it.gun, it.keep ? it.keep.res : undefined, { lv: it.keep ? it.keep.lv : 0, mag: it.keep ? it.keep.mag : undefined, keepHeld: true }); SFX.play('gun'); }
     return true;
   }
   if (it.type === 'key') {
@@ -5399,6 +5684,7 @@ const PLACE_NAMES = { g0: 'ROOFTOPS', 'b-hotel': 'HOTELS', 'b-office': 'OFFICE T
 const GEN_WORLD = { 0: 'rooftops', 2: 'garage', 3: 'tower', 4: 'subway', 5: 'prison', 6: 'factory', 7: 'graveyard', 8: 'stadium', 9: 'moon', 10: 'lab', 11: 'ice', 12: 'stampede', 13: 'hive', 14: 'shaft', 15: 'crypt', 16: 'bridge', 17: 'temple', 18: 'flood', 19: 'warp', 20: 'warehouse', 21: 'tesla', 22: 'swamp', 23: 'bunker', 24: 'train', 25: 'warzone',
   26: 'quicksand', 27: 'crumble', 28: 'conveyor', 29: 'updraft', 30: 'zipline', 31: 'boulder', 32: 'spring', 33: 'piston', 34: 'minecart', 35: 'wreck', 36: 'shipwreck', 37: 'waterfall', 38: 'floes', 39: 'lava', 40: 'tornado', 41: 'blizzard', 42: 'sandstorm', 43: 'monsoon', 44: 'fogmarsh', 45: 'tide' };
 const placeKey = m => m.gen === 1 ? 'b-' + m.kind : 'g' + m.gen;
+THEMED.forEach((sp, i) => { PLACE_NAMES['g' + (46 + i)] = sp.sub; GEN_WORLD[46 + i] = sp.key; });
 const BOOK_PLACES = []; { const at = {}; MAPS.forEach((m, i) => { const k = placeKey(m); if (!at[k]) { at[k] = { key: k, name: PLACE_NAMES[k] || m.name, world: m.gen === 1 ? m.kind : GEN_WORLD[m.gen] || 'rooftops', maps: [] }; BOOK_PLACES.push(at[k]); } at[k].maps.push(i); }); }
 const PLACE_OF = MAPS.map(m => BOOK_PLACES.findIndex(p => p.key === placeKey(m)));
 // ----- the stats, in the order the book shows them -----
@@ -5555,12 +5841,12 @@ const Season = {
 const BOOK_TABS = ['stats', 'bosses', 'zombies', 'guns', 'maps'], BOOK_TAB_LBL = ['STATS', 'BOSSES', 'ZOMBIES', 'GUNS', 'MAPS'];
 const BK = { tab: 'stats', page: 0 };
 const BOOK_TAB = n => [W / 2 - 394 + n * 158, 56, 150, 34];
-const bookCard = i => [W / 2 - 453 + (i % 6) * 152, 102 + Math.floor(i / 6) * 180, 144, 172];
-const gunCard = i => [W / 2 - 453 + (i % 5) * 182, 102 + Math.floor(i / 5) * 120, 174, 112];
-const mapCard = i => [W / 2 - 453 + (i % 4) * 228, 102 + Math.floor(i / 4) * 120, 220, 112];
+const bookCard = i => [W / 2 - 453 + (i % 5) * 182, 102 + Math.floor(i / 5) * 180, 174, 172];
+const gunCard = i => [W / 2 - 453 + (i % 4) * 228, 102 + Math.floor(i / 4) * 120, 220, 112];
+const mapCard = i => [W / 2 - 453 + (i % 3) * 304, 102 + Math.floor(i / 3) * 120, 296, 112];
 const BOOK_BTN = [16, 66, 150, 42], SEASON_BTN = [16, 118, 150, 42];
 const bookList = () => BK.tab === 'bosses' ? BOOK_BOSSES : BK.tab === 'zombies' ? BOOK_Z : BK.tab === 'guns' ? BOOK_GUNS : BK.tab === 'maps' ? BOOK_PLACES : [];
-const bookPer = () => BK.tab === 'guns' ? 15 : 12;
+const bookPer = () => BK.tab === 'guns' ? 12 : BK.tab === 'maps' ? 9 : 10;      // bigger cards, fewer per page (the old ones were hard to read)
 const bookPages = () => BK.tab === 'stats' ? 1 : Math.ceil(bookList().length / bookPer());
 function openBook() { BK.page = 0; screen = 'book'; try { Awards.check(); } catch (e) {} }
 const SIL = new Map();      // dark shapes of things you have not found yet (drawn once, then reused)
@@ -5637,54 +5923,54 @@ function medal(kind, x, y, r, got) {      // a round award medal with its pictur
 }
 function drawBook() {
   trRoom = 118; heading('BOOK', 36, UI.text, 32); drawBankPill();
-  BOOK_TAB_LBL.forEach((lab, n) => button(BOOK_TAB(n), lab, { size: 13, primary: BOOK_TABS[n] === BK.tab }));
+  BOOK_TAB_LBL.forEach((lab, n) => button(BOOK_TAB(n), lab, { size: 17, primary: BOOK_TABS[n] === BK.tab }));
   const pages = bookPages(); BK.page = clamp(BK.page, 0, pages - 1); const t = G ? G.t : 0;
   if (BK.tab === 'stats') drawBookStats(t);
   else if (BK.tab === 'bosses') {
-    const base = BK.page * 12; BOOK_BOSSES.slice(base, base + 12).forEach((d, j) => {
+    const base = BK.page * 10; BOOK_BOSSES.slice(base, base + 10).forEach((d, j) => {
       const r = bookCard(j), n = Rec.boss[d.id] || 0, met = n > 0, cx = r[0] + r[2] / 2, accent = d.final ? '#e0262c' : met ? d.pa : '#8a94c8', hv = inRect(mouse.x, mouse.y, r); const y0 = r[1] - (hv && met ? 3 : 0);
       panel(r[0], y0, r[2], r[3], { fill: met ? '#ffffff' : '#eef0fb', border: accent, accent });
-      ui(d.final ? 'FINAL BOSS' : '#' + (base + j + 1) + '  ' + String(d.species).toUpperCase(), cx, y0 + 12, 9, d.final ? '#e0262c' : '#5b6394', 'center', 900);
+      ui(d.final ? 'FINAL BOSS' : '#' + (base + j + 1) + '  ' + String(d.species).toUpperCase(), cx, y0 + 12, 12, d.final ? '#e0262c' : '#5b6394', 'center', 900);
       ctx.save(); rr(r[0] + 6, y0 + 20, r[2] - 12, 92, 10); ctx.clip(); const bg = ctx.createLinearGradient(0, y0 + 20, 0, y0 + 112); bg.addColorStop(0, met ? mixHex(d.pb || '#334', '#ffffff', 0.75) : '#dfe3f6'); bg.addColorStop(1, met ? mixHex(d.pa || '#556', '#ffffff', 0.55) : '#c8cdea'); ctx.fillStyle = bg; ctx.fillRect(r[0], y0 + 20, r[2], 92);
       if (met) drawBookBoss(d, cx, y0 + 106, r[2] - 18, 80, t + j); else { const sil = silOf('b' + d.id, 132, 92, () => drawBookBoss(d, 66, 86, 114, 80, 0.5)); if (sil) ctx.drawImage(sil, cx - 66, y0 + 20, 132, 92); }
       ctx.restore(); rr(r[0] + 6, y0 + 20, r[2] - 12, 92, 10); ctx.strokeStyle = 'rgba(22,26,51,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-      const nm = met ? d.name : '???'; ui(nm, cx, y0 + 123, nm.length > 18 ? 9 : nm.length > 13 ? 10 : 12, INK, 'center', 900);
-      const sub = met ? String(d.sub || '') : 'not beaten yet'; ui(sub.length > 26 ? sub.slice(0, 25) + '.' : sub, cx, y0 + 137, 8, '#5b6394', 'center', 700);
-      pill(cx, y0 + 158, met ? 'BEATEN x' + fmtN(n) : 'NOT BEATEN', met ? UI.green : '#8a94c8', 'center', 9);
+      const nm = met ? d.name : '???'; ui(nm, cx, y0 + 123, nm.length > 20 ? 11 : nm.length > 15 ? 12 : nm.length > 12 ? 14 : 16, INK, 'center', 900);
+      const sub = met ? String(d.sub || '') : 'not beaten yet'; ui(sub.length > 22 ? sub.slice(0, 21) + '.' : sub, cx, y0 + 138, 12, '#5b6394', 'center', 700);
+      pill(cx, y0 + 158, met ? 'BEATEN x' + fmtN(n) : 'NOT BEATEN', met ? UI.green : '#8a94c8', 'center', 12);
     });
-    ui('Beat bosses to fill your book  ·  ' + Rec.bossTypes() + ' / ' + BOSS_DEFS.length + ' bosses' + (Rec.boss.final ? '  +  OMEGA' : ''), W / 2, 466, 11, UI.dim, 'center', 700);
+    ui('Beat bosses to fill your book  ·  ' + Rec.bossTypes() + ' / ' + BOSS_DEFS.length + ' bosses' + (Rec.boss.final ? '  +  OMEGA' : ''), W / 2, 470, 14, UI.dim, 'center', 700);
   } else if (BK.tab === 'zombies') {
-    const base = BK.page * 12; BOOK_Z.slice(base, base + 12).forEach((ty, j) => {
+    const base = BK.page * 10; BOOK_Z.slice(base, base + 10).forEach((ty, j) => {
       const r = bookCard(j), n = Rec.zom[ty] || 0, met = n > 0, d = ZTYPES[ty], cx = r[0] + r[2] / 2, accent = met ? (d.shirt || '#5b6394') : '#8a94c8', hv = inRect(mouse.x, mouse.y, r); const y0 = r[1] - (hv && met ? 3 : 0);
       panel(r[0], y0, r[2], r[3], { fill: met ? '#ffffff' : '#eef0fb', border: accent, accent });
-      const st = UNLOCK[ty] || 1; ui(st > 1 ? 'FROM STAGE ' + st : 'FROM STAGE 1', cx, y0 + 12, 9, '#5b6394', 'center', 900);
+      const st = UNLOCK[ty] || 1; ui(st > 1 ? 'FROM STAGE ' + st : 'FROM STAGE 1', cx, y0 + 12, 12, '#5b6394', 'center', 900);
       ctx.save(); rr(r[0] + 6, y0 + 20, r[2] - 12, 92, 10); ctx.clip(); const bg = ctx.createLinearGradient(0, y0 + 20, 0, y0 + 112); bg.addColorStop(0, met ? '#dff4d8' : '#dfe3f6'); bg.addColorStop(1, met ? '#b8e0a8' : '#c8cdea'); ctx.fillStyle = bg; ctx.fillRect(r[0], y0 + 20, r[2], 92);
       ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(r[0], y0 + 102, r[2], 10);
       if (met) drawBookZombie(ty, cx, y0 + 104, r[2] - 20, 76, t * (1 + j * 0.03)); else { const sil = silOf('z' + ty, 132, 92, () => drawBookZombie(ty, 66, 84, 112, 76, 0.4)); if (sil) ctx.drawImage(sil, cx - 66, y0 + 20, 132, 92); }
       ctx.restore(); rr(r[0] + 6, y0 + 20, r[2] - 12, 92, 10); ctx.strokeStyle = 'rgba(22,26,51,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-      ui(met ? ty.toUpperCase() : '???', cx, y0 + 123, 13, INK, 'center', 900); ui(met ? 'HP ' + d.hp + '  ·  SPEED ' + d.speed : 'not squashed yet', cx, y0 + 137, 8, '#5b6394', 'center', 700);
-      pill(cx, y0 + 158, met ? 'SQUASHED x' + fmtN(n) : 'NOT MET', met ? UI.green : '#8a94c8', 'center', 9);
+      ui(met ? ty.toUpperCase() : '???', cx, y0 + 123, ty.length > 11 ? 14 : 17, INK, 'center', 900); ui(met ? 'HP ' + d.hp + '  ·  SPEED ' + d.speed : 'not squashed yet', cx, y0 + 138, 12, '#5b6394', 'center', 700);
+      pill(cx, y0 + 158, met ? 'SQUASHED x' + fmtN(n) : 'NOT MET', met ? UI.green : '#8a94c8', 'center', 12);
     });
-    ui('Squash every kind of zombie  ·  ' + Rec.zTypes() + ' / ' + BOOK_Z.length + ' kinds', W / 2, 466, 11, UI.dim, 'center', 700);
+    ui('Squash every kind of zombie  ·  ' + Rec.zTypes() + ' / ' + BOOK_Z.length + ' kinds', W / 2, 470, 14, UI.dim, 'center', 700);
   } else if (BK.tab === 'guns') {
-    const base = BK.page * 15; BOOK_GUNS.slice(base, base + 15).forEach((id, j) => {
+    const base = BK.page * 12; BOOK_GUNS.slice(base, base + 12).forEach((id, j) => {
       const r = gunCard(j), g = GUNS[id], got = !!Rec.guns[id], tier = GUN_TIERS[g.tier || 0] || GUN_TIERS[0], cx = r[0] + r[2] / 2;
       panel(r[0], r[1], r[2], r[3], { fill: got ? '#ffffff' : '#eef0fb', border: got ? tier.col : '#8a94c8', accent: got ? tier.col : '#8a94c8' });
-      ui(tier.name, cx, r[1] + 11, 8, got ? mixHex(tier.col, '#000000', 0.25) : '#8a94c8', 'center', 900);
-      if (got) drawBookGun(id, cx, r[1] + 46, 2.3); else { const sil = silOf('g' + id, 170, 74, () => drawBookGun(id, 85, 40, 2.3)); if (sil) ctx.drawImage(sil, cx - 85, r[1] + 6, 170, 74); }
-      const nm = got ? g.name.toUpperCase() : '???'; ui(nm, cx, r[1] + 80, nm.length > 18 ? 10 : 12, INK, 'center', 900);
-      ui(got ? 'DMG ' + Math.round(g.dmg) + (g.pellets > 1 ? 'x' + g.pellets : '') + '  ·  MAG ' + g.mag : 'not found yet', cx, r[1] + 97, 9, got ? '#5b6394' : '#8a94c8', 'center', 800);
+      ui(tier.name, cx, r[1] + 12, 12, got ? mixHex(tier.col, '#000000', 0.25) : '#8a94c8', 'center', 900);
+      if (got) drawBookGun(id, cx, r[1] + 38, 2.3); else { const sil = silOf('g' + id, 170, 74, () => drawBookGun(id, 85, 40, 2.3)); if (sil) ctx.drawImage(sil, cx - 85, r[1] - 2, 170, 74); }
+      const nm = got ? g.name.toUpperCase() : '???'; ui(nm, cx, r[1] + 83, nm.length > 20 ? 12 : nm.length > 16 ? 14 : 16, INK, 'center', 900);
+      ui(got ? 'DMG ' + Math.round(g.dmg) + (g.pellets > 1 ? 'x' + g.pellets : '') + '  ·  MAG ' + g.mag : 'not found yet', cx, r[1] + 101, 13, got ? '#5b6394' : '#8a94c8', 'center', 800);
     });
-    ui('Find guns in the shop, crates and cabinets  ·  ' + Rec.gunsFound() + ' / ' + BOOK_GUNS.length + ' found', W / 2, 466, 11, UI.dim, 'center', 700);
+    ui('Find guns in the shop, crates and cabinets  ·  ' + Rec.gunsFound() + ' / ' + BOOK_GUNS.length + ' found', W / 2, 470, 14, UI.dim, 'center', 700);
   } else {
-    const base = BK.page * 12; BOOK_PLACES.slice(base, base + 12).forEach((pl, j) => {
+    const base = BK.page * 9; BOOK_PLACES.slice(base, base + 9).forEach((pl, j) => {
       const r = mapCard(j), seen = !!Rec.places[pl.key], i = base + j, cx = r[0] + r[2] / 2, played = pl.maps.filter(m => Rec.maps[m]).length;
       panel(r[0], r[1], r[2], r[3], { fill: seen ? '#ffffff' : '#eef0fb', border: seen ? '#2f7bff' : '#8a94c8', accent: seen ? '#2f7bff' : '#8a94c8' });
       drawPlaceArt(pl, r[0] + 8, r[1] + 8, r[2] - 16, 62, seen, i);
-      ui(seen ? pl.name : '???', cx, r[1] + 84, pl.name.length > 16 ? 11 : 13, INK, 'center', 900);
-      ui(seen ? 'played ' + played + ' / ' + pl.maps.length + ' maps' : pl.maps.length + ' maps to discover', cx, r[1] + 100, 9, '#5b6394', 'center', 800);
+      ui(seen ? pl.name : '???', cx, r[1] + 83, pl.name.length > 22 ? 13 : pl.name.length > 17 ? 15 : 18, INK, 'center', 900);
+      ui(seen ? 'played ' + played + ' / ' + pl.maps.length + ' maps' : pl.maps.length + ' maps to discover', cx, r[1] + 100, 13, '#5b6394', 'center', 800);
     });
-    ui('Every map type you have played  ·  ' + Rec.placesSeen() + ' / ' + BOOK_PLACES.length + ' types  ·  ' + Rec.mapsSeen() + ' / ' + MAPS.length + ' maps', W / 2, 466, 11, UI.dim, 'center', 700);
+    ui('Every map type you have played  ·  ' + Rec.placesSeen() + ' / ' + BOOK_PLACES.length + ' types  ·  ' + Rec.mapsSeen() + ' / ' + MAPS.length + ' maps', W / 2, 470, 14, UI.dim, 'center', 700);
   }
   if (pages > 1) { button(LOCK_PREV, '<', {}); ui((BK.page + 1) + ' / ' + pages, W / 2, 499, 14, UI.text, 'center', 900); button(LOCK_NEXT, '>', {}); }
   button(MENU_BACK, 'BACK', { hint: 'Esc' }); trRoom = 0;
@@ -5701,17 +5987,17 @@ function drawBookStats(t) {
   ctx.save(); rr(px + 10, py + 10, 270, 128, 12); ctx.clip(); const bg = ctx.createLinearGradient(0, py + 10, 0, py + 138); bg.addColorStop(0, '#34439a'); bg.addColorStop(1, '#6a7ae0'); ctx.fillStyle = bg; ctx.fillRect(px + 10, py + 10, 270, 128);
   ctx.fillStyle = 'rgba(255,255,255,0.08)'; for (let k = 0; k < 6; k++) { circ(px + 30 + k * 50, py + 130, 30); ctx.fill(); } ctx.restore(); rr(px + 10, py + 10, 270, 128, 12); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
   try { drawAvatar(sk, px + 76, py + 126, 1.75); } catch (e) {}
-  { const was = uiSurf; uiSurf = 'force-dark'; ui(nm.length > 12 ? nm.slice(0, 12) : nm, px + 196, py + 40, 17, '#ffffff', 'center', 900); ui(sk.name, px + 196, py + 62, 10, '#c8d0ff', 'center', 800); uiSurf = was; }
+  { const was = uiSurf; uiSurf = 'force-dark'; ui(nm.length > 12 ? nm.slice(0, 12) : nm, px + 196, py + 40, 17, '#ffffff', 'center', 900); ui(sk.name, px + 196, py + 62, 12, '#c8d0ff', 'center', 800); uiSurf = was; }
   const lv = Rec.pr.lv; if (lv > 0) { for (let k = 0; k < Math.min(5, lv); k++) awGlyph('prestige', px + 196 - (Math.min(5, lv) - 1) * 9 + k * 18, py + 90, 0.62); pill(px + 196, py + 116, 'PRESTIGE ' + lv, UI.gold, 'center', 10); } else pill(px + 196, py + 100, 'NO PRESTIGE YET', '#c8d0ff', 'center', 9);
   const tiles = [['HIGHEST STAGE', fmtN(Math.max(G && !G.career ? G.best || 0 : 0, loadBest())), '#2f7bff'], ['CAREER BEST', fmtN(Ach.best || 0), '#2fb37a'], ['ZOMBIES', fmtN(Rec.s.kills || 0), '#4ab84a'], ['TIME PLAYED', fmtTime(Rec.s.playSec || 0), '#c050f0'], ['MOST COINS', fmtN(Rec.s.maxBank || Bank.coins), '#f0b000'], ['SEASON TIER', Season.info().tier + ' / 50', '#ff3a6a']];
-  tiles.forEach(([lab, val, col], i) => { const tx = px + 12 + (i % 2) * 136, ty = py + 150 + Math.floor(i / 2) * 66; rr(tx, ty, 130, 58, 10); ctx.fillStyle = mixHex(col, '#ffffff', 0.86); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); ui(lab, tx + 65, ty + 16, 9, mixHex(col, '#000000', 0.2), 'center', 900); ui(val, tx + 65, ty + 39, val.length > 9 ? 15 : 19, INK, 'center', 900); });
+  tiles.forEach(([lab, val, col], i) => { const tx = px + 12 + (i % 2) * 136, ty = py + 150 + Math.floor(i / 2) * 66; rr(tx, ty, 130, 58, 10); ctx.fillStyle = mixHex(col, '#ffffff', 0.86); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); ui(lab, tx + 65, ty + 16, 11, mixHex(col, '#000000', 0.2), 'center', 900); ui(val, tx + 65, ty + 39, val.length > 9 ? 15 : 19, INK, 'center', 900); });
   // numbers
   const nx = W / 2 - 154, ny = 102; panel(nx, ny, 300, 356, { fill: '#ffffff', border: '#2f7bff', accent: '#2f7bff' }); ui('YOUR NUMBERS', nx + 150, ny + 18, 13, '#2f7bff', 'center', 900);
-  STAT_ROWS.forEach(([k, lab, kind], i) => { const y = ny + 42 + i * 20.6; if (i % 2 === 0) { rr(nx + 10, y - 10, 280, 20, 6); ctx.fillStyle = '#f2f4fd'; ctx.fill(); } const v = Rec.s[k] || (k === 'maxBank' ? Bank.coins : 0); ui(lab, nx + 20, y, 12, '#2a3160', 'left', 800); const txv = kind === 'time' ? fmtTime(v) : fmtN(v); if (kind === 'coin') coinIcon(nx + 282 - uiW(txv, 12) - 12, y); ui(txv, nx + 282, y, 12, INK, 'right', 900); });
+  STAT_ROWS.forEach(([k, lab, kind], i) => { const y = ny + 42 + i * 20.6; if (i % 2 === 0) { rr(nx + 10, y - 10, 280, 20, 6); ctx.fillStyle = '#f2f4fd'; ctx.fill(); } const v = Rec.s[k] || (k === 'maxBank' ? Bank.coins : 0); ui(lab, nx + 20, y, 13, '#2a3160', 'left', 800); const txv = kind === 'time' ? fmtTime(v) : fmtN(v); if (kind === 'coin') coinIcon(nx + 282 - uiW(txv, 12) - 12, y); ui(txv, nx + 282, y, 12, INK, 'right', 900); });
   // collection
   const cx0 = W / 2 + 158, cy0 = 102, rows = bookCollection(); panel(cx0, cy0, 298, 356, { fill: '#ffffff', border: '#c050f0', accent: '#c050f0' });
   const pct = Math.floor(100 * rows.reduce((a, r) => a + Math.min(1, r[1] / r[2]), 0) / rows.length); ui('COLLECTION', cx0 + 14, cy0 + 18, 13, '#c050f0', 'left', 900); pill(cx0 + 284, cy0 + 18, pct + '% DONE', UI.gold, 'right', 10);
-  rows.forEach(([lab, have, all, col], i) => { const y = cy0 + 46 + i * 28.4; ui(lab, cx0 + 14, y, 11, '#3a4170', 'left', 800); ui(fmtN(have) + ' / ' + fmtN(all), cx0 + 284, y, 11, INK, 'right', 900); pbar(cx0 + 14, y + 8, 270, 9, have / all, col); });
+  rows.forEach(([lab, have, all, col], i) => { const y = cy0 + 46 + i * 28.4; ui(lab, cx0 + 14, y, 14, '#3a4170', 'left', 800); ui(fmtN(have) + ' / ' + fmtN(all), cx0 + 284, y, 14, INK, 'right', 900); pbar(cx0 + 14, y + 8, 270, 9, have / all, col); });
 }
 function bookClick(x, y) {
   if (inRect(x, y, MENU_BACK)) { screen = 'title'; SFX.play('menu'); return; }
@@ -5824,7 +6110,7 @@ function dropCoins(x, y, v) {
 const teamN = () => Math.max(G.n, typeof Net !== 'undefined' && Net.online ? Net.count() : 1);      // how many players share this level (bots or real)
 const SQUAD = { hp: 1.5, dmg: 1.25 };      // playing together is harder (playtest: two players reached stage 12 in 5 minutes). Alone: unchanged
 const squadHp = () => teamN() > 1 ? SQUAD.hp : 1, squadDmg = () => teamN() > 1 ? SQUAD.dmg : 1;
-const zScale = () => squadHp() * (1 + 0.3 * (teamN() - 1)) * (1 + DIFFSTEP.hp * (DSTAGE() - 1));     // zombie HP grows every stage (half as fast as before: the game was getting too hard)
+const zScale = () => dm().hp * squadHp() * (1 + 0.3 * (teamN() - 1)) * (1 + DIFFSTEP.hp * (DSTAGE() - 1));     // zombie HP grows every stage (half as fast as before: the game was getting too hard)
 function makeElite(z) {     // tougher glowing zombie (more of them in later stages)
   z.elite = true; z.hp *= 2; z.max *= 2; const ow = z.w, oh = z.h, ox = z.x, oy = z.y; z.w = Math.round(z.w * 1.15); z.h = Math.round(z.h * 1.15); z.x -= (z.w - ow) / 2; z.y -= z.h - oh;
   if (hitTile(z)) { z.w = ow; z.h = oh; z.x = ox; z.y = oy; }      // no room to grow: stay normal size
@@ -6078,7 +6364,7 @@ function separateZombies() {
 const bossTier = st => st >= 15 ? Math.min(6, Math.floor(st / 5) - 2) : 0;      // stage 15 = 1, 20 = 2, 25 = 3 ... (tougher bosses: more HP, new METEOR attack, nastier helpers)
 function spawnBoss(tx, fy) {
   const v = LV.boss, loop = Math.floor((DSTAGE() - 1) / 3), sc = v.scale || 1, tier = bossTier(G.stage);
-  const hp = Math.round(1500 * (v.hpm || 1) * squadHp() * (1 + 0.6 * (teamN() - 1)) * (1 + 0.25 * Math.min(loop, 30) + 0.06 * Math.max(0, loop - 30)) * (1 + 0.3 * tier) * (v.traits.includes('tank') ? 1.4 : 1));
+  const hp = Math.round(1500 * (v.hpm || 1) * dm().hp * squadHp() * (1 + 0.6 * (teamN() - 1)) * (1 + 0.25 * Math.min(loop, 30) + 0.06 * Math.max(0, loop - 30)) * (1 + 0.3 * tier) * (v.traits.includes('tank') ? 1.4 : 1));
   const w = Math.round((v.bw || 110) * sc), h = Math.round((v.bh || 150) * sc);
   G.boss = { x: tx * T + 55 - w / 2, y: fy * T - h, w, h, floorY: fy * T, vx: 0, vy: 0, hp, max: hp, dir: -1, state: 'intro', t: 3, flash: 0, phase: 1, anim: 0, last: '', v, onGround: false, hitWall: 0,
     quick: 1 - Math.min(0.45, 0.07 * loop + 0.03 * tier), tier };     // later loops: shorter wind-ups
@@ -6697,6 +6983,33 @@ const WORLDS = {
   tide: mkW(['#ffb08a', '#ffd8b0', '#fff2d8'], ['hills', '#ffc0a0'], ['jungle', '#4a8a7a'], ['rock', '#8a8a98', '#5a5a68', '#b0b0c0'], ['moss', '#4a9a6a', '#8ad8a0'], ['#8a7a5a', '#52462e'], { orb: 'sun', amb: ['splash', '#ffffff'] }),
   garage: mkW(['#101418', '#182018', '#1d2a22'], ['pillars', '#161e1a'], ['pipes', '#101612'], ['concrete', '#555962', '#383b42', '#747984'], ['hazard', '#f2c032', '#1d1d22'], ['#6a7078', '#3a3f46'], { indoor: true, amb: ['dust', '#a0ffc0'] }),
 };
+Object.assign(WORLDS, {
+  meadow: mkW(['#7fd0ff', '#bfeaff', '#f4fcff'], ['hills', '#9fd89a'], ['hills', '#6fb870'], ['dirt', '#9a6a40', '#6e4a2a', '#c48c5a'], ['grass', '#5ccf4a', '#a8f070'], ['#c08648', '#7e5129'], {'orb': 'sun', 'amb': ['leaf', '#8ae85a']}),
+  bamboo: mkW(['#5fb88a', '#a8e8c0', '#e8fff0'], ['jungle', '#4a9a6a'], ['jungle', '#2f7a50'], ['moss', '#5a7a4a', '#3e5634', '#86a870'], ['moss', '#6aa040', '#b0e070'], ['#a8884a', '#6a5428'], {'amb': ['firefly', '#ffee88'], 'fg': 'reeds'}),
+  savanna: mkW(['#ffb870', '#ffd8a0', '#fff0d0'], ['mesas', '#d89a5a'], ['cacti', '#a8703a'], ['sandblk', '#d9b968', '#a8873a', '#f0d890'], ['plain', '#e8cd85', '#fff0b0'], ['#b8884a', '#6a4a22'], {'orb': 'sun', 'amb': ['dust', '#f4d49a']}),
+  redcanyon: mkW(['#e87a5a', '#ffb08a', '#ffe0c8'], ['mesas', '#b0503a'], ['mesas', '#8a3a2a'], ['strata', '#a87050', '#6e4630', '#d09870'], ['plain', '#d8b890', '#f4dcc0'], ['#a06a36', '#5c3a1a'], {'orb': 'sun', 'amb': ['dust', '#ffb070']}),
+  tundra: mkW(['#9ac8f0', '#d0e8ff', '#f4faff'], ['pines', '#7aa8c8'], ['pines', '#4a7898'], ['stone', '#8a9ab0', '#5e6e86', '#b8c8dc'], ['snow', '#f4f8ff', '#ffffff'], ['#a8c0d8', '#5a7a98'], {'amb': ['snow', '#ffffff']}),
+  crystalcave: mkW(['#1a1040', '#2a2060', '#403a88'], ['stalactites', '#3a3a88'], ['stalactites', '#5a4ab8'], ['crystalblk', '#4a3a98', '#2a2068', '#a090ff'], ['plain', '#6a5ad8', '#b8a8ff'], ['#7a6ad8', '#3a2a88'], {'amb': ['wisp', '#c8b8ff']}),
+  mushroomwood: mkW(['#6a4a8a', '#a888c8', '#e8d8f8'], ['jungle', '#6a4a9a'], ['jungle', '#8a5ac0'], ['moss', '#7a4a8a', '#5a2a6a', '#b080c8'], ['moss', '#c060c0', '#f0a0f0'], ['#9a6ab0', '#5a3a78'], {'amb': ['spore', '#ffa0f0']}),
+  piratedocks: mkW(['#58a8d8', '#98d0f0', '#e0f4ff'], ['cranes', '#4a7898'], ['cranes', '#2f5878'], ['hull', '#8a6a4a', '#5a4228', '#b89868'], ['wood', '#c89858', '#e8c888'], ['#b08848', '#6a4a22'], {'orb': 'sun', 'amb': ['splash', '#ffffff']}),
+  candyland: mkW(['#ff9ad0', '#ffc8e8', '#fff0f8'], ['hills', '#ffa8d8'], ['hills', '#ff80c0'], ['neonblk', '#ff6ab8', '#c0408a', '#ffc0e8'], ['plain', '#ffe0f0', '#ffffff'], ['#ffb0d8', '#c06898'], {'amb': ['confetti', '#ffffff']}),
+  cloudkingdom: mkW(['#6ab0ff', '#a8d4ff', '#f0f8ff'], ['hills', '#e8f4ff'], ['hills', '#cfe4ff'], ['tile', '#e8f0ff', '#b8c8e8', '#ffffff'], ['plain', '#ffffff', '#f0f8ff'], ['#d8e8ff', '#8aa0c8'], {'orb': 'sun', 'amb': ['bubble', '#ffffff']}),
+  neonalley: mkW(['#12082e', '#2a1060', '#5a2090'], ['city', '#3a1a78'], ['city', '#1a0a48'], ['neonblk', '#2a1a5a', '#1a0a38', '#ff2fa8'], ['neon', '#ff2fa8', '#2fe0ff'], ['#6a3ac0', '#2a1060'], {'orb': 'moon', 'amb': ['spark', '#ff6ad0']}),
+  oasis: mkW(['#40c0e8', '#90e0f8', '#e8fcff'], ['pyramids', '#d8b068'], ['cacti', '#5aa860'], ['sandstone', '#e8c878', '#b8984a', '#ffe8a8'], ['plain', '#f0d890', '#fff4c8'], ['#c8984a', '#7a5822'], {'orb': 'sun', 'amb': ['bubble', '#bff0ff']}),
+  ancientfort: mkW(['#8a98b8', '#b8c4d8', '#e8eef8'], ['arches', '#6a7898'], ['pillars', '#4a5878'], ['stone', '#7a8498', '#4e566a', '#a8b2c8'], ['moss', '#7a9a60', '#b0d090'], ['#8a7a5a', '#4a3e28'], {'amb': ['dust', '#c8d0e0']}),
+  harvestfarm: mkW(['#ffcf6a', '#ffe8a0', '#fff8e0'], ['barns', '#c89a5a'], ['barns', '#a8703a'], ['wagon', '#b8804a', '#7a4a22', '#e8b878'], ['grass', '#9ad048', '#d0f088'], ['#c89858', '#7a5428'], {'orb': 'sun', 'amb': ['leaf', '#e8a83a'], 'fg': 'wheat'}),
+  deadcarnival: mkW(['#2a1040', '#5a2070', '#a04090'], ['stands', '#7a3a8a'], ['stands', '#4a2060'], ['stripes', '#c02a4a', '#8a1a30', '#ffd84a'], ['carpet', '#e0405a', '#ffd84a'], ['#a06a3a', '#5a3a1a'], {'orb': 'moon', 'amb': ['confetti', '#ffd84a']}),
+  hauntedlibrary: mkW(['#241a38', '#3e2e5a', '#6a5a8a'], ['arches', '#4a3a6a'], ['pillars', '#2e2448'], ['panel', '#6a4a3a', '#4a3024', '#a07860'], ['carpet', '#8a2a3a', '#d8a84a'], ['#8a6a4a', '#4a3420'], {'orb': 'moon', 'amb': ['wisp', '#c8b8ff']}),
+  clockwork: mkW(['#c8a868', '#e8c888', '#fff0d0'], ['chimneys', '#9a7a48'], ['pipes', '#7a5a30'], ['girder', '#a88a58', '#6a5430', '#d8c088'], ['hazard', '#d8a838', '#2a2a30'], ['#b08a48', '#6a4a22'], {'amb': ['steam', '#ffffff']}),
+  toxicdump: mkW(['#6a8a2a', '#a0c04a', '#e0f08a'], ['pipes', '#5a7a2a'], ['chimneys', '#3a5a1a'], ['flesh', '#7a8a3a', '#4a5a1a', '#b8d060'], ['slime', '#a8e830', '#e0ff80'], ['#8a8a3a', '#4a4a1a'], {'amb': ['spore', '#c8ff4a'], 'fg': 'tendrils'}),
+  skyisles: mkW(['#7ad0ff', '#b8e8ff', '#f0fcff'], ['hills', '#a8e0c8'], ['hills', '#7ac8a8'], ['rock', '#8a9a8a', '#5a6a5a', '#b8c8b8'], ['grass', '#6ad858', '#b0f088'], ['#b8a068', '#6a5a30'], {'orb': 'sun', 'amb': ['leaf', '#ffffff']}),
+  starharbor: mkW(['#04041a', '#0a1040', '#1a2468'], ['planet', '#4a5ab8'], ['craters', '#2a3a88'], ['crater', '#5a6a9a', '#3a4a78', '#a8b8e8'], ['plain', '#7a8ac0', '#c8d4ff'], ['#6a7ac0', '#2a3a78'], {'stars': true, 'amb': ['spark', '#a8c8ff']}),
+  magmafields: mkW(['#2a0a0a', '#6a1a0a', '#c04a1a'], ['mesas', '#6a2a1a'], ['mesas', '#4a1a10'], ['lavarock', '#5a2a22', '#3a1a14', '#ff8a3a'], ['plain', '#8a3a22', '#ffa060'], ['#7a4a2a', '#3a2010'], {'orb': 'sun', 'amb': ['ash', '#ff8a3a']}),
+  blacklagoon: mkW(['#1a3a3a', '#2a5a5a', '#4a8a7a'], ['deadtrees', '#2a4a4a'], ['deadtrees', '#1a3a3a'], ['moss', '#3a5a4a', '#243a30', '#6a9a7a'], ['slime', '#4aa860', '#9af0a8'], ['#5a6a4a', '#2a3a22'], {'amb': ['firefly', '#a8ffb0'], 'fg': 'reeds'}),
+  steamfactory: mkW(['#8a7a6a', '#b8a890', '#e8dcc8'], ['chimneys', '#6a5a4a'], ['pipes', '#4a3e32'], ['metal', '#8a7a6a', '#5a4e42', '#c8b8a0'], ['hazard', '#d8b838', '#2a2a30'], ['#a8884a', '#5a4a28'], {'amb': ['steam', '#ffffff'], 'fg': 'wire'}),
+  dojo: mkW(['#ffb8a0', '#ffd8c8', '#fff4ee'], ['mountains', '#c88878'], ['pines', '#6a8a5a'], ['wagon', '#8a5a3a', '#5a3a22', '#c8946a'], ['grass', '#7ac858', '#b8f090'], ['#a8784a', '#5a3a22'], {'orb': 'sun', 'amb': ['leaf', '#ff9ac0']}),
+  aurorabay: mkW(['#0a1a3a', '#1a4a6a', '#4ac8b8'], ['icicles', '#3a8aa8'], ['mountains', '#2a5a78'], ['tile', '#9ad8e8', '#5aa0b8', '#e0fbff'], ['snow', '#e8fbff', '#ffffff'], ['#9ac8d8', '#4a7a90'], {'stars': true, 'amb': ['snow', '#bff8ff']})
+});      // the 25 new places
 const VARIANTS = [{ id: 'day', tint: null, block: null }, { id: 'sunset', tint: 'rgba(255,110,50,0.30)', block: 'rgba(255,120,40,0.16)' }, { id: 'night', tint: 'rgba(8,10,60,0.52)', block: 'rgba(30,40,130,0.28)' }, { id: 'mist', tint: 'rgba(215,230,240,0.34)', block: 'rgba(190,225,220,0.16)' },
   { id: 'dawn', tint: 'rgba(255,150,200,0.22)', block: 'rgba(255,170,210,0.12)' }, { id: 'golden', tint: 'rgba(255,205,90,0.22)', block: 'rgba(255,210,110,0.12)' }, { id: 'storm', tint: 'rgba(70,95,110,0.34)', block: 'rgba(60,90,100,0.18)' }];
 let LVSEED = 0;      // the seed of the level being played (online friends get the same one, so the same look)
@@ -8187,6 +8500,7 @@ function render() {
   if (G.boss) { drawBoss(G.boss); const st = G.boss.state; if (st === 'quakeWind' || st === 'quake') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'JUMP!', '#ffe07a', 'center', 14); else if (st === 'rainWind') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'ACID RAIN!', '#b6ff4a', 'center', 13); }
   if (G.remotes) for (const id in G.remotes) drawRemote(G.remotes[id]);
   drawMission();
+  for (const p of G.players) { if (p.bot || p.dead || !gunFull(p)) continue; const fg = floorGunNear(p); if (fg) { const cx = fg.x + fg.w / 2, ty = fg.y - 54; ui(GUNS[fg.gun].name, cx, ty - 14, 15, '#ffffff', 'center', 900); if (touchUI) pill(cx, ty + 8, 'USE: PICK UP', '#ffe07a', 'center', 13); else { keyChip('E', cx - 62, ty + 8, false); pill(cx + 14, ty + 8, 'PICK UP', '#ffe07a', 'center', 13); } } }
   if (G.need > 0 || misLocked()) drawExitLock();
   if (G.mis) drawGuide();
   for (const p of G.players) { drawPwAura(p); drawRope(p); drawPlayer(p); drawShieldFx(p); drawPet(p); }
@@ -8658,6 +8972,7 @@ function drawLang() {
 function langClick(x, y) { LANGS.forEach((l, i) => { if (inRect(x, y, LANG_BTN(i))) { SFX.init && SFX.init(); setLang(l[0]); screen = 'title'; SFX.play('select'); } }); }
 function drawScreen() {
   if (screen === 'lang') { drawLang(); return; }
+  if (screen === 'diff') { drawDiff(); return; }
   if (screen === 'title') { drawTitleScreen(); return; }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const vg = ctx.createLinearGradient(0, 0, 0, cv.height); vg.addColorStop(0, 'rgba(52,67,154,0.62)'); vg.addColorStop(1, 'rgba(30,38,100,0.88)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
   if (screen === 'skins') { drawSkins(); return; }
@@ -8928,10 +9243,47 @@ function myLevelsClick(x, y) {
 }
 
 // ----- the editor -----
-const EDS = { d: null, draftId: null, tool: 0, opt: { z: 0, f: 0, i: 0 }, cam: 0, msg: '', msgT: 0, busy: false };
+const EDS = { pal: false, palTab: 0, palPage: 0, d: null, draftId: null, tool: 0, opt: { z: 0, f: 0, i: 0 }, cam: 0, msg: '', msgT: 0, busy: false };
 const ED_BAR = { back: [6, 503, 84, 34], left: [96, 503, 48, 34], right: [150, 503, 48, 34], name: [204, 503, 200, 34], minus: [410, 503, 40, 34], plus: [500, 503, 40, 34],
   theme: [546, 503, 106, 34], test: [658, 503, 88, 34], save: [752, 503, 88, 34], publish: [846, 503, 108, 34] };
-const edToolRect = i => [4 + (i % 12) * 79, 3 + Math.floor(i / 12) * 22, 76, 20];
+// the top bar is big now (the old one had 8-pixel text): the tool you hold + ALL TOOLS (a big pop-up with tabs) + OPTIONS + 3 quick tools
+const ED_PAL_TABS = [['BUILD', ['block', 'plank', 'beam', 'door', 'erase', 'ice', 'crumb', 'convl', 'convr', 'pad']], ['HAZARDS', ['spike', 'elec', 'lava', 'water', 'qsand', 'windl', 'windr', 'windu', 'piston', 'ball']], ['THINGS', ['s', 'x', 'k', 'f', 'i', 'b', 'sp', 'pt', 'lv', 'gt']], ['ZOMBIES', 'z'], ['GADGETS', 'g']];
+const ED_TOP = { chip: [8, 6, 300, 58], all: [316, 6, 150, 58], opt: [474, 6, 150, 58], quick: i => [632 + i * 108, 6, 100, 58] };
+const ED_QUICK = ['block', 'plank', 'erase'];
+const edToolIdx = id => ED_TOOLS.findIndex(q => q.id === id);
+function edTabOf(t) { for (let n = 0; n < ED_PAL_TABS.length; n++) { const g = ED_PAL_TABS[n][1]; if (g === t.id || (Array.isArray(g) && g.includes(t.id))) return n; } return t.tile !== undefined ? 1 : 2; }
+function edTabTools(n) { const g = ED_PAL_TABS[n][1]; if (typeof g === 'string') return []; const named = g.map(edToolIdx).filter(i => i >= 0); if (n === 1) ED_TOOLS.forEach((t, i) => { if (!named.includes(i) && edTabOf(t) === 1) named.push(i); }); if (n === 2) ED_TOOLS.forEach((t, i) => { if (!named.includes(i) && edTabOf(t) === 2) named.push(i); }); return named; }
+const ED_PAL = { tab: i => [32 + i * 180, 32, 172, 46], tile: i => [32 + (i % 5) * 182, 92 + Math.floor(i / 5) * 70, 174, 62], done: [W / 2 - 90, 462, 180, 44], prev: [32, 462, 70, 44], next: [110, 462, 70, 44], per: 20 };
+function edChoose(id, oi) { const i = edToolIdx(id); if (i < 0) return; const t = ED_TOOLS[i]; EDS.tool = i; if (t.opts && oi !== undefined) EDS.opt[t.id] = ((oi % t.opts.length) + t.opts.length) % t.opts.length; }
+function edPalItems() { const g = ED_PAL_TABS[EDS.palTab || 0][1]; if (typeof g === 'string') { const t = ED_TOOLS[edToolIdx(g)]; return t ? t.opts.map((o, oi) => ({ id: g, oi, label: String(o).toUpperCase() })) : []; } return edTabTools(EDS.palTab || 0).map(i => ({ id: ED_TOOLS[i].id, label: ED_TOOLS[i].label })); }
+function edIconFor(t, oi, x, y, s) { if (t.tile !== undefined) edTile(t.tile, x, y, s); else if (t.id === 'erase') { ctx.strokeStyle = '#e0262c'; ctx.lineWidth = Math.max(3, s * 0.12); ctx.beginPath(); ctx.moveTo(x + s * 0.2, y + s * 0.2); ctx.lineTo(x + s * 0.8, y + s * 0.8); ctx.moveTo(x + s * 0.8, y + s * 0.2); ctx.lineTo(x + s * 0.2, y + s * 0.8); ctx.stroke(); } else edIcon(t.id, t.opts ? t.opts[oi || 0] : null, x, y, s); }
+function drawEdBar() {
+  const t = ED_TOOLS[EDS.tool] || ED_TOOLS[0], on = EDS.pal;
+  { const r = ED_TOP.chip, hv = inRect(mouse.x, mouse.y, r); if (hv) uiHover = true; panel(r[0], r[1], r[2], r[3], { r: 12, fill: '#ffd21e', border: '#ffd21e' }); edIconFor(t, EDS.opt[t.id] || 0, r[0] + 10, r[1] + 9, 40); ui(t.label, r[0] + 62, r[1] + (t.opts ? 22 : 30), 19, INK, 'left', 900); if (t.opts) ui(String(t.opts[EDS.opt[t.id] || 0]).toUpperCase().slice(0, 14), r[0] + 62, r[1] + 43, 14, '#1b56d8', 'left', 900); }
+  button(ED_TOP.all, 'ALL TOOLS', { size: 17, primary: on, selected: on });
+  { const anyOpt = EDS.d.data.o && Object.values(EDS.d.data.o).some(v => v); button(ED_TOP.opt, anyOpt ? 'OPTIONS *' : 'OPTIONS', { size: 17, selected: EDS.optOpen }); }
+  ED_QUICK.forEach((id, i) => { const r = ED_TOP.quick(i), ti = edToolIdx(id), tt = ED_TOOLS[ti]; if (!tt) return; const sel = EDS.tool === ti, hv = inRect(mouse.x, mouse.y, r); if (hv) uiHover = true; panel(r[0], r[1], r[2], r[3], { r: 12, fill: sel ? '#ffd21e' : '#ffffff', border: sel ? '#ffd21e' : null }); edIconFor(tt, 0, r[0] + 8, r[1] + 14, 30); ui(tt.label, r[0] + 70, r[1] + 30, 14, INK, 'center', 900); });
+}
+function drawEdPalette() {
+  dim(0.8); panel(16, 16, W - 32, 500, { accent: '#2f7bff' });
+  ED_PAL_TABS.forEach(([lab], i) => button(ED_PAL.tab(i), lab, { size: 16, primary: (EDS.palTab || 0) === i, selected: (EDS.palTab || 0) === i }));
+  const items = edPalItems(), per = ED_PAL.per, pages = Math.max(1, Math.ceil(items.length / per)); EDS.palPage = clamp(EDS.palPage || 0, 0, pages - 1);
+  items.slice(EDS.palPage * per, EDS.palPage * per + per).forEach((it, j) => {
+    const r = ED_PAL.tile(j), t = ED_TOOLS[edToolIdx(it.id)], sel = EDS.tool === edToolIdx(it.id) && (it.oi === undefined || (EDS.opt[it.id] || 0) === it.oi), hv = inRect(mouse.x, mouse.y, r); if (hv) uiHover = true;
+    panel(r[0], r[1], r[2], r[3], { r: 12, flat: true, fill: sel ? '#ffd21e' : hv ? '#fff8d6' : '#f0f3ff', border: sel ? '#ffd21e' : hv ? UI.gold : '#c8d0f0' });
+    edIconFor(t, it.oi, r[0] + 10, r[1] + 11, 40); const sub = t.opts && it.oi === undefined ? String(t.opts[EDS.opt[t.id] || 0]).toUpperCase().slice(0, 12) : '';
+    ui(it.label, r[0] + 60 + (r[2] - 60) / 2 - 2, r[1] + (sub ? 22 : 32), it.label.length > 11 ? 13 : 15, INK, 'center', 900); if (sub) ui(sub, r[0] + 60 + (r[2] - 60) / 2 - 2, r[1] + 44, 12, '#1b56d8', 'center', 900);
+  });
+  if (pages > 1) { button(ED_PAL.prev, '<', {}); ui((EDS.palPage + 1) + ' / ' + pages, W / 2 - 150, 485, 17, INK, 'center', 900); button(ED_PAL.next, '>', {}); }
+  button(ED_PAL.done, 'DONE', { primary: true, size: 18, hint: 'Esc' }); ui(typeof ED_PAL_TABS[EDS.palTab || 0][1] === 'string' ? 'Tap one to choose it' : 'Tap a tool, then tap the level to place it', W - 250, 486, 14, '#5b6394', 'center', 800);
+}
+function palClick(x, y) {
+  if (inRect(x, y, ED_PAL.done)) { EDS.pal = false; SFX.play('menu'); return; }
+  for (let i = 0; i < ED_PAL_TABS.length; i++) if (inRect(x, y, ED_PAL.tab(i))) { EDS.palTab = i; EDS.palPage = 0; SFX.play('menu'); return; }
+  const items = edPalItems(), pages = Math.max(1, Math.ceil(items.length / ED_PAL.per));
+  if (pages > 1) { if (inRect(x, y, ED_PAL.prev)) { EDS.palPage = (EDS.palPage + pages - 1) % pages; SFX.play('menu'); return; } if (inRect(x, y, ED_PAL.next)) { EDS.palPage = (EDS.palPage + 1) % pages; SFX.play('menu'); return; } }
+  items.slice((EDS.palPage || 0) * ED_PAL.per, (EDS.palPage || 0) * ED_PAL.per + ED_PAL.per).forEach((it, j) => { if (inRect(x, y, ED_PAL.tile(j))) { const ti = edToolIdx(it.id), t = ED_TOOLS[ti]; if (it.oi !== undefined) edChoose(it.id, it.oi); else if (EDS.tool === ti && t.opts) edChoose(it.id, (EDS.opt[t.id] || 0) + 1); else edChoose(it.id); SFX.play('menu'); if (it.oi !== undefined || !t.opts) EDS.pal = false; } });
+}
 const edOptRow = i => [W / 2 - 250, 114 + i * 42, 500, 36], ED_OPT_DONE = [W / 2 - 100, 420, 200, 42];
 function openEditor(d) { EDS.d = d; EDS.draftId = d.id; EDS.cam = 0; EDS.msg = ''; screen = 'create'; }
 function edDraft() { return Drafts.get(EDS.draftId); }
@@ -8956,7 +9308,7 @@ function edResize(dw) {
   d.tiles = t; d.w = w; d.ents = d.ents.filter(e => e[1] < w); EDS.cam = clamp(EDS.cam, 0, Math.max(0, w - ED.cols)); edChanged();
 }
 function edEdit() {      // called every frame while the editor is open: paint while the mouse / finger is held
-  if (!EDS.d) return; if (EDS.msgT > 0) EDS.msgT -= 1 / 60; if (EDS.optOpen) return;
+  if (!EDS.d) return; if (EDS.msgT > 0) EDS.msgT -= 1 / 60; if (EDS.optOpen || EDS.pal) return;
   const maxCam = Math.max(0, EDS.d.data.w - ED.cols);
   if (mouse.l && inRect(mouse.x, mouse.y, ED_BAR.left)) EDS.cam = Math.max(0, EDS.cam - 0.5);
   if (mouse.l && inRect(mouse.x, mouse.y, ED_BAR.right)) EDS.cam = Math.min(maxCam, EDS.cam + 0.5);
@@ -9016,30 +9368,24 @@ function drawEditor() {
       const y = ED.top + cy * s; ctx.fillStyle = (cx + cy) % 2 ? col[0] : col[1]; ctx.fillRect(x, y, s, s);
       const v = ED_TILES[L.tiles[cy * L.w + cx]]; if (v !== E) edTile(v, x, y, s);
     }
-    if (cx % 10 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x, ED.top, 1, ED.h * s); ui('' + cx, x + 3, ED.top + 8, 8, 'rgba(255,255,255,0.6)', 'left', 800); }
+    if (cx % 10 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x, ED.top, 1, ED.h * s); ui('' + cx, x + 3, ED.top + 9, 11, 'rgba(255,255,255,0.7)', 'left', 800); }
   }
   for (const [k, ex, ey, o] of L.ents) { const x = (ex - EDS.cam) * s; if (x > -s && x < W) edIcon(k, o, x, ED.top + ey * s, s); }
   const hc = edCell(mouse.x, mouse.y);
   if (hc) { ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 2; ctx.strokeRect((hc[0] - EDS.cam) * s + 1, ED.top + hc[1] * s + 1, s - 2, s - 2); uiHover = true; }
   ctx.restore();
   ctx.fillStyle = OUT; ctx.fillRect(0, 0, W, ED.top - 2); ctx.fillRect(0, ED.top + ED.h * s, W, H);
-  ED_TOOLS.forEach((t, i) => {
-    const r = edToolRect(i), on = EDS.tool === i; panel(r[0], r[1], r[2], r[3], { r: 8, fill: on ? '#ffd21e' : '#ffffff', border: on ? '#ffd21e' : null });
-    if (t.tile !== undefined) edTile(t.tile, r[0] + 3, r[1] + 2, 16); else if (t.id !== 'erase') edIcon(t.id, t.opts ? t.opts[EDS.opt[t.id] || 0] : null, r[0] + 3, r[1] + 2, 16);
-    else { ctx.strokeStyle = '#e0262c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r[0] + 6, r[1] + 5); ctx.lineTo(r[0] + 16, r[1] + 15); ctx.moveTo(r[0] + 16, r[1] + 5); ctx.lineTo(r[0] + 6, r[1] + 15); ctx.stroke(); }
-    ui(t.label, r[0] + 47, r[1] + (t.opts ? 7 : 10.5), 8, INK, 'center', 900);
-    if (t.opts) ui(String(t.opts[EDS.opt[t.id] || 0]).toUpperCase().slice(0, 9), r[0] + 47, r[1] + 15, 7, '#2f7bff', 'center', 900);
-  });
-  { const r = edToolRect(ED_TOOLS.length), anyOpt = (EDS.d.data.o && Object.values(EDS.d.data.o).some(v => v)); panel(r[0], r[1], r[2], r[3], { r: 8, fill: EDS.optOpen ? '#ffd21e' : '#ffffff', border: EDS.optOpen || anyOpt ? '#2f7bff' : null }); ui('OPTIONS', r[0] + r[2] / 2, r[1] + 7, 9, INK, 'center', 900); ui(anyOpt ? 'rules on' : 'water, weather...', r[0] + r[2] / 2, r[1] + 15, 7, '#2f7bff', 'center', 900); }
+  drawEdBar();
   const B = ED_BAR, dr = edDraft(), beaten = dr && dr.beaten && dr.beaten === levelHash(L);
-  button(B.back, 'BACK', { size: 12 }); button(B.left, '<', {}); button(B.right, '>', {});
-  button(B.name, (dr ? dr.name : 'Level').slice(0, 18), { size: 12 }); button(B.minus, '-', {}); ui(L.w + ' wide', B.minus[0] + 70, B.minus[1] + 21, 10, '#fff', 'center', 900); button(B.plus, '+', {});
-  button(B.theme, (ED_THEMES.find(t => t.id === L.theme) || ED_THEMES[0]).label, { size: 12 });
-  button(B.test, 'TEST', { size: 13, primary: true }); button(B.save, 'SAVE', { size: 13 });
-  button(B.publish, dr && dr.published ? 'PUBLISHED' : 'PUBLISH', { size: 12, primary: !!beaten && !(dr && dr.published) });
+  button(B.back, 'BACK', { size: 16 }); button(B.left, '<', { size: 20 }); button(B.right, '>', { size: 20 });
+  button(B.name, (dr ? dr.name : 'Level').slice(0, 18), { size: 15 }); button(B.minus, '-', { size: 20 }); ui('' + L.w, B.minus[0] + 70, B.minus[1] + 21, 17, '#fff', 'center', 900); button(B.plus, '+', { size: 20 });
+  button(B.theme, (ED_THEMES.find(t => t.id === L.theme) || ED_THEMES[0]).label, { size: 15 });
+  button(B.test, 'TEST', { size: 17, primary: true }); button(B.save, 'SAVE', { size: 17 });
+  button(B.publish, dr && dr.published ? 'PUBLISHED' : 'PUBLISH', { size: 15, primary: !!beaten && !(dr && dr.published) });
+  if (EDS.pal) drawEdPalette();
   if (EDS.optOpen) drawEdOptions();
   const hint = EDS.msgT > 0 ? EDS.msg : hc ? 'Tile ' + hc[0] + ', ' + hc[1] + '  ·  tap a tool again to change its type' : (beaten ? 'You beat this level - you can PUBLISH it!' : 'Build, then TEST it. Beat your own level to unlock PUBLISH.');
-  if (!EDS.optOpen) pill(W / 2, ED.top + ED.h * s - 16, hint, EDS.msgT > 0 ? '#ffe07a' : UI.dim, 'center', 11);
+  if (!EDS.optOpen && !EDS.pal) pill(W / 2, ED.top + ED.h * s - 16, hint, EDS.msgT > 0 ? '#ffe07a' : UI.dim, 'center', 14);
 }
 function drawEdOptions() {
   dim(0.6); panel(W / 2 - 280, 76, 560, 440, { accent: '#2f7bff' }); ui('LEVEL OPTIONS', W / 2, 98, 20, INK, 'center', 900);
@@ -9084,15 +9430,16 @@ function edRename() {
 }
 function editorClick(x, y) {
   if (!EDS.d) return; const B = ED_BAR;
+  if (EDS.pal) { palClick(x, y); return; }
   if (EDS.optOpen) {
     if (inRect(x, y, ED_OPT_DONE)) { EDS.optOpen = false; return; }
     ED_OPT.forEach((od, i) => { if (inRect(x, y, edOptRow(i))) { const o = EDS.d.data.o || (EDS.d.data.o = {}); o[od.k] = ((o[od.k] || 0) + 1) % od.vals.length; edChanged(); SFX.play('menu'); } });
     return;
   }
-  if (inRect(x, y, edToolRect(ED_TOOLS.length))) { EDS.optOpen = true; SFX.play('menu'); return; }
-  for (let i = 0; i < ED_TOOLS.length; i++) if (inRect(x, y, edToolRect(i))) {
-    const t = ED_TOOLS[i]; if (EDS.tool === i && t.opts) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; EDS.tool = i; SFX.play('menu'); return;
-  }
+  if (inRect(x, y, ED_TOP.opt)) { EDS.optOpen = true; SFX.play('menu'); return; }
+  if (inRect(x, y, ED_TOP.all)) { EDS.pal = true; EDS.palTab = edTabOf(ED_TOOLS[EDS.tool] || ED_TOOLS[0]); EDS.palPage = 0; mouse.l = false; SFX.play('menu'); return; }
+  if (inRect(x, y, ED_TOP.chip)) { const t = ED_TOOLS[EDS.tool]; if (t && t.opts && edTabOf(t) < 3) EDS.opt[t.id] = ((EDS.opt[t.id] || 0) + 1) % t.opts.length; else { EDS.pal = true; EDS.palTab = edTabOf(t || ED_TOOLS[0]); EDS.palPage = 0; mouse.l = false; } SFX.play('menu'); return; }
+  for (let i = 0; i < ED_QUICK.length; i++) if (inRect(x, y, ED_TOP.quick(i))) { edChoose(ED_QUICK[i]); SFX.play('menu'); return; }
   if (inRect(x, y, B.back)) { edSave(true); screen = 'mylevels'; return; }
   if (inRect(x, y, B.name)) { edRename(); return; }
   if (inRect(x, y, B.minus)) { edResize(-10); return; } if (inRect(x, y, B.plus)) { edResize(10); return; }
@@ -9863,6 +10210,7 @@ class P2PMesh {
 }
 const RELAY_EV = ['pos', 'chat', 'revived', 'cleared', 'door', 'mis'];      // what the host passes on for two players who can't link directly
 const Net = {
+  diff: 1,      // the party's difficulty (the leader picks it): 0 easy, 1 medium, 2 hard
   kills: [], hitsQ: [], snapT: 0, hitT: 0,
   isClient() { return this.online && this.playing && !this.isHost(); },
   presence: {}, extra: {}, extraUntil: {}, rt: null, online: false, code: '', me: '', members: {}, playing: false, level: null, sendT: 0, status: '', known: {}, makeRT: (u, k) => new RTClient(u, k), makeBell: () => new BrokerRT(BROKERS), bell: 'supabase',
@@ -9973,7 +10321,7 @@ const Net = {
     if (G && G.players && G.players[0] && this.online) { const p = G.players[0]; p.look = myLook(); p.name = Account.profile ? Account.profile.username : p.name; }
     if (this.mm) { if (this.playing || this.count() >= this.capNow() || !this.isHost()) this.stopAdvertising(); else this.advertise(); }
   },
-  validLevel(l) { return l && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed) && (l.map === undefined || l.map === null || (Number.isInteger(l.map) && l.map >= 0 && l.map < MAPS.length)); },
+  validLevel(l) { return l && Number.isInteger(l.stage) && l.stage >= 1 && l.stage < 10000 && Number.isInteger(l.idx) && l.idx >= 0 && l.idx < LEVELS.length && Number.isInteger(l.seed) && (l.d === undefined || l.d === 0 || l.d === 1 || l.d === 2) && (l.map === undefined || l.map === null || (Number.isInteger(l.map) && l.map >= 0 && l.map < MAPS.length)); },
   onMsg(ev, p) {
     const from = p.id; if (!from || from === this.me || !this.members[from]) return;
     if (ev === 'rtc') { if (p.to === this.me) P2P.onSignal(from, p); else if (this.isHost() && p.to && !this.presence[p.to] && P2P.isOpen(p.to)) P2P.sendTo(p.to, 'relay', { id: this.me, fwd: p }); return; }
@@ -9993,7 +10341,7 @@ const Net = {
     if (p.n !== undefined && !P2P.fresh(from, p.n)) return;      // the same message came twice (direct + Supabase)
     const fromHost = this.order()[0] === from;
     if (ev === 'hello') { if (this.isHost()) { if (this.count() > this.capNow()) { this.send('full', { to: from }); return; } this.send('roster', { r: Object.keys(this.members).map(i => [i, this.members[i]]) }); if (this.playing) this.send('level', this.level); } }
-    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed, map: p.map }; this.enterLevel(this.level); } }
+    else if (ev === 'level') { if (fromHost && this.validLevel(p)) { if (p.fresh) this.playing = false; this.level = { stage: p.stage, idx: p.idx, seed: p.seed, map: p.map, d: p.d }; this.enterLevel(this.level); } }
     else if (ev === 'pos') this.gotPos(from, p);
     else if (ev === 'mis') misNet(p, fromHost);
     else if (ev === 'chat') { const r = G && G.remotes && G.remotes[from]; if (r && Number.isInteger(p.i) && p.i >= 0 && p.i < CHAT.length && Date.now() - (r.chatAt || 0) > 700) { r.chatAt = Date.now(); r.chat = { i: p.i, until: Date.now() + 3000 }; } }
@@ -10081,13 +10429,13 @@ const Net = {
     if (screen !== 'play' || G.deadT > 0) return;
     const bonus = 10 + 5 * G.stage; G.coins += bonus; G.coinsTotal += bonus; G.lastBonus = bonus; misClear(); onLevelClear(); screen = 'clear'; G.clearT = 0; SFX.play('clear');
   },
-  restartRun() { if (!this.isHost()) return; this.playing = false; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, fresh: 1, map }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
-  start() { if (!this.isHost()) return; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, map }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
+  restartRun() { if (!this.isHost()) return; this.playing = false; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, fresh: 1, map, d: this.diff }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
+  start() { if (!this.isHost()) return; let map; if (CONFIG.randomMaps) { MapBag.reset(); map = pickMap(1); } const lvl = { stage: 1, idx: map !== undefined ? MAPS[map].gen : 0, seed: (Math.random() * 4294967295) >>> 0, map, d: this.diff }; this.level = lvl; this.send('level', lvl); this.enterLevel(lvl); },
   enterLevel(l, retry) {
     if (!this.validLevel(l)) return;
     if (!this.playing || !G || G.online !== this.code) { G = newGame(1); G.online = this.code; }
     this.playing = true; this.stopAdvertising(); closeAccount(); shopOpen = false; paused = false; emoteMenu = false;
-    G.stage = l.stage; loadLevel(l.idx, !!retry, l.seed, l.map); screen = 'play'; G.clearT = 0;
+    G.stage = l.stage; G.diff = l.d === 0 || l.d === 1 || l.d === 2 ? l.d : 1; loadLevel(l.idx, !!retry, l.seed, l.map); screen = 'play'; G.clearT = 0; if (l.stage === 1 && !retry) toast(DIFFS[G.diff].name + ' MODE', DIFFS[G.diff].col, 2.4);
     this.kills = []; this.hitsQ = [];
     if (!this.isHost()) { G.zs = []; G.eshots = []; }       // friends get the zombies from the host
     this.membersChanged(); SFX.play('start');
@@ -10184,10 +10532,11 @@ function drawRemote(r) {
 }
 const LOB = { invited: {}, msg: '' }, QP = { busy: false, msg: '', size: 0, cancelled: false };
 const lobFriend = i => [662, 140 + i * 46, 256, 38], lobFriends = () => (Account.friends || []).filter(f => f.status === 'accepted').slice(0, 6);
-const LOB_LEAVE_Q = [W / 2 - 210, 442, 200, 46], LOB_BOTS = [W / 2 + 10, 442, 200, 46], LOB_LEAVE_P = [36, 462, 190, 46], LOB_START = [236, 462, 190, 46];
+const LOB_LEAVE_Q = [W / 2 - 210, 442, 200, 46], LOB_BOTS = [W / 2 + 10, 442, 200, 46], LOB_LEAVE_P = [36, 462, 190, 46], LOB_START = [236, 462, 190, 46], LOB_DIFF = [436, 462, 190, 46];
 const qpCard = i => [W / 2 - 250 + i * 280, 150, 220, 240];
 function startQuick(size) {
-  if (QP.busy) return; QP.busy = true; QP.size = size; QP.msg = ''; QP.cancelled = false;
+  if (QP.busy) return; Net.diff = 1; QP.busy = true; QP.size = size;      // Quick Play is Medium
+  QP.msg = ''; QP.cancelled = false;
   Net.quickPlay(size).then(() => { QP.busy = false; if (QP.cancelled) { Net.leave(); return; } enterLobby(); SFX.play('select'); }).catch(e => { QP.busy = false; QP.msg = e.message; });
 }
 function playWithBots() { const n = Net.capNow(); Net.leave(); startRun(n === 2 ? 2 : 3); toast('Playing with bots', '#ffe07a', 2); }
@@ -10244,7 +10593,7 @@ function drawLobbyParty() {
   if (LOB.msg) ui(LOB.msg, 790, 424, 10, '#e0262c', 'center', 800);
   if (Net.status) ui(Net.status, 330, 440, 12, UI.red, 'center', 800);
   button(LOB_LEAVE_P, 'LEAVE', { hint: 'ESC' });
-  if (Net.isHost()) button(LOB_START, 'START', { primary: true, hint: 'ENTER' }); else ui('Waiting for the leader to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), 330, 486, 14, UI.text, 'center', 800);
+  if (Net.isHost()) { button(LOB_START, 'START', { primary: true, hint: 'ENTER' }); button(LOB_DIFF, DIFFS[Net.diff].name, { size: 17 }); ui('DIFFICULTY (tap to change)', LOB_DIFF[0] + LOB_DIFF[2] / 2, LOB_DIFF[1] - 10, 11, UI.dim, 'center', 800); } else ui('Waiting for the leader to start' + '...'.slice(0, 1 + Math.floor(G.t * 2) % 3), 330, 486, 14, UI.text, 'center', 800);
   ui(Net.count() + ' / ' + ROOM_MAX + ' in your party', 700, 486, 13, UI.text, 'center', 800);
 }
 function enterLobby() { LOB.invited = {}; LOB.msg = ''; if (Account.user && !(Account.friends || []).length) Account.loadFriends().catch(() => {}); closeAccount(); shopOpen = false; paused = false; emoteMenu = false; G = newGame(1); loadLevel(0, false); G.card = 0; screen = 'lobby'; Net.membersChanged(); }
@@ -10382,11 +10731,11 @@ const PW = (() => {      // build the 1000 (same list on every device)
     if (names.has(name)) return false; keys.add(key); names.add(name);
     const i = list.length, pow = ta + (b >= 0 ? tb : 0);
     list.push({ id: i, name, fx: b >= 0 ? [[a, ta], [b, tb]] : [[a, ta]], rar: pow <= 2 ? 0 : pow <= 4 ? 1 : pow <= 6 ? 2 : pow <= 7 ? 3 : 4,
-      hue: Math.round((i * 137.508) % 360), anim: i % PW_ANIMS, shape: Math.floor(i / PW_ANIMS) % PW_SHAPES });
+      hue: Math.round(((i * 137.508) % 360) * 100) / 100, anim: i % PW_ANIMS, shape: Math.floor(i / PW_ANIMS) % PW_SHAPES });
     return true;
   };
   for (let a = 0; a < E; a++) for (let t = 1; t <= 5; t++) make(a, t, -1, 0);      // 135 single ones
-  let guard = 0; while (list.length < 1000 && guard++ < 100000) { const a = R.i(0, E - 1); let b = R.i(0, E - 2); if (b >= a) b++; const ta = R.i(1, 5), tb = R.i(1, Math.max(1, 5 - Math.floor(ta / 2))); make(a, ta, b, tb); }
+  let guard = 0; while (list.length < 1025 && guard++ < 100000) { const a = R.i(0, E - 1); let b = R.i(0, E - 2); if (b >= a) b++; const ta = R.i(1, 5), tb = R.i(1, Math.max(1, 5 - Math.floor(ta / 2))); make(a, ta, b, tb); }
   return list;
 })();
 const PW_RW = [40, 30, 18, 9, 3];      // how often each rarity is offered
@@ -10839,10 +11188,24 @@ function frame(ts) {
 }
 layoutReady = true; relayout(); fit();
 try { if (location.protocol === 'https:' && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+// ===== SIMULATION (?sim=999): play the end of career for fun. Nothing is saved: coins, awards, prestige and the real career save are all left alone =====
+const SIM_STAGE = (() => { try { const m = /[?&]sim=(\d{1,4})/.exec(location.search); return m ? Math.max(2, Math.min(CAREER_END, +m[1])) : 0; } catch (e) { return 0; } })();
+function simStart(stage) {
+  try { const proto = (typeof Storage !== 'undefined' && Storage.prototype) || localStorage, set0 = proto.setItem; proto.setItem = function (k, v) { if (k === 'dd_lang' || k === 'dd_diff') set0.call(this, k, v); }; proto.removeItem = function () {}; } catch (e) {}      // the page can only remember its language
+  const nop = () => {}; Bank.add = nop; Bank.save = nop; Ach.check = nop; Ach.sync = nop; Career.save = nop; Career.clear = nop; Rec.save = nop; Rec.counts = () => false; Season.add = nop; Account.saveBest = nop; Account.runEnded = nop;
+  G = newGame(1); G.career = true; G.diff = 1; G.stage = stage; G.sim = true; G.coins = 5000; G.coinStart = G.coins;
+  const p = G.players[0]; p.guns = [{ id: 'pistol', mag: 12, res: Infinity, lv: 5 }].concat(['royal_minigun', 'golden_sniper', 'blizzard_rifle', 'venom_smg', 'golden_launcher'].filter(id => GUNS[id]).map(id => ({ id, mag: GUNS[id].mag, res: GUNS[id].mag * 6, lv: 5 }))); p.gi = 1;
+  Object.assign(p.up, { hp: 5, armor: 4, speed: 3, rope: 3, magnet: 3 });      // every shop upgrade at its maximum
+  p.hp = maxHp(p); p.shields = 9; p.shield = SHIELD.cap; p.bandages = CONFIG.maxBandages; G.remotes = {};
+  p.abil.own = ['dash2', 'bar2', 'hero'].filter(id => ABIL_BY[id]); p.abil.eq = [p.abil.own[0] || null, p.abil.own[1] || null]; p.throws = { sun: 6, vortex: 4, meteor: 4 }; p.thrSel = 'sun';
+  MapBag.reset(); const m = CONFIG.randomMaps ? pickMap(stage) : undefined; loadLevel(m === undefined ? (stage - 1) % 3 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; Diff.then = null; SFX.play('start');
+  toast('SIMULATION: stage ' + stage + ' on MEDIUM. Nothing here is saved.', '#ffd21e', 5);
+}
 G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undefined') ? 'title' : 'lang'; G.card = 0; SFX.music('menu');
-Account.restore();
+if (!SIM_STAGE) Account.restore();
 requestAnimationFrame(frame);
-window.DD = { SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edToolRect, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+if (SIM_STAGE && typeof process === 'undefined') simStart(SIM_STAGE);
+window.DD = { simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  QP, qpCard, startQuick, drawQuickPick, drawLobbyQuick, drawLobbyParty, LOB_LEAVE_Q, LOB_BOTS, LOB_LEAVE_P, LOB_START, playWithBots, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>
