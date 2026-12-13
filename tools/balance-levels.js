@@ -7,7 +7,7 @@ D.CONFIG.missions = true; D.CONFIG.easyPaths = true; D.CONFIG.calmer = true; D.C
 function navFor() { const em = D.easyMap(), nav = { rev: Array.from({ length: em.n }, () => []), cost: new Float64Array(em.n), next: new Int32Array(em.n), kind: new Uint8Array(em.n), goal: -1, at: -9 }, got = em.from([em.start]);
   for (let a = 0; a < em.n; a++) if (got[a]) { const x = a % em.w, y = (a / em.w) | 0, air = !em.sp(x, y + 1); em.next(x, y, (bx, by) => { const dx = Math.abs(bx - x), dy = y - by, k = dx > 8 || dy > 8 ? 7 : air ? 6 : dy > 0 ? (dx > 2 ? 3 : 2) : dx >= 2 ? 3 : dy === 0 ? 1 : 4; nav.rev[by * em.w + bx].push([a, k, (k === 1 || k === 6 ? 1 : 2.5 + dx * 0.4 + Math.abs(dy) * 0.5)]); }); }
   return nav; }
-const GENS = [...new Set(D.MAPS.map(m => m.gen))].filter(g => g !== 2 && g % PARTS === PART); const res = {}; for (const st of GENS) res[st] = { runs: 0, died: 0, hpLost: 0, time: 0, zombies: 0, perScreen: 0, misDone: 0, misFail: 0, jobs: {} };
+const GENS = [...new Set(D.MAPS.map(m => m.gen))].filter(g => g >= 96 && g % PARTS === PART); const res = {}; for (const st of GENS) res[st] = { runs: 0, died: 0, hpLost: 0, time: 0, zombies: 0, perScreen: 0, misDone: 0, misFail: 0, jobs: {} };
 for (const st of GENS) for (let run = 0; run < RUNS; run++) {
   const ids = D.MAPS.map((m, i) => i).filter(i => D.MAPS[i].gen === st), mid = ids[run % ids.length]; D.startRun(1); D.G.stage = STAGE; D.loadLevel(st, false, (run * 7919 + st * 31) >>> 0, mid); D.pwPick = null; D.pwPending = false; D.screen = 'play'; D.G.card = 0;
   const L = D.LV, G = D.G, p = G.players[0], R = res[st]; if (L.boss) { continue; } R.runs++;

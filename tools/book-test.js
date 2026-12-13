@@ -25,10 +25,10 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
 
 // ================= 1. WHAT THE BOOK LISTS =================
 { const D = boot({});
-  ok(D.BOOK_BOSSES.length === 193 && new Set(D.BOOK_BOSSES.map(b => b.id)).size === 193 && D.BOOK_BOSSES[192].final, 'the book lists all 192 bosses + OMEGA (193, all different)');
-  ok(D.BOOK_Z.length === 115 && !D.BOOK_Z.includes('nest') && !D.BOOK_Z.includes('barrel'), 'the book lists all 115 zombie kinds (no nests or barrels)');
-  ok(D.BOOK_GUNS.length === 160 && new Set(D.BOOK_GUNS).size === 160 && D.BOOK_GUNS.every(id => D.GUNS[id]), 'the book lists all 160 guns');
-  ok(D.BOOK_PLACES.length === 106 && D.BOOK_PLACES.reduce((a, p) => a + p.maps.length, 0) === D.MAPS.length && D.BOOK_PLACES.every(p => p.name && !/undefined/.test(p.name)), 'the book lists 56 kinds of map covering all ' + D.MAPS.length + ' maps');
+  ok(D.BOOK_BOSSES.length === 218 && new Set(D.BOOK_BOSSES.map(b => b.id)).size === 218 && D.BOOK_BOSSES[217].final, 'the book lists all 217 bosses + OMEGA (218, all different)');
+  ok(D.BOOK_Z.length === 140 && !D.BOOK_Z.includes('nest') && !D.BOOK_Z.includes('barrel'), 'the book lists all 140 zombie kinds (no nests or barrels)');
+  ok(D.BOOK_GUNS.length === 185 && new Set(D.BOOK_GUNS).size === 185 && D.BOOK_GUNS.every(id => D.GUNS[id]), 'the book lists all 185 guns');
+  ok(D.BOOK_PLACES.length === 131 && D.BOOK_PLACES.reduce((a, p) => a + p.maps.length, 0) === D.MAPS.length && D.BOOK_PLACES.every(p => p.name && !/undefined/.test(p.name)), 'the book lists 56 kinds of map covering all ' + D.MAPS.length + ' maps');
   ok(D.PLACE_OF.every(i => i >= 0), 'every map belongs to a map kind');
   ok(D.AW.length === 50 && new Set(D.AW.map(a => a.id)).size === 50 && new Set(D.AW.map(a => a.name)).size === 50 && D.AW.every(a => a.reward > 0 && a.what && a.icon), '50 new awards (all with their own name, picture and reward)');
   ok(D.AW.every(a => D.awNeed(a) > 0), 'every award has a goal');

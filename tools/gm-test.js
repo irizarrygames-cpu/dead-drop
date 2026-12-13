@@ -68,7 +68,7 @@ const put = (x, y) => { const p = D.G.players[0]; Object.assign(p, { x: x - p.w 
   g = one('saw', {}); { const p = put(g.x, floor); p.onGround = true; p.hp = 100; let hurt = false; run(240, () => { if (p.hp < 100) hurt = true; return {}; }); ok(hurt && p.hp > 40 && !p.dead, 'a trap takes a bite of health, never all of it (' + Math.round(p.hp) + ' left after 4 s of standing in it)'); } }
 // ---------- level creator ----------
 { const d = D.newLevelData ? D.newLevelData() : null; const base = d || { v: 1, w: 60, theme: 'sky', tiles: '.'.repeat(60 * 15) + '#'.repeat(60 * 2), ents: [['s', 3, 14], ['x', 55, 14]], o: {} };
-  const rows = base.tiles.length / base.w; base.ents = base.ents.concat(D.GM_KINDS.map((k, i) => ['g', 8 + i * 2, rows - 3, k]));
+  const rows = base.tiles.length / base.w; base.ents = base.ents.concat(D.GM_KINDS.map((k, i) => ['g', 8 + (i % 24) * 2, rows - 3 - Math.floor(i / 24) * 3, k]));
   const c = D.cleanLevelData(base); ok(c && c.ents.filter(e => e[0] === 'g').length === D.GM_KINDS.length, 'the level creator keeps every gadget');
   ok(c && !D.cleanLevelData(Object.assign({}, base, { ents: [['g', 5, 5, 'nuke']] })).ents.length, 'a made-up gadget from the internet is thrown away');
   let err = ''; try { D.playCustom(base, 'test', { name: 'g' }); D.screen = 'play'; for (let i = 0; i < 300; i++) { D.tick(1 / 60, [Object.assign(D.idleInput(), { x: 1, jump: i % 40 < 10, jumpP: i % 40 === 0 })]); if (i % 30 === 0) D.render(); } } catch (e) { err = e.stack; }
