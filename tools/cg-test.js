@@ -1,7 +1,7 @@
 // The CrazyGames copy: no sign-in, no install / full screen / share / bug buttons, guests can party, a new player is playing after one tap.
 // Usage: node tools/cg-test.js
 const vm = require('vm'), fs = require('fs'), path = require('path');
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0];
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : (k === 'measureText' ? () => ({ width: 10 }) : noop), apply: () => noop, set: () => true });
 let full = 0;

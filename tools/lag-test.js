@@ -1,7 +1,7 @@
 // Friend-screen smoothness: snapshots arrive late, bunched up or out of order; zombies must keep moving forward, not freeze or jump back.
 // Usage: node tools/lag-test.js
 const vm = require('vm'), fs = require('fs'), path = require('path');
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0];
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

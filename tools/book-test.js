@@ -2,7 +2,7 @@
 // the career ending at stage 250 and the gentler difficulty after it. Every part runs in a fresh copy of the game.
 // Usage: node tools/book-test.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0];
 let fails = 0, passes = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (c) passes++; else fails++; };
 function boot(store, opt) {      // a fresh copy of the game, with this device storage (and optionally a fixed date)
   opt = opt || {};

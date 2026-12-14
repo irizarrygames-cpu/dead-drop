@@ -40,14 +40,16 @@ page = read('zombie.html')
 # no home-screen app links, and switch on the CrazyGames rules before the game starts
 page = re.sub(r'<link rel="(manifest|apple-touch-icon|icon)"[^>]*>', '', page)
 page = re.sub(r'<meta name="(apple-)?mobile-web-app[^>]*>', '', page)
-assert page.count('<script>') == 1
+assert page.count('<script>') == 2      # the loading screen's little script, then the game
 # the game waits until CrazyGames' save system is ready, then saves through it (and on the device too, as a backup)
-page = page.replace('<script>', '<script type="text/plain" id="ddgame">const localStorage = window.DD_STORE;\n', 1)
+at = page.rindex('<script>')
+page = page[:at] + '<script type="text/plain" id="ddgame">const localStorage = window.DD_STORE;\n' + page[at + 8:]
 page = page.replace('</body>', LOADER + '</body>', 1)
 # their rules allow a privacy policy, but no links that lead out to the web version
 # the name on CrazyGames, and the fonts inside the page so nothing can go missing in the upload
 page = page.replace('<title>Dead Drop</title>', '<title>Dead Drop Zombies</title>')
-page = page.replace('>DEAD DROP<span', '>DEAD DROP ZOMBIES<span')
+assert page.count('<span class="bz"></span>') == 1
+page = page.replace('<span class="bz"></span>', '<span class="bz"> ZOMBIES</span>')
 def font(m):
     with open(os.path.join(root, m.group(1)), 'rb') as f:
         return "url(data:font/woff2;base64," + base64.b64encode(f.read()).decode() + ")"

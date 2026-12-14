@@ -7,7 +7,9 @@
 @font-face{font-family:'Lilita One';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/LilitaOne-latin-ext.woff2) format('woff2');unicode-range:U+0100-024F}
 html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;height:100%;background:#34439a;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0}canvas{display:block;margin:0;touch-action:none;position:fixed;left:0;top:0}</style>
 </head><body><canvas id="c" width="960" height="540"></canvas>
-<div id="boot" style="position:fixed;left:0;top:0;right:0;bottom:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1b1550;color:#ffd21e;font:42px 'Arial Black',sans-serif;pointer-events:none">DEAD DROP<span style="font-size:18px;color:#fff;margin-top:14px">Loading...</span></div>
+<style>#boot{position:fixed;left:0;top:0;right:0;bottom:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#0d1b2e,#03050a 75%);color:#5dff9a;font:14px Consolas,"Courier New",monospace;overflow:hidden;cursor:pointer}#boot i{position:absolute;top:0;font-style:normal;white-space:nowrap;line-height:2.4;font-size:12px;color:#1f8f55;opacity:.33;animation:bfall linear infinite;pointer-events:none}@keyframes bfall{from{transform:translateY(-60%)}to{transform:translateY(20%)}}#boot .bt{position:relative;font:900 clamp(30px,9vmin,66px) "Arial Black",Impact,sans-serif;letter-spacing:3px;color:#fff;text-shadow:3px 0 #ff2a6d,-3px 0 #05d9e8;animation:bglitch 1.6s steps(1) infinite;text-align:center;padding:0 10px}@keyframes bglitch{0%,86%,100%{transform:none;text-shadow:3px 0 #ff2a6d,-3px 0 #05d9e8}88%{transform:translateX(-4px) skewX(8deg);text-shadow:-6px 0 #ff2a6d,6px 0 #05d9e8}92%{transform:translateX(5px) skewX(-6deg);text-shadow:8px 0 #ff2a6d,-8px 0 #05d9e8}}#boot .term{position:relative;margin-top:2.5vmin;width:min(420px,88vw);background:rgba(2,12,8,.86);border:1px solid #2bd47a;border-radius:10px;box-shadow:0 0 26px rgba(43,212,122,.35);padding:10px 16px 12px;text-align:left;font-size:clamp(11px,2.6vmin,15px)}#boot .term p{margin:2px 0;white-space:pre;overflow:hidden;opacity:0;animation:bline .2s forwards}@keyframes bline{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}#boot u{text-decoration:none;color:#ffd21e;font-weight:700}#boot .term p:last-child::after{content:"\2588";animation:bblink .6s steps(1) infinite;margin-left:4px}@keyframes bblink{50%{opacity:0}}#boot .bar{position:relative;margin-top:2.5vmin;width:min(420px,88vw);height:10px;border:1px solid #05d9e8;border-radius:6px;overflow:hidden}#boot .bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#05d9e8,#5dff9a,#ffd21e);animation:bload 1.7s cubic-bezier(.3,.7,.4,1) forwards}@keyframes bload{to{width:100%}}#boot small{position:relative;margin-top:1.6vmin;color:#6f93a8;font-size:12px}</style>
+<div id="boot"><i style="left:1%;animation-duration:5.0s;animation-delay:-0.0s">spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()<br>coins += 30;<br>while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();</i><i style="left:11%;animation-duration:6.6s;animation-delay:-5.4s">0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()<br>coins += 30;<br>while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();<br>spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()</i><i style="left:21%;animation-duration:8.2s;animation-delay:-4.5s">coins += 30;<br>while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();<br>spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()</i><i style="left:31%;animation-duration:5.8s;animation-delay:-3.6s">}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();<br>spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()<br>coins += 30;<br>while(alive){<br>  jump(); shoot();</i><i style="left:41%;animation-duration:7.4s;animation-delay:-2.7s">// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();<br>spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()<br>coins += 30;<br>while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295</i><i style="left:51%;animation-duration:5.0s;animation-delay:-1.8s">101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();<br>spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()<br>coins += 30;<br>while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()</i><i style="left:61%;animation-duration:6.6s;animation-delay:-0.9s">season++;<br>hud.draw();<br>spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()<br>coins += 30;<br>while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()</i><i style="left:71%;animation-duration:8.2s;animation-delay:-0.0s">if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()<br>coins += 30;<br>while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();<br>spawn(zombie);</i><i style="left:81%;animation-duration:5.8s;animation-delay:-5.4s">load("map_1541")<br>boss.wake()<br>coins += 30;<br>while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();<br>spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40</i><i style="left:91%;animation-duration:7.4s;animation-delay:-4.5s">while(alive){<br>  jump(); shoot();<br>}<br>rope.pull();<br>seed=4294967295<br>// survive<br>ammo.reload()<br>exit.open()<br>101101 010011<br>drop(dead);<br>net.sync()<br>season++;<br>hud.draw();<br>spawn(zombie);<br>if(hp<=0) retry();<br>grapple.fire()<br>0x1F2A 0x9C40<br>load("map_1541")<br>boss.wake()<br>coins += 30;</i><div class="bt">DEAD DROP<span class="bz"></span></div><div class="term"><p style="animation-delay:0.08s">&gt; boot dead_drop.exe</p><p style="animation-delay:0.30s">&gt; loading 1,541 maps ........ <u>OK</u></p><p style="animation-delay:0.52s">&gt; spawning 140 zombies ...... <u>OK</u></p><p style="animation-delay:0.74s">&gt; waking 217 bosses ......... <u>OK</u></p><p style="animation-delay:0.96s">&gt; charging 185 guns ......... <u>OK</u></p><p style="animation-delay:1.18s">&gt; calibrating grapple ....... <u>OK</u></p><p style="animation-delay:1.40s">&gt; <u>READY. SURVIVE.</u></p></div><div class="bar"><b></b></div><small>tap to skip</small></div>
+<script>/* the loading screen: tap or press a key to skip it */(function(){var b=document.getElementById("boot");if(!b)return;window.DD_BOOT=Date.now();var go=function(){window.DD_SKIP=1;if(window.DD_READY&&b.parentNode)b.parentNode.removeChild(b);};b.addEventListener("click",go);b.addEventListener("touchstart",function(e){e.preventDefault();go();},{passive:false});})();</script>
 <script>
 'use strict';
 // DEAD DROP - side-scrolling zombie platformer. One file, no dependencies, all art + sound made in code.
@@ -474,7 +476,8 @@ SEASON_THEMES.forEach((s, m) => SKINS.push({ id: 'sz' + m, name: s[3], price: 0,
    ['THE LAST HERO', '#c0302a', '#ffd21e', 'phoenixcrest', '', 'phoenixwings', 'aurora']]
     .forEach(([name, c, band, hat, face, back, fx], n) => SKINS.push({ id: 'm' + n, name, price: 7000 + n * 90, jacket: c, dark: mixHex(c, '#000000', 0.3), band, pants: mixHex(band, '#000000', 0.6), hair: hairs[(n + 1) % 6], skin: tones[(n * 5 + 3) % 6], tag: mixHex(c, '#ffffff', 0.45), pack: band, hat, face: face || undefined, back: back || undefined, aura: n >= 14 ? c : undefined, fx: fx || undefined, rare: n < 8 ? 2 : n < 18 ? 3 : 4 }));
 }
-const skinById = id => SKINS.find(k => k.id === id) || null;
+const GEN_SKIN = {};      // the season skins made below (they are not in SKINS, so account data that counts skins stays the same)
+const skinById = id => SKINS.find(k => k.id === id) || GEN_SKIN[id] || null;
 // ----- RARITY: every skin and every emote has one -----
 const RARITY = [{ name: 'COMMON', col: '#8a94c8' }, { name: 'RARE', col: '#2fb0e8' }, { name: 'EPIC', col: '#c050f0' }, { name: 'LEGENDARY', col: '#f0b000' }, { name: 'MYTHIC', col: '#ff3a6a' }];
 SKINS.forEach((k, i) => { k.rar = k.rare !== undefined ? k.rare : i < 40 ? 0 : i < 80 ? 1 : i < 110 ? 2 : i < 128 ? 3 : i < 134 ? 4 : (i - 134 < 8 ? 2 : i - 134 < 28 ? 3 : 4); });
@@ -626,6 +629,25 @@ const PET_DEFS = [      // [name, body, colour, 2nd colour, rarity, job, strengt
 const PETS = PET_DEFS.map(([name, body, c1, c2, rar, job, v, cd, job2, v2, cd2], i) => ({ id: 'p' + i, i, name, body, c1, c2, rar, jobs: [[job, v, cd]].concat(job2 ? [[job2, v2, cd2]] : []) }));
 const PET_BY = {}; PETS.forEach(q => { PET_BY[q.id] = q; });
 SEASON_THEMES.forEach((s, m) => { const i = PETS.length, q = { id: 'p' + i, i, name: s[8], body: s[9], c1: s[10], c2: s[11], rar: 4, jobs: [[s[12], s[13], s[14]], [s[15], s[16], s[17]]], season: m + 1 }; PETS.push(q); PET_BY[q.id] = q; });      // season pass pets (not in crates)
+// ----- 100 years of seasons: the 12 above are the first year, then 1,188 more that never repeat -----
+const GEN_SEASONS = 1200;
+const SEA_ADJ = 'AMBER,ARCTIC,ASTRAL,BLAZING,CANDY,COBALT,COMET,CORAL,COSMIC,CRIMSON,CRYSTAL,DARING,DIAMOND,DREAMY,ELECTRIC,EMERALD,FROSTY,GALACTIC,GOLDEN,HIDDEN,IRON,JADE,LUCKY,LUNAR,MAGIC,MIDNIGHT,NEON,NOBLE,PIXEL,PLASMA,ROYAL,RUBY,SAPPHIRE,SECRET,SILVER,SOLAR,SONIC,TURBO,VELVET,WILD'.split(',');
+const SEA_PLACE = 'ABYSS,AURORA,BEACON,CANYON,CARNIVAL,CIRCUIT,CITADEL,CLOCKWORK,CRATER,DESERT,DYNASTY,ECLIPSE,EMBER,FOREST,GALAXY,GARDEN,GLACIER,HARBOR,HORIZON,JUNGLE,LABYRINTH,METEOR,MIRAGE,NEBULA,OASIS,PARADE,REEF,SUMMIT,TEMPEST,VOLCANO'.split(',');
+const SEA_HERO = 'ACE,ALCHEMIST,ARCHER,BANDIT,BARON,CAPTAIN,CHAMPION,COMMANDER,CORSAIR,CYBORG,DRIFTER,DUELIST,GUARDIAN,HUNTER,JESTER,KEEPER,MARSHAL,MYSTIC,NOMAD,PALADIN,PILOT,RANGER,REBEL,SAGE,SCOUT,SENTINEL,SLAYER,VOYAGER,WARDEN,WIZARD'.split(',');
+const SEA_PALS = 'PAL,BUDDY,SPROUT,WHISKER,PIP,BOLT,NIBBLES,SPARKY,MOCHI,BISCUIT,PEBBLE,WIGGLES,CHIRP,FIZZ,DOODLE,NOODLE,PUDDING,SQUIRT,ZIGGY,BUBBLES,TOFFEE,ROCKET,MUFFIN,JELLYBEAN,SNICKERS,PICKLE,WAFFLE,PEANUT,GIZMO,TWIRL'.split(',');
+const SEA_ROWS = [];
+{ const uniq = k => Array.from(new Set(SKINS.map(q => q[k]).filter(v => v))), HATS = uniq('hat'), FACES = [''].concat(uniq('face')), BACKS = [''].concat(uniq('back')), FXS = uniq('fx'), BODIES = Array.from(new Set(PETS.map(q => q.body)));
+  for (let g = 0; g < GEN_SEASONS; g++) {
+    const block = Math.floor(g / 40), h = (g * 137.508) % 360, l = 0.46 + (Math.floor(g / 360) % 4) * 0.06, c1 = hslHex(h / 360, 0.74, l), c2 = hslHex(((h + 70 + (g % 5) * 45) % 360) / 360, 0.86, 0.66);
+    let a = SEASON_THEMES[g % 12], b = SEASON_THEMES[(g + 5) % 12]; if (a[12] === b[15]) b = SEASON_THEMES[(g + 6) % 12];
+    const body = BODIES[(g * 7 + block) % BODIES.length], row = [SEA_ADJ[(g * 7) % 40] + ' ' + SEA_PLACE[block % 30], c1, c2, SEA_ADJ[(g * 13) % 40] + ' ' + SEA_HERO[block % 30],
+      HATS[(g * 5 + block) % HATS.length], FACES[(g * 3 + block) % FACES.length], BACKS[(g * 11 + block) % BACKS.length], FXS[(g + block) % FXS.length], SEA_ADJ[(g * 11) % 40] + ' ' + SEA_PALS[block % 30], body, c2, c1, a[12], a[13], a[14], b[15], b[16], b[17]];
+    SEA_ROWS.push(row); const m = g % 12;
+    GEN_SKIN['gs' + g] = { id: 'gs' + g, name: row[3], price: 0, season: m + 1, jacket: c1, dark: mixHex(c1, '#000000', 0.3), band: c2, pants: mixHex(c2, '#000000', 0.6), hair: ['#2a1a10', '#f4d27a', '#7a3a1a', '#1a1a2a'][g % 4], skin: ['#f0c8a0', '#e0b088', '#c88a5a', '#8a5a3a', '#f4d8c0'][g % 5], tag: mixHex(c1, '#ffffff', 0.45), pack: c2, hat: row[4], face: row[5], back: row[6], fx: row[7], aura: c2, rar: 4 };
+    PET_BY['gp' + g] = { id: 'gp' + g, i: 100000 + g, name: row[8], body, c1: c2, c2: c1, rar: 4, jobs: [[row[12], row[13], row[14]], [row[15], row[16], row[17]]], season: m + 1 };
+  }
+}
+const petByIndex = n => n >= 100000 ? PET_BY['gp' + (n - 100000)] : PETS[n];
 // +25 more pets (added after the season ones so every saved pet keeps its id)
 [
   ['SPROUT', 'slime', '#a8ff7a', '#4ac84a', 1, 'heal', 5, 9],
@@ -876,12 +898,17 @@ const CRATES = CRATE_NAMES.map((n, i) => { const t = i / 19, w = [0, 1, 2, 3, 4]
 const CRATE_DUP = [10, 30, 90, 250, 700];      // coins you get back when the crate gives you something you already own
 const bitsHex = arr => { let o = ''; for (let i = 0; i < arr.length; i += 4) o += ((arr[i] ? 8 : 0) | (arr[i + 1] ? 4 : 0) | (arr[i + 2] ? 2 : 0) | (arr[i + 3] ? 1 : 0)).toString(16); return o; };
 const hexBit = (str, i) => ((parseInt(str[i >> 2], 16) || 0) >> (3 - (i & 3))) & 1;
+// season prizes from year 2 on: 2 characters each, skins then '.' then pets
+const SEA_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function packSeasonPrizes(owned, pets) { const enc = (list, re) => list.map(id => { const m = re.exec(id); return m ? SEA_B64[+m[1] >> 6] + SEA_B64[+m[1] & 63] : ''; }).join(''), a = enc(owned, /^gs(\d+)$/), b = enc(pets, /^gp(\d+)$/); return a || b ? a + '.' + b : ''; }
+function unpackSeasonPrizes(str) { const out = { skins: [], pets: [] }; if (typeof str !== 'string') return out; const [a, b] = str.split('.'); for (const [t, list, pre] of [[a, out.skins, 'gs'], [b, out.pets, 'gp']]) for (let i = 0; t && i + 1 < t.length; i += 2) { const g = SEA_B64.indexOf(t[i]) * 64 + SEA_B64.indexOf(t[i + 1]); if (g >= 0 && g < GEN_SEASONS) list.push(pre + g); } return out; }
 const Bank = {      // your coin bank + skins + chat items, saved on this device (and on your account when signed in)
   coins: 0, owned: ['rook'], skin: 'rook', clsOwned: [], cls: null, petOwned: [], pet: null, chatOwned: CHAT_FREE.slice(), chatSlots: CHAT_FREE.slice(0, CHAT_SLOTS),
-  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} const base = 'v4:' + wideBits(SKINS.map(k => this.owned.includes(k.id))) + ':' + wideBits(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + ':' + ap + ':' + wideBits(CLASSES.map(c => this.clsOwned.includes(c.id))) + ':' + (this.cls && CLASS_BY[this.cls] ? CLASS_BY[this.cls].i : '') + ':' + wideBits(PETS.map(q => this.petOwned.includes(q.id))) + ':' + (this.pet && PET_BY[this.pet] ? PET_BY[this.pet].i : ''); let x = ''; try { x = Rec.pack(); if ((base + ':' + x).length > 400) x = Rec.pack(false); } catch (e) { x = ''; } return x && (base + ':' + x).length <= 400 ? base + ':' + x : base; },      // the server keeps at most 400 characters
+  pack() { let ap = ''; try { ap = Ach.pack(); } catch (e) {} const base = 'v4:' + wideBits(SKINS.map(k => this.owned.includes(k.id))) + ':' + wideBits(CHAT.map((c, i) => this.chatOwned.includes(i))) + ':' + this.chatSlots.map(i => (i + 1).toString(16).padStart(2, '0')).join('') + ':' + ap + ':' + wideBits(CLASSES.map(c => this.clsOwned.includes(c.id))) + ':' + (this.cls && CLASS_BY[this.cls] ? CLASS_BY[this.cls].i : '') + ':' + wideBits(PETS.map(q => this.petOwned.includes(q.id))) + ':' + (this.pet && PET_BY[this.pet] ? PET_BY[this.pet].i : ''); let x = ''; try { x = Rec.pack(); } catch (e) { x = ''; } const z = packSeasonPrizes(this.owned, this.petOwned); const fits = v => (base + ':' + v + (z ? ':' + z : '')).length <= 400; if (x && !fits(x)) { try { x = Rec.pack(false); } catch (e) { x = ''; } } if (x && !fits(x)) x = '';
+    const out = base + (x || z ? ':' + x : '') + (z ? ':' + z : ''); if (out.length <= 400) return out; return base.length + 2 + 60 <= 400 ? base + '::' + z.slice(-60) : base; },      // the server keeps at most 400 characters
   unpack(str) {      // old accounts saved a plain list of skin names ('rook,vee'); new ones save compact bits
     if (typeof str !== 'string' || str.length > 600) return null; const v3 = str.startsWith('v3:'), v4 = str.startsWith('v4:'); if (!v4 && !v3 && !str.startsWith('v2:')) return { skins: str.split(','), chat: null, slots: null }; const bit = v4 ? wideBit : v3 ? b64Bit : hexBit;      // v3 = 6 bits a character (v2 was 4: the account string was getting too long)
-    const [, a, b, c, d, e, f, g2, h2, x2] = str.split(':'); return { x: x2 || '', pets: PETS.filter((k, i) => bit(g2 || '', i)).map(k => k.id), petOn: /^\d+$/.test(h2 || '') && PETS[+h2] ? PETS[+h2].id : null, cls: CLASSES.filter((k, i) => bit(e || '', i)).map(k => k.id), clsOn: /^\d+$/.test(f || '') && CLASSES[+f] ? CLASSES[+f].id : null, ach: d || '', skins: SKINS.filter((k, i) => bit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => bit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
+    const [, a, b, c, d, e, f, g2, h2, x2, z2] = str.split(':'), won = unpackSeasonPrizes(z2); return { x: x2 || '', won, pets: PETS.filter((k, i) => bit(g2 || '', i)).map(k => k.id), petOn: /^\d+$/.test(h2 || '') && petByIndex(+h2) ? petByIndex(+h2).id : null, cls: CLASSES.filter((k, i) => bit(e || '', i)).map(k => k.id), clsOn: /^\d+$/.test(f || '') && CLASSES[+f] ? CLASSES[+f].id : null, ach: d || '', skins: SKINS.filter((k, i) => bit(a || '', i)).map(k => k.id), chat: CHAT.map((x, i) => i).filter(i => bit(b || '', i)), slots: ((c || '').match(/../g) || []).map(h => parseInt(h, 16) - 1).filter(i => i >= 0 && i < CHAT.length) };
   },
   load() {
     try { const v = JSON.parse(localStorage.getItem('dd_bank') || 'null'); if (v) { this.merge(v.coins, v.owned, v.skin);
@@ -896,6 +923,7 @@ const Bank = {      // your coin bank + skins + chat items, saved on this device
     if (u.ach) { try { Ach.mergeFrom(u.ach); } catch (e) { this.achIn = u.ach; } }
     if (u.x) { try { Rec.mergeFrom(u.x); } catch (e) { this.recIn = u.x; } }      // book, awards, prestige, season (Rec is defined later)      // (Ach is defined a bit later when the page first loads)
     for (const id of u.skins) if (skinById(id) && !this.owned.includes(id)) this.owned.push(id);
+    if (u.won) { for (const id of u.won.skins) if (!this.owned.includes(id)) this.owned.push(id); for (const id of u.won.pets) if (!this.petOwned.includes(id)) this.petOwned.push(id); }
     if (u.chat) for (const i of u.chat) if (!this.chatOwned.includes(i)) this.chatOwned.push(i);
     if (u.cls) for (const id of u.cls) if (CLASS_BY[id] && !this.clsOwned.includes(id)) this.clsOwned.push(id); if (u.clsOn && this.clsOwned.includes(u.clsOn) && !this.cls) this.cls = u.clsOn;
     if (u.pets) for (const id of u.pets) if (PET_BY[id] && !this.petOwned.includes(id)) this.petOwned.push(id); if (u.petOn && this.petOwned.includes(u.petOn) && !this.pet) this.pet = u.petOn;
@@ -5015,6 +5043,20 @@ TR_ROWS.push(
   ["Waiting for the leader...", "正在等待队长…", "लीडर का इंतज़ार...", "Esperando al líder...", "En attente du chef...", "في انتظار القائد...", "লিডারের জন্য অপেক্ষা...", "Esperando o líder...", "Ждём лидера...", "لیڈر کا انتظار...", "Menunggu ketua...", "Warte auf den Anführer..."],
   ["COPY INVITE LINK", "复制邀请链接", "आमंत्रण लिंक कॉपी करें", "COPIAR ENLACE", "COPIER LE LIEN", "انسخ رابط الدعوة", "আমন্ত্রণ লিংক কপি করুন", "COPIAR LINK", "КОПИРОВАТЬ ССЫЛКУ", "دعوتی لنک کاپی کریں", "SALIN TAUTAN", "LINK KOPIEREN"],
   ["LINK COPIED!", "链接已复制！", "लिंक कॉपी हो गया!", "¡ENLACE COPIADO!", "LIEN COPIÉ !", "تم نسخ الرابط!", "লিংক কপি হয়েছে!", "LINK COPIADO!", "ССЫЛКА СКОПИРОВАНА!", "لنک کاپی ہو گیا!", "TAUTAN DISALIN!", "LINK KOPIERT!"],
+  ["#% — SO CLOSE!", "#% — 就差一点！", "#% — बस थोड़ा सा रह गया!", "#% — ¡CASI!", "#% — SI PRÈS !", "#% — اقتربت جدًا!", "#% — আর একটু!", "#% — QUASE!", "#% — ПОЧТИ!", "#% — بس ذرا سا!", "#% — NYARIS!", "#% — SO KNAPP!"],
+  ["You made it #% of the way", "你走完了 #%", "आप #% रास्ता तय कर चुके", "Llegaste al #% del camino", "Tu as fait #% du chemin", "قطعت #% من الطريق", "আপনি #% পথ এসেছেন", "Você fez #% do caminho", "Пройдено #% пути", "آپ نے #% راستہ طے کیا", "Kamu sampai #% perjalanan", "Du hast #% geschafft"],
+  ["#%  ·  BEST #%", "#%  ·  最佳 #%", "#%  ·  सर्वश्रेष्ठ #%", "#%  ·  MEJOR #%", "#%  ·  RECORD #%", "#%  ·  الأفضل #%", "#%  ·  সেরা #%", "#%  ·  RECORDE #%", "#%  ·  РЕКОРД #%", "#%  ·  بہترین #%", "#%  ·  TERBAIK #%", "#%  ·  BESTE #%"],
+  ["TRY AGAIN", "再试一次", "फिर कोशिश करें", "REINTENTAR", "RÉESSAYER", "حاول مجددًا", "আবার চেষ্টা", "TENTAR DE NOVO", "ЕЩЁ РАЗ", "دوبارہ کوشش", "COBA LAGI", "NOCHMAL"],
+  ["HOW HARD WAS THIS LEVEL?", "这一关有多难？", "यह लेवल कितना कठिन था?", "¿QUÉ DIFÍCIL FUE ESTE NIVEL?", "ÉTAIT-CE UN NIVEAU DIFFICILE ?", "ما مدى صعوبة هذه المرحلة؟", "এই লেভেল কতটা কঠিন ছিল?", "QUÃO DIFÍCIL FOI ESTA FASE?", "НАСКОЛЬКО СЛОЖНЫЙ УРОВЕНЬ?", "یہ لیول کتنا مشکل تھا؟", "SEBERAPA SULIT LEVEL INI?", "WIE SCHWER WAR DIESES LEVEL?"],
+  ["You are voting for the DIFFICULTY. # matching votes rate the level.", "你在为难度投票。# 张相同的票决定关卡评级。", "आप कठिनाई के लिए वोट कर रहे हैं। # एक जैसे वोट से रेटिंग बनती है।", "Votas la DIFICULTAD. # votos iguales puntúan el nivel.", "Tu votes pour la DIFFICULTÉ. # votes identiques classent le niveau.", "أنت تصوّت على الصعوبة. # أصوات متطابقة تحدد التقييم.", "আপনি কঠিনতার জন্য ভোট দিচ্ছেন। #টি একই ভোটে রেটিং হয়।", "Você vota na DIFICULDADE. # votos iguais classificam a fase.", "Вы голосуете за СЛОЖНОСТЬ. # одинаковых голоса дают оценку.", "آپ مشکل کے لیے ووٹ دے رہے ہیں۔ # ایک جیسے ووٹ سے درجہ بنتا ہے۔", "Kamu memilih TINGKAT KESULITAN. # suara sama menentukan nilai.", "Du stimmst über die SCHWIERIGKEIT ab. # gleiche Stimmen bewerten das Level."],
+  ["YOUR VOTE", "你的投票", "आपका वोट", "TU VOTO", "TON VOTE", "صوتك", "আপনার ভোট", "SEU VOTO", "ВАШ ГОЛОС", "آپ کا ووٹ", "SUARAMU", "DEINE STIMME"],
+  ["NOT RATED", "未评级", "रेटिंग नहीं", "SIN NOTA", "NON CLASSÉ", "بلا تقييم", "রেটিং নেই", "SEM NOTA", "БЕЗ ОЦЕНКИ", "بغیر درجہ", "BELUM DINILAI", "OHNE NOTE"],
+  ["NOT RATED #/#", "未评级 #/#", "रेटिंग नहीं #/#", "SIN NOTA #/#", "NON CLASSÉ #/#", "بلا تقييم #/#", "রেটিং নেই #/#", "SEM NOTA #/#", "БЕЗ ОЦЕНКИ #/#", "بغیر درجہ #/#", "BELUM DINILAI #/#", "OHNE NOTE #/#"],
+  ["Sign in to vote on how hard it was", "登录后可为难度投票", "कठिनाई पर वोट करने के लिए साइन इन करें", "Inicia sesión para votar la dificultad", "Connecte-toi pour voter la difficulté", "سجّل الدخول للتصويت على الصعوبة", "কঠিনতায় ভোট দিতে সাইন ইন করুন", "Entre para votar na dificuldade", "Войдите, чтобы голосовать за сложность", "مشکل پر ووٹ دینے کے لیے سائن ان کریں", "Masuk untuk memilih tingkat kesulitan", "Melde dich an, um abzustimmen"],
+  ["Thanks! Your vote is in.", "谢谢！投票成功。", "धन्यवाद! आपका वोट दर्ज हुआ।", "¡Gracias! Voto guardado.", "Merci ! Vote enregistré.", "شكرًا! تم تسجيل صوتك.", "ধন্যবাদ! আপনার ভোট জমা হয়েছে।", "Valeu! Voto registrado.", "Спасибо! Голос принят.", "شکریہ! آپ کا ووٹ درج ہو گیا۔", "Terima kasih! Suaramu masuk.", "Danke! Deine Stimme zählt."],
+  ["DIFFICULTY (voted by players)", "难度（玩家投票）", "कठिनाई (खिलाड़ियों के वोट)", "DIFICULTAD (voto de jugadores)", "DIFFICULTÉ (vote des joueurs)", "الصعوبة (بتصويت اللاعبين)", "কঠিনতা (খেলোয়াড়দের ভোট)", "DIFICULDADE (voto dos jogadores)", "СЛОЖНОСТЬ (голоса игроков)", "مشکل (کھلاڑیوں کے ووٹ)", "KESULITAN (suara pemain)", "SCHWIERIGKEIT (Spielerwahl)"],
+  ["the zombies", "僵尸", "ज़ॉम्बी", "los zombis", "les zombies", "الزومبي", "জম্বিরা", "os zumbis", "зомби", "زومبی", "para zombi", "die Zombies"],
+  ["Keep moving and keep your distance.", "保持移动，保持距离。", "चलते रहें और दूरी रखें।", "Muévete y mantén la distancia.", "Bouge et garde tes distances.", "تحرّك وحافظ على المسافة.", "চলতে থাকুন, দূরে থাকুন।", "Mexa-se e mantenha distância.", "Двигайтесь и держите дистанцию.", "چلتے رہیں اور فاصلہ رکھیں۔", "Terus bergerak dan jaga jarak.", "Bleib in Bewegung und halte Abstand."],
 ["#% chance a kill drops an item","#%几率击杀掉落物品","#% मौका शिकार से सामान","#% de que una baja suelte un objeto","#% de chance de butin par zombie","فرصة #% لسقوط غرض عند القتل","#% সম্ভাবনা নিহতে জিনিস পড়বে","#% de chance de a morte soltar item","#% шанс предмета за убийство","#% امکان شکار سے چیز گرے","#% peluang bunuhan menjatuhkan barang","#% Chance auf Beute pro Abschuss"]);
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
@@ -5572,7 +5614,7 @@ const mercy = () => CONFIG.calmer ? Math.min(1, 0.35 + 0.075 * (G.stage - 1)) : 
 const MAP_EASE = { 0: 1.15, 1: 1.2, 5: 1.2, 6: 1.2, 8: 1.2, 9: 0.7, 10: 1.2, 11: 1.2, 12: 1.2, 13: 0.65, 14: 1.2, 15: 1.2, 16: 0.7, 19: 1.1, 20: 1.1, 23: 1.2, 25: 1.2, 29: 1.2, 30: 1.2, 31: 1.2, 33: 0.75, 35: 0.75, 36: 0.7, 37: 0.85, 41: 0.8, 42: 0.85, 45: 0.8, 49: 0.85, 58: 0.85, 62: 1.1, 90: 1.1 };      // evens out the level types (tools/balance-levels.js): deadly maps hit softer, very gentle ones a little harder
 function loadLevel(idx, retry, seed, mapId) {
   MAPSEL = (mapId !== undefined && mapId !== null && MAPS[mapId]) || {}; if (MAPSEL.gen !== undefined) idx = MAPSEL.gen;
-  const seed0 = seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0, R = makeRng(seed0); LVSEED = seed0;
+  const seed0 = seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0, R = makeRng(seed0); LVSEED = seed0; G.lvSeed = seed0;
   const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : idx === 'mode' ? modeGen : LEVELS[idx])(R); LV = L; grid = L.grid; L.ease = MAPSEL.gen !== undefined && !L.tutorial && !L.custom && !G.custom ? MAP_EASE[MAPSEL.gen] || 1 : 1; if (CONFIG.easyPaths) easyPath(); thinZombies(); gmSetup(); gmZombies(); if (!L.tutorial && !L.custom && !G.mode) L.title = 'STAGE ' + G.stage;
   Object.assign(G, { mapId: MAPSEL.gen !== undefined ? mapId : undefined, zid: 0, remotes: {}, resq: [], level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], throws: [], zones: [], flashW: 0, boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
@@ -5606,6 +5648,7 @@ function loadLevel(idx, retry, seed, mapId) {
   setupHazards(); setWorld(); renderMap(); updateCamera(0, true);
   SFX.music(songFor());
   if (gentle()) G.mis = null; else misSetup(); gmClearGoals();
+  progSetup(); if (!retry) G.coinStart = G.coins;      // dying puts your run coins back to this (so retrying cannot farm them)
   G.lvlHits = 0; G.clearCounted = false; Rec.visit(mapId); if (G.players[0]) for (const g of G.players[0].guns) Rec.gun(g.id, G.players[0]);      // the book
   if (G.career) Career.save();
   pwPick = null; pwPending = !L.tutorial && !L.custom && !G.mode && !gentle();
@@ -5671,8 +5714,42 @@ function startCareer(resume) {
   loadLevel(m === undefined ? (G.stage - 1) % 3 : MAPS[m].gen, false, undefined, m); screen = 'play'; paused = false; SFX.play('start'); Ach.check(G.stage);
   toast(sv ? 'CAREER: back at stage ' + G.stage : 'CAREER: if you die you replay the stage, not stage 1!', '#7dff8a', 3); maybeStory();
 }
+// ----- "How close was I?": how far through the level you are (and your best on this stage) -----
+const PROG = { dist: null, d0: 0, sx: 0 };
+function progShown() { return !!(G && !G.mode && LV && !LV.tutorial && !LV.noExit); }
+function progSetup() {
+  G.prog = 0; G.progBest = 0; PROG.dist = null; PROG.d0 = 0; PROG.sx = G.players[0] ? G.players[0].x : 0; if (!progShown()) return;
+  if (!G.custom) { try { const v = JSON.parse(localStorage.getItem('dd_prog') || 'null'); if (v && v.s === G.stage && v.p > 0 && v.p <= 1) G.progBest = v.p; } catch (e) {} }
+  if (G.boss || LV.boss || !Number.isFinite(LV.exitX)) return;
+  const w = LV.w, h = LV.h, dist = new Int32Array(w * h).fill(-1), q = [];      // steps to the exit from every open square
+  const shut = new Set(); for (const d of (LV.doors || []).concat(LV.gates || [])) for (let y = d.y1; y <= d.y2; y++) shut.add(y * w + d.x);      // doors and gates open later, so the path goes through them
+  const open = (x, y) => shut.has(y * w + x) || !solid(x, y);
+  for (let y = 0; y < h; y++) for (let x = Math.max(0, Math.ceil(LV.exitX / T)); x < w; x++) if (open(x, y)) { dist[y * w + x] = 0; q.push(y * w + x); }
+  for (let i = 0; i < q.length; i++) { const c = q[i], x = c % w, y = (c - x) / w; for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (nx >= 0 && ny >= 0 && nx < w && ny < h && dist[ny * w + nx] < 0 && open(nx, ny)) { dist[ny * w + nx] = dist[c] + 1; q.push(ny * w + nx); } }
+  PROG.dist = dist; PROG.d0 = progDist(G.players[0]); PROG.sx = G.players[0] ? G.players[0].x : 0;
+}
+function progDist(p) { if (!PROG.dist || !p) return -1; const x = clamp(Math.floor((p.x + p.w / 2) / T), 0, LV.w - 1), y = clamp(Math.floor((p.y + p.h / 2) / T), 0, LV.h - 1); return PROG.dist[y * LV.w + x]; }
+function progStep() {
+  const p = G.players[0]; if (!progShown() || !p || p.dead || p.downed) return;
+  let v = null;
+  if (G.boss) v = G.boss.max > 0 ? 1 - Math.max(0, G.boss.hp) / G.boss.max : 0;
+  else if (PROG.d0 > 0) { const d = progDist(p); if (d >= 0) v = clamp((PROG.d0 - d) / PROG.d0, 0, 1); }
+  else if (LV.exitX > PROG.sx) v = clamp((p.x - PROG.sx) / (LV.exitX - PROG.sx), 0, 1);      // no path to measure on this map: go by how far across you are
+  if (!G.boss && v !== null && G.need > 0) v = v * 0.7 + 0.3 * clamp((G.got || 0) / G.need, 0, 1);      // a locked exit: the zombies count too
+  if (v === null || !Number.isFinite(v)) return;
+  v = Math.min(0.99, v); if (v <= G.prog) return; G.prog = v;
+  if (!G.custom && v > G.progBest + 0.02) progSave();
+}
+function progSave() { if (!G || G.custom || !progShown()) return; const best = Math.max(G.prog || 0, G.progBest || 0); G.progBest = best; try { localStorage.setItem('dd_prog', JSON.stringify({ s: G.stage, p: Math.round(best * 100) / 100 })); } catch (e) {} }
+function drawProgress() {
+  if (!progShown() || LV.custom && G.stage === undefined) return; const x = 12, w = W - 24, v = clamp(G.prog || 0, 0, 1), best = Math.max(v, G.progBest || 0);
+  rr(x, 2, w, 11, 5); ctx.fillStyle = 'rgba(16,11,28,0.72)'; ctx.fill();
+  if (v > 0.004) { rr(x, 2, Math.max(10, w * v), 11, 5); ctx.fillStyle = v >= 0.75 ? '#5df06a' : '#ffd21e'; ctx.fill(); }
+  if (best > v + 0.01) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + w * best - 1.5, 1, 3, 13); }
+  ui(Math.round(v * 100) + '%' + (best > v + 0.01 ? '  \u00b7  BEST ' + Math.round(best * 100) + '%' : ''), W / 2, 8, 10, '#ffffff', 'center', 900);
+}
 function careerRetry() {      // died: same stage again with a fresh layout; guns/bandages/coins go back to how the stage began
-  G.attempts++; G.coins = G.coinStart; loadLevel(G.level, true, undefined, G.mapId); screen = 'play'; paused = false; shopOpen = false;
+  G.attempts++; G.coins = G.coinStart; loadLevel(G.level, true, G.lvSeed, G.mapId); screen = 'play'; paused = false; shopOpen = false;
   toast('STAGE ' + G.stage + ' again. Everything is reset!', '#ffe07a', 2.5); Career.save();
 }
 function careerWin() {      // the final boss is dead: ending screen + a big reward in the coin bank (the first time; smaller after)
@@ -5747,7 +5824,8 @@ function retryLevel() {      // game over = the run is over: start again from st
   if (G.career) { careerRetry(); return; }      // career: same stage again
   if (Net.online) { if (Net.isHost()) Net.restartRun(); return; }   // online: only the host restarts the run (for everyone)
   if (G.stage > G.best) saveBest(G.stage);
-  startRun(G.n); toast('Back to stage 1. Good luck!', '#ffe07a', 2.5);
+  G.coins = G.coinStart || 0; loadLevel(G.level, true, G.lvSeed, G.mapId); screen = 'play'; paused = false; shopOpen = false; SFX.play('start');      // the very same level again, with the guns you had when it began
+  toast('Same level again. You have got this!', '#ffe07a', 2.5);
 }
 function nextLevel() {      // endless: rooftops -> building -> boss -> rooftops again (harder) -> ...
   if (Net.online && !Net.isHost()) return;      // online: the host moves everyone on
@@ -6629,7 +6707,7 @@ function buyItem(it) {
   if (!it || it.maxed || it.can === false) { SFX.play('nope'); if (it && it.locked) toast('Unlocks at stage ' + it.locked, '#ff8a7a', 1.6); return; }
   if (it.act) { const msg = it.act(); SFX.play('menu'); toast(msg, '#7dff8a', 1.6); p.snap = snapOf(p); if (G.career) Career.save(); return; }
   if (G.coins < it.price) { SFX.play('nope'); toast('Not enough coins - farm more zombies!', '#ff8a7a', 1.4); return; }
-  G.coins -= it.price; it.buy(); p.snap = snapOf(p); if (G.career) { G.coinStart = G.coins; Career.save(); } SFX.play('buy'); toast('Bought: ' + it.label.replace(/ +\(.*\)/, ''), '#7dff8a', 1.4);
+  G.coins -= it.price; it.buy(); p.snap = snapOf(p); G.coinStart = G.coins; if (G.career) { Career.save(); } SFX.play('buy'); toast('Bought: ' + it.label.replace(/ +\(.*\)/, ''), '#7dff8a', 1.4);
 }
 function shopRect(i) { return [W / 2 - 445 + (i % 3) * 300, 134 + Math.floor(i / 3) * 60, 290, 54]; }
 function shopPageItems() { const all = shopItems(shopTab), pages = Math.max(1, Math.ceil(all.length / SHOP_PER)); shopPage = clamp(shopPage, 0, pages - 1); return { all, pages, items: all.slice(shopPage * SHOP_PER, shopPage * SHOP_PER + SHOP_PER) }; }
@@ -8119,12 +8197,13 @@ const Season = {
   now: () => new Date(),
   cur() { const d = this.now(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); },
   month(id) { return clamp((+String(id || this.cur()).slice(5, 7) || 1) - 1, 0, 11); },
-  theme(id) { return SEASON_THEMES[this.month(id)]; },
+  gen(id) { const d = String(id || this.cur()), y = +d.slice(0, 4) || 2026, k = (y - 2026) * 12 + (this.month(d) - 11); return k >= 12 ? (k - 12) % GEN_SEASONS : -1; },      // -1 = one of the first 12 (the first year, from December 2026)
+  theme(id) { const g = this.gen(id); return g >= 0 ? SEA_ROWS[g] : SEASON_THEMES[this.month(id)]; },
   daysLeft() { const d = this.now(), end = new Date(d.getFullYear(), d.getMonth() + 1, 1); return Math.max(1, Math.ceil((end - d) / 86400000)); },
   cost: t => 400 + 12 * t,      // XP from tier t to t + 1
   info(xp) { xp = xp === undefined ? Rec.se.xp : xp; let t = 0; while (t < 50 && xp >= this.cost(t)) { xp -= this.cost(t); t++; } return { tier: t, into: xp, need: t < 50 ? this.cost(t) : 0 }; },
-  skinId(m) { return 'sz' + m; }, petId(m) { const q = PETS.find(p => p.season === m + 1); return q ? q.id : null; },
-  reward(t, id) { const m = this.month(id); if (t === 25) return { k: 'skin', id: this.skinId(m) }; if (t === 50) return { k: 'pet', id: this.petId(m) }; if (SEASON_CRATE[t] !== undefined) return { k: 'crate', ci: SEASON_CRATE[t] }; return { k: 'coins', n: 100 + t * 20 }; },
+  skinId(id) { const g = this.gen(id); return g >= 0 ? 'gs' + g : 'sz' + this.month(id); }, petId(id) { const g = this.gen(id); if (g >= 0) return 'gp' + g; const q = PETS.find(p => p.season === this.month(id) + 1); return q ? q.id : null; },
+  reward(t, id) { if (t === 25) return { k: 'skin', id: this.skinId(id) }; if (t === 50) return { k: 'pet', id: this.petId(id) }; if (SEASON_CRATE[t] !== undefined) return { k: 'crate', ci: SEASON_CRATE[t] }; return { k: 'coins', n: 100 + t * 20 }; },
   roll() {      // a new month = a new season (anything you forgot to claim last season is given to you)
     const c = this.cur(); if (Rec.se.id === c) return; if (Rec.se.id && Rec.se.id < c) { const old = Rec.se, top = this.info(old.xp).tier; for (let t = 1; t <= top; t++) if (!old.got.includes(t)) this.give(this.reward(t, old.id), true); }
     if (!Rec.se.id || Rec.se.id < c) { Rec.se = { id: c, xp: 0, got: [] }; Rec.dirty = true; }
@@ -9235,7 +9314,7 @@ function tick(dt, inputs) {
     respawnStep(wdt);
     if (G.boss) stepBoss(G.boss, wdt);
   }
-  misStep(wdt); exitStep(wdt); modeStep(wdt);
+  misStep(wdt); exitStep(wdt); modeStep(wdt); progStep();
   if (G.bossDeadT > 0) {
     G.bossDeadT -= dt; if (Math.random() < 0.3) explode(G.boss.x + rand(0, G.boss.w), G.boss.y + rand(0, G.boss.h), 40, 0);
     if (G.bossDeadT <= 0 && G.mode) { onLevelClear(); modeBossDown(); }
@@ -11429,11 +11508,11 @@ function drawHUD() {
   const ps = G.players, me = ps[0];
   youCard(me);
   let by = 76; for (const q of ps) if (q !== me) { mateBadge(q, 12, by); by += 26; }
-  drawHotbar(me); if (!gentle() && !touchUI) drawAbilBar(me);
+  drawProgress(); drawHotbar(me); if (!gentle() && !touchUI) drawAbilBar(me);
   drawClassBanner();
   drawModeHud(); drawBossDown();
   if (Net.online && Net.playing && !Net.race && Net.isClient() && screen === 'play' && Net.ct - Net.snapAt > 1.6) pill(W / 2, H - 120, 'Waiting for the leader...', '#c08a00', 'center', 14);      // say why it stopped instead of looking broken
-  if (misText()) drawMissionBanner(10 + Math.min(1, G.cine) * 30); else drawObjective(levelObjective(), 31 + Math.min(1, G.cine) * 30); drawMissionArrow();
+  if (misText()) drawMissionBanner(16 + Math.min(1, G.cine) * 30); else drawObjective(levelObjective(), 34 + Math.min(1, G.cine) * 30); drawMissionArrow();
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);       // top-right info panel
   panel(W - 182, 12, 170, 58, { r: 12, flat: true });
   ui(G.mode === 'daily' ? 'DAILY' : G.mode === 'weekly' ? 'WEEKLY' : G.mode === 'rush' ? 'BOSS ' + G.md.n : G.mode ? 'WAVE ' + G.md.wave : 'STAGE ' + G.stage, W - 170, 27, 12, UI.accent, 'left', 900); ui(m + ':' + (sec < 10 ? '0' : '') + sec, W - 24, 27, 13, UI.text, 'right', 800);
@@ -11729,7 +11808,8 @@ function drawScreen() {
   const won = screen === 'victory';
   panel(W / 2 - 280, 64, 560, 410, { accent: won ? UI.green : UI.red });
   heading(won ? 'YOU SURVIVED' : 'GAME OVER', 112, won ? UI.green : UI.red, 40);
-  ui(won ? 'Nice run!' : Net.online ? 'The whole team went down.' : G.n === 1 ? 'You got bitten.' : 'The whole team went down.', W / 2, 148, 13, UI.dim, 'center', 700);
+  if (!won && progShown() && G.prog > 0) ui(G.prog >= 0.5 ? Math.round(G.prog * 100) + '% \u2014 SO CLOSE!' : 'You made it ' + Math.round(G.prog * 100) + '% of the way', W / 2, 148, G.prog >= 0.5 ? 20 : 15, G.prog >= 0.5 ? '#ffd21e' : UI.dim, 'center', 900);
+  else ui(won ? 'Nice run!' : Net.online ? 'The whole team went down.' : G.n === 1 ? 'You got bitten.' : 'The whole team went down.', W / 2, 148, 13, UI.dim, 'center', 700);
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60), acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0;
   const rows = [['Stage reached', G.stage], G.career ? ['Career', 'saved at stage ' + G.stage] : ['Best stage', Math.max(G.best, G.stage)], ['Time', m + ':' + (sec < 10 ? '0' : '') + sec], ['Zombies squashed', G.kills], ['Accuracy', acc + '%'], ['Coins', G.coins]];
   if (G.n > 1) rows.push(['Kills', G.players.map(p => p.name + ' ' + p.kills).join('   ')]);
@@ -11737,7 +11817,7 @@ function drawScreen() {
   rows.forEach((r, i) => { const y = 174 + i * 23; if (i % 2 === 0) { rr(W / 2 - 250, y - 11, 500, 22, 6); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); }
     ui(r[0], W / 2 - 236, y, 13, UI.dim, 'left', 700); ui('' + r[1], W / 2 + 236, y, 13, UI.text, 'right', 900); });
   if (!won) drawCauseBox(336); drawVerdict(328);
-  if (G.endT > 0.6) { drawShareBtn(); drawChalBtn(); button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); if (Net.online && !Net.isHost()) ui('Waiting for the host to play again...', OVER_RETRY_BTN[0] + OVER_RETRY_BTN[2] / 2, OVER_RETRY_BTN[1] + 23, 12, UI.text, 'center', 800); else button(OVER_RETRY_BTN, G.career ? 'RETRY STAGE ' + G.stage : 'PLAY AGAIN', { primary: true, hint: 'ENTER', size: G.career ? 13 : undefined }); }
+  if (G.endT > 0.6) { drawShareBtn(); drawChalBtn(); button(OVER_MENU_BTN, 'MENU', { hint: 'ESC' }); if (Net.online && !Net.isHost()) ui('Waiting for the host to play again...', OVER_RETRY_BTN[0] + OVER_RETRY_BTN[2] / 2, OVER_RETRY_BTN[1] + 23, 12, UI.text, 'center', 800); else button(OVER_RETRY_BTN, G.career ? 'RETRY STAGE ' + G.stage : Net.online ? 'PLAY AGAIN' : 'TRY AGAIN', { primary: true, hint: 'ENTER', size: G.career ? 13 : undefined }); }
 }
 // ================= LEVEL CREATOR + ONLINE LEVELS (List 3) =================
 // Levels are saved as small JSON: { v, w, theme, tiles (w*18 chars: . # = - D), ents: [[kind, x, y, option]] }.
@@ -11862,6 +11942,8 @@ const Levels = {      // online levels (supabase/levels.sql)
   async get(id) { const r = await this.rpc('get_level', { lid: id }); return Array.isArray(r) ? r[0] : null; },
   play(id) { return this.rpc('play_level', { lid: id }).catch(() => {}); },
   like(id) { return this.rpc('like_level', { lid: id }); },
+  rate(id, r) { return this.rpc('rate_level', { lid: id, r }); },
+  votes(ids) { return this.rpc('level_votes', { ids }); },
   report(id) { return this.rpc('report_level', { lid: id }); },
   mine() { return this.rpc('my_levels', {}); },
   async saveDraft(d) { const id = await this.rpc('save_level', { lid: d.cloud, lname: d.name, ldata: JSON.stringify(d.data) }); if (typeof id === 'string') d.cloud = id; return d.cloud; },
@@ -12125,6 +12207,46 @@ function editorClick(x, y) {
   const c = edCell(x, y); if (c) edPlace(c[0], c[1]);
 }
 
+// ----- how hard is a level? players vote; 5 votes for the same difficulty give the level that rating (supabase/ratings.sql) -----
+const RATE_NEED = 5, RATINGS = [null, ['EASY', '#2fb84a'], ['MEDIUM', '#f0a000'], ['HARD', '#e0262c']];
+function rateOf(v) { if (!v) return 0; const c = [0, v.easy | 0, v.medium | 0, v.hard | 0]; let best = 0; for (let i = 1; i <= 3; i++) if (c[i] >= RATE_NEED && c[i] >= (c[best] || 0)) best = i; return best; }
+const rateLead = v => v ? Math.max(v.easy | 0, v.medium | 0, v.hard | 0) : 0;      // how close it is to being rated
+function voteMap(rows) { const out = {}; if (Array.isArray(rows)) for (const q of rows) if (q && typeof q === 'object') out[q.id] = { easy: Math.max(0, +q.easy || 0), medium: Math.max(0, +q.medium || 0), hard: Math.max(0, +q.hard || 0), mine: [1, 2, 3].includes(+q.mine) ? +q.mine : 0 }; return out; }
+function drawBadge(cx, cy, v) {
+  const r = rateOf(v), lead = rateLead(v); rr(cx - 36, cy - 10, 72, 20, 10); ctx.fillStyle = r ? RATINGS[r][1] : '#8a94c8'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  ui(r ? RATINGS[r][0] : lead ? 'NOT RATED ' + lead + '/' + RATE_NEED : 'NOT RATED', cx, cy + 1, r ? 12 : 9, '#ffffff', 'center', 900);
+}
+const VOTE_BTN = i => [W / 2 - 243 + (i - 1) * 166, 250, 154, 46];
+function loadVotes() {      // for the level you just beat
+  const c = G.custom; G.voteAsked = true; if (!c || !c.meta.id) return; const g = G;
+  Levels.votes([c.meta.id]).then(rows => { g.votes = voteMap(rows)[c.meta.id] || { easy: 0, medium: 0, hard: 0, mine: 0 }; }, e => { if (/not set up/i.test(e.message)) g.voteOff = true; else g.votes = { easy: 0, medium: 0, hard: 0, mine: 0 }; });
+}
+async function voteLevel(r) {
+  const c = G.custom, g = G; if (g.voting || !c || !c.meta.id) return; g.voting = true;
+  try { await Levels.rate(c.meta.id, r); const v = g.votes || { easy: 0, medium: 0, hard: 0, mine: 0 }, key = ['', 'easy', 'medium', 'hard']; if (v.mine) v[key[v.mine]] = Math.max(0, v[key[v.mine]] - 1); v.mine = r; v[key[r]]++; g.votes = v; g.lvMsg = 'Thanks! Your vote is in.'; SFX.play('select'); }
+  catch (e) { g.lvMsg = e.message; SFX.play('menu'); }
+  g.voting = false;
+}
+function drawVote() {
+  const c = G.custom; if (G.voteOff) return;
+  if (!G.voteAsked) loadVotes();
+  if (!cloudUser()) { ui('Sign in to vote on how hard it was', W / 2, 262, 15, UI.gold, 'center', 900); return; }
+  if (c.meta.owner && Account.profile && c.meta.owner === Account.profile.username) { ui('This is your level. Other players vote how hard it is.', W / 2, 262, 13, UI.dim, 'center', 800); return; }
+  ui('HOW HARD WAS THIS LEVEL?', W / 2, 232, 22, '#ffb21e', 'center', 900);
+  const mine = G.votes ? G.votes.mine : 0;
+  for (let i = 1; i <= 3; i++) {
+    const [x, y, w, h] = VOTE_BTN(i), hv = !touchUI && inRect(mouse.x, mouse.y, VOTE_BTN(i)); if (hv) uiHover = true;
+    rr(x, y + 4, w, h, 14); ctx.fillStyle = INK; ctx.fill(); rr(x, y - (hv ? 2 : 0), w, h, 14); ctx.fillStyle = RATINGS[i][1]; ctx.globalAlpha = mine && mine !== i ? 0.45 : 1; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = mine === i ? '#ffe14d' : INK; ctx.lineWidth = mine === i ? 5 : 3; ctx.stroke();
+    ui(RATINGS[i][0], x + w / 2, y + h / 2 - (hv ? 2 : 0) - (mine === i ? 7 : 0), mine === i ? 19 : 21, '#ffffff', 'center', 900);
+    if (mine === i) ui('YOUR VOTE', x + w / 2, y + h - 11, 10, '#ffe14d', 'center', 900);
+  }
+  ui('You are voting for the DIFFICULTY. 5 matching votes rate the level.', W / 2, 309, 12, UI.dim, 'center', 800);
+}
+function voteClick(x, y) {
+  const c = G.custom; if (G.voteOff || !G.custom || !cloudUser() || (c.meta.owner && Account.profile && c.meta.owner === Account.profile.username)) return false;
+  for (let i = 1; i <= 3; i++) if (inRect(x, y, VOTE_BTN(i))) { voteLevel(i); return true; }
+  return false;
+}
 // ----- ONLINE LEVELS screen -----
 const OLV = { tab: 'featured', q: '', rows: null, msg: '', page: 0, busy: false };
 const OLV_TABS = [['featured', 'FEATURED'], ['new', 'NEWEST'], ['popular', 'POPULAR']];
@@ -12135,7 +12257,8 @@ async function loadLevelList() {
   if (OLV.busy) return; OLV.busy = true; OLV.msg = 'Loading...'; OLV.page = 0;
   try { let r = await Levels.list(OLV.tab, OLV.q), fell = false; if (OLV.tab === 'featured' && !OLV.q && Array.isArray(r) && !r.length) { r = await Levels.list('popular', ''); fell = Array.isArray(r) && r.length > 0; } OLV.rows = Array.isArray(r) ? r : []; OLV.msg = fell ? 'No hand-picked levels yet. These are the most liked:' : OLV.rows.length ? '' : OLV.q ? 'No levels match "' + OLV.q + '"' : OLV.tab === 'featured' ? 'No featured levels yet. Check NEWEST!' : 'No levels yet. Build one in CREATE!'; }
   catch (e) { OLV.rows = []; OLV.msg = e.message; }
-  OLV.busy = false;
+  OLV.busy = false; OLV.voteOn = false; OLV.votes = {};
+  const ids = (OLV.rows || []).map(r => r.id).filter(id => id); if (ids.length) Levels.votes(ids).then(rows => { OLV.votes = voteMap(rows); OLV.voteOn = true; }, () => { OLV.votes = {}; OLV.voteOn = false; });      // no badges until ratings.sql has been run
 }
 function drawLevels() {
   heading('ONLINE LEVELS', 52, UI.text, 36);
@@ -12144,11 +12267,13 @@ function drawLevels() {
   const rows = (OLV.rows || []).slice(OLV.page * 8, OLV.page * 8 + 8), pages = Math.max(1, Math.ceil((OLV.rows || []).length / 8));
   rows.forEach((r, i) => {
     const b = olvRow(i); panel(b[0], b[1], b[2], b[3], { r: 10, fill: r.featured ? '#fff8d6' : '#ffffff' });
-    ui((r.featured ? '★ ' : '') + String(r.name).slice(0, 24), b[0] + 14, b[1] + 18, 15, INK, 'left', 900);
-    ui('by ' + String(r.owner_name).slice(0, 16), b[0] + 290, b[1] + 18, 11, '#6b7299', 'left', 800);
+    ui((r.featured ? '★ ' : '') + String(r.name).slice(0, OLV.voteOn ? 19 : 24), b[0] + 14, b[1] + 18, 15, INK, 'left', 900);
+    if (OLV.voteOn) drawBadge(b[0] + 246, b[1] + 17, OLV.votes[r.id]);
+    ui('by ' + String(r.owner_name).slice(0, 16), b[0] + 292, b[1] + 18, 11, '#6b7299', 'left', 800);
     ui('♥ ' + (r.likes | 0) + '   ▶ ' + (r.plays | 0), b[0] + 440, b[1] + 18, 12, '#e0365a', 'left', 900);
     button([b[0] + b[2] - 92, b[1] + 3, 84, 28], 'PLAY', { size: 12, primary: true });
   });
+  if (OLV.voteOn && rows.length && !OLV.msg) ui('DIFFICULTY (voted by players)', olvRow(0)[0] + 246, 147, 11, UI.gold, 'center', 900);
   if (OLV.msg) ui(OLV.msg, W / 2, rows.length ? 144 : 290, rows.length ? 12 : 15, UI.dim, 'center', 800);
   if (pages > 1) { button(MYL_PREV, '<', {}); ui((OLV.page + 1) + ' / ' + pages, W / 2, 499, 14, UI.text, 'center', 900); button(MYL_NEXT, '>', {}); }
   button(MENU_BACK, 'BACK', { hint: 'Esc' });
@@ -12188,13 +12313,15 @@ function drawCustomEnd(won) {
   if (c.mode === 'online') {
     if (cloudUser()) { button(LVD_LIKE, G.liked ? 'LIKED ♥' : 'LIKE ♥', { primary: !G.liked }); button(LVD_REPORT, G.reported ? 'REPORTED' : 'REPORT', {}); }
     else ui('Sign in to like or report levels', W / 2, 352, 12, UI.dim, 'center', 700);
-    if (G.lvMsg) ui(G.lvMsg, W / 2, 296, 12, UI.gold, 'center', 800);
+    if (won) drawVote();
+    if (G.lvMsg) ui(G.lvMsg, W / 2, won ? 322 : 296, 12, UI.gold, 'center', 800);
   }
   if (G.endT > 0.6) { button(LVD_A, c.mode === 'test' ? 'EDITOR' : 'BACK', { hint: 'Esc' }); button(LVD_B, won ? 'PLAY AGAIN' : 'TRY AGAIN', { primary: true, hint: 'Enter' }); }
 }
 async function customEndClick(x, y) {
   const c = G.custom;
   if (c.mode === 'online' && cloudUser() && c.meta.id) {
+    if (screen === 'lvdone' && voteClick(x, y)) return;
     if (inRect(x, y, LVD_LIKE) && !G.liked) { G.liked = true; try { const n = await Levels.like(c.meta.id); G.lvMsg = 'Thanks! This level has ' + n + ' like' + (n === 1 ? '' : 's') + '.'; } catch (e) { G.liked = false; G.lvMsg = e.message; } return; }
     if (inRect(x, y, LVD_REPORT) && !G.reported) { G.reported = true; try { await Levels.report(c.meta.id); G.lvMsg = 'Reported. Thanks for keeping levels fun!'; } catch (e) { G.reported = false; G.lvMsg = e.message; } return; }
   }
@@ -12428,9 +12555,11 @@ const slotRect = i => [W / 2 - 316 + i * 80, 392, 72, 54];
 let skinMsg = '', skinMsgT = 0, CR = null;      // CR = the crate that is being opened right now
 const lockSay = m => { skinMsg = m; skinMsgT = 2.4; };
 const byRar = l => l.slice().sort((a, b) => b.rar - a.rar);      // MY STUFF shows your best things first
-const lockSkins = () => LOCK.mine ? byRar(SKINS.filter(k => Bank.owned.includes(k.id))) : SKINS;
+const seasonExtras = (owned, pre, now, look) => { const ids = owned.filter(id => id.startsWith(pre)); if (now.startsWith(pre) && !ids.includes(now)) ids.push(now); return ids.map(look).filter(q => q); };      // only the ones you have + this month's
+const allSkins = () => SKINS.concat(seasonExtras(Bank.owned, 'gs', Season.skinId(), skinById)), allPets = () => PETS.concat(seasonExtras(Bank.petOwned, 'gp', Season.petId() || '', id => PET_BY[id]));
+const lockSkins = () => LOCK.mine ? byRar(allSkins().filter(k => Bank.owned.includes(k.id))) : allSkins();
 const lockClasses = () => LOCK.mine ? byRar(CLASSES.filter(c => Bank.clsOwned.includes(c.id))) : CLASSES;
-const lockPets = () => LOCK.mine ? byRar(PETS.filter(q => Bank.petOwned.includes(q.id))) : PETS;
+const lockPets = () => LOCK.mine ? byRar(allPets().filter(q => Bank.petOwned.includes(q.id))) : allPets();
 const lockChats = () => { const all = CHAT.map((_, i) => i); return LOCK.mine ? all.filter(i => Bank.chatOwned.includes(i)).sort((a, b) => CHAT[b].rar - CHAT[a].rar) : all; };
 const MINE_TABS = ['skins', 'emotes', 'classes', 'pets'], MINE_BTN = [24, 12, 190, 40];
 const classRect = i => [W / 2 - 461 + (i % 4) * 234, 110 + Math.floor(i / 4) * 184, 220, 176];
@@ -13304,7 +13433,7 @@ const Net = {
     if (m.rv === this.me && G.players[0] && G.players[0].downed && num(m.rvp)) G.players[0].revive = clamp(m.rvp, 0, CONFIG.reviveTime); r.hp = num(m.hp) ? m.hp : 100; r.mh = num(m.mh) ? m.mh : 100;
     r.guns[0].id = GUNS[m.g] ? m.g : 'pistol'; r.hold = m.ho === 'bandage' || m.ho === 'turret' ? m.ho : 'gun';
     r.emote = Number.isInteger(m.e) && m.e >= 0 && m.e < EMOTES.length ? { id: m.e, t: num(m.et) ? m.et : 0 } : null;
-    { const pq = Number.isInteger(m.pt) && PETS[m.pt]; if (pq) { if (!r.pet || r.pet.id !== pq.id) r.pet = { id: pq.id, x: r.x, y: r.y - 30 }; } else r.pet = null; }
+    { const pq = Number.isInteger(m.pt) && petByIndex(m.pt); if (pq) { if (!r.pet || r.pet.id !== pq.id) r.pet = { id: pq.id, x: r.x, y: r.y - 30 }; } else r.pet = null; }
     r.ropeEnd = num(m.rx) && num(m.ry) ? { x: m.rx, y: m.ry } : null; r.away = !!m.scr || !!m.d;
     if (r.downed && !wasDown) toast(r.name + ' is DOWN! Go help them!', '#ff8a7a', 2.5);
     if (this.isHost()) this.checkTeam();
@@ -13983,8 +14112,12 @@ function smoothDt(raw) {      // screens tick unevenly by a few ms: even it out 
   smDt += (raw - smDt) * 0.08; smErr += raw - smDt; const fix = smErr * 0.1; smErr -= fix; return Math.max(0.001, smDt + fix);
 }
 let booted = false;
+function hideBoot() {
+  const el = typeof document !== 'undefined' && document.getElementById('boot'); if (!el || el.id !== 'boot' || !el.remove) return;
+  window.DD_READY = 1; const left = window.DD_SKIP ? 0 : Math.max(0, 2000 - (Date.now() - (window.DD_BOOT || 0))); if (left > 0) setTimeout(() => { if (el.remove) el.remove(); }, left); else el.remove();
+}
 function frame(ts) {
-  if (!booted) { booted = true; const el = typeof document !== 'undefined' && document.getElementById('boot'); if (el && el.id === 'boot' && el.remove) el.remove(); }      // the loading screen goes away on the first picture
+  if (!booted) { booted = true; hideBoot(); }      // the game is drawing: the loading screen goes once it has played through (about 2 seconds), or on a tap
   const raw = Math.max(0, (ts - lastTs) / 1000) || 0.016, dt = smoothDt(Math.min(0.066, raw)); lastTs = ts;
   pollPadsMenu(); recTick(dt); sfxWatch(dt); cgSync();
   if (screen === 'play') pwStep(dt); else pwPick = null;
@@ -14070,7 +14203,7 @@ G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undef
 if (!SIM_STAGE) Account.restore();
 requestAnimationFrame(frame);
 if (SIM_STAGE && typeof process === 'undefined') simStart(SIM_STAGE);
-window.DD = { classBanner, touchAbil, useClassPower, classStart, gentle, cgBoot, cgSync, cgCopyInvite, CGS, sendChat, COOP_MAX, newGame, CG, partyOn, guestUser, hotbarRects, onClick, onClickMenu, readInput, eatClick, classRect, MINE_BTN, lockSkins, lockClasses, lockPets, lockChats, clientWorld, muzzleAt, bulletShift, SKINS, NEWE5, CHAT, ICONS, drawIcon, drawAvatar, drawHeadGear, drawSkinFx, drawBackItem, petStart, pwApply, MZ_PETS, MZ_PW, mzPwStart, mzPetJob, spawnBoss, BOSS_DRAW, BOSS_DEFS, BOOK_BOSSES, MZ_BOSSES, bzSig, bzStep, updateEshots, drawBoss, MZ_ABILS, MZ_TRAITS, mzTick, useAbility, mzClassHit, mzHurtPlayer, classStart, GUN_LIST, SPECIAL_GUNS, throwItem, hurtZombie, killZombie, spawnZ, mzBurst, mzZone, mzBullet, mzHit, THROWS, fireGun, mkThrow, throwBoom, stepThrows, stepZones, mzStep, mzHurt, mzInput, NEWZ_IDS2: () => NEWZ_IDS, MV, ED_TOOLS, newLevelData, cleanLevelData, playCustom, MV_KINDS, MARVEL_MAPS, gmStep, gmPlayer, openShop, shopClick, shopRect, pauseBtns, canShop, SHOP_TABS, SHOP_PREV, SHOP_NEXT, shopPageItems, defBtn, shopBtn, modeTap, get shopOpen() { return shopOpen; }, get paused() { return paused; }, set paused(v) { paused = v; }, openParty, PARTY, makeParty, joinParty, PARTY_BTN, MODES_PARTY_BTN, INSTALL_BTN, LOB_GAME, LOB_GUNS, PARTY_GAMES, pickPartyGame, dqLocal, STORY, STORY_BOSS, storyBoss, maybeStory, closeStory, readChallenge, challengeLink, myResult, goalText, openChallenge, playChallenge, challengeVerdict, CHAL_BTN, sendBug, openBugBox, b64u, coop, waveMode, modeLevelMsg, enterMode, modeSnap, applyModeSnap, modeNet, modeWaitTick, hostGone, placeItem, boardName, wavePay, setupMode, applyRushReward, COOP_MAX, MR_PARTY, moreItems, openMore, openIntro, introNext, INTRO, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, rewardPending, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  drawLobbyParty, LOB_LEAVE_P, LOB_START, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { Account, SUPA, RATE_NEED, rateOf, voteMap, drawBadge, drawVote, voteClick, voteLevel, VOTE_BTN, drawCustomEnd, OLV, Levels, drawLevels, loadLevelList, solid, SEA_ROWS, GEN_SEASONS, petByIndex, skinById, PET_BY, packSeasonPrizes, unpackSeasonPrizes, progStep, progShown, Season, PROG, classBanner, touchAbil, useClassPower, classStart, gentle, cgBoot, cgSync, cgCopyInvite, CGS, sendChat, COOP_MAX, newGame, CG, partyOn, guestUser, hotbarRects, onClick, onClickMenu, readInput, eatClick, classRect, MINE_BTN, lockSkins, lockClasses, lockPets, lockChats, clientWorld, muzzleAt, bulletShift, SKINS, NEWE5, CHAT, ICONS, drawIcon, drawAvatar, drawHeadGear, drawSkinFx, drawBackItem, petStart, pwApply, MZ_PETS, MZ_PW, mzPwStart, mzPetJob, spawnBoss, BOSS_DRAW, BOSS_DEFS, BOOK_BOSSES, MZ_BOSSES, bzSig, bzStep, updateEshots, drawBoss, MZ_ABILS, MZ_TRAITS, mzTick, useAbility, mzClassHit, mzHurtPlayer, classStart, GUN_LIST, SPECIAL_GUNS, throwItem, hurtZombie, killZombie, spawnZ, mzBurst, mzZone, mzBullet, mzHit, THROWS, fireGun, mkThrow, throwBoom, stepThrows, stepZones, mzStep, mzHurt, mzInput, NEWZ_IDS2: () => NEWZ_IDS, MV, ED_TOOLS, newLevelData, cleanLevelData, playCustom, MV_KINDS, MARVEL_MAPS, gmStep, gmPlayer, openShop, shopClick, shopRect, pauseBtns, canShop, SHOP_TABS, SHOP_PREV, SHOP_NEXT, shopPageItems, defBtn, shopBtn, modeTap, get shopOpen() { return shopOpen; }, get paused() { return paused; }, set paused(v) { paused = v; }, openParty, PARTY, makeParty, joinParty, PARTY_BTN, MODES_PARTY_BTN, INSTALL_BTN, LOB_GAME, LOB_GUNS, PARTY_GAMES, pickPartyGame, dqLocal, STORY, STORY_BOSS, storyBoss, maybeStory, closeStory, readChallenge, challengeLink, myResult, goalText, openChallenge, playChallenge, challengeVerdict, CHAL_BTN, sendBug, openBugBox, b64u, coop, waveMode, modeLevelMsg, enterMode, modeSnap, applyModeSnap, modeNet, modeWaitTick, hostGone, placeItem, boardName, wavePay, setupMode, applyRushReward, COOP_MAX, MR_PARTY, moreItems, openMore, openIntro, introNext, INTRO, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, rewardPending, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  drawLobbyParty, LOB_LEAVE_P, LOB_START, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, sendChat, drawChatBubble, drawChatMenu, chatRect, chatClick, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

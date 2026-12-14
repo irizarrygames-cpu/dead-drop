@@ -7,7 +7,7 @@ global.addEventListener = () => {}; global.innerWidth = 960; global.innerHeight 
 const store = {}; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
 global.requestAnimationFrame = () => {};
 let seed = 5; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0]);
+eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0]);
 const D = window.DD, T = D.T; let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 D.CONFIG.randomMaps = true; D.CONFIG.missions = true; const In = () => D.idleInput();
 D.Diff.cur = 1;      // the difficulty picked on the screen (tests skip the screen)

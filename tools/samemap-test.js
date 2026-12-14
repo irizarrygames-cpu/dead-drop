@@ -1,7 +1,7 @@
 // Online friends must build the SAME level: a PC and a phone with different saved games. If they differ, zombies float or walk through walls on a friend's screen.
 // Usage: node tools/samemap-test.js [maps]
 const vm = require('vm'), fs = require('fs'), path = require('path');
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0];
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

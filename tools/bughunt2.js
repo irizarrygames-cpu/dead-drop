@@ -1,7 +1,7 @@
 // Bug hunt part 2: broken saves, accounts + leaderboard (fake server), limits, full online rooms + junk messages, huge stages, every screen.
 // Usage: node tools/bughunt2.js [part: all|saves|account|limits|online|stages|screens]
 const fs = require('fs'), path = require('path'), vm = require('vm'), PART = process.argv[2] || 'all';
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0];
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 function boot(store, extra) {      // a fresh copy of the game, with this device storage
   const noop = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : (k === 'measureText' ? () => ({ width: 10 }) : noop), apply: () => noop, set: () => true });

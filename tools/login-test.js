@@ -15,7 +15,7 @@ global.fetch = (url, o) => {
   if (path.includes('submit_mode_score')) { if (!auth) return res(401, { message: 'sign in first' }); rows.push(body); return res(204, null); }
   return res(200, [{ username: 'me', score: 5, ms: 0 }]);
 };
-eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0]);
+eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0]);
 const D = window.DD, A = D.Account; let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const login = (exp) => { good = 'T0'; ticket = 'R0'; renewals = 0; rows = []; A.session = { access_token: 'T0', refresh_token: 'R0', expires_at: exp }; A.user = { id: 'u1' }; A.profile = { username: 'me', best_stage: 3 }; };
 const now = () => Math.floor(Date.now() / 1000);

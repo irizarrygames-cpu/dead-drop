@@ -9,7 +9,7 @@ global.addEventListener = () => {}; global.innerWidth = 960; global.innerHeight 
 global.localStorage = { getItem: () => null, setItem() {} };
 global.requestAnimationFrame = () => {};
 let seed = 7; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
+const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0];
 eval(src);
 const D = window.DD, T = D.T, ORIG = D.LEVELS.slice(); let fails = 0; D.CONFIG.randomMaps = false; const LVL = { handle: null, missing: false };
 D.CONFIG.missions = false; D.CONFIG.easyPaths = false; D.CONFIG.calmer = false; D.CONFIG.gimmicks = false;      // traps have their own test (tools/gm-test.js) D.G.mis = null;      // missions have their own test: tools/mission-test.js
@@ -187,7 +187,7 @@ D.nextLevel(); ok(D.G.level === 1 && D.LV.theme === 'hotel', 'level 2 is the hot
   const d = G.doors[0]; p.x = d.x * T - 30; p.y = (d.y2 + 1) * T - 54; p.inv = 5; run(5); ok(d.open, 'the key opens the exit door');
   p.x = (D.LV.w - 3) * T; p.y = (D.LV.h - 1) * T - 54; D.G.left = D.G.need = 0; D.G.exitLock = false; run(5); ok(D.screen === 'clear', 'the street clears level 2'); }
 D.nextLevel(); ok(D.G.level === 2 && !!D.G.boss, 'level 3 is the boss');
-D.startRun(1); { const s1 = sig(); D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 999); run(120); ok(D.screen === 'over', 'dying shows the game over screen'); D.retryLevel(); ok(D.screen === 'play' && sig() !== s1, 'retry gives a brand new layout'); }
+D.startRun(1); { const s1 = sig(); D.G.players[0].inv = 0; D.hurtPlayer(D.G.players[0], 999); run(120); ok(D.screen === 'over', 'dying shows the game over screen'); D.retryLevel(); ok(D.screen === 'play' && sig() === s1, 'TRY AGAIN gives the very same level again'); }
 let drops = 0; for (let i = 0; i < 4000; i++) { const b4 = D.G.items.length; D.rollLoot(0, 0, 0.05); if (D.G.items.length > b4) drops++; } D.G.items.length = 0;
 ok(Math.abs(drops / 4000 - 0.05) < 0.015, 'zombie loot chance about 5% (' + (drops / 40).toFixed(1) + '%)');
 for (const s of ['title', 'controls', 'clear', 'over', 'victory']) { D.screen = s; D.render(); }
@@ -1052,7 +1052,7 @@ D.startRun(2); p = D.G.players[0]; { let seen = 0; for (let e = 0; e < D.EMOTES.
 
 // ---------- 10. game over restarts the run, tutorial can be finished ----------
 D.LEVELS[0] = ORIG[0]; D.startRun(2); D.nextLevel(); D.nextLevel(); ok(D.G.stage === 3, 'reached stage 3');
-{ const [a, b] = D.G.players; a.inv = b.inv = 0; D.hurtPlayer(b, 999); D.hurtPlayer(a, 999); run(100); ok(D.screen === 'over', 'whole team down = GAME OVER'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 1 && D.G.n === 2, 'game over restarts the run from stage 1'); }
+{ const [a, b] = D.G.players; a.inv = b.inv = 0; D.hurtPlayer(b, 999); D.hurtPlayer(a, 999); run(100); ok(D.screen === 'over', 'whole team down = GAME OVER'); D.retryLevel(); ok(D.screen === 'play' && D.G.stage === 3 && D.G.n === 2 && D.G.players.every(q => !q.dead && !q.downed), 'TRY AGAIN keeps you on the same stage, the whole team back up'); }
 D.startTutorial(); ok(D.LV.tutorial && D.G.tut.step === 0 && D.TUT.length === 13, 'tutorial starts with 13 steps');
 { let guard = 0, last = -1; const log = [];
   while (D.screen === 'play' && guard++ < 60 * 240) {

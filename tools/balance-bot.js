@@ -8,7 +8,7 @@ global.addEventListener = () => {}; global.innerWidth = 960; global.innerHeight 
 global.localStorage = { getItem: () => null, setItem(){}, removeItem(){} };
 global.requestAnimationFrame = () => {};
 const SEED = +process.argv[2] || 1; let s = SEED; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'garden.html'), 'utf8').split('<script>')[1].split('</script>')[0] + `
+eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'garden.html'), 'utf8').split('<script>').pop().split('</script>')[0] + `
 user = { key: 'g', name: 'T', look: DEFAULT_LOOK, best: null, guest: true }; GP.start(); G = GP.G;
 function steer() {
   const p = G.p; let gx = 0, gy = 0, goal = null;
