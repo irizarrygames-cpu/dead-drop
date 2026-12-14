@@ -26,4 +26,11 @@ const tap = r => { const [x, y] = centre(r), t = { identifier: 1, clientX: x, cl
 // ---- a brand-new player's first level is kept simple
 { D.CONFIG.missions = true; D.CONFIG.gentleFirst = true; D.Rec.s.levels = 0; D.toTitle(); D.startRunNow(1); step(30); ok(D.gentle() && !D.pwPick && !D.G.mis, 'first level: no power-up pick, no mission'); ok(D.hudBtns().length === 0, 'no chat / dance buttons yet'); try { D.render(); D.touchUI = true; D.render(); D.touchUI = false; ok(true, 'it draws (keyboard and touch)'); } catch (e) { ok(false, e.stack); }
   D.Rec.s.levels = 1; D.toTitle(); D.startRunNow(1); step(30); ok(!D.gentle() && D.hudBtns().length === 2, 'after a cleared level everything is back'); D.CONFIG.missions = false; }
+// ---- crate prices, the class banner, and the phone ability buttons
+{ ok(D.CRATES[0].price === 300 && D.CRATES[19].price === 75000, 'crates cost 3 times more');
+  const c = D.CLASSES.find(q => q.rar >= 3); D.Bank.clsOwned = [c.id]; D.Bank.cls = c.id; D.Rec.s.levels = 3; D.toTitle(); D.startRunNow(1); D.pwPick = null; D.pwPending = false; step(5);
+  ok(D.G.clsBan && D.G.clsBan.title.includes(c.name), 'a level starts by saying your class and its power: ' + (D.G.clsBan && D.G.clsBan.title));
+  const p = D.G.players[0]; p.abil.cd = {}; D.useClassPower(p); ok(D.G.clsBan.title.includes('used') && D.G.clsBan.line.length > 5, 'using the power says what it did: ' + D.G.clsBan.title);
+  D.touchUI = true; try { D.render(); ok(true, 'the phone screen draws'); } catch (e) { ok(false, e.stack); }
+  ok(!!D.touchAbil(p, 'ab3') && D.touchAbil(p, 'ab1') === null, 'phones: POW shows the class, empty ability buttons are hidden'); D.touchUI = false; }
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
