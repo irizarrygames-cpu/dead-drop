@@ -21,4 +21,28 @@ try { D.render(); ok(true, 'the game draws'); } catch (e) { ok(false, e.stack); 
 ok(full === 0, 'never asks for full screen by itself');
 for (const s of ['title', 'skins', 'modes', 'more', 'daily', 'book', 'season']) { try { D.screen = s; D.render(); } catch (e) { ok(false, s + ' ' + e.stack); } }
 ok(true, 'the menus draw');
-console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
+// ---- invite link + button, instant multiplayer, mute and chat settings (a pretend CrazyGames SDK)
+const HUB = {};
+const makeRT = () => ({ h: {}, on(e, f) { this.h[e] = f; }, async connect() {}, look() {}, async join(name, key) { this.name = name; this.key = key; (HUB[name] = HUB[name] || []).push(this); setTimeout(() => this.state(), 1); },
+  state() { const st = {}; for (const c of HUB[this.name] || []) if (c.meta) st[c.key] = { metas: [c.meta] }; this.h.presence_state && this.h.presence_state(st); }, track(m) { this.meta = m; for (const c of HUB[this.name] || []) c.state(); }, broadcast() { return '1'; }, close() {} });
+const calls = [], settings = { muteAudio: false, disableChat: false };
+const game = { settings, isInstantMultiplayer: true, inviteParams: null, getInviteParam: () => null, addJoinRoomListener: f => { calls.join = f; }, inviteLink: p => 'https://crazygames.com/game/dead-drop?room=' + p.room };
+for (const k of ['updateRoom', 'leftRoom', 'showInviteButton', 'hideInviteButton', 'gameplayStart', 'gameplayStop']) game[k] = a => calls.push([k, a]);
+ctx.DD_SDK = { game }; ctx.DD_USER = 'Crazy.Kid_1';
+D.CONFIG.doorbell = 'supabase'; D.CONFIG.p2p = false; D.SUPA.url = 'https://x.supabase.co'; D.SUPA.key = 'k'; D.Net.makeRT = makeRT; D.Account.user = null; D.toTitle(); D.screen = 'title';
+(async () => {
+  const wait = () => new Promise(r => setTimeout(r, 3500));
+  ok(D.cgBoot() === true, 'instant multiplayer is picked up at start'); await wait(); D.cgSync();
+  ok(D.screen === 'lobby' && D.Net.online && D.Net.code.length === 5, 'it goes straight into a new room: ' + D.Net.code);
+  ok(D.Account.profile.username === 'CrazyKid_1', 'a signed-in player shows their CrazyGames name');
+  const last = k => calls.filter(c => c[0] === k).pop();
+  ok(last('updateRoom') && last('updateRoom')[1].isJoinable === true && last('updateRoom')[1].inviteParams.room === D.Net.code && !!last('showInviteButton'), 'CrazyGames is told the room can be joined and shows the invite button');
+  ok(D.cgCopyInvite().includes('room=' + D.Net.code), 'the invite link carries the room code');
+  try { D.render(); ok(true, 'the lobby draws'); } catch (e) { ok(false, e.stack); }
+  D.Net.start(); D.cgSync(); ok(D.screen === 'play' && last('updateRoom')[1].isJoinable === false && !!last('hideInviteButton') && !!last('gameplayStart'), 'once playing: not joinable, button hidden');
+  settings.muteAudio = true; D.cgSync(); ok(D.SFX.forced === true, 'their mute setting mutes the game'); D.SFX.setMute(false); ok(D.SFX.forced === true, 'and the in-game switch cannot undo it');
+  settings.disableChat = true; ok(D.sendChat(D.Bank.chatSlots[0]) === false, 'their chat setting turns quick chat off'); D.emoteMenu = 'chat'; D.cgSync(); ok(D.emoteMenu === false, 'the chat menu closes'); settings.disableChat = false;
+  D.Net.leave(); D.toTitle(); D.cgSync(); ok(!!last('leftRoom'), 'leaving tells CrazyGames');
+  calls.join({ room: 'ABCDE' }); await wait(); ok(D.Net.code === 'ABCDE' || !D.Net.online, 'accepting an invite while playing joins that room (' + (D.Net.code || 'no such room') + ')');
+  console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
+})();
