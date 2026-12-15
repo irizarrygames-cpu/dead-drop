@@ -2690,15 +2690,20 @@ for (const k in SONG_SPECS) SONGS[k] = makeSong(k, ...SONG_SPECS[k]);
 SONGS.rooftops = SONGS.dusk;
 function songFor() { const p = currentPlace(); if (p === 'arena') return 'garage'; return SONGS[p] ? p : (typeof LV !== 'undefined' && LV && SONGS[LV.theme]) ? LV.theme : 'dusk'; }
 const GUN_LOUD = 1.6;      // how much louder gun shots are than the other sounds
+const LOUD = 1;      // overall volume (the SETTINGS sliders still turn music and effects down)
 const SFX = {
   ctx: null, master: null, mus: null, fx: null, vol: { music: 0.8, fx: 0.8 }, muted: false, last: {}, song: null, next: 0, step: 0,
+  wake() { const c = this.ctx; if (c && c.resume && c.state !== 'running' && c.state !== 'closed') { try { const r = c.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} } },      // phones put sound to sleep: wake it on every tap or key
   init() {
-    if (this.ctx) return;
+    if (this.ctx) { this.wake(); return; }
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      const c = this.ctx = new AC(); this.master = c.createGain(); this.master.gain.value = this.muted || this.forced ? 0 : 0.5; this.master.connect(c.destination);
+      const c = this.ctx = new AC(); this.master = c.createGain(); this.master.gain.value = this.muted || this.forced ? 0 : LOUD;
+      if (c.createDynamicsCompressor) { const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.knee.value = 8; k.ratio.value = 6; k.attack.value = 0.003; k.release.value = 0.2; this.master.connect(k); k.connect(c.destination); }      // loud without crackling
+      else this.master.connect(c.destination);
+      this.wake();
       this.fx = c.createGain(); this.fx.gain.value = this.vol.fx; this.fx.connect(this.master);
-      this.mus = c.createGain(); this.mus.gain.value = 0.55 * this.vol.music; this.mus.connect(this.master);
+      this.mus = c.createGain(); this.mus.gain.value = 0.9 * this.vol.music; this.mus.connect(this.master);
       const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noiseBuf = b;
@@ -2738,10 +2743,10 @@ const SFX = {
     fl.connect(g); g.connect(this.mus);
   },
   setVol(k, v) {      // k = 'music' or 'fx', v = 0..1 (saved on this device)
-    this.vol[k] = Math.max(0, Math.min(1, +v || 0)); if (this.fx) this.fx.gain.value = this.vol.fx; if (this.mus) this.mus.gain.value = 0.55 * this.vol.music;
+    this.vol[k] = Math.max(0, Math.min(1, +v || 0)); if (this.fx) this.fx.gain.value = this.vol.fx; if (this.mus) this.mus.gain.value = 0.9 * this.vol.music;
     try { localStorage.setItem('dd_vol', JSON.stringify(this.vol)); } catch (e) {}
   },
-  setMute(m) { this.muted = m; if (this.master) this.master.gain.value = m || this.forced ? 0 : 0.5; try { localStorage.setItem('dd_mute', m ? '1' : '0'); } catch (e) {} },
+  setMute(m) { this.muted = m; if (this.master) this.master.gain.value = m || this.forced ? 0 : LOUD; try { localStorage.setItem('dd_mute', m ? '1' : '0'); } catch (e) {} },
   music(name) { if (this.song === name) return; this.song = name; if (this.ctx) { this.next = this.ctx.currentTime + 0.05; this.step = 0; } },
   tickMusic() {
     const c = this.ctx; if (!c || this.muted || !this.song) return;
@@ -2752,9 +2757,12 @@ const SFX = {
       const calm = !/boss|garage/.test(this.song);      // normal levels: slow warm chords, no beeping melody or drum machine
       try {
         if (calm) {
-          if (this.step % 32 === 0) { const root = s.root * Math.pow(2, pr / 12), long = st * 34; this.pad(t, root, long, 0.11); this.pad(t, root * 2 * Math.pow(2, 3 / 12), long, 0.045); this.pad(t, root * 2 * Math.pow(2, 7 / 12), long, 0.045); }
-          if (this.step % 16 === 0) this._tone(t, 70, 0.3, 'sine', 0.09, 40, 0, this.mus);      // a slow heartbeat
-          if (this.step % 4 === 0) this._tone(t, s.root * 4 * Math.pow(2, ([0, 3, 7, 10, 12, 7, 5, 3][(this.step / 4 * 3) % 8] + pr) / 12), st * 7, 'sine', this.step % 16 ? 0.022 : 0.032, 0, 1400, this.mus);      // a quiet, slow tune that rings out
+          if (this.step % 32 === 0) { const root = s.root * Math.pow(2, pr / 12), long = st * 34; this.pad(t, root, long, 0.17); this.pad(t, root * 2, long, 0.09); this.pad(t, root * 2 * Math.pow(2, 3 / 12), long, 0.085); this.pad(t, root * 2 * Math.pow(2, 7 / 12), long, 0.085); }
+          if (i === 0 || i === 8 || i === 11) this._tone(t, 130, 0.22, 'sine', i === 11 ? 0.2 : 0.36, 42, 0, this.mus);      // a real drum
+          if (i === 4 || i === 12) this._noise(t, 0.13, 0.16, 1700, 'bandpass', 0, this.mus);      // a soft clap
+          if (i % 2 === 0) this._noise(t, 0.035, i % 4 === 2 ? 0.07 : 0.035, 6500, 'highpass', 0, this.mus);      // shaker
+          if (n !== null) this._tone(t, s.root * Math.pow(2, (n + pr) / 12), st * 1.6, 'triangle', 0.2, 0, 700, this.mus);      // walking bass
+          if (this.step % 4 === 0) this._tone(t, s.root * 4 * Math.pow(2, ([0, 3, 7, 10, 12, 7, 5, 3][(this.step / 4 * 3) % 8] + pr) / 12), st * 7, 'triangle', this.step % 16 ? 0.05 : 0.07, 0, 1400, this.mus);      // a quiet, slow tune that rings out
           this.next += st; this.step++; continue;
         }
         if (n !== null) this._tone(t, s.root * Math.pow(2, (n + pr) / 12), st * 0.9, bw, bw === 'sawtooth' || bw === 'square' ? 0.06 : bw === 'sine' ? 0.13 : 0.1, 0, 900, this.mus);
@@ -2925,6 +2933,8 @@ function sfxWatch(dt) {      // listens for things that happen anywhere (menus o
   SW.screen = screen; SW.shop = shop; SW.emote = emo; SW.paused = paused; SW.tab = tab; SW.pick = pick; SW.hover = uiHover;
   if (screen !== 'play' || paused || !G || !G.players || !G.players[0]) { SW.kills = G ? G.kills || 0 : 0; return; }
   const p = G.players[0];
+  SW.amb = (SW.amb === undefined ? 4 : SW.amb) - dt;      // the world is never silent: a far-off moan, a gust of wind
+  if (SW.amb <= 0) { SW.amb = 5 + Math.random() * 7; if (Math.random() < 0.6 && G.zs && G.zs.length) SFX.groan(55 + Math.random() * 50, 1.3 + Math.random(), 0.08); else SFX.noise(2.2, 0.14, 420, 'lowpass', 0, 160); }
   SW.comboT -= dt; const k = G.kills || 0;
   if (k > SW.kills) { SW.combo = SW.comboT > 0 ? SW.combo + (k - SW.kills) : k - SW.kills; SW.comboT = 1.8; if (SW.combo >= 3) SFX.play('combo', 0.25, Math.min(2, 1 + (SW.combo - 3) * 0.09)); }
   SW.kills = k;
@@ -3300,7 +3310,7 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (typeof touchReset === 'function') touchReset(); });
 function toCanvas(e) { const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height; }
 cv.addEventListener('mousemove', e => { toCanvas(e); aimMode = 'mouse'; });
-cv.addEventListener('mousedown', e => { SFX.init(); toCanvas(e); aimMode = 'mouse'; if (e.button === 0) mouse.l = taps.ml = true; if (e.button === 2) mouse.r = taps.mr = true; onClick(); });
+cv.addEventListener('touchend', () => SFX.wake()); cv.addEventListener('mousedown', e => { SFX.init(); toCanvas(e); aimMode = 'mouse'; if (e.button === 0) mouse.l = taps.ml = true; if (e.button === 2) mouse.r = taps.mr = true; onClick(); });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => { wheel = Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
@@ -5133,6 +5143,24 @@ TR_ROWS.push(
   ["UNDER # SECONDS", "#秒内", "# सेकंड से कम", "MENOS DE # SEGUNDOS", "MOINS DE # SECONDES", "أقل من # ثانية", "# সেকেন্ডের কমে", "MENOS DE # SEGUNDOS", "МЕНЬШЕ # СЕКУНД", "# سیکنڈ سے کم", "DI BAWAH # DETIK", "UNTER # SEKUNDEN"],
   ["I = controls", "I = 按键说明", "I = कंट्रोल", "I = controles", "I = commandes", "I = التحكم", "I = কন্ট্রোল", "I = controles", "I = управление", "I = کنٹرولز", "I = kontrol", "I = Steuerung"]
 );
+TR_ROWS.push(
+  ["ATTEMPT #", "第#次尝试", "कोशिश #", "INTENTO #", "ESSAI #", "المحاولة #", "চেষ্টা #", "TENTATIVA #", "ПОПЫТКА #", "کوشش #", "PERCOBAAN #", "VERSUCH #"],
+  ["COMBO x#", "连击 x#", "कॉम्बो x#", "COMBO x#", "COMBO x#", "كومبو x#", "কম্বো x#", "COMBO x#", "КОМБО x#", "کومبو x#", "KOMBO x#", "KOMBO x#"],
+  ["COMBO +#", "连击 +#", "कॉम्बो +#", "COMBO +#", "COMBO +#", "كومبو +#", "কম্বো +#", "COMBO +#", "КОМБО +#", "کومبو +#", "KOMBO +#", "KOMBO +#"],
+  ["EXIT OPEN!", "出口开了！", "निकास खुल गया!", "¡SALIDA ABIERTA!", "SORTIE OUVERTE !", "انفتح المخرج!", "বের হওয়ার পথ খুলেছে!", "SAÍDA ABERTA!", "ВЫХОД ОТКРЫТ!", "راستہ کھل گیا!", "PINTU TERBUKA!", "AUSGANG OFFEN!"],
+  ["★ STARS: #  ·  NEXT PRIZE AT #", "★ 星星：#  ·  下个奖励：#", "★ सितारे: #  ·  अगला इनाम # पर", "★ ESTRELLAS: #  ·  PREMIO EN #", "★ ÉTOILES : #  ·  PRIX À #", "★ النجوم: #  ·  الجائزة عند #", "★ তারা: #  ·  পরের পুরস্কার #-এ", "★ ESTRELAS: #  ·  PRÊMIO EM #", "★ ЗВЁЗДЫ: #  ·  ПРИЗ НА #", "★ ستارے: #  ·  اگلا انعام # پر", "★ BINTANG: #  ·  HADIAH DI #", "★ STERNE: #  ·  PREIS BEI #"],
+  ["STAR PRIZE! +# BANK COINS", "星星奖励！+# 金币", "सितारा इनाम! +# बैंक सिक्के", "¡PREMIO! +# MONEDAS", "PRIX ÉTOILES ! +# PIÈCES", "جائزة النجوم! +# عملة", "তারার পুরস্কার! +# কয়েন", "PRÊMIO! +# MOEDAS", "ПРИЗ ЗА ЗВЁЗДЫ! +# МОНЕТ", "ستارہ انعام! +# سکے", "HADIAH BINTANG! +# KOIN", "STERNENPREIS! +# MÜNZEN"],
+  ["PERFECT! +# COINS", "完美！+# 金币", "बेहतरीन! +# सिक्के", "¡PERFECTO! +# MONEDAS", "PARFAIT ! +# PIÈCES", "ممتاز! +# عملة", "দারুণ! +# কয়েন", "PERFEITO! +# MOEDAS", "ИДЕАЛЬНО! +# МОНЕТ", "زبردست! +# سکے", "SEMPURNA! +# KOIN", "PERFEKT! +# MÜNZEN"]
+);
+TR_ROWS.push(
+  ["SOUND IS OFF: TAP", "声音已关闭：点击", "आवाज़ बंद है: टैप करें", "SIN SONIDO: TOCA", "SON COUPÉ : TOUCHE", "الصوت مغلق: اضغط", "শব্দ বন্ধ: চাপ দাও", "SOM DESLIGADO: TOQUE", "ЗВУК ВЫКЛ: НАЖМИ", "آواز بند ہے: دبائیں", "SUARA MATI: KETUK", "TON AUS: TIPPEN"]
+);
+TR_ROWS.push(
+  ["AWESOME!", "太棒了！", "शानदार!", "¡GENIAL!", "GÉNIAL !", "مذهل!", "অসাধারণ!", "INCRÍVEL!", "ОТЛИЧНО!", "کمال!", "KEREN!", "SPITZE!"],
+  ["UNSTOPPABLE!", "势不可挡！", "अजेय!", "¡IMPARABLE!", "INARRÊTABLE !", "لا يمكن إيقافك!", "অপ্রতিরোধ্য!", "IMPARÁVEL!", "НЕУДЕРЖИМ!", "ناقابلِ روک!", "TAK TERBENDUNG!", "UNAUFHALTSAM!"],
+  ["LEGENDARY!", "传奇！", "महान!", "¡LEGENDARIO!", "LÉGENDAIRE !", "أسطوري!", "কিংবদন্তি!", "LENDÁRIO!", "ЛЕГЕНДА!", "افسانوی!", "LEGENDARIS!", "LEGENDÄR!"],
+  ["ZOMBIE KING!", "僵尸之王！", "ज़ॉम्बी राजा!", "¡REY ZOMBI!", "ROI DES ZOMBIES !", "ملك الزومبي!", "জম্বি রাজা!", "REI ZUMBI!", "КОРОЛЬ ЗОМБИ!", "زومبی بادشاہ!", "RAJA ZOMBI!", "ZOMBIEKÖNIG!"]
+);
 // ===== TR_ROWS_END =====
 const NONLATIN = /[^\u0000-\u024f\u2000-\u2bff\ufe0f\u00a0-\u00ff]/;
 let TR_EXACT = new Map(), TR_PATS = [], TR_CACHE = new Map();
@@ -5310,7 +5338,7 @@ function gmPlats(g, t) {      // one-way platforms right now: [left, top, width]
 const gmRopeEnd = (g, t) => { const a = Math.sin(t * 1.5 + g.ph) * 0.85; return [g.x + Math.sin(a) * g.len, g.top + Math.cos(a) * g.len]; };
 // ----- you and the things -----
 function gmReset(p) { mvReset(p); p.cp = null; p.cpUsed = false; p.ride = null; p.onRope = null; p.ropeCd = 0; p.launch = null; p.padT = 0; }
-function gmCoins(v, x, y) { G.coins += v; G.coinsTotal += v; if (!LV.custom && !LV.tutorial) Bank.add(v); numPop(x, y, '+' + v, '#ffd84a'); SFX.play('coin', 0.04); }
+function gmCoins(v, x, y) { G.coins += v; G.coinsTotal += v; if (!LV.custom && !LV.tutorial) bankRun(v); numPop(x, y, '+' + v, '#ffd84a'); SFX.play('coin', 0.04); }
 function gmPlayer(p, inp, dt, prevBottom) {
   const list = LV.gm; if (p.dead || p.downed) { p.onRope = p.launch = null; return; } if (!list || !list.length) return; const t = G.lvT, human = !p.bot;
   const cx = p.x + p.w / 2, feet = p.y + p.h;
@@ -5723,7 +5751,10 @@ function loadLevel(idx, retry, seed, mapId) {
   setupHazards(); setWorld(); renderMap(); updateCamera(0, true);
   SFX.music(songFor());
   if (gentle()) G.mis = null; else misSetup(); gmClearGoals();
-  G.moment = null; G.stars = null;
+  G.moment = null; G.stars = null; G.leapAt = 0; for (const q of G.players) q.grabSafe = 0; G.openT = 0; G.goT = 0; G.went = false; G.combo = { n: 0, t: 0, sayT: 0 };
+  G.tryN = retry ? (G.tryN || 1) + 1 : 1;
+  if (!retry || !G.banked || G.banked.stage !== G.stage) G.banked = { stage: G.stage, cur: 0, best: 0 }; else G.banked.cur = 0;
+  G.payLeft = Math.ceil(G.zs.length * 1.25) + (L.waves ? 150 : 30);      // how many kills on this level give coins and loot
   progSetup(); if (!retry) G.coinStart = G.coins;      // dying puts your run coins back to this (so retrying cannot farm them)
   G.lvlHits = 0; G.clearCounted = false; Rec.visit(mapId); if (G.players[0]) for (const g of G.players[0].guns) Rec.gun(g.id, G.players[0]);      // the book
   if (G.career) Career.save();
@@ -5779,7 +5810,7 @@ const Ach = {
 };
 Ach.load(); if (Bank.achIn) { Ach.mergeFrom(Bank.achIn); Bank.achIn = null; } Ach.sync();
 const CAREER_UI = { sure: false };
-const careerBtn = () => [48, 396, 130, 42];
+const careerBtn = () => [W / 2 - 350, 248, 156, 52];
 const CAREER_CONT = [W / 2 - 210, 400, 200, 46], CAREER_NEW = [W / 2 + 10, 400, 200, 46], CAREER_PRES = [W / 2 - 140, 456, 280, 40];
 function openCareer() { const sv = Career.load(); SFX.play('select'); CAREER_UI.sure = false; CAREER_UI.psure = false; if (sv && sv.stage > 1) screen = 'careermenu'; else startCareer(false); }
 function startCareer(resume) {
@@ -5794,8 +5825,8 @@ function startCareer(resume) {
 const PROG = { dist: null, d0: 0, sx: 0 };
 function progShown() { return !!(G && !G.mode && LV && !LV.tutorial && !LV.noExit); }
 function progSetup() {
-  G.prog = 0; G.progBest = 0; PROG.dist = null; PROG.d0 = 0; PROG.sx = G.players[0] ? G.players[0].x : 0; if (!progShown()) return;
-  if (!G.custom) { try { const v = JSON.parse(localStorage.getItem('dd_prog') || 'null'); if (v && v.s === G.stage && v.p > 0 && v.p <= 1) G.progBest = v.p; } catch (e) {} }
+  G.prog = 0; G.progBest = 0; G.prevBest = 0; PROG.dist = null; PROG.d0 = 0; PROG.sx = G.players[0] ? G.players[0].x : 0; if (!progShown()) return;
+  if (!G.custom) { try { const v = JSON.parse(localStorage.getItem('dd_prog') || 'null'); if (v && v.s === G.stage && v.p > 0 && v.p <= 1) G.progBest = G.prevBest = v.p; } catch (e) {} }
   if (G.boss || LV.boss || !Number.isFinite(LV.exitX)) return;
   const w = LV.w, h = LV.h, dist = new Int32Array(w * h).fill(-1), q = [];      // steps to the exit from every open square
   const shut = new Set(); for (const d of (LV.doors || []).concat(LV.gates || [])) for (let y = d.y1; y <= d.y2; y++) shut.add(y * w + d.x);      // doors and gates open later, so the path goes through them
@@ -6126,7 +6157,7 @@ const isRun = id => id === 'daily' || id === 'weekly';      // a race to the exi
 const weekKey = () => { const d = new Date(); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };      // the Monday of this week (UTC)
 const runDay = id => id === 'weekly' ? weekKey() : utcDay();
 const WEEKLY_BTN = [W / 2 - 290, 480, 360, 46];
-const MODES_BTN = [188, 396, 130, 42];
+const MODES_BTN = [W / 2 + 194, 248, 156, 52];
 const RUSH_GUNS = ['shotgun', 'smg', 'rifle', 'revolver', 'sniper', 'flamer', 'launcher', 'raygun'];
 const SURV_POOL = ['walker', 'runner', 'spitter', 'crawler', 'brute', 'exploder', 'shield', 'jumper', 'flyer', 'charger', 'screamer', 'tank', 'berserker', 'summoner', 'juggernaut'];
 const DEF_POOL = ['walker', 'runner', 'crawler', 'shield', 'brute', 'exploder', 'berserker', 'tank', 'juggernaut'];
@@ -7614,10 +7645,10 @@ function stepPlayer(p, raw, dt) {
     }
   }
   gmPlayer(p, inp, dt, prevBottom); if (p.dead || p.downed) return;
-  if (p.onGround && !wasGround && fallV > 420) { p.sy = 0.72; p.sx = 1.25; SFX.play('land'); dust(p.x + p.w / 2, p.y + p.h, fallV > 900 ? 10 : 5); if (fallV > 1000) shake(4); }
+  if (p.onGround && !wasGround && fallV > 420) { p.sy = 0.72; p.sx = 1.25; SFX.play('land'); dust(p.x + p.w / 2, p.y + p.h, fallV > 900 ? 18 : 10); if (fallV > 700) ring(p.x + p.w / 2, p.y + p.h, fallV > 900 ? 60 : 40, '#e8dcc0'); if (fallV > 1000) shake(4); }
   if (p.onGround && Math.abs(p.vx) > 60 && p.slide <= 0) {
     p.anim += dt * Math.abs(p.vx) / 22; p.stepT -= dt * Math.abs(p.vx) / 240;
-    if (p.stepT <= 0) { p.stepT = 0.3; SFX.play('step', 0.1); }
+    if (p.stepT <= 0) { p.stepT = 0.3; SFX.play('step', 0.1); if (Math.abs(p.vx) > 250) dust(p.x + p.w / 2 - Math.sign(p.vx) * 10, p.y + p.h - 2, 3); }
   } else if (!p.onGround) p.anim += dt * 4;
   if (p.onGround && !p.rope && p.h === STAND_H) {
     const fy = Math.floor((p.y + p.h + 2) / T);
@@ -7970,7 +8001,8 @@ function fireGun(p, gd) {
   mzPwShot(p, gd.pellets);
   G.shots++; p.recoil = 1; p.firedT = 0.12; shake(gd.shake);
   if (gd.kick && !p.onGround && !p.hang) { p.vx -= c * gd.kick; p.vy -= s * gd.kick; p.noCut = 0.2; }
-  G.parts.push({ k: 'flash', x: mx, y: my, vx: 0, vy: 0, life: 0.06, max: 0.06, r: gd.pellets > 1 ? 22 : 14, c: '#fff2a8', g: 0, rot: aim });
+  G.parts.push({ k: 'flash', x: mx, y: my, vx: 0, vy: 0, life: 0.06, max: 0.06, r: gd.pellets > 1 ? 34 : 24, c: '#fff2a8', g: 0, rot: aim });
+  if (G.parts.length < 500) burst(mx, my, 3, { colors: ['#ffd23a', '#ff8a2a'], angle: aim, spread: 0.5, smin: 220, smax: 480, life: 0.18, rmin: 1.5, rmax: 3, g: 0 });
   G.parts.push({ k: 'shell', x: mz.bx + c * 6, y: mz.by + s * 6 - 4, vx: -c * 80 + rand(-40, 40), vy: -220, life: 0.8, max: 0.8, r: 3, c: '#e9b949', g: 1400, rot: 0 });
   for (const z of G.zs) if (!z.awake && Math.abs(z.x - p.x) < 450 && Math.abs(z.y - p.y) < 250) z.awake = true;
   SFX.play(gun.id, gd.rate < 0.06 ? 0.07 : 0.03); if (gd.rate >= 0.14) SFX.play('shell', 0.2);
@@ -8047,7 +8079,7 @@ function updateGates(dt) {
 }
 function pickup(it, p) {
   const cx = it.x + 12, cy = it.y;
-  if (it.type === 'coin') { const cv2 = Math.round((it.val + Math.round(it.val * pv(p, 'coins'))) * coinMul()); G.coins += cv2; G.coinsTotal += cv2; if (!LV.tutorial && !LV.custom) { Bank.add(cv2 * Prestige.mul()); Daily.bump('coins', cv2); } numPop(cx, cy - 6, '+' + cv2, '#ffd84a'); if (G.parts.length < 600) G.parts.push({ k: 'star', x: cx, y: cy - 4, vx: rand(-60, 60), vy: -170, life: 0.45, max: 0.45, r: 5, c: '#ffe14d', g: 320, rot: rand(0, 6) }); { const now = G.t; G.coinN = now - (G.coinT === undefined ? -9 : G.coinT) < 0.6 ? Math.min(10, (G.coinN || 0) + 1) : 0; G.coinT = now; SFX.play('coin', 0.04, 1 + G.coinN * 0.05); } return true; }
+  if (it.type === 'coin') { const cv2 = Math.round((it.val + Math.round(it.val * pv(p, 'coins'))) * coinMul()); G.coins += cv2; G.coinsTotal += cv2; if (!LV.tutorial && !LV.custom) { if (bankRun(cv2 * Prestige.mul())) Daily.bump('coins', cv2); } numPop(cx, cy - 6, '+' + cv2, '#ffd84a'); if (G.parts.length < 600) G.parts.push({ k: 'star', x: cx, y: cy - 4, vx: rand(-60, 60), vy: -170, life: 0.45, max: 0.45, r: 5, c: '#ffe14d', g: 320, rot: rand(0, 6) }); { const now = G.t; G.coinN = now - (G.coinT === undefined ? -9 : G.coinT) < 0.6 ? Math.min(10, (G.coinN || 0) + 1) : 0; G.coinT = now; SFX.play('coin', 0.04, 1 + G.coinN * 0.05); } return true; }
   if (it.type === 'bandage') {
     if (p.bandages >= CONFIG.maxBandages) { if (p.hp >= maxHp(p)) return false; healPlayer(p, CONFIG.bandageHeal); SFX.play('heal'); return true; }
     p.bandages++; numPop(cx, cy, '+1 Bandage', '#ffffff'); SFX.play('bandage'); return true;
@@ -8223,7 +8255,7 @@ const Rec = {
 function recPack() { try { return Rec.pack(); } catch (e) { return ''; } }
 function onLevelClear() {      // every way a level ends in a win comes through here (solo exit, online clear, boss down)
   if (!LV.tutorial && !LV.custom) GmFail.win(G.stage);
-  if (!G.mode && !G.custom && !LV.tutorial && !G.stars) G.stars = levelStars();
+  if (!G.mode && !G.custom && !LV.tutorial && !G.stars) { comboEnd(); G.stars = levelStars(); awardStars(); }
   if (!Rec.counts() || G.clearCounted) return; G.clearCounted = true; Rec.add('levels'); if (!(G.lvlHits > 0)) Rec.add('nohit'); Rec.max('bestRunCoins', G.coins); Season.add(25);
 }
 // ----- 49 MORE AWARDS (the 10 career awards are ACH) -----
@@ -8572,14 +8604,17 @@ function zombieDeathFX(z) {
   if (ZTYPES[z.type].ab && ZTYPES[z.type].ab.includes('boom')) explode(cx, cy, ZTYPES[z.type].p.r, 0);
   if (z.type === 'barrel') { explode(cx, cy, 110, 0); return; }      // just the blast look (damage is done by the host in killZombie)
   burst(cx, cy, hv ? 26 : 16, { colors: ['#9be15d', '#5fae3a', '#c9ff8a', z.shirt], smin: 100, smax: 380, up: 150, rmin: 3, rmax: 7, life: 0.8 });
-  ring(cx, cy, z.w, '#c9ff8a');
+  ring(cx, cy, z.w, '#c9ff8a'); ring(cx, cy, z.w * 2.2, '#ffffff');
+  if (G.parts.length < 500) { burst(cx, cy, 10, { colors: ['#ffffff', '#fff6b0', '#ffd23a'], smin: 260, smax: 560, rmin: 2, rmax: 4, life: 0.3, g: 0 }); burst(cx, cy, 6, { colors: ['#e8ffd0', '#9be15d'], smin: 80, smax: 260, up: 120, rmin: 6, rmax: 11, life: 0.45, k: 'puff' }); }
   for (let i = 0; i < (hv ? 6 : 4); i++) { const a = -Math.PI / 2 + (i - 1.5) * 0.7 + rand(-0.2, 0.2), sp = rand(160, 300); G.parts.push({ k: 'star', x: cx, y: cy - z.h * 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.7, max: 0.7, r: rand(5, 8), c: ['#ffe14d', '#ffffff', '#7dff8a', '#ff9ad5'][i % 4], g: 500, rot: rand(0, 6) }); }      // cartoon "poof" stars
   G.parts.push({ k: 'splat', x: cx, y: z.y + z.h, vx: 0, vy: 0, life: 6, max: 6, r: z.w * 0.8, c: '#5fae3a', g: 0, rot: 0 });
+  if (!paysReward(z)) return;      // a zombie that came back (or one of endless helpers) gives no coins or loot
+  comboKill();
   rollLoot(cx, z.y + z.h * 0.5, hv ? CONFIG.bruteLootChance : UNLOCK[z.type] ? CONFIG.lootChance * 3 : CONFIG.lootChance);
   dropCoins(cx, z.y + z.h * 0.4, ({ walker: 1, runner: 2, spitter: 3, brute: 8, crawler: 2, exploder: 3, shield: 4, jumper: 2, flyer: 3, nest: 14, tank: 12, charger: 8, screamer: 6, summoner: 8, berserker: 8, juggernaut: 30 }[z.type] || Math.max(1, Math.round(ZTYPES[z.type].hp / 35))) * (z.elite ? 3 : 1) + Math.floor((G.stage - 1) / 3));
 }
 function dropCoins(x, y, v) {
-  if (G.items.length > 320) { const c = Math.round(v * (misOn('gold') ? 2 : 1)); G.coins += c; G.coinsTotal += c; if (!LV.tutorial && !LV.custom) Bank.add(c * Prestige.mul()); numPop(x, y - 10, '+' + c, '#ffd84a'); return; }      // too many coins lying around: no more pile-up
+  if (G.items.length > 320) { const c = Math.round(v * (misOn('gold') ? 2 : 1)); G.coins += c; G.coinsTotal += c; if (!LV.tutorial && !LV.custom) bankRun(c * Prestige.mul()); numPop(x, y - 10, '+' + c, '#ffd84a'); return; }      // too many coins lying around: no more pile-up
   if (misOn('gold')) v *= 2;
   const n = Math.min(6, Math.max(1, Math.round(v / 2)));
   for (let i = 0; i < n; i++) { dropItem('coin', x, y); const it = G.items[G.items.length - 1]; it.val = Math.floor(v / n) + (i < v % n ? 1 : 0); it.w = 16; it.h = 16; it.vx = rand(-140, 140); it.vy = rand(-460, -260); }
@@ -8897,22 +8932,22 @@ function fierceZombie(z, d, dt, tg, dx, dy) {
   if (!z.hunt && PROG.dist && Math.abs(dx) < 900 && Math.abs(dy) < 500) {
     const a = progDist(z), b = progDist(tg);
     if (a >= 0 && b >= 0 && a - b > 5) {
-      z.hunt = true; z.awake = true; z.huntMul = d.heavy ? 1.35 : clamp(165 / Math.max(1, d.speed), 1.35, 2.6);
+      z.hunt = true; z.awake = true; z.huntMul = d.heavy ? 1.2 : clamp(118 / Math.max(1, d.speed), 1.2, 1.8);
       if (!G.chaseSaid) { G.chaseSaid = true; toast("THEY'RE CHASING YOU!", '#ff8a6a', 2.4); SFX.play('zGroan', 0.1, 0.7); }
     }
   }
   // leap and grab: jumping over their heads is not free any more
   const air = tg.remote ? Math.abs(tg.vy || 0) > 90 : !tg.onGround;
-  if (z.awake && d.touch > 0 && z.onGround && !(z.stun > 0) && !(z.grabCd > 0) && !(z.slam > 0) && !(z.windT > 0) && !(z.chargeT > 0) && air && Math.abs(dx) < 105 && dy < -24 && dy > -180) {
+  if (z.awake && d.touch > 0 && z.onGround && !(G.leapAt > G.lvT) && !(tg.grabSafe > G.lvT) && !(z.stun > 0) && !(z.grabCd > 0) && !(z.slam > 0) && !(z.windT > 0) && !(z.chargeT > 0) && air && Math.abs(dx) < 105 && dy < -24 && dy > -180) {
     z.dir = Math.sign(dx) || z.dir; const top = -dy + (tg.vy < 0 ? tg.vy * tg.vy / (2 * GR()) : 0);      // aim where your jump is heading
-    z.vy = -Math.sqrt(2 * GR() * Math.min(top + 8, d.heavy ? 95 : 150)); z.vx = z.hop = z.dir * 170; z.grab = 0.75; z.grabCd = rand(1.7, 2.6); SFX.play('lunge', 0.15);
+    z.vy = -Math.sqrt(2 * GR() * Math.min(top + 8, d.heavy ? 95 : 150)); z.vx = z.hop = z.dir * 170; z.grab = 0.75; z.grabCd = rand(3.6, 5); G.leapAt = G.lvT + 1.3;      // only one leaps at a time, so you can read it and dodge SFX.play('lunge', 0.15);
   }
 }
 function grabStep(z, dt) {      // a leaping zombie that touches you in the air drags you down
   z.grab -= dt; if (z.stun > 0 || z.dead) { z.grab = 0; return; }
   for (const p of G.players) {
     if (p.remote || p.dead || p.downed || p.onGround || p.rope || p.slide > 0 || !overlap(z, p)) continue;      // the grapple and the slide kick get you out
-    z.grab = 0; p.vy = Math.max(p.vy, 460); p.vx *= 0.3; z.vy = Math.max(z.vy, 0); numPop(p.x + p.w / 2, p.y - 8, 'GRABBED!', '#ff6a5a'); shake(5); SFX.play('kick'); return;
+    z.grab = 0; p.grabSafe = G.lvT + 3.5; p.vy = Math.max(p.vy, 380); p.vx *= 0.5; z.vy = Math.max(z.vy, 0); numPop(p.x + p.w / 2, p.y - 8, 'GRABBED!', '#ff6a5a'); shake(5); SFX.play('kick'); return;
   }
 }
 function fierceSetup() {      // zombies wait in packs: too wide to clear in one jump
@@ -8920,7 +8955,7 @@ function fierceSetup() {      // zombies wait in packs: too wide to clear in one
   if (!fierceOn() || G.mode || LV.boss || LV.waves || LV.nestN || LV.acid || LV.chase || Net.isClient()) return;
   const R = makeRng((LVSEED ^ 0x5eed9) >>> 0), [sx] = LV.start, scale = zScale();
   const pool = G.zs.filter(z => { const d = ZTYPES[z.type]; return !d.static && !d.heavy && !d.fly && d.touch > 0 && Math.abs(z.x / T - sx) > 11; });
-  const packs = Math.min(pool.length, G.stage < 3 ? 1 : G.stage < 8 ? 2 : 3), size = G.stage < 3 ? 4 : 5;
+  const packs = Math.min(pool.length, G.stage < 2 ? 0 : G.stage < 15 ? 1 : 2), size = G.stage < 10 ? 4 : 5;
   for (let k = 0; k < packs && G.zs.length < 80; k++) {
     const a = pool.splice(Math.floor(R() * pool.length), 1)[0]; if (!a) break;
     const tx = Math.floor((a.x + a.w / 2) / T), fy = Math.round((a.y + a.h) / T);
@@ -8936,8 +8971,8 @@ function fierceSetup() {      // zombies wait in packs: too wide to clear in one
 }
 function fierceStep(dt) {      // if you keep running, more of them come up from behind
   if (!fierceOn() || G.mode || LV.boss || LV.waves || LV.nestN || LV.acid || LV.chase || !PROG.dist || !(G.prog > 0.2)) return;
-  G.chaseT -= dt; if (G.chaseT > 0) return; G.chaseT = 9;
-  if (G.chasers >= 8 || G.zs.filter(z => z.hunt && !z.dead).length >= 4) return;
+  G.chaseT -= dt; if (G.chaseT > 0) return; G.chaseT = 14;
+  if (G.chasers >= (G.stage < 12 ? 2 : 4) || G.zs.filter(z => z.hunt && !z.dead).length >= 2) return;
   G.chasers += spawnBehind([0, 1].map(() => G.stage > 2 && Math.random() < 0.5 ? 'runner' : 'walker'), 12, 34, 560).length;
 }
 function spawnBehind(types, near, far, off) {      // put zombies on floors you already passed, off screen
@@ -8952,10 +8987,62 @@ function spawnBehind(types, near, far, off) {      // put zombies on floors you 
   }
   return made;
 }
+// ================= fair rewards, combos, stars =================
+function bankRun(v) {      // coins picked up go to the bank, but replaying the same level only adds what is above your earlier try
+  const B = G && G.banked; if (!B) { Bank.add(v); return v; }
+  B.cur += v; const add = Math.max(0, B.cur - B.best); if (add) { B.best += add; Bank.add(add); } return add;
+}
+function paysReward(z) {
+  if (G.mode || LV.tutorial || G.payLeft === undefined) return true;
+  if (z.again || !(G.payLeft > 0)) return false; G.payLeft--; return true;
+}
+const PRAISE = { 3: ['NICE!', '#7dff8a'], 5: ['AWESOME!', '#46d9ff'], 8: ['UNSTOPPABLE!', '#e070ff'], 12: ['LEGENDARY!', '#ffd21e'], 20: ['ZOMBIE KING!', '#ff6a5a'] };
+function comboKill() {
+  if (!G.combo || G.mode || LV.tutorial || LV.custom) return; const C = G.combo; C.n++; C.t = 3;
+  const w = PRAISE[C.n]; if (w) { C.say = w; C.sayT = 1.3; SFX.play('combo', 0.05, 1 + C.n * 0.04); shake(6); }
+}
+function comboEnd() {
+  const C = G.combo; if (!C || !C.n) return; const n = C.n; C.n = 0; C.t = 0; if (n < 3) return;
+  const b = Math.min(20, n), p = G.players[0]; G.coins += b; G.coinsTotal += b; bankRun(b); if (p) numPop(p.x + p.w / 2, p.y - 24, 'COMBO +' + b, '#ffd21e'); SFX.play('coin', 0.02);
+}
+function drawCombo() {
+  const C = G.combo; if (!C) return;
+  if (C.sayT > 0) { const u = 1.3 - C.sayT, pop = 1 + Math.max(0, 0.18 - u) * 3; ctx.save(); ctx.globalAlpha = clamp(C.sayT * 3, 0, 1); ctx.translate(W - 112, 212 - u * 4); ctx.scale(pop, pop); ctx.rotate(-0.05); heading_at(C.say[0], 0, 0, C.say[1], C.say[0].length > 10 ? 24 : 28); ctx.restore(); }
+  if (C.n < 2) return; const x = W - 97, y = 164, k = 1 + Math.max(0, C.t - 2.8) * 1.6;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ui('COMBO x' + C.n, 0, 0, 24, C.n >= 10 ? '#ff6a5a' : '#ffd21e', 'center', 900); ctx.restore();
+  rr(x - 45, y + 16, 90, 6, 3); ctx.fillStyle = 'rgba(16,11,28,0.6)'; ctx.fill(); rr(x - 45, y + 16, Math.max(6, 90 * clamp(C.t / 3, 0, 1)), 6, 3); ctx.fillStyle = '#ffd21e'; ctx.fill();
+}
+const Stars = {      // every star you earn is kept; every 25 stars pays a prize into the bank
+  total: (() => { try { const v = Math.floor(+localStorage.getItem('dd_stars')); return v > 0 && v < 1e7 ? v : 0; } catch (e) { return 0; } })(),
+  add(n) { const was = this.total; this.total = was + n; try { localStorage.setItem('dd_stars', '' + this.total); } catch (e) {} return Math.floor(this.total / 25) - Math.floor(was / 25); },
+};
+function awardStars() {
+  const S = G.stars, n = S.got.filter(Boolean).length, prizes = G.stage >= 2 || Stars.total < 3 ? Stars.add(n) : 0;      // replaying stage 1 cannot farm star prizes
+  if (n === 3 && G.stage >= 2) { S.bonus = 10 + 3 * Math.min(100, G.stage); G.coins += S.bonus; G.coinsTotal += S.bonus; Bank.add(S.bonus); }
+  if (prizes > 0) { S.prize = 500 * prizes; Bank.add(S.prize); }
+  if (S.bonus || S.prize) Bank.save(true);
+}
+// ----- soft shadows so everyone stands on the ground -----
+function blobShadow(b) {
+  const cx = b.x + b.w / 2, tx = Math.floor(cx / T), feet = b.y + b.h;
+  for (let k = 0; k < 4; k++) {
+    const ty = Math.floor((feet + 1) / T) + k; if (ty >= LV.h) return; if (!solidOrPlat(tx, ty)) continue;
+    const s = Math.max(0.3, 1 - Math.max(0, ty * T - feet) / 170);
+    ctx.fillStyle = 'rgba(8,2,24,' + 0.3 * s + ')'; ctx.beginPath(); ctx.ellipse(cx, ty * T + 1, b.w * 0.62 * s, 4.5 * s, 0, 0, Math.PI * 2); ctx.fill(); return;
+  }
+}
+function drawShadows(vis) {
+  for (const z of G.zs) if (!z.dead && !(z.under > 0) && !ZTYPES[z.type].static && vis(z.x, z.w)) blobShadow(z);
+  for (const p of G.players) if (!p.dead) blobShadow(p);
+}
 // ================= one exciting moment per level =================
 function momentOn() { return !!(CONFIG.moments && G && !G.mode && !G.custom && !G.online && !Net.online && LV && !LV.tutorial && !LV.custom && !LV.noExit && !LV.boss && !LV.waves && !LV.nestN && !LV.acid && !LV.chase && !gentle()); }
 function hunter(z, mul) { z.hunt = true; z.huntMul = mul; }
 function momentStep(dt) {
+  if (G.openT > 0) G.openT -= dt;
+  if (G.card <= 0 && !G.went) { G.went = true; G.goT = 0.9; if (!G.mode && !LV.tutorial) SFX.play('start', 0.2); } else if (G.goT > 0) G.goT -= dt;
+  if (G.combo && G.combo.sayT > 0) G.combo.sayT -= dt;
+  if (G.combo && G.combo.n) { G.combo.t -= dt; if (G.combo.t <= 0) comboEnd(); }
   const M = G.moment; if (M) { M.t -= dt; M.say -= dt; return; }
   if (!momentOn() || !(G.prog >= 0.55) || G.deadT > 0) return;
   let kind = ['chase', 'dark', 'brute'][(LVSEED >>> 3) % 3];
@@ -8969,6 +9056,8 @@ function momentStep(dt) {
 }
 const MOMENT_SAY = { chase: ['HORDE!  RUN!', '#ff6a5a'], dark: ['LIGHTS OUT!', '#9be8ff'], brute: ['SOMETHING BIG IS COMING!', '#ff9a3a'] };
 function drawMoment() {
+  if (G.goT > 0 && screen === 'play' && !(G.card > 0)) { const u = 0.9 - G.goT, pop = 1 + Math.max(0, 0.2 - u) * 3; ctx.save(); ctx.globalAlpha = clamp(G.goT * 3, 0, 1); ctx.translate(W / 2, H * 0.42); ctx.scale(pop, pop); heading_at('GO!', 0, 0, '#5df06a', 72); ctx.restore(); }
+  if (G.openT > 0 && screen === 'play') { ctx.save(); ctx.globalAlpha = clamp(G.openT * 2, 0, 1); heading('EXIT OPEN!', H * 0.27, '#5df06a', 40); ctx.restore(); }
   const M = G.moment, p = G.players[0]; if (!M || !p) return;
   if (M.kind === 'dark' && M.t > 0) {
     const a = clamp(Math.min(M.t, (9 - M.t) * 2), 0, 1), [sx, sy] = worldToScreen(p.x + p.w / 2, p.y + p.h / 2), r = 190 * cam.z;
@@ -8987,7 +9076,7 @@ function drawBeacon() {      // a clear goal: a beam of light marks the way out
 }
 // ----- stars for how you beat the level -----
 function levelStars() {
-  const par = Math.round(Math.max(35, PROG.d0 > 0 ? PROG.d0 * 0.45 : LV.w * 0.55));
+  const par = LV.boss ? 90 : Math.round(Math.max(35, PROG.d0 > 0 ? PROG.d0 * 0.45 : LV.w * 0.55));      // a boss fight gets a fair time of its own
   return { got: [true, !(G.lvlHits > 0), G.lvT <= par], par, t: 0, n: 0 };
 }
 function drawStar(x, y, r, on) {
@@ -9004,7 +9093,9 @@ function drawStars(y) {
     if (on && u >= 1) n++;
   }
   if (n > S.n) { S.n = n; SFX.play('coin'); if (n === 3) SFX.play('win', 0.1); }
-  if (S.got.every(Boolean) && t > 1.2) { for (let i = 0; i < 40; i++) { const u = (t * (0.25 + (i % 5) * 0.05) + i * 0.137) % 1; ctx.fillStyle = ['#ff4d6e', '#ffd21e', '#5df06a', '#4ab8ff', '#c86aff'][i % 5]; ctx.fillRect(W / 2 - 300 + (i * 73) % 600 + Math.sin(t * 3 + i) * 8, 90 + u * 380, 5, 8); } }
+  ui('\u2605 STARS: ' + Stars.total + '  \u00b7  NEXT PRIZE AT ' + (Math.floor(Stars.total / 25) + 1) * 25, W / 2, 459, 11, UI.dim, 'center', 800);
+  if (S.prize) pill(W / 2, 384, 'STAR PRIZE! +' + S.prize + ' BANK COINS', '#c08a00', 'center', 12); else if (S.bonus) pill(W / 2, 384, 'PERFECT! +' + S.bonus + ' COINS', '#1f8f37', 'center', 12);
+  if (t > 0.3) { for (let i = 0, n = S.got.every(Boolean) ? 70 : 34; i < n; i++) { const u = (t * (0.25 + (i % 5) * 0.05) + i * 0.137) % 1; ctx.fillStyle = ['#ff4d6e', '#ffd21e', '#5df06a', '#4ab8ff', '#c86aff'][i % 5]; ctx.fillRect(W / 2 - 300 + (i * 73) % 600 + Math.sin(t * 3 + i) * 8, 90 + u * 380, 5, 8); } }
 }
 function keysShown() { return showKeys && (keysAsked || !(Rec.s.levels > 0) || !!(typeof LV !== 'undefined' && LV && LV.tutorial)); }
 function zContact(z, d, hitMul, zx) {      // touching players: slide kicks hurt the zombie, otherwise the zombie bites
@@ -9444,14 +9535,14 @@ function respawnStep(dt) {
     if (mates.some(m => Math.hypot(m[0] - hx, m[1] - hy) < 560)) { q.t = 0.5; continue; }      // wait until nobody is near the spot
     G.resq.splice(i, 1);
     const z = spawnZombie(q.type, q.tx, q.fy, zScale()); if (hitTile(z)) { G.zs.pop(); continue; }
-    z.resp = { tx: q.tx, fy: q.fy }; if (q.elite) makeElite(z);
+    z.resp = { tx: q.tx, fy: q.fy }; z.again = true; if (q.elite) makeElite(z);
   }
 }
 function killGoalStep() {      // never impossible: if zombies were lost another way (acid, the horde, falling), you need fewer
   if (!(G.left > 0)) return false;
   const need = Math.min(G.need, G.got + G.zs.filter(countsForExit).length);
   G.left = Math.max(0, need - G.got);
-  if (G.left === 0) { toast('THE EXIT IS OPEN!', '#7dff8a', 3); SFX.play('gate'); }
+  if (G.left === 0) { toast('THE EXIT IS OPEN!', '#7dff8a', 3); SFX.play('gate'); G.openT = 1.6; if (!Net.online) G.slowmo = Math.max(G.slowmo || 0, 0.35); const q = G.players[0]; if (q) ring(q.x + q.w / 2, q.y + q.h / 2, 160, '#5df06a'); }
   return G.left > 0;
 }
 function exitStep(dt) {      // exit locks: kill goal + waves + nests (the host decides, friends get it in the snapshot)
@@ -11426,7 +11517,8 @@ function drawBulletOne(b) {
     if (b.flame) { const k = 1 - b.life / (b.max || 0.3); ctx.globalAlpha = 0.8 - k * 0.6; circ(b.x, b.y, 6 + k * 14); ctx.fillStyle = k < 0.4 ? '#ffe27a' : '#ff6a2a'; ctx.fill(); ctx.globalAlpha = 1; return; }
     if (b.boom) { circ(b.x, b.y, 7); fs('#3d5a2a', 2.5); ctx.fillStyle = '#ff4d2e'; ctx.fillRect(b.x - 2, b.y - 7, 4, 3); return; }
     if (b.ray) { ctx.strokeStyle = '#7ff6ff'; ctx.lineWidth = 6; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); return; }
-    ctx.strokeStyle = b.col || '#fff6b0'; ctx.lineWidth = b.pierce ? 4 : 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.018, b.y - b.vy * 0.018); ctx.stroke();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,150,40,0.45)'; ctx.lineWidth = b.pierce ? 12 : 10; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.034, b.y - b.vy * 0.034); ctx.stroke(); ctx.restore();      // a hot glowing trail
+    ctx.strokeStyle = b.col || '#fff6b0'; ctx.lineWidth = b.pierce ? 5 : 4; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.022, b.y - b.vy * 0.022); ctx.stroke();
 }
 function render() {
   ctx = mctx; uiHover = false; trRoom = 0; uiSurf = 'dark'; uiPanels = [];
@@ -11451,6 +11543,7 @@ function render() {
   for (const it of G.items) if (vis(it.x, it.w)) drawItem(it);
   drawModeWorld();
   for (const t of G.turrets) drawTurret(t);
+  drawShadows(vis);
   for (const zb of G.zs) if (vis(zb.x, zb.w)) { if (!(zb.under > 0)) drawZombie(zb); if (zb.iceUntil > G.t) drawIce(zb); mzDrawFx(zb); }
   if (G.boss) { drawBoss(G.boss); const st = G.boss.state; if (st === 'quakeWind' || st === 'quake') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'JUMP!', '#ffe07a', 'center', 14); else if (st === 'rainWind') pill(G.boss.x + G.boss.w / 2, G.boss.y - 34, 'ACID RAIN!', '#b6ff4a', 'center', 13); }
   if (G.remotes) for (const id in G.remotes) drawRemote(G.remotes[id]);
@@ -11739,7 +11832,7 @@ function drawHUD() {
   let by = 76; for (const q of ps) if (q !== me) { mateBadge(q, 12, by); by += 26; }
   drawProgress(); drawHotbar(me); if (!gentle() && !touchUI) drawAbilBar(me);
   drawClassBanner();
-  drawModeHud(); drawBossDown();
+  drawModeHud(); drawBossDown(); drawCombo();
   if (Net.online && Net.playing && !Net.race && Net.isClient() && screen === 'play' && Net.ct - Net.snapAt > 1.6) pill(W / 2, H - 120, 'Waiting for the leader...', '#c08a00', 'center', 14);      // say why it stopped instead of looking broken
   if (misText() && G.lvT < 8) drawMissionBanner(16 + Math.min(1, G.cine) * 30); else drawObjective(misText() || levelObjective(), 34 + Math.min(1, G.cine) * 30); drawMissionArrow();
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60);       // top-right info panel
@@ -11825,6 +11918,7 @@ function baseObjective() {
 function drawCard() {
   const a = clamp(Math.min(G.card, 3 - G.card) * 2, 0, 1); ctx.save(); ctx.globalAlpha = a;
   ui(LV.title, W / 2, H / 2 - 52, 14, UI.dim, 'center', 900);
+  if (G.tryN > 1) ui('ATTEMPT ' + G.tryN, W / 2, H / 2 - 76, 18, '#ffd21e', 'center', 900);
   ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 120, H / 2 - 38, 240, 1);
   { ctx.save(); ctx.font = '44px ' + UI.font; const tw = ctx.measureText(LV.sub).width || 1; ctx.restore(); heading(LV.sub, H / 2 - 8, LV.theme === 'garage' ? '#ff6a5a' : UI.gold, Math.max(20, Math.min(44, Math.floor(44 * Math.min(W - 60, 880) / tw)))); }
   ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(W / 2 - 120, H / 2 + 22, 240, 1);
@@ -11834,7 +11928,7 @@ function drawCard() {
   ctx.restore();
 }
 // ===== main menu: a night rooftop. Your hero swings on a grapple above the zombies. =====
-const PLAY_BTN = [48, 270, 270, 60], modeChip = i => [48 + i * 92, 340, 86, 46], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
+const PLAY_BTN = [W / 2 - 170, 230, 340, 84], modeChip = i => [W / 2 - 160 + i * 108, 326, 104, 46], MODE_SHORT = ['SOLO', 'PARTNERS', 'SQUAD'];
 let titleCity = null;
 function tbtn(r, label, o) {      // menu button: dark slab with a colour strip (not the chunky blue pills used in-game)
   o = o || {}; const hv = !touchUI && inRect(mouse.x, mouse.y, r), on = o.selected || hv; if (hv) uiHover = true;
@@ -11892,15 +11986,17 @@ function drawTitleLogo() {
       ctx.restore(); cx += cw; }
     ctx.restore(); return tw;
   };
-  const x0 = 214;
-  word('DEAD', x0, CG ? 106 : 112, 92, '#fff1d0', '#ffffff', -0.045);
-  const tw = word('DROP', x0 + 8, CG ? 181 : 196, 100, '#ff8a2a', '#ffd9a0', -0.045);
-  if (CG) { { ctx.save(); ctx.translate(x0 + 6, 243); ctx.rotate(-0.045); ctx.font = '52px ' + UI.font; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';      // all the ink first, then all the colour, so no letter cuts into its neighbour
-      const L = 'ZOMBIES'.split(''); let at = 0; const xs = L.map(ch => { const x = at; at += ctx.measureText(ch).width + 2; return x; });
-      ctx.lineWidth = 12; ctx.strokeStyle = INK; L.forEach((ch, i) => { ctx.strokeText(ch, xs[i], 5); ctx.strokeText(ch, xs[i], 0); });
-      ctx.fillStyle = '#5a1a4a'; L.forEach((ch, i) => ctx.fillText(ch, xs[i], 4)); ctx.fillStyle = '#8fe04a'; L.forEach((ch, i) => ctx.fillText(ch, xs[i], 0)); ctx.restore(); } return; }      // on CrazyGames the name is Dead Drop Zombies ("Dead Drop" was taken)
+  ctx.save(); ctx.font = '96px ' + UI.font; const w1 = ctx.measureText('DEAD').width || 220, w2 = ctx.measureText('DROP').width || 230; ctx.restore();
+  const gap = 30, x0 = W / 2 - (w1 + gap + w2) / 2;
+  { const glow = ctx.createRadialGradient(W / 2, 138, 20, W / 2, 138, 330); glow.addColorStop(0, 'rgba(255,170,60,0.30)'); glow.addColorStop(1, 'rgba(255,170,60,0)'); ctx.fillStyle = glow; ctx.fillRect(W / 2 - 330, 60, 660, 170); }
+  word('DEAD', x0, 136, 96, '#fff1d0', '#ffffff', -0.02);
+  word('DROP', x0 + w1 + gap, 136, 96, '#ff8a2a', '#ffd9a0', 0.02);
+  if (CG) { { ctx.save(); ctx.translate(W / 2, 200); ctx.font = '46px ' + UI.font; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';      // all the ink first, then all the colour, so no letter cuts into its neighbour
+      const L = 'ZOMBIES'.split(''); let at = 0; const xs = L.map(ch => { const x = at; at += ctx.measureText(ch).width + 2; return x; }), off = -at / 2;
+      ctx.lineWidth = 12; ctx.strokeStyle = INK; L.forEach((ch, i) => { ctx.strokeText(ch, off + xs[i], 5); ctx.strokeText(ch, off + xs[i], 0); });
+      ctx.fillStyle = '#5a1a4a'; L.forEach((ch, i) => ctx.fillText(ch, off + xs[i], 4)); ctx.fillStyle = '#8fe04a'; L.forEach((ch, i) => ctx.fillText(ch, off + xs[i], 0)); ctx.restore(); } return; }      // on CrazyGames the name is Dead Drop Zombies ("Dead Drop" was taken)
   // little ribbon under the logo
-  ctx.save(); ctx.translate(x0 + 8, 256); ctx.rotate(-0.045); const tg = 'GRAPPLE  \u00b7  RUN  \u00b7  SURVIVE', rw = uiW(tg, 12) + 34;
+  const tg = 'GRAPPLE  \u00b7  RUN  \u00b7  SURVIVE', rw = uiW(tg, 12) + 34; ctx.save(); ctx.translate(W / 2 - rw / 2, 201); ctx.rotate(-0.01);
   rr(0, -13, rw, 26, 6); ctx.fillStyle = INK; ctx.fill(); rr(2, -15, rw - 4, 26, 6); ctx.fillStyle = '#c0283c'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
   const was = uiSurf; uiSurf = 'force-dark'; ui(tg, rw / 2, -1, 12, '#fff3d6', 'center'); uiSurf = was; ctx.restore();
 }
@@ -11914,27 +12010,68 @@ function drawTitleScene() {
   if (!titleCity) titleCity = [makeScene(['city', '#4a2a78'], 71, 0.1, 0, 1), makeScene(['city', '#24153f'], 83, 0.2, 0, 0.85)];
   titleCity.forEach((L, i) => { const off = -((t * (4 + i * 5)) % 2400); for (let x = off - 2400; x < 3400; x += 2400) ctx.drawImage(L.c, x, 462 - L.hh + (i ? 4 : -26)); });
   const hz = ctx.createLinearGradient(0, 330, 0, 462); hz.addColorStop(0, 'rgba(255,150,90,0)'); hz.addColorStop(1, 'rgba(255,150,90,0.32)'); ctx.fillStyle = hz; ctx.fillRect(-3000, 330, 7000, 132);
-  // the rooftop
-  ctx.fillStyle = '#2a1d4a'; ctx.fillRect(-3000, 452, 7000, 900);
-  ctx.fillStyle = '#4a3a7a'; ctx.fillRect(-3000, 452, 7000, 12); ctx.fillStyle = '#6a58a0'; ctx.fillRect(-3000, 452, 7000, 4); ctx.fillStyle = INK; ctx.fillRect(-3000, 462, 7000, 3);
-  ctx.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 474; y < 700; y += 22) { ctx.fillRect(-3000, y, 7000, 2); for (let x = -300 + ((y / 22) % 2) * 24; x < 1300; x += 48) ctx.fillRect(x, y, 2, 22); }
-  for (let x = -250; x < 1300; x += 96) for (const y of [484, 548]) { const k = Math.abs((x * 7 + y * 13) | 0) % 5; rr(x, y, 24, 32, 3); ctx.fillStyle = k < 2 ? '#ffd36b' : '#171030'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); if (k < 2) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x + 4, y + 4, 6, 10); } }
-  // zombies waiting below: hands up, looking at the hero
-  const zs = [[408, 'walker'], [486, 'walker'], [566, 'runner'], [646, 'walker']];
-  zs.forEach(([x, type], i) => { const d = ZTYPES[type], lk = zLook(i + 3, d), hop = Math.max(0, Math.sin(t * 2.6 + i * 1.7)) * 12; ctx.save(); ctx.translate(x, 452); ctx.scale(1.45, 1.45); ctx.translate(-x, -452);
-    drawZombie({ type, x: x - d.w / 2, y: 452 - d.h - hop, w: d.w, h: d.h, dir: 1, anim: t * 3 + i, flash: 0, stun: 0, onGround: hop < 1, elite: false, awake: true, hp: 1, max: 1, acc: lk.acc, shirt: lk.shirt, fuse: 0, windT: 0, slam: 1, rage: 0, vx: 0, screamW: 0, callW: 0, climbing: false, hitWall: 0 }); ctx.restore(); });
-  // the hero swinging on the grapple
-  const ax = 700, ay = 118, L = 190, ang = Math.sin(t * 1.25) * 0.36, hx = ax + Math.sin(ang) * L, hy = ay + Math.cos(ang) * L;
-  ctx.fillStyle = '#3a3f66'; rr(ax - 90, 84, 1200, 26, 6); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(ax - 84, 88, 1180, 6);
-  ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); for (let x = ax - 80; x < 1300; x += 60) { ctx.moveTo(x, 110); ctx.lineTo(x + 30, 84); ctx.lineTo(x + 60, 110); } ctx.stroke();
+  drawTitleGround();
+  // a second survivor swinging on the grapple, up on the right
+  const ax = 892, ay = 118, L = 128, ang = Math.sin(t * 1.25) * 0.3, hx = ax + Math.sin(ang) * L, hy = ay + Math.cos(ang) * L;
+  ctx.fillStyle = '#3a3f66'; rr(ax - 70, 84, 1200, 26, 6); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(ax - 64, 88, 1180, 6);
+  ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); for (let x = ax - 60; x < 1400; x += 60) { ctx.moveTo(x, 110); ctx.lineTo(x + 30, 84); ctx.lineTo(x + 60, 110); } ctx.stroke();
   ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(ax, ay - 2); ctx.lineTo(hx, hy); ctx.stroke(); ctx.strokeStyle = '#f3e2b4'; ctx.lineWidth = 4; ctx.stroke();
   drawHookHead(ax, ay - 8, -Math.PI / 2);
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(-ang * 0.55); circ(0, 2, 9); fs(myLook().jacket, 3); drawAvatar(myLook(), 0, 118, 2.1); ctx.restore();
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(-ang * 0.55); circ(0, 2, 8); fs(LOOKS[1].jacket, 3); drawAvatar(LOOKS[1], 0, 82, 1.5); ctx.restore();
+  drawTitleBattle(t);
+}
+let titleGround = null, titleGroundReal = false;
+function drawTitleGround() {      // grass and earth from the real textures (painted once)
+  if (!titleGround || titleGroundReal !== !!(TEX.grass && TEX.dirt)) {
+    titleGroundReal = !!(TEX.grass && TEX.dirt); titleGround = document.createElement('canvas'); titleGround.width = 960; titleGround.height = 160;
+    const old = ctx; ctx = titleGround.getContext('2d'); const top = 14;
+    ctx.fillStyle = '#4a3020'; ctx.fillRect(0, top, 960, 146);
+    if (TEX.dirt) for (let y = 0; y < 4; y++) for (let x = 0; x < 24; x++) texTile(TEX.dirt, x * 40, top + y * 40, x, y);
+    const shade = ctx.createLinearGradient(0, top, 0, 160); shade.addColorStop(0, 'rgba(20,8,30,0.15)'); shade.addColorStop(1, 'rgba(20,8,30,0.7)'); ctx.fillStyle = shade; ctx.fillRect(0, top, 960, 146);
+    for (let x = 0; x < 24; x++) {
+      const X = x * 40; ctx.save(); ctx.beginPath(); ctx.moveTo(X, top); ctx.lineTo(X + 40, top); ctx.lineTo(X + 40, top + 11); for (let i = 3; i >= 0; i--) ctx.quadraticCurveTo(X + i * 10 + 5, top + 26 - (hash(x, i) % 9), X + i * 10, top + 11); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = '#5aa832'; ctx.fillRect(X, top, 40, 26); if (TEX.grass) ctx.drawImage(TEX.grass, (x & 3) * 48, 0, 48, 31, X, top, 40, 26);
+      ctx.fillStyle = 'rgba(143,224,58,0.35)'; ctx.fillRect(X, top, 40, 10); ctx.restore();
+    }
+    ctx.lineCap = 'round'; ctx.lineWidth = 2;
+    for (let i = 0; i < 320; i++) { const q = hash(i, 17), bx = i * 3 + (q % 3); ctx.strokeStyle = ['#8fd14a', '#5fa832', '#b4e06a', '#46862a'][q % 4]; ctx.beginPath(); ctx.moveTo(bx, top + 3); ctx.quadraticCurveTo(bx, top - 3, bx + ((q >> 4) % 9) - 4, top - 4 - ((q >> 8) % 10)); ctx.stroke(); }
+    ctx = old;
+  }
+  for (let x = -2880; x < 3840; x += 960) ctx.drawImage(titleGround, x, 438);
+  ctx.fillStyle = '#1a0d18'; ctx.fillRect(-3000, 597, 7000, 900);
+}
+function drawTitleBattle(t) {      // zombies run in from both sides and get blasted
+  const GY = 454, cx = W / 2, cycle = 5.4, foes = [];
+  for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1, u = ((t + i * cycle / 6 + (i % 2) * 0.2) % cycle) / cycle, stop = cx + side * (92 + (i % 3) * 22), from = cx + side * 620; foes.push({ i, side, u, x: u < 0.8 ? from + (stop - from) * (u / 0.8) : stop }); }
+  const next = foes.filter(f => f.u < 0.84).sort((a, b) => b.u - a.u)[0] || foes[0], face = next.side;
+  for (const f of foes) {
+    if (f.u < 0.8) {
+      const type = f.i === 2 ? 'runner' : f.i === 5 ? 'brute' : 'walker', d = ZTYPES[type], lk = zLook(f.i + 3, d), sc = type === 'brute' ? 1 : 1.2;
+      ctx.fillStyle = 'rgba(8,2,24,0.35)'; ctx.beginPath(); ctx.ellipse(f.x, GY + 1, d.w * 0.7, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(f.x, GY); ctx.scale(sc, sc); ctx.translate(-f.x, -GY);
+      drawZombie({ type, x: f.x - d.w / 2, y: GY - d.h - Math.abs(Math.sin(t * 8 + f.i)) * 3, w: d.w, h: d.h, dir: -f.side, anim: t * 7 + f.i, flash: f.u > 0.77 ? 0.05 : 0, stun: 0, onGround: true, elite: false, awake: true, hp: 1, max: 1, acc: lk.acc, shirt: lk.shirt, fuse: 0, windT: 0, slam: 0, rage: 0, vx: -f.side * 40, screamW: 0, callW: 0 });
+      ctx.restore();
+    } else {
+      const v = (f.u - 0.8) / 0.2, y = GY - 30; ctx.globalAlpha = 1 - v;
+      for (let k = 0; k < 14; k++) { const a = -Math.PI + (k / 13) * Math.PI + Math.sin(k * 7 + f.i) * 0.2, r = 14 + v * (60 + (k * 13) % 40); ctx.fillStyle = ['#9be15d', '#5fae3a', '#c9ff8a', '#ffe14d'][k % 4]; circ(f.x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8 + v * v * 50, 6 * (1 - v) + 2); ctx.fill(); }
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * (1 - v) + 1; circ(f.x, y, 12 + v * 55); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+  }
+  const look = myLook(), recoil = next.u > 0.77 && next.u < 0.82 ? 1 : 0;
+  ctx.fillStyle = 'rgba(8,2,24,0.35)'; ctx.beginPath(); ctx.ellipse(cx, GY + 1, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.translate(cx - face * recoil * 5, GY); ctx.scale(face, 1); drawAvatar(look, 0, 0, 1.45);
+  rr(10, -40, 30, 9, 3); ctx.fillStyle = '#3a3f55'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+  const hit = foes.find(f => f.u > 0.78 && f.u < 0.815);
+  if (hit) {
+    const mx = cx + hit.side * 44, my = GY - 36;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,220,120,0.9)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(hit.x, GY - 34); ctx.stroke();
+    ctx.fillStyle = '#fff2a8'; circ(mx, my, 13); ctx.fill(); ctx.fillStyle = 'rgba(255,150,40,0.6)'; circ(mx, my, 22); ctx.fill(); ctx.restore();
+  }
 }
 function drawTitleScreen() {
   drawTitleScene(); drawTitleLogo();
-  if (EVENT) pill(W - 16, 436, EVENTS[EVENT].label, EVENTS[EVENT].col, 'right', 11);
-  if (weekend2x()) pill(W - 16, EVENT ? 408 : 436, '2X COINS WEEKEND!', '#ff3a6a', 'right', 13);
+  if (EVENT) pill(W - 16, 372, EVENTS[EVENT].label, EVENTS[EVENT].col, 'right', 11);
+  if (weekend2x()) pill(W - 16, EVENT ? 344 : 372, '2X COINS WEEKEND!', '#ff3a6a', 'right', 13);
   if (Account.on()) tbtn(ACCT_BTN, Account.user && Account.profile ? Account.profile.username : 'SIGN IN', { size: 13, selected: !!Account.user });
   if (G.best > 1) pill(16, 84, 'BEST: STAGE ' + G.best, UI.accent, 'left', 11);
   // PLAY + who is playing
@@ -11958,7 +12095,7 @@ function drawTitleScreen() {
     ui((Rec.pr.lv ? '\u2605' + Rec.pr.lv + ' ' : Career.beaten() ? '\u2605 ' : '') + (sv && sv.stage > 1 ? 'Saved: stage ' + sv.stage : 'Final boss at stage ' + CAREER_END), cb[0] + cb[2] / 2, cb[1] + cb[3] + 15, 11, '#7dff8a', 'center', 800);
     ui('4 modes + weekly', MODES_BTN[0] + MODES_BTN[2] / 2, MODES_BTN[1] + MODES_BTN[3] + 15, 11, '#9ad8ff', 'center', 800); uiSurf = was; }
   for (const b of titleExtras()) {
-    if (TILE_COL[b.id]) menuTile(b); else tbtn(b.r, b.label, { size: b.id === 'party' ? 16 : 13, primary: !!b.hot || b.id === 'party', icon: b.id });
+    if (TILE_COL[b.id]) menuTile(b); else tbtn(b.r, b.label, { size: b.id === 'party' ? 16 : 13, primary: !!b.hot || b.id === 'party', icon: b.id === 'unmute' ? null : b.id });
   }
   { const n = Account.user ? Account.requests() : 0; if (n && CONFIG.online) menuBadge(FRIENDS_BTN[0] + FRIENDS_BTN[2] - 6, FRIENDS_BTN[1] + 3, '' + n); }
   { const rd = Season.ready(); if (rd > 0) menuBadge(SEASON_BTN[0] + SEASON_BTN[2] - 6, SEASON_BTN[1] + 3, rd > 9 ? '9+' : '' + rd); }
@@ -12040,6 +12177,7 @@ function drawScreen() {
   const won = screen === 'victory';
   panel(W / 2 - 280, 64, 560, 410, { accent: won ? UI.green : UI.red });
   heading(won ? 'YOU SURVIVED' : 'GAME OVER', 112, won ? UI.green : UI.red, 40);
+  if (!won && progShown() && G.prevBest > 0 && G.prog > G.prevBest + 0.005) pill(W / 2 + 196, 112, 'NEW BEST!', '#1f8f37', 'center', 13);
   if (!won && progShown() && G.prog > 0) ui(G.prog >= 0.5 ? Math.round(G.prog * 100) + '% \u2014 SO CLOSE!' : 'You made it ' + Math.round(G.prog * 100) + '% of the way', W / 2, 148, G.prog >= 0.5 ? 20 : 15, G.prog >= 0.5 ? '#ffd21e' : UI.dim, 'center', 900);
   else ui(won ? 'Nice run!' : Net.online ? 'The whole team went down.' : G.n === 1 ? 'You got bitten.' : 'The whole team went down.', W / 2, 148, 13, UI.dim, 'center', 700);
   const m = Math.floor(G.runT / 60), sec = Math.floor(G.runT % 60), acc = G.shots ? Math.round(G.hits / G.shots * 100) : 0;
@@ -12762,6 +12900,7 @@ const BAR_SLOT = (i, n) => [W / 2 - (n * 134 - 10) / 2 + i * 134, 464, 124, 64];
 function titleExtras() {      // every button on the main menu except PLAY, CAREER, GAME MODES and SIGN IN
   const L = [{ id: 'book', label: 'BOOK', r: BOOK_BTN, go: () => openBook() },
     { id: 'season', label: 'SEASON  ' + Season.info().tier + '/50', r: SEASON_BTN, hot: Season.ready() > 0, go: () => openSeason() }];
+  if (SFX.muted || (SFX.vol.fx === 0 && SFX.vol.music === 0)) L.push({ id: 'unmute', label: 'SOUND IS OFF: TAP', r: [14, 104, 190, 36], hot: true, go: () => { SFX.init(); SFX.setMute(false); if (SFX.vol.fx === 0 && SFX.vol.music === 0) { SFX.setVol('fx', 0.8); SFX.setVol('music', 0.8); } SFX.play('select'); } });
   if (CONFIG.online && Account.on() && Account.user) L.push({ id: 'friends', label: 'FRIENDS', r: FRIENDS_BTN, go: () => openFriends() });
   if (partyOn()) L.push({ id: 'party', label: 'CREATE PARTY', r: PARTY_BTN, go: () => openParty(null) });
   if (!CG && !isInstalled() && (installEvt || isIOS())) L.push({ id: 'install', label: 'INSTALL APP', r: INSTALL_BTN, go: installApp });
@@ -14434,9 +14573,9 @@ function cgCopyInvite() {
   swap('slide', function () { return this.smp(['cloth1'], 0.7, 0.7); }, true);
   swap('zHit', function () { return this.smp(['impactPunch_medium_000', 'impactPunch_medium_002'], 0.55); });
   swap('kick', function () { return this.smp(['impactPunch_heavy_000', 'impactPunch_heavy_002'], 0.8); });
-  swap('zDie', function () { const ok = this.smp(['impactPunch_heavy_000', 'impactPunch_heavy_002'], 0.6, 0.85); this.smp(['impactSoft_heavy_000'], 0.6, 0.9, 0.08); this.groan(130 + Math.random() * 50, 0.5, 0.11); return ok; });
-  swap('zGroan', function () { this.groan(75 + Math.random() * 45, 0.8 + Math.random() * 0.6, 0.1); return true; });
-  swap('hurt', function () { this.smp(['impactPunch_medium_000', 'impactPunch_medium_002'], 0.8, 0.8); this.groan(190, 0.25, 0.09); return true; });
+  swap('zDie', function () { const ok = this.smp(['impactPunch_heavy_000', 'impactPunch_heavy_002'], 0.6, 0.85); this.smp(['impactSoft_heavy_000'], 0.6, 0.9, 0.08); this.groan(130 + Math.random() * 50, 0.5, 0.26); return ok; });
+  swap('zGroan', function () { this.groan(75 + Math.random() * 45, 0.8 + Math.random() * 0.6, 0.3); return true; });
+  swap('hurt', function () { this.smp(['impactPunch_medium_000', 'impactPunch_medium_002'], 0.8, 0.8); this.groan(190, 0.25, 0.22); return true; });
   swap('slam', function () { return this.smp(['impactWood_heavy_000'], 1, 0.7); }, true);
   swap('boom', function () { return this.smp(['impactPlate_heavy_000'], 0.9, 0.5); }, true);
   swap('coin', function () { return this.smp(['handleCoins'], 0.6, 1.1); });
@@ -14447,7 +14586,8 @@ function cgCopyInvite() {
   swap('reloadDone', function () { return this.smp(['metalLatch'], 0.8); });
   swap('swap', function () { return this.smp(['beltHandle1'], 0.6); });
   swap('ricochet', function () { return this.smp(['impactMetal_light_000', 'impactMetal_light_002'], 0.4); });
-  swap('menu', function () { return this.smp(['metalClick'], 0.4, 1.4); });
+  swap('menu', function () { return this.smp(['metalClick'], 1, 1.4); });
+  swap('select', function () { return this.smp(['metalLatch'], 0.9, 1.2); }, true);
   swap('page', function () { return this.smp(['bookFlip1'], 0.7); });
   swap('climb', function () { return this.smp(['footstep_concrete_000'], 0.25, 0.7); });
 }

@@ -41,8 +41,9 @@ D.CONFIG.fierce = true; flat(); start();
 
 // 3. packs
 flat(L => { for (const x of [30, 50, 70, 90]) L.ents.push({ k: 'z', type: 'walker', tx: x, fy: 14 }); });
-D.CONFIG.fierce = false; D.startRun(1); const lone = D.G.zs.length;
-D.CONFIG.fierce = true; D.startRun(1); const packed = D.G.zs.length;
+const at3 = () => { D.startRun(1); D.G.stage = 3; D.loadLevel(0); };
+D.CONFIG.fierce = false; at3(); const lone = D.G.zs.length;
+D.CONFIG.fierce = true; at3(); const packed = D.G.zs.length;
 ok(packed >= lone + 3, 'one group waits for you (' + lone + ' zombies -> ' + packed + ')');
 { const xs = D.G.zs.map(z => z.x / T).sort((a, b) => a - b); let best = 0; for (const a of xs) best = Math.max(best, xs.filter(b => b >= a && b - a <= 7).length); ok(best >= 4, 'a group is at least 4 close together (' + best + ')'); }
 ok(D.G.zs.every(z => Math.abs(z.x / T - 5) > 8), 'no group next to the start');
@@ -80,4 +81,13 @@ flat(L => { L.exitX = 20 * T; }); D.startRun(1); run(600, () => { D.G.players[0]
 ok(D.G.stars && D.G.stars.got.join() === 'true,true,true', 'three stars for a fast clean win (' + (D.G.stars && D.G.stars.got) + ')');
 D.startRun(1); D.G.lvlHits = 2; D.G.lvT = 999; run(600, () => { D.G.players[0].inv = 5; return { x: 1 }; });
 ok(D.G.stars && D.G.stars.got.join() === 'true,false,false', 'one star for a slow win with hits (' + (D.G.stars && D.G.stars.got) + ')');
+// 8. no farming: comeback zombies pay nothing, replays do not bank the same coins twice
+D.CONFIG.randomMaps = false; D.CONFIG.moments = false; flat(); start();
+{ const G = D.G, p = G.players[0]; G.zs.length = 0; const coins = () => G.items.filter(i => i.type === 'coin').length; const kill = z => { G.items.length = 0; D.hurtZombie(z, 1e6, 1, 0, p); return coins(); };
+  ok(kill(D.spawnZombie('walker', 30, 14, 1)) > 0, 'a normal zombie drops coins'); const z = D.spawnZombie('walker', 30, 14, 1); z.again = true; ok(kill(z) === 0, 'a zombie that came back drops none');
+  let paid = 0; for (let i = 0; i < 120; i++) paid += kill(D.spawnZombie('walker', 30, 14, 1)) > 0 ? 1 : 0; ok(paid < 40, 'endless helpers stop paying (' + paid + ' more paid)');
+  ok(G.combo.n > 3, 'kills in a row build a combo'); const before = G.coins; run(200, () => { p.inv = 5; return {}; }); ok(G.combo.n === 0 && G.coins > before, 'the combo pays a bonus when it ends'); }
+{ D.Bank.coins = 0; D.startRun(1); const stage = D.G.stage; const grab = v => { const q = D.G.players[0]; D.G.items.push({ type: 'coin', val: v, x: q.x, y: q.y + 10, w: 16, h: 16, vx: 0, vy: 0, t: 1, bob: 0 }); run(2, () => { q.inv = 5; return {}; }); };
+  D.G.zs.length = 0; grab(50); const first = D.Bank.coins; D.loadLevel(0, true); D.G.zs.length = 0; grab(30); const replay = D.Bank.coins; grab(40); const more = D.Bank.coins;
+  ok(first >= 50 && replay === first && more > first && more <= first + 25, 'a replay only banks what is above your earlier try (' + first + ', ' + replay + ', ' + more + ')'); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
