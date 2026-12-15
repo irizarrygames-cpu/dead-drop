@@ -9,7 +9,7 @@ global.addEventListener = () => {}; global.innerWidth = 1920; global.innerHeight
 global.localStorage = { getItem: () => null, setItem() {} };
 global.requestAnimationFrame = () => {};
 let seed = 7; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>')[1].split('</script>')[0];
+const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0];
 eval(src);
 const D = window.DD; let bad = 0; const chk = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; };
 chk(D.W > 960 && D.H === 760, 'loaded in a big window: the game is ' + D.W + 'x' + D.H + ' (fills the screen, smaller HUD)');

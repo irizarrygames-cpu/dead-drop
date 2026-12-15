@@ -25,7 +25,7 @@ const tap = r => { const [x, y] = centre(r), t = { identifier: 1, clientX: x, cl
 { begin(); let prevented = false; fire('keydown', { code: 'Space', target: { tagName: 'TEXTAREA' }, preventDefault() { prevented = true; } }); ok(!prevented, 'space can be typed in the bug report box'); }
 // ---- a brand-new player's first level is kept simple
 { D.CONFIG.missions = true; D.CONFIG.gentleFirst = true; D.Rec.s.levels = 0; D.toTitle(); D.startRunNow(1); step(30); ok(D.gentle() && !D.pwPick && !D.G.mis, 'first level: no power-up pick, no mission'); ok(D.hudBtns().length === 0, 'no chat / dance buttons yet'); try { D.render(); D.touchUI = true; D.render(); D.touchUI = false; ok(true, 'it draws (keyboard and touch)'); } catch (e) { ok(false, e.stack); }
-  D.Rec.s.levels = 1; D.toTitle(); D.startRunNow(1); step(30); ok(!D.gentle() && D.hudBtns().length === 2, 'after a cleared level everything is back'); D.CONFIG.missions = false; }
+  D.Rec.s.levels = 1; D.toTitle(); D.startRunNow(1); step(30); ok(!D.gentle() && D.hudBtns().map(b => b.k).join() === 'dance', 'after a cleared level everything is back (CHAT only shows when playing with friends)'); D.CONFIG.missions = false; }
 // ---- crate prices, the class banner, and the phone ability buttons
 { ok(D.CRATES[0].price === 300 && D.CRATES[19].price === 75000, 'crates cost 3 times more');
   const c = D.CLASSES.find(q => q.rar >= 3); D.Bank.clsOwned = [c.id]; D.Bank.cls = c.id; D.Rec.s.levels = 3; D.toTitle(); D.startRunNow(1); D.pwPick = null; D.pwPending = false; step(5);

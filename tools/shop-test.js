@@ -45,7 +45,7 @@ D.startRun(1); tick(30); D.onKey('KeyB'); ok(D.shopOpen && D.paused, 'PLAY: B op
 // ---- pause menu button
 D.onKey('KeyP'); ok(D.paused && has(), 'the pause menu has SHOP'); D.render(); pauseBtn('SHOP'); ok(D.shopOpen, 'pause menu SHOP opens it'); D.onKey('Escape'); ok(!D.shopOpen && !D.paused, 'Esc closes it');
 // ---- stage clear screen
-D.screen = 'clear'; D.G.clearT = 2; D.G.coins = 500; D.render(); click([480 - 210, 340, 200, 46]); ok(D.shopOpen && D.screen === 'clear', 'STAGE CLEAR: the SHOP button opens it'); D.render(); buyAll('STAGE CLEAR'); click(closeBtn()); ok(!D.shopOpen && D.screen === 'clear', 'STAGE CLEAR: closing goes back to the clear screen');
+D.screen = 'clear'; D.G.clearT = 2; D.G.coins = 500; D.render(); click([480 - 210, 398, 200, 46]); ok(D.shopOpen && D.screen === 'clear', 'STAGE CLEAR: the SHOP button opens it'); D.render(); buyAll('STAGE CLEAR'); click(closeBtn()); ok(!D.shopOpen && D.screen === 'clear', 'STAGE CLEAR: closing goes back to the clear screen');
 // ---- with bot partners
 D.toTitle(); D.startRun(3); tick(20); D.onKey('KeyB'); ok(D.shopOpen, 'SQUAD: the shop opens'); click(closeBtn());
 // ---- career

@@ -434,12 +434,12 @@ custom(60, 20, L => { flat(L); L.start = [5, 14]; });
   D.G.zs = []; q.inv = 0; D.paused = false; D.openShop(); D.G.coins = 50; let es = ''; try { D.render(); } catch (e) { es = e.message; } ok(!es && D.worldLive(), 'the shop draws online (with the live note + health bar) and the game still runs'); D.closeShop(); D.paused = true; let ep = ''; try { D.render(); } catch (e) { ep = e.message; } ok(!ep, 'the pause menu draws online ("The game keeps going")'); D.paused = false;
   ok(Object.keys(D.idleInput()).every(k => k in D.readInput(0)) , 'idle input has every field a real input has');
   N.online = saved.o; N.playing = saved.pl; N.members = saved.m; N.me = saved.me;
-  custom(60, 20, L => { flat(L); L.start = [5, 14]; }); D.startRun(1); D.screen = 'play'; D.paused = false; D.emoteMenu = false; const bs = D.hudBtns();
+  custom(60, 20, L => { flat(L); L.start = [5, 14]; }); D.startRun(1); D.screen = 'play'; D.paused = false; D.emoteMenu = false; ok(D.hudBtns().map(b => b.k).join() === 'dance', 'playing alone there is only the DANCE button'); N.online = true; const bs = D.hudBtns();
   ok(bs.length === 2 && bs.every(b => b.r[0] > 0 && b.r[0] + b.r[2] <= D.W && b.r[1] + b.r[3] <= D.H), 'CHAT and DANCE buttons are on screen');
   let eb = ''; try { D.render(); } catch (e) { eb = e.message; } ok(!eb, 'the in-game buttons draw');
   D.mouse.x = bs[0].r[0] + 8; D.mouse.y = bs[0].r[1] + 8; D.mouse.l = true; D.onClick(); ok(D.emoteMenu === 'chat' && !D.mouse.l, 'clicking CHAT opens quick chat (and does not shoot)'); D.emoteMenu = false;
   D.mouse.x = bs[1].r[0] + 8; D.mouse.y = bs[1].r[1] + 8; D.mouse.l = true; D.onClick(); ok(D.emoteMenu === 'dance' && !D.mouse.l, 'clicking DANCE opens the dance menu'); D.emoteMenu = false;
-  D.touchUI = true; D.mouse.x = bs[0].r[0] + 8; D.mouse.y = bs[0].r[1] + 8; D.onClick(); ok(D.emoteMenu === false, 'on phones the HUD buttons are off (the touch CHAT / DANCE buttons are used)'); D.touchUI = false; D.mouse.l = false;
+  D.touchUI = true; D.mouse.x = bs[0].r[0] + 8; D.mouse.y = bs[0].r[1] + 8; D.onClick(); ok(D.emoteMenu === false, 'on phones the HUD buttons are off (the touch CHAT / DANCE buttons are used)'); D.touchUI = false; D.mouse.l = false; N.online = saved.o;
 }
 // ---------- NEW LEVEL MECHANICS ----------
 { const TL = D.TILE, STAND_H = D.STAND_H, setT = (L, x, y, v) => { L.grid[y][x] = v; }, mk = (build) => { custom(70, 20, L => { flat(L); L.start = [5, 14]; build(L); }); D.startRun(1); const p = D.G.players[0]; return p; };
@@ -1092,7 +1092,7 @@ run(3, i => ({ swap: i === 1 })); ok(D.activeSlot(p) === 3 && p.hold === 'bandag
 { const r = D.hotbarRects(D.hotbarSlots(p).length)[1]; D.mouse.x = r[0] + r[2] / 2; D.mouse.y = r[1] + r[3] / 2; D.mouse.l = true; D.onClick(); ok(!D.mouse.l, 'clicking a slot does not fire a shot'); D.tick(1 / 60); D.tick(1 / 60); ok(p.gi === 1 && p.hold === 'gun', 'clicking a slot holds it'); }
 D.touchUI = true; { const r = D.hotbarRects(D.hotbarSlots(p).length)[0]; touch('onTouchStart', 7, r[0] + r[2] / 2, r[1] + r[3] / 2); touch('onTouchEnd', 7, 0, 0); D.tick(1 / 60); D.tick(1 / 60); ok(p.gi === 0 && p.hold === 'gun', 'tapping a slot on a phone holds it'); }
 { const rs = D.hotbarRects(12); ok(rs[11][0] + rs[11][2] <= 715 && rs[0][0] >= 150, 'a full phone hotbar stays clear of the FIRE button'); }
-D.touchUI = false; { const rs = D.hotbarRects(12); ok(rs[0][0] >= 12 + 216 * 0.72 + 8 && rs[11][0] + rs[11][2] <= 948, 'a full desktop hotbar stays clear of the controls box and the screen edge'); }
+D.touchUI = false; { const was = D.Rec.s.levels; D.Rec.s.levels = 0; const rs = D.hotbarRects(12); D.Rec.s.levels = was; ok(rs[0][0] >= 12 + 216 * 0.72 + 8 && rs[11][0] + rs[11][2] <= 948, 'a full desktop hotbar stays clear of the controls box and the screen edge'); }
 p.meter = 1; D.render(); D.G.n = 2; D.G.teamMeter = 1; D.render(); ok(true, 'HUD draws with a full special meter');
 
 // ---------- 11c. list items 8-10 ----------
