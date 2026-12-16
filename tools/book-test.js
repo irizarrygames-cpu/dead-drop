@@ -84,7 +84,7 @@ const finishLevel = D => { const G = D.G, L = D.LV, p = G.players[0]; G.zs = G.z
   A.check(); A.check(); ok(B.coins === k1.reward, 'an award is only paid once');
   B.petOwned = D.PETS.filter(q => !q.season).map(q => q.id); B.clsOwned = D.CLASSES.map(c => c.id); B.owned = D.SKINS.filter(k => !k.season).map(k => k.id); B.chatOwned = D.CHAT.map((c, i) => i);
   D.BOOK_BOSSES.forEach(b => { R.boss[b.id] = 1; }); D.BOOK_Z.forEach(t => { R.zom[t] = 1; }); D.BOOK_GUNS.forEach(id => { R.guns[id] = 1; }); D.BOOK_PLACES.forEach(p => { R.places[p.key] = 1; });
-  Object.assign(R.s, { kills: 1e6, bossKills: 1e3, missions: 1e3, nohit: 100, levels: 1e4, crates: 1e4, seasons: 1 }); R.pr.lv = 10; for (let i = 0; i < D.PW.length; i++) D.PWSeen.load()[i] = 1;
+  Object.assign(R.s, { kills: 1e6, bossKills: 1e3, missions: 1e3, nohit: 100, levels: 1e4, crates: 1e4, seasons: 1 }); R.pr.lv = 10; D.Rank.s.rp = 3000; for (let i = 0; i < D.PW.length; i++) D.PWSeen.load()[i] = 1;
   A.check(); ok(D.AW.every(a => A.has(a.id)), 'with everything done, all 50 awards unlock');
   ok(B.coins === D.AW.reduce((s, a) => s + a.reward, 0), 'and pay ' + D.AW.reduce((s, a) => s + a.reward, 0).toLocaleString() + ' coins in total');
   ok(R.pop.length <= 6, 'the pop-up list never grows forever');

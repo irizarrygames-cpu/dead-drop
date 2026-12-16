@@ -117,4 +117,6 @@ P.set('botHuman', false);
   ok(P.sees(a, b.x + 13, b.y + 20) && !P.sees(out, a.x + 13, a.y + 20) && !P.sees(a, out.x + 13, out.y + 20), 'nobody outside a closet can see in (or the other way)');
   P.render(); ok(true, 'closets draw');
 }
+
+{ const W2 = require('./chat-words.js'), cl = w => P.cleanText(w).flagged, missed = W2.BAD2.filter(w => !cl(w)), wrong = W2.GOOD2.filter(w => cl(w)); ok(!missed.length, 'creepy phrases, links, numbers, look-alike letters and more bad words are starred (' + W2.BAD2.length + ') MISSED: ' + missed.join(' | ')); ok(!wrong.length, 'more normal words and game talk pass (' + W2.GOOD2.length + ') BLOCKED: ' + wrong.join(' | ')); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);

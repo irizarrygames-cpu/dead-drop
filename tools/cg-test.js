@@ -41,7 +41,7 @@ D.CONFIG.doorbell = 'supabase'; D.CONFIG.p2p = false; D.SUPA.url = 'https://x.su
   try { D.render(); ok(true, 'the lobby draws'); } catch (e) { ok(false, e.stack); }
   D.Net.start(); D.cgSync(); ok(D.screen === 'play' && last('updateRoom')[1].isJoinable === false && !!last('hideInviteButton') && !!last('gameplayStart'), 'once playing: not joinable, button hidden');
   settings.muteAudio = true; D.cgSync(); ok(D.SFX.forced === true, 'their mute setting mutes the game'); D.SFX.setMute(false); ok(D.SFX.forced === true, 'and the in-game switch cannot undo it');
-  settings.disableChat = true; ok(D.sendChat(D.Bank.chatSlots[0]) === false, 'their chat setting turns quick chat off'); D.emoteMenu = 'chat'; D.cgSync(); ok(D.emoteMenu === false, 'the chat menu closes'); settings.disableChat = false;
+  settings.disableChat = true; ok(D.sendChat('hello') === false && D.chatOn() === false, 'there is no typed chat in the CrazyGames build'); D.emoteMenu = 'type'; D.cgSync(); settings.disableChat = false; D.emoteMenu = false;
   D.Net.leave(); D.toTitle(); D.cgSync(); ok(!!last('leftRoom'), 'leaving tells CrazyGames');
   calls.join({ room: 'ABCDE' }); await wait(); ok(D.Net.code === 'ABCDE' || !D.Net.online, 'accepting an invite while playing joins that room (' + (D.Net.code || 'no such room') + ')');
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
