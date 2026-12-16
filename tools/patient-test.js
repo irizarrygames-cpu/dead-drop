@@ -107,4 +107,14 @@ P.set('botHuman', false);
   P.set('touch', false); ok(!errs.length, 'title, lobby, role card, climb, meeting (every phase), pause and end screens all draw ' + errs.slice(0, 3).join(' | '));
   P.set('state', 'lobby'); P.render(); ok(P.hitsCount() >= 8, 'the lobby has its buttons (' + P.hitsCount() + ')');
 }
+{ // closets hide whoever is inside
+  P.set('botHuman', false); P.startGame(0, 6); for (let i = 0; i < 140; i++) P.tick(1 / 30); const g = P.S.G;
+  ok(g.closets.length >= 7 && g.closets.every(c => g.ledges[c.lid] && g.ledges[c.lid].closet === c), 'every storey has closets (' + g.closets.length + ')');
+  const c = g.closets[0], L = g.ledges[c.lid], a = g.ps[1], b = g.ps[2], out = g.ps[3];
+  for (const p of [a, b, out]) { p.vx = 0; p.vy = 0; p.rest = 99; p.dir = 1; }
+  a.x = c.x + 20; a.y = L.y - 44; b.x = c.x + 40; b.y = L.y - 44; out.x = c.x - 60; out.y = L.y - 44; a.dir = 1; out.dir = 1; P.tick(1 / 60);
+  ok(a.room === c && b.room === c && !out.room, 'players inside a closet are known to be inside');
+  ok(P.sees(a, b.x + 13, b.y + 20) && !P.sees(out, a.x + 13, a.y + 20) && !P.sees(a, out.x + 13, out.y + 20), 'nobody outside a closet can see in (or the other way)');
+  P.render(); ok(true, 'closets draw');
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
