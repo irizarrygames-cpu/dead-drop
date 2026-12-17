@@ -8,7 +8,7 @@ const store = {}; global.localStorage = { getItem: k => (k in store ? store[k] :
 global.requestAnimationFrame = () => {};
 let seed = 11; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 eval(require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0]);
-const D = window.DD, T = D.T; let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const D = window.DD, T = D.T; D.CONFIG.islands = false; let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 D.CONFIG.randomMaps = false;
 const gms = () => D.LV.gm || [];
 const zN = () => D.LV.ents.filter(e => e.k === 'z' && !D.ZTYPES[e.type].static).length;
@@ -30,7 +30,7 @@ D.startRun(1); D.screen = 'play';
   ok(!few.length, 'every level has at least 5 zombies ' + few.slice(0, 5));
   ok(!bad.length, 'every thing sits inside the level ' + bad.slice(0, 5));
   ok(!changed.length, 'the things never change the walls or floors, so every level stays possible ' + changed.slice(0, 5));
-  const missing = D.GM_KINDS.filter(k => !kinds[k]); ok(!missing.length, 'every kind shows up somewhere ' + JSON.stringify(kinds) + ' missing ' + missing);
+  const missing = D.GM_KINDS.filter(k => !kinds[k] && k !== 'flag'); ok(!kinds.flag, 'there are no checkpoint flags any more'); ok(!missing.length, 'every kind shows up somewhere ' + JSON.stringify(kinds) + ' missing ' + missing);
 }
 // ---------- same seed = same things; early stages gentle; losing twice eases ----------
 { const sig = () => JSON.stringify(gms().map(g => [g.k, g.tx, g.ty, +g.ph.toFixed(4)]));
@@ -63,7 +63,6 @@ const put = (x, y) => { const p = D.G.players[0]; Object.assign(p, { x: x - p.w 
   g = one('bonk', { prize: 'coins' }); { const p = put(g.x, floor); p.onGround = true; const c0 = D.G.coins; run(1); run(25, i => ({ jump: true, jumpP: i === 0 })); ok(g.used && D.G.coins > c0, 'hitting a bonk block from below gives a prize'); }
   g = one('secret'); { const s = D.gmMake('star', 14, ty, {}); s.sx = g.x; s.sy = floor - 2.1 * T - 20; s.hidden = g; D.LV.gm.push(s); const p = put(g.x, floor); run(3); ok(!s.got, 'a hidden star cannot be taken before the secret is found'); const c0 = D.G.coins; D.G.bullets.push({ x: g.x, y: floor - 3 * T, vx: 1, vy: 0, life: 0.5, dmg: 1, hitSet: [], owner: p }); run(2); ok(g.open && D.G.coins > c0, 'shooting the cracked wall opens the secret'); put(g.x, floor - 2.1 * T - 2); run(2); ok(s.got, 'and then the star is yours'); }
   { D.LV.gm = []; const c0 = D.G.coins; for (let i = 0; i < 3; i++) { const s = D.gmMake('star', 14 + i * 4, ty, {}); s.sx = s.x; s.sy = floor - 30; D.LV.gm.push(s); } for (let i = 0; i < 3; i++) { put((14 + i * 4 + 0.5) * T, floor); run(2); } ok(D.LV.gm.every(s => s.got) && D.G.coins - c0 >= 3 * 6 + 31, 'all 3 stars pay a bonus (+' + (D.G.coins - c0) + ' coins)'); }
-  g = one('flag'); { const p = put(g.x, floor); run(2); ok(g.on && p.cp, 'touching the flag saves a checkpoint'); put(g.x + 8 * T, floor); p.cp = { x: g.x - p.w / 2, y: floor - 55 }; p.hp = 1; p.shield = 0; p.petRev = 0; p.petGuard = 0; p.phoenix = false; D.hurtPlayer(p, 500, 1, true); ok(!p.dead && p.hp > 20 && Math.abs(p.x + p.w / 2 - g.x) < 2, 'dying after the flag puts you back at it'); p.inv = 0; p.hp = 1; D.hurtPlayer(p, 500, 1, true); ok(p.dead, 'only once per level'); }
   load(0, 15, 9); flat(); g = one('saw', {}); { const z = D.spawnZombie('walker', 14, ty + 1, 1); const hp = z.hp; D.G.players[0].inv = 99; put((14 + 6.5) * T, floor); D.G.players[0].inv = 99; run(240); ok(z.dead || z.hp < hp, 'zombies get hurt by traps too'); }
   g = one('saw', {}); { const p = put(g.x, floor); p.onGround = true; p.hp = 100; let hurt = false; run(240, () => { if (p.hp < 100) hurt = true; return {}; }); ok(hurt && p.hp > 40 && !p.dead, 'a trap takes a bite of health, never all of it (' + Math.round(p.hp) + ' left after 4 s of standing in it)'); } }
 // ---------- level creator ----------

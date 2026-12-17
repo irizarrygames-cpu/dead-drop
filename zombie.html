@@ -46,6 +46,7 @@ const CONFIG = {
   inboxAlways: false,     // invites: false = a player listens for invites only while the Friends / Play Online screens (or a room) are open, so idle players hold NO connection. true = every signed-in player listens all the time (uses 1 connection each)
   askDifficulty: true,   // ask EASY / MEDIUM / HARD every time a run starts (tests turn it off)
   gimmicks: true,        // traps, moving platforms, ropes, secrets and stars (gmSetup)
+  islands: true,         // every normal level and boss arena is made of floating islands (genIslands)
   moments: true,         // one big moment per level (horde, lights out, a brute), and stars for how you beat it
   pwEvery: 3,            // the power-up picker shows on every 3rd stage (less to read)
   fierce: true,          // zombies leap and grab you, come in packs and chase you if you skip them
@@ -3022,7 +3023,7 @@ const ChatFilter = (() => {
 const STRONG = ['wank', 'fuck', 'shit', 'bitch', 'cunt', 'dick', 'cock', 'pussy', 'boobs', 'boob', 'titties', 'titty', 'tits', 'nigga', 'nigger', 'faggot', 'whore', 'slut', 'bastard', 'asshole', 'dildo', 'penis', 'vagina', 'porn', 'jizz', 'twat', 'bollocks', 'wanker', 'retard', 'rapist', 'rape', 'nudes', 'pedo', 'sexy', 'cum', 'milf', 'horny', 'blowjob', 'handjob', 'masturbate', 'orgasm', 'whorez', 'bimbo'];
 const MILD = /^(dik|dikk|cok|kunt|fucc|fuk|fukk|fuking|fukin|fckn|fkin|peen|vajayjay|nibba|nibbas|omfg|clit|clits|asshat|asswipe|assface|arse|prick|pricks|wtf|stfu|gtfo|xxx|coon|coons|spic|spick|paki|weed|meth|semen|heroin|nasi|nasis|idiot|idiots|moron|morons|stupid|loser|losers|ugly|snapchat|insta|instagram|whatsapp|telegram|skype|facetime|kik|discord|omegle|onlyfans|tinder|nazi|nazis|hitler|ass|asses|damn|damned|damnit|dammit|dammed|hell|hells|crap|crappy|piss|pissed|pissy|sex|sexs|tit|fag|fags|kys|anal|nude|naked|butthole|suck|sucks|screw|screwed)$/;
 STRONG.push('molest', 'molester', 'pedophile', 'paedophile', 'paedo', 'incest', 'fetish', 'erotic', 'hentai', 'sexting', 'sexual', 'sperm', 'nipple', 'nipples', 'boner', 'erection', 'cumshot', 'jerkoff', 'tranny', 'chink', 'kike', 'dyke', 'wetback', 'negro', 'arsehole', 'douche', 'douchebag', 'scrotum', 'testicle', 'genitals', 'nudity', 'prostitute', 'hooker', 'stripper', 'cocaine', 'terrorist', 'suicide', 'lesbo', 'pornhub', 'xnxx', 'ballsack', 'cumming', 'bukkake', 'creampie', 'threesome', 'footjob', 'rimjob', 'shemale', 'fuckboy',);
-const SAFE = new Set(['hello', 'grape', 'grapes', 'grapefruit', 'drape', 'drapes', 'scrape', 'scraped', 'scraper', 'scrapes', 'trapeze', 'therapist', 'therapists', 'shiitake', 'shitake', 'scunthorpe', 'penistone', 'sexton', 'dyker', 'heroine', 'heroines', 'cumin', 'cucumber', 'document', 'documents', 'shell', 'shelly', 'shelf', 'class', 'classic', 'glass', 'grass', 'pass', 'mass', 'bass', 'brass', 'assist', 'assume', 'assemble', 'assassin', 'passage', 'passenger', 'massive', 'cassette', 'analysis', 'analyst', 'canal', 'banal', 'title', 'tile', 'tilt', 'witch', 'pitch', 'ditch', 'hitch', 'switch', 'kick', 'pick', 'sick', 'lick', 'tick', 'peacock', 'cockpit', 'dickens', 'cant', 'cent', 'scunt', 'duck', 'bomb', 'boom', 'book', 'boot', 'bob', 'cocktail', 'hancock', 'scrap', 'where', 'whole', 'whose', 'shore', 'chore', 'pushy', 'fussy', 'batch', 'botch', 'butch', 'posse', 'cents', 'bobby', 'books', 'boots', 'booms', 'denis', 'nukes', 'rules', 'dudes', 'nudge', 'harass', 'bypass', 'compass', 'surpass', 'trespass', 'overpass', 'sass', 'crass', 'amass', 'morass', 'shot', 'shut', 'slot', 'salt', 'silt', 'deck', 'dock', 'shat', 'fact', 'fork', 'folk', 'fun', 'funny', 'rock', 'sock', 'lock', 'luck', 'puck', 'tuck', 'suck', 'truck', 'stuck', 'buck', 'muck', 'cook', 'hook', 'look', 'took', 'assets', 'asset', 'assess', 'sextant', 'essex', 'middlesex', 'sussex', 'helmet', 'hallo', 'rooster', 'climb', 'ledge', 'tower', 'ninja', 'moss', 'camo', 'toxic', 'astro', 'vote', 'tag', 'tagged', 'infected', 'summit', 'skip', 'sus', 'help', 'hill', 'hall', 'hull', 'heal', 'held', 'hold', 'hole', 'wall', 'well', 'fall', 'fell', 'bell', 'tell', 'cell', 'sell', 'yell', 'dull', 'full', 'bull', 'pull', 'bash', 'hash', 'dash', 'cash', 'trash', 'flash', 'wash', 'sash', 'lash', 'rash']);
+const SAFE = new Set(['hello', 'turn', 'turns', 'turned', 'burn', 'burns', 'hurt', 'hurts', 'grape', 'grapes', 'grapefruit', 'drape', 'drapes', 'scrape', 'scraped', 'scraper', 'scrapes', 'trapeze', 'therapist', 'therapists', 'shiitake', 'shitake', 'scunthorpe', 'penistone', 'sexton', 'dyker', 'heroine', 'heroines', 'cumin', 'cucumber', 'document', 'documents', 'shell', 'shelly', 'shelf', 'class', 'classic', 'glass', 'grass', 'pass', 'mass', 'bass', 'brass', 'assist', 'assume', 'assemble', 'assassin', 'passage', 'passenger', 'massive', 'cassette', 'analysis', 'analyst', 'canal', 'banal', 'title', 'tile', 'tilt', 'witch', 'pitch', 'ditch', 'hitch', 'switch', 'kick', 'pick', 'sick', 'lick', 'tick', 'peacock', 'cockpit', 'dickens', 'cant', 'cent', 'scunt', 'duck', 'bomb', 'boom', 'book', 'boot', 'bob', 'cocktail', 'hancock', 'scrap', 'where', 'whole', 'whose', 'shore', 'chore', 'pushy', 'fussy', 'batch', 'botch', 'butch', 'posse', 'cents', 'bobby', 'books', 'boots', 'booms', 'denis', 'nukes', 'rules', 'dudes', 'nudge', 'harass', 'bypass', 'compass', 'surpass', 'trespass', 'overpass', 'sass', 'crass', 'amass', 'morass', 'shot', 'shut', 'slot', 'salt', 'silt', 'deck', 'dock', 'shat', 'fact', 'fork', 'folk', 'fun', 'funny', 'rock', 'sock', 'lock', 'luck', 'puck', 'tuck', 'suck', 'truck', 'stuck', 'buck', 'muck', 'cook', 'hook', 'look', 'took', 'assets', 'asset', 'assess', 'sextant', 'essex', 'middlesex', 'sussex', 'helmet', 'hallo', 'rooster', 'climb', 'ledge', 'tower', 'ninja', 'moss', 'camo', 'toxic', 'astro', 'vote', 'tag', 'tagged', 'infected', 'summit', 'skip', 'sus', 'help', 'hill', 'hall', 'hull', 'heal', 'held', 'hold', 'hole', 'wall', 'well', 'fall', 'fell', 'bell', 'tell', 'cell', 'sell', 'yell', 'dull', 'full', 'bull', 'pull', 'bash', 'hash', 'dash', 'cash', 'trash', 'flash', 'wash', 'sash', 'lash', 'rash']);
 function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let prev = new Array(n + 1), cur = new Array(n + 1); for (let j = 0; j <= n; j++) prev[j] = j; for (let i = 1; i <= m; i++) { cur[0] = i; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); [prev, cur] = [cur, prev]; } return prev[n]; }
 const collapse = s => s.replace(/(.)\1+/g, '$1'), noVowel = s => s.replace(/[aeiouy]/g, '');
 const STRONG_C = STRONG.map(b0 => { const b = b0.replace(/z/g, 's'); return { b, c: collapse(b), v: noVowel(collapse(b)) }; });
@@ -3059,7 +3060,7 @@ function badWord(w) {      // w = one normalised word (letters and ? wildcards)
   return false;
 }
 function isBadToken(tok) { for (const v of variants(tok)) if (badWord(v)) return true; return false; }
-const PHRASES = [/send (me |us )?(some |a )?(pics?|pictures?|photos?|nudes?|nudez|selfies?)/g, /how old (are|r) (you|u)/g, /(what'?s?|what is|whats) (is )?(your|ur) (age|address|number|school|real name|snap|insta|phone|town|city|location)/g, /(what|which|where) (school|grade|city|town|country|state) (do|are|is) (you|u)/g, /where (do|did) (you|u) live/g, /are (you|u) (a )?(boy|girl|male|female|alone|home alone)/g, /\basl\b/g, /(wanna|want to|lets|let'?s|can we|can i) (video )?(call|dm|text|facetime|meet|snap|chat privately|talk privately)/g, /\b(dm|pm|text|call|add|message|msg) (me|us)\b/g, /kill (your ?self|urself|yourself)/g, /\bgo die\b/g, /(i'?ll|i will|im gonna|i'?m going to|imma) (kill|find|hurt|rape|beat) (you|u)/g, /(don'?t|dont|do not) tell (your |ur )?(mom|dad|parents?|mum)/g, /our (little )?secret/g, /meet (me |up )?(irl|in real life|in person|outside|alone|privately)/g, /(take|show) (off )?(your|ur) (clothes|shirt|pants)/g, /turn (the )?(cam|camera) on/g, /(send|share) (your|ur) (address|location|number|pic)/g, /(https?:\/\/|www\.)\S*/g, /\b[a-z0-9-]+\.(com|net|org|io|gg|ly|me|tv|xyz|co|app|dev|ru|cn)\b\S*/g, /[a-z0-9._-]+@[a-z0-9.-]+/g, /@\w{2,}/g, /(\d[\s.\-()]*){7,}/g];
+const PHRASES = [/how (big|long|large|small|tall|old|heavy) (is|are|r) (your|ur|you|u)\b/g, /how much (do|does) (you|u) weigh/g, /(what'?s?|what is|whats|when'?s?|when is|whens|tell me|give me|say) (me )?(is )?(your|ur) ([a-z]+ )?(birth ?day|b-?day|dob|age|name|address|school|number|phone|e-?mail|zip|city|town|country|location|password)/g, /when (were|was|r|are) (you|u) born/g, /(what|which) (day|year|month|date) (were|was|r|are) (you|u) born/g, /(what|which) (grade|school|city|town|state|country|street) (are|r|do|is) (you|u|your|ur)/g, /where (are|r) (you|u) from/g, /where (you|u|do u|does your family) (live|stay)/g, /where('?s| is) (your|ur) (house|home|school)/g, /what (do|does) (you|u) look like/g, /(are|r) (you|u) (a )?(kid|child|adult|teen|single|cute|hot|sexy|pretty|dating)\b/g, /(do|does) (you|u) have (a |an )?(boyfriend|girlfriend|bf|gf|crush|snap|insta|phone|discord|camera|webcam)/g, /(you|u|your|ur) (parents|mom|dad) (home|there|around)/g, /send (me |us )?(some |a )?(pics?|pictures?|photos?|nudes?|nudez|selfies?)/g, /how old (are|r) (you|u)/g, /(what'?s?|what is|whats) (is )?(your|ur) (age|address|number|school|real name|snap|insta|phone|town|city|location)/g, /(what|which|where) (school|grade|city|town|country|state) (do|are|is) (you|u)/g, /where (do|did) (you|u) live/g, /are (you|u) (a )?(boy|girl|male|female|alone|home alone)/g, /\basl\b/g, /(wanna|want to|lets|let'?s|can we|can i) (video )?(call|dm|text|facetime|meet|snap|chat privately|talk privately)/g, /\b(dm|pm|text|call|add|message|msg) (me|us)\b/g, /kill (your ?self|urself|yourself)/g, /\bgo die\b/g, /(i'?ll|i will|im gonna|i'?m going to|imma) (kill|find|hurt|rape|beat) (you|u)/g, /(don'?t|dont|do not) tell (your |ur )?(mom|dad|parents?|mum)/g, /our (little )?secret/g, /meet (me |up )?(irl|in real life|in person|outside|alone|privately)/g, /(take|show) (off )?(your|ur) (clothes|shirt|pants)/g, /turn (the )?(cam|camera) on/g, /(send|share) (your|ur) (address|location|number|pic)/g, /(https?:\/\/|www\.)\S*/g, /\b[a-z0-9-]+\.(com|net|org|io|gg|ly|me|tv|xyz|co|app|dev|ru|cn)\b\S*/g, /[a-z0-9._-]+@[a-z0-9.-]+/g, /@\w{2,}/g, /(\d[\s.\-()]*){7,}/g];
 function scrub(msg) {      // phrases creeps use, links, e-mail, phone numbers and @names are starred out
   let hit = false, out = String(msg).replace(/[​-‏⁠﻿­]/g, '');
   for (const re of PHRASES) out = out.replace(new RegExp(re.source, 'gi'), m => { hit = true; return '*'.repeat(Math.max(3, m.length)); });
@@ -5389,7 +5390,7 @@ function newGame(n) {
 // A thing sits on a floor spot: x = middle (px), y = floor surface (px), hh = free room above (px). Where it is at any moment depends only on the level clock G.lvT.
 const GM_TRAPS = ['fire', 'saw', 'boulder', 'cannon', 'icicle', 'crusher', 'jet', 'laser', 'axe', 'blob'];
 const GM_MOVERS = ['mover', 'blink', 'seesaw', 'launch', 'rope', 'mushroom'];
-const GM_EXTRAS = ['bonk', 'secret', 'star', 'arrow', 'flag'];
+const GM_EXTRAS = ['bonk', 'secret', 'star', 'arrow'];
 const GM_KINDS = GM_TRAPS.concat(GM_MOVERS, GM_EXTRAS, MV_KINDS);
 const GM_EASY = ['saw', 'fire', 'jet'], GM_MID = ['saw', 'fire', 'jet', 'boulder', 'icicle', 'laser'];
 const GM_DMG = 11, GM_MIN_Z = 5;
@@ -5522,7 +5523,6 @@ function gmPlayer(p, inp, dt, prevBottom) {
       g.got = true; SFX.play('key'); burst(g.sx, g.sy, 18, { colors: ['#ffd21e', '#ffffff'], smin: 100, smax: 300, life: 0.6 }); gmCoins(5 + Math.floor(G.stage / 2), g.sx, g.sy - 18);
       const all = list.filter(q => q.k === 'star'), n = all.filter(q => q.got).length; if (n === all.length && n === 3) { toast('ALL 3 STARS! +' + (25 + 2 * G.stage) + ' coins', '#ffd21e', 3); gmCoins(25 + 2 * G.stage, cx, p.y - 24); SFX.play('win'); } else toast('STAR ' + n + '/' + all.length, '#ffe07a', 1.6);
     }
-    if (g.k === 'flag' && !g.on && human && Math.abs(cx - g.x) < 30 && feet > g.y - 3 * T && feet < g.y + 20) { g.on = true; p.cp = { x: g.x - p.w / 2, y: g.y - STAND_H - 1 }; toast('CHECKPOINT!', '#7dff8a', 2); SFX.play('gate'); burst(g.x, g.y - 50, 14, { colors: ['#7dff8a', '#ffffff'], smin: 60, smax: 220, life: 0.5 }); }
   }
   p.ride = rode;
   if (human && LV.finaleX && !LV.finaleSeen && cx > LV.finaleX) { LV.finaleSeen = true; toast('FINAL STRETCH!', '#ff8a5a', 2.6); SFX.play('horde', 0.5); shake(5); }
@@ -5645,7 +5645,6 @@ function gmSetup() {      // called by loadLevel; fills LV.gm
   const spare = (k, o) => { for (let i = 0; i < spots.length; i++) { const [x, y] = spots[i]; if (!free(x, y) || gmRoom(x, y) < (need[k] || 3) * T) continue; const g = gmMake(k, x, y, Object.assign({ ph: R() * 3, sp, dir: 1 }, o)); if (k === 'saw') g.amp = Math.min(g.amp, T); LV.gm.push(g); taken.push([x, x, y]); spots.splice(i, 1); return g; } return null; };
   if (!LV.gm.some(g => gmTrap(g.k))) spare(R.pick(tier === 0 ? GM_EASY : GM_MID.filter(k => k !== 'boulder')));
   while (stars() < 3) { const g = spare('star', {}); if (!g) break; g.sx = g.x; g.sy = g.y - 2.2 * T; }
-  if (LV.w >= 60 || LV.h >= 28) { const mid = LV.h >= 28 ? [LV.w / 2, LV.h / 2] : [LV.w * 0.52, LV.start[1]]; let best = -1, bd = 1e9; spots.forEach(([x, y], i) => { const d = Math.abs(x - mid[0]) + Math.abs(y - mid[1]) * 2; if (free(x, y) && d < bd) { bd = d; best = i; } }); if (best >= 0) { const [x, y] = spots.splice(best, 1)[0]; LV.gm.push(gmMake('flag', x, y, { sp: 1 })); } }
 }
 function gmZombies() {      // fair numbers: fewer where there are many traps, never right on top of one, and always at least a handful
   if (!CONFIG.gimmicks || LV.tutorial || LV.custom || LV.boss || LV.mode) return;
@@ -5835,6 +5834,84 @@ function easyPath() {
   if (LV.chase) { LV.chase.speed = Math.min(LV.chase.speed, 70); LV.chase.delay = Math.max(LV.chase.delay, 5); }
   LV.planks = added; return added;
 }
+// ================= ISLAND MAPS: every normal level is a fresh chain of floating islands, random sizes, high in the sky =================
+const ISLE_NAME_A = ['SKY', 'CLOUD', 'EMBER', 'FROST', 'MOSS', 'STAR', 'SUNSET', 'THUNDER', 'CRYSTAL', 'AMBER', 'NEON', 'CORAL', 'IRON', 'MIST', 'WILD', 'HIGH'];
+const ISLE_NAME_B = ['GARDENS', 'ISLES', 'HEIGHTS', 'REACH', 'STEPS', 'PEAKS', 'DRIFT', 'CROSSING', 'LEDGES', 'ARCHIPELAGO', 'SPIRES', 'HAVEN'];
+const ISLE_STYLES = 6;      // grassy, sunset, ember, snow, neon night, candy
+function isleBlock(L, x, y, w, thick) {      // a solid island: flat top, getting narrower underneath
+  fill(L, x, y, x + w - 1, y, B); for (let d = 1; d <= thick; d++) if (w - 2 * d >= 2) fill(L, x + d, y + d, x + w - 1 - d, y + d, B);
+  L.islands.push({ x, y, w, d: thick });
+}
+const isleThick = (R, w) => w < 5 ? 1 : w < 10 ? R.i(1, 2) : R.i(2, 3);
+function genIslands(R, gen) {
+  const f = flav(), long = /long|tall/.test(f), small = /short|small/.test(f), easy = G.stage <= 1, H = easy ? 44 : 70;
+  const W = easy ? R.i(190, 220) : long ? R.i(390, 440) : small ? R.i(280, 310) : R.i(330, 385), style = R.pick([0, 0, 0, 1, 1, 2, 2, 3, 4, 5]);
+  const L = newLevel(W, H, { theme: 'dusk', dark: 0, title: 'LEVEL', sub: R.pick(ISLE_NAME_A) + ' ' + R.pick(ISLE_NAME_B), place: 'islands', rain: f === 'rain' || f === 'storm' });
+  L.islands = []; L.ladders = []; L.bridges = []; L.isleStyle = style; if (MARVEL_MAPS[gen - 96]) L.marvel = MARVEL_MAPS[gen - 96][2];      // the gadget maps keep their gadgets
+  const hz = easy ? 0 : R.i(0, 4);      // 0 calm, 1 spikes, 2 ice tops, 3 bounce pads, 4 crumbling bridges
+  let x = 1, y = R.i(H - 18, H - 12); isleBlock(L, x, y, 14, 3); L.start = [4, y]; const main = []; x += 14;
+  const END = 16, TOP = 12, BOT = H - 8; let trend = -1;      // the path climbs high into the sky and dives back down
+  while (x < W - END - 8) {
+    if (y <= TOP + 3) trend = 1; else if (y >= BOT - 3) trend = -1; else if (R.ch(0.07)) trend = -trend;
+    const step = R.pick(easy ? [0, 0, 1, 1, 2] : [0, 1, 2, 2, 2, 3, 4]), dy = trend < 0 ? -Math.min(2, step) : step, ny = clamp(y + (R.ch(0.2) ? -Math.sign(dy || 1) : dy), TOP, BOT);
+    const bridge = R.ch(0.14) && Math.abs(ny - y) <= 1 && !easy;
+    // a way UP is a one-block gap, a way down or across can be wider (so zombies can make every jump too)
+    const gap = bridge ? R.i(5, 9) : ny < y ? 1 : ny - y > 2 || easy ? 2 : R.i(2, 3);
+    const w = R.pick([R.i(4, 5), R.i(5, 7), R.i(7, 10), R.i(10, 16)]); if (x + gap + w > W - END) break;
+    const nx = x + gap; isleBlock(L, nx, ny, w, isleThick(R, w));
+    if (bridge) { const by = Math.max(y, ny), v = hz === 4 ? CRUMB : P; for (let gx = x; gx < nx; gx++) L.grid[by][gx] = v; L.bridges.push({ x0: x, x1: nx, y: by }); }      // a bridge over the drop
+    main.push({ x: nx, y: ny, w }); x = nx + w; y = ny;
+  }
+  const ex = x + 2, ey = y; isleBlock(L, ex, ey, W - 1 - ex, 3); exitFlag(L, W - 5, ey);
+  // islands above and below the path, each reached by its own ladder, stacked as high as the sky goes
+  const free = (x0, y0, x1, y1) => { for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) if (xx < 0 || xx >= W || yy < 0 || yy >= H || L.grid[yy][xx] !== E) return false; return true; };
+  const high = [];
+  const ladder = (lx, top, foot) => { for (let ly = foot - 2; ly > top; ly -= 2) { L.grid[ly][lx - 2] = P; L.grid[ly][lx - 1] = P; } L.ladders.push({ x: lx - 2, y0: top, y1: foot }); };
+  for (const m of main) {
+    if (m.w < 6) continue;
+    let base = m, chance = 0.92;
+    for (let level = 0; level < 5 && R.ch(chance); level++, chance *= 0.78) {      // go up
+      const uy = base.y - R.i(6, 8), uw = R.i(3, Math.min(12, Math.max(3, base.w))), ux = base.x + 2 + R.i(0, Math.max(0, base.w - uw - 1)); if (uy < 5 || ux + uw + 2 >= W) break;
+      if (!free(ux - 2, uy - 3, ux + uw, base.y - 1)) break;
+      isleBlock(L, ux, uy, uw, uw < 5 ? 1 : 2); ladder(ux, uy, base.y); base = { x: ux, y: uy, w: uw }; high.push(base);
+    }
+    let over = m;
+    for (let level = 0; level < 4 && R.ch(0.7); level++) {      // and down: a lower island you can drop to and climb back from
+      const rx = over.x + over.w, dy = over.y + R.i(6, 8), dw = R.i(4, 11), dx = rx - R.i(0, dw - 3);      // its ladder goes up past the right edge of the island above
+      if (dy > H - 4 || dx < 2 || dx + dw >= W - END || !free(dx - 1, dy - 4, dx + dw, dy + 3) || !free(rx, over.y - 2, rx + 2, dy - 1)) break;
+      isleBlock(L, dx, dy, dw, dw < 5 ? 1 : 2); ladder(rx + 2, over.y, dy);
+      const low = { x: dx, y: dy, w: dw }; high.push(low); over = low;
+    }
+  }
+  // little neighbours beside them, a jump away, so the sky is full of islands
+  for (const m of high.slice()) {
+    let over = m;
+    for (let k = 0; k < 3 && R.ch(0.6); k++) {
+      const side = R.ch(0.5) ? 1 : -1, nw = R.i(3, 7), ny = over.y + R.pick([0, 0, 1, 2]), nx = side > 0 ? over.x + over.w + 2 : over.x - 2 - nw;
+      if (nx < 16 || nx + nw >= W - END || ny < 5 || ny > H - 5 || !free(nx - 1, ny - 3, nx + nw, ny + 3)) break;
+      isleBlock(L, nx, ny, nw, 1); over = { x: nx, y: ny, w: nw }; high.push(over);
+    }
+  }
+  // what lives on them
+  const open = (tx, ty) => solid(tx, ty) && !solid(tx, ty - 1) && !solid(tx, ty - 2) && L.grid[ty - 1][tx] === E;
+  const spot = m => { for (let k = 0; k < 6; k++) { const tx = m.x + R.i(1, Math.max(1, m.w - 2)); if (open(tx, m.y)) return tx; } return -1; };
+  const EXTRA = easy ? [] : G.stage < 3 ? ['jumper'] : ['jumper', 'jumper', 'flyer', 'crawler'];
+  main.forEach((m, i) => {
+    const n = i === 0 && easy ? 0 : 1 + (m.w >= 12 ? 1 : 0);
+    for (let k = 0; k < n; k++) { const tx = spot(m); if (tx > 0) putZ(L, R, tx, m.y, EXTRA); }
+    if (R.ch(0.28)) { const tx = spot(m); if (tx > 0) addI(L, pickI(R), tx, m.y); }
+    if (m.w >= 7 && R.ch(0.18)) { const tx = spot(m); if (tx > 0) addF(L, 'locker', tx, m.y, LOOT(R)); }
+    if (hz === 2 && m.w >= 8 && R.ch(0.6)) for (let tx = m.x + 2; tx < m.x + m.w - 2; tx++) if (open(tx, m.y)) L.grid[m.y][tx] = ICE;
+    if (hz === 3 && m.w >= 8 && R.ch(0.4)) { const tx = spot(m); if (tx > 0) L.grid[m.y - 1][tx] = PAD; }
+  });
+  for (const m of high) { if (hz === 1 && m.w >= 9 && R.ch(0.5)) { const sx = m.x + Math.floor(m.w / 2); for (let j = 0; j < 2; j++) if (open(sx + j, m.y)) L.grid[m.y - 1][sx + j] = SPIKE; } if (R.ch(0.55)) { const tx = spot(m); if (tx > 0) putZ(L, R, tx, m.y, EXTRA); } const tx = spot(m); if (tx > 0) { if (R.ch(0.3)) addF(L, 'locker', tx, m.y, LOOT(R)); else addI(L, pickI(R), tx, m.y); } }
+  addHint(L, 6, L.start[1] - 3, 'Jump from island to island. Falling costs 35 health!'); L.obj = 'Cross the islands to the EXIT';
+  return L;
+}
+function genIsleArena(R) {      // boss fights: one huge floating island (no edge to push the boss off) with ledges above
+  const L = genArena(R); for (let x = 1; x < L.w - 1; x++) { L.grid[0][x] = E; L.grid[1][x] = E; } for (const row of L.bg) row.fill(0); L.windows = []; L.fixtures = []; L.lights = []; L.decor = []; L.dark = 0;
+  L.islands = [{ x: 0, y: 15, w: L.w, d: 1, arena: true }]; L.isleStyle = R.pick([0, 0, 1, 2, 3, 4, 5]); L.place = 'islands'; return L;
+}
 function thinZombies() {      // not too many zombies on one screen: few at first, a few more every stage (same for online friends: uses the level seed)
   if (!CONFIG.calmer || LV.tutorial || LV.custom || LV.boss) return;
   const R = makeRng((LVSEED ^ 0x9e3779b9) >>> 0), per = Math.min(3.2, 0.9 + 0.2 * (G.stage - 1)), screens = LV.h > 40 ? LV.w * LV.h * T * T / (960 * 540) * 0.5 : LV.w * T / 960;
@@ -5852,7 +5929,7 @@ const MAP_EASE = { 0: 1.15, 1: 1.2, 5: 1.2, 6: 1.2, 8: 1.2, 9: 0.7, 10: 1.2, 11:
 function loadLevel(idx, retry, seed, mapId) {
   MAPSEL = (mapId !== undefined && mapId !== null && MAPS[mapId]) || {}; if (MAPSEL.gen !== undefined) idx = MAPSEL.gen;
   const seed0 = seed !== undefined ? seed >>> 0 : (Math.random() * 4294967295) >>> 0, R = makeRng(seed0); LVSEED = seed0; G.lvSeed = seed0;
-  const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : idx === 'mode' ? modeGen : LEVELS[idx])(R); LV = L; grid = L.grid; L.ease = MAPSEL.gen !== undefined && !L.tutorial && !L.custom && !G.custom ? MAP_EASE[MAPSEL.gen] || 1 : 1; if (CONFIG.easyPaths) easyPath(); thinZombies(); gmSetup(); gmZombies(); if (!L.tutorial && !L.custom && !G.mode) L.title = 'STAGE ' + G.stage;
+  const L = (idx === 'tut' ? genTutorial : idx === 'custom' ? () => buildCustom(G.custom.data, G.custom.meta) : idx === 'mode' ? modeGen : CONFIG.islands && typeof idx === 'number' ? (idx === 2 ? genIsleArena : Q => genIslands(Q, idx)) : LEVELS[idx])(R); LV = L; grid = L.grid; L.ease = MAPSEL.gen !== undefined && !L.islands && !L.tutorial && !L.custom && !G.custom ? MAP_EASE[MAPSEL.gen] || 1 : 1; if (CONFIG.easyPaths) easyPath(); thinZombies(); gmSetup(); gmZombies(); if (!L.tutorial && !L.custom && !G.mode) L.title = 'STAGE ' + G.stage;
   Object.assign(G, { mapId: MAPSEL.gen !== undefined ? mapId : undefined, zid: 0, remotes: {}, resq: [], level: idx, zs: [], bullets: [], eshots: [], parts: [], items: [], furn: [], turrets: [], throws: [], zones: [], flashW: 0, boss: null, bossDeadT: 0, keys: 0, hordeDone: false,
     shake: 0, hitStop: 0, deadT: 0, hurtFlash: 0, slowmo: 0, toasts: [], card: 3, cine: 1.4, lockT: 0, clearT: 0, endT: 0 });
   G.gates = LV.gates; G.doors = LV.doors; G.mzPools = []; G.mzSteps = []; G.mzDecoy = null; G.mzFangs = []; for (const q of G.players) { q.mzTrail = []; q.mzCoins = undefined; q.mzClones = q.mzGiant = q.mzTiny = q.mzWings = q.mzBouncy = q.mzTrailFire = q.mzMirror = q.mzRubber = q.mzHoming = q.mzPhoenix = q.mzRoll = 0; } G.lvT = 0; G.wave = null; G.exitLock = false; LV.nestN = LV.ents.filter(e => e.k === 'z' && e.type === 'nest').length;
@@ -7858,7 +7935,7 @@ function fellInPit(p) {
   const to = mate ? { x: mate.x, y: mate.y - 4 } : p.safe;
   p.x = to.x; p.y = to.y; p.vx = p.vy = 0; p.rope = p.hook = p.hang = null; p.slide = 0; p.crouch = false; if (p.h !== STAND_H) setHeight(p, STAND_H); p.drag = null;
   if (hitTile(p)) { p.x = p.safe.x; p.y = p.safe.y; }
-  if (!p.downed) { p.inv = 0; hurtPlayer(p, CONFIG.pitDamage, 0, true, { k: 'pit' }); if (!p.downed && !p.dead) p.inv = 1.2; toast('Ouch! Long way down...', '#ff8a7a'); }
+  if (!p.downed) { p.inv = 0; hurtPlayer(p, LV.islands ? 35 : CONFIG.pitDamage, 0, true, { k: 'pit' }); if (!p.downed && !p.dead) p.inv = 1.2; toast('Ouch! Long way down...', '#ff8a7a'); }
 }
 function healPlayer(p, amt) {
   const h = Math.min(amt, maxHp(p) - p.hp); if (h <= 0) return; p.hp += h;
@@ -8133,8 +8210,9 @@ function hurtPlayer(p, dmg, dir, raw, src) {
   if (!p || p.inv > 0 || screen !== 'play' || p.hp <= 0 || p.dead || p.downed) return;
   if (p.petGuard && !raw && dmg > 0) { p.petGuard = 0; numPop(p.x + p.w / 2, p.y - 10, 'BLOCKED!', '#5ad1ff'); p.inv = CONFIG.iframes * 0.6; return; }
   if (p === G.players[0] && dmg > 0) G.lvlHits = (G.lvlHits || 0) + 1;      // for 'a level without a hit'
-  if (LV.ease) dmg *= LV.ease;
-  if (raw) dmg *= mercy(); else dmg *= squadDmg() * mercyHit() * (src && (src.k === 'boss' || (src.k === 'shot' && G.boss && G.boss.state !== 'dead')) ? BOSS_HIT : 1) * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * dm().dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
+  const fall = !!(LV.islands && src && src.k === 'pit');      // falling off an island always costs the same
+  if (LV.ease && !fall) dmg *= LV.ease;
+  if (raw) { if (!fall) dmg *= mercy(); } else dmg *= squadDmg() * mercyHit() * (src && (src.k === 'boss' || (src.k === 'shot' && G.boss && G.boss.state !== 'dead')) ? BOSS_HIT : 1) * (misOn('glass') ? 1.4 : 1) * EASY * (1 + DIFFSTEP.dmg * (DSTAGE() - 1)); dmg = Math.max(1, Math.round(dmg * dm().dmg * (1 - 0.1 * ((p.up && p.up.armor) || 0)) * (1 - pv(p, 'armor')))); p.inv = CONFIG.iframes * (1 + pv(p, 'iframe'));
   dmg = mzHurtPlayer(p, dmg, raw, src); if (!(dmg > 0)) return;
   if (p.pw && pv(p, 'mzDodge') && Math.random() < pv(p, 'mzDodge')) { numPop(p.x + p.w / 2, p.y - 10, 'MISS!', '#5ad1ff'); p.inv = CONFIG.iframes * 0.6; return; }
   misHit(p);
@@ -8150,7 +8228,6 @@ function hurtPlayer(p, dmg, dir, raw, src) {
   if (p.hp <= 0 && p.petRev > 0) { p.petRev--; p.hp = Math.ceil(maxHp(p) * 0.5); p.inv = 2.5; ring(p.x + p.w / 2, p.y + p.h / 2, 140, '#ffe14d'); toast('Your pet saved you!', '#ffe07a', 2.5); SFX.play('revive'); return; }
   if (p.hp <= 0 && trait(p, 'laststand') && !p.lsUsed) { p.lsUsed = true; p.hp = 1; p.inv = 2; ring(p.x + p.w / 2, p.y + p.h / 2, 120, '#ffffff'); toast('LAST STAND!', '#ffe07a', 2); SFX.play('revive'); return; }
   if (p.hp <= 0 && p.phoenix) { p.phoenix = false; p.hp = Math.ceil(maxHp(p) * 0.6); p.inv = 2.5; p.ghostT = 2; ring(p.x + p.w / 2, p.y + p.h / 2, 160, '#ff8a3a'); burst(p.x + p.w / 2, p.y + p.h / 2, 30, { colors: ['#ff8a3a', '#ffd84a', '#fff'], smin: 120, smax: 420, life: 0.8 }); toast('PHOENIX! You rise again!', '#ff8a3a', 2.5); SFX.play('revive'); shake(10); return; }
-  if (p.hp <= 0 && p.cp && !p.cpUsed && G.n === 1 && !Net.online) { p.cpUsed = true; p.hp = Math.ceil(maxHp(p) * 0.6); p.x = p.cp.x; p.y = p.cp.y; p.vx = p.vy = 0; p.rope = p.hook = p.hang = p.onRope = p.launch = null; p.slide = 0; p.crouch = false; if (p.h !== STAND_H) setHeight(p, STAND_H); p.safe = { x: p.x, y: p.y }; p.inv = 2.5; toast('Back to the checkpoint!', '#7dff8a', 2.5); SFX.play('revive'); return; }
   if (p.hp <= 0 && G.mode === 'defense' && G.deadT <= 0) { p.hp = maxHp(p); p.x = houseX() - p.w / 2; p.y = 15 * T - p.h - 160; p.vx = p.vy = 0; p.rope = p.hook = p.hang = null; p.inv = 7; G.md.ko = 5; toast('Knocked out! Back in 5 seconds', '#ff8a7a', 3); SFX.play('downed'); return; }
   if (p.hp <= 0) {
     p.hp = 0; p.rope = p.hook = p.hang = null; p.downs++;
@@ -9649,7 +9726,7 @@ function initKillGoal() {
   G.got = 0; G.need = 0; G.left = 0; G.exitLock = false;
   if (LV.boss || LV.waves || LV.nestN || LV.tutorial || LV.custom || LV.acid || LV.chase || LV.mode) return;      // running from acid or a horde: just get to the exit
   const n = LV.ents.filter(e => e.k === 'z' && !ZTYPES[e.type].static).length, here = Net.isClient() ? n : G.zs.filter(countsForExit).length;
-  G.need = G.left = Math.ceil(here * (LV.acid || LV.chase ? 0.25 : 0.5)); G.exitLock = G.left > 0;
+  G.need = G.left = LV.islands ? Math.min(30, Math.ceil(here * 0.25)) : Math.ceil(here * (LV.acid || LV.chase ? 0.25 : 0.5)); G.exitLock = G.left > 0;
 }
 const RESPAWN_SEC = 30;      // a dead zombie comes back at its starting spot after this long (never in front of you)
 function respawnStep(dt) {
@@ -9820,14 +9897,15 @@ function updateTurrets(dt) {
 }
 function updateCamera(dt, snap) {
   const bots = CONFIG.botTeammates && G.n > 1, ps = (bots ? [G.players[0]] : G.players).filter(p => !p.dead);
-  let tx = cam.x + W / cam.z / 2, ty = cam.y + H / cam.z / 2, z = 1;
+  const far = LV.islands && !LV.boss ? (touchUI ? 0.74 : 0.6) : 1;
+  let tx = cam.x + W / cam.z / 2, ty = cam.y + H / cam.z / 2, z = far;
   if (G.boss && G.boss.state === 'intro' && G.boss.x !== undefined) { tx = G.boss.x + G.boss.w / 2; ty = G.boss.y + G.boss.h / 2; z = 0.9; }
   else if (ps.length) {
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const p of ps) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y + p.h); }
     tx = (x0 + x1) / 2; ty = (y0 + y1) / 2;
     if (G.n === 1 || bots) { const want = ps[0].face * 70 + clamp(ps[0].vx * 0.28, -130, 130); cam.look = snap || cam.look === undefined ? want : cam.look + (want - cam.look) * (1 - Math.exp(-dt * 3.2)); tx += cam.look; }      // look ahead, gliding instead of snapping when you turn
-    else z = clamp(Math.min(W / (x1 - x0 + 380), H / (y1 - y0 + 300)), 0.62, 1);
+    else z = clamp(Math.min(W / (x1 - x0 + 380), H / (y1 - y0 + 300)), 0.55, far);
   }
   cam.z += (z - cam.z) * (snap ? 1 : Math.min(1, dt * 3));
   const vw = W / cam.z, vh = H / cam.z, k = snap ? 1 : 1 - Math.exp(-dt * 9), ky = snap ? 1 : 1 - Math.exp(-dt * (ps.length === 1 && Math.abs(ps[0].vy) > 700 ? 9 : 5.5));
@@ -10005,7 +10083,101 @@ function remixWorld(w, seed) {
 }
 MARVEL_MAPS.forEach(([key, , , , sky, far, block, cap, label, names], i) => { WORLDS[key] = mkW(sky, far, [far[0], shade2(far[1])], block, cap, ['#b08858', '#70502a'], { orb: i % 3 === 0 ? 'moon' : 'sun' }); });
 function shade2(c) { const n = parseInt(c.slice(1), 16), f = 0.66; return '#' + [16, 8, 0].map(k => Math.round(((n >> k) & 255) * f).toString(16).padStart(2, '0')).join(''); }
+// the looks the islands come in (the three from the pictures come up most)
+const ISLE_LOOKS = [
+  { sky: ['#2f8fe8', '#8fd8ff', '#ffe9c2'], far: '#9cc7f0', rock: ['#b07a4e', '#6b4330'], cap: '#6fd13c', cap2: '#b6f26a', sun: '#fff3a8', cloud: '#ffffff', deco: 'trees', fall: '190,240,255' },      // sky gardens
+  { sky: ['#1a0714', '#6e1220', '#ff7a2a'], far: '#7a2a32', rock: ['#5a3a46', '#24141f'], cap: '#3a2a38', cap2: '#ff8a2a', sun: '#ffb347', cloud: '#ff9a6a', deco: 'lava', fall: '255,150,40' },      // ember isles
+  { sky: ['#0b0b34', '#2a1f6e', '#8a3fa8'], far: '#2d2a66', rock: ['#4a5288', '#1d2150'], cap: '#35d6e8', cap2: '#c9fbff', sun: '#eef2ff', cloud: '#8f7ae0', deco: 'neon', fall: '120,240,255' },      // neon heights
+  { sky: ['#4a78c0', '#a8ccf0', '#f4fbff'], far: '#a8c4e4', rock: ['#8a9ab8', '#4a5670'], cap: '#e8f2ff', cap2: '#ffffff', sun: '#ffffff', cloud: '#ffffff', deco: 'snow', fall: '220,245,255' },
+  { sky: ['#4a2a7a', '#e8708a', '#ffd38a'], far: '#b0608a', rock: ['#9a6458', '#54303c'], cap: '#e0a83a', cap2: '#ffd86a', sun: '#ffe0a0', cloud: '#ffc0c8', deco: 'trees', fall: '255,220,230' },
+  { sky: ['#ff7ab8', '#ffc4de', '#fff3d8'], far: '#f0a8cc', rock: ['#c86a8a', '#8a3a62'], cap: '#7ae0c0', cap2: '#c8fff0', sun: '#fff8d0', cloud: '#ffffff', deco: 'trees', fall: '255,255,255' },
+];
+const ISLE_WORLDS = ISLE_LOOKS.map(k => mkW(k.sky, ['city', k.far], ['city', k.far], ['dirt', k.rock[0], k.rock[1], k.rock[0]], ['grass', k.cap, k.cap2], ['#c28a4a', '#7e5129'], { orb: null, fog: null }));
+const isleLook = () => ISLE_LOOKS[LV.isleStyle || 0];
+const isleDepth = I => (I.d + 1) * T + 26 + Math.min(I.w * T * 0.2, 130);      // how far the rock hangs under the island
+function isleGlow(x, y, r, color, a) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha *= a; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); }
+function isleTree(x, y, s, snow) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.fillStyle = '#8a5a34'; ctx.fillRect(-6, -44, 12, 44); ctx.strokeRect(-6, -44, 12, 44);
+  if (snow) for (const [b, w] of [[-34, 34], [-58, 27], [-80, 20]]) { ctx.beginPath(); ctx.moveTo(-w, b); ctx.lineTo(0, b - 36); ctx.lineTo(w, b); ctx.closePath(); ctx.fillStyle = '#3f8a6a'; ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-w * 0.45, b - 20); ctx.lineTo(0, b - 36); ctx.lineTo(w * 0.45, b - 20); ctx.closePath(); ctx.fill(); }
+  else { for (const [a, b, r, c] of [[-20, -52, 22, '#3fae3a'], [20, -54, 22, '#3fae3a'], [0, -74, 28, '#5fce45']]) { circ(a, b, r); ctx.fillStyle = c; ctx.fill(); ctx.stroke(); } ctx.fillStyle = 'rgba(255,255,255,0.35)'; circ(-8, -82, 8); ctx.fill(); ctx.fillStyle = '#ff5a6a'; for (const [a, b] of [[10, -62], [-18, -48], [22, -44]]) { circ(a, b, 4); ctx.fill(); } }
+  ctx.restore();
+}
+function isleHouse(x, y, w, h, R) {      // a little lit city block standing at the back of a neon island
+  ctx.fillStyle = '#242a66'; ctx.fillRect(x, y - h, w, h); ctx.lineWidth = 3.5; ctx.strokeStyle = OUT; ctx.strokeRect(x, y - h, w, h);
+  for (let a = y - h + 8; a < y - 12; a += 17) for (let b = x + 7; b < x + w - 10; b += 16) { ctx.fillStyle = R() < 0.55 ? (R() < 0.5 ? '#ffd86a' : '#ff6ad0') : '#161a44'; ctx.fillRect(b, a, 8, 10); }
+}
+function isleShape(I) {      // the jagged rock outline
+  const X = I.x * T, Y = I.y * T, w = I.w * T, d = isleDepth(I), R = makeRng((I.x * 7919 + I.y * 131) >>> 0), j = () => (R() - 0.5) * 0.06;
+  if (I.arena) { const pts = [[X, Y + 6], [X + w, Y + 6], [X + w, Y + 80]]; for (let px = X + w - 70; px > X; px -= 100) { pts.push([px, Y + 90 + R() * 60], [px - 50, Y + 74 + R() * 16]); } pts.push([X, Y + 80]); return pts; }
+  return [[X - 6, Y + 10], [X + w + 6, Y + 10], [X + w * (0.93 + j()), Y + d * 0.42], [X + w * (0.74 + j()), Y + d * 0.55], [X + w * (0.62 + j()), Y + d * 0.92], [X + w * (0.5 + j()), Y + d], [X + w * (0.38 + j()), Y + d * 0.68], [X + w * (0.22 + j()), Y + d * 0.66], [X + w * (0.07 + j()), Y + d * 0.38]];
+}
+function drawIslands() {      // painted once into each piece of the map: ladders, bridge ropes, rock, grass, trees, vines, flowers
+  const K = isleLook(), box = chunkBox, seen = (x0, y0, x1, y1) => !box || (x1 > box[0] && x0 < box[2] && y1 > box[1] && y0 < box[3]);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const l of (LV.ladders || [])) if (seen(l.x * T - 10, l.y0 * T - 20, (l.x + 2) * T + 10, l.y1 * T + 10)) { ctx.strokeStyle = OUT; ctx.lineWidth = 8; for (const x of [l.x * T + 8, (l.x + 2) * T - 8]) { ctx.beginPath(); ctx.moveTo(x, l.y0 * T - 6); ctx.lineTo(x, l.y1 * T); ctx.stroke(); } ctx.strokeStyle = LV.isleStyle === 2 ? '#8a92d8' : '#a8743a'; ctx.lineWidth = 4; for (const x of [l.x * T + 8, (l.x + 2) * T - 8]) { ctx.beginPath(); ctx.moveTo(x, l.y0 * T - 6); ctx.lineTo(x, l.y1 * T); ctx.stroke(); } }
+  for (const b of (LV.bridges || [])) if (seen(b.x0 * T - 20, b.y * T - 60, b.x1 * T + 20, b.y * T + 20)) { const x0 = b.x0 * T, x1 = b.x1 * T, y = b.y * T; ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0 - 6, y - 40); ctx.quadraticCurveTo((x0 + x1) / 2, y - 14, x1 + 6, y - 40); ctx.stroke(); for (let x = x0 + 14; x < x1; x += 28) { const u = (x - x0) / (x1 - x0), ry = (1 - u) * (1 - u) * (y - 40) + 2 * (1 - u) * u * (y - 14) + u * u * (y - 40); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, ry); ctx.stroke(); } }
+  for (const I of LV.islands) {
+    const X = I.x * T, Y = I.y * T, w = I.w * T, d = isleDepth(I); if (!seen(X - 40, Y - 190, X + w + 40, Y + d + 80)) continue;
+    const R = makeRng((I.x * 131 + I.y * 7919) >>> 0), pts = isleShape(I);
+    if (K.deco === 'neon' && !I.arena && I.w >= 7 && R() < 0.6) { const n = 1 + (I.w >= 12 ? 1 : 0); for (let i = 0; i < n; i++) { const hw = 44 + R() * 36; isleHouse(X + 16 + R() * Math.max(1, w - hw - 32), Y + 4, hw, 46 + R() * 90, R); } }
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+    const g = ctx.createLinearGradient(0, Y, 0, Y + d); g.addColorStop(0, K.rock[0]); g.addColorStop(1, K.rock[1]); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke();
+    ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(X + w * 0.55, Y, w, d + 10);
+    for (let i = 0; i < w / 14; i++) { const px = X + R() * w, py = Y + 24 + R() * d * 0.55, s = 4 + R() * 9; ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(px - s, py); ctx.lineTo(px, py - s * 0.7); ctx.lineTo(px + s, py); ctx.lineTo(px, py + s * 0.6); ctx.closePath(); ctx.fill(); }
+    if (K.deco === 'lava') for (let i = 0; i < 2 + w / 200; i++) { let px = X + R() * w, py = Y + 20; ctx.strokeStyle = 'rgba(255,90,26,0.45)'; for (const lw of [9, 3]) { ctx.lineWidth = lw; if (lw === 3) ctx.strokeStyle = '#ffb02a'; let qx = px, qy = py; const R2 = makeRng(i * 977 + I.x); ctx.beginPath(); ctx.moveTo(qx, qy); for (let k = 0; k < 3; k++) { qx += R2() * 20 - 10; qy += 14 + R2() * 12; ctx.lineTo(qx, qy); } ctx.stroke(); } }
+    ctx.restore();
+    if (!I.arena) for (let i = 0; i < w / 70; i++) { const px = X + 16 + R() * (w - 32), len = 22 + R() * 55;
+      if (K.deco === 'trees') { ctx.strokeStyle = '#3f9a2a'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(px, Y + 14); ctx.quadraticCurveTo(px + 9, Y + 14 + len * 0.5, px - 3, Y + 14 + len); ctx.stroke(); ctx.fillStyle = '#6fd13c'; for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.ellipse(px + (k % 2 ? 7 : -5), Y + 14 + len * k / 4, 6, 3, k % 2 ? 0.6 : -0.6, 0, 7); ctx.fill(); } }
+      else { const col = K.deco === 'lava' ? '#ffb02a' : K.deco === 'neon' ? '#7ff6ff' : '#d8f4ff', py = Y + d * 0.35 + R() * 20; isleGlow(px, py + 10, 34, col, 0.6); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px + 6, py); ctx.lineTo(px, py + 26); ctx.closePath(); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke(); } }
+    const sc = Math.max(3, Math.round(w / 30));
+    ctx.beginPath(); ctx.moveTo(X - 8, Y + 4); ctx.quadraticCurveTo(X - 6, Y - 4, X + 6, Y - 1); ctx.lineTo(X + w - 6, Y - 1); ctx.quadraticCurveTo(X + w + 10, Y - 2, X + w + 8, Y + 8); ctx.lineTo(X + w + 4, Y + 18);
+    for (let i = sc; i >= 0; i--) { const px = X + (w * i) / sc; ctx.quadraticCurveTo(px + w / sc / 2, Y + 30 + (i % 2) * 8, px, Y + 17); }
+    ctx.closePath(); ctx.fillStyle = K.cap; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); ctx.fillStyle = K.cap2; ctx.fillRect(X + 4, Y, w - 8, 5);
+    if (K.deco === 'lava' || K.deco === 'neon') isleGlow(X + w / 2, Y + 2, Math.min(w * 0.55, 260), K.cap2, 0.3);
+    if (I.arena) continue;
+    if ((K.deco === 'trees' || K.deco === 'snow') && I.w >= 6) { const n = I.w >= 12 ? 2 : R() < 0.8 ? 1 : 0; for (let i = 0; i < n; i++) isleTree(X + 34 + R() * Math.max(1, w - 68), Y + 1, 0.75 + R() * 0.55, K.deco === 'snow'); }
+    for (let i = 0; i < w / 55; i++) { const px = X + 12 + R() * (w - 24);
+      if (K.deco === 'trees') { ctx.strokeStyle = '#2f8a22'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(px, Y); ctx.lineTo(px, Y - 9); ctx.stroke(); ctx.fillStyle = ['#ff6ad0', '#ffd21e', '#ffffff'][Math.floor(R() * 3)]; for (let k = 0; k < 5; k++) { circ(px + Math.cos(k * 1.26) * 4, Y - 11 + Math.sin(k * 1.26) * 4, 3); ctx.fill(); } ctx.fillStyle = '#e29a00'; circ(px, Y - 11, 2.5); ctx.fill(); }
+      else if (K.deco === 'lava' && R() < 0.3) { ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px, Y); ctx.lineTo(px, Y - 34); ctx.stroke(); isleGlow(px, Y - 42, 46, '#ff8a2a', 0.9); ctx.fillStyle = '#ffd23a'; ctx.beginPath(); ctx.moveTo(px - 9, Y - 34); ctx.quadraticCurveTo(px - 6, Y - 48, px, Y - 60); ctx.quadraticCurveTo(px + 10, Y - 46, px + 9, Y - 34); ctx.closePath(); ctx.fill(); } }
+  }
+  ctx.restore();
+}
+function drawIsleBack() {      // the sun and its rays, clouds, far islands, and the tiny world far below
+  const K = isleLook(); ctx.save();
+  const sx = W * 0.8, sy = 100;
+  isleGlow(sx, sy, 250, K.sun, 0.55); ctx.fillStyle = K.sun; circ(sx, sy, 46); ctx.fill();
+  if (!LOWFX) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.07; ctx.translate(sx, sy); ctx.rotate(G.t * 0.02); ctx.fillStyle = K.sun; for (let i = 0; i < 9; i++) { ctx.rotate(0.7); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(950, -52); ctx.lineTo(950, 52); ctx.closePath(); ctx.fill(); } ctx.restore(); }
+  if (K.deco === 'lava' || K.deco === 'neon') for (let i = 0; i < 70; i++) { ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(G.t + i)); ctx.fillStyle = K.deco === 'lava' ? '#ffb347' : '#ffffff'; circ(((i * 197 - cam.x * 0.01) % W + W) % W, (i * 83) % 340, 0.6 + (i % 3) * 0.5); ctx.fill(); }
+  const cloud = (x, y, s, a) => { ctx.globalAlpha = a; ctx.fillStyle = K.cloud; ctx.beginPath(); ctx.ellipse(x, y, 70 * s, 22 * s, 0, 0, 7); ctx.ellipse(x - 30 * s, y - 14 * s, 34 * s, 24 * s, 0, 0, 7); ctx.ellipse(x + 20 * s, y - 20 * s, 40 * s, 30 * s, 0, 0, 7); ctx.fill(); };
+  const wrap = (v, m) => ((v % m) + m) % m;
+  for (let i = 0; i < 8; i++) { const x = wrap(i * 331 - cam.x * 0.07 + G.t * 5, W + 320) - 160; cloud(x, 90 + (i * 89) % 250 - cam.y * 0.02, 0.7 + (i % 3) * 0.35, 0.35); }
+  for (let layer = 0; layer < 2; layer++) {
+    const f = layer ? 0.22 : 0.1, sc = layer ? 1.1 : 0.7;
+    for (let i = 0; i < 7; i++) { const x = wrap(i * 367 + layer * 180 - cam.x * f, W + 400) - 200, y = 130 + ((i * 97 + layer * 140) % 280) - cam.y * f * 0.18, w = (90 + (i * 53) % 110) * sc;
+      ctx.globalAlpha = layer ? 0.65 : 0.45; ctx.fillStyle = K.far; ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.quadraticCurveTo(x, y - 16, x + w / 2, y); ctx.lineTo(x + w * 0.22, y + w * 0.35); ctx.lineTo(x + 4, y + w * 0.7); ctx.lineTo(x - w * 0.2, y + w * 0.38); ctx.closePath(); ctx.fill();
+      for (let k = -1; k < 2; k++) { ctx.beginPath(); ctx.moveTo(x + k * w * 0.25 - 12, y - 6); ctx.lineTo(x + k * w * 0.25, y - 36 - (i * 13 + k * 7 + 7) % 22); ctx.lineTo(x + k * w * 0.25 + 12, y - 6); ctx.fill(); } }
+  }
+  ctx.globalAlpha = 0.45; ctx.fillStyle = K.far; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W + 40; x += 40) ctx.lineTo(x, H - 34 - Math.abs(Math.sin((x + cam.x * 0.05) / 90)) * 30); ctx.lineTo(W + 40, H); ctx.fill();
+  for (let i = 0; i < 18; i++) cloud(wrap(i * 130 - cam.x * 0.4 + G.t * 6, W + 300) - 150, H - 8 + Math.sin(i * 1.7 + G.t * 0.6) * 8, 0.8 + (i % 3) * 0.3, 0.7);
+  ctx.restore();
+}
+function drawIsleFx() {      // waterfalls and drifting sparks (moving, only the ones on screen)
+  if (!LV.islands) return; const z = cam.z || 1, vw = W / z, vh = H / z, K = isleLook();
+  ctx.save();
+  for (let n = 0; n < LV.islands.length; n++) {
+    const I = LV.islands[n]; if (I.arena || I.w < 6 || (I.x * 7 + I.y) % 3 !== 0 || (I.x + I.w) * T < cam.x - 40 || I.x * T > cam.x + vw + 40) continue;
+    const x = I.x * T + (I.x % 2 ? 2 : I.w * T - 28), y = I.y * T + 14, h = 190;
+    if (y > cam.y + vh || y + h < cam.y) continue;
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(' + K.fall + ',0.92)'); g.addColorStop(1, 'rgba(' + K.fall + ',0)'); ctx.fillStyle = g; ctx.fillRect(x, y, 26, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 9; i++) { const u = (G.t * 0.9 + i * 0.113 + n * 0.13) % 1; ctx.fillRect(x + 3 + (i * 7) % 19, y + u * (h - 30), 2.5, 14); }
+    ctx.fillStyle = 'rgba(' + K.fall + ',0.85)'; for (let i = 0; i < 6; i++) { circ(x + 2 + i * 4.5, y + 2 + Math.sin(G.t * 6 + i) * 2, 5 + (i % 3)); ctx.fill(); }
+  }
+  if (!LOWFX) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = K.deco === 'snow' ? 'rgba(255,255,255,0.8)' : K.deco === 'lava' ? 'rgba(255,170,60,0.85)' : 'rgba(255,240,170,0.7)'; for (let i = 0; i < 34; i++) { const x = cam.x + wrap2(i * 173 + G.t * (8 + i % 5 * 3) - cam.x, vw), y = cam.y + wrap2(i * 131 - G.t * (6 + i % 4 * 4) - cam.y, vh); circ(x, y, 1.4 + (i % 3) * 0.7); ctx.fill(); } }
+  ctx.restore();
+}
+const wrap2 = (v, m) => ((v % m) + m) % m;
 function setWorld() {      // pick this level's world + time of day (from the map number, so online friends see the same)
+  if (LV.islands) { worldKey = 'sky'; WORLD = ISLE_WORLDS[LV.isleStyle || 0]; VARIANT = VARIANTS[0]; worldLayers = []; return; }
   worldKey = worldName(); WORLD = WORLDS[worldKey];
   if (!LV.custom && !LV.tutorial && LV.dark) LV.dark = Math.min(LV.dark, worldKey === 'crypt' || worldKey === 'bunker' ? 0.6 : worldKey === 'graveyard' || worldKey === 'garage' || worldKey === 'shaft' || worldKey === 'hive' ? 0.4 : 0.24);
   const id = G && G.mapId !== undefined ? G.mapId : 0;
@@ -10083,6 +10255,7 @@ function drawSkyBase() {
       ctx.fillStyle = grey ? 'rgba(90,96,110,0.55)' : 'rgba(255,255,255,0.8)'; ctx.beginPath(); for (const [dx, dy, r] of [[0, 8, 24], [30, -6, 32], [66, 2, 28], [94, 12, 20]]) { ctx.moveTo(cx + (dx + r) * s, cy + dy * s); ctx.arc(cx + dx * s, cy + dy * s, r * s, 0, Math.PI * 2); } ctx.fill(); }
   }
   const run = WORLD.scroll ? G.t * WORLD.scroll : 0;
+  if (LV.islands) drawIsleBack();
   for (const L of worldLayers) { const off = -(((cam.x + run) * L.f) % 2400), low = Math.max(0, LV.h * T - H / cam.z - cam.y), y = L.hang ? -Math.min(60, cam.y * L.f * 0.2) : H * (L === worldLayers[0] ? 0.76 : 0.87) + Math.min(H * 0.22, low * L.f * 0.5) - L.hh; for (let x = off; x < W; x += 2400) { ctx.drawImage(L.c, x, y); } if (!L.hang && y + L.hh < H) { ctx.fillStyle = L === worldLayers[1] ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.08)'; ctx.fillRect(0, y + L.hh, W, H - y - L.hh); } }
 }
 
@@ -10246,6 +10419,18 @@ function drawForeground() {
 
 // static map (tiles + interiors + decor), pre-rendered to one big canvas per level
 let mapCanvas = null;
+const CHUNK = 960, chunks = new Map();      // island maps are painted piece by piece as you reach them
+let chunkBox = null;      // the part of the map being painted right now
+function mapChunk(cx, cy) {
+  const key = cx + ':' + cy; let c = chunks.get(key);
+  if (c) { chunks.delete(key); chunks.set(key, c); return c; }      // used again: keep it longest
+  if (chunks.size >= 14) { const old = chunks.keys().next().value; c = chunks.get(old); chunks.delete(old); } else c = document.createElement('canvas');
+  c.width = c.height = CHUNK; const g = c.getContext('2d'), keep = ctx; ctx = g;
+  chunkBox = [cx * CHUNK, cy * CHUNK, cx * CHUNK + CHUNK, cy * CHUNK + CHUNK];
+  ctx.translate(-cx * CHUNK, -cy * CHUNK); drawIslands();
+  for (const d of LV.decor) { const px = d[1] * T, py = d[2] * T; if (px > chunkBox[0] - 240 && px < chunkBox[2] + 240 && py > chunkBox[1] - 40 && py < chunkBox[3] + 240) drawDecor(d[0], d[1], d[2]); }
+  drawAllTiles(); chunkBox = null; ctx = keep; chunks.set(key, c); return c;
+}
 const ROOM_STYLES = [null,
   { base: '#4b3d66', alt: '#55467a', low: '#3a2f52', pat: 'stripe' }, { base: '#2f5a5a', alt: '#3a6d6a', low: '#d8d2c0', pat: 'tile' },
   { base: '#6a3238', alt: '#783a40', low: '#4a2226', pat: 'diamond' }, { base: '#3d5148', alt: '#465e53', low: '#2c3b34', pat: 'stripe' },
@@ -10260,9 +10445,11 @@ const ROOM_STYLES = [null,
   { base: '#33402c', alt: '#3c4a33', low: '#4a6a2a', pat: 'block' }, { base: '#a0442e', alt: '#8e3a26', low: '#6a4a2a', pat: 'stripe' },
   { base: '#24356e', alt: '#2c3f80', low: '#3fcf4a', pat: 'stripe' }];
 function renderMap() {
-  const mw = LV.w * T, mh = LV.h * T;
+  chunks.clear();
+  const mw = LV.islands ? 1 : LV.w * T, mh = LV.islands ? 1 : LV.h * T;
   if (!mapCanvas) mapCanvas = document.createElement('canvas');
   mapCanvas.width = mw; mapCanvas.height = mh;
+  if (LV.islands) return;
   const old = ctx; ctx = mapCanvas.getContext('2d');
   ctx.clearRect(0, 0, mw, mh);
   drawInterior();
@@ -10446,8 +10633,9 @@ function grassCap(X, Y, tx) {      // chunky grass on top of a block
 }
 function drawAllTiles() {
   const garage = LV.theme === 'garage';
-  for (let ty = 0; ty < LV.h; ty++) for (let tx = 0; tx < LV.w; tx++) {
-    const v = grid[ty][tx]; if (!v || v === DOOR || v === GATE) continue; const X = tx * T, Y = ty * T, capTop = !isSolidDraw(tx, ty - 1) && tileAt(tx, ty - 1) !== GATE;
+  const box = chunkBox, y0 = box ? Math.max(0, Math.floor(box[1] / T) - 2) : 0, y1 = box ? Math.min(LV.h, Math.ceil(box[3] / T) + 2) : LV.h, x0 = box ? Math.max(0, Math.floor(box[0] / T) - 2) : 0, x1 = box ? Math.min(LV.w, Math.ceil(box[2] / T) + 2) : LV.w;
+  for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
+    const v = grid[ty][tx]; if (!v || v === DOOR || v === GATE || (v === B && LV.islands)) continue; const X = tx * T, Y = ty * T, capTop = !isSolidDraw(tx, ty - 1) && tileAt(tx, ty - 1) !== GATE;
     if (v === B || v === S) {
       const wood = v === B && capTop && ty > 0 && LV.bg[ty - 1][tx] > 0 && (WORLD.indoorWood);
       drawBlockFront(X, Y, tx, ty, capTop);
@@ -10477,7 +10665,7 @@ function drawAllTiles() {
   }
   ctx.beginPath();
   for (let ty = 0; ty < LV.h; ty++) for (let tx = 0; tx < LV.w; tx++) {
-    if (!isSolidDraw(tx, ty)) continue; const X = tx * T, Y = ty * T;
+    if (!isSolidDraw(tx, ty) || (LV.islands && grid[ty][tx] === B)) continue; const X = tx * T, Y = ty * T;
     if (!isSolidDraw(tx, ty - 1) && ty > 0) { ctx.moveTo(X, Y); ctx.lineTo(X + T, Y); }
     if (!isSolidDraw(tx, ty + 1) && ty < LV.h - 1) { ctx.moveTo(X, Y + T); ctx.lineTo(X + T, Y + T); }
     if (!isSolidDraw(tx - 1, ty) && tx > 0) { ctx.moveTo(X, Y); ctx.lineTo(X, Y + T); }
@@ -11657,7 +11845,10 @@ function render() {
   ctx.setTransform(z, 0, 0, z, -ox * z, -oy * z);
   const sx = Math.floor(clamp(ox, 0, LV.w * T - 1)), sy = Math.floor(clamp(oy, 0, LV.h * T - 1));
   const sw = Math.min(Math.ceil(vw) + 2, LV.w * T - sx), sh = Math.min(Math.ceil(vh) + 2, LV.h * T - sy);
-  if (sw > 0 && sh > 0) ctx.drawImage(mapCanvas, sx, sy, sw, sh, sx, sy, sw, sh);
+  if (sw > 0 && sh > 0) {
+    if (!LV.islands) ctx.drawImage(mapCanvas, sx, sy, sw, sh, sx, sy, sw, sh);
+    else for (let cy = Math.floor(sy / CHUNK); cy * CHUNK < sy + sh; cy++) for (let cx = Math.floor(sx / CHUNK); cx * CHUNK < sx + sw; cx++) ctx.drawImage(mapChunk(cx, cy), cx * CHUNK, cy * CHUNK);
+  }
   const vis = (x, w) => x + w > ox - 100 && x < ox + vw + 100;
   for (const g of G.gates) drawGate(g);
   for (const d of G.doors) drawDoor(d);
@@ -11682,7 +11873,7 @@ function render() {
   if (G.players[0] && !G.players[0].dead && !G.players[0].downed && screen === 'play') drawHookMeter(G.players[0]);
   ctx.lineCap = 'round';
   for (const b of G.bullets) { const moved = bulletShift(b); drawBulletOne(b); if (moved) { b.x = b.sx0; b.y = b.sy0; } }
-  drawBeacon(); drawGear();
+  drawIsleFx(); drawBeacon(); drawGear();
   for (const e of G.eshots) drawEshot(e);
   drawParts();
   if (LV.tutorial) drawTutArrow();
@@ -12336,7 +12527,7 @@ const ED_COLS = { A: '#ff4d4d', B: '#46a8ff', C: '#7dff8a', D: '#ffd21e' }, ED_L
 const ED_TOOLS = [
   { id: 'block', label: 'BLOCK', tile: S }, { id: 'plank', label: 'PLANK', tile: P }, { id: 'beam', label: 'BEAM', tile: BEAM }, { id: 'door', label: 'DOOR', tile: DOOR },
   { id: 'erase', label: 'ERASE' }, { id: 'z', label: 'ZOMBIE', opts: ZT_LIST.slice() }, { id: 'b', label: 'BOSS' }, { id: 'f', label: 'CABINET', opts: ['random', 'bandage', 'ammo', 'gun', 'key'] },
-  { id: 'g', label: 'GADGET', opts: ['fire', 'saw', 'boulder', 'cannon', 'icicle', 'crusher', 'jet', 'laser', 'axe', 'blob', 'mover', 'blink', 'seesaw', 'launch', 'rope', 'mushroom', 'bonk', 'secret', 'star', 'arrow', 'flag', ...MV_KINDS] }, { id: 'k', label: 'KEY' }, { id: 'i', label: 'ITEM', opts: ['bandage', 'ammo', 'gun', 'shield'] }, { id: 's', label: 'START' }, { id: 'x', label: 'EXIT' },
+  { id: 'g', label: 'GADGET', opts: ['fire', 'saw', 'boulder', 'cannon', 'icicle', 'crusher', 'jet', 'laser', 'axe', 'blob', 'mover', 'blink', 'seesaw', 'launch', 'rope', 'mushroom', 'bonk', 'secret', 'star', 'arrow', ...MV_KINDS] }, { id: 'k', label: 'KEY' }, { id: 'i', label: 'ITEM', opts: ['bandage', 'ammo', 'gun', 'shield'] }, { id: 's', label: 'START' }, { id: 'x', label: 'EXIT' },
   { id: 'spike', label: 'SPIKES', tile: SPIKE }, { id: 'pad', label: 'JUMP PAD', tile: PAD }, { id: 'convl', label: 'BELT LEFT', tile: CONV_L }, { id: 'convr', label: 'BELT RIGHT', tile: CONV_R }, { id: 'ice', label: 'ICE', tile: ICE }, { id: 'elec', label: 'ELECTRIC', tile: ELEC },
   { id: 'pt', label: 'PORTAL', opts: ED_LETTERS }, { id: 'lv', label: 'LEVER', opts: ED_LETTERS }, { id: 'gt', label: 'GATE', opts: ED_LETTERS }, { id: 'sp', label: 'SPAWN' },
   { id: 'crumb', label: 'CRUMBLE', tile: CRUMB }, { id: 'qsand', label: 'QUICKSAND', tile: QSAND }, { id: 'lava', label: 'LAVA', tile: LAVA }, { id: 'water', label: 'WATER', tile: WATER },
@@ -14470,7 +14661,7 @@ const MIS_JOBS = [
   { id: 'bounty', say: 'Squash the WANTED zombies', n: [2, 3, 4, 5, 6], hold: 0, time: 0, act: 0, net: 1, col: '#ff4d5e', names: ['Wanted', 'Head Hunter', 'Most Wanted', 'Hit List', 'Public Enemy'] },
   { id: 'defuse', say: 'Defuse the bombs', n: [2, 3, 3, 4, 5], hold: 1.6, time: 60, act: 1, net: 1, col: '#ff5a3a', names: ['Red Wire', 'Tick Tock', 'Bomb Squad', 'Final Minute', 'Zero Hour'] },
   { id: 'targets', say: 'Shoot the drones', n: [3, 4, 5, 6, 8], hold: 0, time: 0, act: 1, net: 1, col: '#46d9ff', names: ['Target Practice', 'Drone Hunt', 'Sharpshooter', 'Clear Skies', 'Deadeye'] },
-  { id: 'race', say: 'RACE through the checkpoints', n: [3, 4, 5, 6, 8], hold: 0, time: 40, act: 1, net: 1, ord: 1, col: '#ffffff', names: ['Quick Dash', 'Speed Trial', 'Street Race', 'Full Throttle', 'Lightning Lap'] },
+  { id: 'race', say: 'RACE through the flags', n: [3, 4, 5, 6, 8], hold: 0, time: 40, act: 1, net: 1, ord: 1, col: '#ffffff', names: ['Quick Dash', 'Speed Trial', 'Street Race', 'Full Throttle', 'Lightning Lap'] },
   { id: 'ritual', say: 'Light the altars in order', n: [3, 3, 4, 5, 6], hold: 0.6, time: 0, act: 1, net: 1, ord: 1, col: '#e070ff', names: ['Candlelight', 'The Seance', 'Dark Ritual', 'Old Magic', 'Forbidden Rite'] },
   { id: 'courier', say: 'Deliver the packages', n: [2, 4, 4, 6, 8], hold: 0, time: 0, act: 1, net: 1, ord: 1, col: '#e0a060', names: ['Special Delivery', 'Mail Run', 'Rush Order', 'Overnight Post', 'Express Route'] },
   { id: 'combo', say: 'Squash without stopping', n: [4, 5, 6, 7, 8], hold: 0, time: 0, act: 0, col: '#ff9ad5', names: ['Warm Up', 'On a Roll', 'Rampage', 'Unstoppable', 'Squash Party'] },
@@ -14850,7 +15041,7 @@ G = newGame(1); loadLevel(0, false); screen = (LANG || typeof process !== 'undef
 if (!SIM_STAGE) Account.restore();
 requestAnimationFrame(frame);
 if (SIM_STAGE && typeof process === 'undefined') simStart(SIM_STAGE);
-window.DD = { Account, SUPA, RATE_NEED, rateOf, voteMap, drawBadge, drawVote, voteClick, voteLevel, VOTE_BTN, drawCustomEnd, OLV, Levels, drawLevels, loadLevelList, solid, SEA_ROWS, GEN_SEASONS, petByIndex, skinById, PET_BY, packSeasonPrizes, unpackSeasonPrizes, progStep, progShown, Season, PROG, classBanner, touchAbil, useClassPower, classStart, gentle, cgBoot, cgSync, cgCopyInvite, CGS, sendChat, COOP_MAX, newGame, CG, partyOn, guestUser, hotbarRects, onClick, onClickMenu, readInput, eatClick, classRect, MINE_BTN, lockSkins, lockClasses, lockPets, lockChats, clientWorld, muzzleAt, bulletShift, SKINS, NEWE5, CHAT, ICONS, drawIcon, drawAvatar, drawHeadGear, drawSkinFx, drawBackItem, petStart, pwApply, MZ_PETS, MZ_PW, mzPwStart, mzPetJob, spawnBoss, BOSS_DRAW, BOSS_DEFS, BOOK_BOSSES, MZ_BOSSES, bzSig, bzStep, updateEshots, drawBoss, MZ_ABILS, MZ_TRAITS, mzTick, useAbility, mzClassHit, mzHurtPlayer, classStart, GUN_LIST, SPECIAL_GUNS, throwItem, hurtZombie, killZombie, spawnZ, mzBurst, mzZone, mzBullet, mzHit, THROWS, fireGun, mkThrow, throwBoom, stepThrows, stepZones, mzStep, mzHurt, mzInput, NEWZ_IDS2: () => NEWZ_IDS, MV, ED_TOOLS, newLevelData, cleanLevelData, playCustom, MV_KINDS, MARVEL_MAPS, gmStep, gmPlayer, openShop, shopClick, shopRect, pauseBtns, canShop, SHOP_TABS, SHOP_PREV, SHOP_NEXT, shopPageItems, defBtn, shopBtn, modeTap, get shopOpen() { return shopOpen; }, get paused() { return paused; }, set paused(v) { paused = v; }, openParty, PARTY, makeParty, joinParty, PARTY_BTN, MODES_PARTY_BTN, INSTALL_BTN, LOB_GAME, LOB_GUNS, PARTY_GAMES, pickPartyGame, dqLocal, STORY, STORY_BOSS, storyBoss, maybeStory, closeStory, readChallenge, challengeLink, myResult, goalText, openChallenge, playChallenge, challengeVerdict, CHAL_BTN, sendBug, openBugBox, b64u, coop, waveMode, modeLevelMsg, enterMode, modeSnap, applyModeSnap, modeNet, modeWaitTick, hostGone, placeItem, boardName, wavePay, setupMode, applyRushReward, COOP_MAX, MR_PARTY, moreItems, openMore, openIntro, introNext, INTRO, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, rewardPending, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  drawLobbyParty, LOB_LEAVE_P, LOB_START, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, stuckTick, coachDraw, relayout, get LEFTY() { return LEFTY; }, set LEFTY(v) { LEFTY = v; }, get LOWFX() { return LOWFX; }, set LOWFX(v) { LOWFX = v; }, FPS, shareText, sendChat, drawChatBubble, chatRect, Chat, ChatFilter, chatOn, openChat, closeChat, chatArrived, tidyChat, chatSync, Rank, rankInfo, rankDelta, rankExpect, rankReward, RANK_AT, RANK_MAX, startRanked, openRank, drawRank, rankClick, RANK_PLAY, RANK_DIFF, RANK_BOARD_BTN, drawRankBadge, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
+window.DD = { Account, SUPA, RATE_NEED, rateOf, voteMap, drawBadge, drawVote, voteClick, voteLevel, VOTE_BTN, drawCustomEnd, OLV, Levels, drawLevels, loadLevelList, solid, SEA_ROWS, GEN_SEASONS, petByIndex, skinById, PET_BY, packSeasonPrizes, unpackSeasonPrizes, progStep, progShown, Season, PROG, classBanner, touchAbil, useClassPower, classStart, gentle, cgBoot, cgSync, cgCopyInvite, CGS, sendChat, COOP_MAX, newGame, CG, partyOn, guestUser, hotbarRects, onClick, onClickMenu, readInput, eatClick, classRect, MINE_BTN, lockSkins, lockClasses, lockPets, lockChats, clientWorld, muzzleAt, bulletShift, SKINS, NEWE5, CHAT, ICONS, drawIcon, drawAvatar, drawHeadGear, drawSkinFx, drawBackItem, petStart, pwApply, MZ_PETS, MZ_PW, mzPwStart, mzPetJob, spawnBoss, BOSS_DRAW, BOSS_DEFS, BOOK_BOSSES, MZ_BOSSES, bzSig, bzStep, updateEshots, drawBoss, MZ_ABILS, MZ_TRAITS, mzTick, useAbility, mzClassHit, mzHurtPlayer, classStart, GUN_LIST, SPECIAL_GUNS, throwItem, hurtZombie, killZombie, spawnZ, mzBurst, mzZone, mzBullet, mzHit, THROWS, fireGun, mkThrow, throwBoom, stepThrows, stepZones, mzStep, mzHurt, mzInput, NEWZ_IDS2: () => NEWZ_IDS, MV, ED_TOOLS, newLevelData, cleanLevelData, playCustom, MV_KINDS, MARVEL_MAPS, gmStep, gmPlayer, openShop, shopClick, shopRect, pauseBtns, canShop, SHOP_TABS, SHOP_PREV, SHOP_NEXT, shopPageItems, defBtn, shopBtn, modeTap, get shopOpen() { return shopOpen; }, get paused() { return paused; }, set paused(v) { paused = v; }, openParty, PARTY, makeParty, joinParty, PARTY_BTN, MODES_PARTY_BTN, INSTALL_BTN, LOB_GAME, LOB_GUNS, PARTY_GAMES, pickPartyGame, dqLocal, STORY, STORY_BOSS, storyBoss, maybeStory, closeStory, readChallenge, challengeLink, myResult, goalText, openChallenge, playChallenge, challengeVerdict, CHAL_BTN, sendBug, openBugBox, b64u, coop, waveMode, modeLevelMsg, enterMode, modeSnap, applyModeSnap, modeNet, modeWaitTick, hostGone, placeItem, boardName, wavePay, setupMode, applyRushReward, COOP_MAX, MR_PARTY, moreItems, openMore, openIntro, introNext, INTRO, BAR_SLOT, WEEKLY_BTN, weekKey, runDay, hitSpark, GUN_LOUD, BOSS_HIT, mercyHit, toTitle2: toTitle, lockerBack, LOCK, crateStart2: crateStart, MODE_GUN_POWER, diffBack, askMode, GUN_UP, gunDmgMul, rewardPending, Daily, dailyCatalog, DQ_EXTRA, MODES, ModeScores, beginMode, loadModeLevel, modeStep, modeSpawn, startWave, waveCleared, waveList, rushBoss, rushPickReward, finishDaily, modeBossDown, buildItem, siegeStep, houseX, causeInfo, netCause, shareText, shareRun, SHARE_BTN, MODES_BTN, openModes, chooseMode, rushToggle, RUSH_PICK, RUSH_GUNS, openModeRanks, MRANKS, utcDay, fmtRun, withSeed, modeAlive, hurtPlayer, onClick, DEF_ITEMS, DEF_WAVES, defBtn, waveBtn, respawnStep, RESPAWN_SEC, simStart, SIM_STAGE, ED_TOP, ED_PAL, ED_QUICK, ED_PAL_TABS, edChoose, edPalItems, palClick, drawEdBar, drawEdPalette, edToolIdx, gunFull, floorGunNear, takeFloorGun, MAX_GUNS, dropItem, pickup, DIFFS, Diff, dm, diffKey, diffClick, drawDiff, DIFF_CARD, LOB_DIFF, DIFF_KNEE, startRunNow, SQUAD, zScale, teamN, GUN_STAGE, dropTier, randomGun, rollLoot, openFurn, cleanLevelData, newLevelData, playCustom, spawnZombie, GM_TRAPS, GM_MOVERS, GM_EXTRAS, GM_KINDS, GmFail, gmMake, gmHurts, gmPlats, gmCircles, gmCrusher, gmIcicle, gmRopeEnd, gmSetup, gmZombies, gmPlayer, gmStep, gmReset, gmDrawOne, gmDraw, gmIcon, gmOpenSecret, easyMap, edIcon, fireHook, misDone, Rec, Awards, AW, awValue, awNeed, Season, SEASON_THEMES, SEASON_XP, Prestige, PRESTIGE_MAX, BOOK_BOSSES, BOOK_Z, BOOK_GUNS, BOOK_PLACES, PLACE_OF, BK, SEAS, drawBook, bookClick, bookKey, openBook, drawSeason, seasonClick, seasonKey, openSeason, seasonCard, SEASON_ALL, BOOK_TAB, BOOK_BTN, SEASON_BTN, bookPages, bookList, onLevelClear, DSTAGE, recTick, drawRecPop, recPack, CAREER_PRES, ACH_STAGES, silOf, b64Bit, bitsB64, fmtN, fmtTime, dropCoins, tryPlaceTurret, ROOM_MAX, ranksPages, cleanStage, LOCK_PREV, LOCK_NEXT, ACH, pv, trait, giveGun, PETS, PET_BY, PET_JOBS, petLine, petStart, petStep, drawPetBody, drawPet, crateStart, crateTap, crateT1, get CR2() { return CR; }, CRATE_X5, drawAvatar, dmgMult, maxHp, spawnZombie, CLASSES, CLASS_BY, TRAITS, classFxLines, classStart, useClassPower, weekend2x, coinMul, Bank, drawSkinFx, NEWE2, NEWE2_RAR, NEWE3, NEWE4, cvStyle: () => cv.style, zoneOf, newLevel, get mouse() { return mouse; }, fit, viewSize, touchReset, MapBag, pickMap, shoulder, rebuildNav, easyMap, easyTraps, easyGoals, easyPath, botFollow, buildBotNav, bodyNode2: bodyNode, atExit, acidY, chaseX, MISSIONS, MIS_JOBS, MIS_TWISTS, MisSeen, misSetup, misSpots, misStep, misText, misNet, misLocked, drawMission, MIS_HOW, misTarget, thinZombies, smoothDt, taps, PW, PW_EFF, PWSeen, pwOffer, pwApply, pwChoose, pwOpen, pwStep, pwLines, pwClick, pwKey, PW_CARD, drawPwPick, hookMax, get pwPick() { return pwPick; }, set pwPick(v) { pwPick = v; }, get pwPending() { return pwPending; }, set pwPending(v) { pwPending = v; }, remixWorld, LVSEED: () => LVSEED, BrokerRT, MQTTWS, mqttParse, mqttConnectPacket, bellKeys, BROKERS, ACH, Ach, awardRect, P2PMesh, P2P, LANGS, TR_ROWS, tr, trBuild, setLang, get LANG() { return LANG; }, langClick, LANG_BTN, drawLang, RARITY, CRATES, CRATE_DUP, NEWE_RAR, LOCK_TABS, crateRect, CRATE_PER, get CR() { return CR; }, set CR(v) { CR = v; }, NEWZ, NEWZ_IDS, zAbilities, zTouch, zapRing, zPaint,  PLAY_BTN, modeChip, drawTitleScreen,  botFollow, buildBotNav,  hooksOf, giveHook, initKillGoal, killZombie, levelObjective, atExit,  WORLDS, setWorld, curWorld: () => WORLD, curVariant: () => VARIANT,  SONGS, songFor, makeSong,  hurtBoss, OVER_MENU_BTN, CAREER_END, FINAL_BOSS, careerWin, careerKeepGoing, drawCareerWin,  BOSS_DEFS, BOSS_SPECIES, BOSS_DRAW, BOSS_VARIANTS, bossCan, drawBoss, drawBossSpecies,  openShop, closeShop, dropItem, explode, rollLoot, reviveP, readInput, KM_SOLO, placeTurret, killZombie, SHIELD, THROWS, THROW_BY, ABILS, ABIL_BY, useShield, throwItem, useAbility, stepThrows, stepZones, cycleThrow, hotbarSlots, equipAbility, buyAbility, shopItems, buyItem, snapOf, drawGear, drawAbilBar, hasThrows, healPlayer, hurtPlayer, hurtZombie,  zScale, bossChoose, toTitle, careerBtn, CAREER_CONT, CAREER_NEW, REW_BTN, spawnBoss, summonAdds, bossTier, Career, Streak, startCareer, careerRetry, openCareer, drawReward, rewardAct, DIFFSTEP, makeElite, hitTile, UNLOCK, upgradeType, spawnZ, scream, summonMinions, ED_OPT, ED_LETTERS, edOptRow, ED_OPT_DONE, drawEdOptions,  TILE: { E, S, P, BEAM, DOOR, B, GATE, SPIKE, PAD, CONV_L, CONV_R, ICE, ELEC, CRUMB, QSAND, LAVA, WATER, WINDL, WINDR, WINDUP, PISTON, BALL }, zoneOf, stepCrumbs, gustNow, seaY, setupHazards, ballPos, pistonOn, terrainStep, acidY, chaseX, elecOn, pullLever, pullNearLever, waveStep, exitStep, openGateG, groundTile, stepStatic, drawAnimWorld, drawAcidChase,  drawLobbyParty, LOB_LEAVE_P, LOB_START, teamN, ICONS, EMOTE_LIST, drawIcon, CHAT, CHAT_FREE, CHAT_SLOTS, stuckTick, coachDraw, relayout, get LEFTY() { return LEFTY; }, set LEFTY(v) { LEFTY = v; }, get LOWFX() { return LOWFX; }, set LOWFX(v) { LOWFX = v; }, FPS, shareText, genIslands, ISLE_LOOKS, mapChunk, chunks, genIsleArena, drawIslands, drawIsleBack, drawIsleFx, ISLE_WORLDS, sendChat, drawChatBubble, chatRect, Chat, ChatFilter, chatOn, openChat, closeChat, chatArrived, tidyChat, chatSync, Rank, rankInfo, rankDelta, rankExpect, rankReward, RANK_AT, RANK_MAX, startRanked, openRank, drawRank, rankClick, RANK_PLAY, RANK_DIFF, RANK_BOARD_BTN, drawRankBadge, drawHeadGear, drawBackItem, EMOTES, emotePose, drawDancer, emoteRect, emoteClick, DANCE_PREV, DANCE_NEXT, DANCE_PER, get dancePage() { return dancePage; }, set dancePage(v) { dancePage = v; }, get emoteMenu() { return emoteMenu; }, set emoteMenu(v) { emoteMenu = v; }, LOCK, LOCK_TAB, LOCK_PREV, LOCK_NEXT, chatCardRect, slotRect, SKIN_PER, CHAT_PER, LOB, lobFriend, lobFriends, enterLobby, onKey, get chatCd() { return chatCd; }, set chatCd(v) { chatCd = v; }, MAPS, MapBag, pickMap, ED, ED_TOOLS, ED_BAR, EDS, Drafts, Levels, MYL, MYL_NEW, OLV, cleanLevelData, newLevelData, levelHash, buildCustom, playCustom, leaveCustom, openEditor, editorClick, edValid, edCell, drawEditor, openMyLevels, myLevelsClick, mylRow, openLevels, playOnlineLevel, syncMyLevels, levelsClick, olvRow, loadLevelList, customEndClick, LVD_A, LVD_B, LVD_LIKE, LVD_REPORT, atExit, retryLevel, SKINS, Bank, Daily, dailyCatalog, myLook, skinById, skinsClick, skinRect, openRanks, RANKS, MENU_BACK, SFX, titleExtras, openSettings, PAUSE_BTNS, THEME_BOSS, BOSS_NEW_ATK, stepBoss, updateEshots, ZTYPES, hurtZombie, THEME_MONS, themeMon, shieldBlock, ZT_LIST, get G() { return G; }, get LV() { return LV; }, get screen() { return screen; }, set screen(v) { screen = v; }, tick, render, startRun, retryLevel, nextLevel, loadLevel,
   LEVELS, makeRng, Account, SUPA, openFriends, zTargets, Net, Inbox, enterLobby, BUILDINGS, BUILDING_ORDER, buildingKind, EVENT, EVENTS, eventFor, zLook, fit, VM, toVirt, get W() { return W; }, get H() { return H; }, TBTN, PAUSE_BTN, onClick, onKey, GUN_LIST, GUN_TIERS, MAX_GUNS, giveGun, randomGun, chainZap, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; }, get shopPage() { return shopPage; }, set shopPage(v) { shopPage = v; }, shopPageItems, shopClick, RTClient, drawRemote, toTitle, solid, solidOrPlat, navValid, buildNav, bodyNode, spawnZombie, rollLoot, readInput, keys, mouse, cam, T, STAND_H, isActive, CONFIG, newLevel, hurtPlayer, castRayHit, shopItems, buyItem, GUNS, maxHp, genBoss, EMOTES, startTutorial, TUT, TUT_BTN, openShop, closeShop, hotbarSlots, hotbarRects, activeSlot, onClick,
   onTouchStart, onTouchMove, onTouchEnd, joy, tHeld, TBTN, get touchUI() { return touchUI; }, set touchUI(v) { touchUI = v; }, get paused() { return paused; }, set paused(v) { paused = v; }, worldLive, idleInput, hudBtns, get shopOpen() { return shopOpen; } };
 </script>

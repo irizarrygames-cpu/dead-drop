@@ -10,7 +10,7 @@ global.requestAnimationFrame = () => {};
 let seed = 11; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'zombie.html'), 'utf8').split('<script>').pop().split('</script>')[0];
 eval(src);
-const D = window.DD, T = D.T; let fails = 0;
+const D = window.DD, T = D.T; D.CONFIG.islands = false; let fails = 0;
 D.CONFIG.missions = false; D.CONFIG.gimmicks = false; D.CONFIG.randomMaps = false; D.CONFIG.gentleFirst = false;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const In = o => Object.assign({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 }, o || {});
