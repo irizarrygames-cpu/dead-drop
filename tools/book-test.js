@@ -15,7 +15,7 @@ function boot(store, opt) {      // a fresh copy of the game, with this device s
   const ctx = { console, Math: M, Date: DateX, JSON, Promise, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, performance, TextEncoder, TextDecoder, crypto: globalThis.crypto, URL, Uint8Array, Float32Array, Float64Array, Int32Array, Uint32Array, Uint16Array, Map, Set, WeakMap, Proxy, Symbol, Array, Object, String, Number, Boolean, RegExp, Error, isFinite, parseInt, parseFloat, Infinity, NaN, BigInt,
     document: { getElementById: el, createElement: el, body: el(), head: el(), addEventListener() {}, fonts: { load: () => Promise.resolve() }, visibilityState: 'visible' }, addEventListener() {}, innerWidth: 960, innerHeight: 540, localStorage: ls, requestAnimationFrame() {}, navigator: { userAgent: 'node', getGamepads: () => [] }, location: { protocol: 'http:', search: opt.search || '', hostname: 'localhost' },
     fetch: () => Promise.reject(new Error('offline')), matchMedia: () => ({ matches: false, addEventListener() {} }) };
-  ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(SRC, ctx, { timeout: 60000 }); const D = ctx.DD; D.CONFIG.weekend2x = false; D.CONFIG.askDifficulty = false; D.Diff.cur = 0; return D;
+  ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(SRC, ctx, { timeout: 60000 }); const D = ctx.DD; D.CONFIG.weekend2x = false; D.CONFIG.lives = 1; D.CONFIG.askDifficulty = false; D.Diff.cur = 0; return D;
 }
 const In = o => Object.assign({ x: 0, jump: false, down: false, sprint: false, shoot: false, rope: false, use: false, heal: false, reload: false, swap: false, special: false, swapTo: 0, wheel: 0, aimMode: 'auto', aim: 0, aimX: 0, aimY: 0 }, o || {});
 const T = 32;

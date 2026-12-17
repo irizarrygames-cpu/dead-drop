@@ -44,4 +44,13 @@ ok(new Set([1, 2, 3, 4, 5, 6].map(snap)).size === 6, 'a different seed gives a c
   let flags = 0; for (let s = 0; s < 60; s++) { D.G.stage = 12; D.loadLevel(0, false, 900 + s, s); flags += (D.LV.gm || []).filter(g => g.k === 'flag').length; } ok(!flags, 'no checkpoint flags in any level');
   p.hp = 1; p.inv = 0; p.cp = { x: 0, y: 0 }; D.hurtPlayer(p, 50, 0, true); ok(p.dead || p.downed, 'there is no checkpoint revive'); }
 { let err = ''; try { for (let s = 0; s < 12; s++) { D.toTitle(); D.startRunNow(1); D.G.stage = 1 + s; D.loadLevel(0, false, s + 3, (s * 71) % D.MAPS.length); for (let i = 0; i < 120; i++) { D.tick(1 / 60, [D.readInput(0)]); if (i % 30 === 0) D.render(); } } } catch (e) { err = e.message; } ok(!err, 'island levels run and draw ' + err); }
+// three hearts when playing alone; groups keep reviving each other
+{ const die = () => { const p = D.G.players[0]; p.inv = 0; p.petRev = 0; p.phoenix = false; p.cls = null; p.petfx = {}; p.petGuard = 0; p.shield = 0; D.hurtPlayer(p, 9999, 0, true); for (let i = 0; i < 260 && D.G.deadT > 0; i++) D.tick(1 / 60, [D.readInput(0)]); return p; };
+  D.Bank.cls = null; D.Bank.pet = null; D.toTitle(); D.startRunNow(1); D.pwPick = null; D.pwPending = false; for (let i = 0; i < 20; i++) D.tick(1 / 60, [D.readInput(0)]);
+  ok(D.hearts() && D.G.lives === 3, 'playing alone starts with 3 hearts'); let p = die(); ok(D.screen === 'play' && D.G.lives === 2 && !p.dead && p.hp === D.maxHp(p), 'first death: one heart gone, back on your feet with full health');
+  p = die(); ok(D.screen === 'play' && D.G.lives === 1, 'second death: last heart'); let err = ''; try { D.render(); } catch (e) { err = e.message; } ok(!err, 'the hearts draw ' + err);
+  p = die(); ok(D.screen === 'over' && D.G.lives === 0, 'third death: game over');
+  D.G.endT = 1; D.onKey('Space'); D.onKey('KeyR'); ok(D.screen === 'over', 'there is no TRY AGAIN any more'); err = ''; try { D.render(); } catch (e) { err = e.message; } ok(!err, 'the game over screen draws ' + err);
+  D.onKey('Enter'); ok(D.screen === 'title', 'ENTER goes to the menu');
+  D.startRunNow(2); D.pwPick = null; D.pwPending = false; ok(!D.hearts() && !D.soloOver(), 'with a group there are no hearts: you revive each other'); D.toTitle(); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);

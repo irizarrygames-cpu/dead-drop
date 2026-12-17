@@ -9,7 +9,7 @@ const el = () => new Proxy({ style: {}, getContext: () => noop, addEventListener
 const store = {}, ctx = { console, setTimeout, clearTimeout, queueMicrotask, setInterval: () => 0, clearInterval() {}, requestAnimationFrame() {}, addEventListener: (e, f) => { (L[e] = L[e] || []).push(f); }, innerWidth: 960, innerHeight: 540,
   document: { getElementById: el, createElement: el }, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
 ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext('(function(){' + SRC + '\n})();', ctx);
-const D = ctx.DD; D.CONFIG.askDifficulty = false; D.CONFIG.missions = false; D.CONFIG.gentleFirst = false;
+const D = ctx.DD; D.CONFIG.lives = 1; D.CONFIG.askDifficulty = false; D.CONFIG.missions = false; D.CONFIG.gentleFirst = false;
 const fire = (type, e) => (L[type] || []).forEach(f => f(Object.assign({ preventDefault() {} }, e)));
 
 const step = n => { for (let i = 0; i < n; i++) D.tick(1 / 60, [D.readInput(0)]); };

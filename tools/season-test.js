@@ -8,7 +8,7 @@ const el = () => new Proxy({ style: {}, getContext: () => noop, addEventListener
 const store = {}, ctx = { console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame() {}, addEventListener() {}, innerWidth: 960, innerHeight: 540,
   document: { getElementById: el, createElement: el }, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
 ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext('(function(){' + SRC + '\n})();', ctx);
-const D = ctx.DD, S = D.Season; D.CONFIG.askDifficulty = false; D.CONFIG.missions = false; D.CONFIG.gentleFirst = false;
+const D = ctx.DD, S = D.Season; D.CONFIG.askDifficulty = false; D.CONFIG.lives = 1; D.CONFIG.missions = false; D.CONFIG.gentleFirst = false;
 const id = k => { const m = 11 + k, y = 2026 + Math.floor(m / 12); return y + '-' + String((m % 12) + 1).padStart(2, '0'); };
 // 100 years from December 2026
 { const names = new Set(), skins = new Set(), pets = new Set(), sid = new Set(), looks = new Set(); let bad = 0;

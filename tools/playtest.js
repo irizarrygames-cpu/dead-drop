@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), tsrc = fs.readFileSync(path.join(__dirname, 'zombie-test.js'), 'utf8');
 const RUNS = +process.argv[2] || 30, LAST = +process.argv[3] || 5;
 eval(tsrc.slice(0, tsrc.indexOf('const sig =')).replace('const D = window.DD, T = D.T,', 'var D = window.DD, T = D.T,') + `
-D.CONFIG.missions = true; D.CONFIG.easyPaths = true; D.CONFIG.calmer = true; D.CONFIG.randomMaps = true; if (process.argv[4]) { D.Bank.clsOwned = D.CLASSES.map(c => c.id); D.Bank.cls = D.CLASSES.find(c => c.name === process.argv[4]).id; } D.touchUI = true; const HK = 5;
+D.CONFIG.islands = true; D.CONFIG.missions = true; D.CONFIG.easyPaths = true; D.CONFIG.calmer = true; D.CONFIG.randomMaps = true; if (process.argv[4]) { D.Bank.clsOwned = D.CLASSES.map(c => c.id); D.Bank.cls = D.CLASSES.find(c => c.name === process.argv[4]).id; } D.touchUI = true; const HK = 5;
 function navFor() { const em = D.easyMap(), nav = { rev: Array.from({ length: em.n }, () => []), cost: new Float64Array(em.n), next: new Int32Array(em.n), kind: new Uint8Array(em.n), goal: -1, at: -9 }, got = em.from([em.start]);
   for (let a = 0; a < em.n; a++) if (got[a]) { const x = a % em.w, y = (a / em.w) | 0, air = !em.sp(x, y + 1); em.next(x, y, (bx, by) => { const dx = Math.abs(bx - x), dy = y - by, k = dx > 8 || dy > 8 ? 7 : air ? 6 : dy > 0 ? (dx > 2 ? 3 : 2) : dx >= 2 ? 3 : dy === 0 ? 1 : 4; nav.rev[by * em.w + bx].push([a, k, (k === 1 || k === 6 ? 1 : 2.5 + dx * 0.4 + Math.abs(dy) * 0.5)]); }); }
   return nav; }
@@ -26,7 +26,7 @@ for (let st = 1; st <= LAST; st++) for (let run = 0; run < RUNS; run++) {
     const dn = D.bodyNode2(p), dc = p.bot2.flow && dn >= 0 ? p.bot2.flow.cost[dn] : 1e9; if (dc < best - 0.5) { best = dc; bestF = f; } if (f - bestF > 240 && wild <= 0) { wild = 40 + (f % 60); wr = { x: f % 2 ? 1 : -1, j: true }; best = 1e9; bestF = f; p.bot2.avoid = null; p.bot2.move = null; }
     if (wild > 0) { wild--; r.x = wr.x; r.jump = wild % 50 > 18; if (!wild && p.bot2.flow) { p.bot2.flow.goal = -1; p.bot2.flow.at = -9; } } else if (p.zone === 'water') { r.jump = p.y > target.y + 4; }
     const sh = D.shoulder ? D.shoulder(p) : { x: p.x + 13, y: p.y + 20 }; r.shoot = G.zs.some(z => !z.dead && Math.abs(z.x - p.x) < 430 && Math.abs(z.y - p.y) < 200) || (M && M.job === 'targets'); r.aimMode = 'auto';
-    if (p.hp < hp0) lost += hp0 - p.hp; hp0 = p.hp;
+    if (p.hp < hp0) { lost += hp0 - p.hp; const k = (p.cause && p.cause.k) || '?'; (R.by || (R.by = {}))[k] = (R.by[k] || 0) + hp0 - p.hp; } hp0 = p.hp;
     if (p.hp < 45 && p.bandages > 0 && f % 30 === 0) r.heal = true;
     D.tick(1 / 60, [r]); if (D.screen !== 'play') break;
   }
@@ -34,5 +34,5 @@ for (let st = 1; st <= LAST; st++) for (let run = 0; run < RUNS; run++) {
   R.hpLost += lost + (p.hp < hp0 ? hp0 - p.hp : 0); if (G.mis) { if (G.mis.state === 'done' || G.mis.state === 'go') R.misDone++; else if (G.mis.state === 'fail') R.misFail++; }
 }
 for (let st = 1; st <= LAST; st++) { const R = res[st], n = R.runs || 1; console.log('stage ' + st + ': died ' + Math.round(100 * R.died / n) + '%, HP lost ' + Math.round(R.hpLost / n) + ', ' + (R.zombies / n).toFixed(0) + ' zombies (' + (R.perScreen / n).toFixed(1) + ' per screen), level time ' + Math.round(R.time / Math.max(1, n - R.died)) + ' s, missions done ' + R.misDone + ' failed ' + R.misFail + ' of ' + n); }
-console.log(JSON.stringify(Object.fromEntries(Object.entries(res).map(([k, v]) => [k, v.jobs])))); process.exit(0);
+console.log('damage from: ' + JSON.stringify(Object.fromEntries(Object.entries(res).map(([k, v]) => [k, v.by])))); process.exit(0);
 `);
