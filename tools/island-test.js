@@ -53,4 +53,10 @@ ok(new Set([1, 2, 3, 4, 5, 6].map(snap)).size === 6, 'a different seed gives a c
   D.G.endT = 1; D.onKey('Space'); D.onKey('KeyR'); ok(D.screen === 'over', 'there is no TRY AGAIN any more'); err = ''; try { D.render(); } catch (e) { err = e.message; } ok(!err, 'the game over screen draws ' + err);
   D.onKey('Enter'); ok(D.screen === 'title', 'ENTER goes to the menu');
   D.startRunNow(2); D.pwPick = null; D.pwPending = false; ok(!D.hearts() && !D.soloOver(), 'with a group there are no hearts: you revive each other'); D.toTitle(); }
+// boss fights: rocks overhead to grapple, everywhere in the arena
+{ let bad = [], n = 0, few = 99; D.MAPS.forEach((m, id) => { if (m.gen !== 2) return; for (let s = 0; s < 3; s++) { D.G.stage = 5; D.loadLevel(2, false, 400 + s * 71 + id, id); const L = D.LV; if (!L.islands) continue; n++;
+      const rocks = L.islands.filter(i => i.rock); few = Math.min(few, rocks.length);
+      for (let x = 3; x < L.w - 3; x += 3) { const near = rocks.some(r => Math.hypot((r.x + 1.5 - x) * T, (14 - r.y) * T) < 500); if (!near) { bad.push(id + ':' + x); break; } } } });
+  ok(n > 0 && few >= 5 && !bad.length, 'every boss arena has rocks to grapple from anywhere on the floor (' + n + ' arenas, at least ' + few + ' rocks) ' + bad.slice(0, 6).join(' ')); }
+{ D.G.stage = 5; D.loadLevel(2, false, 99, D.MAPS.findIndex(m => m.gen === 2)); const r = D.LV.islands.find(i => i.rock); ok(D.solid(r.x, r.y) && D.solid(r.x + 2, r.y), 'the rocks are solid, so the grapple catches them'); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED'); process.exit(fails ? 1 : 0);
