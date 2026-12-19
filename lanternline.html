@@ -35,6 +35,7 @@ button.seal{background-image:var(--seal);color:#fff0cf;font-size:27px;padding:12
 .cards{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:16px 0 8px}
 button.post{width:180px;padding:9px 9px 11px;background-image:var(--card)}
 .post img{display:block;width:100%;border:2px solid #2b1d12;margin-bottom:5px}
+.post.land{width:220px;padding:9px 9px 11px;background:var(--card) center/100% 100%;transform:rotate(1deg)}
 .post b{display:block;font-size:15px;line-height:1.2}.post small{display:block;font-size:12px;color:#6d5a3d}
 .keys{display:grid;grid-template-columns:auto auto;gap:3px 14px;justify-content:center;text-align:left;margin:12px auto;font-size:14px;font-weight:bold}
 .keys b{color:#8c2a1c;text-align:right}
@@ -65,7 +66,7 @@ button.gun{padding:6px;font-size:13px;line-height:1.2}button.gun img{width:88px;
 @media (orientation:portrait){body.touch #turn{display:flex}}
 body.touch #hint{bottom:auto;top:58px;font-size:12px;max-width:46vw;padding:7px 16px}
 body.touch #toast{font-size:19px;top:25%}
-@media (max-height:560px){.sheet{padding:14px 24px 18px}#logo canvas{width:62%}.post img{display:none}button.post{width:150px}.scrawl{font-size:14px;margin:2px 0 6px}button.seal{font-size:21px;padding:8px 36px}button{font-size:15px;padding:8px 18px}.cards{margin:8px 0 4px}h2{font-size:28px}.keys{font-size:12px;margin:6px auto}.opt{margin:5px 0;font-size:14px}.tally{font-size:15px;margin:2px 0 6px}}
+@media (max-height:560px){.post.land img{display:none}.sheet{padding:14px 24px 18px}#logo canvas{width:62%}.post img{display:none}button.post{width:150px}.scrawl{font-size:14px;margin:2px 0 6px}button.seal{font-size:21px;padding:8px 36px}button{font-size:15px;padding:8px 18px}.cards{margin:8px 0 4px}h2{font-size:28px}.keys{font-size:12px;margin:6px auto}.opt{margin:5px 0;font-size:14px}.tally{font-size:15px;margin:2px 0 6px}}
 #nogl{display:none;position:fixed;inset:0;padding:40px;text-align:center;color:#e6d6b0}
 </style>
 </head>
@@ -114,17 +115,19 @@ function makeLevel(def) {
     island(x0, x1, z0, z1, top, opt) {
       opt = opt || {};
       const th = opt.th || 1.4;
-      B.box(x0, top - th, z0, x1, top, z1, 'grass', [0.36, 0.62, 0.27]);
+      const land = L.theme;
+      B.box(x0, top - th, z0, x1, top, z1, land ? land.top : 'grass', land ? land.tc : [0.36, 0.62, 0.27]);
       let ax = x0, bx = x1, az = z0, bz = z1, y = top - th;
       const layers = opt.layers === undefined ? 3 : opt.layers;
       for (let i = 0; i < layers; i++) {
         const sx = (bx - ax) * (0.11 + R() * 0.07), sz = (bz - az) * (0.11 + R() * 0.07), h = 1.3 + R() * 1.5;
         ax += sx; bx -= sx; az += sz; bz -= sz;
         const k = 1 - i * 0.12;
-        B.box(ax, y - h, az, bx, y, bz, 'rock', [0.47 * k, 0.37 * k, 0.33 * k]);
+        const rc = land ? land.rc : [0.47, 0.37, 0.33];
+        B.box(ax, y - h, az, bx, y, bz, 'rock', [rc[0] * k, rc[1] * k, rc[2] * k]);
         y -= h;
       }
-      const n = Math.min(260, Math.floor((x1 - x0) * (z1 - z0) * (opt.tufts === undefined ? 1.1 : opt.tufts)));
+      const n = land && !land.tuft ? 0 : Math.min(260, Math.floor((x1 - x0) * (z1 - z0) * (opt.tufts === undefined ? 1.1 : opt.tufts)));
       for (let i = 0; i < n; i++) L.tufts.push([x0 + 0.3 + R() * (x1 - x0 - 0.6), top, z0 + 0.3 + R() * (z1 - z0 - 0.6), R(), R()]);
     },
     stone(x0, x1, y0, y1, z0, z1, col) { return B.box(x0, y0, z0, x1, y1, z1, 'stone', col || [0.72, 0.66, 0.56]); },
@@ -330,12 +333,26 @@ function tidy(L) {
   /* lockers and crates matter, so they are moved to the nearest clear floor instead */
   for (const c of L.cont) {
     const box = c.box;
-    if (!clash([box], [box]) && floored(box)) continue;
+    const onDead = () => L.spawns.some(s => Math.abs(s.p[1] - box.min[1]) < 2.5 && s.p[0] > box.min[0] - 0.7 && s.p[0] < box.max[0] + 0.7 && s.p[2] > box.min[2] - 0.7 && s.p[2] < box.max[2] + 0.7);
+    /* nor on the walking line through a random map */
+    const onPath = () => {
+      if (!L.theme) return false;
+      const x = (box.min[0] + box.max[0]) / 2, z = (box.min[2] + box.max[2]) / 2;
+      let a = L.start;
+      for (const step of L.route) {
+        if (!step.to) continue;
+        const b = step.to, dx = b[0] - a[0], dz = b[2] - a[2], len = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / len));
+        if (Math.abs(b[1] - box.min[1]) < 1.5 && Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z) < 1.15) return true;
+        a = b;
+      }
+      return false;
+    };
+    if (!clash([box], [box]) && floored(box) && !onDead() && !onPath()) continue;
     const min = box.min.slice(), max = box.max.slice(), p = c.p.slice();
     search: for (let d = 0.3; d < 6; d += 0.3) for (let k = 0; k < 16; k++) {
       const dx = Math.cos(k * 0.3927) * d, dz = Math.sin(k * 0.3927) * d;
       box.min = [min[0] + dx, min[1], min[2] + dz]; box.max = [max[0] + dx, max[1], max[2] + dz];
-      if (!clash([box], [box]) && floored(box)) { c.p = [p[0] + dx, p[1], p[2] + dz]; break search; }
+      if (!clash([box], [box]) && floored(box) && !onDead() && !onPath()) { c.p = [p[0] + dx, p[1], p[2] + dz]; break search; }
       box.min = min.slice(); box.max = max.slice();
     }
   }
@@ -423,8 +440,32 @@ function raycast(L, o, d, range) {
 }
 function lookDir(yaw, pitch) { const c = Math.cos(pitch); return [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]; }
 /* what the hook would grab right now: centre ray first, then a little aim help */
-function aimHook(L, eye, yaw, pitch) {
+/* on phones the hook also reaches for something useful near where you point */
+function hookHelp(L, eye, yaw, pitch) {
+  const feet = eye[1] - CFG.eye;
+  let best = null, score = 9;
+  for (const off of [0.045, 0.09, 0.14, 0.2]) for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, h = raycast(L, eye, lookDir(yaw + Math.cos(a) * off / Math.max(0.35, Math.cos(pitch)), pitch + Math.sin(a) * off), CFG.hookRange);
+    if (!h || !h.box.hook || h.t < 3) continue;
+    const under = h.n[1] > 0 && h.p[1] < feet + 0.6;
+    if (under) continue;
+    /* hook stones first, then the lips of ledges you can pull yourself over */
+    const stone = h.box.mat === 'rune', lip = !stone && h.n[1] === 0 && h.box.max[1] - h.p[1] < 1.6 && h.box.max[1] > feet + 1;
+    const value = off - (stone ? 0.1 : lip ? 0.06 : h.p[1] > feet + 2 ? 0.02 : 0);
+    if (value < score) {
+      score = value; best = h;
+      if (lip) best = { t: h.t, n: h.n, box: h.box, p: [h.p[0], Math.max(h.p[1], h.box.max[1] - 0.3), h.p[2]] };
+    }
+  }
+  return best;
+}
+function aimHook(L, eye, yaw, pitch, help) {
   const first = raycast(L, eye, lookDir(yaw, pitch), CFG.hookRange);
+  if (help) {
+    /* pointing right at a stone or a wall is left alone; the floor, the sky or a near miss gets help */
+    const good = first && first.box.hook && first.t > 3 && (first.box.mat === 'rune' || (first.n[1] === 0 && first.box.max[1] > eye[1] - 0.6));
+    if (!good) { const h = hookHelp(L, eye, yaw, pitch); if (h) return { hit: h, ok: true, helped: true }; }
+  }
   if (first && first.box.hook && first.t > 1.2) return { hit: first, ok: true };
   if (first && !first.box.hook && first.t < 12) return { hit: first, ok: false };
   for (const r of [0.025, 0.05]) {
@@ -581,7 +622,7 @@ function step(G, inp, dt) {
   const prey = hookPressed ? hookZombie(G, eyeOf(p), inp.yaw, inp.pitch) : null;
   if (prey) yank(G, prey);
   else if (hookPressed) {
-    const aim = aimHook(L, eyeOf(p), inp.yaw, inp.pitch);
+    const aim = aimHook(L, eyeOf(p), inp.yaw, inp.pitch, inp.hookAssist);
     if (aim.ok) {
       p.knockT = 0; /* the rope saves you from a shove */
       const h = aim.hit, m = h.box.mover || null;
@@ -1445,6 +1486,78 @@ function yank(G, z, by) {
   if (!by) { G.whip = { z, t: 0.28 }; G.events.push({ k: 'yank', p: [z.pos[0], z.pos[1] + 1, z.pos[2]] }); }
 }
 
+/* ---------- fifty lands ----------
+   Each has its own ground, rock, sky, weather, favourite crossings and a landmark built from solid pieces.
+   A landmark builder gets K: K.b(x0,y0,z0, x1,y1,z1, mat, colour) a block, K.c(x,z,r, y0,y1, mat, colour) a post,
+   K.k(...) a cone and K.o(...) a ball, all measured from a spot on the floor, within 2.2 of it. */
+const C = {
+  sand: [0.93, 0.76, 0.46], tan: [0.8, 0.62, 0.4], wood: [0.56, 0.38, 0.22], dwood: [0.34, 0.23, 0.15], white: [0.94, 0.94, 0.92], snow: [0.9, 0.94, 1.0], ice: [0.62, 0.86, 1.0], grey: [0.62, 0.62, 0.66], dgrey: [0.28, 0.28, 0.32], black: [0.13, 0.11, 0.14],
+  red: [0.8, 0.22, 0.16], orange: [0.95, 0.52, 0.14], yellow: [0.98, 0.84, 0.26], green: [0.3, 0.6, 0.24], dgreen: [0.18, 0.42, 0.22], lime: [0.6, 0.85, 0.2], teal: [0.2, 0.68, 0.66], blue: [0.24, 0.44, 0.84], purple: [0.56, 0.32, 0.8], pink: [0.96, 0.6, 0.74], brown: [0.45, 0.3, 0.2], gold: [0.96, 0.74, 0.24], bone: [0.92, 0.88, 0.74], brick: [0.66, 0.3, 0.22], glow: [1.0, 0.7, 0.25], cyan: [0.4, 0.95, 1.0], magenta: [1.0, 0.35, 0.8]
+};
+/* small shared parts */
+const trunkTop = (K, h, r, col, top, tr, th) => { K.c(0, 0, r, 0, h, 'wood', col); K.o(0, 0, tr, h - 0.1, h + th, 'leaf', top); };
+const fourPosts = (K, hw, h, mat, col) => { for (const x of [-hw, hw]) for (const z of [-hw, hw]) K.b(x - 0.15, 0, z - 0.15, x + 0.15, h, z + 0.15, mat, col); };
+/* name, ground, ground colour, rock colour, stone colour, sky top, horizon, sunlight, sun height, fog, weather, tuft colour, crossings, landmark */
+const LAND = (n, top, tc, rc, sc, st, sh, sl, se, fog, weather, tuft, cross, mark) => ({ n, top, tc, rc, sc, st, sh, sl, se, fog, weather, tuft, cross: cross.split(' '), mark });
+const LANDS = [
+  LAND('Dunes', 'sand', C.sand, [0.74, 0.5, 0.3], [0.9, 0.7, 0.45], [0.3, 0.55, 0.9], [1.0, 0.86, 0.6], [1.4, 1.14, 0.8], 0.8, 0.005, 'sand', null, 'hop drop chasm wall', K => { K.b(-1.9, 0, -1.2, 1.9, 0.6, 1.2, 'sand', C.sand); K.b(-1.2, 0.6, -0.8, 1.1, 1.1, 0.7, 'sand', C.sand); K.c(1.3, 0.3, 0.22, 0.6, 2.6, 'bone', C.bone); K.b(0.7, 2.0, 0.15, 1.3, 2.25, 0.45, 'bone', C.bone); }),
+  LAND('Tundra', 'snow', C.snow, [0.46, 0.55, 0.68], [0.7, 0.76, 0.86], [0.34, 0.52, 0.76], [0.84, 0.9, 0.96], [0.95, 0.98, 1.05], 0.5, 0.007, 'snow', null, 'hop bridge steps lift', K => { K.o(0, 0, 1.7, 0, 1.9, 'snow', C.snow); K.b(-0.5, 0, 1.2, 0.5, 0.9, 2.0, 'snow', C.ice); K.c(-1.6, -1.3, 0.1, 0, 2.4, 'wood', C.dwood); K.b(-1.55, 1.7, -1.34, -0.7, 2.35, -1.26, 'plain', C.red); }),
+  LAND('Jungle', 'grass', [0.2, 0.55, 0.2], [0.36, 0.3, 0.2], [0.5, 0.56, 0.4], [0.2, 0.5, 0.56], [0.72, 0.88, 0.6], [1.15, 1.1, 0.75], 0.75, 0.009, 'spores', [0.22, 0.6, 0.2], 'bridge climb elevator swing', K => { trunkTop(K, 3.6, 0.45, C.brown, [0.16, 0.5, 0.2], 1.9, 1.6); K.o(1.3, 1.1, 0.8, 0, 0.9, 'leaf', [0.24, 0.62, 0.2]); K.b(-0.9, 0, -0.3, -0.45, 1.2, 0.3, 'wood', C.brown); }),
+  LAND('Ashlands', 'mud', [0.3, 0.25, 0.25], [0.22, 0.16, 0.16], [0.36, 0.3, 0.3], [0.12, 0.05, 0.08], [0.85, 0.28, 0.12], [1.3, 0.55, 0.3], 0.3, 0.008, 'ash', null, 'chasm swing hop lift', K => { K.k(0, 0, 2.0, 0, 3.0, 'rock', C.dgrey); K.c(0, 0, 0.45, 2.1, 2.55, 'glow', [1, 0.4, 0.08]); K.b(1.2, 0, 1.0, 2.0, 0.35, 1.7, 'glow', [1, 0.3, 0.05]); }),
+  LAND('Crystal Hollows', 'crystal', [0.42, 0.34, 0.66], [0.3, 0.22, 0.46], [0.5, 0.44, 0.72], [0.05, 0.02, 0.16], [0.36, 0.2, 0.56], [0.7, 0.6, 1.1], 0.55, 0.007, 'fireflies', null, 'swing elevator chasm hop', K => { K.k(0, 0, 0.75, 0, 3.8, 'glow', C.magenta); K.k(1.2, 0.5, 0.45, 0, 2.2, 'glow', C.cyan); K.k(-1.1, 0.8, 0.5, 0, 1.7, 'glow', C.purple); K.k(-0.6, -1.3, 0.35, 0, 1.3, 'glow', C.cyan); }),
+  LAND('Bone Fields', 'bone', [0.72, 0.64, 0.5], [0.44, 0.36, 0.3], [0.8, 0.76, 0.66], [0.3, 0.3, 0.4], [0.82, 0.66, 0.5], [1.15, 0.95, 0.75], 0.45, 0.008, 'none', null, 'bridge hop wall drop', K => { for (let i = -2; i <= 2; i++) { for (const x of [-1.5, 1.5]) K.b(x - 0.14, 0, i * 0.7 - 0.12, x + 0.14, 2.1 - Math.abs(i) * 0.25, i * 0.7 + 0.12, 'bone', C.bone); } K.b(-0.25, 0, -1.6, 0.25, 0.4, 1.6, 'bone', C.bone); }),
+  LAND('Mushroom Grove', 'mud', [0.34, 0.26, 0.42], [0.28, 0.2, 0.34], [0.54, 0.44, 0.6], [0.08, 0.06, 0.2], [0.34, 0.42, 0.5], [0.6, 0.75, 1.0], 0.5, 0.009, 'spores', [0.5, 0.3, 0.62], 'hop steps elevator lift', K => { K.c(0, 0, 0.4, 0, 2.6, 'plain', C.bone); K.o(0, 0, 1.9, 2.4, 3.5, 'plain', C.red); K.c(1.5, 1.2, 0.18, 0, 1.0, 'plain', C.bone); K.o(1.5, 1.2, 0.7, 0.9, 1.45, 'glow', C.cyan); }),
+  LAND('Autumn Woods', 'grass', [0.62, 0.42, 0.16], [0.42, 0.28, 0.2], [0.68, 0.56, 0.44], [0.3, 0.42, 0.66], [0.98, 0.72, 0.46], [1.3, 0.88, 0.55], 0.4, 0.006, 'leaves', [0.82, 0.48, 0.12], 'bridge climb hop ferry', K => { trunkTop(K, 2.6, 0.3, C.dwood, C.orange, 1.6, 2.0); K.o(1.4, -0.9, 0.9, 0, 0.8, 'leaf', C.red); K.c(-1.4, 1.1, 0.5, 0, 0.55, 'wood', C.wood); }),
+  LAND('Blossom Court', 'grass', [0.46, 0.66, 0.34], [0.5, 0.4, 0.4], [0.86, 0.8, 0.8], [0.42, 0.62, 0.92], [1.0, 0.84, 0.88], [1.25, 1.05, 1.0], 0.65, 0.005, 'petals', [0.5, 0.74, 0.36], 'bridge steps swing ferry', K => { trunkTop(K, 2.4, 0.26, C.dwood, C.pink, 1.7, 1.7); K.c(-1.5, 1.3, 0.18, 0, 1.1, 'stone', C.grey); K.b(-1.85, 1.1, 0.95, -1.15, 1.6, 1.65, 'glow', C.glow); K.b(-2.0, 1.6, 0.8, -1.0, 1.82, 1.8, 'stone', C.grey); }),
+  LAND('Sunken Swamp', 'mud', [0.3, 0.36, 0.16], [0.24, 0.24, 0.14], [0.42, 0.46, 0.34], [0.14, 0.22, 0.18], [0.46, 0.56, 0.3], [0.75, 0.85, 0.5], 0.35, 0.012, 'fireflies', [0.42, 0.56, 0.18], 'hop bridge ferry drop', K => { K.c(0, 0, 0.5, 0, 3.0, 'wood', [0.24, 0.2, 0.14]); K.b(-1.7, 1.9, -0.15, -0.4, 2.15, 0.15, 'wood', [0.24, 0.2, 0.14]); K.b(0.4, 2.4, -0.12, 1.6, 2.6, 0.12, 'wood', [0.24, 0.2, 0.14]); K.c(1.2, 1.2, 0.8, 0, 0.2, 'glow', [0.4, 0.7, 0.1]); }),
+  LAND('Old Cemetery', 'grass', [0.26, 0.36, 0.24], [0.28, 0.26, 0.3], [0.56, 0.56, 0.62], [0.02, 0.03, 0.1], [0.18, 0.2, 0.34], [0.55, 0.65, 0.95], 0.55, 0.01, 'fireflies', [0.3, 0.42, 0.26], 'wall climb chasm bridge', K => { K.b(-1.3, 0, -0.9, 1.3, 1.9, 0.9, 'stone', C.grey); K.b(-1.5, 1.9, -1.1, 1.5, 2.2, 1.1, 'stone', C.dgrey); K.b(-0.4, 0, 0.9, 0.4, 1.3, 1.0, 'iron', C.black); K.b(-0.1, 2.2, -0.1, 0.1, 3.1, 0.1, 'stone', C.grey); K.b(-0.4, 2.65, -0.1, 0.4, 2.85, 0.1, 'stone', C.grey); }),
+  LAND('Castle Ruins', 'cobble', [0.6, 0.58, 0.56], [0.42, 0.38, 0.38], [0.7, 0.66, 0.62], [0.26, 0.42, 0.72], [0.8, 0.8, 0.86], [1.15, 1.05, 0.9], 0.6, 0.006, 'none', null, 'wall elevator swing climb', K => { K.c(0, 0, 1.4, 0, 3.8, 'stone', C.grey); for (let i = 0; i < 6; i++) { const x = Math.cos(i * 1.047) * 1.15, z = Math.sin(i * 1.047) * 1.15; K.b(x - 0.28, 3.8, z - 0.28, x + 0.28, 4.4, z + 0.28, 'stone', C.grey); } K.b(1.2, 0, -0.4, 2.1, 1.6, 0.4, 'stone', C.grey); }),
+  LAND('Harbour Docks', 'plank', [0.56, 0.4, 0.26], [0.24, 0.3, 0.34], [0.56, 0.54, 0.52], [0.2, 0.38, 0.62], [0.72, 0.82, 0.88], [1.1, 1.0, 0.85], 0.45, 0.008, 'rain', null, 'ferry lift bridge swing', K => { K.b(-1.4, 0, -0.9, -0.2, 1.1, 0.3, 'wood', C.wood); K.b(0.1, 0, -0.6, 1.1, 0.9, 0.4, 'wood', C.dwood); K.b(-1.2, 1.1, -0.7, -0.4, 1.9, 0.1, 'wood', C.wood); K.c(1.4, 1.3, 0.14, 0, 3.6, 'wood', C.dwood); K.b(-0.4, 3.35, 1.18, 1.55, 3.55, 1.42, 'wood', C.dwood); K.c(-1.4, 1.3, 0.55, 0, 0.45, 'iron', C.dgrey); }),
+  LAND('Junkyard', 'mud', [0.46, 0.36, 0.28], [0.32, 0.26, 0.24], [0.54, 0.46, 0.4], [0.3, 0.28, 0.32], [0.78, 0.56, 0.36], [1.2, 0.9, 0.65], 0.4, 0.008, 'none', null, 'lift hop ferry drop', K => { K.b(-1.8, 0, -1.0, 0.6, 0.8, 0.5, 'iron', C.red); K.b(-1.3, 0.8, -0.8, 0.1, 1.45, 0.3, 'iron', C.blue); for (const x of [-1.6, 0.4]) K.c(x, 0.6, 0.38, 0, 0.5, 'plain', C.black); K.b(0.9, 0, 0.6, 1.9, 1.3, 1.6, 'iron', C.grey); K.c(1.4, -1.2, 0.6, 0, 1.5, 'iron', C.orange); }),
+  LAND('Foundry', 'iron', [0.4, 0.4, 0.44], [0.26, 0.24, 0.26], [0.6, 0.42, 0.32], [0.1, 0.1, 0.14], [0.56, 0.42, 0.36], [0.95, 0.75, 0.6], 0.5, 0.01, 'ash', null, 'lift elevator ferry bridge', K => { K.c(0, 0, 0.75, 0, 4.4, 'stone', C.brick); K.c(0, 0, 0.9, 4.4, 4.75, 'iron', C.dgrey); K.c(1.4, 0.7, 0.55, 0, 1.8, 'iron', C.teal); K.b(0.6, 1.4, 0.55, 1.2, 1.65, 0.85, 'iron', C.dgrey); K.b(-1.9, 0, 0.6, -0.9, 0.9, 1.6, 'glow', [1, 0.45, 0.1]); }),
+  LAND('Homestead', 'grass', [0.5, 0.64, 0.22], [0.5, 0.36, 0.22], [0.72, 0.56, 0.4], [0.3, 0.56, 0.92], [0.86, 0.9, 0.94], [1.3, 1.14, 0.85], 0.7, 0.004, 'none', [0.62, 0.72, 0.24], 'bridge hop steps ferry', K => { K.b(-1.5, 0, -1.2, 1.5, 1.9, 1.2, 'wood', C.red); K.b(-1.7, 1.9, -1.4, 1.7, 2.25, 1.4, 'roof', C.dgrey); K.b(-1.0, 2.25, -0.9, 1.0, 2.75, 0.9, 'roof', C.dgrey); K.b(-0.45, 0, 1.2, 0.45, 1.3, 1.3, 'wood', C.white); K.c(1.6, 1.6, 0.55, 0, 0.8, 'sand', C.yellow); }),
+  LAND('Pumpkin Patch', 'mud', [0.4, 0.28, 0.18], [0.32, 0.22, 0.18], [0.6, 0.48, 0.38], [0.08, 0.05, 0.18], [0.72, 0.36, 0.2], [1.1, 0.7, 0.45], 0.28, 0.008, 'leaves', [0.36, 0.46, 0.14], 'hop climb drop bridge', K => { K.o(0, 0, 1.4, 0, 2.0, 'plain', C.orange); K.c(0, 0, 0.18, 1.9, 2.5, 'wood', C.dgreen); K.b(-0.6, 0.8, 0.95, -0.25, 1.15, 1.42, 'glow', C.yellow); K.b(0.25, 0.8, 0.95, 0.6, 1.15, 1.42, 'glow', C.yellow); K.o(1.6, -1.1, 0.6, 0, 0.9, 'plain', C.orange); K.o(-1.5, -1.2, 0.5, 0, 0.7, 'plain', C.orange); }),
+  LAND('Sweetmarsh', 'snow', [1.0, 0.76, 0.84], [0.62, 0.36, 0.28], [0.96, 0.7, 0.8], [0.5, 0.66, 1.0], [1.0, 0.82, 0.92], [1.2, 1.05, 1.1], 0.65, 0.005, 'petals', null, 'hop ferry steps swing', K => { K.c(0, 0, 0.14, 0, 2.8, 'plain', C.white); K.o(0, 0, 1.1, 2.6, 4.0, 'plain', C.magenta); K.c(1.4, 1.0, 0.7, 0, 0.9, 'plain', C.brown); K.o(1.4, 1.0, 0.75, 0.8, 1.6, 'plain', C.pink); K.b(-1.9, 0, -0.5, -0.9, 1.0, 0.5, 'plain', C.teal); }),
+  LAND('Coral Shallows', 'sand', [0.84, 0.82, 0.62], [0.3, 0.42, 0.46], [0.5, 0.62, 0.66], [0.02, 0.22, 0.42], [0.18, 0.66, 0.72], [0.7, 1.1, 1.15], 0.8, 0.012, 'bubbles', [0.2, 0.66, 0.5], 'swing hop elevator ferry', K => { for (const [x, z, h, col] of [[0, 0, 2.8, C.pink], [1.1, 0.4, 1.9, C.orange], [-1.0, 0.7, 1.5, C.purple], [0.3, -1.2, 1.2, C.red]]) { K.c(x, z, 0.24, 0, h, 'plain', col); K.o(x, z, 0.45, h - 0.2, h + 0.4, 'plain', col); } K.o(-1.2, -0.9, 0.7, 0, 0.6, 'rock', C.teal); }),
+  LAND('Moss Temple', 'cobble', [0.42, 0.56, 0.36], [0.3, 0.34, 0.24], [0.6, 0.66, 0.48], [0.22, 0.4, 0.5], [0.8, 0.86, 0.66], [1.15, 1.08, 0.8], 0.6, 0.008, 'spores', [0.3, 0.56, 0.22], 'wall climb bridge swing', K => { K.b(-2.0, 0, -2.0, 2.0, 0.7, 2.0, 'stone', C.green); K.b(-1.4, 0.7, -1.4, 1.4, 1.4, 1.4, 'stone', C.grey); K.b(-0.8, 1.4, -0.8, 0.8, 2.1, 0.8, 'stone', C.green); K.b(-0.3, 2.1, -0.3, 0.3, 2.9, 0.3, 'stone', C.gold); }),
+  LAND('Pharaoh Sands', 'sand', [0.95, 0.72, 0.36], [0.68, 0.44, 0.24], [0.94, 0.76, 0.44], [0.2, 0.3, 0.7], [1.0, 0.7, 0.34], [1.45, 0.98, 0.55], 0.35, 0.006, 'sand', null, 'chasm wall lift drop', K => { for (let i = 0; i < 5; i++) K.b(-2.1 + i * 0.4, i * 0.55, -2.1 + i * 0.4, 2.1 - i * 0.4, (i + 1) * 0.55, 2.1 - i * 0.4, 'stone', C.sand); K.k(0, 0, 0.35, 2.75, 3.5, 'glow', C.gold); }),
+  LAND('Sun City', 'cobble', [0.72, 0.5, 0.36], [0.5, 0.3, 0.22], [0.82, 0.58, 0.4], [0.24, 0.5, 0.84], [0.96, 0.82, 0.6], [1.35, 1.1, 0.75], 0.85, 0.005, 'none', null, 'steps climb swing elevator', K => { K.b(-0.55, 0, -0.55, 0.55, 3.4, 0.55, 'stone', C.brick); K.b(-0.85, 2.0, -0.75, 0.85, 2.6, 0.75, 'stone', C.teal); K.b(-0.75, 3.4, -0.65, 0.75, 4.4, 0.65, 'stone', C.gold); for (const x of [-0.35, 0.35]) K.b(x - 0.16, 3.85, 0.65, x + 0.16, 4.1, 0.72, 'glow', C.glow); }),
+  LAND('Marble Acropolis', 'cobble', [0.92, 0.9, 0.86], [0.6, 0.56, 0.52], [0.96, 0.94, 0.9], [0.24, 0.52, 0.96], [0.78, 0.9, 1.0], [1.3, 1.2, 1.0], 0.75, 0.004, 'none', null, 'chasm bridge elevator swing', K => { K.b(-1.9, 0, -1.0, 1.9, 0.4, 1.0, 'stone', C.white); for (const x of [-1.4, 0, 1.4]) K.c(x, 0, 0.32, 0.4, 3.2, 'stone', C.white); K.b(-1.9, 3.2, -0.6, 1.9, 3.65, 0.6, 'stone', C.white); K.b(-1.0, 3.65, -0.4, 1.0, 4.1, 0.4, 'stone', C.white); }),
+  LAND('Longship Fjord', 'grass', [0.36, 0.5, 0.36], [0.3, 0.32, 0.38], [0.56, 0.58, 0.64], [0.18, 0.28, 0.46], [0.66, 0.74, 0.82], [0.9, 0.95, 1.0], 0.4, 0.01, 'rain', [0.4, 0.56, 0.36], 'ferry bridge hop wall', K => { K.b(-1.8, 0, -1.2, 1.8, 1.7, 1.2, 'wood', C.dwood); K.b(-2.0, 1.7, -1.0, 2.0, 2.3, 1.0, 'wood', C.wood); K.b(-2.0, 2.3, -0.4, 2.0, 2.8, 0.4, 'wood', C.dwood); K.b(1.8, 2.3, -0.1, 2.15, 3.4, 0.1, 'bone', C.bone); K.b(-2.15, 2.3, -0.1, -1.8, 3.4, 0.1, 'bone', C.bone); K.c(1.2, 1.8, 0.45, 0, 1.0, 'iron', C.dgrey); }),
+  LAND('Dry Gulch', 'sand', [0.86, 0.56, 0.32], [0.66, 0.3, 0.18], [0.86, 0.54, 0.34], [0.36, 0.5, 0.8], [1.0, 0.76, 0.52], [1.45, 1.05, 0.65], 0.55, 0.005, 'sand', [0.76, 0.56, 0.24], 'lift bridge drop chasm', K => { for (const x of [-1.2, 1.2]) for (const z of [-0.8, 0.8]) K.b(x - 0.12, 0, z - 0.12, x + 0.12, 2.8, z + 0.12, 'wood', C.dwood); K.c(0, 0, 1.4, 2.8, 4.2, 'wood', C.wood); K.k(0, 0, 1.6, 4.2, 4.9, 'roof', C.brick); K.b(-0.7, 0, 1.4, 0.7, 0.6, 1.9, 'wood', C.wood); }),
+  LAND('Pagoda Gardens', 'cobble', [0.56, 0.62, 0.52], [0.36, 0.3, 0.32], [0.82, 0.78, 0.72], [0.2, 0.24, 0.52], [1.0, 0.62, 0.52], [1.2, 0.85, 0.72], 0.35, 0.007, 'petals', [0.36, 0.58, 0.3], 'steps swing bridge elevator', K => { for (let i = 0; i < 3; i++) { const w = 1.3 - i * 0.3; K.b(-w, i * 1.3, -w, w, i * 1.3 + 0.95, w, 'wood', C.white); K.b(-w - 0.5, i * 1.3 + 0.95, -w - 0.5, w + 0.5, i * 1.3 + 1.3, w + 0.5, 'roof', C.red); } K.c(0, 0, 0.1, 3.9, 4.8, 'iron', C.gold); }),
+  LAND('Clocktower Ward', 'cobble', [0.46, 0.44, 0.5], [0.3, 0.24, 0.28], [0.66, 0.46, 0.4], [0.06, 0.08, 0.2], [0.42, 0.34, 0.48], [0.8, 0.7, 0.9], 0.4, 0.009, 'rain', null, 'elevator swing wall lift', K => { K.b(-0.9, 0, -0.9, 0.9, 4.2, 0.9, 'stone', C.brick); K.b(-1.05, 4.2, -1.05, 1.05, 5.2, 1.05, 'stone', C.grey); K.k(0, 0, 1.3, 5.2, 6.6, 'roof', C.dgrey); K.b(-0.55, 4.25, 1.05, 0.55, 5.15, 1.14, 'glow', C.yellow); K.b(-0.04, 4.7, 1.14, 0.04, 5.05, 1.19, 'iron', C.black); K.b(0, 4.66, 1.14, 0.35, 4.74, 1.19, 'iron', C.black); }),
+  LAND('Sky Library', 'plank', [0.44, 0.28, 0.2], [0.3, 0.2, 0.16], [0.7, 0.6, 0.48], [0.16, 0.12, 0.28], [0.76, 0.56, 0.42], [1.05, 0.85, 0.65], 0.5, 0.007, 'leaves', null, 'climb lift swing steps', K => { K.b(-1.7, 0, -0.45, 1.7, 3.2, 0.45, 'wood', C.dwood); for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) K.b(-1.55 + i * 0.35, 0.25 + row * 0.95, 0.45, -1.3 + i * 0.35, 0.85 + row * 0.95 - (i % 3) * 0.08, 0.55, 'cloth', [C.red, C.blue, C.green, C.gold, C.purple][(i + row * 2) % 5]); K.b(0.7, 0, 0.9, 1.9, 0.3, 1.9, 'cloth', C.red); K.b(0.85, 0.3, 1.0, 1.8, 0.55, 1.8, 'cloth', C.blue); }),
+  LAND('Big Top', 'cloth', [0.82, 0.66, 0.42], [0.42, 0.2, 0.3], [0.9, 0.86, 0.8], [0.1, 0.06, 0.24], [0.62, 0.3, 0.52], [1.1, 0.85, 0.9], 0.4, 0.006, 'fireflies', null, 'swing ferry hop elevator', K => { K.c(0, 0, 1.8, 0, 1.6, 'cloth', C.white); for (let i = 0; i < 4; i++) K.c(0, 0, 1.85 - i * 0.42, 1.6 + i * 0.45, 2.05 + i * 0.45, 'cloth', i % 2 ? C.white : C.red); K.c(0, 0, 0.07, 3.3, 4.4, 'iron', C.dgrey); K.b(0.05, 3.9, -0.04, 0.8, 4.35, 0.04, 'cloth', C.yellow); K.b(-0.5, 0, 1.45, 0.5, 1.2, 1.9, 'plain', C.black); }),
+  LAND('Chess Court', 'cobble', [0.84, 0.82, 0.78], [0.2, 0.18, 0.2], [0.34, 0.32, 0.36], [0.14, 0.2, 0.4], [0.72, 0.72, 0.82], [1.1, 1.05, 1.0], 0.6, 0.006, 'none', null, 'hop steps ferry lift', K => { for (const [x, col] of [[-1.1, C.white], [1.1, C.black]]) { K.c(x, 0, 0.8, 0, 0.45, 'stone', col); K.c(x, 0, 0.45, 0.45, 2.2, 'stone', col); K.c(x, 0, 0.7, 2.2, 2.5, 'stone', col); K.o(x, 0, 0.55, 2.5, 3.4, 'stone', col); } }),
+  LAND('Giant\u2019s Table', 'plank', [0.7, 0.52, 0.32], [0.36, 0.24, 0.16], [0.82, 0.8, 0.76], [0.3, 0.46, 0.7], [0.95, 0.86, 0.66], [1.25, 1.08, 0.8], 0.55, 0.005, 'none', null, 'climb swing lift chasm', K => { K.c(-0.6, 0, 1.1, 0, 2.4, 'plain', C.white); K.b(0.3, 0.6, -0.15, 1.15, 1.75, 0.15, 'plain', C.white); K.c(-0.6, 0, 0.95, 2.3, 2.45, 'plain', C.brown); K.b(0.9, 0, 0.9, 2.1, 0.35, 1.3, 'iron', C.grey); K.c(1.3, -1.2, 0.6, 0, 1.3, 'plain', C.red); K.c(1.3, -1.2, 0.18, 1.3, 1.75, 'plain', C.green); }),
+  LAND('Frost Palace', 'crystal', [0.74, 0.9, 1.0], [0.34, 0.5, 0.74], [0.78, 0.9, 1.0], [0.06, 0.14, 0.34], [0.54, 0.78, 0.95], [0.9, 1.05, 1.2], 0.45, 0.008, 'snow', null, 'wall elevator chasm swing', K => { for (const [x, z, r, h] of [[0, 0, 0.8, 3.6], [-1.4, 0.4, 0.45, 2.4], [1.4, 0.4, 0.45, 2.4], [0, -1.4, 0.4, 2.0]]) { K.c(x, z, r, 0, h, 'crystal', C.ice); K.k(x, z, r * 1.25, h, h + r * 2.2, 'glow', C.cyan); } }),
+  LAND('Obsidian Spires', 'rock', [0.2, 0.16, 0.24], [0.1, 0.08, 0.14], [0.28, 0.22, 0.34], [0.03, 0.01, 0.06], [0.42, 0.1, 0.24], [0.9, 0.45, 0.6], 0.3, 0.008, 'ash', null, 'swing chasm wall hop', K => { K.k(0, 0, 0.9, 0, 5.6, 'rock', C.black); K.k(1.3, 0.6, 0.55, 0, 3.4, 'rock', C.black); K.k(-1.2, -0.6, 0.6, 0, 4.0, 'rock', C.black); K.c(-0.9, 1.3, 0.55, 0, 0.18, 'glow', C.magenta); }),
+  LAND('Bamboo Thicket', 'grass', [0.42, 0.62, 0.3], [0.36, 0.34, 0.24], [0.62, 0.64, 0.5], [0.3, 0.52, 0.66], [0.84, 0.94, 0.72], [1.15, 1.12, 0.82], 0.7, 0.01, 'leaves', [0.46, 0.68, 0.26], 'bridge hop climb swing', K => { for (const [x, z, h] of [[0, 0, 4.6], [0.8, 0.5, 3.6], [-0.7, 0.8, 4.0], [0.3, -0.9, 3.0], [-1.3, -0.4, 3.4], [1.4, -0.5, 4.2]]) { K.c(x, z, 0.14, 0, h, 'wood', C.lime); K.o(x, z, 0.5, h - 0.15, h + 0.4, 'leaf', C.green); } }),
+  LAND('Cactus Canyon', 'sand', [0.88, 0.66, 0.4], [0.58, 0.32, 0.26], [0.78, 0.5, 0.38], [0.14, 0.26, 0.6], [0.98, 0.6, 0.46], [1.35, 0.9, 0.68], 0.35, 0.006, 'none', [0.62, 0.62, 0.3], 'chasm drop wall ferry', K => { K.c(0, 0, 0.42, 0, 3.4, 'leaf', C.green); K.b(-1.3, 1.5, -0.22, -0.3, 1.95, 0.22, 'leaf', C.green); K.c(-1.15, 0, 0.26, 1.9, 2.9, 'leaf', C.green); K.b(0.3, 1.1, -0.22, 1.2, 1.5, 0.22, 'leaf', C.green); K.c(1.05, 0, 0.26, 1.45, 2.3, 'leaf', C.green); K.o(0, 0, 0.3, 3.35, 3.75, 'plain', C.pink); }),
+  LAND('Windmill Downs', 'grass', [0.44, 0.68, 0.28], [0.46, 0.34, 0.24], [0.9, 0.86, 0.78], [0.3, 0.58, 0.94], [0.88, 0.92, 0.98], [1.3, 1.18, 0.92], 0.65, 0.004, 'petals', [0.5, 0.76, 0.3], 'ferry lift hop bridge', K => { K.c(0, 0, 1.1, 0, 3.2, 'stone', C.white); K.k(0, 0, 1.3, 3.2, 4.4, 'roof', C.brick); K.b(-0.12, 3.0, 0.85, 0.12, 3.24, 1.3, 'wood', C.dwood); K.b(-0.16, 3.2, 1.2, 0.16, 5.0, 1.3, 'cloth', C.white); K.b(-0.16, 1.2, 1.2, 0.16, 3.04, 1.3, 'cloth', C.white); K.b(-1.9, 2.96, 1.2, -0.1, 3.28, 1.3, 'cloth', C.white); K.b(0.1, 2.96, 1.2, 1.9, 3.28, 1.3, 'cloth', C.white); }),
+  LAND('Lighthouse Rocks', 'rock', [0.46, 0.46, 0.5], [0.26, 0.28, 0.34], [0.62, 0.62, 0.68], [0.03, 0.06, 0.16], [0.2, 0.34, 0.48], [0.6, 0.72, 1.0], 0.45, 0.011, 'rain', null, 'swing hop elevator ferry', K => { for (let i = 0; i < 4; i++) K.c(0, 0, 1.15 - i * 0.14, i * 1.1, (i + 1) * 1.1, 'stone', i % 2 ? C.red : C.white); K.c(0, 0, 0.55, 4.4, 5.2, 'glow', C.yellow); K.k(0, 0, 0.9, 5.2, 6.0, 'roof', C.dgrey); K.o(1.5, 1.0, 0.8, 0, 0.8, 'rock', C.dgrey); }),
+  LAND('Standing Stones', 'grass', [0.36, 0.52, 0.32], [0.34, 0.3, 0.32], [0.6, 0.62, 0.62], [0.16, 0.2, 0.4], [0.68, 0.6, 0.72], [0.95, 0.85, 1.0], 0.3, 0.01, 'fireflies', [0.42, 0.58, 0.34], 'chasm climb swing hop', K => { for (const x of [-1.4, 1.4]) K.b(x - 0.35, 0, -0.45, x + 0.35, 3.1, 0.45, 'rock', C.grey); K.b(-2.0, 3.1, -0.5, 2.0, 3.65, 0.5, 'rock', C.grey); K.b(-0.5, 0, -1.8, 0.5, 2.0, -1.3, 'rock', C.dgrey); K.c(0, 0.6, 0.55, 0, 0.2, 'glow', C.cyan); }),
+  LAND('Shipwreck Cove', 'sand', [0.82, 0.72, 0.52], [0.34, 0.36, 0.38], [0.6, 0.5, 0.4], [0.1, 0.22, 0.4], [0.62, 0.76, 0.8], [1.0, 1.0, 0.9], 0.5, 0.009, 'rain', null, 'ferry bridge swing drop', K => { K.b(-2.0, 0, -1.0, 1.6, 0.9, 1.0, 'wood', C.dwood); K.b(-2.0, 0.9, -1.0, -1.0, 2.1, 1.0, 'wood', C.wood); K.b(1.6, 0, -0.6, 2.1, 1.5, 0.6, 'wood', C.wood); K.c(0, 0, 0.18, 0.9, 5.0, 'wood', C.dwood); K.b(-1.3, 4.1, -0.08, 1.3, 4.3, 0.08, 'wood', C.dwood); K.b(-1.1, 2.5, -0.05, 1.1, 4.1, 0.05, 'cloth', C.bone); }),
+  LAND('Deep Mine', 'mud', [0.36, 0.3, 0.26], [0.24, 0.19, 0.17], [0.46, 0.4, 0.36], [0.02, 0.02, 0.04], [0.28, 0.18, 0.12], [1.1, 0.75, 0.45], 0.5, 0.012, 'ash', null, 'elevator lift bridge climb', K => { for (const x of [-1.5, 1.5]) K.b(x - 0.2, 0, -0.2, x + 0.2, 2.9, 0.2, 'wood', C.wood); K.b(-1.9, 2.9, -0.25, 1.9, 3.3, 0.25, 'wood', C.wood); K.b(-0.8, 0.3, 0.6, 0.8, 1.1, 1.8, 'iron', C.dgrey); for (const x of [-0.6, 0.6]) K.c(x, 1.2, 0.26, 0, 0.35, 'iron', C.black); K.o(0, 1.2, 0.55, 1.05, 1.6, 'glow', C.gold); K.b(-0.1, 2.4, -0.1, 0.1, 2.9, 0.1, 'glow', C.glow); }),
+  LAND('Vineyard', 'grass', [0.46, 0.56, 0.24], [0.52, 0.34, 0.2], [0.78, 0.64, 0.46], [0.34, 0.44, 0.74], [1.0, 0.78, 0.56], [1.35, 1.0, 0.68], 0.4, 0.005, 'leaves', [0.56, 0.64, 0.26], 'steps hop bridge climb', K => { for (const z of [-0.9, 0.9]) { for (const x of [-1.8, 0, 1.8]) K.b(x - 0.1, 0, z - 0.1, x + 0.1, 1.5, z + 0.1, 'wood', C.dwood); K.b(-1.9, 0.9, z - 0.28, 1.9, 1.55, z + 0.28, 'leaf', C.dgreen); for (let i = 0; i < 5; i++) K.b(-1.5 + i * 0.72, 0.62, z - 0.14, -1.28 + i * 0.72, 0.92, z + 0.14, 'plain', C.purple); } }),
+  LAND('Toy Box', 'plank', [0.86, 0.72, 0.46], [0.5, 0.26, 0.6], [0.4, 0.7, 0.9], [0.44, 0.62, 1.0], [0.96, 0.9, 1.0], [1.25, 1.15, 1.05], 0.75, 0.004, 'none', null, 'hop ferry lift steps', K => { K.b(-1.6, 0, -0.8, -0.4, 1.2, 0.4, 'plain', C.red); K.b(-0.3, 0, -0.6, 0.9, 1.2, 0.6, 'plain', C.blue); K.b(-1.0, 1.2, -0.6, 0.2, 2.4, 0.6, 'plain', C.yellow); K.b(-0.7, 2.4, -0.4, -0.1, 3.0, 0.2, 'plain', C.green); K.o(1.4, 1.1, 0.75, 0, 1.5, 'plain', C.magenta); }),
+  LAND('Crater Basin', 'rock', [0.4, 0.34, 0.36], [0.24, 0.18, 0.22], [0.5, 0.42, 0.46], [0.01, 0.01, 0.05], [0.14, 0.1, 0.26], [0.75, 0.75, 1.0], 0.6, 0.004, 'ash', null, 'chasm swing drop lift', K => { K.o(0, 0, 1.5, 0, 2.3, 'rock', [0.3, 0.2, 0.22]); K.b(-0.2, 0.9, 1.05, 0.25, 1.35, 1.45, 'glow', C.lime); for (let i = 0; i < 6; i++) { const x = Math.cos(i * 1.047) * 1.9, z = Math.sin(i * 1.047) * 1.9; K.b(x - 0.25, 0, z - 0.25, x + 0.25, 0.3 + (i % 3) * 0.2, z + 0.25, 'rock', C.dgrey); } }),
+  LAND('Witch Orchard', 'grass', [0.24, 0.3, 0.26], [0.22, 0.16, 0.24], [0.44, 0.36, 0.48], [0.04, 0.01, 0.1], [0.3, 0.5, 0.3], [0.6, 0.9, 0.6], 0.35, 0.011, 'spores', [0.28, 0.36, 0.28], 'wall bridge swing drop', K => { K.c(0, 0, 0.35, 0, 2.8, 'wood', C.black); K.b(-1.6, 2.2, -0.12, 0, 2.45, 0.12, 'wood', C.black); K.b(0, 2.7, -0.12, 1.4, 2.92, 0.12, 'wood', C.black); K.b(-1.55, 1.55, -0.18, -1.2, 2.2, 0.18, 'glow', C.lime); K.c(1.2, 1.1, 0.65, 0, 1.1, 'iron', C.black); K.c(1.2, 1.1, 0.55, 1.05, 1.2, 'glow', C.lime); }),
+  LAND('Iceberg Drift', 'snow', [0.86, 0.95, 1.0], [0.3, 0.6, 0.82], [0.66, 0.84, 0.95], [0.2, 0.46, 0.78], [0.72, 0.92, 1.0], [1.15, 1.18, 1.25], 0.55, 0.006, 'snow', null, 'ferry hop lift chasm', K => { K.b(-1.7, 0, -1.3, 1.5, 1.0, 1.3, 'crystal', C.ice); K.b(-1.1, 1.0, -0.9, 0.9, 2.2, 0.8, 'crystal', C.snow); K.k(-0.1, -0.1, 0.85, 2.2, 3.8, 'crystal', C.ice); K.c(1.6, 1.4, 0.35, 0, 0.9, 'plain', C.black); K.o(1.6, 1.4, 0.3, 0.85, 1.4, 'plain', C.white); }),
+  LAND('Sunflower Acres', 'grass', [0.54, 0.66, 0.2], [0.54, 0.38, 0.2], [0.86, 0.74, 0.5], [0.24, 0.52, 0.94], [1.0, 0.92, 0.64], [1.4, 1.2, 0.75], 0.8, 0.004, 'petals', [0.66, 0.76, 0.2], 'hop bridge steps ferry', K => { for (const [x, z, h] of [[0, 0, 2.8], [1.2, 0.6, 2.2], [-1.2, 0.5, 2.5], [0.4, -1.2, 1.9], [-0.9, -1.1, 2.1]]) { K.c(x, z, 0.09, 0, h, 'leaf', C.green); K.b(x - 0.45, h - 0.1, z - 0.08, x + 0.45, h + 0.75, z + 0.08, 'leaf', C.yellow); K.b(x - 0.2, h + 0.12, z + 0.08, x + 0.2, h + 0.52, z + 0.16, 'wood', C.dwood); } }),
+  LAND('Cogworks', 'iron', [0.66, 0.5, 0.26], [0.36, 0.26, 0.18], [0.76, 0.6, 0.34], [0.18, 0.14, 0.16], [0.84, 0.66, 0.4], [1.2, 0.98, 0.68], 0.45, 0.008, 'none', null, 'elevator lift ferry swing', K => { K.b(-0.3, 0, -0.3, 0.3, 1.6, 0.3, 'iron', C.dgrey); K.b(-1.5, 1.6, -0.2, 1.5, 4.0, 0.2, 'iron', C.gold); K.b(-0.55, 4.0, -0.2, 0.55, 4.45, 0.2, 'iron', C.gold); for (const x of [-1.95, 1.5]) K.b(x, 2.3, -0.2, x + 0.45, 3.3, 0.2, 'iron', C.gold); K.b(-0.45, 2.35, 0.2, 0.45, 3.25, 0.32, 'iron', C.black); K.c(1.4, 1.4, 0.6, 0, 0.5, 'iron', C.gold); }),
+  LAND('Cloud Monastery', 'cobble', [0.86, 0.8, 0.7], [0.6, 0.52, 0.48], [0.9, 0.86, 0.76], [0.36, 0.56, 0.92], [0.98, 0.94, 0.9], [1.25, 1.15, 0.98], 0.6, 0.01, 'none', null, 'swing elevator chasm steps', K => { fourPosts(K, 1.3, 2.6, 'wood', C.red); K.b(-1.9, 2.6, -1.9, 1.9, 2.95, 1.9, 'roof', C.gold); K.b(-1.0, 2.95, -1.0, 1.0, 3.4, 1.0, 'roof', C.gold); K.c(0, 0, 0.5, 0, 0.6, 'stone', C.grey); K.o(0, 0, 0.6, 0.6, 1.7, 'iron', C.gold); }),
+  LAND('Neon Rooftops', 'iron', [0.22, 0.2, 0.34], [0.12, 0.1, 0.2], [0.3, 0.28, 0.46], [0.02, 0.0, 0.08], [0.4, 0.12, 0.46], [0.75, 0.55, 1.05], 0.4, 0.008, 'rain', null, 'lift ferry wall elevator', K => { K.b(-1.5, 0, -0.9, 0.3, 2.2, 0.9, 'iron', C.dgrey); K.b(-1.3, 1.3, 0.9, 0.1, 1.9, 0.98, 'glow', C.magenta); K.b(-1.3, 0.5, 0.9, -0.2, 0.9, 0.98, 'glow', C.cyan); K.c(1.3, 0.3, 0.1, 0, 3.8, 'iron', C.grey); K.b(0.8, 3.0, 0.22, 1.8, 3.7, 0.38, 'glow', C.cyan); K.b(0.6, 0, -1.6, 1.8, 0.8, -0.7, 'iron', C.grey); }),
+  LAND('Ember Shrine', 'cobble', [0.5, 0.26, 0.2], [0.3, 0.12, 0.1], [0.64, 0.34, 0.24], [0.16, 0.02, 0.06], [0.95, 0.4, 0.14], [1.35, 0.65, 0.35], 0.3, 0.008, 'fireflies', null, 'wall chasm climb swing', K => { for (const x of [-1.5, 1.5]) K.c(x, 0, 0.26, 0, 3.4, 'wood', C.red); K.b(-2.1, 3.4, -0.3, 2.1, 3.75, 0.3, 'wood', C.red); K.b(-1.7, 2.7, -0.15, 1.7, 2.95, 0.15, 'wood', C.black); K.c(0, 1.2, 0.55, 0, 0.9, 'stone', C.dgrey); K.k(0, 1.2, 0.45, 0.9, 1.9, 'glow', [1, 0.5, 0.1]); })
+];
+/* which land a stage is in: a shuffle of all fifty, so none comes back until every one has had its turn */
+function landOf(stage, runSeed) {
+  const R = rng((runSeed >>> 0) * 31 + 7 + Math.floor((stage - 1) / LANDS.length) * 977), order = LANDS.map((l, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return order[(stage - 1) % LANDS.length];
+}
+
 /* ---------- endless random maps ----------
    Every map is a chain of places joined by crossings. Each crossing is a shape that is known to be
    passable, and writes down how to pass it (L.route), so a script can prove any map can be finished. */
@@ -1454,27 +1567,27 @@ const GEN_PARTS = ['lamp oil', 'winch gear', 'beacon fuse', 'bell rope', 'brass 
 function genStage(stage, seed, owned) {
   const R = rng(seed * 2654435761 + stage * 97 + 13);
   const pick = a => a[Math.floor(R() * a.length)];
-  const moods = stage === 1 ? ['dawn', 'noon'] : ['dawn', 'noon', 'dusk', 'night', 'storm', 'frost'];
+  const land = landOf(stage, seed - stage * 7919), l = LANDS[land];
   const def = {
-    gen: true, stage, mapSeed: seed, seed: Math.floor(R() * 1e6), mood: pick(moods), tip: '',
-    name: 'The ' + pick(PLACE_FIRST) + ' ' + pick(PLACE_NAMES), partName: pick(GEN_PARTS), owned: owned || [0],
+    gen: true, stage, land, mapSeed: seed, seed: Math.floor(R() * 1e6), mood: 'land' + land, tip: '',
+    name: pick(PLACE_FIRST) + ' ' + l.n, partName: pick(GEN_PARTS), owned: owned || [0],
     build() {}, fill(B) { generate(B, def, R); }
   };
-  def.leaf = def.mood === 'frost' ? [0.72, 0.8, 0.84] : def.mood === 'dusk' ? [0.62, 0.34, 0.2] : pick([[0.27, 0.55, 0.3], [0.62, 0.5, 0.2], [0.34, 0.3, 0.55], [0.4, 0.55, 0.24]]);
+  def.leaf = l.tuft ? [l.tuft[0], l.tuft[1], l.tuft[2]] : [l.tc[0] * 0.7, l.tc[1] * 0.8, l.tc[2] * 0.7];
   return def;
 }
 const HEAD = [[0, -1], [-1, 0], [1, 0]], SIDEX = [[1, 0], [0, -1], [0, 1]], HEADYAW = [0, Math.PI / 2, -Math.PI / 2];
 
 function generate(B, def, R) {
   const L = B.L, stage = def.stage, pick = a => a[Math.floor(R() * a.length)], rnd = (a, b) => a + R() * (b - a);
-  const grass = def.mood === 'frost' ? [0.86, 0.9, 0.95] : def.mood === 'dusk' ? [0.52, 0.5, 0.24] : def.mood === 'storm' ? [0.3, 0.5, 0.32] : [0.36, 0.62, 0.27];
-  const stoneCol = pick([[0.72, 0.66, 0.56], [0.62, 0.62, 0.66], [0.8, 0.66, 0.5], [0.56, 0.54, 0.68]]);
+  const land = L.theme = LANDS[def.land], grass = land.tc, stoneCol = land.sc;
+  const trees = land.top === 'grass';
   /* a frame looks along one heading; x is sideways, z is negative going forward */
   const F = { ox: 0, oz: 0, dir: 0, y: 0 };
   const W = (lx, lz) => [F.ox + SIDEX[F.dir][0] * lx - HEAD[F.dir][0] * lz, F.oz + SIDEX[F.dir][1] * lx - HEAD[F.dir][1] * lz];
   const P = (lx, y, lz) => { const [x, z] = W(lx, lz); return [x, y, z]; };
   const bounds = (lx0, lx1, lz0, lz1) => { const a = W(lx0, lz0), b = W(lx1, lz1); return [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])]; };
-  const isle = (lx0, lx1, lz0, lz1, top, opt) => { const [x0, x1, z0, z1] = bounds(lx0, lx1, lz0, lz1); B.island(x0, x1, z0, z1, top, opt); L.boxes[L.boxes.length - 1 - ((opt && opt.layers === 0) ? 0 : (opt && opt.layers !== undefined ? opt.layers : 3))].col = grass; };
+  const isle = (lx0, lx1, lz0, lz1, top, opt) => { const [x0, x1, z0, z1] = bounds(lx0, lx1, lz0, lz1); B.island(x0, x1, z0, z1, top, opt); };
   const stone = (lx0, lx1, y0, y1, lz0, lz1, col) => { const [x0, x1, z0, z1] = bounds(lx0, lx1, lz0, lz1); return B.stone(x0, x1, y0, y1, z0, z1, col || stoneCol); };
   const to = (lx, y, lz, o) => L.route.push(Object.assign({ to: P(lx, y, lz) }, o));
   const hookTo = (h, t, o) => L.route.push(Object.assign({ hook: P(h[0], h[1], h[2]), to: P(t[0], t[1], t[2]) }, o));
@@ -1569,26 +1682,70 @@ function generate(B, def, R) {
     containers.push({ kind, loot });
     return containers[containers.length - 1];
   };
-  /* furniture only ever goes in the four corners, leaving both walking lanes open */
+  /* the land's own landmark, built out of solid pieces at a spot */
+  const landmark = B.group('mark', (at, size) => {
+    const [x, y, z] = at, flip = R() < 0.5 ? -1 : 1;
+    const solid = (x0, y0, z0, x1, y1, z1, mat, col, vis) => B.box(x0, y0, z0, x1, y1, z1, mat, col, vis && { vis });
+    const round = shape => (cx, cz, rad, y0, y1, mat, col) => {
+      const wx = x + cx * flip * size, wz = z + cz * size, rr = rad * size, inner = rr * (shape === 'k' ? 0.62 : shape === 'o' ? 0.75 : 0.85);
+      solid(wx - inner, y + y0 * size, wz - inner, wx + inner, y + y1 * size, wz + inner, mat, col, { shape, x: wx, z: wz, r: rr, y0: y + y0 * size, y1: y + y1 * size });
+    };
+    land.mark({
+      b: (x0, y0, z0, x1, y1, z1, mat, col) => solid(x + Math.min(x0 * flip, x1 * flip) * size, y + y0 * size, z + z0 * size, x + Math.max(x0 * flip, x1 * flip) * size, y + y1 * size, z + z1 * size, mat, col),
+      c: round('c'), k: round('k'), o: round('o')
+    });
+  });
+  /* big things only ever stand in the four corners, leaving both walking lanes open */
+  const corner = (pl, sx, sz) => {
+    const { w, d } = pl;
+    return [sx * rnd(5.4, Math.max(5.5, w / 2 - 2.4)), sz ? -rnd(5.8, Math.max(5.9, d / 2 - 3.4)) : -rnd(d / 2 + 3.8, Math.max(d / 2 + 3.9, d - 2.8))];
+  };
   const furnish = (pl, style) => {
     const { w, d } = pl;
-    for (const sx of [-1, 1]) for (const sz of [0, 1]) {
-      const cx = sx * rnd(5, w / 2 - 2.2), cz = sz ? -rnd(5.6, Math.max(5.7, d / 2 - 3.2)) : -rnd(d / 2 + 3.6, d - 2.6);
-      const c = spot(pl, cx, cz), k = R();
-      if (style === 'graves') { for (let i = 0; i < 4; i++) { const g = spot(pl, cx + (i % 2) * 1.5 - 0.7, cz + Math.floor(i / 2) * 1.9 - 1); B.grave(g[0], g[1], g[2]); } if (R() < 0.5) B.tree(c[0] + 1.6 * sx, c[1], c[2], 0.7); }
-      else if (style === 'ruins') {
-        const h = rnd(1.1, 2.4), along = R() < 0.5;
-        B.stone(c[0] - (along ? 1.8 : 0.35), c[0] + (along ? 1.8 : 0.35), c[1], c[1] + h, c[2] - (along ? 0.35 : 1.8), c[2] + (along ? 0.35 : 1.8), stoneCol);
-        if (k < 0.5) B.stone(c[0] - 0.55, c[0] + 0.55, c[1] + h, c[1] + h + rnd(0.6, 1.6), c[2] - 0.55, c[2] + 0.55, stoneCol);
-      } else if (style === 'orchard') { B.tree(c[0], c[1], c[2], rnd(0.8, 1.25)); if (k < 0.6) B.barrel(c[0] + 1.4, c[1], c[2] + 0.4); }
-      else if (style === 'arena') {
-        B.stone(c[0] - 0.6, c[0] + 0.6, c[1], c[1] + rnd(3, 4.6), c[2] - 0.6, c[2] + 0.6, stoneCol);
-        B.stone(c[0] - 1.2, c[0] + 1.2, c[1], c[1] + 1.1, c[2] + 0.9, c[2] + 1.6, stoneCol);
-      } else if (style === 'tower') {
-        B.stone(c[0] - 1.6, c[0] + 1.6, c[1] + 3.4, c[1] + 3.9, c[2] - 1.6, c[2] + 1.6, [0.62, 0.46, 0.3]);
-        for (const px of [-1.35, 1.35]) for (const pz of [-1.35, 1.35]) B.box(c[0] + px - 0.14, c[1], c[2] + pz - 0.14, c[0] + px + 0.14, c[1] + 3.4, c[2] + pz + 0.14, 'wood', [0.45, 0.3, 0.2]);
-        chest('crate', [c[0], c[1] + 3.9, c[2]]);
-      } else { B.barrel(c[0], c[1], c[2]); if (k < 0.5) B.barrel(c[0] + 0.85, c[1], c[2] + 0.1); chest('crate', [c[0] - 1.1, c[1], c[2] + 0.9]); }
+    const corners = [[-1, 0], [-1, 1], [1, 0], [1, 1]];
+    const marks = list => { for (const [sx, sz] of list) { const [cx, cz] = corner(pl, sx, sz), room = (Math.abs(-cz - d / 2) - 1) / 2.25, size = Math.min(rnd(0.75, 1.05), room); if (R() < 0.82 && size > 0.5) landmark(spot(pl, cx, cz), size); else { chest('crate', spot(pl, cx, cz)); B.barrel(...spot(pl, cx + 1.3, cz + 0.4)); } } };
+    if (style === 'giant') {
+      /* the big one stands in a far corner, clear of both lanes and the lantern */
+      const sx = R() < 0.5 ? -1 : 1, size = Math.min(1.35, (d / 2 - 2) / 4.5);
+      landmark(spot(pl, sx * Math.max(2.25 * size + 3.2, w / 2 - 2.25 * size - 0.2), -(d / 2 + 2.25 * size + 1)), size);
+      marks(corners.filter(c => !(c[0] === sx && c[1] === 0) && R() < 0.6));
+    } else if (style === 'colonnade') {
+      for (const sx of [-1, 1]) for (let z = 3.5; z < d - 2; z += 4.2) {
+        if (Math.abs(z - d / 2) < 2.2) continue;
+        const h = rnd(2.4, 4.4), c = spot(pl, sx * (w / 2 - 0.9), -z);
+        B.stone(c[0] - 0.45, c[0] + 0.45, c[1], c[1] + h, c[2] - 0.45, c[2] + 0.45, stoneCol);
+        B.stone(c[0] - 0.65, c[0] + 0.65, c[1] + h, c[1] + h + 0.3, c[2] - 0.65, c[2] + 0.65, [stoneCol[0] * 0.8, stoneCol[1] * 0.8, stoneCol[2] * 0.8]);
+      }
+      marks([[-1, 0], [1, 1]]);
+    } else if (style === 'terrace') {
+      const sx = R() < 0.5 ? -1 : 1;
+      for (let i = 0; i < 3; i++) {
+        const a = spot(pl, sx * (w / 2 - 0.2), -d / 2 - 2.2 - i * 1.5), b = spot(pl, sx * (w / 2 - 4.5), -d / 2 - 3.7 - i * 1.5);
+        B.stone(Math.min(a[0], b[0]), Math.max(a[0], b[0]), a[1], a[1] + 0.9 * (i + 1), Math.min(a[2], b[2]), Math.max(a[2], b[2]), stoneCol);
+      }
+      chest('crate', spot(pl, sx * (w / 2 - 2.3), -d / 2 - 6).map((v, k) => k === 1 ? v + 2.7 : v));
+      marks(corners.filter(c => c[0] !== sx));
+    } else if (style === 'gate') {
+      const z = -d / 2 - 0.2, h = 5.2;
+      for (const sx of [-1, 1]) { const c = spot(pl, sx * 3.6, z - 3.4); B.stone(c[0] - 0.5, c[0] + 0.5, c[1], c[1] + h, c[2] - 0.5, c[2] + 0.5, stoneCol); }
+      const a = spot(pl, -4.2, z - 2.9), b = spot(pl, 4.2, z - 3.9);
+      B.stone(Math.min(a[0], b[0]), Math.max(a[0], b[0]), a[1] + h, a[1] + h + 0.7, Math.min(a[2], b[2]), Math.max(a[2], b[2]), stoneCol);
+      marks(corners.filter(() => R() < 0.7));
+    } else if (style === 'walkway') {
+      const sx = R() < 0.5 ? -1 : 1;
+      const [cx, cz] = corner(pl, sx, 0), c = spot(pl, cx, cz);
+      B.stone(c[0] - 2.2, c[0] + 2.2, c[1] + 3.6, c[1] + 4.0, c[2] - 2.2, c[2] + 2.2, stoneCol);
+      for (const px of [-1.85, 1.85]) for (const pz of [-1.85, 1.85]) B.box(c[0] + px - 0.16, c[1], c[2] + pz - 0.16, c[0] + px + 0.16, c[1] + 3.6, c[2] + pz + 0.16, 'wood', [0.45, 0.3, 0.2]);
+      chest('crate', [c[0], c[1] + 4.0, c[2]]);
+      marks(corners.filter(k => !(k[0] === sx && k[1] === 0) && R() < 0.75));
+    } else marks(corners);
+    /* ragged edges: extra ledges of ground jutting out, so no two places share an outline */
+    for (const sx of [-1, 1]) {
+      const sv = [SIDEX[pl.dir][0] * sx, SIDEX[pl.dir][1] * sx];
+      if (R() > 0.45 || (pl.exit !== undefined && sv[0] === HEAD[pl.exit][0] && sv[1] === HEAD[pl.exit][1])) continue;
+      const z0 = -rnd(3, d / 2), len = rnd(3.5, 7), out = rnd(1.6, 3.4);
+      const a = spot(pl, sx * (w / 2), z0), b = spot(pl, sx * (w / 2 + out), z0 - len);
+      B.island(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[2], b[2]), pl.y, { layers: 1 });
     }
   };
 
@@ -1596,7 +1753,7 @@ function generate(B, def, R) {
   const first = { ox: 0, oz: 0, dir: 0, y: 0, w: 16, d: 14, exit: 0, style: 'camp' };
   isle(-8, 8, -14, 0, 0);
   L.start = [0, 0.02, -4]; L.yaw = 0;
-  { const c = spot(first, -5.5, -4); chest('locker', c, 1, 0); chest('crate', spot(first, 5.6, -3)); chest('crate', spot(first, 5.6, -4.1)); B.tree(...spot(first, -6, -11), 0.9); B.lamp(...spot(first, 4, -12)); }
+  { const c = spot(first, -5.5, -4); chest('locker', c, 1, 0); chest('crate', spot(first, 5.6, -3)); chest('crate', spot(first, 5.6, -4.1)); if (trees) B.tree(...spot(first, -6, -11), 0.9); else landmark(spot(first, -5.6, -10.6), 0.9); B.lamp(...spot(first, 4, -12)); }
   to(0, 0, -7);
   places.push(first);
   F.oz = -14; F.dir = 0; F.y = 0;
@@ -1606,16 +1763,20 @@ function generate(B, def, R) {
     /* leave the previous place */
     const prev = places[places.length - 1];
     to(0, F.y, 0.65);
-    let kinds = ['hop', 'steps', 'climb', 'chasm', 'swing', 'bridge', 'ferry', 'lift', 'elevator', 'wall', 'drop'].filter(k => k !== last);
+    /* each land has crossings it likes best */
+    const all = ['hop', 'steps', 'climb', 'chasm', 'swing', 'bridge', 'ferry', 'lift', 'elevator', 'wall', 'drop'];
+    let kinds = (R() < 0.75 ? all.filter(k => land.cross.includes(k)) : all).filter(k => k !== last);
     if (F.y > 15) kinds = ['drop', 'hop', 'chasm', 'lift', 'bridge', 'swing', 'ferry', 'steps'].filter(k => k !== last);
     if (F.y < 4) kinds = kinds.filter(k => k !== 'drop');
     if (stage === 1) kinds = kinds.filter(k => k !== 'ferry' && k !== 'elevator');
+    if (!kinds.length) kinds = ['hop', 'bridge'].filter(k => k !== last);
     const kind = pick(kinds); last = kind;
     const cr = CROSS[kind]();
-    const ny = F.y + cr.rise, w = Math.round(rnd(17, 23)), d = Math.round(rnd(17, 22));
+    const shape = pick(['square', 'wide', 'long', 'square']);
+    const ny = F.y + cr.rise, w = Math.round(shape === 'wide' ? rnd(23, 27) : shape === 'long' ? rnd(17, 19) : rnd(18, 22)), d = Math.round(shape === 'long' ? rnd(23, 27) : shape === 'wide' ? rnd(17, 19) : rnd(18, 22));
     const e = W(0, -cr.len);
     /* the place itself */
-    const pl = { ox: e[0], oz: e[1], dir: F.dir, y: ny, w, d, style: goal ? 'arena' : pick(['graves', 'ruins', 'orchard', 'village', 'tower', 'arena', 'depot']) };
+    const pl = { ox: e[0], oz: e[1], dir: F.dir, y: ny, w, d, style: goal ? pick(['marks', 'colonnade', 'gate']) : pick(['marks', 'giant', 'colonnade', 'terrace', 'gate', 'walkway', 'village', 'marks', 'giant']) };
     isle(-w / 2, w / 2, -cr.len - d, -cr.len, ny, { layers: 3 });
     if (cr.after) cr.after(-cr.len);
     else if (kind === 'climb') to(0, ny, -cr.len - 2);
@@ -1625,6 +1786,8 @@ function generate(B, def, R) {
     /* lantern to come back to */
     const yaw = HEADYAW[F.dir], cp = P(-2.6, ny, -2.6), post = P(-4.3, ny, -2.6);
     B.checkAt(cp[0], cp[1], cp[2], yaw, post[0], post[2]);
+    /* turn now and then, never back the way we came */
+    if (!goal) pl.exit = F.dir === 0 ? (R() < 0.55 ? 0 : R() < 0.5 ? 1 : 2) : (R() < 0.65 ? 0 : F.dir);
     if (pl.style === 'village') {
       const sx = R() < 0.5 ? -1 : 1, c = spot(pl, sx * (w / 2 - 3), -(d - 4.5));
       /* a hut whose door faces back toward the lane */
@@ -1632,7 +1795,8 @@ function generate(B, def, R) {
       B.shack(c[0], c[1], c[2], inward[0] > 0 ? 'e' : inward[0] < 0 ? 'w' : inward[1] > 0 ? 's' : 'n');
       chest('locker', [c[0] - inward[0] * 1.4, c[1], c[2] - inward[1] * 1.4], inward[0], inward[1]);
       chest('crate', spot(pl, -sx * (w / 2 - 2), -4));
-      B.tree(...spot(pl, -sx * (w / 2 - 3), -(d - 3)), 0.9);
+      if (trees) B.tree(...spot(pl, -sx * (w / 2 - 3), -(d - 3)), 0.9);
+      else landmark(spot(pl, -sx * (w / 2 - 2.6), -(d - 3.2)), 0.9);
     } else {
       furnish(pl, pl.style);
       const sx = R() < 0.5 ? -1 : 1, lock = spot(pl, sx * (w / 2 - 0.9), -d / 2 - 2.6);
@@ -1648,9 +1812,7 @@ function generate(B, def, R) {
       to(0, ny, -d + 6.4);
       pl.goal = true;
     } else {
-      /* turn now and then, never back the way we came */
-      let next = F.dir === 0 ? (R() < 0.55 ? 0 : R() < 0.5 ? 1 : 2) : (R() < 0.65 ? 0 : F.dir);
-      pl.exit = next;
+      const next = pl.exit;
       to(0, ny, -d / 2);
       if (next === F.dir) { const o = W(0, -d); F.ox = o[0]; F.oz = o[1]; }
       else {
@@ -1672,7 +1834,7 @@ function generate(B, def, R) {
       const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[2], b[2]), z1 = Math.max(a[2], b[2]);
       if (L.boxes.some(o => o.max[0] > x0 - 2.5 && o.min[0] < x1 + 2.5 && o.max[2] > z0 - 2.5 && o.min[2] < z1 + 2.5)) continue;
       if (L.movers.some(m => [m.from, m.to].some(p => p[0] > x0 - 5 && p[0] < x1 + 5 && p[2] > z0 - 5 && p[2] < z1 + 5))) continue;
-      B.island(x0, x1, z0, z1, pl.y, { layers: 3 }); L.boxes[L.boxes.length - 4].col = grass;
+      B.island(x0, x1, z0, z1, pl.y, { layers: 3 });
       const c = spot(pl, sx * (pl.w / 2 + 9.5), -pl.d / 2);
       const inward = [-SIDEX[pl.dir][0] * sx, -SIDEX[pl.dir][1] * sx];
       B.shack(c[0], c[1], c[2], inward[0] > 0 ? 'e' : inward[0] < 0 ? 'w' : inward[1] > 0 ? 's' : 'n');
@@ -2048,7 +2210,7 @@ const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /* ===================== meshes (all made in code) ===================== */
-const MAT = { plain: 0, stone: 1, grass: 2, wood: 3, iron: 4, glow: 5, leaf: 6, cloth: 7, tuft: 8, rock: 9, rune: 10, plank: 11, roof: 12 };
+const MAT = { plain: 0, stone: 1, grass: 2, wood: 3, iron: 4, glow: 5, leaf: 6, cloth: 7, tuft: 8, rock: 9, rune: 10, plank: 11, roof: 12, sand: 13, snow: 14, cobble: 15, mud: 16, crystal: 17, bone: 18 };
 class Mesher {
   constructor() { this.v = []; }
   tri(a, b, c) {
@@ -2188,6 +2350,7 @@ void main(){
   else if(m==7){ layer=7.0; sc=obj?0.8:1.4; }
   else if(m==9||m==10){ layer=5.0; sc=0.42; }
   else if(m==12){ layer=8.0; sc=0.62; }
+  else if(m>=13){ layer=float(m-4); sc=m==15?0.5:0.4; }
   else if(m==0){ layer=7.0; sc=0.9; }
   if(layer>-0.5){
     vec3 t=texture(uTex,vec3(uv*sc,layer)).rgb*2.0;
@@ -2205,6 +2368,7 @@ void main(){
     float ring=max(1.0-smoothstep(0.015,0.04,d), 1.0-smoothstep(0.05,0.08,length(cen)));
     if(ring>0.01){ c=mix(c,vec3(0.45,0.95,1.0)*(1.7+0.5*sin(uTime*3.0)),ring); emit=ring; }
   }
+  if(m>=13 && N.y<0.5) c*=0.82;
   if(!obj && m!=5) c*=0.9+0.2*noise(vW*0.8);
   float sh=shadow();
   float nl=dot(N,uSun);
@@ -2354,7 +2518,7 @@ const noiseTex = gl.createTexture();
 }
 
 /* ===================== hand painted textures ===================== */
-const TEXN = 9, TS = 256;
+const TEXN = 15, TS = 256;
 function paintTextures() {
   const R = rng(777), layers = [];
   const rnd = (a, b) => a + R() * (b - a);
@@ -2479,6 +2643,39 @@ function paintTextures() {
       wrap(i * 43 + (row & 1) * 21 + rnd(-2, 2), row * 32, 50, () => { x.fillStyle = gray(v, 1, 6); x.beginPath(); x.moveTo(0, 0); x.lineTo(40, 0); x.lineTo(40, 30); x.quadraticCurveTo(20, 46, 0, 30); x.closePath(); x.fill(); x.strokeStyle = gray(40, 0.9); x.lineWidth = 2.4; x.stroke(); x.fillStyle = gray(200, 0.35); x.fillRect(5, 26, 30, 3); });
     }
   });
+  /* 9 sand ripples */
+  make(gray(130), (x, wrap, pen) => {
+    for (let y = 0; y < TS; y += 15) { const pts = []; for (let px = -20; px <= TS + 20; px += 24) pts.push([px, y + Math.sin(px / TS * 6.283 * 3 + y) * 4]); wrap(0, 0, 300, () => { pen(pts, 4, gray(176, 0.55)); pen(pts.map(p => [p[0], p[1] + 5]), 3, gray(90, 0.4)); }); }
+    for (let i = 0; i < 1400; i++) { x.fillStyle = gray(R() < 0.5 ? 80 : 190, 0.35); x.fillRect(rnd(0, TS), rnd(0, TS), 2, 2); }
+  });
+  /* 10 snow */
+  make(gray(134), (x, wrap, pen, crack, wash) => {
+    wash(70, 34, () => R() < 0.5 ? gray(112, 0.18, -10) : gray(170, 0.25));
+    for (let i = 0; i < 500; i++) { x.fillStyle = gray(R() < 0.3 ? 215 : 110, 0.5); x.fillRect(rnd(0, TS), rnd(0, TS), 2, 2); }
+  });
+  /* 11 cobbles */
+  make(gray(66), (x, wrap) => {
+    for (let row = 0; row < 8; row++) for (let i = 0; i < 7; i++) {
+      const v = rnd(105, 165), rx = rnd(14, 19), ry = rnd(12, 15), c = gray(v, 1, rnd(-4, 8));
+      wrap(i * 36.6 + (row & 1) * 18 + rnd(-3, 3), row * 32 + 16 + rnd(-3, 3), 24, () => { x.fillStyle = c; x.beginPath(); x.ellipse(0, 0, rx, ry, rnd(-0.3, 0.3), 0, 6.3); x.fill(); x.strokeStyle = gray(36, 0.85); x.lineWidth = 2.4; x.stroke(); x.fillStyle = gray(205, 0.35); x.fillRect(-rx * 0.5, -ry * 0.55, rx * 0.8, 3); });
+    }
+  });
+  /* 12 cracked mud */
+  make(gray(124), (x, wrap, pen, crack, wash) => {
+    wash(60, 26, () => gray(rnd(90, 160), 0.3));
+    for (let i = 0; i < 70; i++) wrap(rnd(0, TS), rnd(0, TS), 60, () => crack(rnd(24, 60), rnd(0, 6.3), rnd(1.2, 3), gray(46, 0.75)));
+    for (let i = 0; i < 120; i++) { x.fillStyle = gray(rnd(70, 180), 0.6); x.beginPath(); x.arc(rnd(0, TS), rnd(0, TS), rnd(1, 3), 0, 6.3); x.fill(); }
+  });
+  /* 13 crystal facets */
+  make(gray(126), (x, wrap, pen) => {
+    for (let i = 0; i < 120; i++) { const v = rnd(95, 195), a = [rnd(-34, 34), rnd(-34, 34)], b = [rnd(-34, 34), rnd(-34, 34)]; wrap(rnd(0, TS), rnd(0, TS), 40, () => { x.fillStyle = gray(v, 0.75, -6); x.beginPath(); x.moveTo(0, 0); x.lineTo(...a); x.lineTo(...b); x.closePath(); x.fill(); pen([[0, 0], a], 1.6, gray(215, 0.55)); pen([a, b], 1.4, gray(60, 0.5)); }); }
+  });
+  /* 14 old bone */
+  make(gray(132, 1, 6), (x, wrap, pen, crack, wash) => {
+    wash(80, 18, () => gray(rnd(95, 170), 0.25, 10));
+    for (let i = 0; i < 90; i++) wrap(rnd(0, TS), rnd(0, TS), 30, () => pen([[0, 0], [rnd(-14, 14), rnd(-14, 14)]], 1.4, gray(70, 0.5, 8)));
+    for (let i = 0; i < 26; i++) { const sz = rnd(3, 7); wrap(rnd(0, TS), rnd(0, TS), 10, () => { x.fillStyle = gray(68, 0.6, 8); x.beginPath(); x.ellipse(0, 0, sz, sz * 0.6, rnd(0, 3), 0, 6.3); x.fill(); }); }
+  });
   return layers;
 }
 {
@@ -2571,6 +2768,16 @@ const MOODS = {
   night: { sun: norm([0.3, 0.6, 0.62]), sunCol: [0.5, 0.62, 0.95], top: [0.015, 0.025, 0.09], hor: [0.13, 0.12, 0.3], low: [0.06, 0.06, 0.15], ambSky: [0.34, 0.38, 0.68], ambGround: [0.2, 0.15, 0.26], fog: 0.0065, night: 1 }
 };
 
+/* each land brings its own sky, light and weather */
+LANDS.forEach((l, i) => {
+  const lum = l.sl[0] + l.sl[1] + l.sl[2], dark = l.st[0] + l.st[1] + l.st[2] < 0.3, a = i * 2.4;
+  MOODS['land' + i] = {
+    sun: norm([Math.cos(a) * 0.6, l.se, Math.sin(a) * 0.55 + 0.1]), sunCol: l.sl, top: l.st, hor: l.sh, low: [l.sh[0] * 0.5 + l.st[0] * 0.2, l.sh[1] * 0.5 + l.st[1] * 0.2, l.sh[2] * 0.55 + l.st[2] * 0.2],
+    ambSky: [0.24 + l.sh[0] * 0.2 + l.st[0] * 0.2, 0.26 + l.sh[1] * 0.2 + l.st[1] * 0.2, 0.34 + l.sh[2] * 0.22 + l.st[2] * 0.2], ambGround: [l.tc[0] * 0.32, l.tc[1] * 0.3, l.tc[2] * 0.32],
+    fog: l.fog * 0.85, night: dark ? 1 : 0, patch: l.top === 'grass' ? 0.5 : 0, rain: l.weather === 'rain' ? 1 : 0, weather: l.weather, song: dark ? 'night' : lum > 3 ? 'noon' : 'dawn'
+  };
+});
+
 /* ---------- level meshes ---------- */
 let world = null, moverMeshes = [], currentMeshLevel = -1;
 function buildWorld(G) {
@@ -2583,8 +2790,15 @@ function buildWorld(G) {
     const mat = MAT[b.mat] !== undefined ? MAT[b.mat] : 0;
     const bev = b.mat === 'grass' ? 0.16 : b.mat === 'rock' ? 0.55 : b.mat === 'leaf' ? 0.38 : b.mat === 'stone' ? 0.09 : b.mat === 'rune' ? 0.22 : 0.05;
     const from = M.v.length;
+    if (b.vis) {
+      /* posts, cones and balls of the landmarks */
+      const v = b.vis, h = v.y1 - v.y0, prof = v.shape === 'c' ? [[0, v.r], [h * 0.06, v.r * 1.02], [h * 0.94, v.r * 1.02], [h, v.r * 0.94]] : v.shape === 'k' ? [[0, v.r], [h * 0.5, v.r * 0.55], [h, 0.02]] : [[0, v.r * 0.55], [h * 0.18, v.r * 0.92], [h * 0.5, v.r], [h * 0.8, v.r * 0.82], [h * 0.95, v.r * 0.45], [h, 0.05]];
+      lathe(M, v.x, v.y0, v.z, prof, v.r > 0.7 ? 12 : 8, b.col, mat);
+      crook(M, from, 0.04, 0.02);
+      continue;
+    }
     M.box(b.min, b.max, b.col, mat, bev, b.mat === 'glow' ? 0 : 0.22);
-    if (b.mat === 'rock' || b.mat === 'leaf') crook(M, from, 0.45, 0.3);
+    if (b.mat === 'rock' || b.mat === 'leaf') crook(M, from, L.theme && b.max[1] - b.min[1] < 1.7 && b.max[0] - b.min[0] < 3 ? 0.06 : 0.45, L.theme && b.max[0] - b.min[0] < 3 ? 0.04 : 0.3);
     else if (b.mat === 'grass') crook(M, from, 0.12, 0.02);
     else if (b.mat !== 'glow' && b.mat !== 'iron') crook(M, from, 0.055, 0.025);
   }
@@ -2595,7 +2809,7 @@ function buildWorld(G) {
     const h = 0.14 + s * 0.22;
     for (let i = 0; i < 3; i++) {
       const an = a * 6.28 + i * 2.1, dx = Math.cos(an) * 0.045, dz = Math.sin(an) * 0.045;
-      const tc = MOODS[L.mood].tuft, col = tc ? [tc[0] * (0.85 + s * 0.3), tc[1] * (0.9 + a * 0.2), tc[2]] : [0.3 + s * 0.2, 0.58 + a * 0.18, 0.2];
+      const tc = L.theme ? L.theme.tuft : MOODS[L.mood].tuft, col = tc ? [tc[0] * (0.85 + s * 0.3), tc[1] * (0.9 + a * 0.2), tc[2]] : [0.3 + s * 0.2, 0.58 + a * 0.18, 0.2];
       const base = [col[0] * 0.65, col[1] * 0.65, col[2] * 0.65];
       const p0 = { p: [x - dx, y, z - dz], n: [0, 1, 0], c: base, m: 8 }, p1 = { p: [x + dx, y, z + dz], n: [0, 1, 0], c: base, m: 8 };
       const p2 = { p: [x + dz * 2.4, y + h, z - dx * 2.4], n: [0, 1, 0], c: col, m: 8 + Math.min(0.85, h * 2.4) };
@@ -2727,19 +2941,20 @@ function decorate(M, G, R) {
   for (const b of L.boxes) {
     if (b.hidden) continue;
     const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], y = b.max[1];
-    if (b.mat === 'grass') {
+    if (b.mat === 'grass' || (L.theme && b.mat === L.theme.top && b.max[1] - b.min[1] > 1.2 && !b.vis)) {
       /* grass spilling over the rim, vines and jutting stones */
+      const green = L.theme ? L.theme.tuft : [0.34, 0.54, 0.22];
       for (const [ax, fixed, out] of [[0, b.min[2], -1], [0, b.max[2], 1], [2, b.min[0], -1], [2, b.max[0], 1]]) {
         const a0 = b.min[ax] + 0.15, a1 = b.max[ax] - 0.15;
         const at = (t, yy, o) => ax === 0 ? [t, yy, fixed + out * o] : [fixed + out * o, yy, t];
         /* is something built right against this stretch of the rim? */
         const busy = (t, yy) => { const q = at(t, yy, 0.16); return !!hitBox(L, q[0], q[1] - 0.15, q[2], null, 0.12, 0.3); };
-        for (let t = a0; t < a1; t += rnd(0.14, 0.34)) {
+        for (let t = a0; green && t < a1; t += rnd(0.14, 0.34)) {
           if (busy(t, y - 0.2)) continue;
           const len = rnd(0.14, 0.5), g = rnd(0.85, 1.2);
-          flat(M, at(t - 0.09, y - 0.02, 0.03), at(t + 0.09, y - 0.02, 0.03), at(t + rnd(-0.08, 0.08), y - len, 0.09), [0.34 * g, 0.54 * g, 0.22], 8);
+          flat(M, at(t - 0.09, y - 0.02, 0.03), at(t + 0.09, y - 0.02, 0.03), at(t + rnd(-0.08, 0.08), y - len, 0.09), [green[0] * g, green[1] * g, green[2]], 8);
         }
-        for (let t = a0 + rnd(0, 2); t < a1; t += rnd(1.4, 3.8)) {
+        for (let t = a0 + rnd(0, 2); L.theme ? green && t < a1 : t < a1; t += rnd(1.4, 3.8)) {
           let px = t, yy = y - 0.3; const n = 3 + Math.floor(R() * 9);
           for (let i = 0; i < n && !busy(px, yy - 0.2); i++) {
             const nx = px + rnd(-0.16, 0.16), ny = yy - rnd(0.2, 0.34);
@@ -3403,14 +3618,14 @@ const Sound = {
     this.wind.f.frequency.setTargetAtTime(350 + w * 1100 + Math.sin(t * 0.4) * 90, t, 0.12);
     this.reel.g.gain.setTargetAtTime(playing && hooked ? 0.09 : 0, t, 0.05);
     this.reel.f.frequency.setTargetAtTime(1400 + speed * 45, t, 0.08);
-    this.rain.g.gain.setTargetAtTime(mood === 'storm' ? 0.09 : 0, t, 0.3);
+    this.rain.g.gain.setTargetAtTime(MOODS[mood].rain ? 0.09 : 0, t, 0.3);
     this.dest = null;
     if (playing && hp < 35) { this.beat -= dt; if (this.beat <= 0) { this.beat = 0.4 + hp / 70; this.tone(62, 0.13, { vol: 0.5, to: 40 }); this.tone(55, 0.13, { vol: 0.35, to: 36, wait: 0.17 }); } }
     this.amb -= dt;
     if (this.amb <= 0 && playing) {
       this.amb = 4 + Math.random() * 7;
       const r = Math.random();
-      if (mood === 'night' || mood === 'storm') {
+      if (MOODS[mood].night || mood === 'storm') {
         if (r < 0.6) for (let n = 0; n < 7; n++) this.tone(4300, 0.035, { vol: 0.02, wait: n * 0.07 });
         else [520, 430].forEach((f, i) => this.tone(f, 0.45, { vol: 0.05, to: f * 0.92, wait: i * 0.55, echo: true, attack: 0.1 }));
       } else if (r < 0.45) for (let n = 0; n < 3; n++) this.tone(1900 + Math.random() * 900, 0.12, { vol: 0.03, to: 2900, wait: n * 0.16 });
@@ -3425,7 +3640,7 @@ const Sound = {
         noon: [[0, 4, 7, 9], [2, 5, 9, 12], [-5, -1, 2, 5], [-7, -3, 0, 7]],
         night: [[-3, 0, 4, 7], [-7, -3, 0, 4], [-10, -7, -3, 0], [-8, -4, -1, 2]]
       };
-      const ch = songs[{ dusk: 'dawn', storm: 'night', frost: 'noon' }[mood] || mood][this.bar % 4], f = n => 261.63 * Math.pow(2, n / 12), wait = Math.max(0, this.nextNote - t);
+      const ch = songs[MOODS[mood].song || { dusk: 'dawn', storm: 'night', frost: 'noon' }[mood] || mood][this.bar % 4], f = n => 261.63 * Math.pow(2, n / 12), wait = Math.max(0, this.nextNote - t);
       for (const n of ch) this.tone(f(n - 12), 4.4, { vol: 0.018, attack: 1.2, type: 'triangle', wait });
       this.tone(f(ch[0] - 24), 3.6, { vol: 0.06, attack: 0.3, wait });
       const pat = [0, 2, 1, 3, 2, 0];
@@ -3551,6 +3766,24 @@ function makeLogo() {
   sketchLine(x, [[692, 190], [716, 190], [716, 207], [692, 207], [692, 190]], 3.5, INK, 2, 4);
   sketchLine(x, [[70, 188], [70, 204], [80, 209], [88, 200], [84, 194]], 5, '#c9a15a', 2, 8);
   return (LOGO = c);
+}
+/* a postcard of a land, in its own colours */
+function landCard(i) {
+  const l = LANDS[i], c = document.createElement('canvas'); c.width = 170; c.height = 92;
+  const x = c.getContext('2d'), rgb = a => 'rgb(' + a.map(v => Math.min(255, Math.round(v * 255))).join(',') + ')', g = x.createLinearGradient(0, 0, 0, 92);
+  g.addColorStop(0, rgb(l.st)); g.addColorStop(1, rgb(l.sh)); x.fillStyle = g; x.fillRect(0, 0, 170, 92);
+  x.fillStyle = rgb(l.sl); x.beginPath(); x.arc(138, 22, 10, 0, 6.3); x.fill();
+  for (const [cx, cy, w] of [[85, 62, 52], [28, 48, 18], [146, 58, 16]]) {
+    x.fillStyle = rgb(l.rc); x.beginPath(); x.moveTo(cx - w, cy); x.lineTo(cx + w, cy); x.lineTo(cx + w * 0.3, cy + w * 0.6); x.lineTo(cx - w * 0.4, cy + w * 0.45); x.closePath(); x.fill();
+    sketchLine(x, [[cx - w, cy], [cx + w, cy], [cx + w * 0.3, cy + w * 0.6], [cx - w * 0.4, cy + w * 0.45], [cx - w, cy]], 2, INK, 2, cx);
+    sketchLine(x, [[cx - w, cy], [cx + w, cy]], 6, rgb(l.tc), 2, cy);
+  }
+  /* the landmark, seen from the front */
+  const boxes = [], flat2 = (x0, y0, x1, y1, col) => boxes.push([x0, y0, x1, y1, col]);
+  const round = (cx, cz, rad, y0, y1, mat, col) => flat2(cx - rad * 0.8, y0, cx + rad * 0.8, y1, col);
+  l.mark({ b: (x0, y0, z0, x1, y1, z1, mat, col) => flat2(x0, y0, x1, y1, col), c: round, o: round, k: (cx, cz, rad, y0, y1, mat, col) => { flat2(cx - rad * 0.6, y0, cx + rad * 0.6, (y0 + y1) / 2, col); flat2(cx - rad * 0.25, (y0 + y1) / 2, cx + rad * 0.25, y1, col); } });
+  for (const [x0, y0, x1, y1, col] of boxes) { x.fillStyle = rgb(col); x.fillRect(85 + x0 * 9, 62 - y1 * 9, (x1 - x0) * 9, (y1 - y0) * 9); x.strokeStyle = INK; x.lineWidth = 1.2; x.strokeRect(85 + x0 * 9, 62 - y1 * 9, (x1 - x0) * 9, (y1 - y0) * 9); }
+  return c.toDataURL();
 }
 /* postcard doodles for the three levels */
 function doodle(i) {
@@ -3994,7 +4227,7 @@ function titleScreen() {
   <p class="scrawl">The beacons are out and the dead are up.<br>The road never ends, and no two miles are alike.</p>
   <button class="seal" data-a="endless">The endless road</button>
   ${saved && saved.stage > 1 ? `<div class="row"><button data-a="resume-run">Carry on from stage ${saved.stage}</button></div>` : ''}
-  <div class="cards">${LEVELS.map((l, i) => `<button class="post" data-a="play" data-i="${i}"><img alt="" src="${doodle(i)}"><b>${l.name}</b><small>${best[i] ? 'best ' + fmt(best[i]) : ['the first beacon', 'the old water road', 'where the Warden waits'][i]}</small></button>`).join('')}</div>
+  <div class="cards"><div class="post land"><img alt="" src="${landCard(saved && saved.stage > 1 ? landOf(saved.stage, saved.seed) : Math.floor(Math.random() * LANDS.length))}"><b>${saved && saved.stage > 1 ? 'Next: ' + LANDS[landOf(saved.stage, saved.seed)].n : 'Fifty lands'}</b><small>every map is made fresh, never the same twice</small></div></div>
   <div class="row"><button data-a="armoury">Armoury ${unlockedGuns(readArsenal().top).length}/50</button><button data-a="how">How to play</button><button data-a="opts" data-i="title">Fiddly bits</button></div>`, true);
   $('logo').appendChild(makeLogo());
 }
@@ -4013,7 +4246,7 @@ function optsScreen(from) {
   ${slider('sens', 'Mouse speed', 0.2, 3, 0.05, settings.sens)}${slider('fov', 'How wide you see', 70, 110, 1, settings.fov)}
   ${slider('vol', 'Noise', 0, 1, 0.05, settings.vol)}${slider('bob', 'Head bob & shake', 0, 1, 0.1, settings.bob)}
   ${slider('quality', 'Graphics', 0, 2, 1, settings.quality)}
-  ${slider('auto', 'Gun fires by itself', 0, 1, 1, settings.auto)}${touch ? slider('assist', 'Aim help', 0, 1, 1, settings.assist) : ''}
+  ${slider('auto', 'Gun fires by itself', 0, 1, 1, settings.auto)}${touch ? slider('assist', 'Aim help (gun and hook)', 0, 1, 1, settings.assist) : ''}
   <div class="row"><button class="seal" data-a="back" data-i="${from}">Done</button></div>`);
 }
 menu.addEventListener('input', e => {
@@ -4386,7 +4619,7 @@ function readInput() {
     sprint: down('ShiftLeft') || down('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.94,
     jump: down('Space') || held('jump'),
     hook: down('KeyE') || mouse.r || held('hook'),
-    fire: mouse.l || mouse.tap || held('fire'), autofire: settings.auto > 0, reload: down('KeyR'), use: down('KeyF'), slot,
+    fire: mouse.l || mouse.tap || held('fire'), autofire: settings.auto > 0, hookAssist: touch && settings.assist > 0, reload: down('KeyR'), use: down('KeyF'), slot,
     cycle: taps.KeyQ ? 1 : wheel,
     yaw, pitch
   };
@@ -4505,6 +4738,13 @@ function stepLoose(dt) {
   /* weather */
   const mood = MOODS[G.L.mood], eye = eyeOf(G.p);
   if (mood.snow) for (let i = 0; i < 3 && parts.length < 800; i++) parts.push({ p: [eye[0] + (Math.random() - 0.5) * 26, eye[1] + 2 + Math.random() * 7, eye[2] + (Math.random() - 0.5) * 26], v: [0.5 + Math.random() * 0.4, -1.3, 0.2], c: [0.95, 0.97, 1], solid: false, life: 4.5, t: 0, size: 0.07, g: 0 });
+  /* things drifting on the air: sand, ash, petals, leaves, spores, fireflies, bubbles */
+  const drift = { sand: [[0.9, 0.74, 0.46], [4.5, -0.25, 0.8], 0.05, 3, 1.4], ash: [[0.24, 0.2, 0.2], [0.4, -0.7, 0.2], 0.08, 2, 4], petals: [[0.98, 0.66, 0.78], [0.8, -0.8, 0.4], 0.09, 1, 5], leaves: [[0.86, 0.46, 0.1], [0.9, -1.0, 0.5], 0.11, 1, 5], spores: [[0.45, 0.8, 0.25], [0.2, 0.3, 0.1], 0.06, 1, 4], fireflies: [[1.0, 0.85, 0.3], [0.2, 0.15, -0.2], 0.07, 1, 3], bubbles: [[0.7, 0.95, 1.0], [0.1, 1.2, 0.05], 0.08, 1, 3] }[mood.weather];
+  if (drift) for (let i = 0; i < drift[3] && parts.length < 800; i++) if (Math.random() < 0.8) {
+    const glows = mood.weather === 'fireflies' || mood.weather === 'spores' || mood.weather === 'bubbles';
+    parts.push({ p: [eye[0] + (Math.random() - 0.5) * 24, eye[1] - 3 + Math.random() * 9, eye[2] + (Math.random() - 0.5) * 24], v: drift[1].map(v => v * (0.6 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.3), c: drift[0], solid: !glows, life: drift[4], t: 0, size: drift[2], g: 0 });
+  }
+  if (mood.weather === 'snow' && !mood.snow) for (let i = 0; i < 3 && parts.length < 800; i++) parts.push({ p: [eye[0] + (Math.random() - 0.5) * 26, eye[1] + 2 + Math.random() * 7, eye[2] + (Math.random() - 0.5) * 26], v: [0.5, -1.3, 0.2], c: [0.95, 0.97, 1], solid: false, life: 4.5, t: 0, size: 0.07, g: 0 });
   if (mood.rain && (weatherT -= dt) <= 0) { weatherT = 6 + Math.random() * 11; screenFlash = 1.6; setTimeout(() => Sound.play('thunder'), 400 + Math.random() * 1200); }
 }
 function camKickStep(dt) {
@@ -4586,10 +4826,15 @@ function drawHud(dt) {
   }
   H.fillStyle = chalk; H.beginPath(); H.arc(cx, cy, 1.8, 0, 6.3); H.fill();
   if (hitMark > 0) for (const [ux, uy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) sketchLine(H, [[cx + ux * 9 * k, cy + uy * 9 * k], [cx + ux * 19 * k, cy + uy * 19 * k]], (hitHead ? 5 : 3.2) * k, hitHead ? '#ff5a36' : '#fff', 1.5, 7, 1);
-  const aim = G.p.hook ? null : aimHook(G.L, eyeOf(G.p), yaw, pitch), zt = G.p.hook ? null : hookZombie(G, eyeOf(G.p), yaw, pitch);
+  const aim = G.p.hook ? null : aimHook(G.L, eyeOf(G.p), yaw, pitch, touch && settings.assist > 0), zt = G.p.hook ? null : hookZombie(G, eyeOf(G.p), yaw, pitch);
   if (G.p.hook || zt || (aim && aim.ok)) {
     sketchCircle(H, cx, cy, (gap + 19 * k), 3, zt ? '#ff8a4c' : '#ffcf5c', 12);
     if (zt || aim) ink(zt ? 'yank!' : Math.round(aim.hit.t) + ' m', cx, cy + gap + 40 * k, 15 * k, '#ffe2a0', 'center');
+  }
+  /* where a helped hook will actually catch */
+  if (aim && aim.helped && !zt && VPlast) {
+    const m = VPlast, at = aim.hit.p, v = [0, 1, 3].map(r => m[r] * at[0] + m[4 + r] * at[1] + m[8 + r] * at[2] + m[12 + r]);
+    if (v[2] > 0.3) { const x = cx + v[0] / v[2] * cx, y = cy - v[1] / v[2] * cy; sketchCircle(H, x, y, 13 * k + 4, 4, INK, 21); sketchCircle(H, x, y, 13 * k + 4, 2.2, '#ffcf5c', 21); H.fillStyle = '#ffcf5c'; H.beginPath(); H.arc(x, y, 3, 0, 6.3); H.fill(); }
   }
   /* what to do next */
   if (VPlast) {
@@ -4614,7 +4859,7 @@ function drawHud(dt) {
     noteCache = paper(nw, nh, 30 + (G.def.seed % 17));
     const x = noteCache.getContext('2d');
     const t = (s, px, py, size, col) => { x.font = 'bold ' + size + 'px ' + FONT; x.textAlign = 'left'; x.fillStyle = col || INK; x.fillText(s, px, py); };
-    t((G.def.gen ? G.def.stage + '. ' : '') + G.L.name, 22, 36, G.L.name.length > 20 ? 18 : 22, RED); sketchLine(x, [[20, 46], [nw - 30, 44]], 2, INK, 3, 4);
+    t((G.def.gen ? G.def.stage + '. ' : '') + G.L.name, 22, 36, G.L.name.length > 21 ? 17 : 21, RED); sketchLine(x, [[20, 46], [nw - 30, 44]], 2, INK, 3, 4);
     let y = 70;
     for (const m of G.missions) {
       sketchLine(x, [[23, y - 13], [37, y - 14], [38, y], [23, y + 1], [23, y - 13]], 1.8, INK, 1.5, y);
@@ -5164,6 +5409,7 @@ function tickFrame(dt) {
 
 /* test hook (used to check the game from the browser console) */
 window.LL = {
+  LANDS,
   reach, readArsenal,
   Party, Account, Inbox, net: { netStep, partyLevel },
   thumbs: () => ({ touch, stick, n: fingers.size, yaw, pitch }),
