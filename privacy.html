@@ -37,6 +37,18 @@
     </ul>
   </div>
 
+  <div class="card" id="lanternline">
+    <h2>Lanternline (the 3D game at /lanternline.html)</h2>
+    <p>Last updated December 19, 2026.</p>
+    <ul>
+      <li>You can play alone without an account. Your progress then stays on your device.</li>
+      <li>Lanternline uses the <b>same accounts and friends list as Dead Drop</b>. With an account we save your player name, your scrambled password, your friends, and how far your Lanternline road has gone (stage number, map number and which guns you have). Deleting your account removes it for both games.</li>
+      <li>In a <b>party</b> (up to 4, joined with a 5-letter code or a friend's invite), your player name, position, aim, gun and shots are sent live to the others and are not saved. Players normally connect <b>directly to each other</b>, so people in your party can technically see your network (IP) address. STUN servers run by Cloudflare and Google help set that up.</li>
+      <li>To find each other, and as a backup when a direct connection fails, encrypted messages pass through free public message servers (run by EMQX, HiveMQ and the Eclipse Mosquitto project). Friend invites (your name and the party code) pass through them too, locked with a key made from the friend's name, so they are scrambled but not secret. Your password never goes there.</li>
+      <li>No chat, no voice, no ads, no payments, no tracking.</li>
+    </ul>
+  </div>
+
   <h2>What we store</h2>
   <table>
     <tr><th>Data</th><th>Where</th><th>Why</th></tr>
