@@ -14,7 +14,7 @@ services:
   - type: web
     name: lanternline-drop-zombies
     runtime: static
-    buildCommand: mkdir -p ll-site && cp lanternline.html ll-site/index.html && cp privacy.html ll-site/privacy.html
+    buildCommand: mkdir -p ll-site && cp lanternline.html ll-site/index.html && cp privacy.html ll-site/privacy.html && cp app-ll/* ll-site/
     staticPublishPath: ./ll-site
     headers:
       - path: /*
