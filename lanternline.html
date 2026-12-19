@@ -780,6 +780,12 @@ const ELEMENTS = [
   { n: 'Tempest', el: 'storm', col: [0.75, 0.55, 1.0], css: '#7c4fd0', text: 'jumps to their neighbours' },
   { n: 'Viper', el: 'venom', col: [0.55, 0.95, 0.2], css: '#5e9a12', text: 'poison that spreads when they fall' }
 ];
+const GUN_NAMES = [
+  'Matchstick', 'Winterbite', 'Parson\u2019s Bellows', 'Thunder Churn', 'Adder Nest', 'Hearthkeeper', 'Glass Heron', 'Gull Spear', 'Skyburst Urn', 'Hive Engine',
+  'Coalfang', 'Snowdrift', 'Widow\u2019s Sneeze', 'Stormcrank', 'Toad Spitter', 'Forge Sister', 'Icicle Widow', 'Weathervane', 'Lightning Bell', 'Plague Organ',
+  'Ember Jaw', 'Frostwhistle', 'Barn Door', 'Magpie Mill', 'Nettle Sting', 'Kettle of War', 'Moonlit Needle', 'Kite Reaver', 'Old Thunderpot', 'Rot Spindle',
+  'Phoenix Peg', 'Glacier Fist', 'Gust Maker', 'Tempest Loom', 'Basilisk', 'Chimney Sweep', 'The Long Winter', 'Albatross', 'Storm Cauldron', 'Mandrake Grinder',
+  'Sunforged', 'Pale Verdict', 'Hurricane Jenny', 'Skylark Coil', 'Serpent Crown', 'Dragon\u2019s Lantern', 'Aurora', 'Cyclone Psalm', 'Judgement Bell', 'King Cobra'];
 /* which stages hand out guns */
 const UNLOCKS = [5, 5, 5, 10, 10, 10, 15, 15, 15, 20, 20, 20, 25, 25, 30, 30, 30, 35, 35, 40, 40, 40, 45, 45, 50, 50, 50, 55, 55, 60, 60, 60, 65, 65, 70, 70, 75, 75, 75, 80, 80, 85, 85, 90, 90, 95, 95, 100, 100, 100];
 const SLOT_DEFAULT = [0, 1, 2, 3, 4];
@@ -787,7 +793,9 @@ WEAPONS.forEach((w, i) => { w.base = i; w.frame = -1; });
 UNLOCKS.forEach((stage, i) => {
   /* neighbouring unlocks differ in both shape and element */
   const f = FRAMES[i % 10], e = ELEMENTS[(i + Math.floor(i / 10)) % 5], power = 1 + stage / 55;
-  WEAPONS.push({ name: e.n + ' ' + f.n, short: f.n.toUpperCase(), dmg: Math.round(f.dmg * power), rate: f.rate, mag: f.mag, reserve: f.spare, reload: f.reload, pellets: f.pellets, spread: f.spread, range: f.range, kick: f.kick, auto: f.auto, pierce: f.pierce, blast: f.blast,
+  /* each one handles a little differently: a slower gun hits harder */
+  const tempo = 1 + ((i * 37) % 7 - 3) * 0.06, mag = Math.max(2, Math.round(f.mag * (1 + ((i * 13) % 5 - 2) * 0.1)));
+  WEAPONS.push({ name: GUN_NAMES[i], short: f.n.toUpperCase(), dmg: Math.round(f.dmg * power * tempo), rate: +(f.rate * tempo).toFixed(3), mag, reserve: f.spare, reload: +(f.reload * (1 + ((i * 29) % 5 - 2) * 0.06)).toFixed(2), pellets: f.pellets, spread: f.spread, range: f.range, kick: +(f.kick * tempo).toFixed(2), auto: f.auto, pierce: f.pierce, blast: f.blast,
     base: f.base, frame: i % 10, el: e.el, css: e.css, text: e.text, unlock: stage });
 });
 const unlockedGuns = top => WEAPONS.map((w, i) => i).filter(i => WEAPONS[i].unlock && WEAPONS[i].unlock <= top);
@@ -2625,7 +2633,7 @@ function buildWorld(G) {
 
 /* ---------- character meshes ---------- */
 const SKIN = [0.86, 0.6, 0.44], SLEEVE = [0.16, 0.38, 0.46], LEATHER = [0.34, 0.2, 0.12], BRASS = [0.82, 0.6, 0.24], PANTS = [0.2, 0.2, 0.3], BOOT = [0.24, 0.14, 0.09], SCARF = [0.9, 0.34, 0.2];
-function part(fn) { const m = new Mesher(); fn(m); return makeMesh(m); }
+function part(fn) { const m = new Mesher(); fn(m); const mesh = makeMesh(m); mesh.data = m.v; return mesh; }
 const B_ = (m, x, y, z, w, h, d, c, mat, bev) => m.box([x - w / 2, y - h / 2, z - d / 2], [x + w / 2, y + h / 2, z + d / 2], c, mat, bev === undefined ? Math.min(w, h, d) * 0.3 : bev);
 const PARTS = {
   forearm: part(m => {
@@ -2965,44 +2973,153 @@ const GUNHAND = part(m => {
   B_(m, 0.079, -0.074, 0.118, 0.022, 0.012, 0.028, BRASS, MAT.iron);
 });
 
-/* ---------- the fifty unlockable guns: ten shapes, dressed in their element ---------- */
-function frameBody(m, f, col, dark) {
-  gripOf(m);
-  if (f === 0) { B_(m, 0, 0.065, -0.08, 0.06, 0.085, 0.2, col, MAT.iron, 0.02); barrelZ(m, 0, 0.075, -0.17, -0.29, 0.024, dark, MAT.iron); B_(m, 0, -0.085, 0.045, 0.045, 0.09, 0.05, dark, MAT.iron); B_(m, 0, 0.022, -0.14, 0.04, 0.03, 0.07, dark, MAT.iron); return 0.3; }
-  if (f === 1) { B_(m, 0, 0.055, -0.05, 0.06, 0.075, 0.14, dark, MAT.iron, 0.016); lathe(m, 0, 0.062, -0.06, [[-0.04, 0.02], [-0.035, 0.05], [0.035, 0.05], [0.04, 0.02]], 10, col, MAT.iron); barrelZ(m, 0, 0.085, -0.1, -0.44, 0.03, col, MAT.iron); barrelZ(m, 0, 0.045, -0.12, -0.38, 0.014, dark, MAT.iron); B_(m, 0, 0.12, -0.27, 0.012, 0.014, 0.3, dark, MAT.iron); return 0.45; }
-  if (f === 2) { B_(m, 0, 0.05, -0.04, 0.085, 0.075, 0.13, col, MAT.iron, 0.02); barrelZ(m, 0, 0.062, -0.1, -0.36, 0.038, dark, MAT.iron); for (let i = 0; i < 4; i++) barrelZ(m, 0, 0.062, -0.36 - i * 0.026, -0.39 - i * 0.026, 0.048 + i * 0.013, col, MAT.iron); barrelZ(m, 0, 0.062, -0.45, -0.47, 0.055, [0.1, 0.07, 0.05], MAT.plain); rod(m, [0, 0.045, 0.02], [0, 0.028, 0.2], 0.035, WOODG, MAT.wood); return 0.48; }
-  if (f === 3) { B_(m, 0, 0.06, -0.09, 0.095, 0.095, 0.24, col, MAT.iron, 0.02); for (const x of [-0.022, 0.022]) barrelZ(m, x, 0.075, -0.2, -0.46, 0.02, dark, MAT.iron); lathe(m, 0, -0.075, -0.13, [[0, 0.055], [0.07, 0.055]], 12, dark, MAT.iron); lathe(m, 0, -0.09, -0.13, [[0, 0.03], [0.015, 0.05]], 12, col, MAT.iron); B_(m, 0, 0.115, -0.1, 0.02, 0.018, 0.18, dark, MAT.iron); return 0.47; }
-  if (f === 4) { B_(m, 0, 0.06, -0.07, 0.07, 0.08, 0.21, dark, MAT.iron, 0.02); barrelZ(m, 0, 0.065, -0.16, -0.32, 0.03, col, MAT.iron); for (let i = 0; i < 5; i++) ring(m, 0, 0.065, -0.19 - i * 0.028, 0.04, dark); for (let i = 0; i < 6; i++) B_(m, 0, -0.02 - i * 0.022, -0.12 - i * i * 0.0028, 0.04, 0.026, 0.055, i % 2 ? col : dark, MAT.iron, 0.006); return 0.33; }
-  if (f === 5) { B_(m, 0, 0.06, -0.07, 0.06, 0.07, 0.24, col, MAT.iron, 0.012); barrelZ(m, 0, 0.07, -0.18, -0.52, 0.016, dark, MAT.iron); B_(m, 0, 0.055, -0.27, 0.052, 0.058, 0.17, WOODG, MAT.wood, 0.014); B_(m, 0, -0.035, -0.12, 0.038, 0.13, 0.06, dark, MAT.iron, 0.01); rod(m, [0, 0.06, 0.03], [0, 0.03, 0.22], 0.032, WOODG, MAT.wood); for (const z of [-0.0, -0.2]) B_(m, 0, 0.11, z, 0.01, 0.04, 0.014, dark, MAT.iron); B_(m, 0, 0.132, -0.1, 0.014, 0.012, 0.23, col, MAT.iron); return 0.53; }
-  if (f === 6) { B_(m, 0, 0.055, -0.05, 0.055, 0.065, 0.19, col, MAT.iron, 0.012); barrelZ(m, 0, 0.07, -0.13, -0.8, 0.018, dark, MAT.iron); B_(m, 0, 0.07, -0.79, 0.055, 0.032, 0.05, col, MAT.iron, 0.008); barrelZ(m, 0, 0.14, 0.04, -0.27, 0.03, dark, MAT.iron); ring(m, 0, 0.14, -0.26, 0.042, col); ring(m, 0, 0.14, 0.03, 0.038, col); for (const z of [-0.03, -0.16]) B_(m, 0, 0.1, z, 0.014, 0.05, 0.018, dark, MAT.iron); for (const sd of [-1, 1]) rod(m, [sd * 0.02, 0.05, -0.45], [sd * 0.08, -0.07, -0.5], 0.008, dark, MAT.iron); rod(m, [0, 0.052, 0.03], [0, 0.03, 0.23], 0.032, WOODG, MAT.wood); return 0.82; }
-  if (f === 7) { B_(m, 0, 0.05, -0.12, 0.05, 0.055, 0.34, WOODG, MAT.wood, 0.014); for (const sd of [-1, 1]) { rod(m, [0, 0.07, -0.29], [sd * 0.2, 0.07, -0.23], 0.016, col, MAT.iron); rod(m, [sd * 0.2, 0.07, -0.23], [0, 0.085, -0.04], 0.004, [0.8, 0.75, 0.6], MAT.cloth); } rod(m, [0, 0.09, -0.04], [0, 0.09, -0.46], 0.009, dark, MAT.iron); for (const sd of [-1, 1]) rod(m, [0, 0.09, -0.47], [sd * 0.035, 0.09, -0.41], 0.008, col, MAT.iron); B_(m, 0, 0.09, -0.48, 0.02, 0.02, 0.04, col, MAT.iron); return 0.5; }
-  if (f === 8) { B_(m, 0, 0.05, -0.03, 0.095, 0.075, 0.15, dark, MAT.iron, 0.02); barrelZ(m, 0, 0.095, -0.05, -0.36, 0.085, col, MAT.iron); for (const z of [-0.07, -0.22, -0.35]) ring(m, 0, 0.095, z, 0.103, dark); barrelZ(m, 0, 0.095, -0.355, -0.4, 0.062, [0.08, 0.06, 0.05], MAT.plain); barrelZ(m, 0, 0.095, 0.08, -0.04, 0.05, dark, MAT.iron); rod(m, [0, 0.01, -0.2], [0, -0.08, -0.23], 0.025, WOODG, MAT.wood); return 0.41; }
-  B_(m, 0, 0.05, -0.05, 0.11, 0.11, 0.17, dark, MAT.iron, 0.03); for (let i = 0; i < 6; i++) barrelZ(m, Math.cos(i * 1.047) * 0.04, 0.06 + Math.sin(i * 1.047) * 0.04, -0.12, -0.5, 0.013, col, MAT.iron); for (const z of [-0.18, -0.34, -0.48]) ring(m, 0, 0.06, z, 0.062, dark); lathe(m, -0.085, -0.03, -0.05, [[0, 0.05], [0.09, 0.05]], 10, col, MAT.iron); rod(m, [0.02, 0.11, -0.02], [0.02, 0.17, -0.1], 0.012, dark, MAT.iron); rod(m, [0.02, 0.17, -0.1], [0.02, 0.11, -0.18], 0.012, dark, MAT.iron); return 0.52;
+/* ---------- the fifty unlockable guns ----------
+   Every gun is its own build: a body, a barrel, a feed, a back end, a top piece and a working part.
+   No two share the same combination, and everything bolts onto one spine that sits on the grip. */
+const GLASS = [0.75, 0.92, 0.95];
+/* a short drum lying along x, for wheels and cylinders */
+function wheelX(m, x, y, z, r, w, col, mat, teeth) {
+  const t = new Mesher(); lathe(t, 0, 0, 0, [[-w / 2, r], [w / 2, r]], 12, col, mat);
+  for (let i = 0; i < t.v.length; i += 10) { const px = t.v[i], py = t.v[i + 1], nx = t.v[i + 3], ny = t.v[i + 4]; t.v[i] = x + py; t.v[i + 1] = y + px; t.v[i + 2] += z; t.v[i + 3] = ny; t.v[i + 4] = nx; }
+  for (const v of t.v) m.v.push(v);
+  for (let k = 0; k < (teeth || 0); k++) { const a = k / teeth * 6.283; B_(m, x, y + Math.sin(a) * r, z + Math.cos(a) * r, w * 0.8, r * 0.32, r * 0.32, col, mat, 0.003); }
 }
-const FRAME_MUZZLE = [[0.075, -0.31], [0.085, -0.46], [0.062, -0.49], [0.075, -0.48], [0.065, -0.34], [0.07, -0.54], [0.07, -0.83], [0.09, -0.51], [0.095, -0.42], [0.06, -0.52]];
-const EMPTY_PART = part(m => B_(m, 0, 0, 0, 0.001, 0.001, 0.001, DARK, MAT.plain));
+/* bodies: y is about 0.065, from the back of the gun to z = -0.14 */
+const BODIES = [
+  (m, c, d) => { B_(m, 0, 0.065, -0.06, 0.066, 0.072, 0.17, c, MAT.iron, 0.01); B_(m, 0, 0.104, -0.06, 0.04, 0.012, 0.15, d, MAT.iron); for (let i = 0; i < 3; i++) for (const x of [-0.036, 0.036]) B_(m, x, 0.065, -0.11 + i * 0.05, 0.008, 0.015, 0.015, BRS, MAT.iron); },
+  (m, c, d) => { barrelZ(m, 0, 0.07, 0.01, -0.13, 0.056, c, MAT.iron); for (const z of [0.0, -0.065, -0.125]) ring(m, 0, 0.07, z, 0.064, d); },
+  (m, c, d) => { for (const x of [-0.033, 0.033]) { barrelZ(m, x, 0.068, 0.02, -0.14, 0.03, c, MAT.iron); ring(m, x, 0.068, -0.13, 0.037, BRS); ring(m, x, 0.068, 0.0, 0.037, BRS); } B_(m, 0, 0.068, -0.06, 0.05, 0.022, 0.08, d, MAT.iron); },
+  (m, c, d) => { lathe(m, 0, 0.072, -0.06, [[-0.052, 0.022], [-0.035, 0.056], [0, 0.068], [0.035, 0.056], [0.052, 0.022]], 12, c, MAT.iron); lathe(m, 0, 0.072, -0.06, [[-0.008, 0.072], [0.008, 0.072]], 12, d, MAT.iron); for (const x of [-0.064, 0.064]) B_(m, x, 0.085, -0.06, 0.014, 0.022, 0.022, GLASS, MAT.glow); },
+  (m, c, d) => { for (const x of [-0.034, 0.034]) for (const y of [0.04, 0.1]) rod(m, [x, y, 0.015], [x, y, -0.14], 0.008, c, MAT.iron); for (const z of [0.012, -0.138]) B_(m, 0, 0.07, z, 0.082, 0.074, 0.012, d, MAT.iron, 0.004); B_(m, 0, 0.066, -0.063, 0.03, 0.03, 0.155, GLASS, MAT.glow, 0.012); },
+  (m, c, d) => { for (let i = 0; i < 7; i++) barrelZ(m, 0, 0.068, 0.012 - i * 0.022, -0.008 - i * 0.022, 0.034 + (i % 2) * 0.02 + Math.sin(i / 6 * 3.14) * 0.01, i % 2 ? c : d, MAT.iron); },
+  (m, c, d) => { B_(m, 0, 0.038, -0.063, 0.074, 0.016, 0.16, d, MAT.iron); B_(m, 0, 0.118, -0.063, 0.074, 0.016, 0.16, d, MAT.iron); for (const x of [-0.032, 0.032]) for (const z of [0.008, -0.135]) rod(m, [x, 0.04, z], [x, 0.118, z], 0.007, BRS, MAT.iron); B_(m, 0, 0.078, -0.063, 0.044, 0.064, 0.11, c, MAT.glow, 0.02); },
+  (m, c, d) => { B_(m, 0, 0.055, -0.05, 0.07, 0.05, 0.19, c, MAT.iron, 0.008); B_(m, 0, 0.09, -0.03, 0.06, 0.03, 0.12, d, MAT.iron, 0.008); B_(m, 0, 0.115, -0.01, 0.046, 0.026, 0.066, c, MAT.iron, 0.008); for (let i = 0; i < 4; i++) B_(m, 0.037, 0.055, -0.11 + i * 0.038, 0.006, 0.03, 0.012, d, MAT.plain); },
+  (m, c, d) => { B_(m, 0, 0.055, -0.06, 0.04, 0.04, 0.17, d, MAT.iron); lathe(m, 0, 0.065, -0.065, [[0, 0.05], [0.07, 0.056], [0.095, 0.03], [0.11, 0.012]], 12, c, MAT.iron); lathe(m, 0, 0.09, -0.065, [[0, 0.06], [0.012, 0.06]], 12, BRS, MAT.iron); B_(m, 0.056, 0.098, -0.065, 0.014, 0.034, 0.034, [0.95, 0.92, 0.8], MAT.cloth); rod(m, [0.064, 0.098, -0.065], [0.064, 0.112, -0.074], 0.003, [0.7, 0.1, 0.1], MAT.plain); },
+  (m, c, d) => { B_(m, 0, 0.082, -0.07, 0.082, 0.052, 0.15, c, MAT.cloth, 0.022); B_(m, 0, 0.042, -0.08, 0.066, 0.02, 0.13, d, MAT.cloth, 0.008); B_(m, 0, 0.056, -0.012, 0.064, 0.03, 0.04, d, MAT.cloth, 0.01); for (let i = 0; i < 5; i++) for (const x of [-0.028, 0.028]) lathe(m, x, 0.048, -0.14 + i * 0.022, [[0, 0.006], [0.02, 0.001]], 5, [0.95, 0.92, 0.8], MAT.plain); for (const x of [-0.04, 0.04]) B_(m, x, 0.092, -0.11, 0.008, 0.018, 0.018, [1, 0.8, 0.2], MAT.glow); }
+];
+/* barrels start inside the body at z = -0.12 and return where the muzzle ends up */
+const BARRELS = [
+  (m, c, d) => { barrelZ(m, 0, 0.066, -0.12, -0.56, 0.02, d, MAT.iron); ring(m, 0, 0.066, -0.55, 0.032, c); ring(m, 0, 0.066, -0.36, 0.028, c); B_(m, 0, 0.092, -0.54, 0.008, 0.026, 0.02, BRS, MAT.iron); return [0.066, -0.57]; },
+  (m, c, d) => { for (const x of [-0.025, 0.025]) { barrelZ(m, x, 0.066, -0.12, -0.44, 0.025, d, MAT.iron); ring(m, x, 0.066, -0.43, 0.032, c); } B_(m, 0, 0.066, -0.26, 0.05, 0.022, 0.05, BRS, MAT.iron); return [0.066, -0.46]; },
+  (m, c, d) => { barrelZ(m, 0, 0.088, -0.12, -0.46, 0.018, d, MAT.iron); barrelZ(m, 0, 0.048, -0.12, -0.42, 0.018, d, MAT.iron); B_(m, 0, 0.068, -0.23, 0.052, 0.07, 0.18, c, MAT.iron, 0.014); for (let i = 0; i < 4; i++) B_(m, 0, 0.068, -0.17 - i * 0.04, 0.058, 0.04, 0.012, [0.06, 0.04, 0.03], MAT.plain); B_(m, 0, 0.068, -0.42, 0.02, 0.055, 0.02, BRS, MAT.iron); return [0.088, -0.47]; },
+  (m, c, d) => { for (const [x, y] of [[0, 0.092], [-0.024, 0.052], [0.024, 0.052]]) barrelZ(m, x, y, -0.12, -0.42, 0.017, d, MAT.iron); for (const z of [-0.2, -0.39]) B_(m, 0, 0.066, z, 0.07, 0.06, 0.018, c, MAT.iron, 0.02); return [0.072, -0.44]; },
+  (m, c, d) => { for (let i = 0; i < 6; i++) barrelZ(m, Math.cos(i * 1.047) * 0.038, 0.068 + Math.sin(i * 1.047) * 0.038, -0.12, -0.48, 0.012, d, MAT.iron); for (const z of [-0.17, -0.32, -0.46]) ring(m, 0, 0.068, z, 0.056, c); barrelZ(m, 0, 0.068, -0.12, -0.5, 0.01, BRS, MAT.iron); return [0.068, -0.5]; },
+  (m, c, d) => { barrelZ(m, 0, 0.066, -0.12, -0.3, 0.032, d, MAT.iron); for (let i = 0; i < 6; i++) barrelZ(m, 0, 0.066, -0.29 - i * 0.022, -0.32 - i * 0.022, 0.036 + i * i * 0.0022, c, MAT.iron); barrelZ(m, 0, 0.066, -0.42, -0.44, 0.075, [0.09, 0.06, 0.04], MAT.plain); return [0.066, -0.45]; },
+  (m, c, d) => { for (const y of [0.094, 0.04]) B_(m, 0, y, -0.29, 0.03, 0.016, 0.36, c, MAT.iron, 0.003); for (let i = 0; i < 4; i++) { B_(m, 0, 0.067, -0.17 - i * 0.095, 0.05, 0.072, 0.024, d, MAT.iron, 0.006); if (i < 3) B_(m, 0, 0.067, -0.217 - i * 0.095, 0.012, 0.012, 0.086, GLASS, MAT.glow); } return [0.067, -0.48]; },
+  (m, c, d) => { barrelZ(m, 0, 0.066, -0.12, -0.46, 0.012, d, MAT.iron); for (let i = 0; i < 9; i++) lathe(m, 0, 0.066, -0.16 - i * 0.033, [[-0.004, 0.03], [0.004, 0.03]], 4, c, MAT.iron); for (let i = 0; i < 9; i++) barrelZ(m, 0, 0.066, -0.155 - i * 0.033, -0.172 - i * 0.033, 0.036 - i * 0.0016, c, MAT.iron); lathe(m, 0, 0.066, -0.475, [[-0.022, 0.005], [0, 0.026], [0.022, 0.005]], 10, GLASS, MAT.glow); return [0.066, -0.5]; },
+  (m, c, d) => { barrelZ(m, 0, 0.088, -0.12, -0.44, 0.02, d, MAT.iron); B_(m, 0, 0.046, -0.3, 0.012, 0.062, 0.34, c, MAT.iron, 0.002); for (let i = 0; i < 11; i++) flat(m, [0, 0.016, -0.15 - i * 0.03], [0, 0.016, -0.18 - i * 0.03], [0, -0.008, -0.172 - i * 0.03], [0.85, 0.85, 0.9], MAT.iron); flat(m, [0, 0.077, -0.46], [0, 0.015, -0.46], [0, 0.066, -0.56], [0.85, 0.85, 0.9], MAT.iron); return [0.088, -0.46]; },
+  (m, c, d) => { barrelZ(m, 0, 0.082, -0.11, -0.38, 0.066, c, MAT.iron); for (const z of [-0.13, -0.25, -0.37]) ring(m, 0, 0.082, z, 0.082, d); barrelZ(m, 0, 0.082, -0.37, -0.41, 0.048, [0.08, 0.05, 0.04], MAT.plain); for (let i = 0; i < 6; i++) B_(m, Math.cos(i * 1.047) * 0.076, 0.082 + Math.sin(i * 1.047) * 0.076, -0.25, 0.016, 0.016, 0.024, BRS, MAT.iron); return [0.082, -0.43]; }
+];
+/* feeds hang or sit ahead of the trigger guard, well clear of the hand */
+const FEEDS = [
+  (m, c, d) => { B_(m, 0, -0.02, -0.15, 0.04, 0.13, 0.062, d, MAT.iron, 0.008); B_(m, 0, -0.09, -0.15, 0.048, 0.016, 0.07, c, MAT.iron); },
+  (m, c, d) => { rod(m, [0, 0.05, -0.155], [0, 0.0, -0.155], 0.018, d, MAT.iron); wheelX(m, 0, -0.04, -0.158, 0.054, 0.052, c, MAT.iron); wheelX(m, 0, -0.04, -0.158, 0.018, 0.066, BRS, MAT.iron); },
+  (m, c, d) => { rod(m, [0, 0.07, -0.1], [0, 0.14, -0.1], 0.016, d, MAT.iron); B_(m, 0, 0.165, -0.1, 0.07, 0.056, 0.085, c, MAT.iron, 0.016); B_(m, 0, 0.198, -0.1, 0.08, 0.012, 0.095, d, MAT.iron); },
+  (m, c, d) => { B_(m, 0.05, 0.05, -0.13, 0.05, 0.05, 0.062, d, MAT.iron); for (let i = 0; i < 7; i++) { const x = 0.078 + i * 0.004, y = 0.045 - i * 0.022; barrelZ(m, x, y, -0.1, -0.16, 0.01, BRS, MAT.iron); B_(m, x, y + 0.008, -0.13, 0.008, 0.026, 0.02, [0.35, 0.28, 0.2], MAT.cloth); } },
+  (m, c, d) => { for (let i = 0; i < 5; i++) B_(m, 0, 0.012 - i * 0.024, -0.135 - i * i * 0.0042, 0.036, 0.034, 0.056, i % 2 ? c : d, MAT.iron, 0.006); },
+  (m, c, d) => { rod(m, [0, 0.07, -0.08], [0, 0.135, -0.09], 0.012, d, MAT.iron); barrelZ(m, 0, 0.145, -0.045, -0.145, 0.028, GLASS, MAT.glow); for (const z of [-0.045, -0.145]) ring(m, 0, 0.145, z, 0.035, BRS); rod(m, [0, 0.145, -0.145], [0, 0.085, -0.2], 0.007, BRS, MAT.iron); },
+  (m, c, d) => { rod(m, [0, 0.065, -0.11], [-0.075, 0.065, -0.11], 0.014, d, MAT.iron); wheelX(m, -0.082, 0.065, -0.11, 0.046, 0.04, c, MAT.iron); for (let i = 0; i < 6; i++) B_(m, -0.103, 0.065 + Math.sin(i * 1.047) * 0.027, -0.11 + Math.cos(i * 1.047) * 0.027, 0.008, 0.013, 0.013, BRS, MAT.iron); },
+  (m, c, d) => { for (const x of [-0.052, 0.052]) { lathe(m, x, -0.01, -0.13, [[0, 0.012], [0.012, 0.024], [0.09, 0.024], [0.102, 0.012]], 9, c, MAT.iron); rod(m, [x, 0.06, -0.13], [0, 0.065, -0.12], 0.008, BRS, MAT.iron); } },
+  (m, c, d) => { barrelZ(m, 0, 0.022, -0.11, -0.34, 0.022, c, MAT.iron); ring(m, 0, 0.022, -0.335, 0.03, BRS); for (const z of [-0.13, -0.27]) rod(m, [0, 0.022, z], [0, 0.065, z], 0.008, d, MAT.iron); },
+  (m, c, d) => { B_(m, 0, 0.04, -0.14, 0.03, 0.05, 0.04, d, MAT.iron); for (let i = 0; i < 3; i++) lathe(m, 0, -0.07 + i * 0.033, -0.14 - i * 0.004, [[0, 0.02], [0.028, 0.026], [0.033, 0.014]], 7, i === 1 ? GLASS : c, i === 1 ? MAT.glow : MAT.iron); }
+];
+/* back ends run from the body above the palm */
+const BACKS = [
+  (m, c, d) => { B_(m, 0, 0.068, 0.028, 0.038, 0.04, 0.024, d, MAT.iron); },
+  (m, c, d) => { rod(m, [0, 0.064, 0.0], [0, 0.056, 0.2], 0.03, WOODG, MAT.wood); B_(m, 0, 0.048, 0.212, 0.048, 0.09, 0.028, d, MAT.iron); },
+  (m, c, d) => { rod(m, [0, 0.09, 0.0], [0, 0.092, 0.2], 0.008, c, MAT.iron); rod(m, [0, 0.052, 0.0], [0, 0.028, 0.2], 0.008, c, MAT.iron); rod(m, [0, 0.092, 0.2], [0, 0.028, 0.2], 0.011, d, MAT.iron); },
+  (m, c, d) => { barrelZ(m, 0, 0.068, 0.17, 0.0, 0.022, d, MAT.iron); for (let i = 0; i < 3; i++) ring(m, 0, 0.068, 0.05 + i * 0.045, 0.029, c); B_(m, 0, 0.068, 0.182, 0.05, 0.076, 0.028, ROPE, MAT.cloth); },
+  (m, c, d) => { let y = 0.068, z = 0.0; for (let i = 0; i < 6; i++) { const ny = y + 0.004 + i * 0.006, nz = z + 0.034 - i * 0.003; rod(m, [0, y, z], [0, ny, nz], 0.022 - i * 0.0032, [0.9, 0.86, 0.7], MAT.plain); y = ny; z = nz; } }
+];
+const TOPS = [
+  (m, c, d) => { for (const z of [-0.005, -0.12]) { rod(m, [0, 0.07, z], [0, 0.14, z], 0.007, d, MAT.iron); B_(m, 0, 0.145, z, 0.022, 0.014, 0.01, BRS, MAT.iron); } },
+  (m, c, d) => { for (const z of [-0.02, -0.11]) rod(m, [0, 0.07, z], [0, 0.155, z], 0.01, d, MAT.iron); barrelZ(m, 0, 0.165, 0.02, -0.17, 0.026, c, MAT.iron); ring(m, 0, 0.165, -0.165, 0.036, d); ring(m, 0, 0.165, 0.015, 0.033, d); B_(m, 0, 0.165, -0.172, 0.03, 0.03, 0.008, GLASS, MAT.glow); },
+  (m, c, d) => { rod(m, [0, 0.07, -0.08], [0, 0.13, -0.08], 0.008, d, MAT.iron); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; rod(m, [Math.cos(a) * 0.036, 0.164 + Math.sin(a) * 0.036, -0.08], [Math.cos(b) * 0.036, 0.164 + Math.sin(b) * 0.036, -0.08], 0.006, BRS, MAT.iron); } B_(m, 0, 0.164, -0.08, 0.008, 0.008, 0.008, [1, 0.4, 0.3], MAT.glow); rod(m, [0, 0.13, -0.08], [0, 0.16, -0.08], 0.003, BRS, MAT.iron); },
+  (m, c, d) => { rod(m, [0.012, 0.07, -0.02], [0.02, 0.21, 0.01], 0.006, BRS, MAT.iron); lathe(m, 0.02, 0.205, 0.01, [[0, 0.004], [0.012, 0.019], [0.026, 0.004]], 9, c, MAT.glow); },
+  (m, c, d) => { for (const sd of [-1, 1]) { rod(m, [0, 0.085, -0.09], [sd * 0.055, 0.13, -0.09], 0.013, [0.9, 0.86, 0.7], MAT.plain); rod(m, [sd * 0.055, 0.13, -0.09], [sd * 0.072, 0.18, -0.13], 0.008, [0.9, 0.86, 0.7], MAT.plain); } rod(m, [0, 0.065, -0.09], [0, 0.09, -0.09], 0.016, d, MAT.iron); },
+  (m, c, d) => { rod(m, [0, 0.07, -0.06], [0, 0.11, -0.06], 0.012, d, MAT.iron); for (let i = -3; i <= 3; i++) rod(m, [0, 0.11, -0.06], [0, 0.11 + Math.cos(i * 0.4) * 0.075, -0.06 + Math.sin(i * 0.4) * 0.075], 0.007, i % 2 ? c : BRS, MAT.iron); },
+  (m, c, d) => { for (const z of [0.0, -0.12]) rod(m, [0, 0.07, z], [0, 0.16, z + (z ? 0.02 : -0.02)], 0.011, d, MAT.iron); rod(m, [0, 0.16, -0.02], [0, 0.16, -0.1], 0.016, WOODG, MAT.wood); },
+  (m, c, d) => { rod(m, [0, 0.07, -0.1], [0, 0.13, -0.1], 0.008, d, MAT.iron); B_(m, 0, 0.128, -0.1, 0.05, 0.01, 0.05, d, MAT.iron); B_(m, 0, 0.158, -0.1, 0.034, 0.05, 0.034, [1, 0.7, 0.25], MAT.glow, 0.01); B_(m, 0, 0.188, -0.1, 0.046, 0.012, 0.046, d, MAT.iron); for (const sd of [-1, 1]) for (const sz of [-1, 1]) rod(m, [sd * 0.02, 0.13, -0.1 + sz * 0.02], [sd * 0.02, 0.185, -0.1 + sz * 0.02], 0.003, BRS, MAT.iron); }
+];
+/* working parts: [fixed mount, moving piece, how it moves after a shot] */
+const kickOnce = (t, len) => t < len ? Math.sin(t / len * Math.PI) : 0;
+const spinTo = (t, shots, step) => (shots - 1 + Math.min(1, t / 0.25)) * step;
+const WORKS = [
+  { mount: (m, c, d) => B_(m, 0, 0.102, 0.0, 0.028, 0.016, 0.06, d, MAT.iron), part: (m, c, d) => { B_(m, 0, 0.116, -0.004, 0.038, 0.018, 0.05, c, MAT.iron, 0.005); B_(m, 0, 0.128, 0.012, 0.038, 0.012, 0.012, BRS, MAT.iron); }, move: t => M4.trans(0, 0, kickOnce(t, 0.1) * 0.05) },
+  { mount: (m, c, d) => rod(m, [0, 0.06, 0.0], [0.074, 0.06, 0.0], 0.008, d, MAT.iron), part: (m, c, d) => { wheelX(m, 0.078, 0.06, 0.0, 0.03, 0.012, BRS, MAT.iron, 8); rod(m, [0.085, 0.06, 0.0], [0.085, 0.084, 0.0], 0.005, d, MAT.iron); }, move: (t, n) => M4.chain(M4.trans(0, 0.06, 0), M4.rx(spinTo(t, n, 1.2)), M4.trans(0, -0.06, 0)) },
+  { mount: (m, c, d) => B_(m, 0, 0.09, 0.02, 0.024, 0.02, 0.03, d, MAT.iron), part: (m, c, d) => { rod(m, [0, 0.092, 0.028], [0, 0.132, 0.048], 0.009, BRS, MAT.iron); B_(m, 0, 0.138, 0.05, 0.022, 0.02, 0.026, c, MAT.iron); }, move: t => M4.chain(M4.trans(0, 0.092, 0.028), M4.rx(kickOnce(t, 0.16) * -0.9), M4.trans(0, -0.092, -0.028)) },
+  { mount: (m, c, d) => { rod(m, [0, 0.03, -0.2], [0, 0.066, -0.2], 0.007, d, MAT.iron); rod(m, [0, 0.032, -0.13], [0, 0.032, -0.27], 0.006, d, MAT.iron); }, part: (m, c, d) => { B_(m, 0, 0.028, -0.22, 0.05, 0.03, 0.08, WOODG, MAT.wood, 0.01); for (let i = 0; i < 4; i++) B_(m, 0, 0.028, -0.193 - i * 0.018, 0.056, 0.036, 0.007, d, MAT.cloth); }, move: t => M4.trans(0, 0, t > 0.08 ? kickOnce(t - 0.08, 0.3) * 0.055 : 0) },
+  { mount: (m, c, d) => { rod(m, [0, 0.06, -0.04], [-0.07, 0.06, -0.04], 0.008, d, MAT.iron); barrelZ(m, -0.074, 0.06, 0.0, -0.08, 0.016, c, MAT.iron); }, part: (m, c, d) => { barrelZ(m, -0.074, 0.06, 0.06, -0.02, 0.009, BRS, MAT.iron); B_(m, -0.074, 0.06, 0.064, 0.026, 0.026, 0.014, d, MAT.iron); }, move: t => M4.trans(0, 0, -kickOnce(t, 0.14) * 0.04) },
+  { mount: (m, c, d) => B_(m, 0, 0.096, -0.035, 0.06, 0.014, 0.03, d, MAT.iron), part: (m, c, d) => { for (const sd of [-1, 1]) { flat(m, [sd * 0.026, 0.1, -0.05], [sd * 0.026, 0.1, -0.018], [sd * 0.085, 0.118, -0.02], c, MAT.iron); rod(m, [sd * 0.026, 0.1, -0.035], [sd * 0.08, 0.116, -0.022], 0.004, BRS, MAT.iron); } }, move: t => M4.chain(M4.trans(0, 0.1, 0), M4.scale(1, 1 + kickOnce(t, 0.2) * 3, 1), M4.trans(0, -0.1, 0)) },
+  { mount: (m, c, d) => rod(m, [0, 0.06, 0.004], [0.068, 0.06, 0.004], 0.007, d, MAT.iron), part: (m, c, d) => { rod(m, [0.07, 0.06, 0.004], [0.072, 0.004, 0.004], 0.004, BRS, MAT.iron); lathe(m, 0.072, -0.02, 0.004, [[0, 0.004], [0.012, 0.016], [0.026, 0.004]], 8, c, MAT.glow); }, move: (t, n) => M4.chain(M4.trans(0, 0.06, 0.004), M4.rx(Math.sin(n * 2 + t * 14) * Math.max(0, 1 - t) * 0.8), M4.trans(0, -0.06, -0.004)) },
+  { mount: (m, c, d) => rod(m, [0, 0.06, -0.045], [0.062, 0.11, -0.045], 0.008, d, MAT.iron), part: (m, c, d) => { wheelX(m, 0.066, 0.11, -0.045, 0.024, 0.014, c, MAT.iron, 6); wheelX(m, 0.078, 0.11, -0.045, 0.008, 0.012, BRS, MAT.iron); }, move: (t, n) => M4.chain(M4.trans(0, 0.11, -0.045), M4.rx(-spinTo(t, n, 2.1)), M4.trans(0, -0.11, 0.045)) },
+  { mount: (m, c, d) => barrelZ(m, 0, 0.066, -0.13, -0.2, 0.02, d, MAT.iron), part: (m, c, d) => { for (let i = 0; i < 4; i++) { const a = i * 1.571; rod(m, [0, 0.066, -0.185], [Math.cos(a) * 0.098, 0.066 + Math.sin(a) * 0.098, -0.185], 0.006, BRS, MAT.iron); B_(m, Math.cos(a) * 0.1, 0.066 + Math.sin(a) * 0.1, -0.185, 0.02, 0.02, 0.026, c, MAT.glow); } }, move: (t, n) => M4.chain(M4.trans(0, 0.066, 0), M4.rz(spinTo(t, n, 0.785)), M4.trans(0, -0.066, 0)) },
+  { mount: (m, c, d) => B_(m, 0.03, 0.06, 0.006, 0.02, 0.022, 0.04, d, MAT.iron), part: (m, c, d) => { rod(m, [0.036, 0.064, 0.008], [0.09, 0.05, 0.016], 0.008, BRS, MAT.iron); B_(m, 0.095, 0.048, 0.017, 0.028, 0.028, 0.028, c, MAT.iron); }, move: t => { const k = t > 0.15 ? kickOnce(t - 0.15, 0.4) : 0; return M4.chain(M4.trans(0, 0.064, k * 0.06), M4.rz(k * 0.8), M4.trans(0, -0.064, 0)); } }
+];
+/* which pieces gun number i is made of */
+const recipe = i => { const j = i % 10, k = Math.floor(i / 10); return { body: j, barrel: (j * 3 + k * 2) % 10, feed: (j * 7 + k * 3 + 1) % 10, back: (j + k) % 5, top: (j * 3 + k) % 8, work: (j + k * 3) % 10 }; };
 const GUN_CACHE = {};
 function gunModel(i) {
   if (i < 5) return GUNS3D[i];
   if (GUN_CACHE[i]) return GUN_CACHE[i];
-  const w = WEAPONS[i], e = ELEMENTS.find(q => q.el === w.el), c = e.col, f = w.frame;
+  const w = WEAPONS[i], e = ELEMENTS.find(q => q.el === w.el), c = e.col, x = recipe(i - 5), pieces = [];
   /* later guns are finer: iron, then brass, then gold */
   const metal = w.unlock >= 70 ? [0.95, 0.76, 0.28] : w.unlock >= 35 ? [0.72, 0.55, 0.3] : [0.5, 0.5, 0.55];
-  const col = [metal[0] * 0.55 + c[0] * 0.45, metal[1] * 0.55 + c[1] * 0.45, metal[2] * 0.55 + c[2] * 0.45], dark = [metal[0] * 0.42, metal[1] * 0.4, metal[2] * 0.44];
+  const col = [metal[0] * 0.45 + c[0] * 0.55, metal[1] * 0.45 + c[1] * 0.55, metal[2] * 0.45 + c[2] * 0.55], dark = [metal[0] * 0.42, metal[1] * 0.4, metal[2] * 0.44];
+  let tip = [0.066, -0.5];
+  /* note where each piece sits, so it can be checked that all of them are joined */
+  const add = (m, name, fn) => { const from = m.v.length; const out = fn(); const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let k = from; k < m.v.length; k += 10) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], m.v[k + a]); hi[a] = Math.max(hi[a], m.v[k + a]); } pieces.push({ name, lo, hi, from, to: m.v.length }); return out; };
   const mesh = part(m => {
-    const len = frameBody(m, f, col, dark), mid = -len * 0.55, top = f === 8 ? 0.2 : f === 6 ? 0.09 : 0.11;
-    /* a rail up from the barrel, so nothing on top ever floats */
-    if (w.el !== 'venom') { const up = w.el === 'gale' ? top - 0.015 : top - 0.008; B_(m, 0, (0.06 + up) / 2, mid, 0.022, up - 0.06 + 0.012, 0.2, dark, MAT.iron, 0.004); }
-    if (w.el === 'burn') { for (let k = 0; k < 4; k++) for (const sd of [-1, 1]) B_(m, sd * 0.052, 0.06, mid + 0.07 - k * 0.035, 0.008, 0.036, 0.014, [1, 0.5, 0.12], MAT.glow); lathe(m, 0, top - 0.01, mid + 0.06, [[0, 0.022], [0.035, 0.026], [0.075, 0.002]], 7, [1, 0.6, 0.15], MAT.glow); }
-    else if (w.el === 'chill') for (let k = 0; k < 6; k++) { const x = (k % 3 - 1) * 0.04, z = mid + 0.08 - k * 0.032; lathe(m, x, top - 0.025, z, [[0, 0.018], [0.03, 0.022], [0.075 + (k % 2) * 0.03, 0.001]], 5, [0.7, 0.93, 1], MAT.glow); }
-    else if (w.el === 'storm') { for (let k = 0; k < 4; k++) lathe(m, 0, top - 0.02 + k * 0.002, mid + 0.09 - k * 0.05, [[0, 0.028], [0.018, 0.028]], 10, [0.8, 0.6, 1], MAT.glow); rod(m, [0, top, mid + 0.1], [0, top, mid - 0.09], 0.006, [0.9, 0.85, 1], MAT.glow); B_(m, 0, top + 0.02, mid + 0.02, 0.03, 0.04, 0.03, [0.9, 0.8, 1], MAT.glow); }
-    else if (w.el === 'venom') for (const [x, z] of [[-0.062, mid + 0.06], [-0.062, mid - 0.01], [0.062, mid + 0.02]]) { lathe(m, x, 0.02, z, [[0, 0.02], [0.065, 0.02]], 8, [0.5, 0.95, 0.15], MAT.glow); lathe(m, x, 0.085, z, [[0, 0.012], [0.02, 0.012]], 8, dark, MAT.iron); rod(m, [x, 0.105, z], [x * 0.3, top, z - 0.04], 0.005, [0.4, 0.8, 0.2], MAT.cloth); }
-    else { for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) flat(m, [sd * 0.045, 0.08 - k * 0.025, mid + 0.02], [sd * 0.045, 0.06 - k * 0.025, mid - 0.04], [sd * (0.11 - k * 0.015), 0.11 - k * 0.03, mid + 0.11], [0.9, 1, 0.92], MAT.cloth); lathe(m, 0, top - 0.02, mid, [[0, 0.03], [0.016, 0.03], [0.024, 0.008]], 10, [0.85, 1, 0.9], MAT.glow); }
-    /* one pip on the side for every twenty five stages of standing */
-    for (let k = 0; k <= Math.floor(w.unlock / 25); k++) B_(m, -0.05, 0.085, 0.01 - k * 0.022, 0.006, 0.012, 0.012, BRS, MAT.iron, 0.002);
+    add(m, 'grip', () => gripOf(m));
+    add(m, 'spine', () => B_(m, 0, 0.046, -0.07, 0.03, 0.036, 0.15, dark, MAT.iron, 0.006));
+    add(m, 'body', () => BODIES[x.body](m, col, dark));
+    tip = add(m, 'barrel', () => BARRELS[x.barrel](m, col, dark));
+    add(m, 'feed', () => FEEDS[x.feed](m, col, dark));
+    add(m, 'back', () => BACKS[x.back](m, col, dark));
+    add(m, 'top', () => TOPS[x.top](m, col, dark));
+    add(m, 'mount', () => WORKS[x.work].mount(m, col, dark));
+    /* the element's mark, on a collar around the barrel */
+    add(m, 'element', () => {
+      const z = -0.165, y = tip[0];
+      lathe(m, 0, y - 0.004, z, [[0, 0.001], [0.001, 0.001]], 4, dark, MAT.iron);
+      B_(m, 0, y, z, 0.05, 0.05, 0.03, dark, MAT.iron, 0.012);
+      if (w.el === 'burn') for (const sd of [-1, 1]) { for (let k = 0; k < 3; k++) B_(m, sd * 0.027, y - 0.014 + k * 0.014, z, 0.008, 0.008, 0.026, [1, 0.5, 0.12], MAT.glow); lathe(m, sd * 0.028, y + 0.02, z, [[0, 0.008], [0.014, 0.01], [0.034, 0.001]], 6, [1, 0.65, 0.15], MAT.glow); }
+      else if (w.el === 'chill') for (const [dx, h] of [[-0.02, 0.04], [0, 0.058], [0.02, 0.034]]) lathe(m, dx, y + 0.018, z, [[0, 0.011], [h * 0.4, 0.013], [h, 0.001]], 5, [0.72, 0.94, 1], MAT.glow);
+      else if (w.el === 'storm') { for (const sd of [-1, 1]) { rod(m, [sd * 0.02, y + 0.02, z], [sd * 0.045, y + 0.055, z], 0.004, BRS, MAT.iron); B_(m, sd * 0.046, y + 0.058, z, 0.018, 0.018, 0.018, [0.82, 0.65, 1], MAT.glow); } rod(m, [-0.045, y + 0.056, z], [0.045, y + 0.056, z], 0.0025, [0.9, 0.85, 1], MAT.glow); }
+      else if (w.el === 'venom') for (const sd of [-1, 1]) { rod(m, [sd * 0.02, y, z], [sd * 0.042, y, z], 0.006, dark, MAT.iron); lathe(m, sd * 0.044, y - 0.03, z, [[0, 0.004], [0.008, 0.014], [0.05, 0.014], [0.058, 0.005]], 8, [0.5, 0.95, 0.15], MAT.glow); }
+      else for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) flat(m, [sd * 0.022, y + 0.018 - k * 0.018, z + 0.012], [sd * 0.022, y + 0.008 - k * 0.018, z - 0.012], [sd * (0.08 - k * 0.012), y + 0.04 - k * 0.026, z + 0.05], [0.92, 1, 0.94], MAT.cloth);
+    });
+    /* one brass pip for every twenty five stages of standing */
+    add(m, 'pips', () => { for (let k = 0; k <= Math.floor(w.unlock / 25); k++) B_(m, -0.017, 0.046, 0.0 - k * 0.022, 0.006, 0.012, 0.012, BRS, MAT.iron, 0.002); });
   });
-  const [my, mz] = FRAME_MUZZLE[f];
-  return (GUN_CACHE[i] = { muzzle: [0, my, mz], mesh, move: EMPTY_PART, anim: () => M4.ident() });
+  const work = WORKS[x.work];
+  const move = part(m => { work.part(m, col, dark); });
+  return (GUN_CACHE[i] = { muzzle: [0, tip[0], tip[1] - 0.01], mesh, move, anim: (t, shots) => work.move(t, shots), pieces });
+}
+
+/* a picture of any gun, drawn from its own model, seen from the side */
+const GUN_ART = {};
+function gunArt(i) {
+  if (GUN_ART[i]) return GUN_ART[i];
+  const g = gunModel(i), v = g.mesh.data.concat(g.move.data), tris = [];
+  let z0 = 9, z1 = -9, y0 = 9, y1 = -9;
+  for (let k = 0; k < v.length; k += 30) {
+    for (let p = 0; p < 30; p += 10) { z0 = Math.min(z0, v[k + p + 2]); z1 = Math.max(z1, v[k + p + 2]); y0 = Math.min(y0, v[k + p + 1]); y1 = Math.max(y1, v[k + p + 1]); }
+    tris.push(k);
+  }
+  const c = document.createElement('canvas'); c.width = 192; c.height = 96;
+  const x = c.getContext('2d'), sc = Math.min(182 / (z1 - z0), 86 / (y1 - y0));
+  const px = z => 96 + ((z0 + z1) / 2 - z) * sc, py = y => 48 + ((y0 + y1) / 2 - y) * sc;
+  tris.sort((a, b) => (v[a] + v[a + 10] + v[a + 20]) - (v[b] + v[b + 10] + v[b + 20]));
+  const trace = k => { x.beginPath(); x.moveTo(px(v[k + 2]), py(v[k + 1])); x.lineTo(px(v[k + 12]), py(v[k + 11])); x.lineTo(px(v[k + 22]), py(v[k + 21])); x.closePath(); };
+  x.lineJoin = 'round'; x.strokeStyle = INK; x.lineWidth = 4;
+  for (const k of tris) { trace(k); x.stroke(); }
+  for (const k of tris) {
+    const lit = v[k + 9] === MAT.glow ? 1.25 : 0.62 + 0.4 * Math.max(0, v[k + 4]) + 0.2 * Math.max(0, v[k + 3]);
+    const col = 'rgb(' + [6, 7, 8].map(a => Math.min(255, Math.round(v[k + a] * lit * 255))).join(',') + ')';
+    trace(k); x.fillStyle = col; x.strokeStyle = col; x.lineWidth = 0.6; x.fill(); x.stroke();
+  }
+  return (GUN_ART[i] = c);
 }
 
 /* ---------- zombies ---------- */
@@ -3387,8 +3504,8 @@ const GUN_SKETCH = [
   [[[2, 18], [14, 11], [30, 11], [62, 9], [62, 13], [30, 16], [6, 27], [2, 18]], [[22, 5], [44, 4], [44, 8], [22, 9], [22, 5]]],
   [[[12, 6], [56, 5], [58, 18], [12, 19], [12, 6]], [[48, 5], [49, 19]], [[22, 19], [16, 29], [27, 29], [30, 19]], [[2, 9], [12, 10], [12, 16], [2, 17]]]
 ];
-function drawGun(x, i, px, py, s, style, seed) {
-  for (const line of GUN_SKETCH[i]) sketchLine(x, line.map(p => [px + p[0] * s, py + p[1] * s]), 2.2 * s, style, 1.2, seed + i, 2);
+function drawGun(x, i, px, py, s, faded) {
+  x.save(); if (faded) x.globalAlpha *= 0.22; x.drawImage(gunArt(i), px, py, 64 * s, 32 * s); x.restore();
 }
 
 /* the sign board logo, lettered stroke by stroke */
@@ -3964,8 +4081,8 @@ const sketches = {};
 function gunPicture(i, faded) {
   const key = i + (faded ? 'f' : '');
   if (sketches[key]) return sketches[key];
-  const c = document.createElement('canvas'); c.width = 132; c.height = 62;
-  drawGun(c.getContext('2d'), WEAPONS[i].base, 2, 2, 2, faded ? 'rgba(60,40,20,.28)' : WEAPONS[i].css || INK, 5 + i);
+  const c = document.createElement('canvas'); c.width = 192; c.height = 96;
+  drawGun(c.getContext('2d'), i, 0, 0, 3, faded);
   return (sketches[key] = c.toDataURL());
 }
 function armouryPage() {
@@ -4523,7 +4640,7 @@ function drawHud(dt) {
   const panel = touch ? gunPanel(W, Hh) : { x: W - 16 - 320 * k, y: Hh - 16 - 134 * k };
   H.save(); H.translate(panel.x, panel.y); H.scale(k, k); H.rotate(0.012);
   H.drawImage(scrap('gun', 320, 134, 52), 0, 0);
-  drawGun(H, w.base, 16, 16, 1.55, w.css || INK, 3);
+  drawGun(H, inv.cur, 8, 10, 2.2);
   ink(w.name, 300, 34, 17, RED, 'right');
   ink(inv.reload > 0 ? 'loading' : String(inv.mag[inv.cur]), 244, 72, inv.reload > 0 ? 22 : 36, inv.mag[inv.cur] === 0 ? RED : INK, 'right');
   ink(inv.res[inv.cur] === Infinity ? '/ \u221e' : '/ ' + inv.res[inv.cur], 250, 72, 18, '#5a4630', 'left');
@@ -4532,7 +4649,7 @@ function drawHud(dt) {
   for (let i = 0; i < 5; i++) {
     const x = 18 + i * 58, g = inv.slots[i];
     ink(String(i + 1), x, 116, 14, inv.have[g] ? INK : 'rgba(60,40,20,.3)');
-    drawGun(H, WEAPONS[g].base, x + 10, 102, 0.62, inv.have[g] ? WEAPONS[g].css || INK : 'rgba(60,40,20,.18)', 20);
+    drawGun(H, g, x + 8, 101, 0.7, !inv.have[g]);
     if (g === inv.cur) sketchCircle(H, x + 23, 112, 27, 2.4, RED, 8);
   }
   H.restore();
