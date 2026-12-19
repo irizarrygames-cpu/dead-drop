@@ -347,12 +347,14 @@ function tidy(L) {
       }
       return false;
     };
-    if (!clash([box], [box]) && floored(box) && !onDead() && !onPath()) continue;
+    const onZone = () => (L.zones || []).some(q => Math.abs(q.p[1] - box.min[1]) < 1 && Math.hypot(q.p[0] - (box.min[0] + box.max[0]) / 2, q.p[2] - (box.min[2] + box.max[2]) / 2) < q.r + 0.5);
+    if (!c.boom && !clash([box], [box]) && floored(box) && !onDead() && !onPath() && !onZone()) continue;
+    if (c.boom) continue;
     const min = box.min.slice(), max = box.max.slice(), p = c.p.slice();
     search: for (let d = 0.3; d < 6; d += 0.3) for (let k = 0; k < 16; k++) {
       const dx = Math.cos(k * 0.3927) * d, dz = Math.sin(k * 0.3927) * d;
       box.min = [min[0] + dx, min[1], min[2] + dz]; box.max = [max[0] + dx, max[1], max[2] + dz];
-      if (!clash([box], [box]) && floored(box) && !onDead() && !onPath()) { c.p = [p[0] + dx, p[1], p[2] + dz]; break search; }
+      if (!clash([box], [box]) && floored(box) && !onDead() && !onPath() && !onZone()) { c.p = [p[0] + dx, p[1], p[2] + dz]; break search; }
       box.min = min.slice(); box.max = max.slice();
     }
   }
@@ -561,6 +563,7 @@ function step(G, inp, dt) {
   p.buffer = jumpPressed ? CFG.jumpBuffer : Math.max(0, p.buffer - dt);
   p.noMantle = Math.max(0, p.noMantle - dt);
   p.knockT = Math.max(0, p.knockT - dt);
+  zonePlayer(G, dt);
   if (G.whip && (G.whip.t -= dt) <= 0) G.whip = null;
 
   /* ride and get shoved by lifts */
@@ -616,7 +619,7 @@ function step(G, inp, dt) {
   let wx = -sy * inp.mz + cy * inp.mx, wz = -cy * inp.mz - sy * inp.mx;
   const wl = Math.hypot(wx, wz);
   if (wl > 1) { wx /= wl; wz /= wl; }
-  const speed = inp.sprint ? CFG.sprint : CFG.walk;
+  const speed = (inp.sprint ? CFG.sprint : CFG.walk) * (p.stuckIn ? 0.45 : 1);
 
   /* grapple */
   const prey = hookPressed ? hookZombie(G, eyeOf(p), inp.yaw, inp.pitch) : null;
@@ -641,7 +644,7 @@ function step(G, inp, dt) {
   } else if (p.grounded && !p.hook) {
     const tx = wx * speed, tz = wz * speed;
     /* the faster you come in, the harder your boots dig in, so landings never skid off the far side */
-    const acc = Math.max(wl > 0.01 ? CFG.groundAccel : 0, CFG.friction * Math.max(CFG.walk, Math.hypot(v[0], v[2]))) * dt;
+    const acc = Math.max(wl > 0.01 ? CFG.groundAccel : 0, CFG.friction * Math.max(CFG.walk, Math.hypot(v[0], v[2]))) * dt * (p.slip ? 0.09 : 1);
     const dx = tx - v[0], dz = tz - v[2], d = Math.hypot(dx, dz);
     if (d <= acc) { v[0] = tx; v[2] = tz; } else { v[0] += dx / d * acc; v[2] += dz / d * acc; }
   } else if (wl > 0.01) {
@@ -691,7 +694,7 @@ function step(G, inp, dt) {
       v[1] = Math.max(v[1] + 4, CFG.jump * 0.9); p.buffer = 0;
       G.events.push({ k: 'jump' });
     } else if (p.grounded || p.coyote > 0) {
-      v[1] = CFG.jump; p.grounded = false; p.ground = null; p.coyote = 0; p.buffer = 0;
+      v[1] = CFG.jump * (p.stuckIn ? 0.65 : 1); p.grounded = false; p.ground = null; p.coyote = 0; p.buffer = 0;
       G.events.push({ k: 'jump' });
     }
   }
@@ -1025,6 +1028,7 @@ function openContainer(G, c, quiet) {
     if (G.p.hook && G.p.hook.box === c.box) releaseHook(G);
     if (G.p.ground === c.box) G.p.ground = null;
     G.events.push({ k: 'crate', p: at });
+    if (c.boom) { if (quiet && G.guest) G.events.push({ k: 'boom', p: at.slice(), kind: 'flare' }); else explode(G, at, 4.2, 140 * G.hard.hp, 30, 'flare'); }
   } else { G.stats.lockers++; G.events.push({ k: 'locker', p: at }); }
   for (const item of c.loot) grant(G, item, at);
 }
@@ -1383,6 +1387,7 @@ function stepZombie(G, z, dt) {
   const hs = Math.hypot(z.vel[0], z.vel[2]), before = Math.floor(z.stride / Math.PI);
   z.stride += hs * dt * 2.6;
   if (z.grounded && Math.floor(z.stride / Math.PI) !== before && dist < 18) G.events.push({ k: 'zstep', p: z.pos.slice(), type: z.type });
+  zoneZombie(G, z, dt);
   if (z.pos[1] < L.killY) killZombie(G, z);
 }
 
@@ -1556,6 +1561,88 @@ function landOf(stage, runSeed) {
   const R = rng((runSeed >>> 0) * 31 + 7 + Math.floor((stage - 1) / LANDS.length) * 977), order = LANDS.map((l, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   return order[(stage - 1) % LANDS.length];
+}
+
+/* ---------- the land's own contraptions ----------
+   Flat zones on the ground (pads, pools, jets, vents). They are never on the walking lanes. */
+const GADGETS = {
+  tramp: { n: 'Trampoline', r: 1.1, col: [0.95, 0.3, 0.55] }, lava: { n: 'Lava', r: 1.6, col: [1.0, 0.36, 0.05] }, fire: { n: 'Fire jet', r: 0.8, col: [1.0, 0.55, 0.1] },
+  spikes: { n: 'Spike trap', r: 1.0, col: [0.75, 0.76, 0.8] }, ice: { n: 'Slick ice', r: 2.1, col: [0.66, 0.9, 1.0] }, goo: { n: 'Sticky goo', r: 1.9, col: [0.45, 0.3, 0.16] },
+  wind: { n: 'Updraft', r: 1.1, col: [0.8, 1.0, 0.95] }, belt: { n: 'Conveyor', r: 1.5, col: [0.3, 0.3, 0.34] }, geyser: { n: 'Geyser', r: 1.0, col: [0.6, 0.85, 1.0] },
+  tele: { n: 'Warp pad', r: 0.9, col: [0.7, 0.4, 1.0] }, lowg: { n: 'Float field', r: 2.0, col: [0.5, 0.7, 1.0] }, spring: { n: 'Healing spring', r: 1.3, col: [0.3, 1.0, 0.6] },
+  zap: { n: 'Lightning rod', r: 1.7, col: [0.9, 0.85, 1.0] }, boost: { n: 'Launch pad', r: 1.0, col: [1.0, 0.85, 0.2] }, spinner: { n: 'Spinning arm', r: 2.0, col: [0.85, 0.25, 0.2] }, tnt: { n: 'Powder crate', r: 0.6, col: [0.85, 0.15, 0.1] }
+};
+/* which contraptions each land has, in the order of LANDS */
+const LAND_STUFF = ['goo geyser', 'ice geyser', 'tramp spikes goo', 'lava fire', 'lowg tele', 'spikes spinner', 'tramp lowg', 'boost spring', 'spring wind', 'goo lava',
+  'spikes zap', 'spinner fire', 'belt tnt', 'tnt boost', 'belt lava', 'tramp tnt', 'fire tramp goo', 'goo tramp spring', 'lowg geyser', 'spikes tele',
+  'spikes goo', 'fire tele', 'spring spinner', 'ice tnt', 'tnt spinner', 'wind spinner', 'spinner belt zap', 'tele wind', 'tramp boost', 'tele spikes lowg',
+  'goo boost', 'ice spikes', 'lava zap', 'spikes wind', 'spikes boost', 'wind boost', 'zap geyser', 'tele zap', 'tnt geyser', 'tnt lava belt',
+  'goo spring', 'tramp belt', 'lowg lava', 'goo fire tele', 'ice wind', 'spring tramp', 'spinner belt', 'wind lowg', 'boost zap', 'fire zap'];
+/* a few lands colour a pool their own way */
+const POOL_TINT = { 'Sunken Swamp': [0.45, 0.95, 0.1], 'Crater Basin': [0.5, 1.0, 0.3], 'Obsidian Spires': [1.0, 0.15, 0.55], 'Sweetmarsh': [0.55, 0.25, 0.12], 'Witch Orchard': [0.4, 0.85, 0.15], 'Dunes': [0.8, 0.6, 0.3], 'Pharaoh Sands': [0.85, 0.62, 0.28], 'Vineyard': [0.45, 0.14, 0.45], 'Giant\u2019s Table': [0.95, 0.7, 0.1] };
+/* how far through its cycle a timed contraption is: it warns, then acts */
+function zoneState(q, t) {
+  const period = q.type === 'geyser' ? 4 : q.type === 'zap' ? 5 : 3, live = q.type === 'geyser' ? 0.5 : q.type === 'zap' ? 0.25 : 1.3, warn = q.type === 'zap' ? 1.2 : 0.6;
+  const at = (t + q.phase) % period;
+  return at > period - live ? 2 : at > period - live - warn ? 1 : 0;
+}
+function zoneUnder(q, pos, height) {
+  return Math.hypot(pos[0] - q.p[0], pos[2] - q.p[2]) < q.r && pos[1] > q.p[1] - 0.4 && pos[1] < q.p[1] + height;
+}
+/* is the spinning arm touching someone here? returns the way it shoves */
+function armHit(q, t, pos) {
+  if (pos[1] > q.p[1] + 0.85 || pos[1] < q.p[1] - 0.6) return null;
+  const a = t * 2 + q.phase, ax = Math.cos(a), az = Math.sin(a), dx = pos[0] - q.p[0], dz = pos[2] - q.p[2];
+  const along = dx * ax + dz * az, side = Math.abs(dx * -az + dz * ax);
+  if (Math.abs(along) > q.r || Math.abs(along) < 0.25 || side > 0.45) return null;
+  const s = Math.sign(along);
+  return [pos[0] + az * s * 2, pos[1], pos[2] - ax * s * 2];
+}
+function zonePlayer(G, dt) {
+  const p = G.p, L = G.L;
+  p.slip = false; p.stuckIn = false; p.tele = Math.max(0, (p.tele || 0) - dt);
+  if (!L.zones || G.done) return;
+  const enter = q => { if (G.met !== q.type) { G.met = q.type; G.events.push({ k: 'gadname', text: GADGETS[q.type].n }); } };
+  for (const q of L.zones) {
+    const here = zoneUnder(q, p.pos, 0.35), from = [q.p[0], p.pos[1], q.p[2]];
+    if (q.type === 'ice') { if (here) { p.slip = true; enter(q); } }
+    else if (q.type === 'goo') { if (here) { p.stuckIn = true; enter(q); } }
+    else if (q.type === 'tramp') { if (here && p.vel[1] <= 0.1) { p.vel[1] = 15.5; p.grounded = false; p.ground = null; p.coyote = 0; enter(q); G.events.push({ k: 'boing', p: q.p }); } }
+    else if (q.type === 'lava') { if (here) { enter(q); if (G.hurtT <= 0) { hurtPlayer(G, 14, from); G.events.push({ k: 'sizzle', p: q.p }); } p.vel[1] = Math.max(p.vel[1], 10); p.grounded = false; p.ground = null; } }
+    else if (q.type === 'fire' || q.type === 'spikes') { if (zoneState(q, G.t) === 2 && zoneUnder(q, p.pos, q.type === 'fire' ? 3 : 0.7) && G.hurtT <= 0) { enter(q); hurtPlayer(G, q.type === 'fire' ? 11 : 9, q.p); p.vel[1] = Math.max(p.vel[1], 7); } }
+    else if (q.type === 'geyser') { if (zoneState(q, G.t) === 2 && zoneUnder(q, p.pos, 1.5) && p.vel[1] < 14) { p.vel[1] = 18; p.grounded = false; p.ground = null; enter(q); G.events.push({ k: 'whoosh', p: q.p }); } }
+    else if (q.type === 'zap') { if (zoneState(q, G.t) === 2 && zoneUnder(q, p.pos, 4) && G.hurtT <= 0) { enter(q); hurtPlayer(G, 16, q.p); } }
+    else if (q.type === 'wind') { if (zoneUnder(q, p.pos, 10)) { enter(q); p.vel[1] = Math.min(9, p.vel[1] + (CFG.gravity + 16) * dt); p.grounded = false; p.ground = null; } }
+    else if (q.type === 'lowg') { if (zoneUnder(q, p.pos, 9) && !p.grounded) { enter(q); p.vel[1] += CFG.gravity * 0.7 * dt; } }
+    else if (q.type === 'belt') { if (here && p.grounded) { enter(q); moveAxis(L, p.pos, 0, q.dir[0] * 4.5 * dt); moveAxis(L, p.pos, 2, q.dir[1] * 4.5 * dt); } }
+    else if (q.type === 'boost') { if (here) { enter(q); p.vel = [q.dir[0] * 17, 9, q.dir[1] * 17]; p.knockT = 0.35; p.grounded = false; p.ground = null; p.coyote = 0; G.events.push({ k: 'whoosh', p: q.p }); } }
+    else if (q.type === 'spring') { if (here) { enter(q); if (G.pct > 0) { G.heal = (G.heal || 0) + 14 * dt; if (G.heal >= 1) { G.pct = Math.max(0, G.pct - Math.floor(G.heal)); G.heal %= 1; } } } }
+    else if (q.type === 'spinner') { const hit = armHit(q, G.t, p.pos); if (hit && G.hurtT <= 0) { enter(q); hurtPlayer(G, 12, hit); } }
+    else if (q.type === 'tele') {
+      if (here && p.tele <= 0 && q.twin) {
+        const to = [q.twin.p[0], q.twin.p[1] + 0.05, q.twin.p[2]];
+        if (freeAt(L, to[0], to[1], to[2])) { p.pos = to; p.tele = 1.6; enter(q); releaseHook(G); G.events.push({ k: 'warp', p: to }); }
+      }
+    }
+  }
+}
+/* the dead fall for all of it too */
+function zoneZombie(G, z, dt) {
+  const L = G.L;
+  z.zapT = Math.max(0, (z.zapT || 0) - dt);
+  if (!L.zones || z.dead) return;
+  const hurt = dmg => { if (z.zapT <= 0) { z.zapT = 0.8; const awake = z.aggro; hurtZombie(G, z, dmg * G.hard.hp, [0, 0, 0], false); z.aggro = awake; } };
+  for (const q of L.zones) {
+    const here = zoneUnder(q, z.pos, 0.4);
+    if (q.type === 'tramp' && here && z.vel[1] <= 0.1) { z.vel[1] = 13; z.grounded = false; }
+    else if (q.type === 'lava' && here) { hurt(30); z.vel[1] = Math.max(z.vel[1], 6); }
+    else if ((q.type === 'fire' || q.type === 'spikes') && zoneState(q, G.t) === 2 && zoneUnder(q, z.pos, 1)) hurt(40);
+    else if (q.type === 'zap' && zoneState(q, G.t) === 2 && zoneUnder(q, z.pos, 3)) hurt(70);
+    else if (q.type === 'geyser' && zoneState(q, G.t) === 2 && here) { z.vel[1] = 15; z.grounded = false; }
+    else if (q.type === 'goo' && here) z.chill = Math.max(z.chill || 0, 0.15);
+    else if (q.type === 'belt' && here) { moveAxis(L, z.pos, 0, q.dir[0] * 3 * dt, z.d.hw, z.d.h); moveAxis(L, z.pos, 2, q.dir[1] * 3 * dt, z.d.hw, z.d.h); }
+    else if (q.type === 'spinner' && armHit(q, G.t, z.pos)) hurt(35);
+  }
 }
 
 /* ---------- endless random maps ----------
@@ -1820,6 +1907,42 @@ function generate(B, def, R) {
         to(s * (w / 2 - 0.8), ny, -d / 2);
         const o = W(s * w / 2, -d / 2); F.ox = o[0]; F.oz = o[1]; F.dir = next;
       }
+    }
+  }
+
+  /* the land's contraptions, on open ground away from the lanes */
+  const stuff = LAND_STUFF[def.land].split(' ');
+  L.zones = [];
+  let turn = 0;
+  const openSpot = (pl, rad) => {
+    for (let t = 0; t < 40; t++) {
+      const sx = R() < 0.5 ? -1 : 1, x = sx * rnd(rad + 1.4, Math.max(rad + 1.5, pl.w / 2 - rad - 0.3)), z = -rnd(rad + 1, pl.d - rad - 1);
+      if (Math.abs(-z - pl.d / 2) < rad + 1.3 || Math.abs(x) > pl.w / 2 - rad) continue;
+      const at = spot(pl, x, z);
+      if (Math.hypot(x + 2.6, z + 2.6) < rad + 1.8) continue;
+      if (pl.goal && Math.hypot(x, z + pl.d - 4.5) < rad + 3) continue;
+      if (hitBox(L, at[0], at[1] + 0.03, at[2], null, rad, 1.6)) continue;
+      if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !hitBox(L, at[0] + a * rad * 0.85, at[1] - 0.5, at[2] + b * rad * 0.85, null, 0.1, 0.45))) continue;
+      if (L.zones.some(q => Math.hypot(q.p[0] - at[0], q.p[2] - at[2]) < q.r + rad + 0.3)) continue;
+      return at;
+    }
+    return null;
+  };
+  const zone = (pl, type, at) => {
+    const g = GADGETS[type], i = Math.floor(R() * 4);
+    const q = { type, p: at, r: g.r, phase: rnd(0, 5), dir: [[1, 0], [-1, 0], [0, 1], [0, -1]][i], col: (type === 'lava' || type === 'goo') && POOL_TINT[LANDS[def.land].n] || g.col };
+    L.zones.push(q); return q;
+  };
+  for (let i = 1; i < places.length; i++) {
+    const pl = places[i], count = 3 + Math.floor(R() * 2);
+    for (let k = 0; k < count; k++) {
+      const type = stuff[turn % stuff.length], rad = GADGETS[type].r;
+      const at = openSpot(pl, rad);
+      if (!at) continue;
+      turn++;
+      if (type === 'tnt') { B.crate(at[0], at[1], at[2], []); L.cont[L.cont.length - 1].boom = true; continue; }
+      const q = zone(pl, type, at);
+      if (type === 'tele') { const to = openSpot(pl, rad); if (to) { const twin = zone(pl, 'tele', to); q.twin = twin; twin.twin = q; } else L.zones.pop(); }
     }
   }
 
@@ -2779,6 +2902,63 @@ LANDS.forEach((l, i) => {
 });
 
 /* ---------- level meshes ---------- */
+const ZONE_CACHE = {};
+function zoneMesh(q) {
+  const key = q.type + q.col.join();
+  if (ZONE_CACHE[key]) return ZONE_CACHE[key];
+  const r = q.r, c = q.col, dark = [c[0] * 0.45, c[1] * 0.45, c[2] * 0.45], m = new Mesher(), IRONC = [0.34, 0.34, 0.38];
+  const disc = (rad, y0, h, col, mat) => lathe(m, 0, y0, 0, [[0, rad], [h, rad * 0.96]], 18, col, mat);
+  if (q.type === 'tramp') { for (let i = 0; i < 6; i++) lathe(m, Math.cos(i * 1.047) * r * 0.8, 0, Math.sin(i * 1.047) * r * 0.8, [[0, 0.07], [0.22, 0.07]], 6, IRONC, MAT.iron); disc(r, 0.2, 0.09, dark, MAT.cloth); disc(r * 0.72, 0.29, 0.015, c, MAT.glow); disc(r * 0.45, 0.305, 0.012, dark, MAT.cloth); }
+  else if (q.type === 'lava' || q.type === 'goo') { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; const x = Math.cos(a) * r, z = Math.sin(a) * r; m.box([x - 0.22, -0.02, z - 0.22], [x + 0.22, 0.1 + (i % 3) * 0.04, z + 0.22], [0.36, 0.3, 0.3], MAT.rock, 0.07); } disc(r, 0.01, 0.045, c, q.type === 'lava' ? MAT.glow : MAT.mud); for (let i = 0; i < 7; i++) { const a = i * 2.4, d = r * 0.6 * ((i % 4) / 4 + 0.2); lathe(m, Math.cos(a) * d, 0.05, Math.sin(a) * d, [[0, 0.13], [0.05, 0.09], [0.08, 0.02]], 8, c, q.type === 'lava' ? MAT.glow : MAT.cloth); } }
+  else if (q.type === 'ice') { disc(r, 0.005, 0.03, c, MAT.crystal); for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.4; flat(m, [Math.cos(a) * r, 0.04, Math.sin(a) * r], [Math.cos(a + 0.2) * r, 0.04, Math.sin(a + 0.2) * r], [Math.cos(a + 0.1) * r * 0.4, 0.04, Math.sin(a + 0.1) * r * 0.4], [0.95, 0.98, 1], MAT.snow); } }
+  else if (q.type === 'belt') { m.box([-r, 0, -r], [r, 0.04, r], c, MAT.iron, 0.01); const [dx, dz] = q.dir; for (let i = -1; i <= 1; i++) { const x = dx * i * r * 0.55, z = dz * i * r * 0.55; flat(m, [x + dx * 0.35, 0.05, z + dz * 0.35], [x - dx * 0.1 - dz * 0.6, 0.05, z - dz * 0.1 + dx * 0.6], [x - dx * 0.1 + dz * 0.6, 0.05, z - dz * 0.1 - dx * 0.6], [1, 0.82, 0.25], MAT.glow); } }
+  else if (q.type === 'boost') { disc(r, 0, 0.08, IRONC, MAT.iron); const [dx, dz] = q.dir; for (let i = 0; i < 2; i++) { const o = -0.35 + i * 0.55; flat(m, [dx * (o + 0.4), 0.095, dz * (o + 0.4)], [dx * o - dz * 0.55, 0.095, dz * o + dx * 0.55], [dx * o + dz * 0.55, 0.095, dz * o - dx * 0.55], c, MAT.glow); } }
+  else if (q.type === 'spikes') { disc(r, 0, 0.05, IRONC, MAT.iron); for (let i = 0; i < 9; i++) lathe(m, ((i % 3) - 1) * r * 0.55, 0.05, (Math.floor(i / 3) - 1) * r * 0.55, [[0, 0.08], [0.02, 0.07]], 6, [0.1, 0.08, 0.08], MAT.plain); }
+  else if (q.type === 'spinner') { lathe(m, 0, 0, 0, [[0, 0.3], [0.5, 0.22], [0.72, 0.24], [0.82, 0.05]], 10, IRONC, MAT.iron); }
+  else if (q.type === 'spring') { for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; m.box([Math.cos(a) * r - 0.2, 0, Math.sin(a) * r - 0.2], [Math.cos(a) * r + 0.2, 0.22, Math.sin(a) * r + 0.2], [0.86, 0.86, 0.82], MAT.stone, 0.05); } disc(r, 0.01, 0.1, c, MAT.glow); }
+  else { /* jets, vents, rods, warps and fields: a ringed plate */
+    disc(r * (q.type === 'lowg' ? 0.5 : 1), 0, 0.07, IRONC, MAT.iron); disc(r * (q.type === 'lowg' ? 0.4 : 0.66), 0.07, 0.02, c, MAT.glow); disc(r * 0.3, 0.09, 0.015, [0.08, 0.06, 0.08], MAT.plain);
+    if (q.type === 'zap') { lathe(m, 0, 0.1, 0, [[0, 0.07], [1.7, 0.04]], 8, IRONC, MAT.iron); lathe(m, 0, 1.8, 0, [[0, 0.04], [0.12, 0.13], [0.24, 0.02]], 9, c, MAT.glow); }
+    if (q.type === 'tele') for (let i = 0; i < 4; i++) lathe(m, Math.cos(i * 1.571 + 0.78) * r * 0.85, 0.05, Math.sin(i * 1.571 + 0.78) * r * 0.85, [[0, 0.06], [0.4, 0.05], [0.55, 0.01]], 6, c, MAT.glow);
+  }
+  return (ZONE_CACHE[key] = makeMesh(m));
+}
+const SPIKE_CACHE = [];
+function spikeMesh() {
+  if (!SPIKE_CACHE[0]) { const m = new Mesher(); for (let i = 0; i < 9; i++) lathe(m, (i % 3) - 1, 0, Math.floor(i / 3) - 1, [[0, 0.11], [0.45, 0.06], [0.75, 0.004]], 7, [0.82, 0.84, 0.9], MAT.iron); SPIKE_CACHE[0] = makeMesh(m); }
+  return SPIKE_CACHE[0];
+}
+const ARM_CACHE = [];
+function armMesh() {
+  if (!ARM_CACHE[0]) { const m = new Mesher(); m.box([-1, -0.11, -0.11], [1, 0.11, 0.11], [0.8, 0.24, 0.18], MAT.wood, 0.05); for (const x of [-1, -0.55, 0.55, 1]) m.box([x - 0.05, -0.15, -0.15], [x + 0.05, 0.15, 0.15], [0.3, 0.3, 0.34], MAT.iron, 0.02); ARM_CACHE[0] = makeMesh(m); }
+  return ARM_CACHE[0];
+}
+/* the moving and glowing parts, and the things they throw into the air */
+function zoneActors(t, eye, out) {
+  for (const q of G.L.zones || []) {
+    const [x, y, z] = q.p, far = Math.hypot(x - eye[0], z - eye[2]);
+    if (far > 70) continue;
+    out.push([zoneMesh(q), M4.trans(x, y, z)]);
+    const state = zoneState(q, G.t);
+    if (q.type === 'spikes') out.push([spikeMesh(), M4.chain(M4.trans(x, y - (state === 2 ? 0 : state === 1 ? 0.6 : 0.73), z), M4.scale(q.r * 0.55, 1, q.r * 0.55))]);
+    if (q.type === 'spinner') out.push([armMesh(), M4.chain(M4.trans(x, y + 0.62, z), M4.ry(-(G.t * 2 + q.phase)), M4.scale(q.r, 1, 1))]);
+    if (far > 35 || state === 'pause' || parts.length > 700) continue;
+    const at = (dy, sp) => [x + (Math.random() - 0.5) * q.r * sp, y + dy, z + (Math.random() - 0.5) * q.r * sp];
+    const mote = (p, v, c, life, size, solid, g) => parts.push({ p, v, c, solid: !!solid, life, t: 0, size, g: g || 0 });
+    if (q.type === 'fire') { if (state === 2) for (let i = 0; i < 4; i++) mote(at(0.1, 0.7), [0, 6 + Math.random() * 3, 0], [1, 0.3 + Math.random() * 0.4, 0.05], 0.4, 0.45); else if (state === 1 && Math.random() < 0.4) mote(at(0.15, 0.6), [0, 1.2, 0], [1, 0.6, 0.2], 0.35, 0.14); }
+    else if (q.type === 'geyser') { if (state === 2) for (let i = 0; i < 5; i++) mote(at(0.1, 0.8), [(Math.random() - 0.5) * 1.5, 9 + Math.random() * 4, (Math.random() - 0.5) * 1.5], q.col, 0.6, 0.3, true, 12); else if (state === 1 && Math.random() < 0.5) mote(at(0.1, 1), [0, 1.5, 0], q.col, 0.4, 0.12, true); }
+    else if (q.type === 'zap') { if (state === 1) { const a = Math.random() * 6.28; mote([x + Math.cos(a) * q.r, y + 0.1, z + Math.sin(a) * q.r], [0, 0.4, 0], [1, 0.95, 0.4], 0.3, 0.16); } else if (state === 2) for (let i = 0; i < 14; i++) mote([x + (Math.random() - 0.5) * 0.7, y + 2 + i * 0.55, z + (Math.random() - 0.5) * 0.7], [0, 0, 0], [0.85, 0.75, 1], 0.12, 0.5); }
+    else if (Math.random() < 0.3) {
+      if (q.type === 'wind') mote(at(0.2, 1.6), [0, 5 + Math.random() * 3, 0], q.col, 1.2, 0.08);
+      else if (q.type === 'lowg') mote(at(Math.random() * 3, 2), [0, 0.6, 0], q.col, 1.6, 0.09);
+      else if (q.type === 'tele') { const a = t * 6 + Math.random(); mote([x + Math.cos(a) * q.r * 0.7, y + 0.2, z + Math.sin(a) * q.r * 0.7], [0, 1.6, 0], q.col, 0.9, 0.12); }
+      else if (q.type === 'lava') mote(at(0.15, 1.6), [0, 1 + Math.random(), 0], [1, 0.55, 0.1], 0.8, 0.09);
+      else if (q.type === 'spring') mote(at(0.15, 1.5), [0, 0.8, 0], q.col, 1.0, 0.1);
+      else if (q.type === 'goo') mote(at(0.06, 1.5), [0, 0.25, 0], q.col, 0.8, 0.12, true);
+    }
+  }
+}
+
 let world = null, moverMeshes = [], currentMeshLevel = -1;
 function buildWorld(G) {
   const L = G.L;
@@ -3557,6 +3737,10 @@ const Sound = {
     else if (k === 'reloaded') this.tone(880, 0.07, { type: 'triangle', vol: 0.07 });
     else if (k === 'switch') { this.burst(1500, 0.07, 0.2, 'bandpass', 2); this.burst(2600, 0.05, 0.2, 'bandpass', 3, { wait: 0.18 }); }
     else if (k === 'newgun') [330, 440, 554, 660].forEach((f, i) => this.tone(f, 0.5, { vol: 0.12, type: 'triangle', wait: i * 0.09, echo: true }));
+    else if (k === 'boing') { this.tone(130, 0.4, { type: 'sine', vol: 0.4, to: 620 }); this.tone(260, 0.25, { type: 'triangle', vol: 0.15, to: 900, wait: 0.05 }); }
+    else if (k === 'sizzle') { this.burst(3000, 0.6, 0.35, 'highpass'); this.burst(600, 0.35, 0.4, 'lowpass', 1, { to: 120 }); }
+    else if (k === 'whoosh') { this.burst(400, 0.6, 0.5, 'bandpass', 1.2, { to: 3200, attack: 0.05 }); this.tone(90, 0.3, { vol: 0.3, to: 260 }); }
+    else if (k === 'warp') { this.tone(300, 0.45, { type: 'sine', vol: 0.2, to: 1800, echo: true }); this.tone(1800, 0.45, { vol: 0.12, to: 300, wait: 0.1, echo: true }); }
     else if (k === 'snarl') { this.voice((big ? 85 : hi ? 260 : 130) * j, (big ? 50 : 90) * j, 0.45 + Math.random() * 0.4, 0.5, (big ? 420 : 820) * j, 46); this.burst(1600, 0.3, 0.12, 'bandpass', 2); }
     else if (k === 'scream') { this.voice(520, 760, 0.7, 0.5, 1600, 31); this.voice(780, 390, 1.3, 0.5, 2300, 17); this.burst(3200, 1.0, 0.25, 'bandpass', 3, { echo: true }); }
     else if (k === 'zstep') { this.burst((big ? 240 : 520) * j, big ? 0.16 : 0.08, big ? 0.6 : 0.2); if (Math.random() < 0.25) this.burst(1700, 0.14, 0.07, 'bandpass', 1.2, { wait: 0.06 }); }
@@ -4246,7 +4430,7 @@ function optsScreen(from) {
   ${slider('sens', 'Mouse speed', 0.2, 3, 0.05, settings.sens)}${slider('fov', 'How wide you see', 70, 110, 1, settings.fov)}
   ${slider('vol', 'Noise', 0, 1, 0.05, settings.vol)}${slider('bob', 'Head bob & shake', 0, 1, 0.1, settings.bob)}
   ${slider('quality', 'Graphics', 0, 2, 1, settings.quality)}
-  ${slider('auto', 'Gun fires by itself', 0, 1, 1, settings.auto)}${touch ? slider('assist', 'Aim help (gun and hook)', 0, 1, 1, settings.assist) : ''}
+  ${touch ? slider('auto', 'Gun fires by itself', 0, 1, 1, settings.auto) + slider('assist', 'Aim help (gun and hook)', 0, 1, 1, settings.assist) : ''}
   <div class="row"><button class="seal" data-a="back" data-i="${from}">Done</button></div>`);
 }
 menu.addEventListener('input', e => {
@@ -4619,7 +4803,7 @@ function readInput() {
     sprint: down('ShiftLeft') || down('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.94,
     jump: down('Space') || held('jump'),
     hook: down('KeyE') || mouse.r || held('hook'),
-    fire: mouse.l || mouse.tap || held('fire'), autofire: settings.auto > 0, hookAssist: touch && settings.assist > 0, reload: down('KeyR'), use: down('KeyF'), slot,
+    fire: mouse.l || mouse.tap || held('fire'), autofire: touch && settings.auto > 0, hookAssist: touch && settings.assist > 0, reload: down('KeyR'), use: down('KeyF'), slot,
     cycle: taps.KeyQ ? 1 : wheel,
     yaw, pitch
   };
@@ -4688,6 +4872,7 @@ function handleEvents() {
     else if (e.k === 'locker') puff(e.p, 14, [1, 0.8, 0.45], { speed: 1.6, life: 0.9, size: 0.07, g: -1 });
     else if (e.k === 'reload') { if (WEAPONS[e.w].base === 1) reloadBrass(); }
     else if (e.k === 'arc') { for (let i = 0; i <= 10; i++) puff([0, 1, 2].map(a => e.a[a] + (e.b[a] - e.a[a]) * i / 10 + (Math.random() - 0.5) * 0.25), 2, [0.75, 0.55, 1], { speed: 0.6, life: 0.3, size: 0.12, g: 0 }); }
+    else if (e.k === 'gadname') toast(e.text + '!', 1.1);
     else if (e.k === 'loot') toast(e.text, 1.6);
     else if (e.k === 'newgun') { toast(WEAPONS[e.g].name, 3); recoilV = -4; }
     else if (e.k === 'page') { pageText = e.text; pageT = 7; }
@@ -4913,7 +5098,7 @@ function drawHud(dt) {
   }
   /* prompt */
   if (G.focus && !touch) {
-    const label = G.focus.kind === 'locker' ? 'open the locker' : 'pry the crate';
+    const label = G.focus.kind === 'locker' ? 'open the locker' : G.focus.boom ? 'set it off!' : 'pry the crate';
     H.save(); H.translate(cx - 130 * k, cy + 96 * k); H.scale(k, k); H.drawImage(scrap('use', 260, 52, 71), 0, 0);
     sketchLine(H, [[22, 12], [50, 11], [51, 40], [22, 41], [22, 12]], 2.4, INK, 1.5, 9); ink('F', 36, 34, 22, RED, 'center'); ink(label, 62, 33, 19); H.restore();
   }
@@ -5115,6 +5300,7 @@ function propList(t) {
 function actorList(t, eye) {
   const out = [];
   if (G.peers) { let n = 0; for (const q of G.peers.values()) peerParts(q, out, COATS[n++ % 4]); for (let i = out.length - 1; i >= 0; i--) out[i][3] = true; if (state !== 'title') for (const q of G.peers.values()) if (q.hook) tracers.push({ a: [q.pos[0], q.pos[1] + 1.3, q.pos[2]], b: q.hook, t: 0, fat: 0.6 }); }
+  zoneActors(t, eye, out);
   for (const c of G.L.cont) {
     const base = M4.chain(M4.trans(c.p[0], c.p[1], c.p[2]), M4.ry(c.yaw));
     if (c.kind === 'locker') {
@@ -5123,7 +5309,7 @@ function actorList(t, eye) {
       out.push([LOOT.door, M4.chain(base, M4.trans(-0.39, 0, 0.32), M4.ry(-swing * 1.9))]);
       if (!c.open) out.push([LOOT.note, M4.chain(M4.trans(c.p[0], c.p[1] + 2.42 + Math.sin(t * 3) * 0.05, c.p[2]), M4.ry(t * 1.6), M4.scale(0.6, 0.6, 0.6)), [1, 0.8, 0.3, 0.55]]);
       else c.loot.forEach((item, i) => { if (c.anim < 1) out.push([LOOT[item.split(':')[0] === 'page' ? 'note' : item.split(':')[0] === 'gun' ? 'ammo' : item], M4.chain(M4.trans(c.p[0] + Math.sin(c.yaw) * c.anim * 0.8, c.p[1] + 1.2 + c.anim * 0.7 + i * 0.25, c.p[2] + Math.cos(c.yaw) * c.anim * 0.8), M4.ry(t * 5))]); });
-    } else if (!c.open) out.push([LOOT.crate, M4.chain(base, M4.trans(Math.sin(t * 70) * c.anim * 0.12, 0, 0)), G.focus === c ? [1, 0.85, 0.4, 0.16] : null]);
+    } else if (!c.open) out.push([LOOT.crate, M4.chain(base, M4.trans(Math.sin(t * 70) * c.anim * 0.12, 0, 0)), c.boom ? [0.85, 0.08, 0.05, 0.62 + 0.1 * Math.sin(t * 5)] : G.focus === c ? [1, 0.85, 0.4, 0.16] : null]);
     else out.push([LOOT.broken, base]);
   }
   for (const q of G.drops) out.push([LOOT[q.item], M4.chain(M4.trans(q.p[0], q.p[1] + 0.1 + Math.sin(t * 3 + q.p[0]) * 0.07, q.p[2]), M4.ry(t * 2))]);
@@ -5409,6 +5595,7 @@ function tickFrame(dt) {
 
 /* test hook (used to check the game from the browser console) */
 window.LL = {
+  GADGETS, LAND_STUFF,
   LANDS,
   reach, readArsenal,
   Party, Account, Inbox, net: { netStep, partyLevel },
