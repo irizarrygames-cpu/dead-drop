@@ -56,6 +56,11 @@ button.post{width:180px;padding:9px 9px 11px;background-image:var(--card)}
 .check input{width:18px;height:18px;accent-color:#8c2a1c}
 #invite{display:none;position:fixed;left:50%;top:12px;transform:translateX(-50%) rotate(-1deg);z-index:12;background:var(--tag) center/100% 100%;padding:12px 26px;font-weight:bold;text-align:center}
 #invite button{font-size:14px;padding:5px 16px;margin:4px 3px 0}
+.slots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+button.slot{width:108px;padding:5px;font-size:12px}button.slot b{font-size:11px}.slot img{display:block!important}
+button.on{outline:3px solid #8c2a1c}button:disabled{opacity:.55;cursor:default;filter:none}
+.guns{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
+button.gun{padding:6px;font-size:13px;line-height:1.2}button.gun img{width:88px;display:block;margin:0 auto}button.gun b{display:block}button.gun small{display:block;font-size:11px;color:#6d5a3d}
 .corner{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 4px}.corner button{font-size:14px;padding:6px 14px}
 @media (orientation:portrait){body.touch #turn{display:flex}}
 body.touch #hint{bottom:auto;top:58px;font-size:12px;max-width:46vw;padding:7px 16px}
@@ -755,6 +760,48 @@ const WEAPONS = [
   { name: 'Heron Rifle', short: 'HERON', dmg: 150, rate: 1.05, mag: 5, reserve: 25, reload: 2.2, pellets: 1, spread: 0.001, range: 120, kick: 2.2, pierce: 3 },
   { name: 'Signal Mortar', short: 'MORTAR', dmg: 150, rate: 0.9, mag: 4, reserve: 16, reload: 2.3, pellets: 0, spread: 0, range: 80, kick: 2.8, blast: 4.8 }
 ];
+/* fifty more: ten shapes, five elements. base = which of the first five it sounds and handles like */
+const FRAMES = [
+  { n: 'Snapper', base: 0, dmg: 40, rate: 0.19, mag: 18, spare: 144, reload: 1.0, pellets: 1, spread: 0.01, range: 70, kick: 0.8, auto: true },
+  { n: 'Hand Cannon', base: 0, dmg: 135, rate: 0.55, mag: 6, spare: 48, reload: 1.6, pellets: 1, spread: 0.004, range: 90, kick: 2.3, pierce: 2 },
+  { n: 'Blunderbuss', base: 1, dmg: 20, rate: 0.95, mag: 3, spare: 33, reload: 1.9, pellets: 14, spread: 0.11, range: 22, kick: 3 },
+  { n: 'Thresher', base: 1, dmg: 15, rate: 0.3, mag: 8, spare: 64, reload: 2.1, pellets: 7, spread: 0.065, range: 28, kick: 1.5, auto: true },
+  { n: 'Hornet', base: 2, dmg: 15, rate: 0.058, mag: 45, spare: 270, reload: 1.7, pellets: 1, spread: 0.038, range: 45, kick: 0.45, auto: true },
+  { n: 'Carbine', base: 2, dmg: 34, rate: 0.12, mag: 30, spare: 180, reload: 1.8, pellets: 1, spread: 0.014, range: 80, kick: 0.9, auto: true },
+  { n: 'Longshot', base: 3, dmg: 200, rate: 0.95, mag: 6, spare: 36, reload: 2.1, pellets: 1, spread: 0.001, range: 130, kick: 2.4, pierce: 4 },
+  { n: 'Harpoon', base: 3, dmg: 110, rate: 0.7, mag: 4, spare: 32, reload: 1.8, pellets: 1, spread: 0.002, range: 90, kick: 1.8, pierce: 9 },
+  { n: 'Bombard', base: 4, dmg: 170, rate: 0.85, mag: 4, spare: 20, reload: 2.4, pellets: 0, spread: 0, range: 80, kick: 2.8, blast: 5.2 },
+  { n: 'Grinder', base: 2, dmg: 19, rate: 0.05, mag: 100, spare: 300, reload: 3.0, pellets: 1, spread: 0.045, range: 55, kick: 0.4, auto: true }
+];
+const ELEMENTS = [
+  { n: 'Cinder', el: 'burn', col: [1.0, 0.45, 0.15], css: '#e0601c', text: 'sets them alight' },
+  { n: 'Rime', el: 'chill', col: [0.5, 0.85, 1.0], css: '#3b9fd0', text: 'freezes their legs' },
+  { n: 'Gale', el: 'gale', col: [0.85, 1.0, 0.9], css: '#4f9c72', text: 'blows them off their feet' },
+  { n: 'Tempest', el: 'storm', col: [0.75, 0.55, 1.0], css: '#7c4fd0', text: 'jumps to their neighbours' },
+  { n: 'Viper', el: 'venom', col: [0.55, 0.95, 0.2], css: '#5e9a12', text: 'poison that spreads when they fall' }
+];
+/* which stages hand out guns */
+const UNLOCKS = [5, 5, 5, 10, 10, 10, 15, 15, 15, 20, 20, 20, 25, 25, 30, 30, 30, 35, 35, 40, 40, 40, 45, 45, 50, 50, 50, 55, 55, 60, 60, 60, 65, 65, 70, 70, 75, 75, 75, 80, 80, 85, 85, 90, 90, 95, 95, 100, 100, 100];
+const SLOT_DEFAULT = [0, 1, 2, 3, 4];
+WEAPONS.forEach((w, i) => { w.base = i; w.frame = -1; });
+UNLOCKS.forEach((stage, i) => {
+  /* neighbouring unlocks differ in both shape and element */
+  const f = FRAMES[i % 10], e = ELEMENTS[(i + Math.floor(i / 10)) % 5], power = 1 + stage / 55;
+  WEAPONS.push({ name: e.n + ' ' + f.n, short: f.n.toUpperCase(), dmg: Math.round(f.dmg * power), rate: f.rate, mag: f.mag, reserve: f.spare, reload: f.reload, pellets: f.pellets, spread: f.spread, range: f.range, kick: f.kick, auto: f.auto, pierce: f.pierce, blast: f.blast,
+    base: f.base, frame: i % 10, el: e.el, css: e.css, text: e.text, unlock: stage });
+});
+const unlockedGuns = top => WEAPONS.map((w, i) => i).filter(i => WEAPONS[i].unlock && WEAPONS[i].unlock <= top);
+/* keep a loadout sensible: the pistol first, then four different guns that exist and are allowed */
+function cleanSlots(slots, top) {
+  const out = [0];
+  for (let k = 1; k < 5; k++) {
+    let g = Array.isArray(slots) ? slots[k] : k;
+    if (!(Number.isInteger(g) && g > 0 && g < WEAPONS.length && (g < 5 || WEAPONS[g].unlock <= top)) || out.includes(g)) g = [1, 2, 3, 4].find(x => !out.includes(x) && !(Array.isArray(slots) && slots.includes(x)));
+    out.push(g === undefined ? [1, 2, 3, 4].find(x => !out.includes(x)) : g);
+  }
+  return out;
+}
+
 const ZTYPES = {
   shambler: { hp: 90, speed: 1.8, dmg: 12, hw: 0.34, h: 1.75, sight: 15, reach: 1.25, scale: 1 },
   runner: { hp: 60, speed: 4.4, dmg: 9, hw: 0.32, h: 1.65, sight: 18, reach: 1.15, scale: 0.93 },
@@ -886,7 +933,8 @@ function initWorldState(G, opt) {
   G.stats = { kill: 0, part: 0, page: 0, boss: 0, lockers: 0, crates: 0, cogs: 0 };
   G.pages = [];
   const guns = opt.guns || (G.def.gen ? G.def.owned : START_GUNS[G.index]);
-  G.inv = { bloom: 0, have: WEAPONS.map((w, i) => guns.includes(i)), mag: WEAPONS.map(w => w.mag), res: WEAPONS.map(w => w.reserve), cur: 0, cool: 0, reload: 0, swap: 0, shot: 9 };
+  const slots = cleanSlots(opt.slots, opt.top || 0);
+  G.inv = { bloom: 0, slots, have: WEAPONS.map((w, i) => guns.includes(i) || (i >= 5 && slots.includes(i))), mag: WEAPONS.map(w => w.mag), res: WEAPONS.map(w => w.reserve), cur: 0, cool: 0, reload: 0, swap: 0, shot: 9 };
   G.partName = G.def.partName || PART_NAMES[G.index];
   G.nav = null; G.flows = {}; G.navT = 0;
   G.missions = (G.def.missions || MISSIONS[G.index]).map(m => Object.assign({ n: 1, done: false }, m));
@@ -904,11 +952,12 @@ function grant(G, item, from) {
   if (item.startsWith('gun:')) {
     const g = +item.slice(4), w = WEAPONS[g];
     if (inv.have[g]) { inv.res[g] += w.mag * 2; text = w.name + ' ammo'; }
+    else if (!inv.slots.includes(g)) { inv.have[g] = true; inv.mag[g] = w.mag; text = w.name + ' (put it in a slot in the Armoury)'; G.events.push({ k: 'newgun', g }); }
     else { inv.have[g] = true; inv.mag[g] = w.mag; inv.cur = g; inv.swap = 0.45; inv.reload = 0; text = w.name + '!'; G.events.push({ k: 'newgun', g }); }
   } else if (item.startsWith('page:')) {
     const n = +item.slice(5); G.stats.page++; G.pages.push(n); text = 'A torn page'; G.events.push({ k: 'page', text: PAGES[n] });
   } else if (item === 'ammo') {
-    for (let i = 1; i < WEAPONS.length; i++) if (inv.have[i]) inv.res[i] = Math.min(WEAPONS[i].reserve * 1.5, inv.res[i] + Math.ceil(WEAPONS[i].reserve * 0.3));
+    for (let i = 1; i < WEAPONS.length; i++) if (inv.have[i]) inv.res[i] = Math.min(Math.ceil(WEAPONS[i].reserve * 1.5), inv.res[i] + Math.ceil(WEAPONS[i].reserve * 0.3));
     text = 'Ammunition';
   } else if (item === 'health') { G.pct = Math.max(0, G.pct - 35); text = 'Bandages  -35%'; }
   else if (item === 'part') { G.stats.part++; text = G.partName[0].toUpperCase() + G.partName.slice(1); }
@@ -1029,6 +1078,42 @@ function hurtPlayer(G, dmg, from) {
   G.events.push({ k: 'hurt', from: from.slice(), power });
 }
 
+/* what the element does on top of the bullet. a guest asks the host to do it */
+function element(G, z, el, dmg, dir) {
+  if (!el || z.dead && el !== 'venom') return;
+  if (G.guest) { G.out.push({ t: 'fx', i: G.zombies.indexOf(z), el, dmg: Math.round(dmg), dir: dir.map(v => Math.round(v * 100) / 100) }); return; }
+  if (el === 'burn') { z.burn = 3; z.burnDps = Math.max(z.burnDps || 0, dmg * 0.35); }
+  else if (el === 'chill') z.chill = 3.5;
+  else if (el === 'venom') { z.venom = 5; z.venomDps = Math.max(z.venomDps || 0, dmg * 0.22); }
+  else if (el === 'gale' && !z.d.heavy) {
+    const l = Math.hypot(dir[0], dir[2]) || 1;
+    z.vel = [dir[0] / l * 13, 6.5, dir[2] / l * 13]; z.stun = Math.max(z.stun, 0.9); z.grounded = false; z.leap = false;
+  } else if (el === 'storm') {
+    let left = 3;
+    for (const o of G.zombies) {
+      if (o === z || o.dead || left <= 0 || Math.hypot(o.pos[0] - z.pos[0], o.pos[1] - z.pos[1], o.pos[2] - z.pos[2]) > 6) continue;
+      left--; G.events.push({ k: 'arc', a: [z.pos[0], z.pos[1] + 1.2, z.pos[2]], b: [o.pos[0], o.pos[1] + 1.2, o.pos[2]] });
+      hurtZombie(G, o, dmg * 0.45, [0, 0, 0], false);
+    }
+  }
+}
+/* burning and poison tick away; returns true if it finished them */
+function ailments(G, z, dt) {
+  if (z.chill > 0) z.chill -= dt;
+  for (const k of ['burn', 'venom']) {
+    if (!(z[k] > 0)) continue;
+    z[k] -= dt; z.hp -= z[k + 'Dps'] * dt;
+    if (z[k] <= 0) z[k + 'Dps'] = 0;
+    if (z.hp <= 0) {
+      const spread = k === 'venom' || z.venom > 0, dps = z.venomDps || 0;
+      killZombie(G, z);
+      if (spread) for (const o of G.zombies) if (!o.dead && Math.hypot(o.pos[0] - z.pos[0], o.pos[2] - z.pos[2]) < 4) { o.venom = 4; o.venomDps = Math.max(o.venomDps || 0, dps); }
+      return true;
+    }
+  }
+  return false;
+}
+
 function fireWeapon(G) {
   const inv = G.inv, i = inv.cur, w = WEAPONS[i];
   inv.cool = w.rate; inv.mag[i]--; inv.shot = 0;
@@ -1037,7 +1122,7 @@ function fireWeapon(G) {
   const ends = [];
   if (w.blast) {
     const d = lookDir(p.yaw, p.pitch);
-    G.shots.push({ kind: 'flare', p: eye.slice(), v: [d[0] * 34, d[1] * 34 + 2, d[2] * 34], t: 0 });
+    G.shots.push({ kind: 'flare', w: i, p: eye.slice(), v: [d[0] * 34, d[1] * 34 + 2, d[2] * 34], t: 0 });
   }
   const dealt = new Map(), crates = new Map();
   for (let s = 0; s < w.pellets; s++) {
@@ -1061,7 +1146,7 @@ function fireWeapon(G) {
   }
   G.events.push({ k: 'shot', w: i, ends });
   inv.bloom = Math.min(2.2, inv.bloom + bloomAdd);
-  for (const [z, e] of dealt) hurtZombie(G, z, e.dmg, e.dir, e.head);
+  for (const [z, e] of dealt) { hurtZombie(G, z, e.dmg, e.dir, e.head); element(G, z, w.el, e.dmg, e.dir); }
   for (const [c, dmg] of crates) { c.hp -= dmg; c.anim = 0.2; if (c.hp <= 0) openContainer(G, c); }
   /* gunfire wakes the neighbours */
   for (const z of G.zombies) if (!z.dead && Math.hypot(z.pos[0] - p.pos[0], z.pos[1] - p.pos[1], z.pos[2] - p.pos[2]) < 20) z.aggro = true;
@@ -1071,9 +1156,9 @@ function stepWeapons(G, inp, dt) {
   const inv = G.inv, k = G.prevKeys;
   inv.cool = Math.max(0, inv.cool - dt); inv.shot += dt; inv.bloom = Math.max(0, inv.bloom - dt * 3.2); inv.swap = Math.max(0, inv.swap - dt);
   let want = null;
-  if (inp.slot !== undefined && inp.slot !== null && inp.slot !== k.slot) want = inp.slot;
+  if (inp.slot !== undefined && inp.slot !== null && inp.slot !== k.slot) want = inv.slots[inp.slot];
   k.slot = inp.slot;
-  if (inp.cycle) for (let n = 1; n <= WEAPONS.length; n++) { const c = (inv.cur + n * inp.cycle + WEAPONS.length * 9) % WEAPONS.length; if (inv.have[c]) { want = c; break; } }
+  if (inp.cycle) { const at = Math.max(0, inv.slots.indexOf(inv.cur)); for (let n = 1; n <= 5; n++) { const c = inv.slots[(at + n * inp.cycle + 50) % 5]; if (inv.have[c]) { want = c; break; } } }
   if (want !== null && want !== inv.cur && inv.have[want]) { inv.cur = want; inv.swap = 0.35; inv.reload = 0; G.events.push({ k: 'switch', w: want }); }
   const i = inv.cur, w = WEAPONS[i];
   const startReload = () => {
@@ -1166,6 +1251,7 @@ function stepZombie(G, z, dt) {
   const L = G.L, p = preyOf(G, z), d = z.d;
   z.flash = Math.max(0, z.flash - dt);
   if (z.dead) { z.dead += dt; return; }
+  if (ailments(G, z, dt)) return;
   const dx = p.pos[0] - z.pos[0], dz = p.pos[2] - z.pos[2], dy = p.pos[1] - z.pos[1];
   const dist = Math.hypot(dx, dz) || 0.001;
   if (dist > 60 && !z.aggro) return;
@@ -1181,7 +1267,7 @@ function stepZombie(G, z, dt) {
     if (dist < d.reach && Math.abs(dy) < 1.6 && z.type === 'leaper') bite(G, p, d.dmg * G.hard.dmg, z.pos);
   } else if (z.aggro) {
     z.yaw = Math.atan2(dx, dz);
-    const speed = d.speed * (z.type === 'warden' && z.hp < z.max * 0.4 ? 1.5 : 1) * (z.rage > 0 ? 1.55 : 1) * G.hard.speed;
+    const speed = d.speed * (z.type === 'warden' && z.hp < z.max * 0.4 ? 1.5 : 1) * (z.rage > 0 ? 1.55 : 1) * (z.chill > 0 ? 0.4 : 1) * G.hard.speed;
     if (z.atk > 0) {
       z.atk -= dt;
       if (z.atk <= 0 && dist < d.reach + 0.4 && dy < d.h && dy > -1.4) bite(G, p, d.dmg * G.hard.dmg, z.pos);
@@ -1274,7 +1360,11 @@ function stepShots(G, dt) {
     }
     if (hit) {
       G.shots.splice(i, 1);
-      if (s.kind === 'flare') explode(G, hit, WEAPONS[4].blast, WEAPONS[4].dmg, 24, 'flare');
+      if (s.kind === 'flare') {
+        const w = WEAPONS[s.w === undefined ? 4 : s.w];
+        explode(G, hit, w.blast, w.dmg, 24, 'flare');
+        for (const z of G.zombies) if (Math.hypot(z.pos[0] - hit[0], z.pos[1] + 1 - hit[1], z.pos[2] - hit[2]) < w.blast) element(G, z, w.el, w.dmg * 0.5, [z.pos[0] - hit[0], 0, z.pos[2] - hit[2]]);
+      }
       else G.events.push({ k: 'splat', p: hit });
       continue;
     }
@@ -1776,7 +1866,7 @@ function snapshot(G) {
   const zs = [];
   G.zombies.forEach((z, i) => {
     if (z.dead > 3 || !near(z)) return;
-    const f = (z.dead ? 1 : 0) | (z.leap ? 2 : 0) | (z.atk > 0 ? 4 : 0) | (z.stun > 0 ? 8 : 0) | (z.headless ? 16 : 0) | (z.aggro ? 32 : 0) | (z.grounded ? 64 : 0);
+    const f = (z.dead ? 1 : 0) | (z.leap ? 2 : 0) | (z.atk > 0 ? 4 : 0) | (z.stun > 0 ? 8 : 0) | (z.headless ? 16 : 0) | (z.aggro ? 32 : 0) | (z.grounded ? 64 : 0) | (z.burn > 0 ? 128 : 0) | (z.chill > 0 ? 256 : 0) | (z.venom > 0 ? 512 : 0);
     zs.push([i, z.type, r2(z.pos[0]), r2(z.pos[1]), r2(z.pos[2]), r2(z.yaw), Math.ceil(z.hp), f, r2(z.vel[0]), r2(z.vel[2]), Math.max(0, Math.ceil(z.helmet))]);
   });
   return { t: 'snap', z: zs, s: [G.stats.kill, G.stats.boss], shots: G.shots.filter(s => s.kind === 'spit').map(s => [r2(s.p[0]), r2(s.p[1]), r2(s.p[2]), r2(s.v[0]), r2(s.v[1]), r2(s.v[2])]) };
@@ -1800,7 +1890,7 @@ function applySnapshot(G, m) {
     if (!dead && z.dead) z.dead = 0;
     if (helmet === 0 && z.helmet > 0 && z.d.helmet) G.events.push({ k: 'helmet', p: [x, y + z.d.h, zz], dir: [0, 0, 0] });
     z.goal = [x, y, zz]; z.hp = hp; z.helmet = helmet; z.yaw = yaw; z.vel[0] = vx; z.vel[2] = vz;
-    z.leap = !!(f & 2); z.atk = f & 4 ? Math.max(z.atk, 0.2) : 0; z.stun = f & 8 ? 0.2 : 0; z.headless = !!(f & 16); z.aggro = !!(f & 32); z.grounded = !!(f & 64);
+    z.leap = !!(f & 2); z.atk = f & 4 ? Math.max(z.atk, 0.2) : 0; z.stun = f & 8 ? 0.2 : 0; z.headless = !!(f & 16); z.aggro = !!(f & 32); z.grounded = !!(f & 64); z.burn = f & 128 ? 0.3 : 0; z.chill = f & 256 ? 0.3 : 0; z.venom = f & 512 ? 0.3 : 0;
     if (Math.hypot(z.pos[0] - x, z.pos[1] - y, z.pos[2] - zz) > 4) z.pos = [x, y, zz];
   }
   if (Array.isArray(m.s)) { G.stats.kill = Math.max(G.stats.kill, +m.s[0] || 0); G.stats.boss = Math.max(G.stats.boss, +m.s[1] || 0); updateMissions(G); }
@@ -1821,7 +1911,10 @@ function hostHears(G, m, from) {
   const q = G.peers && G.peers.get(from);
   if (m.t === 'hit') {
     const z = G.zombies[m.i];
-    if (z && !z.dead && Number.isFinite(m.dmg) && Array.isArray(m.dir) && m.dir.every(Number.isFinite)) hurtZombie(G, z, clamp0(m.dmg, 0, 700), m.dir, !!m.head);
+    if (z && !z.dead && Number.isFinite(m.dmg) && Array.isArray(m.dir) && m.dir.every(Number.isFinite)) hurtZombie(G, z, clamp0(m.dmg, 0, 3000), m.dir, !!m.head);
+  } else if (m.t === 'fx') {
+    const z = G.zombies[m.i];
+    if (z && ['burn', 'chill', 'venom', 'gale', 'storm'].includes(m.el) && Number.isFinite(m.dmg) && Array.isArray(m.dir) && m.dir.every(Number.isFinite)) element(G, z, m.el, clamp0(m.dmg, 0, 2000), m.dir);
   } else if (m.t === 'yank') {
     const z = G.zombies[m.i];
     if (z && !z.dead && q && q.pos && !z.d.heavy) yank(G, z, q);
@@ -2872,6 +2965,46 @@ const GUNHAND = part(m => {
   B_(m, 0.079, -0.074, 0.118, 0.022, 0.012, 0.028, BRASS, MAT.iron);
 });
 
+/* ---------- the fifty unlockable guns: ten shapes, dressed in their element ---------- */
+function frameBody(m, f, col, dark) {
+  gripOf(m);
+  if (f === 0) { B_(m, 0, 0.065, -0.08, 0.06, 0.085, 0.2, col, MAT.iron, 0.02); barrelZ(m, 0, 0.075, -0.17, -0.29, 0.024, dark, MAT.iron); B_(m, 0, -0.085, 0.045, 0.045, 0.09, 0.05, dark, MAT.iron); B_(m, 0, 0.022, -0.14, 0.04, 0.03, 0.07, dark, MAT.iron); return 0.3; }
+  if (f === 1) { B_(m, 0, 0.055, -0.05, 0.06, 0.075, 0.14, dark, MAT.iron, 0.016); lathe(m, 0, 0.062, -0.06, [[-0.04, 0.02], [-0.035, 0.05], [0.035, 0.05], [0.04, 0.02]], 10, col, MAT.iron); barrelZ(m, 0, 0.085, -0.1, -0.44, 0.03, col, MAT.iron); barrelZ(m, 0, 0.045, -0.12, -0.38, 0.014, dark, MAT.iron); B_(m, 0, 0.12, -0.27, 0.012, 0.014, 0.3, dark, MAT.iron); return 0.45; }
+  if (f === 2) { B_(m, 0, 0.05, -0.04, 0.085, 0.075, 0.13, col, MAT.iron, 0.02); barrelZ(m, 0, 0.062, -0.1, -0.36, 0.038, dark, MAT.iron); for (let i = 0; i < 4; i++) barrelZ(m, 0, 0.062, -0.36 - i * 0.026, -0.39 - i * 0.026, 0.048 + i * 0.013, col, MAT.iron); barrelZ(m, 0, 0.062, -0.45, -0.47, 0.055, [0.1, 0.07, 0.05], MAT.plain); rod(m, [0, 0.045, 0.02], [0, 0.028, 0.2], 0.035, WOODG, MAT.wood); return 0.48; }
+  if (f === 3) { B_(m, 0, 0.06, -0.09, 0.095, 0.095, 0.24, col, MAT.iron, 0.02); for (const x of [-0.022, 0.022]) barrelZ(m, x, 0.075, -0.2, -0.46, 0.02, dark, MAT.iron); lathe(m, 0, -0.075, -0.13, [[0, 0.055], [0.07, 0.055]], 12, dark, MAT.iron); lathe(m, 0, -0.09, -0.13, [[0, 0.03], [0.015, 0.05]], 12, col, MAT.iron); B_(m, 0, 0.115, -0.1, 0.02, 0.018, 0.18, dark, MAT.iron); return 0.47; }
+  if (f === 4) { B_(m, 0, 0.06, -0.07, 0.07, 0.08, 0.21, dark, MAT.iron, 0.02); barrelZ(m, 0, 0.065, -0.16, -0.32, 0.03, col, MAT.iron); for (let i = 0; i < 5; i++) ring(m, 0, 0.065, -0.19 - i * 0.028, 0.04, dark); for (let i = 0; i < 6; i++) B_(m, 0, -0.02 - i * 0.022, -0.12 - i * i * 0.0028, 0.04, 0.026, 0.055, i % 2 ? col : dark, MAT.iron, 0.006); return 0.33; }
+  if (f === 5) { B_(m, 0, 0.06, -0.07, 0.06, 0.07, 0.24, col, MAT.iron, 0.012); barrelZ(m, 0, 0.07, -0.18, -0.52, 0.016, dark, MAT.iron); B_(m, 0, 0.055, -0.27, 0.052, 0.058, 0.17, WOODG, MAT.wood, 0.014); B_(m, 0, -0.035, -0.12, 0.038, 0.13, 0.06, dark, MAT.iron, 0.01); rod(m, [0, 0.06, 0.03], [0, 0.03, 0.22], 0.032, WOODG, MAT.wood); for (const z of [-0.0, -0.2]) B_(m, 0, 0.11, z, 0.01, 0.04, 0.014, dark, MAT.iron); B_(m, 0, 0.132, -0.1, 0.014, 0.012, 0.23, col, MAT.iron); return 0.53; }
+  if (f === 6) { B_(m, 0, 0.055, -0.05, 0.055, 0.065, 0.19, col, MAT.iron, 0.012); barrelZ(m, 0, 0.07, -0.13, -0.8, 0.018, dark, MAT.iron); B_(m, 0, 0.07, -0.79, 0.055, 0.032, 0.05, col, MAT.iron, 0.008); barrelZ(m, 0, 0.14, 0.04, -0.27, 0.03, dark, MAT.iron); ring(m, 0, 0.14, -0.26, 0.042, col); ring(m, 0, 0.14, 0.03, 0.038, col); for (const z of [-0.03, -0.16]) B_(m, 0, 0.1, z, 0.014, 0.05, 0.018, dark, MAT.iron); for (const sd of [-1, 1]) rod(m, [sd * 0.02, 0.05, -0.45], [sd * 0.08, -0.07, -0.5], 0.008, dark, MAT.iron); rod(m, [0, 0.052, 0.03], [0, 0.03, 0.23], 0.032, WOODG, MAT.wood); return 0.82; }
+  if (f === 7) { B_(m, 0, 0.05, -0.12, 0.05, 0.055, 0.34, WOODG, MAT.wood, 0.014); for (const sd of [-1, 1]) { rod(m, [0, 0.07, -0.29], [sd * 0.2, 0.07, -0.23], 0.016, col, MAT.iron); rod(m, [sd * 0.2, 0.07, -0.23], [0, 0.085, -0.04], 0.004, [0.8, 0.75, 0.6], MAT.cloth); } rod(m, [0, 0.09, -0.04], [0, 0.09, -0.46], 0.009, dark, MAT.iron); for (const sd of [-1, 1]) rod(m, [0, 0.09, -0.47], [sd * 0.035, 0.09, -0.41], 0.008, col, MAT.iron); B_(m, 0, 0.09, -0.48, 0.02, 0.02, 0.04, col, MAT.iron); return 0.5; }
+  if (f === 8) { B_(m, 0, 0.05, -0.03, 0.095, 0.075, 0.15, dark, MAT.iron, 0.02); barrelZ(m, 0, 0.095, -0.05, -0.36, 0.085, col, MAT.iron); for (const z of [-0.07, -0.22, -0.35]) ring(m, 0, 0.095, z, 0.103, dark); barrelZ(m, 0, 0.095, -0.355, -0.4, 0.062, [0.08, 0.06, 0.05], MAT.plain); barrelZ(m, 0, 0.095, 0.08, -0.04, 0.05, dark, MAT.iron); rod(m, [0, 0.01, -0.2], [0, -0.08, -0.23], 0.025, WOODG, MAT.wood); return 0.41; }
+  B_(m, 0, 0.05, -0.05, 0.11, 0.11, 0.17, dark, MAT.iron, 0.03); for (let i = 0; i < 6; i++) barrelZ(m, Math.cos(i * 1.047) * 0.04, 0.06 + Math.sin(i * 1.047) * 0.04, -0.12, -0.5, 0.013, col, MAT.iron); for (const z of [-0.18, -0.34, -0.48]) ring(m, 0, 0.06, z, 0.062, dark); lathe(m, -0.085, -0.03, -0.05, [[0, 0.05], [0.09, 0.05]], 10, col, MAT.iron); rod(m, [0.02, 0.11, -0.02], [0.02, 0.17, -0.1], 0.012, dark, MAT.iron); rod(m, [0.02, 0.17, -0.1], [0.02, 0.11, -0.18], 0.012, dark, MAT.iron); return 0.52;
+}
+const FRAME_MUZZLE = [[0.075, -0.31], [0.085, -0.46], [0.062, -0.49], [0.075, -0.48], [0.065, -0.34], [0.07, -0.54], [0.07, -0.83], [0.09, -0.51], [0.095, -0.42], [0.06, -0.52]];
+const EMPTY_PART = part(m => B_(m, 0, 0, 0, 0.001, 0.001, 0.001, DARK, MAT.plain));
+const GUN_CACHE = {};
+function gunModel(i) {
+  if (i < 5) return GUNS3D[i];
+  if (GUN_CACHE[i]) return GUN_CACHE[i];
+  const w = WEAPONS[i], e = ELEMENTS.find(q => q.el === w.el), c = e.col, f = w.frame;
+  /* later guns are finer: iron, then brass, then gold */
+  const metal = w.unlock >= 70 ? [0.95, 0.76, 0.28] : w.unlock >= 35 ? [0.72, 0.55, 0.3] : [0.5, 0.5, 0.55];
+  const col = [metal[0] * 0.55 + c[0] * 0.45, metal[1] * 0.55 + c[1] * 0.45, metal[2] * 0.55 + c[2] * 0.45], dark = [metal[0] * 0.42, metal[1] * 0.4, metal[2] * 0.44];
+  const mesh = part(m => {
+    const len = frameBody(m, f, col, dark), mid = -len * 0.55, top = f === 8 ? 0.2 : f === 6 ? 0.09 : 0.11;
+    /* a rail up from the barrel, so nothing on top ever floats */
+    if (w.el !== 'venom') { const up = w.el === 'gale' ? top - 0.015 : top - 0.008; B_(m, 0, (0.06 + up) / 2, mid, 0.022, up - 0.06 + 0.012, 0.2, dark, MAT.iron, 0.004); }
+    if (w.el === 'burn') { for (let k = 0; k < 4; k++) for (const sd of [-1, 1]) B_(m, sd * 0.052, 0.06, mid + 0.07 - k * 0.035, 0.008, 0.036, 0.014, [1, 0.5, 0.12], MAT.glow); lathe(m, 0, top - 0.01, mid + 0.06, [[0, 0.022], [0.035, 0.026], [0.075, 0.002]], 7, [1, 0.6, 0.15], MAT.glow); }
+    else if (w.el === 'chill') for (let k = 0; k < 6; k++) { const x = (k % 3 - 1) * 0.04, z = mid + 0.08 - k * 0.032; lathe(m, x, top - 0.025, z, [[0, 0.018], [0.03, 0.022], [0.075 + (k % 2) * 0.03, 0.001]], 5, [0.7, 0.93, 1], MAT.glow); }
+    else if (w.el === 'storm') { for (let k = 0; k < 4; k++) lathe(m, 0, top - 0.02 + k * 0.002, mid + 0.09 - k * 0.05, [[0, 0.028], [0.018, 0.028]], 10, [0.8, 0.6, 1], MAT.glow); rod(m, [0, top, mid + 0.1], [0, top, mid - 0.09], 0.006, [0.9, 0.85, 1], MAT.glow); B_(m, 0, top + 0.02, mid + 0.02, 0.03, 0.04, 0.03, [0.9, 0.8, 1], MAT.glow); }
+    else if (w.el === 'venom') for (const [x, z] of [[-0.062, mid + 0.06], [-0.062, mid - 0.01], [0.062, mid + 0.02]]) { lathe(m, x, 0.02, z, [[0, 0.02], [0.065, 0.02]], 8, [0.5, 0.95, 0.15], MAT.glow); lathe(m, x, 0.085, z, [[0, 0.012], [0.02, 0.012]], 8, dark, MAT.iron); rod(m, [x, 0.105, z], [x * 0.3, top, z - 0.04], 0.005, [0.4, 0.8, 0.2], MAT.cloth); }
+    else { for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) flat(m, [sd * 0.045, 0.08 - k * 0.025, mid + 0.02], [sd * 0.045, 0.06 - k * 0.025, mid - 0.04], [sd * (0.11 - k * 0.015), 0.11 - k * 0.03, mid + 0.11], [0.9, 1, 0.92], MAT.cloth); lathe(m, 0, top - 0.02, mid, [[0, 0.03], [0.016, 0.03], [0.024, 0.008]], 10, [0.85, 1, 0.9], MAT.glow); }
+    /* one pip on the side for every twenty five stages of standing */
+    for (let k = 0; k <= Math.floor(w.unlock / 25); k++) B_(m, -0.05, 0.085, 0.01 - k * 0.022, 0.006, 0.012, 0.012, BRS, MAT.iron, 0.002);
+  });
+  const [my, mz] = FRAME_MUZZLE[f];
+  return (GUN_CACHE[i] = { muzzle: [0, my, mz], mesh, move: EMPTY_PART, anim: () => M4.ident() });
+}
+
 /* ---------- zombies ---------- */
 const ZCACHE = {};
 function zombieModel(type, look) {
@@ -3048,7 +3181,9 @@ const Sound = {
     else { this.burst(700 * j, 0.07, v); this.burst(2800 * j, 0.03, v * 0.3, 'highpass'); }
     this.burst(5200 * j, 0.05, 0.018, 'highpass', 1, { wait: 0.03 }); /* gear jingle */
   },
-  gun(i) {
+  gun(g) {
+    const i = WEAPONS[g] ? WEAPONS[g].base : 0, el = WEAPONS[g] && WEAPONS[g].el;
+    if (el === 'burn') this.burst(900, 0.3, 0.2, 'bandpass', 1, { to: 300 }); else if (el === 'chill') this.tone(3200, 0.18, { vol: 0.07, to: 4600 }); else if (el === 'storm') this.tone(1800, 0.16, { type: 'sawtooth', vol: 0.09, to: 200 }); else if (el === 'venom') this.burst(700, 0.2, 0.18, 'bandpass', 6, { to: 1900 }); else if (el === 'gale') this.burst(500, 0.35, 0.3, 'bandpass', 0.7, { to: 2400 });
     const e = { echo: true }, j = 0.94 + Math.random() * 0.12;
     /* the thump in your chest, the crack, and the tail rolling off the islands */
     this.tone([75, 58, 90, 55, 50][i], [0.16, 0.34, 0.08, 0.42, 0.4][i], { vol: [0.45, 0.8, 0.22, 0.7, 0.6][i], to: 28 });
@@ -3063,6 +3198,7 @@ const Sound = {
   reload(i) {
     const clack = (w, f) => { this.burst(f, 0.04, 0.3, 'bandpass', 3, { wait: w }); this.tone(f / 3, 0.05, { type: 'square', vol: 0.05, wait: w }); };
     const d = WEAPONS[i].reload;
+    i = WEAPONS[i].base;
     if (i === 1) { clack(0.08, 1400); clack(d * 0.45, 900); clack(d * 0.62, 900); clack(d - 0.12, 2200); }
     else if (i === 3) { clack(0.1, 1800); clack(0.35, 1100); clack(d * 0.6, 1300); clack(d - 0.25, 1700); clack(d - 0.08, 2400); }
     else if (i === 4) { clack(0.1, 600); this.tone(260, 0.3, { type: 'triangle', vol: 0.1, to: 180, wait: d * 0.5 }); clack(d - 0.1, 800); }
@@ -3083,7 +3219,7 @@ const Sound = {
     else if (k === 'miss') this.tone(150, 0.1, { type: 'square', vol: 0.05, to: 90 });
     else if (k === 'release') { this.burst(1800, 0.09, 0.1, 'bandpass', 1.5); this.tone(1200, 0.05, { type: 'square', vol: 0.03 }); }
     else if (k === 'mantle') { this.burst(600, 0.22, 0.3); this.voice(170, 130, 0.18, 0.08, 900, 6); this.burst(2400, 0.08, 0.1, 'highpass', 1, { wait: 0.1 }); }
-    else if (k === 'shot') { this.gun(e.w); if (e.w !== 4) for (let n = 0; n < 2; n++) this.tone(3600 + Math.random() * 1400, 0.05, { vol: 0.025, wait: 0.32 + n * 0.09 }); }
+    else if (k === 'shot') { this.gun(e.w); if (WEAPONS[e.w].base !== 4) for (let n = 0; n < 2; n++) this.tone(3600 + Math.random() * 1400, 0.05, { vol: 0.025, wait: 0.32 + n * 0.09 }); }
     else if (k === 'dry') { this.tone(1500, 0.03, { type: 'square', vol: 0.08 }); this.burst(3000, 0.03, 0.15, 'highpass'); }
     else if (k === 'reload') this.reload(e.w);
     else if (k === 'reloaded') this.tone(880, 0.07, { type: 'triangle', vol: 0.07 });
@@ -3404,7 +3540,8 @@ const Account = {
   /* progress travels with the account, in the player's own private notes on it */
   async saveProgress(run) {
     if (!this.user || !run) return;
-    const data = { stage: run.stage, seed: run.seed, guns: run.guns };
+    const arsenal = readArsenal();
+    const data = { stage: run.stage, seed: run.seed, guns: run.guns, top: arsenal.top, slots: arsenal.slots };
     const u = await this.api('/auth/v1/user', { method: 'PUT', body: { data: { lanternline: data } } });
     if (u && u.user_metadata) this.user = u;
   },
@@ -3429,6 +3566,10 @@ const Account = {
 /* keep whichever run has gone further: this device's or the account's */
 function mergeCloud(cloud) {
   const mine = store.get('lanternline_run');
+  if (cloud && Number.isFinite(cloud.top)) {
+    const a = readArsenal();
+    if (cloud.top >= a.top) saveArsenal({ top: Math.min(9999, Math.floor(cloud.top)), slots: cleanSlots(cloud.slots, cloud.top) });
+  }
   if (cloud && Number.isFinite(cloud.stage) && Number.isFinite(cloud.seed) && Array.isArray(cloud.guns) && (!mine || cloud.stage > mine.stage))
     store.set('lanternline_run', { stage: Math.max(1, Math.min(9999, Math.floor(cloud.stage))), seed: Math.floor(cloud.seed), guns: cloud.guns.filter(g => g >= 0 && g < 5) });
   else if (mine) Account.saveProgress(mine).catch(() => {});
@@ -3650,11 +3791,31 @@ const fmt = t => Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).
 
 function clearInput() { fingers.clear(); stick.x = stick.y = 0; for (const k in keys) keys[k] = false; for (const k in taps) taps[k] = false; mouse.l = mouse.r = mouse.drag = mouse.tap = false; wheel = 0; }
 
+/* what you have earned: the furthest stage you have reached, and the guns you chose to carry */
+const readArsenal = () => {
+  let a = null; try { a = JSON.parse(localStorage.getItem('lanternline_arsenal') || 'null'); } catch (e) { /* none yet */ }
+  const saved = readRun(), top = Math.max(1, (a && a.top) || 1, (saved && saved.stage) || 1);
+  return { top: Math.min(9999, Math.floor(top)), slots: cleanSlots(a && a.slots, top) };
+};
+const saveArsenal = a => { try { localStorage.setItem('lanternline_arsenal', JSON.stringify(a)); } catch (e) { /* storage blocked */ } };
+/* reaching a stage hands out its guns. they go into any slot still holding a gun you have to find */
+function reach(stage) {
+  const a = readArsenal();
+  const before = a.top;
+  if (stage <= before) return [];
+  const fresh = unlockedGuns(stage).filter(g => WEAPONS[g].unlock > before);
+  a.top = stage;
+  for (const g of fresh.slice().reverse()) { const k = [4, 3, 2, 1].find(k => a.slots[k] < 5); if (k !== undefined) a.slots[k] = g; }
+  saveArsenal(a);
+  return fresh;
+}
+let newGuns = [];
 /* the endless road: a new random map every stage, keeping the guns you have found */
 let run = null;
 const readRun = () => { try { return JSON.parse(localStorage.getItem('lanternline_run') || 'null'); } catch (e) { return null; } };
 const saveRun = () => { try { localStorage.setItem('lanternline_run', JSON.stringify(run)); } catch (e) { /* storage blocked */ } if (Account.user) Account.saveProgress(run).catch(() => {}); };
 function loadStage() {
+  newGuns = reach(run.stage);
   if (Party.on && Party.host) {
     Party.level = { t: 'level', stage: run.stage, seed: run.seed + run.stage * 7919, guns: run.guns, n: Math.min(PARTY_MAX, Party.links.size + 1), id: Math.floor(Math.random() * 1e9) };
     Party.send(Party.level); partyLevel(Party.level);
@@ -3663,13 +3824,15 @@ function loadStage() {
 let levelId = 0;
 function partyLevel(m) {
   const def = genStage(m.stage, m.seed, m.guns);
+  if (!Party.host) newGuns = reach(m.stage);
   levelId = m.id;
   loadLevel(def, { party: m.n, guest: !Party.host, guns: m.guns });
   G.peers = new Map(); G.opened = [];
 }
 function newRun() { run = { stage: 1, seed: Math.floor(Math.random() * 1e6), guns: [0] }; saveRun(); loadStage(); }
 function loadLevel(i, opt) {
-  G = createGame(i, opt);
+  const arsenal = readArsenal();
+  G = createGame(i, Object.assign({ slots: arsenal.slots, top: arsenal.top }, opt));
   buildWorld(G);
   yaw = G.p.yaw; pitch = 0; parts.length = 0; tracers.length = 0; prevPos = G.p.pos.slice(); smoothY = G.p.pos[1]; acc = 0; finishT = 0; camDip = camDipV = 0;
   recoil = recoilV = flashT = hitMark = hurtFx = pageT = shake = 0; noteKey = '';
@@ -3715,7 +3878,7 @@ function titleScreen() {
   <button class="seal" data-a="endless">The endless road</button>
   ${saved && saved.stage > 1 ? `<div class="row"><button data-a="resume-run">Carry on from stage ${saved.stage}</button></div>` : ''}
   <div class="cards">${LEVELS.map((l, i) => `<button class="post" data-a="play" data-i="${i}"><img alt="" src="${doodle(i)}"><b>${l.name}</b><small>${best[i] ? 'best ' + fmt(best[i]) : ['the first beacon', 'the old water road', 'where the Warden waits'][i]}</small></button>`).join('')}</div>
-  <div class="row"><button data-a="how">How to play</button><button data-a="opts" data-i="title">Fiddly bits</button></div>`, true);
+  <div class="row"><button data-a="armoury">Armoury ${unlockedGuns(readArsenal().top).length}/50</button><button data-a="how">How to play</button><button data-a="opts" data-i="title">Fiddly bits</button></div>`, true);
   $('logo').appendChild(makeLogo());
 }
 function pauseScreen() {
@@ -3725,7 +3888,7 @@ function pauseScreen() {
   <div class="row"><button class="seal" data-a="resume">Carry on</button></div>
   <div class="row"><button data-a="check">Back to lantern</button>${Party.on ? '' : '<button data-a="again">Start again</button>'}</div>
   ${Party.on ? `<p class="scrawl">Party ${Party.code}. The game carries on while you rest.</p>` : ''}
-  <div class="row"><button data-a="opts" data-i="pause">Fiddly bits</button><button data-a="title">Leave</button></div>${KEYS_HTML}`);
+  <div class="row"><button data-a="armoury">Armoury</button><button data-a="opts" data-i="pause">Fiddly bits</button><button data-a="title">Leave</button></div>${KEYS_HTML}`);
 }
 function optsScreen(from) {
   const slider = (id, label, min, max, st, v) => `<div class="opt"><label for="${id}">${label}</label><input id="${id}" type="range" min="${min}" max="${max}" step="${st}" value="${v}"></div>`;
@@ -3748,6 +3911,7 @@ function lockMouse() {
 }
 function startPlay() {
   state = 'play'; clearInput(); bot = null; hideMenu(); $('hud').style.display = 'block'; Sound.init(); lockMouse();
+  if (newGuns.length) { const names = newGuns.map(g => WEAPONS[g].name).join(', '); newGuns = []; setTimeout(() => { if (state === 'play') { toast('New guns: ' + names, 5); Sound.play('newgun'); } }, 3000); }
   document.body.classList.toggle('touch', touch); document.body.classList.add('playing');
   const el = document.documentElement;
   if (touch && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
@@ -3776,7 +3940,7 @@ menu.addEventListener('click', e => {
 function winScreen() {
   finishT = 0; state = 'win'; clearInput(); if (document.pointerLockElement) document.exitPointerLock();
   if (G.def.gen) {
-    const next = { stage: G.def.stage + 1, seed: run ? run.seed : 1, guns: WEAPONS.map((w, g) => g).filter(g => G.inv.have[g]) };
+    const next = { stage: G.def.stage + 1, seed: run ? run.seed : 1, guns: WEAPONS.map((w, g) => g).filter(g => g < 5 && G.inv.have[g]) };
     /* a guest keeps their own road; it only moves on if this stage is further than they had been */
     if (!Party.on || Party.host) { run = next; saveRun(); } else { const mine = readRun(); run = next; if (!mine || next.stage > mine.stage) saveRun(); }
     show(`<h2>Stage ${G.def.stage} is lit</h2><p class="scrawl">${G.L.name}</p>
@@ -3792,6 +3956,39 @@ function winScreen() {
   <div class="tally">Time <b>${fmt(G.time)}</b>${rec ? ' (your best!)' : ''}<br>Laid to rest <b>${G.stats.kill}</b><br>Lockers <b>${G.stats.lockers}</b> &middot; Crates <b>${G.stats.crates}</b> &middot; Pages <b>${G.stats.page}</b><br>Glimmers <b>${G.glims}/${G.L.glims.length}</b> &middot; Falls <b>${G.falls}</b></div>
   <div class="row">${last ? '' : `<button class="seal" data-a="play" data-i="${G.index + 1}">Onward</button>`}</div>
   <div class="row"><button data-a="play" data-i="${G.index}">Once more</button><button data-a="title">Main page</button></div>`);
+}
+
+/* ---------- the Armoury ---------- */
+let pickSlot = 4, armFrom = 'title';
+const sketches = {};
+function gunPicture(i, faded) {
+  const key = i + (faded ? 'f' : '');
+  if (sketches[key]) return sketches[key];
+  const c = document.createElement('canvas'); c.width = 132; c.height = 62;
+  drawGun(c.getContext('2d'), WEAPONS[i].base, 2, 2, 2, faded ? 'rgba(60,40,20,.28)' : WEAPONS[i].css || INK, 5 + i);
+  return (sketches[key] = c.toDataURL());
+}
+function armouryPage() {
+  page = 'armoury';
+  const a = readArsenal();
+  const slot = k => `<button class="post slot${k === pickSlot ? ' on' : ''}" data-a="slot" data-i="${k}"${k ? '' : ' disabled'}><img alt="" src="${gunPicture(a.slots[k])}"><b>${k + 1}. ${WEAPONS[a.slots[k]].name}</b></button>`;
+  const card = i => { const w = WEAPONS[i], open = !w.unlock || w.unlock <= a.top;
+    return `<button class="gun${a.slots.includes(i) ? ' on' : ''}" data-a="take" data-i="${i}"${open ? '' : ' disabled'}><img alt="" src="${gunPicture(i, !open)}"><b>${w.name}</b><small>${open ? (w.text || 'found in lockers') : 'reach stage ' + w.unlock}</small></button>`; };
+  const open = unlockedGuns(a.top).length;
+  show(`<h2>Armoury</h2><p class="scrawl">${open} of 50 unlocked &middot; your furthest stage is ${a.top}<br>Tap a slot, then a gun. Slot 1 is always your pistol.</p>
+    <div class="slots">${[0, 1, 2, 3, 4].map(slot).join('')}</div>
+    <div class="row"><button class="seal" data-a="armdone">Done</button></div>
+    <div class="guns">${WEAPONS.map((w, i) => i ? card(i) : '').join('')}</div>`, true);
+}
+/* a new loadout takes effect at once */
+function setSlots(slots) {
+  const a = readArsenal(); a.slots = cleanSlots(slots, a.top); saveArsenal(a);
+  if (run && Account.user) Account.saveProgress(run).catch(() => {});
+  const inv = G.inv;
+  for (const g of inv.slots) if (g >= 5) inv.have[g] = false;
+  inv.slots = a.slots.slice();
+  for (const g of inv.slots) if (g >= 5) inv.have[g] = true;
+  if (!inv.have[inv.cur] || !inv.slots.includes(inv.cur)) { inv.cur = 0; inv.reload = 0; }
 }
 
 /* ---------- account, friends and party pages ---------- */
@@ -3842,7 +4039,15 @@ function partyPage() {
 }
 function partyClick(a, i) {
   const val = id => ($(id) || {}).value || '';
-  if (a === 'account') { note = ''; accountPage(); }
+  if (a === 'armoury') { armFrom = state === 'pause' ? 'pause' : 'title'; armouryPage(); }
+  else if (a === 'slot') { pickSlot = +i; armouryPage(); }
+  else if (a === 'take') {
+    const g = +i, slots = readArsenal().slots, was = slots.indexOf(g);
+    if (was >= 0) slots[was] = slots[pickSlot];
+    slots[pickSlot] = g; const top = menu.scrollTop; setSlots(slots); armouryPage(); menu.scrollTop = top;
+  }
+  else if (a === 'armdone') { if (armFrom === 'pause') { state = 'play'; pauseScreen(); } else titleScreen(); }
+  else if (a === 'account') { note = ''; accountPage(); }
   else if (a === 'friends') { note = ''; friendsPage(); if (Account.name) Account.loadFriends().then(() => page === 'friends' && friendsPage(), e => msg(e.message)); }
   else if (a === 'party') { note = ''; partyPage(); }
   else if (a === 'signin') { const u = val('u'), p = val('p'); tryIt(() => Account.signIn(u, p), titleScreen); }
@@ -3878,7 +4083,7 @@ Party.onMessage = (m, from) => {
   else if (m.t === 'pos' && from !== Party.me && Array.isArray(m.p) && m.p.length >= 3 && m.p.every(Number.isFinite)) {
     let q = G.peers.get(from);
     if (!q) G.peers.set(from, q = { id: from, pos: m.p.slice(), goal: m.p.slice(), yaw: 0, pitch: 0, stride: 0, speed: 0, gun: 0, hook: null, shot: 0 });
-    q.goal = m.p.slice(); q.yaw = +m.y || 0; q.pitch = +m.x || 0; q.gun = m.g >= 0 && m.g < 5 ? m.g : 0; q.speed = +m.s || 0; q.hook = Array.isArray(m.h) && m.h.every(Number.isFinite) ? m.h : null; q.seen = clock;
+    q.goal = m.p.slice(); q.yaw = +m.y || 0; q.pitch = +m.x || 0; q.gun = Number.isInteger(m.g) && WEAPONS[m.g] ? m.g : 0; q.speed = +m.s || 0; q.hook = Array.isArray(m.h) && m.h.every(Number.isFinite) ? m.h : null; q.seen = clock;
     if (Math.hypot(q.pos[0] - m.p[0], q.pos[1] - m.p[1], q.pos[2] - m.p[2]) > 5) q.pos = m.p.slice();
   } else if (m.t === 'shot' && Array.isArray(m.e)) {
     const q = G.peers.get(from);
@@ -3937,7 +4142,7 @@ function peerParts(q, out, tint) {
   /* meshes made for +z forward */
   const aim = M4.chain(chest, M4.trans(0.26, 0.3, 0), M4.ry(Math.PI), M4.rx(q.pitch));
   out.push([PARTS.shadowArm, M4.chain(aim, M4.scale(1, 1, 0.9)), tint]);
-  out.push([GUNS3D[q.gun].mesh, M4.chain(aim, M4.trans(0, 0, -0.56)), null], [GUNS3D[q.gun].move, M4.chain(aim, M4.trans(0, 0, -0.56)), null]);
+  out.push([gunModel(q.gun).mesh, M4.chain(aim, M4.trans(0, 0, -0.56)), null], [gunModel(q.gun).move, M4.chain(aim, M4.trans(0, 0, -0.56)), null]);
   out.push([PARTS.shadowArm, M4.chain(chest, M4.trans(-0.26, 0.28, 0), M4.rx(q.hook ? 0.9 : -1.4)), tint]);
 }
 const COATS = [[0.9, 0.3, 0.2, 0.45], [0.95, 0.8, 0.2, 0.4], [0.5, 0.3, 0.9, 0.4], [0.2, 0.8, 0.4, 0.4]];
@@ -4083,7 +4288,7 @@ function handleEvents() {
       if (e.v > 7) puff([p.pos[0], p.pos[1] + 0.1, p.pos[2]], 18, [0.45, 0.4, 0.3], { speed: 3.5, flat: true, life: 0.5, size: 0.3, g: 1, solid: true });
     } else if (e.k === 'step' && e.run) puff([p.pos[0], p.pos[1] + 0.05, p.pos[2]], 3, [0.4, 0.34, 0.24], { speed: 1.2, flat: true, life: 0.35, size: 0.18, g: 1, solid: true });
     else if (e.k === 'shot') {
-      const w = WEAPONS[e.w];
+      const w = WEAPONS[e.w], base = w.base;
       if (Party.on) Party.send({ t: 'shot', who: Party.me, e: e.ends.slice(0, 5).map(v => v.map(n => Math.round(n * 10) / 10)) });
       recoilV += w.kick * 7; recoil = Math.min(2.4, recoil + w.kick * 0.18); flashT = 0.075; shake = Math.min(1.5, shake + w.kick * 0.3);
       const up = w.kick * 0.026;
@@ -4091,12 +4296,13 @@ function handleEvents() {
       rollKick = (Math.random() - 0.5) * 0.22; fovPunch += w.kick * 1.8; screenFlash = Math.min(1, 0.25 + w.kick * 0.25); shotCount++;
       heat = Math.min(3, heat + w.kick * 0.45);
       camDipV -= w.kick * 0.25;
-      if (e.w === 0 || e.w === 2) pendingBrass.push({ t: 0.02, shell: false });
-      if (e.w === 1) { boltT = 0.3; }
-      if (e.w === 3) { boltT = 0.42; pendingBrass.push({ t: 0.55, shell: false }); }
-      if (e.w !== 4) for (const end of e.ends.slice(0, 9)) tracers.push({ a: null, b: end, t: e.w === 3 ? 0.14 : 0.06, fat: e.w === 3 ? 2.4 : 1 });
-      puff(muzzleGun, e.w === 1 ? 12 : 4, [0.2, 0.18, 0.16], { speed: 1.3, life: 0.45, size: 0.09, g: -1.2 });
-      puff(muzzleGun, e.w === 1 ? 18 : 7, [1, 0.7, 0.25], { speed: 6, life: 0.16, size: 0.05, g: 8 });
+      if (base === 0 || base === 2) pendingBrass.push({ t: 0.02, shell: false });
+      if (base === 1) { boltT = 0.3; }
+      if (base === 3) { boltT = 0.42; pendingBrass.push({ t: 0.55, shell: false }); }
+      if (base !== 4) for (const end of e.ends.slice(0, 9)) tracers.push({ a: null, b: end, t: base === 3 ? 0.14 : 0.06, fat: base === 3 ? 2.4 : 1 });
+      if (w.el) { const c = ELEMENTS.find(q => q.el === w.el).col; puff(muzzleGun, 8, c, { speed: 3, life: 0.28, size: 0.06, g: 0 }); for (const end of e.ends.slice(0, 5)) puff(end, 6, c, { speed: 3, life: 0.4, size: 0.09, g: -1 }); }
+      puff(muzzleGun, base === 1 ? 12 : 4, [0.2, 0.18, 0.16], { speed: 1.3, life: 0.45, size: 0.09, g: -1.2 });
+      puff(muzzleGun, base === 1 ? 18 : 7, [1, 0.7, 0.25], { speed: 6, life: 0.16, size: 0.05, g: 8 });
     } else if (e.k === 'impact') {
       const at = [e.p[0] + e.n[0] * 0.05, e.p[1] + e.n[1] * 0.05, e.p[2] + e.n[2] * 0.05];
       const metal = e.mat === 'iron' || e.mat === 'rune';
@@ -4130,7 +4336,8 @@ function handleEvents() {
     } else if (e.k === 'splat') puff(e.p, 14, [0.45, 0.6, 0.1], { speed: 3, life: 0.5, size: 0.13, g: 8, solid: true });
     else if (e.k === 'crate') { for (let i = decals.length - 1; i >= 0; i--) if (Math.hypot(decals[i].p[0] - e.p[0], decals[i].p[1] - e.p[1], decals[i].p[2] - e.p[2]) < 0.9 && decals[i].n[1] !== 1) { decals.splice(i, 1); decalDirty = true; } puff(e.p, 30, SPLINTER, { speed: 4.5, up: 2, life: 0.9, size: 0.15, g: 12, solid: true }); puff(e.p, 8, [1, 0.8, 0.4], { speed: 1.5, up: 2, life: 0.8, size: 0.08, g: 0 }); }
     else if (e.k === 'locker') puff(e.p, 14, [1, 0.8, 0.45], { speed: 1.6, life: 0.9, size: 0.07, g: -1 });
-    else if (e.k === 'reload') { if (e.w === 1) reloadBrass(); }
+    else if (e.k === 'reload') { if (WEAPONS[e.w].base === 1) reloadBrass(); }
+    else if (e.k === 'arc') { for (let i = 0; i <= 10; i++) puff([0, 1, 2].map(a => e.a[a] + (e.b[a] - e.a[a]) * i / 10 + (Math.random() - 0.5) * 0.25), 2, [0.75, 0.55, 1], { speed: 0.6, life: 0.3, size: 0.12, g: 0 }); }
     else if (e.k === 'loot') toast(e.text, 1.6);
     else if (e.k === 'newgun') { toast(WEAPONS[e.g].name, 3); recoilV = -4; }
     else if (e.k === 'page') { pageText = e.text; pageT = 7; }
@@ -4316,17 +4523,17 @@ function drawHud(dt) {
   const panel = touch ? gunPanel(W, Hh) : { x: W - 16 - 320 * k, y: Hh - 16 - 134 * k };
   H.save(); H.translate(panel.x, panel.y); H.scale(k, k); H.rotate(0.012);
   H.drawImage(scrap('gun', 320, 134, 52), 0, 0);
-  drawGun(H, inv.cur, 16, 16, 1.55, INK, 3);
+  drawGun(H, w.base, 16, 16, 1.55, w.css || INK, 3);
   ink(w.name, 300, 34, 17, RED, 'right');
   ink(inv.reload > 0 ? 'loading' : String(inv.mag[inv.cur]), 244, 72, inv.reload > 0 ? 22 : 36, inv.mag[inv.cur] === 0 ? RED : INK, 'right');
   ink(inv.res[inv.cur] === Infinity ? '/ \u221e' : '/ ' + inv.res[inv.cur], 250, 72, 18, '#5a4630', 'left');
   if (inv.reload > 0) sketchLine(H, [[130, 82], [130 + 160 * (1 - inv.reload / w.reload), 81]], 5, RED, 1.5, 3, 1);
   else { const n = Math.min(32, w.mag), step = Math.min(12, 170 / n); for (let i = 0; i < n; i++) sketchLine(H, [[292 - i * step, 80], [292 - i * step - 1, 90]], Math.max(2.4, step * 0.5), i < inv.mag[inv.cur] * n / w.mag ? '#9a6a1c' : 'rgba(70,50,30,.22)', 0.6, i, 1); }
   for (let i = 0; i < 5; i++) {
-    const x = 18 + i * 58;
-    ink(String(i + 1), x, 116, 14, inv.have[i] ? INK : 'rgba(60,40,20,.3)');
-    drawGun(H, i, x + 10, 102, 0.62, inv.have[i] ? INK : 'rgba(60,40,20,.18)', 20);
-    if (i === inv.cur) sketchCircle(H, x + 23, 112, 27, 2.4, RED, 8);
+    const x = 18 + i * 58, g = inv.slots[i];
+    ink(String(i + 1), x, 116, 14, inv.have[g] ? INK : 'rgba(60,40,20,.3)');
+    drawGun(H, WEAPONS[g].base, x + 10, 102, 0.62, inv.have[g] ? WEAPONS[g].css || INK : 'rgba(60,40,20,.18)', 20);
+    if (g === inv.cur) sketchCircle(H, x + 23, 112, 27, 2.4, RED, 8);
   }
   H.restore();
   /* thumb buttons */
@@ -4439,7 +4646,7 @@ function viewModel(cam) {
     const bobx = Math.cos(s) * 0.01 * amp, boby = Math.abs(Math.cos(s)) * (0.012 + runBlend * 0.018) * amp + Math.sin(t * 1.7) * 0.003;
     const gx = 0.19 * spread + bobx + swayX * 0.3, gy = -0.215 + boby + swayY * 0.25 + camDip * 0.25 - inv.swap * 0.9 - re * 0.07 - runBlend * amp * 0.03, gz = -0.46 + recoil * 0.085;
     const gun = M4.chain(cam.m, M4.trans(gx, gy, gz), M4.ry(0.04 + swayX * 0.5 + runBlend * amp * 0.35 + re * 0.35), M4.rx(recoil * 0.26 - re * 0.35 - inv.swap * 1.2 - runBlend * amp * 0.15), M4.rz(re * 0.75 + recoil * rollKick), M4.scale(0.9, 0.9, 0.9));
-    const g = GUNS3D[inv.cur];
+    const g = gunModel(inv.cur);
     out.push([g.mesh, gun]);
     out.push([g.move, M4.chain(gun, g.anim(inv.reload > 0 ? 9 : inv.shot, shotCount))]);
     const m = g.muzzle;
@@ -4561,7 +4768,8 @@ function actorList(t, eye) {
   for (const s of G.shots) out.push([s.kind === 'flare' ? LOOT.flare : LOOT.blob, M4.chain(M4.trans(s.p[0], s.p[1], s.p[2]), M4.ry(Math.atan2(-s.v[0], -s.v[2])))]);
   for (const z of G.zombies) {
     if (z.dead > 5 || Math.hypot(z.pos[0] - eye[0], z.pos[2] - eye[2]) > 70) continue;
-    const from = out.length, tint = z.flash > 0 ? [1, 0.9, 0.7, 0.55] : z.stun > 0 ? [0.5, 0.8, 1, 0.18] : null;
+    if (state !== 'pause' && Math.random() < 0.25) { if (z.burn > 0 && !z.dead) puff([z.pos[0], z.pos[1] + Math.random() * z.d.h, z.pos[2]], 2, [1, 0.5, 0.12], { speed: 0.8, up: 1.6, life: 0.5, size: 0.14, g: -1 }); if (z.venom > 0 && !z.dead) puff([z.pos[0], z.pos[1] + Math.random() * z.d.h, z.pos[2]], 1, [0.45, 0.9, 0.15], { speed: 0.5, life: 0.6, size: 0.12, g: 3, solid: true }); }
+    const from = out.length, tint = z.flash > 0 ? [1, 0.9, 0.7, 0.55] : z.chill > 0 ? [0.55, 0.85, 1, 0.5] : z.burn > 0 ? [1, 0.4, 0.05, 0.35] : z.venom > 0 ? [0.4, 0.9, 0.1, 0.3] : z.stun > 0 ? [0.5, 0.8, 1, 0.18] : null;
     zombieParts(z, out);
     for (let i = from; i < out.length; i++) { out[i][2] = tint; out[i][3] = true; }
   }
@@ -4839,6 +5047,7 @@ function tickFrame(dt) {
 
 /* test hook (used to check the game from the browser console) */
 window.LL = {
+  reach, readArsenal,
   Party, Account, Inbox, net: { netStep, partyLevel },
   thumbs: () => ({ touch, stick, n: fingers.size, yaw, pitch }),
   endless(stage, seed) { run = { stage: stage || 1, seed: seed || 5, guns: [0] }; loadStage(); startPlay(); },
