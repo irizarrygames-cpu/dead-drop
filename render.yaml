@@ -10,3 +10,13 @@ services:
       - path: /*
         name: Cache-Control
         value: no-cache
+  # Lanternline on its own address
+  - type: web
+    name: lanternline-drop-zombies
+    runtime: static
+    buildCommand: mkdir -p ll-site && cp lanternline.html ll-site/index.html && cp privacy.html ll-site/privacy.html
+    staticPublishPath: ./ll-site
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
