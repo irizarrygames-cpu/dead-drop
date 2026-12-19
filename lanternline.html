@@ -4615,6 +4615,8 @@ or|o
 Add to Home screen|Añadir a pantalla de inicio
 Or keep the whole game as one file for a computer. Open it in your browser to play.|O guarda todo el juego en un archivo para ordenador. Ábrelo en tu navegador para jugar.
 Save the game file|Guardar el archivo del juego
+✔ Saved on this device. You can play without internet.|✔ Guardado en este dispositivo. Puedes jugar sin internet.
+Not saved for offline yet. Stay on the internet for a moment.|Aún no está guardado. Quédate con internet un momento.
 Playing alone works without internet. Parties and accounts need it.|Solo puedes jugar sin internet. Los grupos y las cuentas lo necesitan.
 Tap a slot, then a gun. Slot 1 is always your pistol.|Toca una ranura y luego un arma. La ranura 1 siempre es tu pistola.
 One moment...|Un momento...
@@ -4932,8 +4934,23 @@ if (appHost && location.protocol !== 'file:') {
   const add = (rel, href) => { const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.appendChild(l); };
   const base = location.hostname === 'localhost' ? 'app-ll/' : '/';
   add('manifest', base + 'manifest.json'); add('apple-touch-icon', base + 'apple-touch-icon.png'); add('icon', base + 'icon-192.png');
-  if (location.hostname !== 'localhost' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
+/* keep a copy on this device so it opens with no internet, on either of the game's addresses */
+let saved = false;
+async function saveOffline() {
+  if (location.protocol === 'file:') { saved = true; return; }
+  if (location.hostname === 'localhost' || !('serviceWorker' in navigator) || !window.caches) return;
+  try {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    const c = await caches.open('lanternline-v2');
+    if (navigator.onLine !== false) await c.add(location.pathname).catch(() => {});
+    saved = !!(await caches.match(location.pathname));
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch (e) { /* private browsing and the like: stays unsaved */ }
+  if (page === 'get') getPage();
+}
+setTimeout(saveOffline, 0);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (page === 'get') getPage(); });
 window.addEventListener('appinstalled', () => { installEvt = null; if (page === 'get') getPage(); });
 const installed = () => window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !document.fullscreenElement || navigator.standalone === true;
@@ -4946,7 +4963,8 @@ function getPage() {
   else if (installEvt) app = '<div class="row"><button class="seal" data-a="install">Install the app</button></div>';
   else if (ios) app = '<p class="scrawl">On iPhone or iPad: open this page in Safari, tap the Share button, then <b>Add to Home Screen</b>.</p>';
   else app = '<p class="scrawl">Open your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>';
-  show(`<h2>Download</h2>${app}
+  const state2 = saved ? '<p class="scrawl">\u2714 Saved on this device. You can play without internet.</p>' : '<p class="scrawl">Not saved for offline yet. Stay on the internet for a moment.</p>';
+  show(`<h2>Download</h2>${state2}${app}
     ${location.protocol === 'file:' ? '' : `<p class="scrawl">Or keep the whole game as one file for a computer. Open it in your browser to play.</p>
     <div class="row"><a class="save" href="${location.pathname}" download="Lanternline.html">Save the game file</a></div>`}
     <p class="scrawl">Playing alone works without internet. Parties and accounts need it.</p>

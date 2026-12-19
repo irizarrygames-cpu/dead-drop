@@ -6,8 +6,12 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  const kept = () => caches.match(url.pathname).then(hit => hit || (e.request.mode === 'navigate' ? caches.match('/') : undefined));
+  const fresh = fetch(e.request).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(url.pathname, copy)); }
     return r;
-  }).catch(() => caches.match(url.pathname).then(hit => hit || caches.match('/'))));
+  });
+  /* a weak signal can hang for a minute: after a few seconds, open the saved copy instead */
+  const slow = new Promise(res => setTimeout(res, 4000)).then(kept).then(hit => hit || fresh);
+  e.respondWith(Promise.race([fresh, slow]).catch(() => kept().then(hit => hit || Response.error())));
 });
