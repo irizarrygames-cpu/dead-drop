@@ -4314,6 +4314,432 @@ const Inbox = {
   }
 };
 
+/* ===================== Spanish ===================== */
+let LANG = (() => { const q = /[?&]lang=(en|es)/.exec(location.search); if (q) return q[1]; try { return localStorage.getItem('lanternline_lang'); } catch (e) { return null; } })();
+const ES = {};
+const addES = list => { for (const row of list.split('\n')) { const i = row.indexOf('|'); if (i > 0) ES[row.slice(0, i)] = row.slice(i + 1); } };
+addES(`Dawn Steps|Escalones del Alba
+Learn to run, jump, climb and hook|Aprende a correr, saltar, trepar y enganchar
+WASD to move · Mouse to look · SPACE to jump the gap|WASD para moverte · Ratón para mirar · ESPACIO para saltar
+Jump at a ledge while holding W to climb up|Salta a un borde manteniendo W para trepar
+HOLD right mouse (or E) on a surface to grapple. Aim at the glowing stone and swing over!|MANTÉN el clic derecho (o E) para engancharte. ¡Apunta a la piedra brillante y cruza!
+Hook near the top of a wall and you will pull yourself over it|Engancha cerca de lo alto de un muro y lo pasarás
+Let go mid-swing, or press SPACE to launch with a boost|Suelta a mitad del balanceo o pulsa ESPACIO para impulsarte
+The Broken Aqueduct|El Acueducto Roto
+Ride the lifts and swing across|Usa las plataformas y balancéate
+Crown of Night|Corona de la Noche
+Climb the tower to the last beacon|Sube la torre hasta el último faro
+LANTERNLINE|LANTERNLINE
+Rivet Pistol|Pistola de Remaches
+Gutter Scattergun|Escopeta de Canalón
+Tin Stitcher|Costurera de Hojalata
+Heron Rifle|Rifle Garza
+Signal Mortar|Mortero de Señales
+sets them alight|les prende fuego
+freezes their legs|les congela las piernas
+blows them off their feet|los hace volar
+jumps to their neighbours|salta a los vecinos
+poison that spreads when they fall|veneno que se contagia al caer
+found in lockers|está en las taquillas
+Cinder|Ceniza
+Rime|Escarcha
+Gale|Vendaval
+Tempest|Tempestad
+Viper|Víbora
+Matchstick|Cerilla
+Winterbite|Mordisco Invernal
+Parson\u2019s Bellows|Fuelle del Párroco
+Thunder Churn|Batidora del Trueno
+Adder Nest|Nido de Víboras
+Hearthkeeper|Guardafogón
+Glass Heron|Garza de Cristal
+Gull Spear|Lanza Gaviota
+Skyburst Urn|Urna Estallacielos
+Hive Engine|Motor Colmena
+Coalfang|Colmillo de Carbón
+Snowdrift|Ventisquero
+Widow\u2019s Sneeze|Estornudo de la Viuda
+Stormcrank|Manivela de Tormenta
+Toad Spitter|Escupesapos
+Forge Sister|Hermana de la Fragua
+Icicle Widow|Viuda Carámbano
+Weathervane|Veleta
+Lightning Bell|Campana del Rayo
+Plague Organ|Órgano de la Peste
+Ember Jaw|Fauces de Brasa
+Frostwhistle|Silbato Helado
+Barn Door|Portón de Granero
+Magpie Mill|Molino Urraca
+Nettle Sting|Picor de Ortiga
+Kettle of War|Caldera de Guerra
+Moonlit Needle|Aguja Lunar
+Kite Reaver|Saqueador Milano
+Old Thunderpot|Viejo Ollatrueno
+Rot Spindle|Huso Podrido
+Phoenix Peg|Clavija Fénix
+Glacier Fist|Puño Glaciar
+Gust Maker|Hacerráfagas
+Tempest Loom|Telar de Tempestad
+Basilisk|Basilisco
+Chimney Sweep|Deshollinador
+The Long Winter|El Largo Invierno
+Albatross|Albatros
+Storm Cauldron|Caldero de Tormenta
+Mandrake Grinder|Moledor de Mandrágora
+Sunforged|Forjado al Sol
+Pale Verdict|Veredicto Pálido
+Hurricane Jenny|Juana Huracán
+Skylark Coil|Bobina Alondra
+Serpent Crown|Corona de Serpiente
+Dragon\u2019s Lantern|Farol del Dragón
+Aurora|Aurora
+Cyclone Psalm|Salmo del Ciclón
+Judgement Bell|Campana del Juicio
+King Cobra|Cobra Real
+Day 4. The bell-ringer coughed all night. By morning he was walking, but he would not answer to his name.|Día 4. El campanero tosió toda la noche. Por la mañana caminaba, pero no respondía a su nombre.
+They do not like the beacon light. When it burns they stand still, like they remember something.|No les gusta la luz del faro. Cuando arde se quedan quietos, como si recordaran algo.
+I hid the scattergun in the locker by the old arch. Whoever finds this: aim low, then run high.|Escondí la escopeta en la taquilla junto al viejo arco. A quien lea esto: apunta bajo y corre hacia arriba.
+The water road broke on Sunday. The lifts still turn. Nobody left knows how to stop them.|El camino del agua se rompió el domingo. Las plataformas siguen girando. Nadie sabe ya cómo pararlas.
+Winch gears went missing from the gatehouse. I think the foreman hid them before he changed.|Faltan los engranajes de la garita. Creo que el capataz los escondió antes de transformarse.
+My daughter made the hook on my arm from a ship anchor and a clock spring. It has never once slipped.|Mi hija hizo el gancho de mi brazo con un ancla y un muelle de reloj. Nunca se ha soltado.
+The Warden kept the keys to the crown. He keeps them still.|El Guardián tenía las llaves de la corona. Aún las tiene.
+If the last lamp is lit, ring nothing. Let them sleep.|Si se enciende la última lámpara, no toquen las campanas. Déjenlos dormir.
+Find the Scattergun|Encuentra la escopeta
+Recover lamp oil|Recupera aceite de lámpara
+Put zombies to rest|Da descanso a zombis
+Read the torn pages|Lee las hojas rotas
+Salvage winch gears|Rescata engranajes
+Find the Tin Stitcher|Encuentra la Costurera
+Find the Heron Rifle|Encuentra el Rifle Garza
+Collect beacon fuses|Reúne mechas de faro
+Lay the Warden to rest|Vence al Guardián
+Lay the Wardens to rest|Vence a los Guardianes
+Find the Signal Mortar|Encuentra el mortero
+lamp oil|aceite de lámpara
+winch gear|engranajes
+beacon fuse|mechas de faro
+bell rope|cuerda de campana
+brass key|llaves de latón
+candle tin|latas de velas
+Lamp oil|Aceite de lámpara
+Winch gear|Engranaje
+Beacon fuse|Mecha de faro
+Bell rope|Cuerda de campana
+Brass key|Llave de latón
+Candle tin|Lata de velas
+A torn page|Una hoja rota
+a torn page|una hoja rota
+Ammunition|Munición
+Bandages -35%|Vendas -35%
+10 brass cogs|10 engranajes de latón
+Dunes|Dunas
+Tundra|Tundra
+Jungle|Selva
+Ashlands|Tierras de Ceniza
+Crystal Hollows|Grutas de Cristal
+Bone Fields|Campos de Huesos
+Mushroom Grove|Bosque de Setas
+Autumn Woods|Bosque de Otoño
+Blossom Court|Patio de Cerezos
+Sunken Swamp|Pantano Hundido
+Old Cemetery|Viejo Cementerio
+Castle Ruins|Ruinas del Castillo
+Harbour Docks|Muelles del Puerto
+Junkyard|Desguace
+Foundry|Fundición
+Homestead|Granja
+Pumpkin Patch|Calabazar
+Sweetmarsh|Pantano Dulce
+Coral Shallows|Arrecife de Coral
+Moss Temple|Templo de Musgo
+Pharaoh Sands|Arenas del Faraón
+Sun City|Ciudad del Sol
+Marble Acropolis|Acrópolis de Mármol
+Longship Fjord|Fiordo Vikingo
+Dry Gulch|Barranco Seco
+Pagoda Gardens|Jardines de la Pagoda
+Clocktower Ward|Barrio del Reloj
+Sky Library|Biblioteca del Cielo
+Big Top|La Gran Carpa
+Chess Court|Patio de Ajedrez
+Giant\u2019s Table|Mesa del Gigante
+Frost Palace|Palacio de Escarcha
+Obsidian Spires|Agujas de Obsidiana
+Bamboo Thicket|Espesura de Bambú
+Cactus Canyon|Cañón de Cactus
+Windmill Downs|Lomas de Molinos
+Lighthouse Rocks|Rocas del Faro
+Standing Stones|Círculo de Piedras
+Shipwreck Cove|Cala del Naufragio
+Deep Mine|Mina Profunda
+Vineyard|Viñedo
+Toy Box|Caja de Juguetes
+Crater Basin|Cuenca del Cráter
+Witch Orchard|Huerto de la Bruja
+Iceberg Drift|Deriva de Icebergs
+Sunflower Acres|Campos de Girasoles
+Cogworks|Engranajería
+Cloud Monastery|Monasterio de las Nubes
+Neon Rooftops|Azoteas de Neón
+Ember Shrine|Santuario de Brasas
+Trampoline|Cama elástica
+Lava|Lava
+Fire jet|Chorro de fuego
+Spike trap|Trampa de pinchos
+Slick ice|Hielo resbaladizo
+Sticky goo|Pringue pegajoso
+Updraft|Corriente de aire
+Conveyor|Cinta transportadora
+Geyser|Géiser
+Warp pad|Portal
+Float field|Campo flotante
+Healing spring|Manantial curativo
+Lightning rod|Pararrayos
+Launch pad|Plataforma de lanzamiento
+Spinning arm|Brazo giratorio
+Powder crate|Caja de pólvora
+WebGL 2 is not available|WebGL 2 no está disponible
+This game needs WebGL 2. Please open it in a current version of Chrome, Edge, Firefox or Safari.|Este juego necesita WebGL 2. Ábrelo en una versión reciente de Chrome, Edge, Firefox o Safari.
+Turn your phone sideways to play.|Pon el teléfono de lado para jugar.
+That name is already taken|Ese nombre ya está en uso
+Wrong name or password|Nombre o contraseña incorrectos
+No internet connection|Sin conexión a internet
+Please tick the box about the privacy page|Marca la casilla de la página de privacidad
+Name: 3 to 16 letters, numbers or _|Nombre: de 3 a 16 letras, números o _
+Password: at least 6 characters|Contraseña: mínimo 6 caracteres
+Wait a minute before making another account|Espera un minuto antes de crear otra cuenta
+Sign up is not working right now|No se puede registrar ahora mismo
+Type their player name|Escribe su nombre de jugador
+That is you!|¡Ese eres tú!
+No player with that name|No hay ningún jugador con ese nombre
+Sign in first|Inicia sesión primero
+Your friend list is full|Tu lista de amigos está llena
+Could not reach the party servers|No se pudo conectar con los servidores
+Lost the party servers|Se perdió la conexión con los servidores
+No party with that code|No hay grupo con ese código
+A party code is 5 letters|El código tiene 5 letras
+That party is full|Ese grupo está lleno
+The host left|El anfitrión se fue
+Left thumb|Pulgar izquierdo
+walk (push far to run)|caminar (empuja más para correr)
+Right thumb|Pulgar derecho
+drag to look|arrastra para mirar
+HOOK|GANCHO
+hold to grapple|mantén para engancharte
+JUMP|SALTO
+jump, or fling off the rope|saltar o soltarte de la cuerda
+Aim at a zombie|Apunta a un zombi
+the gun fires by itself|el arma dispara sola
+FIRE|FUEGO
+shoot anything else|disparar a lo demás
+Gun note|Nota del arma
+tap to swap guns|toca para cambiar de arma
+USE / LOAD|USAR / CARGAR
+open things, reload|abrir cosas, recargar
+LOAD|CARGAR
+USE|USAR
+W A S D|W A S D
+walk (Shift to run)|caminar (Shift para correr)
+Space|Espacio
+jump, or fling off the rope|saltar o soltarte de la cuerda
+Mouse|Ratón
+look (or drag / arrows)|mirar (o arrastra / flechas)
+Left click|Clic izquierdo
+shoot|disparar
+Right click / E|Clic derecho / E
+grapple. hold it!|gancho. ¡mantenlo!
+reload|recargar
+open lockers & pry crates|abrir taquillas y cajas
+1-5 / wheel / Q|1-5 / rueda / Q
+swap guns|cambiar de arma
+Esc / P|Esc / P
+pause|pausa
+sound on / off|sonido sí / no
+Sign in|Entrar
+Friends|Amigos
+Friends (!)|Amigos (!)
+Party|Grupo
+The beacons are out and the dead are up.|Los faros se apagaron y los muertos se levantan.
+Take your hook. Take a gun. Relight them.|Coge tu gancho y un arma. Enciéndelos.
+The road never ends, and no two miles are alike.|El camino no acaba y no hay dos tramos iguales.
+The endless road|El camino sin fin
+Fifty lands|Cincuenta tierras
+every map is made fresh, never the same twice|cada mapa se crea de nuevo, nunca se repite
+Download|Descargar
+How to play|Cómo jugar
+Fiddly bits|Ajustes
+Resting a moment|Un descanso
+Carry on|Seguir
+Back to lantern|Volver al farol
+Start again|Empezar de nuevo
+Armoury|Armería
+Leave|Salir
+Done|Listo
+Back|Atrás
+Mouse speed|Velocidad del ratón
+How wide you see|Campo de visión
+Noise|Volumen
+Head bob & shake|Balanceo y temblor
+Graphics|Gráficos
+Gun fires by itself|El arma dispara sola
+Aim help (gun and hook)|Ayuda al apuntar (arma y gancho)
+Language|Idioma
+Do the jobs on your note, then walk into the beacon.|Haz las tareas de tu nota y luego entra en el faro.
+Zombies cannot kill you. They shove, and the higher your percentage the further you fly, maybe right off the map.|Los zombis no pueden matarte. Te empujan, y cuanto más alto tu porcentaje, más lejos vuelas, quizá fuera del mapa.
+Your hook can save you mid-air, or yank a zombie off a ledge.|Tu gancho puede salvarte en el aire o tirar a un zombi desde un borde.
+Time|Tiempo
+Laid to rest|Zombis vencidos
+Lockers|Taquillas
+· Crates|· Cajas
+· Pages|· Hojas
+Shove taken|Empuje recibido
+· Falls|· Caídas
+Glimmers|Destellos
+(your best!)|(¡tu récord!)
+Once more|Otra vez
+Main page|Menú principal
+Onward|Adelante
+The beacon burns|El faro arde
+Every beacon is lit|Todos los faros arden
+Waiting for the host to move on...|Esperando a que el anfitrión siga...
+Leave party|Salir del grupo
+You are using the installed app.|Estás usando la app instalada.
+To install the app, open|Para instalar la app, abre
+Install the app|Instalar la app
+On iPhone or iPad: open this page in Safari, tap the Share button, then|En iPhone o iPad: abre esta página en Safari, toca Compartir y luego
+Add to Home Screen|Añadir a pantalla de inicio
+. |. 
+Open your browser menu and choose|Abre el menú del navegador y elige
+Install app|Instalar aplicación
+or|o
+Add to Home screen|Añadir a pantalla de inicio
+Or keep the whole game as one file for a computer. Open it in your browser to play.|O guarda todo el juego en un archivo para ordenador. Ábrelo en tu navegador para jugar.
+Save the game file|Guardar el archivo del juego
+Playing alone works without internet. Parties and accounts need it.|Solo puedes jugar sin internet. Los grupos y las cuentas lo necesitan.
+Tap a slot, then a gun. Slot 1 is always your pistol.|Toca una ranura y luego un arma. La ranura 1 siempre es tu pistola.
+One moment...|Un momento...
+Your road is saved to this account. The name works in Dead Drop too.|Tu camino se guarda en esta cuenta. El nombre sirve también en Dead Drop.
+Sign out|Cerrar sesión
+Delete account|Borrar cuenta
+Yes, delete it all|Sí, borrar todo
+Your name|Tu nombre
+Same name and password as Dead Drop, if you have one.|El mismo nombre y contraseña que en Dead Drop, si tienes.
+player name|nombre de jugador
+password|contraseña
+their player name|su nombre de jugador
+party code|código del grupo
+I have read the|He leído la
+privacy page|página de privacidad
+Make a new account|Crear cuenta nueva
+Sign in first to have friends.|Inicia sesión para tener amigos.
+Invite|Invitar
+Remove|Quitar
+Accept|Aceptar
+No|No
+Cancel|Cancelar
+No friends yet. Add one by their player name.|Aún no tienes amigos. Añade uno por su nombre.
+Add friend|Añadir amigo
+Look again|Actualizar
+Up to four couriers on the same road. No hurting each other.|Hasta cuatro mensajeros en el mismo camino. Sin hacerse daño.
+Make a party|Crear grupo
+Join|Unirse
+Friends join with this code:|Tus amigos entran con este código:
+Waiting for friends...|Esperando amigos...
+Waiting for the host to set out...|Esperando a que el anfitrión salga...
+Knocking...|Llamando...
+Set out|Salir ya
+Invite friends|Invitar amigos
+Tap again to delete your account in this game and in Dead Drop.|Toca otra vez para borrar tu cuenta en este juego y en Dead Drop.
+Sent.|Enviado.
+Sound off|Sonido no
+Sound on|Sonido sí
+Yanked!|¡Arrastrado!
+yank!|¡tirón!
+Helmet off!|¡Casco fuera!
+Headshot!|¡En la cabeza!
+The beacon is cold. Finish your jobs first.|El faro está frío. Termina antes tus tareas.
+Lantern lit|Farol encendido
+The beacon is lit!|¡El faro arde!
+\u2192 Now light the beacon!|\u2192 ¡Ahora enciende el faro!
+\u2192 then light the beacon|\u2192 y enciende el faro
+open the locker|abrir la taquilla
+set it off!|¡detonar!
+pry the crate|abrir la caja
+shove|empuje
+loading|cargando
+Left thumb walks, right thumb looks. Hold HOOK to grapple. Aim at a zombie and the gun fires by itself.|Pulgar izquierdo camina, derecho mira. Mantén GANCHO. Apunta a un zombi y el arma dispara sola.`);
+/* the adjectives in map names, written so they fit any land */
+const ES_ADJ = { Mournful: 'del Lamento', Crooked: 'del Recodo', Drowned: 'del Diluvio', Cinder: 'de las Cenizas', 'Widow\u2019s': 'de la Viuda', Rusted: 'del Óxido', Silent: 'del Silencio', Thistle: 'del Cardo', Ashen: 'del Humo', Gallant: 'del Valor', Broken: 'de las Ruinas', Lantern: 'del Farol', Raven: 'del Cuervo', Bitter: 'de la Amargura' };
+/* phrases with a number or a name inside */
+const ES_RULES = [
+  [/^Stage (\d+) is lit$/, (a) => `Nivel ${a} encendido`],
+  [/^Stage (\d+): (.+)$/, (a, b) => `Nivel ${a}: ${tr(b)}`],
+  [/^(\d+)\. (.+)$/, (a, b) => `${a}. ${tr(b)}`],
+  [/^(\d+) of 50 unlocked · your furthest stage is (\d+)$/, (a, b) => `${a} de 50 desbloqueadas · tu nivel máximo es ${b}`],
+  [/^Armoury (\d+)\/50$/, a => `Armería ${a}/50`],
+  [/^Carry on from stage (\d+)$/, a => `Seguir desde el nivel ${a}`],
+  [/^Onward to stage (\d+)$/, a => `Al nivel ${a}`],
+  [/^Set out \(stage (\d+)\)$/, a => `Salir ya (nivel ${a})`],
+  [/^reach stage (\d+)$/, a => `llega al nivel ${a}`],
+  [/^Next: (.+)$/, a => `Siguiente: ${tr(a)}`],
+  [/^New guns: (.+)$/, a => `Armas nuevas: ${a.split(', ').map(tr).join(', ')}`],
+  [/^Done: (.+)$/, a => `Hecho: ${tr(a)}`],
+  [/^\(extra\) (.+)$/, a => `(extra) ${tr(a)}`],
+  [/^best (.+)$/, a => `récord ${a}`],
+  [/^Glimmer (\d+) of (\d+)$/, (a, b) => `Destello ${a} de ${b}`],
+  [/^Party ([A-Z0-9]{5})$/, a => `Grupo ${a}`],
+  [/^Party ([A-Z0-9]{5})\. The game carries on while you rest\.$/, a => `Grupo ${a}. El juego sigue mientras descansas.`],
+  [/^(.+) asks$/, a => `${a} te lo pide`],
+  [/^(.+) \(asked\)$/, a => `${a} (pedido)`],
+  [/^Invite sent to (.+)\.$/, a => `Invitación enviada a ${a}.`],
+  [/^(.+) invites you to a party$/, a => `${a} te invita a un grupo`],
+  [/^(.+) \(put it in a slot in the Armoury\)$/, a => `${tr(a)} (ponla en una ranura en la Armería)`],
+  [/^(.+) ammo$/, a => `Munición: ${tr(a)}`],
+  [/^Recover (.+)$/, a => `Recupera ${tr(a)}`],
+  [/^Find the (.+)$/, a => `Encuentra: ${tr(a)}`],
+  [/^(Mournful|Crooked|Drowned|Cinder|Widow\u2019s|Rusted|Silent|Thistle|Ashen|Gallant|Broken|Lantern|Raven|Bitter) (.+)$/, (a, b) => ES[b] ? `${ES[b]} ${ES_ADJ[a]}` : `${a} ${b}`],
+  [/^(.+)!$/, a => ES[a] ? `¡${ES[a]}!` : `${a}!`]
+];
+const esMissed = new Set();
+function tr(text) {
+  if (LANG !== 'es' || typeof text !== 'string') return text;
+  const lead = text.match(/^\s*/)[0], tail = text.match(/\s*$/)[0], core = text.slice(lead.length, text.length - tail.length).replace(/\s+/g, ' ');
+  if (!core || !/[A-Za-z]{2}/.test(core)) return text;
+  if (Object.prototype.hasOwnProperty.call(ES, core)) return lead + ES[core] + tail;
+  for (const [re, fn] of ES_RULES) { const m = re.exec(core); if (m) return lead + fn(...m.slice(1)) + tail; }
+  esMissed.add(core);
+  return text;
+}
+/* everything written on a canvas is translated, and squeezed if it grows much */
+for (const name of ['fillText', 'strokeText']) {
+  const draw = CanvasRenderingContext2D.prototype[name];
+  CanvasRenderingContext2D.prototype[name] = function (text, x, y, max) {
+    const said = tr(text);
+    if (said !== text && max === undefined) { const limit = this.measureText(text).width * 1.3 + 12; if (this.measureText(said).width > limit) max = limit; }
+    return max === undefined ? draw.call(this, said, x, y) : draw.call(this, said, x, y, max);
+  };
+}
+/* and everything in the pages laid over it */
+function trNode(n) {
+  if (n.nodeType === 3) {
+    if (n.parentElement && n.parentElement.closest('script,style,[data-notr]')) return;
+    if (n.__es !== n.nodeValue) n.__en = n.nodeValue;
+    const said = tr(n.__en);
+    n.__es = said;
+    if (n.nodeValue !== said) n.nodeValue = said;
+  } else if (n.nodeType === 1) {
+    if (n.placeholder !== undefined && n.placeholder !== '') { if (n.__ph === undefined) n.__ph = n.placeholder; const said = tr(n.__ph); if (n.placeholder !== said) n.placeholder = said; }
+    for (const c of n.childNodes) trNode(c);
+  }
+}
+new MutationObserver(list => { for (const m of list) { if (m.type === 'characterData') trNode(m.target); else for (const n of m.addedNodes) trNode(n); } }).observe(document.body, { childList: true, characterData: true, subtree: true });
+function setLang(lang) {
+  LANG = lang === 'es' ? 'es' : 'en';
+  try { localStorage.setItem('lanternline_lang', LANG); } catch (e) { /* storage blocked */ }
+  document.documentElement.lang = LANG;
+  trNode(document.body);
+}
+
 /* ===================== session / UI ===================== */
 const $ = id => document.getElementById(id);
 const hud = $('hudc'), H = hud.getContext('2d');
@@ -4433,6 +4859,9 @@ function optsScreen(from) {
   ${slider('vol', 'Noise', 0, 1, 0.05, settings.vol)}${slider('bob', 'Head bob & shake', 0, 1, 0.1, settings.bob)}
   ${slider('quality', 'Graphics', 0, 2, 1, settings.quality)}
   ${touch ? slider('auto', 'Gun fires by itself', 0, 1, 1, settings.auto) + slider('assist', 'Aim help (gun and hook)', 0, 1, 1, settings.assist) : ''}
+  <div class="row" style="align-items:center"><b>Language</b>
+    <button class="${LANG === 'es' ? '' : 'on'}" data-a="setlang" data-i="en" data-from="${from}" data-notr>English</button>
+    <button class="${LANG === 'es' ? 'on' : ''}" data-a="setlang" data-i="es" data-from="${from}" data-notr>Español</button></div>
   <div class="row"><button class="seal" data-a="back" data-i="${from}">Done</button></div>`);
 }
 menu.addEventListener('input', e => {
@@ -4557,6 +4986,14 @@ function setSlots(slots) {
   if (!inv.have[inv.cur] || !inv.slots.includes(inv.cur)) { inv.cur = 0; inv.reload = 0; }
 }
 
+/* ---------- which language ---------- */
+function langPage() {
+  page = 'lang'; state = 'title'; $('hud').style.display = 'none';
+  show(`<h2 data-notr>Language · Idioma</h2><p class="scrawl" data-notr>Choose your language<br>Elige tu idioma</p>
+    <div class="row"><button class="seal" data-a="lang" data-i="en" data-notr>English</button></div>
+    <div class="row"><button class="seal" data-a="lang" data-i="es" data-notr>Español</button></div>`);
+}
+
 /* ---------- account, friends and party pages ---------- */
 let page = '', note = '';
 const esc = t => String(t).replace(/[^A-Za-z0-9_ .,!?'-]/g, '');
@@ -4565,7 +5002,7 @@ const tryIt = async (fn, after) => { msg('One moment...'); try { await fn(); not
 const BACK = '<div class="row"><button data-a="title">Back</button></div>';
 function accountPage() {
   page = 'account';
-  if (Account.name) show(`<h2>${Account.name}</h2><p class="scrawl">Your road is saved to this account. The name works in Dead Drop too.</p>
+  if (Account.name) show(`<h2 data-notr>${Account.name}</h2><p class="scrawl">Your road is saved to this account. The name works in Dead Drop too.</p>
     <div class="msg" id="msg">${note}</div>
     <div class="row"><button data-a="signout">Sign out</button><button data-a="delete">${note.startsWith('Tap again') ? 'Yes, delete it all' : 'Delete account'}</button></div>${BACK}`);
   else show(`<h2>Your name</h2><p class="scrawl">Same name and password as Dead Drop, if you have one.</p>
@@ -4580,7 +5017,7 @@ function friendsPage() {
   page = 'friends';
   if (!Account.name) { note = 'Sign in first to have friends.'; accountPage(); return; }
   const rows = Account.friends.map(f => f.status === 'accepted'
-    ? `<div class="who"><span>${f.username}</span><button data-a="invite" data-i="${f.username}">Invite</button><button data-a="unfriend" data-i="${f.username}">Remove</button></div>`
+    ? `<div class="who"><span data-notr>${f.username}</span><button data-a="invite" data-i="${f.username}">Invite</button><button data-a="unfriend" data-i="${f.username}">Remove</button></div>`
     : f.incoming ? `<div class="who"><span>${f.username} asks</span><button data-a="yes" data-i="${f.username}">Accept</button><button data-a="no" data-i="${f.username}">No</button></div>`
       : `<div class="who"><span>${f.username} (asked)</span><button data-a="unfriend" data-i="${f.username}">Cancel</button></div>`).join('');
   show(`<h2>Friends</h2>${rows || '<p class="scrawl">No friends yet. Add one by their player name.</p>'}
@@ -4598,14 +5035,16 @@ function partyPage() {
   const list = Party.host ? Party.members() : [{ name: Party.myName() }, ...(Party.others.filter(o => o.id !== Party.me).length ? Party.others.filter(o => o.id !== Party.me) : Party.members().slice(1))];
   const saved = readRun();
   show(`<h2>Party</h2><p class="scrawl">Friends join with this code:</p><div class="code">${Party.code}</div>
-    ${list.map(m => `<div class="who"><span>${esc(m.name)}</span></div>`).join('')}
+    ${list.map(m => `<div class="who"><span data-notr>${esc(m.name)}</span></div>`).join('')}
     <div class="msg" id="msg">${note || (Party.host ? (Party.links.size ? '' : 'Waiting for friends...') : Party.hostId ? 'Waiting for the host to set out...' : 'Knocking...')}</div>
     ${Party.host ? `<div class="row"><button class="seal" data-a="setout">Set out${saved && saved.stage > 1 ? ' (stage ' + saved.stage + ')' : ''}</button></div>` : ''}
     <div class="row">${Account.name ? '<button data-a="friends">Invite friends</button>' : ''}<button data-a="leave">Leave party</button><button data-a="title">Back</button></div>`);
 }
-function partyClick(a, i) {
+function partyClick(a, i, b) {
   const val = id => ($(id) || {}).value || '';
-  if (a === 'get') getPage();
+  if (a === 'lang') { setLang(i); noteKey = ''; for (const k in sketches) delete sketches[k]; titleScreen(); }
+  else if (a === 'setlang') { const from = b.dataset.from; setLang(i); noteKey = ''; optsScreen(from); }
+  else if (a === 'get') getPage();
   else if (a === 'install') { const e = installEvt; installEvt = null; if (e) { e.prompt(); e.userChoice.finally(() => page === 'get' && getPage()); } }
   else if (a === 'armoury') { armFrom = state === 'pause' ? 'pause' : 'title'; armouryPage(); }
   else if (a === 'slot') { pickSlot = +i; armouryPage(); }
@@ -4909,7 +5348,7 @@ function handleEvents() {
     else if (e.k === 'gadname') toast(e.text + '!', 1.1);
     else if (e.k === 'loot') toast(e.text, 1.6);
     else if (e.k === 'newgun') { toast(WEAPONS[e.g].name, 3); recoilV = -4; }
-    else if (e.k === 'page') { pageText = e.text; pageT = 7; }
+    else if (e.k === 'page') { pageText = tr(e.text); pageT = 7; }
     else if (e.k === 'mission') { toast('Done: ' + e.text, 3); noteKey = ''; }
     else if (e.k === 'locked') { toast('The beacon is cold. Finish your jobs first.', 2.6); }
     else if (e.k === 'hurt') { hurtFx = 1; hurtFrom = e.from; shake = Math.min(1.4, shake + e.power * 0.05); }
@@ -5629,6 +6068,7 @@ function tickFrame(dt) {
 
 /* test hook (used to check the game from the browser console) */
 window.LL = {
+  tr, setLang, esMissed,
   GADGETS, LAND_STUFF,
   LANDS,
   reach, readArsenal,
@@ -5647,6 +6087,7 @@ window.LL = {
 dressUp();
 loadLevel(0);
 titleScreen();
+if (LANG === null) langPage(); else setLang(LANG);
 Account.restore().then(ok => { if (ok && state === 'title' && !page) titleScreen(); }).catch(() => {});
 requestAnimationFrame(frame);
 </script>
