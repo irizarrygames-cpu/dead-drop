@@ -73,6 +73,63 @@ body.touch #toast{font-size:19px;top:25%}
 </style>
 </head>
 <body>
+<div id="loader" aria-label="Loading">
+<style>
+#loader{position:fixed;inset:0;z-index:50;background:linear-gradient(#0b0a1f 0%,#231a3f 45%,#6b3550 75%,#c86a3a 100%);overflow:hidden;transition:opacity .5s;font-family:"Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive}
+#loader.gone{opacity:0;pointer-events:none}
+#loader svg{position:absolute;inset:0;width:100%;height:100%}
+#loader .tw{animation:ldTw 2.4s ease-in-out infinite}
+#loader .bob{animation:ldBob 5s ease-in-out infinite}
+#loader .bob2{animation:ldBob 6.5s ease-in-out -2s infinite}
+#loader .swing{transform-box:view-box;transform-origin:640px 40px;animation:ldSwing 2.6s ease-in-out infinite}
+#loader .walk{animation:ldWalk 7s linear infinite alternate}
+#loader .walk2{animation:ldWalk 9s linear -4s infinite alternate-reverse}
+#loader .drift{animation:ldDrift 14s linear infinite}
+#loader .rise{animation:ldRise 4s linear infinite}
+#loader .bar{position:absolute;left:50%;bottom:11%;width:min(420px,70%);height:16px;margin-left:calc(min(420px,70%)/-2);border:3px solid #f1e2b8;border-radius:12px;background:#1a1130;overflow:hidden}
+#loader .bar i{display:block;height:100%;width:100%;transform-origin:left;background:repeating-linear-gradient(115deg,#f2a93b 0 12px,#ffd36a 12px 22px);animation:ldFill 3.5s cubic-bezier(.15,.7,.2,1) forwards}
+#loader .tip{position:absolute;left:0;right:0;bottom:4%;text-align:center;color:#f6e7c2;font-weight:bold;font-size:15px;padding:0 16px}
+@keyframes ldTw{50%{opacity:.25}}
+@keyframes ldBob{50%{transform:translateY(-14px)}}
+@keyframes ldSwing{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}
+@keyframes ldWalk{from{transform:translateX(-34px)}to{transform:translateX(34px)}}
+@keyframes ldDrift{from{transform:translateX(0)}to{transform:translateX(-320px)}}
+@keyframes ldRise{from{transform:translateY(0);opacity:1}to{transform:translateY(-120px);opacity:0}}
+@keyframes ldFill{from{transform:scaleX(.03)}to{transform:scaleX(.96)}}
+</style>
+<svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g fill="#fff3cf">
+    <circle class="tw" cx="80" cy="90" r="2.5"/><circle class="tw" style="animation-delay:-.6s" cx="210" cy="40" r="2"/><circle class="tw" style="animation-delay:-1.1s" cx="330" cy="150" r="1.8"/><circle class="tw" style="animation-delay:-.3s" cx="470" cy="70" r="2.4"/><circle class="tw" style="animation-delay:-1.7s" cx="760" cy="60" r="2"/><circle class="tw" style="animation-delay:-.9s" cx="890" cy="180" r="2.6"/><circle class="tw" style="animation-delay:-2s" cx="1010" cy="50" r="1.8"/><circle class="tw" style="animation-delay:-.4s" cx="1190" cy="140" r="2.2"/><circle class="tw" style="animation-delay:-1.4s" cx="150" cy="230" r="1.6"/><circle class="tw" style="animation-delay:-1.9s" cx="1100" cy="260" r="1.6"/>
+  </g>
+  <circle cx="1060" cy="140" r="62" fill="#ffe9a8" opacity=".18"/><circle cx="1060" cy="140" r="40" fill="#ffefc0"/><circle cx="1047" cy="128" r="8" fill="#e8d393"/><circle cx="1074" cy="152" r="5" fill="#e8d393"/>
+  <g stroke="#1b1020" stroke-width="4" stroke-linejoin="round">
+    <g class="bob2"><path d="M70 420h190l-38 46-40 62-30-40-52-20z" fill="#5b3a44"/><path d="M62 406h206v18H62z" fill="#4e7a3a"/><path d="M110 406v-46h16v46M100 360h36l-18-34z" fill="#8a5a34"/></g>
+    <g class="bob"><path d="M960 400h250l-50 60-52 82-40-52-70-30z" fill="#5b3a44"/><path d="M952 386h266v18H952z" fill="#4e7a3a"/>
+      <path d="M1130 386v-92h26v92z" fill="#8a8494"/><path d="M1120 294h46v-18h-46z" fill="#8a8494"/><circle cx="1143" cy="258" r="16" fill="#ffb53c"/>
+      <g class="walk"><path d="M1010 386v-30l-8-4v-24h30v24l-8 4v30M1002 336h-20M1002 346h-18" fill="#5d7a58"/><circle cx="1017" cy="314" r="15" fill="#8fae7a"/><circle cx="1012" cy="312" r="2.6" fill="#ffd33a" stroke="none"/><circle cx="1022" cy="312" r="2.6" fill="#ffd33a" stroke="none"/></g>
+      <g class="walk2"><path d="M1076 386v-28l-8-4v-22h28v22l-8 4v28M1068 340h-18M1068 350h-16" fill="#6b5570"/><circle cx="1082" cy="318" r="14" fill="#9aa88a"/><circle cx="1078" cy="316" r="2.4" fill="#ffd33a" stroke="none"/><circle cx="1087" cy="316" r="2.4" fill="#ffd33a" stroke="none"/></g>
+    </g>
+  </g>
+  <g class="swing">
+    <path d="M640 40v200" stroke="#1b1020" stroke-width="11"/><path d="M640 40v200" stroke="#d8ab5e" stroke-width="5" stroke-dasharray="9 5"/>
+    <g stroke="#1b1020" stroke-width="5" stroke-linejoin="round">
+      <path d="M600 244h80l-14 22h-52z" fill="#6c452c"/>
+      <path d="M614 266h52l18 40-18 48h-52l-18-48z" fill="#ffbe46"/>
+      <path d="M636 292l8-20 14 26-4 22-14 8-12-12z" fill="#fff0a8" stroke-width="3"/>
+      <path d="M610 354h60l8 22h-76z" fill="#6c452c"/>
+      <path d="M622 266l-12 40 12 48M658 266l12 40-12 48" fill="none" stroke-width="4"/>
+    </g>
+    <circle cx="640" cy="310" r="92" fill="#ffb53c" opacity=".14"/>
+  </g>
+  <g fill="#ffd36a"><circle class="rise" cx="610" cy="330" r="3"/><circle class="rise" style="animation-delay:-1.3s" cx="668" cy="345" r="2.5"/><circle class="rise" style="animation-delay:-2.6s" cx="640" cy="360" r="3.5"/></g>
+  <text x="640" y="588" text-anchor="middle" font-size="84" font-weight="bold" letter-spacing="10" fill="#fff0c8" stroke="#1b1020" stroke-width="12" paint-order="stroke">LANTERNLINE</text>
+  <g class="drift" fill="#e9c3b0" opacity=".35">
+    <path d="M0 640q60-55 130-20 50-60 140-15 80-30 130 25 70-45 160 0 60-50 150-10 80-35 140 20 70-45 150 0 60-40 130-5 90-50 170 5 60-30 120 0 80-55 160 0v130H0z"/>
+  </g>
+</svg>
+<div class="bar"><i></i></div>
+<div class="tip" id="tip"></div>
+</div>
 <canvas id="c" tabindex="0"></canvas>
 <div id="hud">
   <canvas id="hudc"></canvas>
@@ -85,7 +142,7 @@ body.touch #toast{font-size:19px;top:25%}
 <div id="menu"></div>
 <div id="nogl">This game needs WebGL 2. Please open it in a current version of Chrome, Edge, Firefox or Safari.</div>
 
-<script>
+<script type="text/lanternline" id="game">
 'use strict';
 /* ===================== CORE_BEGIN: world + physics (no DOM in here, the test runs it in Node) ===================== */
 const CFG = {
@@ -3995,6 +4052,7 @@ function dressUp() {
 }
 
 /* ===================== accounts (the same names and passwords as Dead Drop) ===================== */
+const VERSION = '2026-12-19-voice';
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -4246,6 +4304,8 @@ const Party = {
   deliver(d, from) {
     if (!d || typeof d.t !== 'string') return;
     if (this.host) {
+      /* voice handshakes between two guests go through the host */
+      if (d.t === 'voice' && d.to !== this.me) { if (this.links.has(d.to)) this.send(Object.assign({}, d, { who: from }), d.to); return; }
       if (d.t === 'pos' || d.t === 'shot') this.send(Object.assign({}, d, { who: from }), null, from);
     } else if (from !== this.hostId) return;
     if (d.t === 'roster' && !this.host) { this.others = Array.isArray(d.list) ? d.list.slice(0, PARTY_MAX) : []; this.changed(); }
@@ -4282,6 +4342,7 @@ const Party = {
     for (const l of [...this.links.values()]) if (Date.now() - l.seen > 30000) this.drop(l.id);
   },
   leave() {
+    if (typeof Voice !== 'undefined' && this.on) Voice.stop();
     if (this.room) { this.room.send({ t: 'bye', from: this.me }); const r = this.room; this.room = null; setTimeout(() => r.close(), 200); }
     for (const l of this.links.values()) try { l.pc && l.pc.close(); } catch (e) { /* already closed */ }
     this.links.clear(); this.others = []; this.on = false; this.host = false; this.hostId = ''; this.code = ''; this.level = null;
@@ -4313,6 +4374,133 @@ const Inbox = {
     setTimeout(() => ch.close(), 600);
   }
 };
+
+/* ===================== voice: only with friends, louder the closer you stand ===================== */
+const VOICE_NEAR = 4, VOICE_FAR = 28;
+/* how loud someone is at a distance */
+function voiceLevel(d) { const k = clamp((VOICE_FAR - d) / (VOICE_FAR - VOICE_NEAR), 0, 1); return k * k * (3 - 2 * k); }
+const Voice = {
+  micOn: false, muted: false, asking: false, stream: null, peers: new Map(), quiet: new Set(),
+  friend(name) { return !!Account.name && Account.friends.some(f => f.status === 'accepted' && f.username.toLowerCase() === String(name).toLowerCase()); },
+  roster() {
+    if (!Party.on) return [];
+    if (Party.host) return [...Party.links.values()].map(l => ({ id: l.id, name: l.name }));
+    return Party.others.filter(o => o && o.id !== Party.me).map(o => ({ id: String(o.id), name: String(o.name) }));
+  },
+  track() { return this.stream ? this.stream.getAudioTracks()[0] : null; },
+  async setMic(on) {
+    if (on === this.micOn || this.asking) return;
+    if (on) {
+      this.asking = true;
+      try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); this.micOn = true; }
+      catch (e) { toast('The microphone is blocked'); }
+      this.asking = false;
+    } else {
+      this.micOn = false;
+      if (this.stream) for (const t of this.stream.getTracks()) t.stop(); /* lets go of the microphone altogether */
+      this.stream = null;
+    }
+    for (const p of this.peers.values()) if (p.sender) p.sender.replaceTrack(this.track()).catch(() => {});
+    this.changed();
+  },
+  setMuted(on) { this.muted = !!on; this.changed(); },
+  toggleQuiet(name) { const k = String(name).toLowerCase(); this.quiet.has(k) ? this.quiet.delete(k) : this.quiet.add(k); this.changed(); },
+  changed() { this.update(); if (page === 'party' && menu.style.display !== 'none') partyPage(); },
+  signal(to, d) { if (Party.on) Party.send({ t: 'voice', to, from: Party.me, d }); },
+  make(id, name) {
+    const pc = new RTCPeerConnection({ iceServers: STUN });
+    const p = { id, name, pc, sender: null, gain: null, pan: null, audio: null, meter: null, stream: null, loud: false, born: Date.now() };
+    this.peers.set(id, p);
+    pc.ontrack = e => { p.stream = e.streams[0] || new MediaStream([e.track]); this.hook(p); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' && this.peers.get(id) === p) this.drop(id); };
+    return p;
+  },
+  async gather(pc) { if (pc.iceGatheringState === 'complete') return; await new Promise(res => { setTimeout(res, 2000); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && res()); }); },
+  async call(id, name) {
+    const p = this.make(id, name);
+    try {
+      p.sender = p.pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
+      if (this.track()) await p.sender.replaceTrack(this.track());
+      await p.pc.setLocalDescription(await p.pc.createOffer());
+      await this.gather(p.pc);
+      this.signal(id, { type: 'offer', sdp: p.pc.localDescription.sdp });
+    } catch (e) { this.drop(id); }
+  },
+  async hear(from, d) {
+    const who = this.roster().find(r => r.id === from);
+    if (!who || !d || !this.friend(who.name) || typeof d.sdp !== 'string') return;
+    try {
+      if (d.type === 'offer') {
+        this.drop(from);
+        const p = this.make(from, who.name);
+        await p.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
+        const t = p.pc.getTransceivers()[0]; t.direction = 'sendrecv'; p.sender = t.sender;
+        if (this.track()) await p.sender.replaceTrack(this.track());
+        await p.pc.setLocalDescription(await p.pc.createAnswer());
+        await this.gather(p.pc);
+        this.signal(from, { type: 'answer', sdp: p.pc.localDescription.sdp });
+      } else if (d.type === 'answer') {
+        const p = this.peers.get(from);
+        if (p && p.pc.signalingState === 'have-local-offer') await p.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp });
+      }
+    } catch (e) { this.drop(from); }
+  },
+  /* run their voice through our own volume and left-right controls */
+  hook(p) {
+    if (p.gain || !p.stream || !Sound.ctx) return;
+    const c = Sound.ctx;
+    p.audio = new Audio(); p.audio.srcObject = p.stream; p.audio.muted = true; p.audio.play().catch(() => {});
+    const src = c.createMediaStreamSource(p.stream);
+    p.gain = c.createGain(); p.gain.gain.value = 0;
+    p.meter = c.createAnalyser(); p.meter.fftSize = 256; src.connect(p.meter);
+    src.connect(p.gain);
+    if (c.createStereoPanner) { p.pan = c.createStereoPanner(); p.gain.connect(p.pan); p.pan.connect(c.destination); } else p.gain.connect(c.destination);
+  },
+  drop(id) {
+    const p = this.peers.get(id);
+    if (!p) return;
+    this.peers.delete(id);
+    try { p.pc.close(); } catch (e) { /* closed already */ }
+    try { p.gain && p.gain.disconnect(); p.pan && p.pan.disconnect(); } catch (e) { /* gone */ }
+    if (p.audio) p.audio.srcObject = null;
+  },
+  /* connect to friends in the party, hang up on anyone who left */
+  sync() {
+    if (!Party.on || typeof RTCPeerConnection === 'undefined') { if (this.peers.size || this.micOn) this.stop(); return; }
+    const list = this.roster().filter(r => this.friend(r.name));
+    for (const [id, p] of this.peers) if (!list.some(r => r.id === id) || (p.pc.connectionState !== 'connected' && Date.now() - p.born > 20000)) this.drop(id);
+    for (const r of list) if (!this.peers.has(r.id) && Party.me < r.id) this.call(r.id, r.name);
+  },
+  volume(p) {
+    if (this.muted || this.quiet.has(p.name.toLowerCase())) return { v: 0, pan: 0 };
+    const q = G.peers && G.peers.get(p.id);
+    /* in the lobby and menus everyone is beside you; out on the road distance counts */
+    if (!q || !q.pos || (state !== 'play' && state !== 'pause')) return { v: 1, pan: 0 };
+    const dx = q.pos[0] - G.p.pos[0], dz = q.pos[2] - G.p.pos[2], d = Math.hypot(dx, q.pos[1] - G.p.pos[1], dz);
+    return { v: voiceLevel(d), pan: clamp((dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d + 3), -0.85, 0.85) };
+  },
+  update() {
+    for (const p of this.peers.values()) {
+      this.hook(p);
+      if (!p.gain) continue;
+      const { v, pan } = this.volume(p), t = Sound.ctx.currentTime;
+      p.level = v;
+      p.gain.gain.setTargetAtTime(v * 1.4, t, 0.08);
+      if (p.pan) p.pan.pan.setTargetAtTime(pan, t, 0.08);
+      const data = new Uint8Array(p.meter.fftSize); p.meter.getByteTimeDomainData(data);
+      let peak = 0; for (const b of data) peak = Math.max(peak, Math.abs(b - 128));
+      p.loud = v > 0.02 && peak > 6;
+    }
+  },
+  talking(id) { const p = this.peers.get(id); return !!(p && p.loud); },
+  stop() { this.setMic(false); for (const id of [...this.peers.keys()]) this.drop(id); this.muted = false; this.quiet.clear(); }
+};
+setInterval(() => Voice.update(), 100);
+let voiceTick = 0;
+setInterval(() => { Voice.sync(); if (Party.on && Account.name && ++voiceTick % 15 === 0) Account.loadFriends().catch(() => {}); }, 1000);
+/* the buttons shown on the party page and the pause page */
+const voiceButtons = () => `<div class="row"><button class="${Voice.micOn ? 'on' : ''}" data-a="mic">${Voice.micOn ? 'My mic: ON' : 'My mic: OFF'}</button><button class="${Voice.muted ? 'on' : ''}" data-a="muteall">${Voice.muted ? 'Everyone: MUTED' : 'Everyone: audible'}</button></div>`;
+const voiceNote = () => Account.name ? '<p class="scrawl" style="font-size:13px">Voice is only between friends, and gets quieter the farther apart you are.</p>' : '<p class="scrawl" style="font-size:13px">Sign in and add each other as friends to talk.</p>';
 
 /* ===================== Spanish ===================== */
 let LANG = (() => { const q = /[?&]lang=(en|es)/.exec(location.search); if (q) return q[1]; try { return localStorage.getItem('lanternline_lang'); } catch (e) { return null; } })();
@@ -4615,6 +4803,27 @@ or|o
 Add to Home screen|Añadir a pantalla de inicio
 Or keep the whole game as one file for a computer. Open it in your browser to play.|O guarda todo el juego en un archivo para ordenador. Ábrelo en tu navegador para jugar.
 Save the game file|Guardar el archivo del juego
+My mic: ON|Mi micro: SÍ
+My mic: OFF|Mi micro: NO
+Everyone: MUTED|Todos: SILENCIADOS
+Everyone: audible|Todos: se oyen
+Mute|Silenciar
+Unmute|Activar
+no voice|sin voz
+Voice is only between friends, and gets quieter the farther apart you are.|La voz es solo entre amigos y suena más baja cuanto más lejos estéis.
+Sign in and add each other as friends to talk.|Iniciad sesión y agregaos como amigos para hablar.
+The microphone is blocked|El micrófono está bloqueado
+Everyone muted|Todos silenciados
+Everyone audible|Todos se oyen
+MIC ON|MICRO SÍ
+MIC OFF|MICRO NO
+MUTED|MUDO
+SOUND|SONIDO
+V · mic ON|V · micro SÍ
+V · mic OFF|V · micro NO
+B · MUTED|B · MUDO
+B · sound|B · sonido
+Someone has an older copy of the game. Everyone close it and open it again.|Alguien tiene una copia antigua del juego. Cerradlo todos y volved a abrirlo.
 ✔ Saved on this device. You can play without internet.|✔ Guardado en este dispositivo. Puedes jugar sin internet.
 Not saved for offline yet. Stay on the internet for a moment.|Aún no está guardado. Quédate con internet un momento.
 Playing alone works without internet. Parties and accounts need it.|Solo puedes jugar sin internet. Los grupos y las cuentas lo necesitan.
@@ -4781,7 +4990,7 @@ const saveRun = () => { try { localStorage.setItem('lanternline_run', JSON.strin
 function loadStage() {
   newGuns = reach(run.stage);
   if (Party.on && Party.host) {
-    Party.level = { t: 'level', stage: run.stage, seed: run.seed + run.stage * 7919, guns: run.guns, n: Math.min(PARTY_MAX, Party.links.size + 1), id: Math.floor(Math.random() * 1e9) };
+    Party.level = { t: 'level', v: VERSION, stage: run.stage, seed: run.seed + run.stage * 7919, guns: run.guns, n: Math.min(PARTY_MAX, Party.links.size + 1), id: Math.floor(Math.random() * 1e9) };
     Party.send(Party.level); partyLevel(Party.level);
   } else loadLevel(genStage(run.stage, run.seed + run.stage * 7919, run.guns));
 }
@@ -4851,7 +5060,7 @@ function pauseScreen() {
   show(`<h2>Resting a moment</h2><p class="scrawl">${G.L.name}</p>
   <div class="row"><button class="seal" data-a="resume">Carry on</button></div>
   <div class="row"><button data-a="check">Back to lantern</button>${Party.on ? '' : '<button data-a="again">Start again</button>'}</div>
-  ${Party.on ? `<p class="scrawl">Party ${Party.code}. The game carries on while you rest.</p>` : ''}
+  ${Party.on ? `<p class="scrawl">Party ${Party.code}. The game carries on while you rest.</p>${voiceButtons()}` : ''}
   <div class="row"><button data-a="armoury">Armoury</button><button data-a="opts" data-i="pause">Fiddly bits</button><button data-a="title">Leave</button></div>${KEYS_HTML}`);
 }
 function optsScreen(from) {
@@ -4943,7 +5152,7 @@ async function saveOffline() {
   try {
     await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
-    const c = await caches.open('lanternline-v2');
+    const c = await caches.open('lanternline-v3');
     if (navigator.onLine !== false) await c.add(location.pathname).catch(() => {});
     saved = !!(await caches.match(location.pathname));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -5053,7 +5262,8 @@ function partyPage() {
   const list = Party.host ? Party.members() : [{ name: Party.myName() }, ...(Party.others.filter(o => o.id !== Party.me).length ? Party.others.filter(o => o.id !== Party.me) : Party.members().slice(1))];
   const saved = readRun();
   show(`<h2>Party</h2><p class="scrawl">Friends join with this code:</p><div class="code">${Party.code}</div>
-    ${list.map(m => `<div class="who"><span data-notr>${esc(m.name)}</span></div>`).join('')}
+    ${list.map(m => `<div class="who"><span data-notr>${esc(m.name)}</span>${m.name === Party.myName() ? '' : Voice.friend(m.name) ? `<button data-a="quiet" data-i="${esc(m.name)}">${Voice.quiet.has(m.name.toLowerCase()) ? 'Unmute' : 'Mute'}</button>` : '<small>no voice</small>'}</div>`).join('')}
+    ${voiceButtons()}${voiceNote()}
     <div class="msg" id="msg">${note || (Party.host ? (Party.links.size ? '' : 'Waiting for friends...') : Party.hostId ? 'Waiting for the host to set out...' : 'Knocking...')}</div>
     ${Party.host ? `<div class="row"><button class="seal" data-a="setout">Set out${saved && saved.stage > 1 ? ' (stage ' + saved.stage + ')' : ''}</button></div>` : ''}
     <div class="row">${Account.name ? '<button data-a="friends">Invite friends</button>' : ''}<button data-a="leave">Leave party</button><button data-a="title">Back</button></div>`);
@@ -5061,6 +5271,8 @@ function partyPage() {
 function partyClick(a, i, b) {
   const val = id => ($(id) || {}).value || '';
   if (a === 'lang') { setLang(i); noteKey = ''; for (const k in sketches) delete sketches[k]; titleScreen(); }
+  else if (a === 'mic' || a === 'muteall') { const paused = state === 'pause', go = a === 'mic' ? Voice.setMic(!Voice.micOn) : Promise.resolve(Voice.setMuted(!Voice.muted)); go.then(() => { if (paused && state === 'pause') { state = 'play'; pauseScreen(); } }); }
+  else if (a === 'quiet') Voice.toggleQuiet(i);
   else if (a === 'setlang') { const from = b.dataset.from; setLang(i); noteKey = ''; optsScreen(from); }
   else if (a === 'get') getPage();
   else if (a === 'install') { const e = installEvt; installEvt = null; if (e) { e.prompt(); e.userChoice.finally(() => page === 'get' && getPage()); } }
@@ -5101,7 +5313,8 @@ function showInvite(from, code) {
 Party.onChange = () => { if (page === 'party' && menu.style.display !== 'none') partyPage(); };
 Party.onEnd = why => { if (document.pointerLockElement) document.exitPointerLock(); loadLevel(0); state = 'title'; $('hud').style.display = 'none'; note = why; partyPage(); };
 Party.onMessage = (m, from) => {
-  if (m.t === 'level') { if (m.id === levelId) return; if ([m.stage, m.seed, m.n, m.id].every(Number.isFinite) && Array.isArray(m.guns) && m.stage >= 1 && m.stage < 10000) { run = { stage: m.stage, seed: (readRun() || {}).seed || m.seed, guns: m.guns }; partyLevel(m); startPlay(); toast('Stage ' + m.stage + ': ' + G.L.name, 2.8); } return; }
+  if (m.t === 'voice') { Voice.hear(from, m.d); return; }
+  if (m.t === 'level') { if (m.id === levelId) return; if (m.v !== VERSION) { Party.end('Someone has an older copy of the game. Everyone close it and open it again.'); return; } if ([m.stage, m.seed, m.n, m.id].every(Number.isFinite) && Array.isArray(m.guns) && m.stage >= 1 && m.stage < 10000) { run = { stage: m.stage, seed: (readRun() || {}).seed || m.seed, guns: m.guns }; partyLevel(m); startPlay(); toast('Stage ' + m.stage + ': ' + G.L.name, 2.8); } return; }
   if (m.t === 'joined') { if (Party.host && G.peers && Party.level && state !== 'title') { Party.send(Party.level, from); setTimeout(() => Party.send({ t: 'opened', list: G.L.cont.map((c, i) => c.open ? i : -1).filter(i => i >= 0) }, from), 800); } return; }
   if (!G.peers) return;
   if (m.t === 'left') G.peers.delete(from);
@@ -5178,6 +5391,8 @@ window.addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && state === 'play') e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyM') { Sound.muted = !Sound.muted; Sound.volume(); if (state === 'play') toast(Sound.muted ? 'Sound off' : 'Sound on'); }
+  if (Party.on && state === 'play' && e.code === 'KeyV') Voice.setMic(!Voice.micOn);
+  if (Party.on && state === 'play' && e.code === 'KeyB') { Voice.setMuted(!Voice.muted); toast(Voice.muted ? 'Everyone muted' : 'Everyone audible'); }
   if (state === 'play') {
     keys[e.code] = taps[e.code] = true;
     if (e.code === 'KeyP' || e.code === 'Escape') pauseScreen();
@@ -5235,6 +5450,7 @@ function touchButtons(W, Hh) {
     { id: 'reload', label: 'LOAD', x: W - 158 * u, y: Hh - 136 * u, r: 25 * u },
     { id: 'pause', label: 'II', x: W / 2, y: 28 * u, r: 19 * u }
   ];
+  if (Party.on) list.push({ id: 'mic', label: Voice.micOn ? 'MIC ON' : 'MIC OFF', x: W / 2 - 58 * u, y: 28 * u, r: 21 * u }, { id: 'mute', label: Voice.muted ? 'MUTED' : 'SOUND', x: W / 2 + 58 * u, y: 28 * u, r: 21 * u });
   if (G.focus) list.push({ id: 'use', label: 'USE', x: W - 176 * u, y: Hh - 214 * u, r: 31 * u });
   return list;
 }
@@ -5255,6 +5471,8 @@ canvas.addEventListener('touchstart', e => {
     if (id === 'fire') mouse.tap = true;
     if (id === 'reload') taps.KeyR = true;
     if (id === 'use') taps.KeyF = true;
+    if (id === 'mic') Voice.setMic(!Voice.micOn);
+    if (id === 'mute') Voice.setMuted(!Voice.muted);
     if (id === 'pause') { pauseScreen(); return; }
   }
 }, { passive: false });
@@ -5475,7 +5693,9 @@ function drawHud(dt) {
   if (VPlast && G.peers) for (const q of G.peers.values()) {
     const m = VPlast, at = [q.pos[0], q.pos[1] + 2.15, q.pos[2]], v = [0, 1, 3].map(r => m[r] * at[0] + m[4 + r] * at[1] + m[8 + r] * at[2] + m[12 + r]);
     const behind = v[2] < 0.3, x = clamp(cx + v[0] / Math.abs(v[2] || 1) * cx * (behind ? -1 : 1), 30, W - 30), y = behind ? Hh * 0.6 : clamp(cy - v[1] / v[2] * cy, 26, Hh - 40);
-    H.font = 'bold ' + Math.max(12, 16 * k) + 'px ' + FONT; H.textAlign = 'center'; H.lineWidth = 4; H.strokeStyle = INK; H.strokeText(Party.nameOf(q.id), x, y); H.fillStyle = '#bfefff'; H.fillText(Party.nameOf(q.id), x, y);
+    H.font = 'bold ' + Math.max(12, 16 * k) + 'px ' + FONT; H.textAlign = 'center'; H.lineWidth = 4; H.strokeStyle = INK; const label = Party.nameOf(q.id), talking = Voice.talking(q.id);
+    H.strokeText(label, x, y); H.fillStyle = talking ? '#ffe27a' : '#bfefff'; H.fillText(label, x, y);
+    if (talking) for (let i = 1; i <= 2; i++) sketchCircle(H, x, y - 22, 4 + i * 4, 2, '#ffe27a', 5 + i);
   }
   if (screenFlash > 0.02) {
     const lightning = MOODS[G.L.mood].rain && screenFlash > 0.9;
@@ -5574,11 +5794,16 @@ function drawHud(dt) {
     if (g === inv.cur) sketchCircle(H, x + 23, 112, 27, 2.4, RED, 8);
   }
   H.restore();
+  /* voice, on a computer */
+  if (Party.on && !touch) {
+    const chip = (x, text, hot) => { H.save(); H.translate(x, 34); H.fillStyle = hot ? 'rgba(168,58,41,.9)' : 'rgba(230,214,176,.85)'; H.fillRect(-66, -15, 132, 30); sketchLine(H, [[-66, -15], [66, -15], [66, 15], [-66, 15], [-66, -15]], 2, INK, 1.5, x | 0); ink(text, 0, 6, 14, hot ? '#fff0cf' : INK, 'center'); H.restore(); };
+    chip(cx - 72, Voice.micOn ? 'V · mic ON' : 'V · mic OFF', Voice.micOn); chip(cx + 72, Voice.muted ? 'B · MUTED' : 'B · sound', Voice.muted);
+  }
   /* thumb buttons */
   if (touch) {
     for (const b of touchButtons(W, Hh)) {
       const on = held(b.id);
-      H.fillStyle = on ? 'rgba(168,58,41,.8)' : b.id === 'use' ? 'rgba(255,205,100,.75)' : 'rgba(230,214,176,.5)';
+      H.fillStyle = on || (b.id === 'mic' && Voice.micOn) || (b.id === 'mute' && Voice.muted) ? 'rgba(168,58,41,.85)' : b.id === 'use' ? 'rgba(255,205,100,.75)' : 'rgba(230,214,176,.5)';
       H.beginPath(); H.arc(b.x, b.y, b.r, 0, 6.3); H.fill();
       sketchCircle(H, b.x, b.y, b.r, 2.6, 'rgba(43,29,18,.85)', b.id.length + 3);
       ink(b.label, b.x, b.y + b.r * 0.14, b.r * (b.label.length > 3 ? 0.42 : 0.5), on ? '#fff0cf' : INK, 'center');
@@ -6086,6 +6311,7 @@ function tickFrame(dt) {
 
 /* test hook (used to check the game from the browser console) */
 window.LL = {
+  Voice, voiceLevel,
   tr, setLang, esMissed,
   GADGETS, LAND_STUFF,
   LANDS,
@@ -6108,6 +6334,37 @@ titleScreen();
 if (LANG === null) langPage(); else setLang(LANG);
 Account.restore().then(ok => { if (ok && state === 'title' && !page) titleScreen(); }).catch(() => {});
 requestAnimationFrame(frame);
+window.dispatchEvent(new Event('lanternline-ready'));
+</script>
+<script id="boot">
+(function () {
+  var es = false;
+  try { es = localStorage.getItem('lanternline_lang') === 'es'; } catch (e) {}
+  var tips = es ? ['Engancha a un zombi para tirarlo desde un borde.', 'Cuanto m\u00e1s alto tu porcentaje, m\u00e1s lejos vuelas.', 'Un disparo a la cabeza hace el doble de da\u00f1o.', 'Las cajas rojas explotan.', 'Hay cincuenta tierras distintas.']
+    : ['Hook a zombie to yank it off a ledge.', 'The higher your percentage, the further you fly.', 'A headshot does double damage.', 'Red crates explode.', 'There are fifty different lands.'];
+  var tip = document.getElementById('tip'), n = Math.floor(Math.random() * tips.length);
+  tip.textContent = tips[n];
+  var cycle = setInterval(function () { tip.textContent = tips[++n % tips.length]; }, 2200);
+  var born = Date.now(), loader = document.getElementById('loader');
+  function done() {
+    clearInterval(cycle);
+    setTimeout(function () { loader.classList.add('gone'); setTimeout(function () { loader.remove(); }, 600); }, Math.max(0, 1400 - (Date.now() - born)));
+  }
+  window.addEventListener('lanternline-ready', done, { once: true });
+  window.addEventListener('error', done, { once: true });
+  var started = false;
+  function start() {
+    if (started) return;
+    started = true;
+    var game = document.createElement('script');
+    game.textContent = document.getElementById('game').textContent;
+    document.body.appendChild(game);
+  }
+  /* wait for the loading screen to be painted before the heavy work begins */
+  requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(start, 30); }); });
+  setTimeout(start, 600);
+  window.lanternlineStart = start;
+})();
 </script>
 </body>
 </html>
