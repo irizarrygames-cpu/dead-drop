@@ -368,6 +368,9 @@ function downhill(dist, grid, x, z) {
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= SIDE || v >= SIDE) continue; const d = dist[u * SIDE + v]; if (d < 0 || d >= best || (a && b && (grid[u * SIDE + j] || grid[i * SIDE + v]))) continue; best = d; to = [u, v]; }
   return to ? [-20 + (to[0] + 0.5) * CELL - x, -20 + (to[1] + 0.5) * CELL - z] : null;
 }
+const SWING = 0.5, SWING_HIT = 0.13;
+/* is there clear floor in a straight line, wide enough for a cop? then no need to follow the squares */
+function straight(grid, x0, z0, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3); for (let i = 1; i <= n; i++) { const [a, b] = cellOf(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n); if (grid[a * SIDE + b]) return false; } return true; }
 const makeCop = (type, x, z, route) => ({ type, pos: [x, 0.01, z], vel: [0, 0, 0], yaw: 0, state: route ? 'patrol' : 'chase', route: route || null, at: 0, stun: 0, seen: 0, last: [x, z], stride: 0, say: '', sayT: 0, dist: null, navT: 0, wait: 0 });
 function createHeist() {
   const L = makeHouse(), g = createGame(); g.L = L; g.p.pos = L.spawn.slice();
@@ -404,7 +407,13 @@ function copInSight(G, yaw, pitch) {
 function copStep(G, c, dt) {
   const h = G.h, p = G.p, L = G.L, fly = c.type === 'jetcop';
   c.sayT = Math.max(0, c.sayT - dt); c.pops = Math.max(0, (c.pops || 0) - dt);
-  if (c.fly > 0) { c.fly -= dt; moveAxis(L, c.pos, 0, c.push[0] * dt); moveAxis(L, c.pos, 2, c.push[1] * dt); c.vel[1] -= CFG.gravity * dt; if (moveAxis(L, c.pos, 1, c.vel[1] * dt)) c.vel[1] = 0; c.stun -= dt; return; }
+  if (c.fly > 0) {
+    c.fly -= dt; c.tumble += dt * 13;
+    for (const a of [0, 2]) if (moveAxis(L, c.pos, a, c.push[a ? 1 : 0] * dt)) { c.push[a ? 1 : 0] *= -0.5; G.events.push({ k: 'thud' }); }
+    c.vel[1] -= CFG.gravity * dt;
+    if (moveAxis(L, c.pos, 1, c.vel[1] * dt)) { if (c.vel[1] < -5) { c.vel[1] *= -0.35; c.push[0] *= 0.55; c.push[1] *= 0.55; G.events.push({ k: 'thud' }); c.fly = Math.max(c.fly, 0.18); } else c.vel[1] = 0; }
+    c.stun -= dt; return;
+  }
   if (c.stun > 0) { c.stun -= dt; c.vel[0] = c.vel[2] = 0; if (!fly || c.pos[1] > 0.02) { c.vel[1] -= CFG.gravity * dt; if (moveAxis(L, c.pos, 1, c.vel[1] * dt)) c.vel[1] = 0; } return; }
   const sees = canSee(L, c, p), dx0 = p.pos[0] - c.pos[0], dz0 = p.pos[2] - c.pos[2], near = Math.hypot(dx0, dz0);
   if (sees) { c.seen += dt; if (c.seen > (c.state === 'chase' ? 0 : 0.45)) { if (c.state !== 'chase') { say(c, SHOUTS[(h.cops.indexOf(c) + Math.floor(h.t)) % SHOUTS.length]); G.events.push({ k: 'shout' }); } c.state = 'chase'; c.last = [p.pos[0], p.pos[2]]; raiseAlarm(G, c); } } else c.seen = Math.max(0, c.seen - dt);
@@ -421,13 +430,15 @@ function copStep(G, c, dt) {
     if (!fly && !(sees && near < 2.2 && Math.abs(p.pos[1] - c.pos[1]) < 0.6)) {
       c.navT -= dt; if (!c.dist) c.dist = new Int16Array(SIDE * SIDE);
       if (c.navT <= 0) { c.navT = 0.3; flow(h.grid, goal[0], goal[1], c.dist); }
-      const s = downhill(c.dist, h.grid, c.pos[0], c.pos[2]); if (s) { const sl = Math.hypot(s[0], s[1]) || 1; mx = s[0] / sl; mz = s[1] / sl; }
+      const s = straight(h.grid, c.pos[0], c.pos[2], goal[0], goal[1]) ? null : downhill(c.dist, h.grid, c.pos[0], c.pos[2]); if (s) { const sl = Math.hypot(s[0], s[1]) || 1; mx = s[0] / sl; mz = s[1] / sl; }
     }
     if (gl < 0.55) mx = mz = 0;
   }
   /* cops give each other a bit of room */
   for (const q of h.cops) { if (q === c) continue; const ax = c.pos[0] - q.pos[0], az = c.pos[2] - q.pos[2], d = Math.hypot(ax, az); if (d < 0.8 && d > 0.01) { mx += ax / d * 0.7; mz += az / d * 0.7; } }
-  const ml = Math.hypot(mx, mz); if (ml > 0.01) { mx /= ml; mz /= ml; c.yaw = Math.atan2(-mx, -mz); c.stride += speed * dt * 1.4; } else c.stride = 0;
+  const ml = Math.hypot(mx, mz); if (ml > 0.01) { mx /= ml; mz /= ml; const want = Math.atan2(-mx, -mz); c.yaw += Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw)) * Math.min(1, dt * 11); }
+  const k = Math.min(1, dt * 9); c.mx = (c.mx || 0) + ((ml > 0.01 ? mx : 0) - (c.mx || 0)) * k; c.mz = (c.mz || 0) + ((ml > 0.01 ? mz : 0) - (c.mz || 0)) * k; mx = c.mx; mz = c.mz;
+  const going = Math.hypot(mx, mz); if (going > 0.15) c.stride += speed * going * dt * 1.4; else c.stride = 0;
   if (fly) {
     const want = c.state === 'chase' ? clamp0(p.pos[1] + 0.1, 0, 9) : 0, over = Math.max(want, near > 1.5 ? HOUSE_WALL + 0.4 : want);
     c.pos[0] += mx * speed * dt; c.pos[2] += mz * speed * dt; c.pos[1] += clamp0(over - c.pos[1], -3 * dt, 3.5 * dt);
@@ -437,6 +448,8 @@ function copStep(G, c, dt) {
 function heistStep(G, inp, dt) {
   const h = G.h, p = G.p, L = G.L;
   if (h.over) { h.overT += dt; return; }
+  /* a solid hit stops the world for a blink, which is what makes it feel solid */
+  if (h.hitstop > 0) { h.hitstop -= dt; if (inp.swing && !h.swingHeld) h.swingQ = true; h.swingHeld = inp.swing; return; }
   h.t += dt; h.safeT = Math.max(0, h.safeT - dt); h.swingT = Math.max(0, (h.swingT || 0) - dt);
   let c = h.carry;
   p.slow = c ? c.slow : 1; p.heavy = !!c && c.slow < 0.75;
@@ -458,21 +471,26 @@ function heistStep(G, inp, dt) {
       c.vel = [d[0] * v + p.vel[0] * 0.5, d[1] * v + 3, d[2] * v + p.vel[2] * 0.5]; h.carry = c = null; G.events.push({ k: 'throw' });
     } else { const l = lootNear(G); if (l) { l.state = 'held'; h.carry = c = l; releaseHook(G); G.events.push({ k: 'grab', id: l.id }); if (l.id === 'chicken') G.events.push({ k: 'cluck' }); } }
   }
-  /* the bat: a cartoon bonk that sends them flying */
-  const swing = inp.swing && !h.swingHeld; h.swingHeld = inp.swing;
-  if (swing && !h.carry && !grab && h.swingT <= 0 && p.roll <= 0 && !p.mantle) {
-    h.swingT = 0.45; G.events.push({ k: 'swing' });
+  /* the bat: wind up, swing, and whoever is in front at that moment goes flying */
+  if (inp.swing && !h.swingHeld) h.swingQ = true; h.swingHeld = inp.swing;
+  if (h.swingQ && !h.carry && !grab && h.swingT <= SWING * 0.25 && p.roll <= 0 && !p.mantle) { h.swingT = SWING; h.swingQ = false; h.hit = false; G.events.push({ k: 'swing' }); }
+  else if (h.swingQ && (h.carry || grab || h.swingT <= 0)) h.swingQ = false;
+  if (h.swingT > 0 && !h.hit && SWING - h.swingT >= SWING_HIT && !h.carry) {
+    h.hit = true;
     const fx = -Math.sin(inp.yaw), fz = -Math.cos(inp.yaw);
     for (const q of h.cops) {
       const dx = q.pos[0] - p.pos[0], dz = q.pos[2] - p.pos[2], d = Math.hypot(dx, dz);
-      if (d > 2.5 || Math.abs(q.pos[1] - p.pos[1]) > 1.6 || (d > 0.6 && (dx * fx + dz * fz) / d < 0.5) || !canSee(L, { pos: p.pos, yaw: inp.yaw, state: 'chase' }, { pos: q.pos })) continue;
-      if (q.stun > 0 && q.fly > 0) continue;
+      if (d > 2.7 || Math.abs(q.pos[1] - p.pos[1]) > 1.6 || (d > 0.7 && (dx * fx + dz * fz) / d < 0.4) || q.fly > 0 || !canSee(L, { pos: p.pos, yaw: inp.yaw, state: 'chase' }, { pos: q.pos })) continue;
       const hard = q.type === 'riot' || q.type === 'captain';
-      stunCop(G, q, hard ? 2 : 3.5, ['BONK!', 'MY NOSE!', 'OW OW OW', 'WHY A BAT?!'][h.bonks % 4]);
-      q.fly = 0.35; q.push = [fx * (hard ? 6 : 12), fz * (hard ? 6 : 12)]; q.vel[1] = hard ? 3 : 6; q.pops = 0.6;
+      stunCop(G, q, hard ? 2.2 : 3.8, ['BONK!', 'MY NOSE!', 'OW OW OW', 'WHY A BAT?!'][h.bonks % 4]);
+      const side = h.bonks % 2 ? 0.35 : -0.35;
+      q.fly = 0.6; q.push = [(fx - fz * side) * (hard ? 6 : 11), (fz + fx * side) * (hard ? 6 : 11)]; q.vel[1] = hard ? 4 : 7.5; q.tumble = 0; q.pops = 0.7; q.yaw = Math.atan2(fx, fz);
+      G.events.push({ k: 'crack', pos: [q.pos[0], q.pos[1] + 1.4, q.pos[2]], dir: [fx, fz], hat: !q.bare, type: q.type }); q.bare = true;
+      h.hitstop = 0.09;
     }
+    if (!(h.hitstop > 0)) { const wall = raycast(L, eyeOf(p), lookDir(inp.yaw, inp.pitch), 1.6); if (wall) G.events.push({ k: 'clunk', pos: wall.p }); }
   }
-  /* things flying through the air */
+    /* things flying through the air */
   for (const l of h.loot) {
     if (l.state !== 'air') continue;
     l.vel[1] -= CFG.gravity * dt; l.yaw += dt * 7;
@@ -1436,6 +1454,7 @@ let muzzle = [0, 0, 0];
 function hands(camM, eye) {
   const p = G.p, s = p.stride, amp = view.move, out = [], asp = canvas.width / canvas.height, spread = clamp(asp / 1.6, 0.62, 1.15);
   for (const side of [-1, 1]) {
+    if (side > 0 && place === 'heist' && !G.h.carry && !p.climbing && !p.mantle) continue;
     const swing = Math.sin(s + (side > 0 ? 0 : Math.PI)) * amp;
     let x = side * 0.31 * spread, y = -0.345 + Math.abs(Math.cos(s)) * (0.018 + view.run * 0.022) * amp + Math.sin(clock * 1.7 + side) * 0.004, z = -0.22 - swing * (0.055 + view.run * 0.11);
     let rx = 0.3 + swing * (0.12 + view.run * 0.32), ry = side * 0.12, rz = -side * 0.14, curl = lerp(0.42, 1.05, view.run * amp);
@@ -1497,17 +1516,27 @@ function render(dt) {
     eye = [p.pos[0] + Math.cos(yaw) * Math.cos(p.stride) * 0.028 * view.move, p.pos[1] + view.bob + (Math.abs(Math.sin(p.stride)) - 0.6) * (0.055 + view.run * 0.035) * view.move + view.dip * 0.55 + climb * (Math.abs(Math.sin(p.climbT * 8)) * 0.1 - 0.05), p.pos[2] - Math.sin(yaw) * Math.cos(p.stride) * 0.028 * view.move];
     if (p.mantle) cpitch += Math.sin(p.mantle.t * Math.PI) * -0.09;
     /* a roll tips you right over and back up again */
-    if (p.roll > 0) { let u = 1 - p.roll / ROLL_T; u = u * u * (3 - 2 * u); cpitch -= u * Math.PI * 2; }
+    if (p.roll > 0) { const u = Math.sin((1 - p.roll / ROLL_T) * Math.PI); cpitch -= u * 0.55; croll += u * 0.22; eye[1] -= u * 0.3; }
   }
+  const sh = view.shake || 0; cpitch += Math.sin(clock * 71) * sh * 0.05 + (view.punch || 0); cyaw += Math.sin(clock * 53) * sh * 0.035; croll += Math.sin(clock * 61) * sh * 0.06;
   const camM = M4.chain(M4.trans(eye[0], eye[1], eye[2]), M4.ry(cyaw), M4.rx(cpitch), M4.rz(croll)), vm = M4.invert(camM), asp = canvas.width / canvas.height;
-  const hfov = (90 + view.fov) * Math.PI / 180, vfov = clamp(2 * Math.atan(Math.tan(hfov / 2) / Math.max(asp, 1.2)), 0.6, 1.75), handFov = 1.08;
+  const hfov = (90 + view.fov - (view.shake || 0) * 7) * Math.PI / 180, vfov = clamp(2 * Math.atan(Math.tan(hfov / 2) / Math.max(asp, 1.2)), 0.6, 1.75), handFov = 1.08;
   VP = M4.mul(M4.persp(vfov, asp, 0.06, 600), vm); VW = { vp: VP, eye };
   const list = actors(), hl = view.third ? null : hands(camM, eye);
   let from = muzzle;
   if (hl) { const kk = Math.tan(vfov / 2) / Math.tan(handFov / 2), rel = [0, 1, 2].map(i => muzzle[i] - eye[i]), c = o => rel[0] * camM[o] + rel[1] * camM[o + 1] + rel[2] * camM[o + 2]; const cx = c(0) * kk, cy = c(4) * kk, cz = c(8); from = [0, 1, 2].map(i => eye[i] + camM[i] * cx + camM[4 + i] * cy + camM[8 + i] * cz); }
   else from = [p.pos[0], p.pos[1] + 1.45, p.pos[2]];
   if (hl && place === 'heist' && G.h.carry) { const l = G.h.carry, sc = l.id === 'piano' || l.id === 'sofa' ? 0.22 : l.id === 'safe' || l.id === 'statue' || l.id === 'painting' || l.id === 'gold' ? 0.28 : 0.42; hl.push([LOOTM[l.id], M4.chain(camM, M4.trans(0, -0.5 + Math.abs(Math.sin(p.stride)) * 0.02 * view.move, -0.95), M4.ry(0.5), M4.scale(sc, sc, sc))]); }
-  if (hl && place === 'heist' && !G.h.carry) { const u = swung(), k = u * u * (3 - 2 * u); hl.push([BAT, M4.chain(camM, M4.trans(lerp(0.27, -0.3, k), -0.34 + Math.sin(k * Math.PI) * 0.18, -0.57 - Math.sin(k * Math.PI) * 0.22), M4.rz(lerp(-0.35, 1.9, k)), M4.rx(lerp(-0.35, -1.25, Math.sin(k * Math.PI))), M4.scale(0.66, 0.66, 0.66))]); }
+  if (hl && place === 'heist' && !G.h.carry) {
+    const [x, y, z, lean, tip] = batPose(), bat = M4.chain(camM, M4.trans(x, y, z), M4.rz(lean), M4.rx(tip), M4.scale(0.66, 0.66, 0.66));
+    hl.push([BAT, bat]);
+    /* the right arm goes with it, hand round the grip */
+    const arm = M4.chain(camM, M4.trans(x + 0.05, y - 0.02, z + 0.34), M4.ry(0.14), M4.rx(0.14), M4.rz(lean * 0.45));
+    hl.push(...armParts(1, arm, 1.3));
+    /* a white streak while it is moving fastest */
+    const t = G.h.swingT > 0 ? SWING - G.h.swingT : 9;
+    if (t > 0.09 && t < 0.24) for (let i = 1; i <= 6; i++) { const q = [0, 1, 2].map(k => bat[12 + k] + bat[4 + k] * 0.82), back = [camM[0], camM[1], camM[2]]; hl.push([STREAK, M4.chain(M4.trans(q[0] + back[0] * i * 0.055, q[1] + back[1] * i * 0.055 + camM[5] * 0, q[2] + back[2] * i * 0.055), M4.scale(1 - i * 0.13, 1 - i * 0.13, 1 - i * 0.13))]); }
+  }
   const rope = buildRope(from);
   /* shadows */
   const R = 34, f = MOOD.sun, rt = norm(cross([0, 1, 0], f)), up = cross(f, rt), texel = 2 * R / SHADOW, c3 = a => p.pos[0] * a[0] + p.pos[1] * a[1] + p.pos[2] * a[2];
@@ -1561,8 +1590,15 @@ function beep(freq, dur, type, vol, slide) {
   o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
   g.gain.setValueAtTime(vol || 0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
 }
+function crackle(dur, vol, cut) {
+  if (!AC) return; const n = Math.ceil(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) * (1 - i / n);
+  const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = buf; f.type = 'lowpass'; f.frequency.value = cut; g.gain.value = vol; src.connect(f); f.connect(g); g.connect(AC.destination); src.start();
+}
 function hear() {
   for (const e of G.events) {
+    if (e.k === 'crack') { crackle(0.16, 0.5, 3800); beep(150, 0.22, 'sine', 0.4, 45); beep(880, 0.09, 'square', 0.07, 300); setTimeout(() => beep(520, 0.22, 'triangle', 0.07, 160), 120); view.shake = 1; view.flash = 1; view.punch = -0.045; burst(e.pos, e.dir, 12, 4.5); if (e.hat) fx.push({ cap: true, p: [e.pos[0], e.pos[1] + 0.35, e.pos[2]], v: [e.dir[0] * 4 + Math.random() - 0.5, 6, e.dir[1] * 4 + Math.random() - 0.5], life: 6, spin: 0 }); }
+    if (e.k === 'clunk') { crackle(0.08, 0.3, 1400); beep(120, 0.1, 'triangle', 0.2, 60); view.shake = 0.45; burst(e.pos, [0, 0], 5, 2); }
+    if (e.k === 'swing') crackle(0.2, 0.16, 900);
     if (e.k === 'step') beep(e.run ? 120 : 95, 0.07, 'triangle', 0.08, 50);
     if (e.k === 'jump') beep(220, 0.16, 'square', 0.04, 430);
     if (e.k === 'land') { beep(110, 0.16, 'triangle', 0.16, 40); view.dipV -= Math.min(2.6, e.v * 0.16); }
@@ -1614,12 +1650,14 @@ function overlay() {
 
 /* ===================== controls ===================== */
 let yaw = 0, pitch = 0, last = 0, acc = 0;
+/* presses shorter than a frame are remembered until the game has seen them */
+const taps = {};
 const keys = {}, mouse = { r: false, drag: null };
 const stick = { id: null, x: 0, y: 0, bx: 100, by: 300 }, fingers = new Map();
 const buttons = () => { const w = hud.clientWidth, h = hud.clientHeight; return [...(place === 'heist' ? [{ k: 'grab', label: G.h.carry ? 'THROW' : 'GRAB', x: w - 226, y: h - 62, r: 36 }, { k: 'exit', label: 'EXIT', x: w - 112, y: 40, r: 28 }, { k: 'swing', label: 'BAT', x: w - 236, y: h - 150, r: 36 }] : []), { k: 'jump', label: 'JUMP', x: w - 62, y: h - 70, r: 40 }, { k: 'hook', label: 'HOOK', x: w - 150, y: h - 56, r: 36 }, { k: 'roll', label: 'ROLL', x: w - 56, y: h - 164, r: 32 }, { k: 'sprint', label: 'RUN', x: w - 140, y: h - 140, r: 30 }, { k: 'view', label: 'VIEW', x: w - 46, y: 40, r: 28 }]; };
 const held = k => [...fingers.values()].some(f => f.k === k);
 const look = (dx, dy) => { yaw = Math.atan2(Math.sin(yaw - dx), Math.cos(yaw - dx)); pitch = clamp(pitch - dy, -1.45, 1.45); };
-addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyV' && !e.repeat) view.third = !view.third; if (place === 'heist' && !e.repeat) { if (e.code === 'KeyQ') leave(); else if (e.code === 'KeyR' && G.h.over) enter(); } keys[e.code] = true; wake(); });
+addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault(); if (e.code === 'Backspace') e.preventDefault(); if (e.code === 'KeyV' && !e.repeat) view.third = !view.third; if (place === 'heist' && !e.repeat) { if (e.code === 'Backspace') leave(); else if (e.code === 'KeyR' && G.h.over) enter(); } keys[e.code] = true; if (!e.repeat) taps[e.code] = true; wake(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.r = false; fingers.clear(); stick.id = null; stick.x = stick.y = 0; });
 function wake() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { /* no sound */ } }
@@ -1631,12 +1669,12 @@ hud.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') {
     if (!touch) { touch = true; document.body.classList.add('touch'); }
     const x = e.offsetX, y = e.offsetY, b = buttons().find(b => Math.hypot(x - b.x, y - b.y) < b.r + 12);
-    if (b) { if (b.k === 'view') view.third = !view.third; if (b.k === 'exit') { leave(); return; } fingers.set(e.pointerId, { k: b.k, x, y }); }
+    if (b) { if (b.k === 'view') view.third = !view.third; if (b.k === 'exit') { leave(); return; } fingers.set(e.pointerId, { k: b.k, x, y }); taps[b.k] = true; }
     else if (x < hud.clientWidth * 0.4 && stick.id === null) { stick.id = e.pointerId; stick.bx = clamp(x, 70, 260); stick.by = clamp(y, 90, hud.clientHeight - 70); }
     else fingers.set(e.pointerId, { k: 'look', x, y });
     return;
   }
-  if (e.button === 2) mouse.r = true; else { mouse.drag = [e.clientX, e.clientY]; if (document.pointerLockElement === hud) mouse.l = true; }
+  if (e.button === 2) { mouse.r = true; taps.hook = true; } else { mouse.drag = [e.clientX, e.clientY]; if (e.button === 0) { mouse.l = true; taps.click = true; } }
   if (!document.pointerLockElement && hud.requestPointerLock) { try { const r = hud.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* stay with dragging */ } }
 });
 hud.addEventListener('pointermove', e => {
@@ -1650,21 +1688,29 @@ hud.addEventListener('pointermove', e => {
 const lift = e => { if (e.pointerType === 'touch') { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } fingers.delete(e.pointerId); return; } if (e.button === 2) mouse.r = false; else { mouse.drag = null; mouse.l = false; } };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 addEventListener('mousemove', e => { if (document.pointerLockElement === hud) look((e.movementX || 0) * 0.0024, (e.movementY || 0) * 0.0024); });
+const down = k => !!(keys[k] || taps[k]);
 function readInput() {
   let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y;
-  return { mx: clamp(mx, -1, 1), mz: clamp(mz, -1, 1), sprint: !!(keys.ShiftLeft || keys.ShiftRight || held('sprint') || Math.hypot(stick.x, stick.y) > 0.97), jump: !!(keys.Space || held('jump')),
-    roll: !!(keys.KeyC || keys.ControlLeft || held('roll')), hook: !!(keys.KeyE || mouse.r || held('hook')), hookAssist: touch, grab: !!(keys.KeyF || held('grab') || (mouse.l && place === 'heist' && G.h.carry)), swing: !!(mouse.l || keys.KeyX || held('swing')), yaw, pitch };
+  return { mx: clamp(mx, -1, 1), mz: clamp(mz, -1, 1), sprint: !!(keys.ShiftLeft || keys.ShiftRight || held('sprint') || Math.hypot(stick.x, stick.y) > 0.97), jump: !!(down('Space') || taps.jump || held('jump')),
+    roll: !!(down('KeyC') || down('ControlLeft') || taps.roll || held('roll')), hook: !!(down('KeyE') || taps.hook || mouse.r || held('hook')), hookAssist: touch, grab: !!(down('KeyF') || taps.grab || held('grab') || ((mouse.l || taps.click) && place === 'heist' && G.h.carry)), swing: !!(mouse.l || taps.click || down('KeyX') || taps.swing || held('swing')), yaw, pitch };
+}
+const movingThings = () => place === 'heist' ? [G.p, ...G.h.cops, ...G.h.loot] : [G.p];
+/* draw with everything placed part way between the last two steps, then put it back */
+function smooth(draw) {
+  const a = clamp(acc / CFG.tick, 0, 1), back = [];
+  for (const o of movingThings()) { const q = o.prev; if (!q || Math.hypot(o.pos[0] - q[0], o.pos[1] - q[1], o.pos[2] - q[2]) > 1.5) continue; back.push([o, o.pos]); o.pos = [0, 1, 2].map(i => lerp(q[i], o.pos[i], a)); }
+  try { draw(); } finally { for (const [o, pos] of back) o.pos = pos; }
 }
 function tick(dt) {
   clock += dt;
   if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) look(((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 2.4 * dt, ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 2.4 * dt);
-  acc += dt; while (acc >= CFG.tick) { acc -= CFG.tick; (place === 'heist' ? heistStep : step)(G, readInput(), CFG.tick); }
-  hear();
+  acc += dt; while (acc >= CFG.tick) { acc -= CFG.tick; for (const o of movingThings()) o.prev = o.pos.slice(); (place === 'heist' ? heistStep : step)(G, readInput(), CFG.tick); for (const k in taps) delete taps[k]; hear(); }
+  fxStep(dt);
   if (place === 'yard' && Math.abs(G.p.pos[0] - DOOR[0]) < 0.9 && Math.abs(G.p.pos[2] - DOOR[1]) < 0.6 && G.p.pos[1] < 1) enter();
 }
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-  tick(dt); render(dt); adaptResolution(dt); overlay();
+  tick(dt); smooth(() => { render(dt); overlay(); }); adaptResolution(dt);
   requestAnimationFrame(frame);
 }
 /* ===================== the demo heist: what it looks like ===================== */
@@ -1700,7 +1746,28 @@ const SHARDS = part(m => { for (let i = 0; i < 14; i++) bx(m, Math.sin(i * 7) * 
 const batShape = m => { stick2(m, [0, 0, 0], [0, 0.34, 0], 0.028, 0.03, DWOOD, MAT.wood); stick2(m, [0, 0.34, 0], [0, 0.92, 0], 0.038, 0.072, [0.8, 0.45, 0.16], MAT.wood, 12); ball(m, 0, 0.93, 0, 0.074, 0.05, 0.074, [0.8, 0.45, 0.16], MAT.wood, 10); ball(m, 0, -0.01, 0, 0.045, 0.028, 0.045, DWOOD, MAT.wood, 8); for (const y of [0.06, 0.11, 0.16]) lathe(m, 0, y, 0, [[0, 0.035], [0.025, 0.035]], 10, REDC, MAT.cloth); };
 const BAT = part(batShape);
 /* how far through a swing you are, 0 = winding up, 1 = followed through */
-const swung = () => G.h.swingT > 0 ? Math.min(1, (0.45 - G.h.swingT) / 0.2) : 0;
+const ease = t => t * t * (3 - 2 * t);
+/* where the bat is through a swing, in camera space: [x, y, z, lean, tip] */
+const BAT_POSE = [[0, 0.27, -0.34, -0.57, -0.3, -0.35], [0.09, 0.42, -0.2, -0.46, -1.0, 0.25], [0.13, 0.08, -0.17, -0.72, 0.5, -1.35], [0.2, -0.3, -0.25, -0.66, 1.75, -1.3], [0.29, -0.36, -0.36, -0.55, 2.1, -0.9], [0.5, 0.27, -0.34, -0.57, -0.3, -0.35]];
+function batPose() {
+  const t = G.h.swingT > 0 ? SWING - G.h.swingT : 0; let i = 0; while (i < BAT_POSE.length - 2 && t > BAT_POSE[i + 1][0]) i++;
+  const a = BAT_POSE[i], b = BAT_POSE[i + 1], u = ease(clamp((t - a[0]) / (b[0] - a[0]), 0, 1));
+  return [1, 2, 3, 4, 5].map(k => lerp(a[k], b[k], u));
+}
+const swung = () => G.h.swingT > 0 ? Math.min(1, (SWING - G.h.swingT) / 0.22) : 0;
+const STREAK = part(m => bx(m, 0, 0, 0, 0.035, 0.035, 0.035, [1, 0.96, 0.85], MAT.glow, 0.012));
+const CAP = part(m => { lathe(m, 0, 0, 0, [[0, 0.2], [0.09, 0.23], [0.13, 0.19], [0.14, 0.001]], 14, NAVY, MAT.cloth); bx(m, 0, 0.01, -0.23, 0.24, 0.025, 0.13, INKY, MAT.plain, 0.01); bx(m, 0, 0.085, -0.215, 0.07, 0.07, 0.02, BADGE, MAT.iron); });
+const CHIP = part(m => bx(m, 0, 0, 0, 0.11, 0.11, 0.11, [1, 0.82, 0.25], MAT.glow, 0.03));
+const BARE = {};
+const bare = k => BARE[k] || (BARE[k] = personParts(Object.assign({}, LOOKS[k], { hat: 'none' })));
+/* loose bits: stars off a hit, hats in the air */
+const fx = [];
+function fxStep(dt) {
+  view.shake = (view.shake || 0) * Math.exp(-9 * dt); view.flash = Math.max(0, (view.flash || 0) - dt * 6); view.punch = (view.punch || 0) * Math.exp(-7 * dt);
+  if (place === 'heist' && G.h.hitstop > 0) return;
+  for (let i = fx.length - 1; i >= 0; i--) { const q = fx[i]; q.life -= dt; if (q.life <= 0) { fx.splice(i, 1); continue; } q.v[1] -= (q.cap ? 12 : 16) * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; const floor = q.cap ? 0.02 : 0.05; if (q.p[1] < floor) { q.p[1] = floor; q.v = [q.v[0] * 0.5, -q.v[1] * 0.35, q.v[2] * 0.5]; } else q.spin += dt * (q.cap ? 11 : 8); }
+}
+function burst(at, dir, n, speed) { for (let i = 0; i < n && fx.length < 90; i++) { const a = i / n * Math.PI * 2; fx.push({ p: at.slice(), v: [dir[0] * speed * 0.5 + Math.cos(a) * speed * 0.6, 1.5 + Math.sin(a) * speed * 0.6, dir[1] * speed * 0.5 + Math.sin(a * 2) * speed * 0.4], life: 0.45, spin: a }); } }
 const BEAM = part(m => { const d = [0.45, 1, 0.55]; bx(m, 0, 0, 0, 0.14, 0.34, 0.14, d, MAT.glow, 0.05); });
 let houseM = null, sceneMesh = world;
 function heistActors() {
@@ -1715,11 +1782,13 @@ function heistActors() {
     if (l.state === 'here') out.push([BEAM, M4.chain(M4.trans(x, y + (LABEL_Y[l.id] || 2.2) - 0.55 + Math.sin(clock * 3 + x) * 0.08, z), M4.ry(clock * 2), M4.rz(0.78))]);
   }
   for (const c of h.cops) {
-    const moving = c.stride > 0, P = c.stun > 0 ? pose('jump', clock) : c.type === 'jetcop' && c.pos[1] > 0.1 ? pose('hang', clock * 2) : moving ? pose(c.state === 'chase' ? 'run' : 'walk', c.stride) : pose('idle', clock + c.pos[0]);
-    if (c.stun > 0 && c.pos[1] < 0.3) { P.y = 0.24; P.spin = 1.45; P.arm = [[2.6, 0.9], [2.6, 0.9]]; }
-    person(out, PEOPLE[c.type], c.pos[0], c.pos[1], c.pos[2], c.yaw, P);
+    const moving = c.stride > 0.01, P = c.stun > 0 ? pose('jump', clock) : c.type === 'jetcop' && c.pos[1] > 0.1 ? pose('hang', clock * 2) : moving ? pose(c.state === 'chase' ? 'run' : 'walk', c.stride) : pose('idle', clock + c.pos[0]);
+    if (c.fly > 0) { P.spin = c.tumble; P.y = 0.6; const w = Math.sin(c.tumble * 2.3); P.arm = [[1.8 + w, 1.3], [1.8 - w, 1.3]]; P.leg = [0.9 * w, -0.9 * w]; P.knee = [-0.8, -0.4]; P.elbow = [0.4, 0.4]; }
+    else if (c.stun > 0 && c.pos[1] < 0.3) { const up = ease(clamp(1 - c.stun / 0.55, 0, 1)); P.y = lerp(0.24, 0.86, up); P.spin = lerp(1.5, 0, up); P.arm = [[lerp(2.7, 0, up), lerp(1.1, 0.12, up)], [lerp(2.4, 0, up), lerp(0.8, 0.12, up)]]; P.leg = [lerp(0.25, 0, up), lerp(-0.2, 0, up)]; P.knee = [lerp(-0.5 + Math.sin(clock * 9) * 0.25 * (c.stun > 2.4 ? 1 : 0), 0, up), lerp(-0.2, 0, up)]; }
+    person(out, c.bare ? bare(c.type) : PEOPLE[c.type], c.pos[0], c.pos[1], c.pos[2], c.yaw, P);
     if (c.stun > 0) for (let i = 0; i < 3; i++) out.push([BEAM, M4.chain(M4.trans(c.pos[0] + Math.cos(clock * 5 + i * 2.1) * 0.45, c.pos[1] + (c.pos[1] < 0.3 ? 0.9 : 2.1), c.pos[2] + Math.sin(clock * 5 + i * 2.1) * 0.45), M4.rz(0.78), M4.scale(0.6, 0.3, 0.6))]);
   }
+  for (const q of fx) out.push([q.cap ? CAP : CHIP, M4.chain(M4.trans(q.p[0], q.p[1], q.p[2]), M4.ry(q.spin), M4.rx(q.cap ? q.spin * 0.7 * Math.min(1, Math.abs(q.v[1])) : q.spin), M4.scale(q.cap ? 1 : Math.min(1, q.life * 4), q.cap ? 1 : Math.min(1, q.life * 4), q.cap ? 1 : Math.min(1, q.life * 4)))]);
   const hy = h.over === 'won' ? h.overT * h.overT * 1.5 : 0;
   out.push([ROTOR, M4.chain(M4.trans(-11.7, 3.08 + hy, 13.9), M4.ry(clock * (h.cash >= GOAL ? 16 : 5)))]);
   if (view.third && h.over !== 'won') { const P = myPose(); if (h.carry) P.arm = [[2.9, 0.35], [2.9, 0.35]]; if (!h.carry && h.swingT > 0) { const u = swung(); P.arm = [P.arm[0], [1.6, 1.3 - u * 2.2]]; P.elbow = [P.elbow[0], 0.2]; } person(out, PEOPLE.crew0, p.pos[0], p.pos[1], p.pos[2], p.yaw, P); if (!h.carry) { const u = swung(); out.push([BAT, M4.chain(M4.trans(p.pos[0], p.pos[1] + 0.9, p.pos[2]), M4.ry(p.yaw + (h.swingT > 0 ? lerp(-1.4, 1.4, u) : -0.3)), M4.trans(0.15, 0, -0.45), M4.rx(h.swingT > 0 ? -1.5 : -0.5))]); } if (h.carry) out.push([LOOTM[h.carry.id], M4.chain(M4.trans(p.pos[0], p.pos[1] + 2, p.pos[2]), M4.ry(p.yaw), M4.scale(0.55, 0.55, 0.55))]); }
@@ -1738,7 +1807,7 @@ function leave() {
   G.p.pos = [DOOR[0] - 2.5, 0.01, DOOR[1] + 3]; G.p.vel = [0, 0, 0]; G.p.hook = null; G.events.length = 0; yaw = 0; pitch = 0.05;
   for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; fingers.clear();
 }
-const endButtons = () => { const w = hud.clientWidth, h = hud.clientHeight, bw = Math.min(200, w * 0.4); return [{ label: 'PLAY AGAIN (R)', x: w / 2 - bw - 8, y: h * 0.66, w: bw, h: 52, fn: enter }, { label: 'BACK TO YARD (Q)', x: w / 2 + 8, y: h * 0.66, w: bw, h: 52, fn: leave }]; };
+const endButtons = () => { const w = hud.clientWidth, h = hud.clientHeight, bw = Math.min(200, w * 0.4); return [{ label: 'PLAY AGAIN (R)', x: w / 2 - bw - 8, y: h * 0.66, w: bw, h: 52, fn: enter }, { label: 'BACK TO YARD (⌫)', x: w / 2 + 8, y: h * 0.66, w: bw, h: 52, fn: leave }]; };
 const money = v => '$' + v.toLocaleString('en-US');
 function heistOverlay() {
   const w = hud.clientWidth, h = hud.clientHeight, d = Math.min(2, window.devicePixelRatio || 1), Q = G.h, p = G.p, small = w < 760;
@@ -1756,7 +1825,7 @@ function heistOverlay() {
     return;
   }
   const at = (x, y, z, text, size, col) => { const q = project(x, y, z); if (!q) return; const sx = q[0] * w, sy = q[1] * h; if (sx < 0 || sx > w || sy < 90 || sy > h) return; const dir = [x - VW.eye[0], y - VW.eye[1], z - VW.eye[2]], len = Math.hypot(...dir); if (len > 1.5 && raycast(G.L, VW.eye, dir.map(v => v / len), len - 0.6)) return; ink(text, sx, sy, clamp(size * 10 / q[2] + 8, 11, size + 4), col); };
-  for (const c of Q.cops) if (c.pops > 0) at(c.pos[0] + 0.3, c.pos[1] + 1.5, c.pos[2], 'POW!', 40, '#ffd36a');
+  for (const c of Q.cops) if (c.pops > 0) at(c.pos[0] + 0.3, c.pos[1] + 1.5 + (0.7 - c.pops), c.pos[2], 'POW!', 40 + Math.max(0, c.pops - 0.5) * 120, '#ffd36a');
   for (const c of Q.cops) { if (c.sayT > 0) at(c.pos[0], c.pos[1] + 2.45, c.pos[2], c.say, 17, '#fff'); else if (c.seen > 0 && c.state !== 'chase') at(c.pos[0], c.pos[1] + 2.4, c.pos[2], '?', 26, '#ffd36a'); else if (c.state === 'chase' && c.stun <= 0) at(c.pos[0], c.pos[1] + 2.4, c.pos[2], '!', 26, '#ff6a5a'); }
   for (const l of Q.loot) if (l.state === 'here' && Math.hypot(l.pos[0] - p.pos[0], l.pos[2] - p.pos[2]) < 7) at(l.pos[0], l.pos[1] + (LABEL_Y[l.id] || 2.2), l.pos[2], l.name + '  ' + money(l.worth), 15, '#ffe9a8');
   at(RING[0], 1.6, RING[1], Q.cash >= GOAL ? 'ESCAPE HERE!' : 'DROP LOOT HERE', 20, '#7dff9a');
@@ -1769,13 +1838,14 @@ function heistOverlay() {
   if (l) ink((touch ? 'GRAB' : 'F') + ': grab the ' + l.name, w / 2, h / 2 + 50, small ? 15 : 19, '#ffd36a');
   else if (Q.carry) ink((touch ? 'THROW' : 'F') + ': throw it' + (Q.carry.slow < 0.75 ? '  (heavy!)' : ''), w / 2, h / 2 + 50, small ? 13 : 16);
   if (Q.arrest > 0.02) { const bw = Math.min(320, w * 0.6); H.fillStyle = 'rgba(20,10,30,0.7)'; H.fillRect(w / 2 - bw / 2, h * 0.3, bw, 18); H.fillStyle = '#ff5a4a'; H.fillRect(w / 2 - bw / 2, h * 0.3, bw * Q.arrest, 18); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.strokeRect(w / 2 - bw / 2, h * 0.3, bw, 18); ink('GRABBED! ROLL AWAY!', w / 2, h * 0.3 - 18, small ? 18 : 24, '#ff8a7a'); }
+  if (view.flash > 0) { H.fillStyle = 'rgba(255,248,225,' + view.flash * 0.3 + ')'; H.fillRect(0, 0, w, h); }
   if (Q.zip) { const a = project(...Q.zip.a.map((v, i) => i === 1 ? v - 0.4 : v)), b = project(...Q.zip.b); if (b) { H.beginPath(); H.moveTo(w * 0.34, h * 0.86); H.lineTo(b[0] * w, b[1] * h); H.lineWidth = 6; H.strokeStyle = '#3a2414'; H.stroke(); H.lineWidth = 3; H.strokeStyle = '#f2b852'; H.stroke(); } }
   if (!view.third) { const aim = copInSight(G, yaw, pitch) || aimHook(G.L, eyeOf(p), yaw, pitch, touch).ok; H.beginPath(); H.arc(w / 2, h / 2, aim ? 7 : 3.5, 0, 7); H.lineWidth = 2.5; H.strokeStyle = aim ? '#6ff0ff' : 'rgba(255,255,255,0.8)'; H.stroke(); }
-  if (!touch) ink(document.pointerLockElement ? 'Click swing bat · F grab & throw · E / right click grapple (yanks cops) · C roll · Shift sprint · Q leave' : 'Click to play · WASD move · click swing bat · F grab & throw · E grapple · C roll · Q leave', w / 2, h - 18, w < 1100 ? 12 : 15);
+  if (!touch) ink(document.pointerLockElement ? 'Click swing bat · F grab & throw · E / right click grapple (yanks cops) · C roll · Shift sprint · Backspace leave' : 'Click to play · WASD move · click swing bat · F grab & throw · E grapple · C roll · Backspace leave', w / 2, h - 18, w < 1100 ? 12 : 15);
   else for (const b of buttons()) { H.beginPath(); H.arc(b.x, b.y, b.r, 0, 7); H.fillStyle = held(b.k) ? 'rgba(255,220,120,0.6)' : 'rgba(30,20,50,0.45)'; H.fill(); H.lineWidth = 3; H.strokeStyle = 'rgba(255,245,215,0.8)'; H.stroke(); ink(b.label, b.x, b.y, 13); }
   if (touch) { H.beginPath(); H.arc(stick.bx, stick.by, 52, 0, 7); H.lineWidth = 3; H.strokeStyle = 'rgba(255,245,215,0.55)'; H.stroke(); H.beginPath(); H.arc(stick.bx + stick.x * 36, stick.by - stick.y * 36, 24, 0, 7); H.fillStyle = 'rgba(255,245,215,0.45)'; H.fill(); }
 }
 pitch = 0.06;
-window.SH = { get G() { return G; }, get place() { return place; }, enter, leave, view, keys, SPOTS, set: (y, p, pos) => { yaw = y; pitch = p; if (pos) { G.p.pos = pos.slice(); G.p.vel = [0, 0, 0]; } }, frame: dt => { tick(dt || 0.016); render(dt || 0.016); overlay(); } };
+window.SH = { get G() { return G; }, get place() { return place; }, enter, leave, view, keys, SPOTS, set: (y, p, pos) => { yaw = y; pitch = p; if (pos) { G.p.pos = pos.slice(); G.p.vel = [0, 0, 0]; } }, frame: dt => { tick(dt || 0.016); smooth(() => { render(dt || 0.016); overlay(); }); } };
 requestAnimationFrame(frame);
 </script></body></html>
