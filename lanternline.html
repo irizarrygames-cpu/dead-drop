@@ -3427,9 +3427,8 @@ function decorate(M, G, R) {
         crook(M, from, 0.03, 0.04);
       }
     } else if (b.mat === 'rune') {
-      for (const [x, z] of [[b.min[0] + 0.2, b.min[2] + 0.2], [b.max[0] - 0.2, b.max[2] - 0.2]]) for (let i = 0; i < 7; i++) {
-        const yy = b.min[1] - i * 0.19; rod(M, [x + (i & 1 ? 0.06 : -0.06), yy, z], [x + (i & 1 ? -0.06 : 0.06), yy - 0.19, z], 0.025, IRON, 4);
-      }
+      const x = (b.min[0] + b.max[0]) / 2, z = (b.min[2] + b.max[2]) / 2;
+      lathe(M, x, b.min[1] - 0.34, z, [[0, 0.02], [0.34, 0.3]], 6, [0.45, 0.9, 1], MAT.glow);
     }
   }
   /* bunting strung between lanterns, tied to a little finial on top of each */
@@ -3478,15 +3477,22 @@ function decorate(M, G, R) {
       /* corner posts, floorboards, shelf, table and candles */
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { rod(M, [x + sx * 2.45, y, z + sz * 2.45], [x + sx * 2.45, y + 2.75, z + sz * 2.45], 0.09, WOOD, 3); rod(M, [x + sx * 2.45, y + 1.9, z + sz * 2.45], [x + sx * 1.7, y + 2.66, z + sz * 2.45], 0.05, WOOD, 3); }
       for (let i = -5; i <= 5; i++) M.box([x + i * 0.4 - 0.19, y, z - 2.1], [x + i * 0.4 + 0.19, y + 0.015 + R() * 0.012, z + 2.1], [0.55, 0.38, 0.24], 3, 0.008);
-      const table = [x - 0.9, y, z + 1.45];
-      if (o.door !== 's') {
-        M.box([table[0] - 0.55, y + 0.62, table[2] - 0.3], [table[0] + 0.55, y + 0.7, table[2] + 0.3], WOOD, 3, 0.02);
-        for (const sx of [-0.45, 0.45]) rod(M, [table[0] + sx, y, table[2]], [table[0] + sx, y + 0.62, table[2]], 0.045, WOOD, 3);
-        for (const [cx, h] of [[-0.3, 0.2], [-0.16, 0.12]]) { lathe(M, table[0] + cx, y + 0.7, table[2], [[0, 0.035], [h, 0.03]], 7, [0.9, 0.85, 0.68], 0); lathe(M, table[0] + cx, y + 0.7 + h, table[2], [[0, 0.018], [0.03, 0.022], [0.09, 0.002]], 6, [1, 0.7, 0.25], 5); }
-        for (let i = 0; i < 3; i++) lathe(M, table[0] + 0.15 + i * 0.13, y + 0.7, table[2] - 0.05, [[0, 0.05], [0.12, 0.05], [0.17, 0.018], [0.22, 0.018]], 8, [[0.25, 0.5, 0.35], [0.5, 0.25, 0.2], [0.25, 0.35, 0.5]][i], 0);
+      /* along = sideways on that wall, out = how far into the room from it */
+      const on = (side, along, out) => side === 'n' ? [x + along, z - 2.14 + out] : side === 's' ? [x - along, z + 2.14 - out] : side === 'w' ? [x - 2.14 + out, z - along] : [x + 2.14 - out, z + along];
+      const slab = (side, a0, a1, y0, y1, o0, o1, col, mat) => { const a = on(side, a0, o0), b = on(side, a1, o1); M.box([Math.min(a[0], b[0]), y0, Math.min(a[1], b[1])], [Math.max(a[0], b[0]), y1, Math.max(a[1], b[1])], col, mat, 0.012); };
+      const taken = side => L.cont.some(c => { if (Math.abs(c.p[1] - y) > 0.5) return false; const dx = c.p[0] - x, dz = c.p[2] - z; if (Math.abs(dx) > 2.6 || Math.abs(dz) > 2.6) return false; const gap = side === 'n' ? dz + 2.14 : side === 's' ? 2.14 - dz : side === 'w' ? dx + 2.14 : 2.14 - dx, along = side === 'n' || side === 's' ? dx : dz; return gap < 1.5 && Math.abs(along) < 1.9; });
+      const free = ['n', 's', 'w', 'e'].filter(side => side !== o.door && !taken(side));
+      if (free[0]) {
+        slab(free[0], -0.9, 0.9, y + 1.55, y + 1.63, 0, 0.3, WOOD, 3);
+        for (let i = 0; i < 9; i++) slab(free[0], -0.82 + i * 0.19, -0.7 + i * 0.19, y + 1.63, y + 1.63 + rnd(0.16, 0.3), 0.05, 0.22, [rnd(0.3, 0.75), rnd(0.2, 0.5), rnd(0.15, 0.4)], 7);
       }
-      M.box([x - 1.6, y + 1.55, z - 2.14], [x + 0.2, y + 1.63, z - 1.86], WOOD, 3, 0.02);
-      for (let i = 0; i < 9; i++) M.box([x - 1.52 + i * 0.19, y + 1.63, z - 2.1], [x - 1.4 + i * 0.19, y + 1.63 + rnd(0.18, 0.34), z - 1.93], [rnd(0.3, 0.75), rnd(0.2, 0.5), rnd(0.15, 0.4)], 7, 0.012);
+      if (free[1]) {
+        const side = free[1];
+        slab(side, -0.55, 0.55, y + 0.62, y + 0.7, 0.02, 0.62, WOOD, 3);
+        for (const a of [-0.45, 0.45]) { const q = on(side, a, 0.32); rod(M, [q[0], y, q[1]], [q[0], y + 0.62, q[1]], 0.045, WOOD, 3); }
+        for (const [a, h] of [[-0.3, 0.2], [-0.16, 0.12]]) { const q = on(side, a, 0.32); lathe(M, q[0], y + 0.7, q[1], [[0, 0.035], [h, 0.03]], 7, [0.9, 0.85, 0.68], 0); lathe(M, q[0], y + 0.7 + h, q[1], [[0, 0.018], [0.03, 0.022], [0.09, 0.002]], 6, [1, 0.7, 0.25], 5); }
+        for (let i = 0; i < 3; i++) { const q = on(side, 0.15 + i * 0.13, 0.28); lathe(M, q[0], y + 0.7, q[1], [[0, 0.05], [0.12, 0.05], [0.17, 0.018], [0.22, 0.018]], 8, [[0.25, 0.5, 0.35], [0.5, 0.25, 0.2], [0.25, 0.35, 0.5]][i], 0); }
+      }
     }
   }
 }
@@ -4249,7 +4255,7 @@ function dressUp() {
 }
 
 /* ===================== accounts (the same names and passwords as Dead Drop) ===================== */
-const VERSION = '2026-12-19-tutorial';
+const VERSION = '2026-12-19-ropefix';
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -6385,7 +6391,7 @@ function actorList(t, eye) {
       out.push([LOOT.locker, base]);
       const swing = 1 - Math.pow(1 - c.anim, 3);
       out.push([LOOT.door, M4.chain(base, M4.trans(-0.39, 0, 0.32), M4.ry(-swing * 1.9))]);
-      if (!c.open) out.push([LOOT.note, M4.chain(M4.trans(c.p[0], c.p[1] + 2.42 + Math.sin(t * 3) * 0.05, c.p[2]), M4.ry(t * 1.6), M4.scale(0.6, 0.6, 0.6)), [1, 0.8, 0.3, 0.55]]);
+      if (!c.open) out.push([PARTS.flame, M4.chain(M4.trans(c.p[0], c.p[1] + 2.13, c.p[2]), M4.ry(t * 1.6), M4.scale(0.22, 0.2, 0.22))]);
       else c.loot.forEach((item, i) => { if (c.anim < 1) out.push([LOOT[item.split(':')[0] === 'page' ? 'note' : item.split(':')[0] === 'gun' ? 'ammo' : item], M4.chain(M4.trans(c.p[0] + Math.sin(c.yaw) * c.anim * 0.8, c.p[1] + 1.2 + c.anim * 0.7 + i * 0.25, c.p[2] + Math.cos(c.yaw) * c.anim * 0.8), M4.ry(t * 5))]); });
     } else if (!c.open) out.push([LOOT.crate, M4.chain(base, M4.trans(Math.sin(t * 70) * c.anim * 0.12, 0, 0)), c.boom ? [0.85, 0.08, 0.05, 0.62 + 0.1 * Math.sin(t * 5)] : G.focus === c ? [1, 0.85, 0.4, 0.16] : null]);
     else out.push([LOOT.broken, base]);
@@ -6468,6 +6474,15 @@ function render(dt) {
   const actors = actorList(clock, eye);
   const movers = L.movers.map((m, i) => moverModel(i));
   const props = propList(clock);
+  /* the hands are drawn with their own zoom. place them first, then find the spots in the world that
+     line up with what you see, so the rope, shots and brass start at your hands and not beside them */
+  const handFov = 1.08 + fovPunch * 0.006;
+  const hands = state !== 'title' && !G.benched ? viewModel({ m: camM, eye }) : null;
+  if (hands) {
+    const k = Math.tan(vfov / 2) / Math.tan(handFov / 2);
+    const match = at => { const rel = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]], along = c => rel[0] * camM[c] + rel[1] * camM[c + 1] + rel[2] * camM[c + 2], cx = along(0) * k, cy = along(4) * k, cz = along(8); return [0, 1, 2].map(i => eye[i] + camM[i] * cx + camM[4 + i] * cy + camM[8 + i] * cz); };
+    muzzle = match(muzzle); muzzleGun = match(muzzleGun); portGun = match(portGun);
+  }
   const rope = state === 'title' ? false : buildRope(dt);
   const legs = state === 'title' || p.mantle || G.benched ? [] : bodyParts([pos[0], smoothY, pos[2]], false);
 
@@ -6582,8 +6597,7 @@ function render(dt) {
   if (state !== 'title' && !G.benched) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     curProg = worldProg; gl.useProgram(worldProg.p);
-    const handVP = M4.mul(M4.persp(1.08 + fovPunch * 0.006, asp, 0.02, 20), view);
-    const hands = viewModel({ m: camM, eye });
+    const handVP = M4.mul(M4.persp(handFov, asp, 0.02, 20), view);
     gl.uniformMatrix4fv(worldProg.u('uVP'), false, handVP);
     gl.uniform1f(worldProg.u('uObj'), 1);
     for (const [mesh, m] of hands) drawMesh(mesh, m);
