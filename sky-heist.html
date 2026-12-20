@@ -243,7 +243,7 @@ function step(G, inp, dt) {
   }
   if (p.roll > 0) { p.roll -= dt; if (p.roll <= 0) p.rollCool = 0.18; }
   if (p.roll <= 0 && p.low && !hitBox(L, p.pos[0], p.pos[1], p.pos[2], null, CFG.half, CFG.height)) p.low = false;
-  const speed = p.low && p.roll <= 0 ? CFG.walk * 0.55 : inp.sprint ? CFG.sprint : CFG.walk;
+  const speed = (p.low && p.roll <= 0 ? CFG.walk * 0.55 : inp.sprint ? CFG.sprint : CFG.walk) * (p.slow || 1);
   if (hookPressed) {
     const aim = aimHook(L, eyeOf(p), inp.yaw, inp.pitch, inp.hookAssist);
     if (aim.ok) {
@@ -279,7 +279,7 @@ function step(G, inp, dt) {
     if (p.hook) { releaseHook(G); v[1] = Math.max(v[1] + 4, CFG.jump * 0.9); p.buffer = 0; G.events.push({ k: 'jump' }); }
     else if ((p.grounded || p.coyote > 0 || p.climbing) && !(p.low && hitBox(L, p.pos[0], p.pos[1], p.pos[2], null, CFG.half, CFG.height))) {
       if (p.climbing) { v[0] += sy * 5; v[2] += cy * 5; p.noMantle = 0.2; }
-      v[1] = CFG.jump; p.grounded = false; p.ground = null; p.coyote = 0; p.buffer = 0; p.roll = 0; p.climbing = false; G.events.push({ k: 'jump' });
+      v[1] = CFG.jump * (p.heavy ? 0.75 : 1); p.grounded = false; p.ground = null; p.coyote = 0; p.buffer = 0; p.roll = 0; p.climbing = false; G.events.push({ k: 'jump' });
     }
   }
   /* climbing: push into a gripped wall and go up it; let go to drop */
@@ -320,7 +320,189 @@ function step(G, inp, dt) {
     let dx = p.wallX, dz = p.wallZ; if (dx && dz) { if (Math.abs(wx) >= Math.abs(wz)) dz = 0; else dx = 0; }
     if (p.hook) tryMantle(G, dx, dz, 3); else if (wx * dx + wz * dz > 0.25 && v[1] < 4) tryMantle(G, dx, dz, CFG.mantleReach);
   } else if (!p.grounded && !p.hook && wl > 0.5 && v[1] < 4) tryMantle(G, Math.abs(wx) >= Math.abs(wz) ? wx : 0, Math.abs(wx) >= Math.abs(wz) ? 0 : wz, CFG.mantleReach);
-  if (p.pos[1] < L.killY || Math.abs(p.pos[0]) > YARD + 8 || Math.abs(p.pos[2]) > YARD + 8) { p.pos = [0, 0.01, 3]; p.vel = [0, 0, 0]; releaseHook(G); }
+  if (p.pos[1] < L.killY || Math.abs(p.pos[0]) > (L.half || YARD) + 8 || Math.abs(p.pos[2]) > (L.half || YARD) + 8) { p.pos = (L.spawn || [0, 0.01, 3]).slice(); p.vel = [0, 0, 0]; releaseHook(G); }
+}
+
+/* ---------- THE DEMO HEIST: rob one house, dodge the cops, fly off ---------- */
+const DOOR = [8.5, -2.5];      // the doorway in the yard that starts the demo
+const GOAL = 8000, RING = [-7, 13], HOUSE_WALL = 3.2;
+/* what can be stolen: [id, name, worth, how much it slows you, x, z, facing] */
+const LOOTS = [
+  ['piano', 'GRAND PIANO', 6000, 0.46, 0, -10, 0.4], ['statue', 'GOLDEN STATUE', 2500, 0.66, 2.7, -12.6, 0.3], ['painting', 'PAINTING', 1500, 0.9, -11.3, -1, -1.57],
+  ['sofa', 'SOFA', 800, 0.55, -8, 2.4, 3.14], ['safe', 'SAFE', 3500, 0.55, -10.8, -12.6, 3.14], ['bag', 'MONEY BAG', 1000, 0.95, -6, -12.6, 3.14],
+  ['chicken', 'CHICKEN', 500, 1, 8, 0, 1], ['gold', 'GOLD PILE', 3000, 0.7, 10.2, -12.2, 0], ['vase', 'PRICELESS VASE', 2000, 0.92, 5.6, -12.4, 0]
+];
+const SHOUTS = ['HEY!', 'STOP RIGHT THERE!', 'PUT THAT DOWN!', 'THIEF!', 'NOT THE PIANO!', 'FREEZE!'];
+function makeHouse() {
+  const L = { boxes: [], movers: [], lights: [], killY: -20, half: 20, spawn: [-4, 0.01, 14.5] };
+  const box = (x0, y0, z0, x1, y1, z1, kind, opt) => { const b = Object.assign({ min: [x0, y0, z0], max: [x1, y1, z1], mat: 'stone', hook: true, kind }, opt || {}); L.boxes.push(b); return b; };
+  box(-20, -2, -20, 20, 0, 20, 'floor', { mat: 'ground' });
+  for (const s of [-1, 1]) { box(Math.min(s * 20, s * 22), 0, -22, Math.max(s * 20, s * 22), 30, 22, 'edge', { hook: false }); box(-22, 0, Math.min(s * 20, s * 22), 22, 30, Math.max(s * 20, s * 22), 'edge', { hook: false }); }
+  /* walls, with gaps for the doors */
+  const wx = (z, x0, x1) => box(x0, 0, z - 0.2, x1, HOUSE_WALL, z + 0.2, 'wall'), wz = (x, z0, z1) => box(x - 0.2, 0, z0, x + 0.2, HOUSE_WALL, z1, 'wall');
+  wx(4, -12, -1.4); wx(4, 1.4, 12); wx(-14, -12, 6); wx(-14, 8.8, 12); wz(-12, -14, 4); wz(12, -14, 4);
+  wz(-4, -14, -6.2); wz(-4, -3.2, 4); wz(4, -14, -2.4); wz(4, 0.6, 4);
+  wx(-5, -12, -9.4); wx(-5, -6.6, -4); wx(-6, 4, 6.8); wx(-6, 9.6, 12);
+  /* furniture you can hop on */
+  box(6.5, 0, 2.8, 11.7, 1.0, 3.7, 'counter'); box(7.4, 0, -3.6, 9.8, 0.8, -2.2, 'table'); box(8.4, 0, -9.4, 11.4, 0.6, -7.2, 'bed');
+  box(-9.2, 0, -10.4, -6.8, 0.85, -9, 'desk'); box(-9, 0, -1.4, -7, 0.45, -0.2, 'coffee'); box(-3.7, 0, -1, -3, 2.2, 1.6, 'shelf');
+  for (const [x, z] of [[-16, 6], [15, 9], [-15, -15], [16, -10], [13, 15], [-17, -4]]) box(x - 0.35, 0, z - 0.35, x + 0.35, 2.4, z + 0.35, 'trunk');
+  box(-13, 0.5, 12.6, -10.4, 2.6, 15.2, 'heli', { hidden: true });
+  L.lights = [[0, 2.8, -10], [-8, 2.8, -1], [-8, 2.8, -10], [8, 2.8, 0], [8, 2.8, -10], [0, 2.8, 0], [0, 3, 6], [RING[0], 2, RING[1]]];
+  return L;
+}
+/* the web the cops walk on: half metre squares, and the steps to you from each */
+const CELL = 0.5, SIDE = 80, cellOf = (x, z) => [clamp0(Math.floor((x + 20) / CELL), 0, SIDE - 1), clamp0(Math.floor((z + 20) / CELL), 0, SIDE - 1)];
+function clamp0(v, a, b) { return v < a ? a : v > b ? b : v; }
+function navGrid(L) { const g = new Uint8Array(SIDE * SIDE); for (let i = 0; i < SIDE; i++) for (let j = 0; j < SIDE; j++) g[i * SIDE + j] = hitBox(L, -20 + (i + 0.5) * CELL, 0.05, -20 + (j + 0.5) * CELL) ? 1 : 0; return g; }
+function flow(grid, x, z, dist) {
+  dist.fill(-1); let [ci, cj] = cellOf(x, z);
+  if (grid[ci * SIDE + cj]) { let best = null; for (let r = 1; r < 8 && !best; r++) for (let a = -r; a <= r && !best; a++) for (let b = -r; b <= r; b++) { const i = ci + a, j = cj + b; if (i >= 0 && j >= 0 && i < SIDE && j < SIDE && !grid[i * SIDE + j]) { best = [i, j]; break; } } if (!best) return; [ci, cj] = best; }
+  const q = [ci * SIDE + cj]; dist[q[0]] = 0;
+  for (let h = 0; h < q.length; h++) { const c = q[h], i = (c / SIDE) | 0, j = c % SIDE;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x2 = i + a, y2 = j + b, n = x2 * SIDE + y2; if (x2 >= 0 && y2 >= 0 && x2 < SIDE && y2 < SIDE && dist[n] < 0 && !grid[n]) { dist[n] = dist[c] + 1; q.push(n); } } }
+}
+/* which way to walk from here: the neighbouring square that is closest to the goal */
+function downhill(dist, grid, x, z) {
+  const [i, j] = cellOf(x, z); let best = dist[i * SIDE + j] < 0 ? 1e9 : dist[i * SIDE + j], to = null;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= SIDE || v >= SIDE) continue; const d = dist[u * SIDE + v]; if (d < 0 || d >= best || (a && b && (grid[u * SIDE + j] || grid[i * SIDE + v]))) continue; best = d; to = [u, v]; }
+  return to ? [-20 + (to[0] + 0.5) * CELL - x, -20 + (to[1] + 0.5) * CELL - z] : null;
+}
+const makeCop = (type, x, z, route) => ({ type, pos: [x, 0.01, z], vel: [0, 0, 0], yaw: 0, state: route ? 'patrol' : 'chase', route: route || null, at: 0, stun: 0, seen: 0, last: [x, z], stride: 0, say: '', sayT: 0, dist: null, navT: 0, wait: 0 });
+function createHeist() {
+  const L = makeHouse(), g = createGame(); g.L = L; g.p.pos = L.spawn.slice();
+  g.h = { cash: 0, t: 0, alarm: -1, waves: 0, arrest: 0, over: '', overT: 0, bonks: 0, carry: null, grid: navGrid(L), home: new Int16Array(SIDE * SIDE), navT: 0, grabHeld: false, safeT: 0, tip: '',
+    loot: LOOTS.map(([id, name, worth, slow, x, z, yaw]) => ({ id, name, worth, slow, pos: [x, 0, z], vel: null, yaw, state: 'here' })),
+    cops: [makeCop('cop', 0, -7, [[0, -7], [0, 1.5], [2.5, -1], [-1.5, -12]]), makeCop('cop', 10, 9, [[10, 9], [-2, 8], [3, 16]])] };
+  return g;
+}
+const say = (c, text) => { c.say = text; c.sayT = 2.2; };
+function canSee(L, c, p) {
+  const eye = [c.pos[0], c.pos[1] + 1.55, c.pos[2]], to = [p.pos[0], p.pos[1] + (p.low ? 0.7 : 1.3), p.pos[2]], d = [to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]], len = Math.hypot(d[0], d[1], d[2]);
+  if (len < 0.5) return true;
+  if (len > (c.state === 'chase' ? 30 : 13)) return false;
+  if (c.state !== 'chase' && len > 2.5 && (-Math.sin(c.yaw) * d[0] - Math.cos(c.yaw) * d[2]) / Math.hypot(d[0], d[2]) < 0.45) return false;
+  return !raycast(L, eye, [d[0] / len, d[1] / len, d[2] / len], len - 0.2);
+}
+function raiseAlarm(G, c) {
+  const h = G.h; if (h.alarm >= 0) return; h.alarm = 0; G.events.push({ k: 'alarm' });
+  for (const q of h.cops) if (q !== c && q.stun <= 0) { q.state = 'chase'; q.last = [G.p.pos[0], G.p.pos[2]]; }
+}
+function stunCop(G, c, secs, text) { c.stun = secs; c.state = 'chase'; say(c, text); G.h.bonks++; G.events.push({ k: 'bonk' }); }
+/* the nearest thing you could pick up */
+function lootNear(G) {
+  const p = G.p; let best = null, bd = 2.3;
+  for (const l of G.h.loot) { if (l.state !== 'here' || Math.abs(l.pos[1] - p.pos[1]) > 1.6) continue; const d = Math.hypot(l.pos[0] - p.pos[0], l.pos[2] - p.pos[2]); if (d < bd) { bd = d; best = l; } }
+  return best;
+}
+/* the cop you are pointing at, if the grapple can reach him before any wall */
+function copInSight(G, yaw, pitch) {
+  const o = eyeOf(G.p), d = lookDir(yaw, pitch); let best = null, bt = 18;
+  for (const c of G.h.cops) { const rx = c.pos[0] - o[0], rz = c.pos[2] - o[2], flat = d[0] * d[0] + d[2] * d[2]; if (flat < 1e-4) continue; const t = (rx * d[0] + rz * d[2]) / flat; if (t <= 0.3 || t >= bt) continue; const y = o[1] + d[1] * t - c.pos[1]; if (Math.hypot(rx - d[0] * t, rz - d[2] * t) < 0.6 && y > -0.2 && y < 2.3) { best = c; bt = t; } }
+  return best && !raycast(G.L, o, d, bt - 0.3) ? best : null;
+}
+function copStep(G, c, dt) {
+  const h = G.h, p = G.p, L = G.L, fly = c.type === 'jetcop';
+  c.sayT = Math.max(0, c.sayT - dt); c.pops = Math.max(0, (c.pops || 0) - dt);
+  if (c.fly > 0) { c.fly -= dt; moveAxis(L, c.pos, 0, c.push[0] * dt); moveAxis(L, c.pos, 2, c.push[1] * dt); c.vel[1] -= CFG.gravity * dt; if (moveAxis(L, c.pos, 1, c.vel[1] * dt)) c.vel[1] = 0; c.stun -= dt; return; }
+  if (c.stun > 0) { c.stun -= dt; c.vel[0] = c.vel[2] = 0; if (!fly || c.pos[1] > 0.02) { c.vel[1] -= CFG.gravity * dt; if (moveAxis(L, c.pos, 1, c.vel[1] * dt)) c.vel[1] = 0; } return; }
+  const sees = canSee(L, c, p), dx0 = p.pos[0] - c.pos[0], dz0 = p.pos[2] - c.pos[2], near = Math.hypot(dx0, dz0);
+  if (sees) { c.seen += dt; if (c.seen > (c.state === 'chase' ? 0 : 0.45)) { if (c.state !== 'chase') { say(c, SHOUTS[(h.cops.indexOf(c) + Math.floor(h.t)) % SHOUTS.length]); G.events.push({ k: 'shout' }); } c.state = 'chase'; c.last = [p.pos[0], p.pos[2]]; raiseAlarm(G, c); } } else c.seen = Math.max(0, c.seen - dt);
+  if (h.alarm >= 0 && c.state !== 'chase') c.state = 'chase';
+  if (h.alarm >= 0) c.last = [p.pos[0], p.pos[2]];
+  let goal = null, speed = 1.7;
+  if (c.state === 'chase') { goal = c.last; speed = c.type === 'riot' ? 4.3 : c.type === 'jetcop' ? 4.8 : 5; }
+  else if (c.state === 'look') { goal = c.last; speed = 2.4; if (Math.hypot(goal[0] - c.pos[0], goal[1] - c.pos[2]) < 0.8) { c.wait += dt; goal = null; c.yaw += dt * 2; if (c.wait > 2.5) c.state = c.route ? 'patrol' : 'chase'; } }
+  else { goal = c.route[c.at]; if (Math.hypot(goal[0] - c.pos[0], goal[1] - c.pos[2]) < 0.6) c.at = (c.at + 1) % c.route.length; }
+  let mx = 0, mz = 0;
+  if (goal) {
+    const gx = goal[0] - c.pos[0], gz = goal[1] - c.pos[2], gl = Math.hypot(gx, gz) || 1;
+    mx = gx / gl; mz = gz / gl;
+    if (!fly && !(sees && near < 2.2 && Math.abs(p.pos[1] - c.pos[1]) < 0.6)) {
+      c.navT -= dt; if (!c.dist) c.dist = new Int16Array(SIDE * SIDE);
+      if (c.navT <= 0) { c.navT = 0.3; flow(h.grid, goal[0], goal[1], c.dist); }
+      const s = downhill(c.dist, h.grid, c.pos[0], c.pos[2]); if (s) { const sl = Math.hypot(s[0], s[1]) || 1; mx = s[0] / sl; mz = s[1] / sl; }
+    }
+    if (gl < 0.55) mx = mz = 0;
+  }
+  /* cops give each other a bit of room */
+  for (const q of h.cops) { if (q === c) continue; const ax = c.pos[0] - q.pos[0], az = c.pos[2] - q.pos[2], d = Math.hypot(ax, az); if (d < 0.8 && d > 0.01) { mx += ax / d * 0.7; mz += az / d * 0.7; } }
+  const ml = Math.hypot(mx, mz); if (ml > 0.01) { mx /= ml; mz /= ml; c.yaw = Math.atan2(-mx, -mz); c.stride += speed * dt * 1.4; } else c.stride = 0;
+  if (fly) {
+    const want = c.state === 'chase' ? clamp0(p.pos[1] + 0.1, 0, 9) : 0, over = Math.max(want, near > 1.5 ? HOUSE_WALL + 0.4 : want);
+    c.pos[0] += mx * speed * dt; c.pos[2] += mz * speed * dt; c.pos[1] += clamp0(over - c.pos[1], -3 * dt, 3.5 * dt);
+  } else { moveAxis(L, c.pos, 0, mx * speed * dt); moveAxis(L, c.pos, 2, mz * speed * dt); c.vel[1] -= CFG.gravity * dt; if (moveAxis(L, c.pos, 1, c.vel[1] * dt)) c.vel[1] = 0; }
+}
+/* input as for step, plus grab */
+function heistStep(G, inp, dt) {
+  const h = G.h, p = G.p, L = G.L;
+  if (h.over) { h.overT += dt; return; }
+  h.t += dt; h.safeT = Math.max(0, h.safeT - dt); h.swingT = Math.max(0, (h.swingT || 0) - dt);
+  let c = h.carry;
+  p.slow = c ? c.slow : 1; p.heavy = !!c && c.slow < 0.75;
+  const hookPress = inp.hook && !p.hookHeld, cop = hookPress ? copInSight(G, inp.yaw, inp.pitch) : null;
+  if (cop) {
+    stunCop(G, cop, cop.type === 'riot' ? 1.8 : 3.2, 'MY HAT!'); h.zip = { a: eyeOf(p), b: [cop.pos[0], cop.pos[1] + 1.5, cop.pos[2]], t: 0.18 };
+    const dx = p.pos[0] - cop.pos[0], dz = p.pos[2] - cop.pos[2], d = Math.hypot(dx, dz) || 1, pull = Math.max(0, Math.min(3.5, d - 1.6));
+    for (let i = 0; i < 20; i++) { moveAxis(L, cop.pos, 0, dx / d * pull / 20); moveAxis(L, cop.pos, 2, dz / d * pull / 20); }
+    step(G, Object.assign({}, inp, { hook: false }), dt); p.hookHeld = true;
+  } else step(G, c && c.slow < 0.75 ? Object.assign({}, inp, { roll: false }) : inp, dt);
+  if (h.zip && (h.zip.t -= dt) <= 0) h.zip = null;
+  /* grab, or throw what you hold */
+  const grab = inp.grab && !h.grabHeld; h.grabHeld = inp.grab;
+  if (grab) {
+    if (c) {
+      const d = lookDir(inp.yaw, inp.pitch), heavy = c.slow < 0.75, v = heavy ? 6 : 12;
+      c.state = 'air'; c.pos = [p.pos[0] + d[0] * 0.7, p.pos[1] + 1.2, p.pos[2] + d[2] * 0.7];
+      if (hitBox(L, c.pos[0], c.pos[1], c.pos[2], null, 0.25, 0.4)) c.pos = [p.pos[0], p.pos[1] + 1.2, p.pos[2]];
+      c.vel = [d[0] * v + p.vel[0] * 0.5, d[1] * v + 3, d[2] * v + p.vel[2] * 0.5]; h.carry = c = null; G.events.push({ k: 'throw' });
+    } else { const l = lootNear(G); if (l) { l.state = 'held'; h.carry = c = l; releaseHook(G); G.events.push({ k: 'grab', id: l.id }); if (l.id === 'chicken') G.events.push({ k: 'cluck' }); } }
+  }
+  /* the bat: a cartoon bonk that sends them flying */
+  const swing = inp.swing && !h.swingHeld; h.swingHeld = inp.swing;
+  if (swing && !h.carry && !grab && h.swingT <= 0 && p.roll <= 0 && !p.mantle) {
+    h.swingT = 0.45; G.events.push({ k: 'swing' });
+    const fx = -Math.sin(inp.yaw), fz = -Math.cos(inp.yaw);
+    for (const q of h.cops) {
+      const dx = q.pos[0] - p.pos[0], dz = q.pos[2] - p.pos[2], d = Math.hypot(dx, dz);
+      if (d > 2.5 || Math.abs(q.pos[1] - p.pos[1]) > 1.6 || (d > 0.6 && (dx * fx + dz * fz) / d < 0.5) || !canSee(L, { pos: p.pos, yaw: inp.yaw, state: 'chase' }, { pos: q.pos })) continue;
+      if (q.stun > 0 && q.fly > 0) continue;
+      const hard = q.type === 'riot' || q.type === 'captain';
+      stunCop(G, q, hard ? 2 : 3.5, ['BONK!', 'MY NOSE!', 'OW OW OW', 'WHY A BAT?!'][h.bonks % 4]);
+      q.fly = 0.35; q.push = [fx * (hard ? 6 : 12), fz * (hard ? 6 : 12)]; q.vel[1] = hard ? 3 : 6; q.pops = 0.6;
+    }
+  }
+  /* things flying through the air */
+  for (const l of h.loot) {
+    if (l.state !== 'air') continue;
+    l.vel[1] -= CFG.gravity * dt; l.yaw += dt * 7;
+    let hit = null;
+    for (const a of [0, 2, 1]) { const b = moveAxis(L, l.pos, a, l.vel[a] * dt, 0.25, 0.4); if (b) { if (a === 1 && l.vel[1] < 0) hit = 'floor'; l.vel[a] *= -0.2; } }
+    for (const q of h.cops) if (q.stun <= 0 && Math.hypot(q.pos[0] - l.pos[0], q.pos[2] - l.pos[2]) < 0.9 && l.pos[1] - q.pos[1] > -0.4 && l.pos[1] - q.pos[1] < 2.1 && Math.hypot(l.vel[0], l.vel[2]) > 2) { stunCop(G, q, l.slow < 0.75 ? 6 : l.id === 'chicken' ? 4 : 3, l.id === 'chicken' ? 'GET IT OFF!' : l.id === 'piano' ? '...ow. A piano.' : 'OOF!'); l.vel[0] *= -0.2; l.vel[2] *= -0.2; hit = hit || 'cop'; }
+    if (hit && l.id === 'vase') { l.state = 'broken'; l.pos[1] = 0; G.events.push({ k: 'smash' }); for (const q of h.cops) if (q.state !== 'chase' && q.stun <= 0 && Math.hypot(q.pos[0] - l.pos[0], q.pos[2] - l.pos[2]) < 14) { q.state = 'look'; q.wait = 0; q.last = [l.pos[0], l.pos[2]]; say(q, 'WHAT WAS THAT?'); } }
+    else if (hit === 'floor' && Math.abs(l.vel[1]) < 2) { l.state = 'here'; l.vel = null; G.events.push({ k: 'thud' }); }
+  }
+  /* the chicken has its own ideas */
+  for (const l of h.loot) if (l.id === 'chicken' && l.state === 'here') { const a = Math.sin(h.t * 0.9) * 3 + Math.sin(h.t * 2.3); l.yaw = a; moveAxis(L, l.pos, 0, -Math.sin(a) * 0.9 * dt, 0.3, 0.6); moveAxis(L, l.pos, 2, -Math.cos(a) * 0.9 * dt, 0.3, 0.6); moveAxis(L, l.pos, 1, -4 * dt, 0.3, 0.6); if (Math.floor((h.t - dt) / 4) !== Math.floor(h.t / 4)) G.events.push({ k: 'cluck', far: Math.hypot(l.pos[0] - p.pos[0], l.pos[2] - p.pos[2]) }); }
+  /* the getaway: put things down in the ring, then leave */
+  const inRing = Math.hypot(p.pos[0] - RING[0], p.pos[2] - RING[1]) < 2.6 && p.pos[1] < 1.5;
+  for (const l of h.loot) { const held = l === h.carry; if ((held ? inRing : l.state === 'here' && Math.hypot(l.pos[0] - RING[0], l.pos[2] - RING[1]) < 2.6)) { l.state = 'saved'; if (held) h.carry = null; h.cash += l.worth; h.safeT = 0.8; G.events.push({ k: 'cash', v: l.worth }); } }
+  if (inRing && h.cash >= GOAL && !h.carry && h.safeT <= 0) { h.over = 'won'; h.overT = 0; G.events.push({ k: 'won' }); return; }
+  /* noise: running near a cop who has not noticed you yet */
+  if (h.alarm < 0 && p.grounded && Math.hypot(p.vel[0], p.vel[2]) > 7) for (const q of h.cops) if (q.state !== 'chase' && q.stun <= 0 && Math.hypot(q.pos[0] - p.pos[0], q.pos[2] - p.pos[2]) < 6) { if (q.state !== 'look') say(q, 'HUH?'); q.state = 'look'; q.wait = 0; q.last = [p.pos[0], p.pos[2]]; }
+  /* back-up arrives once the alarm is up */
+  if (h.alarm >= 0) {
+    h.alarm += dt;
+    const WAVES = [[1.5, 'cop', 'BACKUP IS HERE!'], [12, 'riot', 'RIOT SQUAD!'], [26, 'jetcop', 'I CAN FLY, PAL!'], [45, 'captain', 'NOBODY ROBS MY TOWN']];
+    if (h.waves < WAVES.length && h.alarm > WAVES[h.waves][0]) { const [, type, text] = WAVES[h.waves++], q = makeCop(type, 5 + h.waves * 1.2, 17); say(q, text); h.cops.push(q); G.events.push({ k: 'shout' }); }
+  }
+  for (const q of h.cops) copStep(G, q, dt);
+  /* getting caught: stay in a cop's grip too long. a roll gets you out */
+  let held = false;
+  for (const q of h.cops) if (q.stun <= 0 && p.roll <= 0 && Math.hypot(q.pos[0] - p.pos[0], q.pos[2] - p.pos[2]) < 1.05 && Math.abs(q.pos[1] - p.pos[1]) < 1.3 && canSee(L, q, p)) held = true;
+  if (p.roll > 0) for (const q of h.cops) if (q.stun <= 0 && Math.hypot(q.pos[0] - p.pos[0], q.pos[2] - p.pos[2]) < 1 && Math.abs(q.pos[1] - p.pos[1]) < 1.3) stunCop(G, q, q.type === 'riot' ? 1.2 : 2.5, 'WOAH!');
+  h.arrest = clamp0(h.arrest + (held ? dt / 0.9 : -dt / 0.7), 0, 1);
+  if (h.arrest >= 1) { h.over = 'busted'; h.overT = 0; if (h.carry) { h.carry.state = 'here'; h.carry.pos = p.pos.slice(); h.carry = null; } G.events.push({ k: 'busted' }); }
 }
 /* ===================== CORE_END ===================== */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -1146,7 +1328,8 @@ const LIFT = { airship: 6, cargo: 10, blimp: 8.8 };
 /* ships are drawn long along x, so their facing is only which end is the front */
 const faceOf = s => /airship|cargo|blimp/.test(s[0]) ? (s[4] < 0 ? Math.PI : 0) : s[4];
 /* ===================== the yard mesh ===================== */
-const G = createGame();
+let G = createGame();
+let yardG = null, place = 'yard';
 function yardMesh() {
   const M = new Mesher(), R = rng(77);
   bx(M, 0, -1.05, 0, YARD * 2, 2, YARD * 2, [0.42, 0.34, 0.3], MAT.rock, 0.3);
@@ -1162,6 +1345,11 @@ function yardMesh() {
     if (b.kind === 'wall') for (let i = 0; i < 90; i++) ball(M, x0 - 0.02, 0.4 + R() * (y1 - 0.7), z0 + 0.3 + R() * (z1 - z0 - 0.6), 0.12, 0.1, 0.17, [[1, 0.75, 0.2], [0.4, 0.9, 1], [1, 0.4, 0.3], [0.5, 1, 0.5]][i % 4], MAT.plain, 8);
     if (b.kind === 'tower') bx(M, cx, y1 + 0.01, cz, x1 - x0 + 0.3, 0.14, z1 - z0 + 0.3, [0.66, 0.46, 0.26], MAT.plank, 0.05);
   }
+  /* the doorway to the demo heist */
+  for (const s of [-1.25, 1.25]) bx(M, DOOR[0] + s, 1.5, DOOR[1], 0.4, 3, 0.4, [0.3, 0.2, 0.45], MAT.wood, 0.1);
+  bx(M, DOOR[0], 3.15, DOOR[1], 3.2, 0.45, 0.55, [0.3, 0.2, 0.45], MAT.wood, 0.12);
+  bx(M, DOOR[0], 0.02, DOOR[1], 2.2, 0.03, 1.6, [1, 0.72, 0.2], MAT.glow, 0.01);
+  for (const s of [-1.25, 1.25]) ball(M, DOOR[0] + s, 3.6, DOOR[1], 0.2, 0.2, 0.2, [1, 0.75, 0.25], MAT.glow, 10);
   /* every model that does not move */
   for (const s of SPOTS) {
     const fn = THINGS[s[0]]; if (!fn) continue;
@@ -1189,6 +1377,7 @@ const view = { third: false, bob: 0, dip: 0, dipV: 0, roll: 0, fov: 0, hook: 0, 
 let VW = { vp: ID, eye: [0, 0, 0] };
 const LOOP = { walk: 5, run: 9, climb: 6, hang: 2.2, idle: 1 };
 function actors() {
+  if (place === 'heist') return heistActors();
   const out = [], p = G.p;
   for (const s of SPOTS) {
     const [id, , x, z, yaw] = s;
@@ -1278,11 +1467,13 @@ function buildRope(from) {
   updateMesh(ropeMesh, M);
   return M4.chain(M4.trans(b[0], b[1], b[2]), M4.ry(Math.atan2(-d[0], -d[2])), M4.rx(Math.asin(clamp(d[1], -1, 1))), M4.scale(1.6, 1.6, 1.6));
 }
-const MOOD = { sun: norm([-0.4, 0.72, 0.42]), sunCol: [1.18, 1.04, 0.82], top: [0.14, 0.4, 0.82], hor: [0.72, 0.86, 0.98], low: [0.4, 0.58, 0.8], ambSky: [0.44, 0.52, 0.7], ambGround: [0.34, 0.28, 0.22], fog: 0.0036, night: 0 };
+const DAY = { sun: norm([-0.4, 0.72, 0.42]), sunCol: [1.18, 1.04, 0.82], top: [0.14, 0.4, 0.82], hor: [0.72, 0.86, 0.98], low: [0.4, 0.58, 0.8], ambSky: [0.44, 0.52, 0.7], ambGround: [0.34, 0.28, 0.22], fog: 0.0036, night: 0 };
+const DUSK = { sun: norm([0.35, 0.62, 0.55]), sunCol: [0.62, 0.62, 0.95], top: [0.03, 0.05, 0.16], hor: [0.34, 0.22, 0.44], low: [0.1, 0.09, 0.2], ambSky: [0.42, 0.44, 0.72], ambGround: [0.3, 0.22, 0.28], fog: 0.0045, night: 1 };
+let MOOD = DAY;
 function setFrameUniforms(prog, eye) {
   gl.uniform3fv(prog.u('uSun'), MOOD.sun); gl.uniform3fv(prog.u('uSunCol'), MOOD.sunCol); gl.uniform3fv(prog.u('uTop'), MOOD.top); gl.uniform3fv(prog.u('uHor'), MOOD.hor); gl.uniform3fv(prog.u('uLow'), MOOD.low);
   gl.uniform1i(prog.u('uNoise'), 3); if (prog === worldProg) { gl.uniform1i(prog.u('uTex'), 4); gl.uniform4f(prog.u('uTint'), 0, 0, 0, 0); }
-  gl.uniform1f(prog.u('uNight'), 0); gl.uniform1f(prog.u('uTime'), clock); gl.uniform3fv(prog.u('uEye'), eye);
+  gl.uniform1f(prog.u('uNight'), MOOD.night); gl.uniform1f(prog.u('uTime'), clock); gl.uniform3fv(prog.u('uEye'), eye);
 }
 function drawList(list) { for (const [mesh, m] of list) drawMesh(mesh, m); }
 function render(dt) {
@@ -1315,6 +1506,8 @@ function render(dt) {
   let from = muzzle;
   if (hl) { const kk = Math.tan(vfov / 2) / Math.tan(handFov / 2), rel = [0, 1, 2].map(i => muzzle[i] - eye[i]), c = o => rel[0] * camM[o] + rel[1] * camM[o + 1] + rel[2] * camM[o + 2]; const cx = c(0) * kk, cy = c(4) * kk, cz = c(8); from = [0, 1, 2].map(i => eye[i] + camM[i] * cx + camM[4 + i] * cy + camM[8 + i] * cz); }
   else from = [p.pos[0], p.pos[1] + 1.45, p.pos[2]];
+  if (hl && place === 'heist' && G.h.carry) { const l = G.h.carry, sc = l.id === 'piano' || l.id === 'sofa' ? 0.22 : l.id === 'safe' || l.id === 'statue' || l.id === 'painting' || l.id === 'gold' ? 0.28 : 0.42; hl.push([LOOTM[l.id], M4.chain(camM, M4.trans(0, -0.5 + Math.abs(Math.sin(p.stride)) * 0.02 * view.move, -0.95), M4.ry(0.5), M4.scale(sc, sc, sc))]); }
+  if (hl && place === 'heist' && !G.h.carry) { const u = swung(), k = u * u * (3 - 2 * u); hl.push([BAT, M4.chain(camM, M4.trans(lerp(0.27, -0.3, k), -0.34 + Math.sin(k * Math.PI) * 0.18, -0.57 - Math.sin(k * Math.PI) * 0.22), M4.rz(lerp(-0.35, 1.9, k)), M4.rx(lerp(-0.35, -1.25, Math.sin(k * Math.PI))), M4.scale(0.66, 0.66, 0.66))]); }
   const rope = buildRope(from);
   /* shadows */
   const R = 34, f = MOOD.sun, rt = norm(cross([0, 1, 0], f)), up = cross(f, rt), texel = 2 * R / SHADOW, c3 = a => p.pos[0] * a[0] + p.pos[1] * a[1] + p.pos[2] * a[2];
@@ -1323,7 +1516,7 @@ function render(dt) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFB); gl.viewport(0, 0, SHADOW, SHADOW);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
   curProg = depthProg; gl.useProgram(depthProg.p); gl.uniformMatrix4fv(depthProg.u('uVP'), false, shadowVP);
-  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); drawMesh(world); drawList(list); gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); drawMesh(sceneMesh); drawList(list); gl.disable(gl.POLYGON_OFFSET_FILL);
   /* the scene */
   gl.bindFramebuffer(gl.FRAMEBUFFER, RT.ms); gl.viewport(0, 0, RT.w, RT.h);
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
@@ -1332,8 +1525,10 @@ function render(dt) {
   gl.uniform3fv(worldProg.u('uAmbSky'), MOOD.ambSky); gl.uniform3fv(worldProg.u('uAmbGround'), MOOD.ambGround);
   gl.uniform1f(worldProg.u('uFog'), MOOD.fog); gl.uniform1f(worldProg.u('uPatch'), 0); gl.uniform1f(worldProg.u('uShadowOn'), 1); gl.uniform1f(worldProg.u('uObj'), 0);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(worldProg.u('uMap'), 0);
-  gl.uniform4fv(worldProg.u('uLightP[0]'), new Float32Array(32)); gl.uniform3fv(worldProg.u('uLightC[0]'), new Float32Array(24));
-  drawMesh(world);
+  const lp = new Float32Array(32), lc = new Float32Array(24);
+  if (place === 'heist') G.L.lights.forEach((l, i) => { const red = G.h.alarm >= 0 && i < 7 && Math.floor(clock * 3 + i) % 2 === 0, col = i === 7 ? [0.3, 1.1, 0.4] : red ? [1.2, 0.12, 0.12] : G.h.alarm >= 0 && i < 7 ? [0.15, 0.3, 1.2] : [1.15, 0.78, 0.42]; lp.set([l[0], l[1], l[2], 8], i * 4); lc.set(col, i * 3); });
+  gl.uniform4fv(worldProg.u('uLightP[0]'), lp); gl.uniform3fv(worldProg.u('uLightC[0]'), lc);
+  drawMesh(sceneMesh);
   gl.uniform1f(worldProg.u('uObj'), 1); drawList(list); gl.uniform1f(worldProg.u('uObj'), 0);
   if (rope && view.third) { drawMesh(ropeMesh); drawMesh(PARTS.hookHead, rope); }
   gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
@@ -1375,6 +1570,18 @@ function hear() {
     if (e.k === 'hook') { beep(900, 0.11, 'square', 0.05, 260); beep(1500, 0.06, 'triangle', 0.05); }
     if (e.k === 'miss') beep(170, 0.09, 'square', 0.04);
     if (e.k === 'mantle') beep(170, 0.2, 'triangle', 0.09, 260);
+    if (e.k === 'swing') beep(260, 0.16, 'sine', 0.09, 90);
+    if (e.k === 'grab') beep(520, 0.12, 'square', 0.05, 780);
+    if (e.k === 'throw') beep(420, 0.2, 'sawtooth', 0.05, 120);
+    if (e.k === 'thud') beep(80, 0.2, 'triangle', 0.14, 40);
+    if (e.k === 'bonk') { beep(190, 0.18, 'square', 0.09, 70); beep(620, 0.1, 'triangle', 0.06, 300); }
+    if (e.k === 'smash') for (let i = 0; i < 6; i++) beep(900 + Math.random() * 1600, 0.1 + Math.random() * 0.2, 'square', 0.04, 200);
+    if (e.k === 'cluck' && !(e.far > 12)) { beep(700, 0.07, 'square', 0.05, 950); setTimeout(() => beep(620, 0.1, 'square', 0.05, 380), 90); }
+    if (e.k === 'shout') beep(300, 0.25, 'sawtooth', 0.06, 420);
+    if (e.k === 'alarm') for (let i = 0; i < 8; i++) setTimeout(() => beep(i % 2 ? 620 : 840, 0.24, 'square', 0.05), i * 240);
+    if (e.k === 'cash') for (let i = 0; i < 3; i++) setTimeout(() => beep(880 + i * 290, 0.14, 'square', 0.05), i * 80);
+    if (e.k === 'won') for (let i = 0; i < 6; i++) setTimeout(() => beep([523, 659, 784, 1046, 784, 1046][i], 0.24, 'square', 0.06), i * 140);
+    if (e.k === 'busted') for (let i = 0; i < 3; i++) setTimeout(() => beep(300 - i * 70, 0.35, 'sawtooth', 0.07), i * 250);
   }
   G.events.length = 0;
 }
@@ -1382,6 +1589,7 @@ function project(x, y, z) { const m = VW.vp, w = m[3] * x + m[7] * y + m[11] * z
 const LABEL_Y = { piano: 2.1, statue: 2.7, painting: 2.6, heli: 3.8, copheli: 3.8, plane: 3.2, copjet: 3.2, airship: 9.2, cargo: 9.4, blimp: 9.2, crate: 2.3, safe: 2, sofa: 1.7, gold: 1.4, climb: 3.3, hang: 4.2, jump: 3.2, chicken: 1.4, dog: 1.4, bomb: 1.6, dynamite: 1.3, bigbomb: 1.8, bag: 1.4, vase: 2.2 };
 function ink(text, x, y, size, col, align) { H.font = 'bold ' + size + 'px "Ink Free","Segoe Print","Comic Sans MS",cursive'; H.textAlign = align || 'center'; H.textBaseline = 'middle'; H.lineJoin = 'round'; H.lineWidth = Math.max(3, size * 0.25); H.strokeStyle = '#1b1020'; H.strokeText(text, x, y); H.fillStyle = col || '#fff6dc'; H.fillText(text, x, y); }
 function overlay() {
+  if (place === 'heist') return heistOverlay();
   const w = hud.clientWidth, h = hud.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
   if (hud.width !== Math.round(w * d) || hud.height !== Math.round(h * d)) { hud.width = Math.round(w * d); hud.height = Math.round(h * d); }
   H.setTransform(d, 0, 0, d, 0, 0); H.clearRect(0, 0, w, h);
@@ -1396,6 +1604,7 @@ function overlay() {
     placed.push([x, yy, tw]); ink(s[1], x, yy, size);
   }
   if (!view.third) { const aim = aimHook(G.L, eyeOf(G.p), yaw, pitch, touch); H.beginPath(); H.arc(w / 2, h / 2, aim.ok ? 7 : 3.5, 0, 7); H.lineWidth = 2.5; H.strokeStyle = aim.ok ? '#6ff0ff' : 'rgba(255,255,255,0.8)'; H.stroke(); }
+  const dq = project(DOOR[0], 4.3, DOOR[1]); if (dq && dq[2] < 60) ink('PLAY THE HEIST DEMO ▸ walk in', dq[0] * w, dq[1] * h, clamp(220 / dq[2] + 9, 13, 22), '#ffd36a');
   const small = w < 760;
   ink('SKY HEIST', 14, 22, small ? 18 : 26, '#ffd36a', 'left'); ink('art yard', 14, small ? 42 : 48, small ? 12 : 15, '#fff6dc', 'left');
   if (!touch) ink(document.pointerLockElement ? 'WASD move · Shift sprint · Space jump · C roll · hold right click / E grapple · walk into the dotted wall to climb · V see yourself' : 'Click to play · WASD move · Shift sprint · Space jump · C roll · E grapple · V see yourself', w / 2, h - 18, w < 1100 ? 12 : 15);
@@ -1407,10 +1616,10 @@ function overlay() {
 let yaw = 0, pitch = 0, last = 0, acc = 0;
 const keys = {}, mouse = { r: false, drag: null };
 const stick = { id: null, x: 0, y: 0, bx: 100, by: 300 }, fingers = new Map();
-const buttons = () => { const w = hud.clientWidth, h = hud.clientHeight; return [{ k: 'jump', label: 'JUMP', x: w - 62, y: h - 70, r: 40 }, { k: 'hook', label: 'HOOK', x: w - 150, y: h - 56, r: 36 }, { k: 'roll', label: 'ROLL', x: w - 56, y: h - 164, r: 32 }, { k: 'sprint', label: 'RUN', x: w - 140, y: h - 140, r: 30 }, { k: 'view', label: 'VIEW', x: w - 46, y: 40, r: 28 }]; };
+const buttons = () => { const w = hud.clientWidth, h = hud.clientHeight; return [...(place === 'heist' ? [{ k: 'grab', label: G.h.carry ? 'THROW' : 'GRAB', x: w - 226, y: h - 62, r: 36 }, { k: 'exit', label: 'EXIT', x: w - 112, y: 40, r: 28 }, { k: 'swing', label: 'BAT', x: w - 236, y: h - 150, r: 36 }] : []), { k: 'jump', label: 'JUMP', x: w - 62, y: h - 70, r: 40 }, { k: 'hook', label: 'HOOK', x: w - 150, y: h - 56, r: 36 }, { k: 'roll', label: 'ROLL', x: w - 56, y: h - 164, r: 32 }, { k: 'sprint', label: 'RUN', x: w - 140, y: h - 140, r: 30 }, { k: 'view', label: 'VIEW', x: w - 46, y: 40, r: 28 }]; };
 const held = k => [...fingers.values()].some(f => f.k === k);
 const look = (dx, dy) => { yaw = Math.atan2(Math.sin(yaw - dx), Math.cos(yaw - dx)); pitch = clamp(pitch - dy, -1.45, 1.45); };
-addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyV' && !e.repeat) view.third = !view.third; keys[e.code] = true; wake(); });
+addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyV' && !e.repeat) view.third = !view.third; if (place === 'heist' && !e.repeat) { if (e.code === 'KeyQ') leave(); else if (e.code === 'KeyR' && G.h.over) enter(); } keys[e.code] = true; wake(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.r = false; fingers.clear(); stick.id = null; stick.x = stick.y = 0; });
 function wake() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { /* no sound */ } }
@@ -1418,15 +1627,16 @@ addEventListener('touchend', wake); addEventListener('click', wake);
 hud.addEventListener('contextmenu', e => e.preventDefault());
 hud.addEventListener('pointerdown', e => {
   e.preventDefault(); wake();
+  if (place === 'heist' && G.h.over && G.h.overT > 0.8) { const x = e.offsetX, y = e.offsetY, b = endButtons().find(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h); if (b) b.fn(); return; }
   if (e.pointerType === 'touch') {
     if (!touch) { touch = true; document.body.classList.add('touch'); }
     const x = e.offsetX, y = e.offsetY, b = buttons().find(b => Math.hypot(x - b.x, y - b.y) < b.r + 12);
-    if (b) { if (b.k === 'view') view.third = !view.third; fingers.set(e.pointerId, { k: b.k, x, y }); }
+    if (b) { if (b.k === 'view') view.third = !view.third; if (b.k === 'exit') { leave(); return; } fingers.set(e.pointerId, { k: b.k, x, y }); }
     else if (x < hud.clientWidth * 0.4 && stick.id === null) { stick.id = e.pointerId; stick.bx = clamp(x, 70, 260); stick.by = clamp(y, 90, hud.clientHeight - 70); }
     else fingers.set(e.pointerId, { k: 'look', x, y });
     return;
   }
-  if (e.button === 2) mouse.r = true; else mouse.drag = [e.clientX, e.clientY];
+  if (e.button === 2) mouse.r = true; else { mouse.drag = [e.clientX, e.clientY]; if (document.pointerLockElement === hud) mouse.l = true; }
   if (!document.pointerLockElement && hud.requestPointerLock) { try { const r = hud.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* stay with dragging */ } }
 });
 hud.addEventListener('pointermove', e => {
@@ -1437,26 +1647,135 @@ hud.addEventListener('pointermove', e => {
   }
   if (!document.pointerLockElement && mouse.drag) { look((e.clientX - mouse.drag[0]) * 0.005, (e.clientY - mouse.drag[1]) * 0.005); mouse.drag = [e.clientX, e.clientY]; }
 });
-const lift = e => { if (e.pointerType === 'touch') { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } fingers.delete(e.pointerId); return; } if (e.button === 2) mouse.r = false; else mouse.drag = null; };
+const lift = e => { if (e.pointerType === 'touch') { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } fingers.delete(e.pointerId); return; } if (e.button === 2) mouse.r = false; else { mouse.drag = null; mouse.l = false; } };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 addEventListener('mousemove', e => { if (document.pointerLockElement === hud) look((e.movementX || 0) * 0.0024, (e.movementY || 0) * 0.0024); });
 function readInput() {
   let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y;
   return { mx: clamp(mx, -1, 1), mz: clamp(mz, -1, 1), sprint: !!(keys.ShiftLeft || keys.ShiftRight || held('sprint') || Math.hypot(stick.x, stick.y) > 0.97), jump: !!(keys.Space || held('jump')),
-    roll: !!(keys.KeyC || keys.ControlLeft || held('roll')), hook: !!(keys.KeyE || mouse.r || held('hook')), hookAssist: touch, yaw, pitch };
+    roll: !!(keys.KeyC || keys.ControlLeft || held('roll')), hook: !!(keys.KeyE || mouse.r || held('hook')), hookAssist: touch, grab: !!(keys.KeyF || held('grab') || (mouse.l && place === 'heist' && G.h.carry)), swing: !!(mouse.l || keys.KeyX || held('swing')), yaw, pitch };
 }
 function tick(dt) {
   clock += dt;
   if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) look(((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 2.4 * dt, ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 2.4 * dt);
-  acc += dt; while (acc >= CFG.tick) { acc -= CFG.tick; step(G, readInput(), CFG.tick); }
+  acc += dt; while (acc >= CFG.tick) { acc -= CFG.tick; (place === 'heist' ? heistStep : step)(G, readInput(), CFG.tick); }
   hear();
+  if (place === 'yard' && Math.abs(G.p.pos[0] - DOOR[0]) < 0.9 && Math.abs(G.p.pos[2] - DOOR[1]) < 0.6 && G.p.pos[1] < 1) enter();
 }
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
   tick(dt); render(dt); adaptResolution(dt); overlay();
   requestAnimationFrame(frame);
 }
+/* ===================== the demo heist: what it looks like ===================== */
+function houseMesh(L) {
+  const M = new Mesher(), R = rng(9);
+  bx(M, 0, -1.05, 0, 40, 2, 40, [0.3, 0.46, 0.26], MAT.grass, 0.3);
+  /* floors inside, one colour a room, and the path to the door */
+  for (const [x0, x1, z0, z1, c, mat] of [[-4, 4, -14, 4, [0.72, 0.64, 0.5], MAT.stone], [-12, -4, -5, 4, [0.62, 0.4, 0.24], MAT.plank], [-12, -4, -14, -5, [0.46, 0.3, 0.2], MAT.plank], [4, 12, -6, 4, [0.8, 0.82, 0.84], MAT.stone], [4, 12, -14, -6, [0.6, 0.4, 0.46], MAT.cloth]]) bx(M, (x0 + x1) / 2, -0.02, (z0 + z1) / 2, x1 - x0, 0.08, z1 - z0, c, mat, 0.005);
+  bx(M, 0, 0.01, 11, 2.4, 0.04, 14, [0.6, 0.55, 0.5], MAT.stone, 0.01); bx(M, 0, 0.035, -5, 3, 0.02, 14, [0.62, 0.16, 0.18], MAT.cloth, 0.005);
+  const LOOK = { wall: [[0.82, 0.72, 0.58], MAT.stone], counter: [[0.36, 0.42, 0.5], MAT.wood], table: [WOODC, MAT.plank], desk: [DWOOD, MAT.wood], coffee: [WOODC, MAT.wood], bed: [[0.36, 0.3, 0.62], MAT.cloth], shelf: [DWOOD, MAT.wood], trunk: [[0.4, 0.28, 0.18], MAT.wood] };
+  for (const b of L.boxes) {
+    const look = LOOK[b.kind]; if (!look) continue;
+    const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+    M.box(b.min, b.max, look[0], look[1], 0.07);
+    if (b.kind === 'wall') { bx(M, cx, y1 + 0.06, cz, w + 0.16, 0.14, d + 0.16, [0.5, 0.2, 0.2], MAT.roof, 0.03); bx(M, cx, 0.14, cz, w + 0.04, 0.24, d + 0.04, DWOOD, MAT.wood, 0.02); }
+    if (b.kind === 'bed') { bx(M, x1 - 0.45, y1 + 0.12, cz, 0.6, 0.2, d * 0.7, WHITE, MAT.cloth, 0.08); bx(M, x1, y1 + 0.3, cz, 0.18, 0.9, d + 0.2, DWOOD, MAT.wood); }
+    if (b.kind === 'shelf') for (let i = 0; i < 18; i++) bx(M, x1 + 0.02, 0.4 + Math.floor(i / 6) * 0.65, z0 + 0.25 + (i % 6) * 0.38, 0.08, 0.4 + R() * 0.15, 0.24, [0.3 + R() * 0.6, 0.2 + R() * 0.4, 0.2 + R() * 0.5], MAT.cloth, 0.02);
+    if (b.kind === 'trunk') for (let i = 0; i < 3; i++) lathe(M, cx, y1 - 0.5 + i * 0.85, cz, [[0, 1.5 - i * 0.35], [1.4, 0.05]], 9, [0.1 + i * 0.02, 0.3 + i * 0.04, 0.2], MAT.leaf);
+  }
+  /* windows, lamps and pictures */
+  for (const x of [-9, -5.5, 5.5, 9]) { bx(M, x, 1.8, 4.23, 1.5, 1.2, 0.05, [1, 0.8, 0.4], MAT.glow, 0.01); bx(M, x, 1.8, 4.27, 0.08, 1.25, 0.04, DWOOD, MAT.wood); bx(M, x, 1.8, 4.27, 1.55, 0.08, 0.04, DWOOD, MAT.wood); }
+  for (const l of L.lights.slice(0, 6)) ball(M, l[0], 3.15, l[2], 0.22, 0.18, 0.22, [1, 0.85, 0.5], MAT.glow, 10);
+  /* the getaway: your helicopter and the drop ring */
+  const from = M.v.length; THINGS.heli(M); xform(M, from, M4.chain(M4.trans(-11.7, 0, 13.9), M4.ry(2.2)));
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; ball(M, RING[0] + Math.cos(a) * 2.6, 0.08, RING[1] + Math.sin(a) * 2.6, 0.13, 0.08, 0.13, i % 2 ? [0.4, 1, 0.5] : [1, 0.85, 0.3], MAT.glow, 8); }
+  for (let i = -20; i <= 20; i += 2) for (const [x, z] of [[i, -20], [i, 20], [-20, i], [20, i]]) lathe(M, x, 0, z, [[0, 0.12], [1.1, 0.09], [1.3, 0.001]], 8, DWOOD, MAT.wood);
+  for (const s of [-1, 1]) for (const y of [0.5, 0.9]) { bx(M, 0, y, s * 20, 40, 0.09, 0.07, WOODC, MAT.wood); bx(M, s * 20, y, 0, 0.07, 0.09, 40, WOODC, MAT.wood); }
+  return M;
+}
+const LOOTM = {};
+for (const l of LOOTS) LOOTM[l[0]] = part(m => THINGS[l[0]](m));
+const SHARDS = part(m => { for (let i = 0; i < 14; i++) bx(m, Math.sin(i * 7) * 0.6, 0.04, Math.cos(i * 3) * 0.6, 0.18, 0.06, 0.12, i % 3 ? WHITE : [0.16, 0.32, 0.82], MAT.plain, 0.01); });
+const batShape = m => { stick2(m, [0, 0, 0], [0, 0.34, 0], 0.028, 0.03, DWOOD, MAT.wood); stick2(m, [0, 0.34, 0], [0, 0.92, 0], 0.038, 0.072, [0.8, 0.45, 0.16], MAT.wood, 12); ball(m, 0, 0.93, 0, 0.074, 0.05, 0.074, [0.8, 0.45, 0.16], MAT.wood, 10); ball(m, 0, -0.01, 0, 0.045, 0.028, 0.045, DWOOD, MAT.wood, 8); for (const y of [0.06, 0.11, 0.16]) lathe(m, 0, y, 0, [[0, 0.035], [0.025, 0.035]], 10, REDC, MAT.cloth); };
+const BAT = part(batShape);
+/* how far through a swing you are, 0 = winding up, 1 = followed through */
+const swung = () => G.h.swingT > 0 ? Math.min(1, (0.45 - G.h.swingT) / 0.2) : 0;
+const BEAM = part(m => { const d = [0.45, 1, 0.55]; bx(m, 0, 0, 0, 0.14, 0.34, 0.14, d, MAT.glow, 0.05); });
+let houseM = null, sceneMesh = world;
+function heistActors() {
+  const out = [], h = G.h, p = G.p;
+  for (const l of h.loot) {
+    if (l.state === 'held') continue;
+    if (l.state === 'broken') { out.push([SHARDS, M4.trans(l.pos[0], l.pos[1], l.pos[2])]); continue; }
+    let [x, y, z] = l.pos;
+    if (l.state === 'saved') { const i = h.loot.filter(q => q.state === 'saved').indexOf(l); x = RING[0] - 1.4 + (i % 3) * 1.4; z = RING[1] - 1.2 + Math.floor(i / 3) * 1.3; y = 0; if (h.over === 'won') y += h.overT * h.overT * 1.5; }
+    const sc = l.state === 'saved' ? 0.6 : 1;
+    out.push([LOOTM[l.id], M4.chain(M4.trans(x, y, z), M4.ry(l.yaw), M4.scale(sc, sc, sc))]);
+    if (l.state === 'here') out.push([BEAM, M4.chain(M4.trans(x, y + (LABEL_Y[l.id] || 2.2) - 0.55 + Math.sin(clock * 3 + x) * 0.08, z), M4.ry(clock * 2), M4.rz(0.78))]);
+  }
+  for (const c of h.cops) {
+    const moving = c.stride > 0, P = c.stun > 0 ? pose('jump', clock) : c.type === 'jetcop' && c.pos[1] > 0.1 ? pose('hang', clock * 2) : moving ? pose(c.state === 'chase' ? 'run' : 'walk', c.stride) : pose('idle', clock + c.pos[0]);
+    if (c.stun > 0 && c.pos[1] < 0.3) { P.y = 0.24; P.spin = 1.45; P.arm = [[2.6, 0.9], [2.6, 0.9]]; }
+    person(out, PEOPLE[c.type], c.pos[0], c.pos[1], c.pos[2], c.yaw, P);
+    if (c.stun > 0) for (let i = 0; i < 3; i++) out.push([BEAM, M4.chain(M4.trans(c.pos[0] + Math.cos(clock * 5 + i * 2.1) * 0.45, c.pos[1] + (c.pos[1] < 0.3 ? 0.9 : 2.1), c.pos[2] + Math.sin(clock * 5 + i * 2.1) * 0.45), M4.rz(0.78), M4.scale(0.6, 0.3, 0.6))]);
+  }
+  const hy = h.over === 'won' ? h.overT * h.overT * 1.5 : 0;
+  out.push([ROTOR, M4.chain(M4.trans(-11.7, 3.08 + hy, 13.9), M4.ry(clock * (h.cash >= GOAL ? 16 : 5)))]);
+  if (view.third && h.over !== 'won') { const P = myPose(); if (h.carry) P.arm = [[2.9, 0.35], [2.9, 0.35]]; if (!h.carry && h.swingT > 0) { const u = swung(); P.arm = [P.arm[0], [1.6, 1.3 - u * 2.2]]; P.elbow = [P.elbow[0], 0.2]; } person(out, PEOPLE.crew0, p.pos[0], p.pos[1], p.pos[2], p.yaw, P); if (!h.carry) { const u = swung(); out.push([BAT, M4.chain(M4.trans(p.pos[0], p.pos[1] + 0.9, p.pos[2]), M4.ry(p.yaw + (h.swingT > 0 ? lerp(-1.4, 1.4, u) : -0.3)), M4.trans(0.15, 0, -0.45), M4.rx(h.swingT > 0 ? -1.5 : -0.5))]); } if (h.carry) out.push([LOOTM[h.carry.id], M4.chain(M4.trans(p.pos[0], p.pos[1] + 2, p.pos[2]), M4.ry(p.yaw), M4.scale(0.55, 0.55, 0.55))]); }
+  return out;
+}
+/* ---------- in and out ---------- */
+function enter() {
+  if (place === 'yard') yardG = G;
+  G = createHeist(); place = 'heist'; MOOD = DUSK; view.third = false; view.dip = view.dipV = 0;
+  if (!houseM) houseM = makeMesh(houseMesh(G.L)); sceneMesh = houseM;
+  yaw = -0.35; pitch = 0.04; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; fingers.clear();
+}
+function leave() {
+  if (place !== 'heist') return;
+  G = yardG; place = 'yard'; MOOD = DAY; sceneMesh = world;
+  G.p.pos = [DOOR[0] - 2.5, 0.01, DOOR[1] + 3]; G.p.vel = [0, 0, 0]; G.p.hook = null; G.events.length = 0; yaw = 0; pitch = 0.05;
+  for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; fingers.clear();
+}
+const endButtons = () => { const w = hud.clientWidth, h = hud.clientHeight, bw = Math.min(200, w * 0.4); return [{ label: 'PLAY AGAIN (R)', x: w / 2 - bw - 8, y: h * 0.66, w: bw, h: 52, fn: enter }, { label: 'BACK TO YARD (Q)', x: w / 2 + 8, y: h * 0.66, w: bw, h: 52, fn: leave }]; };
+const money = v => '$' + v.toLocaleString('en-US');
+function heistOverlay() {
+  const w = hud.clientWidth, h = hud.clientHeight, d = Math.min(2, window.devicePixelRatio || 1), Q = G.h, p = G.p, small = w < 760;
+  if (hud.width !== Math.round(w * d) || hud.height !== Math.round(h * d)) { hud.width = Math.round(w * d); hud.height = Math.round(h * d); }
+  H.setTransform(d, 0, 0, d, 0, 0); H.clearRect(0, 0, w, h);
+  if (Q.over) {
+    if (Q.overT < 0.8) return;
+    if (document.pointerLockElement) document.exitPointerLock();
+    H.fillStyle = 'rgba(15,10,35,0.66)'; H.fillRect(0, 0, w, h);
+    const won = Q.over === 'won';
+    ink(won ? 'YOU GOT AWAY!' : 'BUSTED!', w / 2, h * 0.24, small ? 40 : 62, won ? '#7dff9a' : '#ff6a5a');
+    ink(won ? money(Q.cash) + ' stolen in ' + Math.floor(Q.t / 60) + ':' + ('0' + Math.floor(Q.t % 60)).slice(-2) : 'You had ' + money(Q.cash) + ' of ' + money(GOAL), w / 2, h * 0.4, small ? 19 : 26, '#ffd36a');
+    ink('Cops bonked: ' + Q.bonks, w / 2, h * 0.5, small ? 16 : 20);
+    for (const b of endButtons()) { H.fillStyle = 'rgba(255,200,80,0.92)'; H.beginPath(); H.roundRect ? H.roundRect(b.x, b.y, b.w, b.h, 12) : H.rect(b.x, b.y, b.w, b.h); H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); ink(touch ? b.label.replace(/ \(.\)/, '') : b.label, b.x + b.w / 2, b.y + b.h / 2, small ? 13 : 17); }
+    return;
+  }
+  const at = (x, y, z, text, size, col) => { const q = project(x, y, z); if (!q) return; const sx = q[0] * w, sy = q[1] * h; if (sx < 0 || sx > w || sy < 90 || sy > h) return; const dir = [x - VW.eye[0], y - VW.eye[1], z - VW.eye[2]], len = Math.hypot(...dir); if (len > 1.5 && raycast(G.L, VW.eye, dir.map(v => v / len), len - 0.6)) return; ink(text, sx, sy, clamp(size * 10 / q[2] + 8, 11, size + 4), col); };
+  for (const c of Q.cops) if (c.pops > 0) at(c.pos[0] + 0.3, c.pos[1] + 1.5, c.pos[2], 'POW!', 40, '#ffd36a');
+  for (const c of Q.cops) { if (c.sayT > 0) at(c.pos[0], c.pos[1] + 2.45, c.pos[2], c.say, 17, '#fff'); else if (c.seen > 0 && c.state !== 'chase') at(c.pos[0], c.pos[1] + 2.4, c.pos[2], '?', 26, '#ffd36a'); else if (c.state === 'chase' && c.stun <= 0) at(c.pos[0], c.pos[1] + 2.4, c.pos[2], '!', 26, '#ff6a5a'); }
+  for (const l of Q.loot) if (l.state === 'here' && Math.hypot(l.pos[0] - p.pos[0], l.pos[2] - p.pos[2]) < 7) at(l.pos[0], l.pos[1] + (LABEL_Y[l.id] || 2.2), l.pos[2], l.name + '  ' + money(l.worth), 15, '#ffe9a8');
+  at(RING[0], 1.6, RING[1], Q.cash >= GOAL ? 'ESCAPE HERE!' : 'DROP LOOT HERE', 20, '#7dff9a');
+  /* where the ring is, when it is off screen */
+  if (Q.carry || Q.cash >= GOAL) { const turn = Math.atan2(Math.sin(Math.atan2(-(RING[0] - p.pos[0]), -(RING[1] - p.pos[2])) - yaw), Math.cos(Math.atan2(-(RING[0] - p.pos[0]), -(RING[1] - p.pos[2])) - yaw)); H.save(); H.translate(w / 2, 88); H.rotate(-turn); H.beginPath(); H.moveTo(0, -16); H.lineTo(12, 10); H.lineTo(0, 4); H.lineTo(-12, 10); H.closePath(); H.fillStyle = '#7dff9a'; H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); H.restore(); }
+  ink(money(Q.cash) + ' / ' + money(GOAL), 14, 24, small ? 19 : 27, Q.cash >= GOAL ? '#7dff9a' : '#ffd36a', 'left');
+  ink(Q.cash >= GOAL ? 'Get to the green ring!' : 'Steal ' + money(GOAL) + ' of stuff', 14, small ? 45 : 52, small ? 12 : 15, '#fff6dc', 'left');
+  if (Q.alarm >= 0) ink('ALARM!', w / 2, 30, small ? 20 : 28, Math.floor(clock * 4) % 2 ? '#ff5a4a' : '#6aa8ff'); else ink('Sneak. They have not seen you yet.', w / 2, 30, small ? 11 : 15, '#c9d8ff');
+  const l = !Q.carry && lootNear(G);
+  if (l) ink((touch ? 'GRAB' : 'F') + ': grab the ' + l.name, w / 2, h / 2 + 50, small ? 15 : 19, '#ffd36a');
+  else if (Q.carry) ink((touch ? 'THROW' : 'F') + ': throw it' + (Q.carry.slow < 0.75 ? '  (heavy!)' : ''), w / 2, h / 2 + 50, small ? 13 : 16);
+  if (Q.arrest > 0.02) { const bw = Math.min(320, w * 0.6); H.fillStyle = 'rgba(20,10,30,0.7)'; H.fillRect(w / 2 - bw / 2, h * 0.3, bw, 18); H.fillStyle = '#ff5a4a'; H.fillRect(w / 2 - bw / 2, h * 0.3, bw * Q.arrest, 18); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.strokeRect(w / 2 - bw / 2, h * 0.3, bw, 18); ink('GRABBED! ROLL AWAY!', w / 2, h * 0.3 - 18, small ? 18 : 24, '#ff8a7a'); }
+  if (Q.zip) { const a = project(...Q.zip.a.map((v, i) => i === 1 ? v - 0.4 : v)), b = project(...Q.zip.b); if (b) { H.beginPath(); H.moveTo(w * 0.34, h * 0.86); H.lineTo(b[0] * w, b[1] * h); H.lineWidth = 6; H.strokeStyle = '#3a2414'; H.stroke(); H.lineWidth = 3; H.strokeStyle = '#f2b852'; H.stroke(); } }
+  if (!view.third) { const aim = copInSight(G, yaw, pitch) || aimHook(G.L, eyeOf(p), yaw, pitch, touch).ok; H.beginPath(); H.arc(w / 2, h / 2, aim ? 7 : 3.5, 0, 7); H.lineWidth = 2.5; H.strokeStyle = aim ? '#6ff0ff' : 'rgba(255,255,255,0.8)'; H.stroke(); }
+  if (!touch) ink(document.pointerLockElement ? 'Click swing bat · F grab & throw · E / right click grapple (yanks cops) · C roll · Shift sprint · Q leave' : 'Click to play · WASD move · click swing bat · F grab & throw · E grapple · C roll · Q leave', w / 2, h - 18, w < 1100 ? 12 : 15);
+  else for (const b of buttons()) { H.beginPath(); H.arc(b.x, b.y, b.r, 0, 7); H.fillStyle = held(b.k) ? 'rgba(255,220,120,0.6)' : 'rgba(30,20,50,0.45)'; H.fill(); H.lineWidth = 3; H.strokeStyle = 'rgba(255,245,215,0.8)'; H.stroke(); ink(b.label, b.x, b.y, 13); }
+  if (touch) { H.beginPath(); H.arc(stick.bx, stick.by, 52, 0, 7); H.lineWidth = 3; H.strokeStyle = 'rgba(255,245,215,0.55)'; H.stroke(); H.beginPath(); H.arc(stick.bx + stick.x * 36, stick.by - stick.y * 36, 24, 0, 7); H.fillStyle = 'rgba(255,245,215,0.45)'; H.fill(); }
+}
 pitch = 0.06;
-window.SH = { G, view, keys, SPOTS, set: (y, p, pos) => { yaw = y; pitch = p; if (pos) { G.p.pos = pos.slice(); G.p.vel = [0, 0, 0]; } }, frame: dt => { tick(dt || 0.016); render(dt || 0.016); overlay(); } };
+window.SH = { get G() { return G; }, get place() { return place; }, enter, leave, view, keys, SPOTS, set: (y, p, pos) => { yaw = y; pitch = p; if (pos) { G.p.pos = pos.slice(); G.p.vel = [0, 0, 0]; } }, frame: dt => { tick(dt || 0.016); render(dt || 0.016); overlay(); } };
 requestAnimationFrame(frame);
 </script></body></html>
