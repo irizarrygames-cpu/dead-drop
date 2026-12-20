@@ -2338,10 +2338,11 @@ function hostHears(G, m, from) {
 const clamp0 = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /* ---------- route follower: used by the level test (and ?auto) to prove every level can be finished ---------- */
-function makeBot(G) {
+function makeBot(G, route) {
   const S = { i: 0, t: 0, phase: 0, jumpT: 0, yaw: G.p.yaw, pitch: 0 };
+  const path = route || G.L.route;
   S.input = dt => {
-    const p = G.p, a = G.L.route[S.i];
+    const p = G.p, a = path[S.i];
     const inp = { mx: 0, mz: 0, sprint: false, jump: false, hook: false, yaw: S.yaw, pitch: S.pitch };
     if (!a) return inp;
     S.t += dt; S.jumpT = Math.max(0, S.jumpT - dt);
@@ -2407,6 +2408,111 @@ function makeBot(G) {
   };
   return S;
 }
+/* ---------- one tap grapple, for phones ----------
+   Works out what the player needs to grab, then flies them there. */
+const seeFrom = (L, from, to) => { const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], len = Math.hypot(d[0], d[1], d[2]) || 1, h = raycast(L, from, [d[0] / len, d[1] / len, d[2] / len], len + 0.6); return h && Math.hypot(h.p[0] - to[0], h.p[1] - to[1], h.p[2] - to[2]) < 1.3 ? h : null; };
+/* every hook the map's own path uses, with where you start from and where you land */
+function crossings(L) {
+  if (L.cross) return L.cross;
+  L.cross = [];
+  let from = L.start;
+  for (const a of L.route) {
+    if (a.hook) L.cross.push({ from, hook: a.hook, to: a.to, step: a });
+    if (a.to) from = a.to;
+  }
+  return L.cross;
+}
+/* 1. the next crossing: you are at its near side and have not landed on the far side yet */
+function grabCrossing(G) {
+  const p = G.p, L = G.L, found = [];
+  for (const c of crossings(L)) {
+    const near = Math.hypot(p.pos[0] - c.from[0], p.pos[2] - c.from[2]);
+    if (near >= 15 || Math.abs(p.pos[1] - c.from[1]) > 2.5) continue;
+    const toX = c.to[0] - c.from[0], toZ = c.to[2] - c.from[2], len = Math.hypot(toX, toZ) || 1;
+    /* how far along the crossing you already are */
+    const along = ((p.pos[0] - c.from[0]) * toX + (p.pos[2] - c.from[2]) * toZ) / len;
+    if (along > 3 && p.pos[1] > c.from[1] - 0.5 && Math.hypot(p.pos[0] - c.to[0], p.pos[2] - c.to[2]) < len - 3) continue;
+    const eye = [c.from[0], c.from[1] + CFG.eye, c.from[2]];
+    if (!seeFrom(L, eye, c.hook)) continue;
+    let route = null;
+    if (near < 1.6) route = [Object.assign({}, c.step, { air: true })];
+    else if (floorBetween(L, p.pos, [c.from[0], p.pos[1], c.from[2]], 0.34) && Math.abs(p.pos[1] - c.from[1]) < 0.6) route = [{ to: c.from }, c.step];
+    else if (seeFrom(L, eyeOf(p), c.hook) && near < 5) route = [Object.assign({}, c.step, { air: true })];
+    if (!route) continue;
+    found.push({ value: near, kind: 'crossing', mark: c.hook, route, to: c.to });
+  }
+  return found.sort((a, b) => a.value - b.value);
+}
+/* 2. a ledge: somewhere with real floor on top that you can swing up to */
+function grabLedge(G, yaw) {
+  const p = G.p, L = G.L, eye = eyeOf(p), air = !p.grounded;
+  const feet = p.pos[1], seen = new Set(), found = [];
+  const spread = air ? Math.PI : 1.6;
+  for (let i = 0; i < 25; i++) {
+    const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) / 12 * spread;
+    for (const pitch of [-0.25, -0.08, 0.06, 0.2, 0.36, 0.55, 0.8]) {
+      const h = raycast(L, eye, lookDir(yaw + turn, pitch), CFG.hookRange * 0.85);
+      if (!h || h.t < 3 || !h.box.hook || h.n[1] !== 0 || h.box.mat === 'rune' || h.box.cont || h.box.hidden || h.box.mover || h.box.vis) continue;
+      const top = h.box.max[1];
+      if (!air && top < feet + 0.8) continue;
+      const side = h.n[0] ? 2 : 0, along = Math.round(h.p[side]);
+      const key = h.box.min.join() + h.n.join() + along;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      /* the landing: a step in from the lip, with floor under it and room to stand */
+      const land = [h.p[0] - h.n[0] * 1.2, top, h.p[2] - h.n[2] * 1.2];
+      if (!freeAt(L, land[0], land[1] + 0.02, land[2]) || !hitBox(L, land[0], land[1] - 0.4, land[2], null, 0.2, 0.35)) continue;
+      const lip = [h.p[0], top - 0.3, h.p[2]];
+      if (!seeFrom(L, eye, lip)) continue;
+      const value = Math.abs(turn) * (air ? 0.3 : 2) + h.t * 0.04 + (air ? Math.max(0, top - feet - 3) * 0.3 : Math.abs(top - feet - 3) * 0.05);
+      found.push({ value, kind: 'ledge', mark: lip, to: land, route: [{ hook: lip, to: land, air: true }] });
+    }
+  }
+  return found.sort((a, b) => a.value - b.value);
+}
+/* try a plan out unseen: does it end standing where it meant to? */
+function rehearse(G, plan) {
+  const movers = G.L.movers.map(m => ({ from: m.from, to: m.to, size: m.size, period: m.period, phase: m.phase, pos: m.pos.slice(), delta: [0, 0, 0], box: { min: m.box.min.slice(), max: m.box.max.slice(), mat: m.box.mat, hook: true } }));
+  for (const m of movers) m.box.mover = m;
+  const L = Object.assign({}, G.L, { movers, zones: [], checks: G.L.checks.map(c => Object.assign({}, c)), glims: G.L.glims.map(g => Object.assign({}, g)) });
+  const p = Object.assign({}, G.p, { pos: G.p.pos.slice(), vel: G.p.vel.slice(), hook: null, mantle: null, hookHeld: false, ground: G.p.ground && !G.p.ground.mover ? G.p.ground : null });
+  const S = Object.assign({}, G, { L, p, events: [], out: [], zombies: [], drops: [], shots: [], peers: null, guest: false, peaceful: true, done: false, whip: null, lives: 1e9, stats: Object.assign({}, G.stats), inv: Object.assign({}, G.inv), prevKeys: {}, missions: G.missions.map(m => Object.assign({}, m)) });
+  const A = makeAuto(S, plan), falls = S.falls;
+  for (let i = 0; !A.over && i < 9 / CFG.tick; i++) { step(S, A.input(CFG.tick), CFG.tick); S.events.length = 0; if (S.falls !== falls) return false; }
+  for (let i = 0; i < 1.2 / CFG.tick; i++) { step(S, { mx: 0, mz: 0, yaw: p.yaw, pitch: 0 }, CFG.tick); S.events.length = 0; if (S.falls !== falls) return false; }
+  const q = S.p;
+  return q.grounded && !hitBox(L, q.pos[0], q.pos[1], q.pos[2]) && Math.hypot(q.pos[0] - plan.to[0], q.pos[2] - plan.to[2]) < (plan.kind === 'crossing' ? 6 : 3.5) && q.pos[1] > plan.to[1] - 1;
+}
+function autoGrab(G, yaw) {
+  if (G.benched || G.done) return null;
+  const air = !G.p.grounded;
+  const list = air ? grabLedge(G, yaw).slice(0, 5).concat(grabCrossing(G).slice(0, 1)) : grabCrossing(G).slice(0, 3).concat(grabLedge(G, yaw).slice(0, 5));
+  if (!G.tried || G.triedL !== G.L) { G.tried = new Map(); G.triedL = G.L; }
+  for (const plan of list) {
+    /* the same swing from the same spot need only be rehearsed once */
+    const key = plan.mark.map(v => Math.round(v * 2)).join() + '/' + G.p.pos.map(v => Math.round(v * 2)).join() + plan.route.length;
+    let good = air ? undefined : G.tried.get(key);
+    if (good === undefined) { good = rehearse(G, plan); if (G.tried.size > 200) G.tried.clear(); G.tried.set(key, good); }
+    if (good) return plan;
+  }
+  return null;
+}
+/* fly the plan. it is over when you have landed, fallen, or got nowhere */
+function makeAuto(G, plan) {
+  const bot = makeBot(G, plan.route);
+  const A = { plan, over: false, t: 0, still: 0, falls: G.falls, mark: plan.mark, last: G.p.pos.slice() };
+  A.input = dt => {
+    const p = G.p;
+    A.t += dt;
+    if (Math.hypot(p.pos[0] - A.last[0], p.pos[1] - A.last[1], p.pos[2] - A.last[2]) > 0.6) { A.last = p.pos.slice(); A.still = 0; } else A.still += dt;
+    const inp = bot.input(dt);
+    const down = p.grounded && !p.hook && !p.mantle && A.t > 0.4 && Math.hypot(p.pos[0] - plan.to[0], p.pos[2] - plan.to[2]) < 2.2 && Math.abs(p.pos[1] - plan.to[1]) < 1;
+    if (bot.i >= plan.route.length || down || G.falls !== A.falls || A.t > 7 || A.still > 1.4) A.over = true;
+    return inp;
+  };
+  return A;
+}
+
 /* ===================== CORE_END ===================== */
 
 /* ===================== math ===================== */
@@ -4112,7 +4218,7 @@ function dressUp() {
 }
 
 /* ===================== accounts (the same names and passwords as Dead Drop) ===================== */
-const VERSION = '2026-12-19-lives';
+const VERSION = '2026-12-19-autohook';
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -4792,6 +4898,7 @@ walk (push far to run)|caminar (empuja más para correr)
 Right thumb|Pulgar derecho
 drag to look|arrastra para mirar
 HOOK|GANCHO
+tap: grapple there for you|toca: te engancha solo
 hold to grapple|mantén para engancharte
 JUMP|SALTO
 jump, or fling off the rope|saltar o soltarte de la cuerda
@@ -4882,6 +4989,8 @@ or|o
 Add to Home screen|Añadir a pantalla de inicio
 Or keep the whole game as one file for a computer. Open it in your browser to play.|O guarda todo el juego en un archivo para ordenador. Ábrelo en tu navegador para jugar.
 Save the game file|Guardar el archivo del juego
+Nothing to grab here|Aquí no hay dónde engancharse
+One tap on HOOK takes you where you need to go.|Un toque en GANCHO te lleva a donde toca.
 Last life!|¡Última vida!
 Out of lives. Watching your friends.|Sin vidas. Mirando a tus amigos.
 Out of lives. The stage starts over.|Sin vidas. El nivel vuelve a empezar.
@@ -4968,7 +5077,7 @@ set it off!|¡detonar!
 pry the crate|abrir la caja
 shove|empuje
 loading|cargando
-Left thumb walks, right thumb looks. Hold HOOK to grapple. Aim at a zombie and the gun fires by itself.|Pulgar izquierdo camina, derecho mira. Mantén GANCHO. Apunta a un zombi y el arma dispara sola.`);
+Left thumb walks, right thumb looks. Tap HOOK to grapple. Aim at a zombie and the gun fires by itself.|Pulgar izquierdo camina, derecho mira. Toca GANCHO. Apunta a un zombi y el arma dispara sola.`);
 /* the adjectives in map names, written so they fit any land */
 const ES_ADJ = { Mournful: 'del Lamento', Crooked: 'del Recodo', Drowned: 'del Diluvio', Cinder: 'de las Cenizas', 'Widow\u2019s': 'de la Viuda', Rusted: 'del Óxido', Silent: 'del Silencio', Thistle: 'del Cardo', Ashen: 'del Humo', Gallant: 'del Valor', Broken: 'de las Ruinas', Lantern: 'del Farol', Raven: 'del Cuervo', Bitter: 'de la Amargura' };
 /* phrases with a number or a name inside */
@@ -5055,10 +5164,12 @@ let prevPos = G.p.pos.slice(), camDip = 0, camDipV = 0, roll = 0, speedFx = 0, f
 let recoil = 0, recoilV = 0, camKick = 0, fovPunch = 0, rollKick = 0, heat = 0, shotCount = 0, hitstop = 0, screenFlash = 0, pendingBrass = [], bolt = 0, smokeT = 0, weatherT = 0, boltT = 0, flashT = 0, hitMark = 0, hitHead = false, hurtFx = 0, hurtFrom = null, pageText = '', pageT = 0, shake = 0, wheel = 0, noteCache = null, noteKey = '', VPlast = null;
 const keys = {}, taps = {}, mouse = { l: false, r: false, drag: false, x: 0, y: 0, tap: false };
 const fingers = new Map(), stick = { x: 0, y: 0 };
+let auto = null, grab = null, grabT = 0;
+const oneTap = () => touch && settings.assist > 0;
 const best = (() => { try { return JSON.parse(localStorage.getItem('lanternline_best') || '{}'); } catch (e) { return {}; } })();
 const fmt = t => Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(1);
 
-function clearInput() { fingers.clear(); stick.x = stick.y = 0; for (const k in keys) keys[k] = false; for (const k in taps) taps[k] = false; mouse.l = mouse.r = mouse.drag = mouse.tap = false; wheel = 0; }
+function clearInput() { auto = null; fingers.clear(); stick.x = stick.y = 0; for (const k in keys) keys[k] = false; for (const k in taps) taps[k] = false; mouse.l = mouse.r = mouse.drag = mouse.tap = false; wheel = 0; }
 
 /* what you have earned: the furthest stage you have reached, and the guns you chose to carry */
 const readArsenal = () => {
@@ -5101,6 +5212,7 @@ function partyLevel(m) {
 function newRun() { run = { stage: 1, seed: Math.floor(Math.random() * 1e6), guns: [0] }; saveRun(); loadStage(); }
 function loadLevel(i, opt) {
   const arsenal = readArsenal();
+  auto = null; grab = null;
   G = createGame(i, Object.assign({ slots: arsenal.slots, top: arsenal.top }, opt));
   buildWorld(G);
   yaw = G.p.yaw; pitch = 0; parts.length = 0; tracers.length = 0; prevPos = G.p.pos.slice(); smoothY = G.p.pos[1]; acc = 0; finishT = 0; camDip = camDipV = 0;
@@ -5127,7 +5239,7 @@ function hideMenu() { $('hud').classList.remove('under'); menu.style.display = '
 
 const TOUCH_HTML = `<div class="keys">
 <b>Left thumb</b><span>walk (push far to run)</span><b>Right thumb</b><span>drag to look</span>
-<b>HOOK</b><span>hold to grapple</span><b>JUMP</b><span>jump, or fling off the rope</span>
+<b>HOOK</b><span>tap: grapple there for you</span><b>JUMP</b><span>jump, or fling off the rope</span>
 <b>Aim at a zombie</b><span>the gun fires by itself</span><b>FIRE</b><span>shoot anything else</span>
 <b>Gun note</b><span>tap to swap guns</span><b>USE / LOAD</b><span>open things, reload</span></div>`;
 const KEYS_HTML = touch ? TOUCH_HTML : `<div class="keys">
@@ -5568,6 +5680,15 @@ document.addEventListener('pointerlockchange', () => {
   else if (wasLocked) { wasLocked = false; pauseScreen(); }
 });
 
+/* one tap: yank the zombie in the crosshair, or fly to whatever is needed */
+function tapHook() {
+  if (auto) { auto = null; return; }
+  if (hookZombie(G, eyeOf(G.p), yaw, pitch)) { taps.KeyE = true; return; }
+  const plan = autoGrab(G, yaw);
+  if (!plan) { toast('Nothing to grab here', 1.4); Sound.play('miss'); return; }
+  G.p.hookHeld = false;
+  auto = makeAuto(G, plan);
+}
 /* ---------- thumbs ---------- */
 function touchButtons(W, Hh) {
   const u = clamp(Hh / 390, 0.8, 1.4);
@@ -5595,7 +5716,7 @@ canvas.addEventListener('touchstart', e => {
     if (!b && t.clientX > g.x && t.clientX < g.x + g.w && t.clientY > g.y) { id = 'swap'; taps.KeyQ = true; }
     fingers.set(t.identifier, { id, x: t.clientX, y: t.clientY, ox: t.clientX, oy: t.clientY });
     if (id === 'jump') taps.Space = true;
-    if (id === 'hook') taps.KeyE = true;
+    if (id === 'hook') { if (oneTap()) tapHook(); else taps.KeyE = true; }
     if (id === 'fire') mouse.tap = true;
     if (id === 'reload') taps.KeyR = true;
     if (id === 'use') taps.KeyF = true;
@@ -5639,7 +5760,7 @@ function readInput() {
     mz: clamp((down('KeyW') ? 1 : 0) - (down('KeyS') ? 1 : 0) - stick.y, -1, 1),
     sprint: down('ShiftLeft') || down('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.94,
     jump: down('Space') || held('jump'),
-    hook: down('KeyE') || mouse.r || held('hook'),
+    hook: down('KeyE') || mouse.r || (held('hook') && !oneTap()),
     fire: mouse.l || mouse.tap || held('fire'), autofire: touch && settings.auto > 0, hookAssist: touch && settings.assist > 0, reload: down('KeyR'), use: down('KeyF'), slot,
     cycle: taps.KeyQ ? 1 : wheel,
     yaw, pitch
@@ -5862,9 +5983,10 @@ function drawHud(dt) {
     sketchCircle(H, cx, cy, (gap + 19 * k), 3, zt ? '#ff8a4c' : '#ffcf5c', 12);
     if (zt || aim) ink(zt ? 'yank!' : Math.round(aim.hit.t) + ' m', cx, cy + gap + 40 * k, 15 * k, '#ffe2a0', 'center');
   }
-  /* where a helped hook will actually catch */
-  if (aim && aim.helped && !zt && VPlast) {
-    const m = VPlast, at = aim.hit.p, v = [0, 1, 3].map(r => m[r] * at[0] + m[4 + r] * at[1] + m[8 + r] * at[2] + m[12 + r]);
+  /* where a tap on HOOK will take you */
+  if (oneTap() && (grabT -= dt) <= 0) { grabT = 0.25; grab = auto || zt || G.p.hook ? null : autoGrab(G, yaw); }
+  if (oneTap() && (auto || grab) && !zt && VPlast) {
+    const m = VPlast, at = (auto || grab).mark, v = [0, 1, 3].map(r => m[r] * at[0] + m[4 + r] * at[1] + m[8 + r] * at[2] + m[12 + r]);
     if (v[2] > 0.3) { const x = cx + v[0] / v[2] * cx, y = cy - v[1] / v[2] * cy; sketchCircle(H, x, y, 13 * k + 4, 4, INK, 21); sketchCircle(H, x, y, 13 * k + 4, 2.2, '#ffcf5c', 21); H.fillStyle = '#ffcf5c'; H.beginPath(); H.arc(x, y, 3, 0, 6.3); H.fill(); }
   }
   if (G.benched) { const w = watched(); ink(w ? 'Out of lives. Watching your friends.' : 'Out of lives.', cx, Hh * 0.2, 22 * Math.max(0.8, k), '#ffe2a0', 'center'); return; }
@@ -5979,7 +6101,7 @@ function updateHud(dt) {
   const p = G.p, L = G.L;
   let h = null;
   for (const q of touch ? [] : L.hints) if (Math.hypot(p.pos[0] - q.p[0], p.pos[2] - q.p[2]) < q.r && Math.abs(p.pos[1] - q.p[1]) < 4) h = q.text;
-  if (touch && G.time < 9 && !G.done) h = 'Left thumb walks, right thumb looks. Hold HOOK to grapple. Aim at a zombie and the gun fires by itself.';
+  if (touch && G.time < 9 && !G.done) h = 'Left thumb walks, right thumb looks. Tap HOOK to grapple. Aim at a zombie and the gun fires by itself.';
   const el = $('hint');
   if (h) { if (el.dataset.t !== h) { el.dataset.t = h; el.innerHTML = h; } el.style.opacity = 1; hintHold = 1.2; }
   else { hintHold -= dt; if (hintHold <= 0) el.style.opacity = 0; }
@@ -6421,7 +6543,20 @@ function update(dt) {
       prevPos = G.p.pos.slice();
       if (touch && settings.assist > 0) [yaw, pitch] = aimAssist(G, yaw, pitch, CFG.tick);
       let inp = readInput();
-      if (bot) { inp = bot.input(CFG.tick); yaw = inp.yaw; pitch = inp.pitch; }
+      if (auto) {
+        if (Math.hypot(stick.x, stick.y) > 0.6 || inp.jump || !oneTap() || G.benched) auto = null;
+        else {
+          const fly = auto.input(CFG.tick);
+          /* the view swings round gently, while the hook itself aims true */
+          const turn = Math.atan2(Math.sin(fly.yaw - yaw), Math.cos(fly.yaw - yaw)), ease = 1 - Math.exp(-7 * CFG.tick);
+          yaw += turn * ease;
+          if (fly.hook) pitch += (clamp(Math.atan2(auto.mark[1] - G.p.pos[1] - CFG.eye, Math.hypot(auto.mark[0] - G.p.pos[0], auto.mark[2] - G.p.pos[2])), -0.3, 0.8) - pitch) * ease;
+          else pitch += (-0.12 - pitch) * ease * 0.5;
+          inp = Object.assign(inp, { mx: fly.mx, mz: fly.mz, sprint: fly.sprint, jump: fly.jump, hook: fly.hook, yaw: fly.yaw, pitch: fly.pitch, hookAssist: false });
+          if (auto.over) auto = null;
+        }
+      }
+      if (bot) { inp = bot.input(CFG.tick); yaw = inp.yaw; pitch = inp.pitch; auto = null; }
       step(G, inp, CFG.tick);
       for (const k in taps) taps[k] = false;
       mouse.tap = false; wheel = 0;
@@ -6456,6 +6591,7 @@ function tickFrame(dt) {
 
 /* test hook (used to check the game from the browser console) */
 window.LL = {
+  tapHook, get grabbing() { return auto; },
   showInvite, loseLife, get invite() { return invite; }, settings,
   Voice, voiceLevel,
   tr, setLang, esMissed,
