@@ -334,8 +334,8 @@ function parkHeli(L, H) {
   L.grid = null;
 }
 function makeHeli(L, x, z, yaw) { const H = { pos: [x, 0, z], vel: [0, 0, 0], yaw, flying: false, pitch: 0, roll: 0, spin: 0 }; parkHeli(L, H); return H; }
-/* flying is for the art yard; in the demo it is only your ride home */
-const nearHeli = G => !G.h && !G.heli.flying && Math.hypot(G.p.pos[0] - G.heli.pos[0], G.p.pos[2] - G.heli.pos[2]) < 3.6 && G.p.pos[1] - G.heli.pos[1] > -2 && G.p.pos[1] - G.heli.pos[1] < 3.5;
+/* in a heist you only get in once you have the money */
+const nearHeli = G => !(G.h && G.h.cash < GOAL) && !G.heli.flying && Math.hypot(G.p.pos[0] - G.heli.pos[0], G.p.pos[2] - G.heli.pos[2]) < 3.6 && G.p.pos[1] - G.heli.pos[1] > -2 && G.p.pos[1] - G.heli.pos[1] < 3.5;
 function board(G) { const H = G.heli; H.flying = true; H.vel = [0, 0, 0]; parkHeli(G.L, H); releaseHook(G); G.p.roll = 0; G.p.low = false; G.p.mantle = null; G.events.push({ k: 'board' }); }
 function getOut(G) {
   const H = G.heli, p = G.p, L = G.L, c = Math.cos(H.yaw), sn = Math.sin(H.yaw), y = H.pos[1] + 0.3;
@@ -356,7 +356,7 @@ function flyStep(G, inp, dt) {
   const sy = Math.sin(H.yaw), cy = Math.cos(H.yaw), tx = (-sy * inp.mz + cy * inp.mx) * 15, tz = (-cy * inp.mz - sy * inp.mx) * 15, ty = inp.jump ? 7.5 : inp.roll || inp.sink ? -7 : 0;
   const k = 1 - Math.exp(-1.8 * dt); H.vel[0] += (tx - H.vel[0]) * k; H.vel[2] += (tz - H.vel[2]) * k; H.vel[1] += (ty - H.vel[1]) * (1 - Math.exp(-3.5 * dt));
   for (const a of [0, 2, 1]) if (moveAxis(L, H.pos, a, H.vel[a] * dt, HELI_HW, HELI_H)) { if (Math.abs(H.vel[a]) > 5) G.events.push({ k: 'thud' }); H.vel[a] *= a === 1 ? 0 : -0.3; }
-  const half = (L.half || YARD) - 1.5; for (const a of [0, 2]) if (Math.abs(H.pos[a]) > half) { H.pos[a] = Math.sign(H.pos[a]) * half; H.vel[a] = 0; }
+  const half = (L.half || YARD) - (L.half > 60 ? 0 : 1.5); for (const a of [0, 2]) if (Math.abs(H.pos[a]) > half) { H.pos[a] = Math.sign(H.pos[a]) * half; H.vel[a] = 0; }
   if (H.pos[1] > 34) { H.pos[1] = 34; H.vel[1] = 0; } if (H.pos[1] < 0) { H.pos[1] = 0; H.vel[1] = 0; }
   /* it leans the way it is going */
   H.pitch += ((-sy * H.vel[0] - cy * H.vel[2]) * -0.018 - H.pitch) * Math.min(1, dt * 5); H.roll += ((cy * H.vel[0] - sy * H.vel[2]) * -0.02 - H.roll) * Math.min(1, dt * 5);
@@ -381,7 +381,7 @@ const LOOTS = [
 const SHOUTS = ['HEY!', 'STOP RIGHT THERE!', 'PUT THAT DOWN!', 'THIEF!', 'NOT THE PIANO!', 'FREEZE!'];
 /* a building site: a three storey steel frame in the middle, stairs, scaffolding, containers and a crane */
 function makeSite() {
-  const L = { boxes: [], movers: [], lights: [], killY: -20, half: SITE, spawn: [-5, 0.01, 19] };
+  const L = { map: 'site', boxes: [], movers: [], lights: [], killY: -20, half: SITE, spawn: [-5, 0.01, 19], ring: RING, heliAt: [-12.1, 18.4, 2.2], backup: [20, 1] };
   const box = (x0, y0, z0, x1, y1, z1, kind, opt) => { const b = Object.assign({ min: [x0, y0, z0], max: [x1, y1, z1], mat: 'stone', hook: true, kind }, opt || {}); L.boxes.push(b); return b; };
   box(-SITE, -2, -SITE, SITE, 0, SITE, 'floor', { mat: 'ground' });
   for (const s of [-1, 1]) { box(Math.min(s * SITE, s * (SITE + 2)), 0, -SITE - 2, Math.max(s * SITE, s * (SITE + 2)), 40, SITE + 2, 'edge', { hook: false }); box(-SITE - 2, 0, Math.min(s * SITE, s * (SITE + 2)), SITE + 2, 40, Math.max(s * SITE, s * (SITE + 2)), 'edge', { hook: false }); }
@@ -455,14 +455,79 @@ function downhill(dist, g, x, z, y) {
   return to ? [mid(to[0]) - x, mid(to[1]) - z] : null;
 }
 const SWING = 0.5, SWING_HIT = 0.13;
+/* a cargo airship high above the clouds. walk off the edge and you fall */
+const DOOR2 = [-8.5, -2.5];
+function makeFreighter() {
+  const L = { map: 'sky', boxes: [], movers: [], lights: [], killY: -14, half: SITE, spawn: [-3, 0.01, 18], ring: [3.5, 17], heliAt: [-3.5, 15, 3.6], backup: [7, -13] };
+  const box = (x0, y0, z0, x1, y1, z1, kind, opt) => { const b = Object.assign({ min: [x0, y0, z0], max: [x1, y1, z1], mat: 'stone', hook: true, kind }, opt || {}); L.boxes.push(b); return b; };
+  box(-11, -1, -22, 11, 0, 8, 'deck'); box(-8, -1, 12, 8, 0, 22, 'pad'); box(-1.6, -0.3, 8, 1.6, 0, 12, 'gangway');
+  /* railings with gaps, low enough to hop */
+  for (const s of [-1, 1]) for (const [a, b] of [[-22, -14], [-10, -2], [2, 8]]) box(s * 10.85 - 0.15, 0, a, s * 10.85 + 0.15, 0.9, b, 'rail');
+  for (const [a, b] of [[-11, -2], [2, 11]]) box(a, 0, 7.7, b, 0.9, 8, 'rail');
+  /* the bridge at the back, with its roof deck and stairs */
+  box(-6, 0, -22, -5.7, 3, -16.5, 'cabin'); box(5.7, 0, -22, 6, 3, -16.5, 'cabin'); box(-6, 0, -22, 6, 3, -21.7, 'cabin'); box(-6, 2.7, -22, 6, 3, -16.5, 'roof');
+  for (let i = 0; i < 8; i++) box(6, 0, -16.5 - (i + 1) * 0.6, 8.2, 3 - i * 0.375, -16.5 - i * 0.6, 'stair');
+  /* containers to hide behind and climb */
+  box(-9, 0, -9, -5.5, 2.6, -6.4, 'crateR'); box(-9, 0, -6.2, -5.5, 1.3, -4.2, 'crateG'); box(4.5, 0, -8, 9, 2.6, -5.4, 'crateB'); box(5.5, 2.6, -8, 8.5, 5, -5.4, 'crateO'); box(-3, 0, -13.5, 0.5, 1.3, -11.5, 'crateO'); box(2, 0, 1, 4, 1.3, 3, 'crateG');
+  for (const [x, z] of [[-4, 1], [6, -1]]) box(x - 1, 0, z - 0.6, x + 1, 1.2, z + 0.6, 'pipes');
+  box(-0.4, 0, -4.4, 0.4, 11, -3.6, 'mast');
+  box(-1, 9.5, -1, 1, 11.5, 1, 'hookblock', { mat: 'rune' }); box(-16, 8, -10, -14, 10, -8, 'hookblock', { mat: 'rune' }); box(14, 8, 6, 16, 10, 8, 'hookblock', { mat: 'rune' });
+  L.lights = [[0, 2.6, -19], [-6, 2.6, -8], [6, 2.6, 0], [0, 5.8, -5], [-4, 4, 4], [8, 3, 4], [0, 2.4, 16], [L.ring[0], 2, L.ring[1]]];
+  return L;
+}
+const SKY_LOOTS = [
+  ['piano', 'GRAND PIANO', 6000, 0.46, 0, -18.8, 3.14, 0], ['statue', 'GOLDEN STATUE', 2500, 0.66, -3, -20.3, 3.14, 0], ['painting', 'PAINTING', 1500, 0.9, 3.8, -21, 3.14, 0],
+  ['sofa', 'SOFA', 800, 0.55, -7.5, 4, 1.57, 0], ['safe', 'SAFE', 3500, 0.55, -9.2, -18, -1.57, 0], ['bag', 'MONEY BAG', 1000, 0.95, -7.2, -7.7, 0, 2.6],
+  ['chicken', 'CHICKEN', 500, 1, 3, -2, 1, 0], ['gold', 'GOLD PILE', 3000, 0.7, -2, -19, 0, 3], ['vase', 'PRICELESS VASE', 2000, 0.92, 7, -6.7, 0, 5]
+];
+/* ---------- the getaway: fly the rings, with police helicopters on your tail ---------- */
+const COURSE = [[-6, 25, -34], [38, 24, -56], [72, 30, -18], [56, 21, 36], [10, 31, 72], [-46, 25, 52]];
+function startChase(G) {
+  const h = G.h, L = G.L;
+  L.boxes = L.boxes.filter(b => b.kind !== 'edge'); L.grid = null; L.half = 120;
+  h.chase = { i: 0, t: 0, cool: 0, bombs: [], police: [{ pos: [-30, 22, -10], vel: [0, 0, 0], yaw: 0, stun: 0 }, { pos: [34, 26, 26], vel: [0, 0, 0], yaw: 0, stun: 0 }] };
+  if (h.alarm < 0) h.alarm = 0;
+  G.heli.vel[1] = 12;      /* a jump start, up and over whatever is in the way */
+  G.events.push({ k: 'chase' });
+}
+function chaseStep(G, inp, dt) {
+  const h = G.h, C = h.chase, H = G.heli; C.t += dt; C.cool = Math.max(0, C.cool - dt);
+  const aim = COURSE[C.i];
+  if (Math.hypot(H.pos[0] - aim[0], H.pos[1] + 1.5 - aim[1], H.pos[2] - aim[2]) < 7) { C.i++; G.events.push({ k: 'ringpass' }); if (C.i >= COURSE.length) { C.i = COURSE.length - 1; h.over = 'won'; h.overT = 0; G.events.push({ k: 'won' }); return; } }
+  /* drop a bomb on whoever is behind you */
+  const drop = inp.swing && !C.held; C.held = inp.swing;
+  if (drop && C.cool <= 0) { C.cool = 1.4; C.bombs.push({ pos: [H.pos[0], H.pos[1] - 0.2, H.pos[2]], vel: [H.vel[0] * 0.25, -1, H.vel[2] * 0.25], t: 0 }); G.events.push({ k: 'throw' }); }
+  for (let i = C.bombs.length - 1; i >= 0; i--) {
+    const b = C.bombs[i]; b.t += dt; b.vel[1] -= 7 * dt; for (let a = 0; a < 3; a++) b.pos[a] += b.vel[a] * dt;
+    const near = C.police.find(q => Math.hypot(q.pos[0] - b.pos[0], q.pos[1] + 1.5 - b.pos[1], q.pos[2] - b.pos[2]) < 6);
+    if ((near && b.t > 0.15) || b.t > 2.2) {
+      for (const q of C.police) if (Math.hypot(q.pos[0] - b.pos[0], q.pos[1] + 1.5 - b.pos[1], q.pos[2] - b.pos[2]) < 9) { q.stun = 4.5; q.vel = [(q.pos[0] - b.pos[0]) * 2, 4, (q.pos[2] - b.pos[2]) * 2]; h.bonks++; }
+      G.events.push({ k: 'boom', pos: b.pos.slice() }); C.bombs.splice(i, 1);
+    }
+  }
+  let close = false;
+  C.police.forEach((q, n) => {
+    if (q.stun > 0) { q.stun -= dt; q.yaw += dt * 9; q.vel[1] -= 3 * dt; }
+    else {
+      const side = n ? 4 : -4, to = [H.pos[0] + Math.cos(H.yaw) * side - q.pos[0], H.pos[1] - q.pos[1], H.pos[2] - Math.sin(H.yaw) * side - q.pos[2]], d = Math.hypot(...to) || 1, v = Math.min(12.5, d * 2) * Math.min(1, C.t / 3), k = 1 - Math.exp(-1.6 * dt);
+      for (let a = 0; a < 3; a++) q.vel[a] += (to[a] / d * v - q.vel[a]) * k;
+      q.yaw = Math.atan2(-(H.pos[0] - q.pos[0]), -(H.pos[2] - q.pos[2]));
+      if (Math.hypot(H.pos[0] - q.pos[0], H.pos[1] - q.pos[1], H.pos[2] - q.pos[2]) < 6.5) close = true;
+    }
+    for (let a = 0; a < 3; a++) q.pos[a] += q.vel[a] * dt;
+    q.pos[1] = clamp0(q.pos[1], 3, 36);
+  });
+  h.arrest = clamp0(h.arrest + (close ? dt / 3 : -dt / 2), 0, 1);
+  if (h.arrest >= 1) { h.over = 'busted'; h.overT = 0; G.events.push({ k: 'busted' }); }
+}
 /* is there level floor in a straight line, wide enough for a cop? then no need to follow the squares */
 function straight(g, x0, z0, y, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3); for (let k = 1; k <= n; k++) { const [a, b] = cellOf(x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n), m = nodeAt(g, a, b, y); if (m < 0 || Math.abs(g.h[m] - y) > 0.1) return false; } return true; }
 const makeCop = (type, x, z, route, y) => ({ home: y || 0, type, pos: [x, (y || 0) + 0.01, z], vel: [0, 0, 0], yaw: 0, state: route ? 'patrol' : 'chase', route: route || null, at: 0, stun: 0, seen: 0, last: [x, z], lastY: y || 0, stride: 0, say: '', sayT: 0, dist: null, navT: 0, wait: 0 });
-function createHeist() {
-  const L = makeSite(), g = createGame(); g.L = L; g.p.pos = L.spawn.slice(); g.heli = makeHeli(L, -12.1, 18.4, 2.2);
+function createHeist(map) {
+  const sky = map === 'sky', L = sky ? makeFreighter() : makeSite(), g = createGame(); g.L = L; g.p.pos = L.spawn.slice(); g.heli = makeHeli(L, ...L.heliAt);
   g.h = { cash: 0, t: 0, alarm: -1, waves: 0, arrest: 0, over: '', overT: 0, bonks: 0, carry: null, grid: navGrid(L), grabHeld: false, safeT: 0,
-    loot: LOOTS.map(([id, name, worth, slow, x, z, yaw, y]) => ({ id, name, worth, slow, pos: [x, y, z], vel: null, yaw, state: 'here' })),
-    cops: [makeCop('cop', 0, 8, [[0, 8], [10, 6], [0, 8], [-9, 6]]), makeCop('cop', 4, -4, [[4, -4], [5, 1], [-1, 1], [-1, -4]], FLOOR2)] };
+    chase: null, loot: (sky ? SKY_LOOTS : LOOTS).map(([id, name, worth, slow, x, z, yaw, y]) => ({ id, name, worth, slow, pos: [x, y, z], home: [x, y, z], vel: null, yaw, state: 'here' })),
+    cops: sky ? [makeCop('cop', 0, -2, [[0, -2], [-8, 0], [0, 5], [8, -2]]), makeCop('cop', 2, -10, [[2, -10], [-3, -15], [2, -15.5], [3, -9]])] : [makeCop('cop', 0, 8, [[0, 8], [10, 6], [0, 8], [-9, 6]]), makeCop('cop', 4, -4, [[4, -4], [5, 1], [-1, 1], [-1, -4]], FLOOR2)] };
   return g;
 }
 const say = (c, text) => { c.say = text; c.sayT = 2.2; };
@@ -540,7 +605,8 @@ function copStep(G, c, dt) {
 /* input as for step, plus grab */
 function heistStep(G, inp, dt) {
   const h = G.h, p = G.p, L = G.L;
-  if (h.over) { h.overT += dt; return; }
+  if (h.over) { h.overT += dt; if (h.over === 'won') { const H = G.heli; for (let a = 0; a < 3; a++) H.pos[a] += H.vel[a] * dt; G.p.pos = [H.pos[0], H.pos[1] + 0.9, H.pos[2]]; } return; }
+  if (h.chase) { h.t += dt; flyStep(G, inp, dt); h.grabHeld = inp.grab; chaseStep(G, inp, dt); return; }
   /* a solid hit stops the world for a blink, which is what makes it feel solid */
   if (h.hitstop > 0) { h.hitstop -= dt; if (inp.swing && !h.swingHeld) h.swingQ = true; h.swingHeld = inp.swing; return; }
   h.t += dt; h.safeT = Math.max(0, h.safeT - dt); h.swingT = Math.max(0, (h.swingT || 0) - dt);
@@ -557,8 +623,7 @@ function heistStep(G, inp, dt) {
   /* grab, or throw what you hold */
   const grab = inp.grab && !h.grabHeld; h.grabHeld = inp.grab;
   if (grab) {
-    if (G.heli.flying) getOut(G);
-    else if (!c && !lootNear(G) && nearHeli(G)) board(G);
+    if (!c && !lootNear(G) && nearHeli(G)) { board(G); startChase(G); return; }
     else if (c) {
       const d = lookDir(inp.yaw, inp.pitch), heavy = c.slow < 0.75, v = heavy ? 6 : 12;
       c.state = 'air'; c.pos = [p.pos[0] + d[0] * 0.7, p.pos[1] + 1.2, p.pos[2] + d[2] * 0.7];
@@ -598,16 +663,19 @@ function heistStep(G, inp, dt) {
   /* the chicken has its own ideas */
   for (const l of h.loot) if (l.id === 'chicken' && l.state === 'here') { const a = Math.sin(h.t * 0.9) * 3 + Math.sin(h.t * 2.3); l.yaw = a; moveAxis(L, l.pos, 0, -Math.sin(a) * 0.9 * dt, 0.3, 0.6); moveAxis(L, l.pos, 2, -Math.cos(a) * 0.9 * dt, 0.3, 0.6); moveAxis(L, l.pos, 1, -4 * dt, 0.3, 0.6); if (Math.floor((h.t - dt) / 4) !== Math.floor(h.t / 4)) G.events.push({ k: 'cluck', far: Math.hypot(l.pos[0] - p.pos[0], l.pos[2] - p.pos[2]) }); }
   /* the getaway: put things down in the ring, then leave */
-  const inRing = Math.hypot(p.pos[0] - RING[0], p.pos[2] - RING[1]) < (G.heli.flying ? 4 : 2.6) && p.pos[1] < (G.heli.flying ? 4 : 1.5);
-  for (const l of h.loot) { const held = l === h.carry; if ((held ? inRing : l.state === 'here' && Math.hypot(l.pos[0] - RING[0], l.pos[2] - RING[1]) < 2.6)) { l.state = 'saved'; if (held) h.carry = null; h.cash += l.worth; h.safeT = 0.8; G.events.push({ k: 'cash', v: l.worth }); } }
-  if (inRing && h.cash >= GOAL && !h.carry && h.safeT <= 0) { h.over = 'won'; h.overT = 0; G.events.push({ k: 'won' }); return; }
+  const ring = L.ring, inRing = Math.hypot(p.pos[0] - ring[0], p.pos[2] - ring[1]) < 2.6 && p.pos[1] < 1.5 && p.pos[1] > -0.5;
+  for (const l of h.loot) { const held = l === h.carry; if ((held ? inRing : l.state === 'here' && Math.hypot(l.pos[0] - ring[0], l.pos[2] - ring[1]) < 2.6)) { l.state = 'saved'; if (held) h.carry = null; h.cash += l.worth; h.safeT = 0.8; G.events.push({ k: 'cash', v: l.worth }); } }
+  /* over the side: you, the loot and the cops all come back */
+  if (p.pos[1] < -8) { if (h.carry) { Object.assign(h.carry, { state: 'here', pos: h.carry.home.slice(), vel: null }); h.carry = null; } p.pos = L.spawn.slice(); p.vel = [0, 0, 0]; releaseHook(G); G.events.push({ k: 'overboard' }); }
+  for (const l of h.loot) if ((l.state === 'here' || l.state === 'air') && l.pos[1] < -8) Object.assign(l, { state: 'here', pos: l.home.slice(), vel: null });
+  for (const q of h.cops) if (q.pos[1] < -8) { q.pos = [L.backup[0], 0.01, L.backup[1]]; q.vel = [0, 0, 0]; q.fly = 0; q.stun = 3; say(q, 'I HAVE A PARACHUTE'); h.bonks++; }
   /* noise: running near a cop who has not noticed you yet */
   if (h.alarm < 0 && p.grounded && Math.hypot(p.vel[0], p.vel[2]) > 7) for (const q of h.cops) if (q.state !== 'chase' && q.stun <= 0 && Math.hypot(q.pos[0] - p.pos[0], q.pos[2] - p.pos[2]) < 6) { if (q.state !== 'look') say(q, 'HUH?'); q.state = 'look'; q.wait = 0; q.last = [p.pos[0], p.pos[2]]; q.lastY = p.pos[1]; }
   /* back-up arrives once the alarm is up */
   if (h.alarm >= 0) {
     h.alarm += dt;
     const WAVES = [[1.5, 'cop', 'BACKUP IS HERE!'], [12, 'riot', 'RIOT SQUAD!'], [26, 'jetcop', 'I CAN FLY, PAL!'], [45, 'captain', 'NOBODY ROBS MY TOWN']];
-    if (h.waves < WAVES.length && h.alarm > WAVES[h.waves][0]) { const [, type, text] = WAVES[h.waves++], q = makeCop(type, 20, 1 + h.waves * 1.3); say(q, text); h.cops.push(q); G.events.push({ k: 'shout' }); }
+    if (h.waves < WAVES.length && h.alarm > WAVES[h.waves][0]) { const [, type, text] = WAVES[h.waves++], q = makeCop(type, L.backup[0] - h.waves * 0.8, L.backup[1] + h.waves * 0.3); say(q, text); h.cops.push(q); G.events.push({ k: 'shout' }); }
   }
   for (const q of h.cops) copStep(G, q, dt);
   /* the helicopter is a very big bat */
@@ -1465,6 +1533,11 @@ function yardMesh() {
   bx(M, DOOR[0], 3.15, DOOR[1], 3.2, 0.45, 0.55, [0.3, 0.2, 0.45], MAT.wood, 0.12);
   bx(M, DOOR[0], 0.02, DOOR[1], 2.2, 0.03, 1.6, [1, 0.72, 0.2], MAT.glow, 0.01);
   for (const s of [-1.25, 1.25]) ball(M, DOOR[0] + s, 3.6, DOOR[1], 0.2, 0.2, 0.2, [1, 0.75, 0.25], MAT.glow, 10);
+  /* and the doorway to the second map */
+  for (const s of [-1.25, 1.25]) bx(M, DOOR2[0] + s, 1.5, DOOR2[1], 0.4, 3, 0.4, [0.14, 0.34, 0.52], MAT.wood, 0.1);
+  bx(M, DOOR2[0], 3.15, DOOR2[1], 3.2, 0.45, 0.55, [0.14, 0.34, 0.52], MAT.wood, 0.12);
+  bx(M, DOOR2[0], 0.02, DOOR2[1], 2.2, 0.03, 1.6, [0.35, 0.85, 1], MAT.glow, 0.01);
+  for (const s of [-1.25, 1.25]) ball(M, DOOR2[0] + s, 3.6, DOOR2[1], 0.2, 0.2, 0.2, [0.45, 0.9, 1], MAT.glow, 10);
   /* every model that does not move */
   for (const s of SPOTS) {
     const fn = THINGS[s[0]]; if (!fn || s[0] === 'heli') continue;
@@ -1749,6 +1822,10 @@ function hear() {
     if (e.k === 'clunk') { crackle(0.08, 0.3, 1400); beep(120, 0.1, 'triangle', 0.2, 60); view.shake = 0.45; burst(e.pos, [0, 0], 5, 2); }
     if (e.k === 'swing') crackle(0.2, 0.16, 900);
     if (e.k === 'step') stepSound(e.run);
+    if (e.k === 'chase') { tune([523, 659, 784, 1046, 0, 784, 1046], 90, 'square', 0.06); }
+    if (e.k === 'ringpass') { tune([1046, 1319, 1568, 2093], 60, 'triangle', 0.1); }
+    if (e.k === 'boom') { crackle(0.9, 0.7, 900); beep(90, 0.7, 'sine', 0.5, 30); view.shake = 0.8; view.flash = 0.7; burst(e.pos, [0, 0], 18, 9); }
+    if (e.k === 'overboard') { beep(900, 0.9, 'sawtooth', 0.07, 120); later(500, () => tune([392, 330, 262], 120, 'triangle', 0.09)); }
     if (e.k === 'board') { tune([392, 523, 659, 784], 70, 'square', 0.05); crackle(0.5, 0.2, 600); }
     if (e.k === 'getout') tune([659, 440], 90, 'triangle', 0.08);
     if (e.k === 'jump') { beep(240, 0.18, 'sine', 0.12, 620); crackle(0.08, 0.14, 1500); }
@@ -1776,8 +1853,8 @@ function project(x, y, z) { const m = VW.vp, w = m[3] * x + m[7] * y + m[11] * z
 const LABEL_Y = { piano: 2.1, statue: 2.7, painting: 2.6, heli: 3.8, copheli: 3.8, plane: 3.2, copjet: 3.2, airship: 9.2, cargo: 9.4, blimp: 9.2, crate: 2.3, safe: 2, sofa: 1.7, gold: 1.4, climb: 3.3, hang: 4.2, jump: 3.2, chicken: 1.4, dog: 1.4, bomb: 1.6, dynamite: 1.3, bigbomb: 1.8, bag: 1.4, vase: 2.2 };
 function ink(text, x, y, size, col, align) { H.font = 'bold ' + size + 'px "Ink Free","Segoe Print","Comic Sans MS",cursive'; H.textAlign = align || 'center'; H.textBaseline = 'middle'; H.lineJoin = 'round'; H.lineWidth = Math.max(3, size * 0.25); H.strokeStyle = '#1b1020'; H.strokeText(text, x, y); H.fillStyle = col || '#fff6dc'; H.fillText(text, x, y); }
 function flyHint(w, h, small) {
-  if (G.heli.flying) ink(touch ? 'UP and DOWN to rise and sink · OUT to jump out' : 'WASD fly · mouse steer · Space up · C down · F jump out', w / 2, h - 44, small ? 13 : 18, '#7dff9a');
-  else if (nearHeli(G) && !(place === 'heist' && (G.h.carry || lootNear(G)))) ink((touch ? 'FLY' : 'F') + ': get in and fly', w / 2, h / 2 + 76, small ? 17 : 22, '#7dff9a');
+  if (G.heli.flying && !(G.h && G.h.chase)) ink(touch ? 'UP and DOWN to rise and sink · OUT to jump out' : 'WASD fly · mouse steer · Space up · C down · F jump out', w / 2, h - 44, small ? 13 : 18, '#7dff9a');
+  else if (nearHeli(G) && !(place === 'heist' && (G.h.carry || lootNear(G)))) ink((touch ? 'FLY' : 'F') + (place === 'heist' ? ': get in and FLY AWAY' : ': get in and fly'), w / 2, h / 2 + 76, small ? 17 : 22, '#7dff9a');
 }
 function overlay() {
   if (place === 'heist') return heistOverlay();
@@ -1796,7 +1873,8 @@ function overlay() {
     placed.push([x, yy, tw]); ink(s[1], x, yy, size);
   }
   if (!view.third && !G.heli.flying) { const aim = aimHook(G.L, eyeOf(G.p), yaw, pitch, touch); H.beginPath(); H.arc(w / 2, h / 2, aim.ok ? 7 : 3.5, 0, 7); H.lineWidth = 2.5; H.strokeStyle = aim.ok ? '#6ff0ff' : 'rgba(255,255,255,0.8)'; H.stroke(); }
-  const dq = project(DOOR[0], 4.3, DOOR[1]); if (dq && dq[2] < 60) ink('PLAY THE HEIST DEMO ▸ walk in', dq[0] * w, dq[1] * h, clamp(220 / dq[2] + 9, 13, 22), '#ffd36a');
+  const dq = project(DOOR[0], 4.3, DOOR[1]); if (dq && dq[2] < 60) ink('HEIST 1: BUILDING SITE ▸ walk in', dq[0] * w, dq[1] * h, clamp(220 / dq[2] + 9, 13, 22), '#ffd36a');
+  const dq2 = project(DOOR2[0], 4.3, DOOR2[1]); if (dq2 && dq2[2] < 60) ink('HEIST 2: SKY FREIGHTER ▸ walk in', dq2[0] * w, dq2[1] * h, clamp(220 / dq2[2] + 9, 13, 22), '#8fe0ff');
   const small = w < 760;
   flyHint(w, h, small);
   ink('SKY HEIST', 14, 22, small ? 18 : 26, '#ffd36a', 'left'); ink('art yard', 14, small ? 42 : 48, small ? 12 : 15, '#fff6dc', 'left');
@@ -1811,7 +1889,7 @@ let yaw = 0, pitch = 0, last = 0, acc = 0;
 const taps = {};
 const keys = {}, mouse = { r: false, drag: null };
 const stick = { id: null, x: 0, y: 0, bx: 100, by: 300 }, fingers = new Map();
-const buttons = () => { const w = hud.clientWidth, h = hud.clientHeight; return [...(place !== 'heist' && (G.heli.flying || nearHeli(G)) ? [{ k: 'grab', label: G.heli.flying ? 'OUT' : 'FLY', x: w - 226, y: h - 62, r: 36 }] : []), ...(place === 'heist' ? [{ k: 'grab', label: G.heli.flying ? 'OUT' : G.h.carry ? 'THROW' : nearHeli(G) && !lootNear(G) ? 'FLY' : 'GRAB', x: w - 226, y: h - 62, r: 36 }, { k: 'exit', label: 'EXIT', x: w - 112, y: 40, r: 28 }, { k: 'swing', label: 'BAT', x: w - 236, y: h - 150, r: 36 }] : []), { k: 'jump', label: G.heli.flying ? 'UP' : 'JUMP', x: w - 62, y: h - 70, r: 40 }, { k: 'hook', label: 'HOOK', x: w - 150, y: h - 56, r: 36 }, { k: 'roll', label: G.heli.flying ? 'DOWN' : 'ROLL', x: w - 56, y: h - 164, r: 32 }, { k: 'sprint', label: 'RUN', x: w - 140, y: h - 140, r: 30 }, { k: 'view', label: 'VIEW', x: w - 46, y: 40, r: 28 }]; };
+const buttons = () => { const w = hud.clientWidth, h = hud.clientHeight; if (place === 'heist' && G.h.chase) return [{ k: 'jump', label: 'UP', x: w - 62, y: h - 70, r: 40 }, { k: 'roll', label: 'DOWN', x: w - 56, y: h - 164, r: 32 }, { k: 'swing', label: 'BOMB', x: w - 160, y: h - 62, r: 40 }, { k: 'exit', label: 'EXIT', x: w - 112, y: 40, r: 28 }]; return [...(place !== 'heist' && (G.heli.flying || nearHeli(G)) ? [{ k: 'grab', label: G.heli.flying ? 'OUT' : 'FLY', x: w - 226, y: h - 62, r: 36 }] : []), ...(place === 'heist' ? [{ k: 'grab', label: G.heli.flying ? 'OUT' : G.h.carry ? 'THROW' : nearHeli(G) && !lootNear(G) ? 'FLY' : 'GRAB', x: w - 226, y: h - 62, r: 36 }, { k: 'exit', label: 'EXIT', x: w - 112, y: 40, r: 28 }, { k: 'swing', label: 'BAT', x: w - 236, y: h - 150, r: 36 }] : []), { k: 'jump', label: G.heli.flying ? 'UP' : 'JUMP', x: w - 62, y: h - 70, r: 40 }, { k: 'hook', label: 'HOOK', x: w - 150, y: h - 56, r: 36 }, { k: 'roll', label: G.heli.flying ? 'DOWN' : 'ROLL', x: w - 56, y: h - 164, r: 32 }, { k: 'sprint', label: 'RUN', x: w - 140, y: h - 140, r: 30 }, { k: 'view', label: 'VIEW', x: w - 46, y: 40, r: 28 }]; };
 const held = k => [...fingers.values()].some(f => f.k === k);
 const look = (dx, dy) => { yaw = Math.atan2(Math.sin(yaw - dx), Math.cos(yaw - dx)); pitch = clamp(pitch - dy, -1.45, 1.45); };
 addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault(); if (e.code === 'Backspace') e.preventDefault(); if (e.code === 'KeyV' && !e.repeat) view.third = !view.third; if (e.code === 'KeyM' && !e.repeat) muted = !muted; if (place === 'heist' && !e.repeat) { if (e.code === 'Backspace') leave(); else if (e.code === 'KeyR' && G.h.over) enter(); } keys[e.code] = true; if (!e.repeat) taps[e.code] = true; wake(); });
@@ -1863,7 +1941,7 @@ function tick(dt) {
   if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) look(((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 2.4 * dt, ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 2.4 * dt);
   acc += dt; while (acc >= CFG.tick) { acc -= CFG.tick; for (const o of movingThings()) o.prev = o.pos.slice(); (place === 'heist' ? heistStep : yardStep)(G, readInput(), CFG.tick); for (const k in taps) delete taps[k]; hear(); }
   G.heli.spin += dt * (G.heli.flying ? 24 : 4); fxStep(dt); soundTick(dt);
-  if (place === 'yard' && Math.abs(G.p.pos[0] - DOOR[0]) < 0.9 && Math.abs(G.p.pos[2] - DOOR[1]) < 0.6 && G.p.pos[1] < 1) enter();
+  if (place === 'yard' && !G.heli.flying && G.p.pos[1] < 1) for (const [door, map] of [[DOOR, 'site'], [DOOR2, 'sky']]) if (Math.abs(G.p.pos[0] - door[0]) < 0.9 && Math.abs(G.p.pos[2] - door[1]) < 0.6) { enter(map); break; }
 }
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
@@ -1911,6 +1989,39 @@ function houseMesh(L) {
   for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; ball(M, RING[0] + Math.cos(a) * 2.6, 0.08, RING[1] + Math.sin(a) * 2.6, 0.13, 0.08, 0.13, i % 2 ? [0.4, 1, 0.5] : [1, 0.85, 0.3], MAT.glow, 8); }
   return M;
 }
+function freighterMesh(L) {
+  const M = new Mesher(), R = rng(21), PARTY = [[1, 0.24, 0.3], [1, 0.78, 0.1], [0.2, 0.78, 0.35], [0.2, 0.55, 1], [0.95, 0.4, 0.85]];
+  const SHIP = { crateR: [0.85, 0.24, 0.2], crateG: [0.2, 0.62, 0.34], crateB: [0.18, 0.42, 0.8], crateO: [0.98, 0.55, 0.12] };
+  /* hulls hanging under the decks */
+  for (const [cx, cz, w, d] of [[0, -7, 22, 30], [0, 17, 16, 10]]) for (let i = 1; i <= 4; i++) bx(M, cx, -1 - i * 0.9 + 0.45, cz, w * (1 - i * 0.14), 0.9, d * (1 - i * 0.09), i % 2 ? DWOOD : WOODC, MAT.wood, 0.3);
+  for (const b of L.boxes) {
+    const k = b.kind, [x0, y0, z0] = b.min, [x1, y1, z1] = b.max, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, hh = y1 - y0, d = z1 - z0;
+    if (b.hidden) continue;
+    if (k === 'deck' || k === 'pad' || k === 'gangway') { M.box(b.min, b.max, [0.82, 0.6, 0.36], MAT.plank, 0.05); for (const s of [x0 + 0.15, x1 - 0.15]) bx(M, s, 0.005, cz, 0.3, 0.03, d, [1, 0.76, 0.18], MAT.plain, 0.005); }
+    else if (k === 'rail') { const along = w > d; bx(M, cx, 0.88, cz, w, 0.12, d, [1, 0.76, 0.18], MAT.wood, 0.04); for (let t = 0.1; t < (along ? w : d); t += 1.3) bx(M, along ? x0 + t : cx, 0.42, along ? cz : z0 + t, 0.14, 0.84, 0.14, DWOOD, MAT.wood, 0.02); }
+    else if (k === 'cabin') M.box(b.min, b.max, [0.97, 0.93, 0.84], MAT.plank, 0.04);
+    else if (k === 'roof') { M.box(b.min, b.max, [0.86, 0.3, 0.24], MAT.roof, 0.05); }
+    else if (k === 'stair') M.box(b.min, b.max, [0.74, 0.52, 0.3], MAT.plank, 0.02);
+    else if (SHIP[k]) { M.box(b.min, b.max, SHIP[k], MAT.iron, 0.07); for (let t = 0.3; t < w - 0.2; t += 0.45) for (const z of [z0 - 0.02, z1 + 0.02]) bx(M, x0 + t, cy, z, 0.15, hh - 0.25, 0.06, SHIP[k].map(v => v * 0.82), MAT.iron, 0.01); }
+    else if (k === 'pipes') for (const dz of [-0.3, 0.3]) { stick2(M, [x0, 0.4, cz + dz], [x1, 0.4, cz + dz], 0.34, 0.34, [0.45, 0.62, 0.72], MAT.iron, 12); stick2(M, [x0, 0.9, cz], [x1, 0.9, cz], 0.3, 0.3, [0.45, 0.62, 0.72], MAT.iron, 12); }
+    else if (k === 'mast') { bx(M, cx, cy, cz, w, hh, d, DWOOD, MAT.wood, 0.2); flat(M, [cx, 10.9, cz], [cx + 2.6, 10.2, cz], [cx, 9.5, cz], [1, 0.3, 0.3], MAT.cloth); }
+    else if (k === 'hookblock') { M.box(b.min, b.max, [0.34, 0.36, 0.5], MAT.rune, 0.3); lathe(M, cx, y0 - 0.34, cz, [[0, 0.02], [0.34, 0.3]], 6, [0.45, 0.9, 1], MAT.glow); }
+  }
+  /* windows on the bridge */
+  for (const x of [-3.6, 0, 3.6]) bx(M, x, 1.8, -21.66, 1.6, 1, 0.06, [0.55, 0.85, 1], MAT.glow, 0.01);
+  /* two great balloons off the sides, roped to the deck, and bunting between */
+  for (const s of [-1, 1]) { ball(M, s * 19, 9, -7, 5, 5.4, 13, s < 0 ? [0.92, 0.3, 0.24] : [0.2, 0.6, 0.72], MAT.cloth, 26); for (const z of [-15, -7, 1]) ball(M, s * 19, 9, z, 5.1, 5.2, 0.5, [1, 0.86, 0.5], MAT.cloth, 20); for (const z of [-18, -8, 4]) stick2(M, [s * 10.8, 0.9, z], [s * 16, 6.5, z * 0.8 - 1], 0.05, 0.05, [0.75, 0.6, 0.36], MAT.cloth); }
+  const bunting = (a, b, sag) => { let last = a; for (let i = 1; i <= 16; i++) { const t = i / 16, q = [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * t); q[1] -= Math.sin(t * Math.PI) * sag; stick2(M, last, q, 0.018, 0.018, WHITE, MAT.cloth, 5); if (i < 16) flat(M, [q[0] - 0.22, q[1], q[2]], [q[0] + 0.22, q[1], q[2]], [q[0], q[1] - 0.48, q[2]], PARTY[i % 5], MAT.plain); last = q; } };
+  bunting([-10.8, 4.5, -16], [0, 10.5, -4], 1.2); bunting([0, 10.5, -4], [10.8, 4.5, -16], 1.2); bunting([-10.8, 3.5, 7.8], [0, 9.5, -4], 1.2); bunting([0, 9.5, -4], [10.8, 3.5, 7.8], 1.2);
+  /* clouds drifting all round, and the drop ring by your helicopter */
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 45 + (i * 17) % 50, y = -18 + (i * 13) % 34; for (let j = 0; j < 4; j++) ball(M, Math.cos(a) * r + j * 4 - 6, y + (j % 2) * 1.5, Math.sin(a) * r + j, 5 - j * 0.6, 2.2, 3.4, [1, 1, 1], MAT.plain, 10); }
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; ball(M, L.ring[0] + Math.cos(a) * 2.6, 0.08, L.ring[1] + Math.sin(a) * 2.6, 0.13, 0.08, 0.13, i % 2 ? [0.4, 1, 0.5] : [1, 0.85, 0.3], MAT.glow, 8); }
+  return M;
+}
+const POLICE = part(m => THINGS.copheli(m)), BOMB = part(m => THINGS.bomb(m));
+const HOOP = part(m => { for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; ball(m, Math.cos(a) * 6, Math.sin(a) * 6, 0, 0.55, 0.55, 0.55, i % 2 ? [1, 0.85, 0.2] : [0.3, 1, 0.55], MAT.glow, 8); } });
+/* a hoop faces the way you come at it */
+const hoopAt = i => { const c = COURSE[i], from = i ? COURSE[i - 1] : [0, 0, 15]; return M4.chain(M4.trans(c[0], c[1], c[2]), M4.ry(Math.atan2(-(c[0] - from[0]), -(c[2] - from[2])))); };
 const LOOTM = {};
 for (const l of LOOTS) LOOTM[l[0]] = part(m => THINGS[l[0]](m));
 const SHARDS = part(m => { for (let i = 0; i < 14; i++) bx(m, Math.sin(i * 7) * 0.6, 0.04, Math.cos(i * 3) * 0.6, 0.18, 0.06, 0.12, i % 3 ? WHITE : [0.16, 0.32, 0.82], MAT.plain, 0.01); });
@@ -1940,14 +2051,15 @@ function fxStep(dt) {
 }
 function burst(at, dir, n, speed) { for (let i = 0; i < n && fx.length < 90; i++) { const a = i / n * Math.PI * 2; fx.push({ p: at.slice(), v: [dir[0] * speed * 0.5 + Math.cos(a) * speed * 0.6, 1.5 + Math.sin(a) * speed * 0.6, dir[1] * speed * 0.5 + Math.sin(a * 2) * speed * 0.4], life: 0.45, spin: a }); } }
 const BEAM = part(m => { const d = [0.45, 1, 0.55]; bx(m, 0, 0, 0, 0.14, 0.34, 0.14, d, MAT.glow, 0.05); });
-let houseM = null, sceneMesh = world;
+const mapMesh = {};
+let sceneMesh = world;
 function heistActors() {
   const out = [], h = G.h, p = G.p;
   for (const l of h.loot) {
     if (l.state === 'held') continue;
     if (l.state === 'broken') { out.push([SHARDS, M4.trans(l.pos[0], l.pos[1], l.pos[2])]); continue; }
     let [x, y, z] = l.pos;
-    if (l.state === 'saved') { const i = h.loot.filter(q => q.state === 'saved').indexOf(l); x = RING[0] - 1.4 + (i % 3) * 1.4; z = RING[1] - 1.2 + Math.floor(i / 3) * 1.3; y = 0; if (h.over === 'won') y += h.overT * h.overT * 1.5; }
+    if (l.state === 'saved') { const i = h.loot.filter(q => q.state === 'saved').indexOf(l); x = G.L.ring[0] - 1.4 + (i % 3) * 1.4; z = G.L.ring[1] - 1.2 + Math.floor(i / 3) * 1.3; y = 0; if (h.over === 'won') y += h.overT * h.overT * 1.5; }
     const sc = l.state === 'saved' ? 0.6 : 1;
     out.push([LOOTM[l.id], M4.chain(M4.trans(x, y, z), M4.ry(l.yaw), M4.scale(sc, sc, sc))]);
     if (l.state === 'here') out.push([BEAM, M4.chain(M4.trans(x, y + (LABEL_Y[l.id] || 2.2) - 0.55 + Math.sin(clock * 3 + x) * 0.08, z), M4.ry(clock * 2), M4.rz(0.78))]);
@@ -1960,26 +2072,51 @@ function heistActors() {
     if (c.stun > 0) for (let i = 0; i < 3; i++) out.push([BEAM, M4.chain(M4.trans(c.pos[0] + Math.cos(clock * 5 + i * 2.1) * 0.45, c.pos[1] + (c.pos[1] < 0.3 ? 0.9 : 2.1), c.pos[2] + Math.sin(clock * 5 + i * 2.1) * 0.45), M4.rz(0.78), M4.scale(0.6, 0.3, 0.6))]);
   }
   for (const q of fx) out.push([q.cap ? CAP : CHIP, M4.chain(M4.trans(q.p[0], q.p[1], q.p[2]), M4.ry(q.spin), M4.rx(q.cap ? q.spin * 0.7 * Math.min(1, Math.abs(q.v[1])) : q.spin), M4.scale(q.cap ? 1 : Math.min(1, q.life * 4), q.cap ? 1 : Math.min(1, q.life * 4), q.cap ? 1 : Math.min(1, q.life * 4)))]);
-  const hy = h.over === 'won' ? h.overT * h.overT * 1.5 : 0;
-  heliActors(out, hy);
+  heliActors(out, 0);
+  if (h.chase) {
+    const C = h.chase;
+    for (let i = C.i; i < Math.min(COURSE.length, C.i + 2); i++) out.push([HOOP, i === C.i ? M4.chain(hoopAt(i), M4.scale(1 + Math.sin(clock * 5) * 0.05, 1 + Math.sin(clock * 5) * 0.05, 1)) : M4.chain(hoopAt(i), M4.scale(0.6, 0.6, 0.6))]);
+    for (const q of C.police) { const m = M4.chain(M4.trans(q.pos[0], q.pos[1], q.pos[2]), M4.ry(q.yaw), M4.rz(q.stun > 0 ? Math.sin(clock * 9) * 0.4 : 0)); out.push([POLICE, m], [ROTOR2, M4.chain(m, M4.trans(0, 3.08, 0), M4.ry(clock * 22))], [TAIL, M4.chain(m, M4.trans(0.16, 1.95, 3.55), M4.rz(Math.PI / 2), M4.ry(clock * 40))]); }
+    for (const b of C.bombs) out.push([BOMB, M4.chain(M4.trans(b.pos[0], b.pos[1], b.pos[2]), M4.ry(b.t * 8), M4.scale(1.3, 1.3, 1.3))]);
+  }
   if (view.third && h.over !== 'won' && !G.heli.flying) { const P = myPose(); if (h.carry) P.arm = [[2.9, 0.35], [2.9, 0.35]]; if (!h.carry && h.swingT > 0) { const u = swung(); P.arm = [P.arm[0], [1.6, 1.3 - u * 2.2]]; P.elbow = [P.elbow[0], 0.2]; } person(out, PEOPLE.crew0, p.pos[0], p.pos[1], p.pos[2], p.yaw, P); if (!h.carry) { const u = swung(); out.push([BAT, M4.chain(M4.trans(p.pos[0], p.pos[1] + 0.9, p.pos[2]), M4.ry(p.yaw + (h.swingT > 0 ? lerp(-1.4, 1.4, u) : -0.3)), M4.trans(0.15, 0, -0.45), M4.rx(h.swingT > 0 ? -1.5 : -0.5))]); } if (h.carry) out.push([LOOTM[h.carry.id], M4.chain(M4.trans(p.pos[0], p.pos[1] + 2, p.pos[2]), M4.ry(p.yaw), M4.scale(0.55, 0.55, 0.55))]); }
   return out;
 }
 /* ---------- in and out ---------- */
-function enter() {
+function enter(map) {
   if (place === 'yard') yardG = G;
-  G = createHeist(); place = 'heist'; MOOD = SUNNY; canvas.style.filter = 'saturate(1.3) brightness(1.09) contrast(1.03)'; view.third = false; view.dip = view.dipV = 0;
-  if (!houseM) houseM = makeMesh(houseMesh(G.L)); sceneMesh = houseM;
+  map = map || (place === 'heist' ? G.L.map : 'site');
+  G = createHeist(map); place = 'heist'; MOOD = SUNNY; canvas.style.filter = 'saturate(1.3) brightness(1.09) contrast(1.03)'; view.third = false; view.dip = view.dipV = 0;
+  if (!mapMesh[map]) mapMesh[map] = makeMesh((map === 'sky' ? freighterMesh : houseMesh)(G.L)); sceneMesh = mapMesh[map];
   yaw = -0.2; pitch = 0.14; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; fingers.clear();
 }
+let lastMap = 'site';
 function leave() {
   if (place !== 'heist') return;
+  lastMap = G.L.map;
   G = yardG; place = 'yard'; MOOD = DAY; canvas.style.filter = ''; sceneMesh = world;
-  G.p.pos = [DOOR[0] - 2.5, 0.01, DOOR[1] + 3]; G.p.vel = [0, 0, 0]; G.p.hook = null; G.events.length = 0; yaw = 0; pitch = 0.05;
+  G.p.pos = G.L && sceneMesh === world && lastMap === 'sky' ? [DOOR2[0] + 2.5, 0.01, DOOR2[1] + 3] : [DOOR[0] - 2.5, 0.01, DOOR[1] + 3]; G.p.vel = [0, 0, 0]; G.p.hook = null; G.events.length = 0; yaw = 0; pitch = 0.05;
   for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; fingers.clear();
 }
-const endButtons = () => { const w = hud.clientWidth, h = hud.clientHeight, bw = Math.min(200, w * 0.4); return [{ label: 'PLAY AGAIN (R)', x: w / 2 - bw - 8, y: h * 0.66, w: bw, h: 52, fn: enter }, { label: 'BACK TO YARD (⌫)', x: w / 2 + 8, y: h * 0.66, w: bw, h: 52, fn: leave }]; };
+const endButtons = () => { const w = hud.clientWidth, h = hud.clientHeight, bw = Math.min(200, w * 0.4); return [{ label: 'PLAY AGAIN (R)', x: w / 2 - bw - 8, y: h * 0.66, w: bw, h: 52, fn: () => enter() }, { label: 'BACK TO YARD (⌫)', x: w / 2 + 8, y: h * 0.66, w: bw, h: 52, fn: leave }]; };
 const money = v => '$' + v.toLocaleString('en-US');
+function chaseOverlay(w, h, small) {
+  const Q = G.h, C = Q.chase, aim = COURSE[C.i];
+  ink('LOSE THE COPS!', w / 2, 30, small ? 22 : 32, Math.floor(clock * 4) % 2 ? '#ff5a4a' : '#6aa8ff');
+  ink('Fly through the hoops  ' + C.i + ' / ' + COURSE.length, w / 2, small ? 54 : 64, small ? 14 : 19, '#ffd36a');
+  const q = project(...aim), d = Math.round(Math.hypot(aim[0] - G.heli.pos[0], aim[1] - G.heli.pos[1], aim[2] - G.heli.pos[2]));
+  let sx = q ? q[0] * w : -1, sy = q ? q[1] * h : -1;
+  if (q && sx > 30 && sx < w - 30 && sy > 90 && sy < h - 90) ink(d + ' m', sx, sy, 18, '#7dff9a');
+  else {      // it is out of sight: point the way to turn
+    const turn = Math.atan2(Math.sin(Math.atan2(-(aim[0] - G.heli.pos[0]), -(aim[2] - G.heli.pos[2])) - yaw), Math.cos(Math.atan2(-(aim[0] - G.heli.pos[0]), -(aim[2] - G.heli.pos[2])) - yaw)), up = aim[1] - G.heli.pos[1] - 1.5;
+    H.save(); H.translate(w / 2, h * 0.24); H.rotate(-turn); H.beginPath(); H.moveTo(0, -26); H.lineTo(19, 14); H.lineTo(0, 4); H.lineTo(-19, 14); H.closePath(); H.fillStyle = '#7dff9a'; H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); H.restore();
+    ink(d + ' m' + (up > 4 ? ' · go UP' : up < -4 ? ' · go DOWN' : ''), w / 2, h * 0.24 + 40, 17, '#7dff9a');
+  }
+  if (Q.arrest > 0.02) { const bw = Math.min(320, w * 0.6); H.fillStyle = 'rgba(20,10,30,0.7)'; H.fillRect(w / 2 - bw / 2, h * 0.7, bw, 16); H.fillStyle = '#ff5a4a'; H.fillRect(w / 2 - bw / 2, h * 0.7, bw * Q.arrest, 16); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.strokeRect(w / 2 - bw / 2, h * 0.7, bw, 16); ink('THEY ARE ON YOU! KEEP MOVING!', w / 2, h * 0.7 - 16, small ? 15 : 21, '#ff8a7a'); }
+  ink(touch ? 'BOMB to shake them off · UP / DOWN' : 'Click: drop a bomb · WASD fly · mouse steer · Space up · C down', w / 2, h - 18, small ? 12 : 16, '#fff6dc');
+  if (view.flash > 0) { H.fillStyle = 'rgba(255,248,225,' + view.flash * 0.3 + ')'; H.fillRect(0, 0, w, h); }
+  if (touch) { for (const b of buttons()) { H.beginPath(); H.arc(b.x, b.y, b.r, 0, 7); H.fillStyle = held(b.k) ? 'rgba(255,220,120,0.6)' : 'rgba(30,20,50,0.45)'; H.fill(); H.lineWidth = 3; H.strokeStyle = 'rgba(255,245,215,0.8)'; H.stroke(); ink(b.label, b.x, b.y, 13); } H.beginPath(); H.arc(stick.bx, stick.by, 52, 0, 7); H.lineWidth = 3; H.strokeStyle = 'rgba(255,245,215,0.55)'; H.stroke(); H.beginPath(); H.arc(stick.bx + stick.x * 36, stick.by - stick.y * 36, 24, 0, 7); H.fillStyle = 'rgba(255,245,215,0.45)'; H.fill(); }
+}
 function heistOverlay() {
   const w = hud.clientWidth, h = hud.clientHeight, d = Math.min(2, window.devicePixelRatio || 1), Q = G.h, p = G.p, small = w < 760;
   if (hud.width !== Math.round(w * d) || hud.height !== Math.round(h * d)) { hud.width = Math.round(w * d); hud.height = Math.round(h * d); }
@@ -1995,15 +2132,18 @@ function heistOverlay() {
     for (const b of endButtons()) { H.fillStyle = 'rgba(255,200,80,0.92)'; H.beginPath(); H.roundRect ? H.roundRect(b.x, b.y, b.w, b.h, 12) : H.rect(b.x, b.y, b.w, b.h); H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); ink(touch ? b.label.replace(/ \(.\)/, '') : b.label, b.x + b.w / 2, b.y + b.h / 2, small ? 13 : 17); }
     return;
   }
+  if (Q.chase) return chaseOverlay(w, h, small);
   const at = (x, y, z, text, size, col) => { const q = project(x, y, z); if (!q) return; const sx = q[0] * w, sy = q[1] * h; if (sx < 0 || sx > w || sy < 90 || sy > h) return; const dir = [x - VW.eye[0], y - VW.eye[1], z - VW.eye[2]], len = Math.hypot(...dir); if (len > 1.5 && raycast(G.L, VW.eye, dir.map(v => v / len), len - 0.6)) return; ink(text, sx, sy, clamp(size * 10 / q[2] + 8, 11, size + 4), col); };
   for (const c of Q.cops) if (c.pops > 0) at(c.pos[0] + 0.3, c.pos[1] + 1.5 + (0.7 - c.pops), c.pos[2], 'POW!', 40 + Math.max(0, c.pops - 0.5) * 120, '#ffd36a');
   for (const c of Q.cops) { if (c.sayT > 0) at(c.pos[0], c.pos[1] + 2.45, c.pos[2], c.say, 17, '#fff'); else if (c.seen > 0 && c.state !== 'chase') at(c.pos[0], c.pos[1] + 2.4, c.pos[2], '?', 26, '#ffd36a'); else if (c.state === 'chase' && c.stun <= 0) at(c.pos[0], c.pos[1] + 2.4, c.pos[2], '!', 26, '#ff6a5a'); }
   for (const l of Q.loot) if (l.state === 'here' && Math.hypot(l.pos[0] - p.pos[0], l.pos[2] - p.pos[2]) < 7) at(l.pos[0], l.pos[1] + (LABEL_Y[l.id] || 2.2), l.pos[2], l.name + '  ' + money(l.worth), 15, '#ffe9a8');
-  at(RING[0], 1.6, RING[1], Q.cash >= GOAL ? 'ESCAPE HERE!' : 'DROP LOOT HERE', 20, '#7dff9a');
+  const RING = G.L.ring;
+  at(RING[0], 1.6, RING[1], 'DROP LOOT HERE', 20, '#7dff9a');
+  if (Q.cash >= GOAL) at(G.heli.pos[0], 4, G.heli.pos[2], 'GET IN AND FLY AWAY!', 24, '#7dff9a');
   /* where the ring is, when it is off screen */
-  if (Q.carry || Q.cash >= GOAL) { const turn = Math.atan2(Math.sin(Math.atan2(-(RING[0] - p.pos[0]), -(RING[1] - p.pos[2])) - yaw), Math.cos(Math.atan2(-(RING[0] - p.pos[0]), -(RING[1] - p.pos[2])) - yaw)); H.save(); H.translate(w / 2, 88); H.rotate(-turn); H.beginPath(); H.moveTo(0, -16); H.lineTo(12, 10); H.lineTo(0, 4); H.lineTo(-12, 10); H.closePath(); H.fillStyle = '#7dff9a'; H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); H.restore(); }
+  if (Q.carry || Q.cash >= GOAL) { const tx = Q.cash >= GOAL ? G.heli.pos[0] : RING[0], tz = Q.cash >= GOAL ? G.heli.pos[2] : RING[1], turn = Math.atan2(Math.sin(Math.atan2(-(tx - p.pos[0]), -(tz - p.pos[2])) - yaw), Math.cos(Math.atan2(-(tx - p.pos[0]), -(tz - p.pos[2])) - yaw)); H.save(); H.translate(w / 2, 88); H.rotate(-turn); H.beginPath(); H.moveTo(0, -16); H.lineTo(12, 10); H.lineTo(0, 4); H.lineTo(-12, 10); H.closePath(); H.fillStyle = '#7dff9a'; H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); H.restore(); }
   ink(money(Q.cash) + ' / ' + money(GOAL), 14, 24, small ? 19 : 27, Q.cash >= GOAL ? '#7dff9a' : '#ffd36a', 'left');
-  ink(Q.cash >= GOAL ? 'Get to the green ring!' : 'Steal ' + money(GOAL) + ' of stuff', 14, small ? 45 : 52, small ? 12 : 15, '#fff6dc', 'left');
+  ink(Q.cash >= GOAL ? 'Get to your helicopter and fly away!' : 'Steal ' + money(GOAL) + ' of stuff', 14, small ? 45 : 52, small ? 12 : 15, '#fff6dc', 'left');
   if (Q.alarm >= 0) ink('ALARM!', w / 2, 30, small ? 20 : 28, Math.floor(clock * 4) % 2 ? '#ff5a4a' : '#6aa8ff'); else ink('Sneak. They have not seen you yet.', w / 2, 30, small ? 11 : 15, '#c9d8ff');
   const l = !Q.carry && lootNear(G);
   if (l) ink((touch ? 'GRAB' : 'F') + ': grab the ' + l.name, w / 2, h / 2 + 50, small ? 15 : 19, '#ffd36a');
