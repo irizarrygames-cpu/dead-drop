@@ -96,9 +96,12 @@ body.touch #toast{font-size:19px;top:25%}
 #loader .walk2{animation:ldWalk 9s linear -4s infinite alternate-reverse}
 #loader .drift{animation:ldDrift 14s linear infinite}
 #loader .rise{animation:ldRise 4s linear infinite}
-#loader .bar{position:absolute;left:50%;bottom:11%;width:min(420px,70%);height:16px;margin-left:calc(min(420px,70%)/-2);border:3px solid #f1e2b8;border-radius:12px;background:#1a1130;overflow:hidden}
+/* name, bar and tip are one stack, so they can never run into each other */
+#loader .foot{position:absolute;left:0;right:0;bottom:max(10px,4vh);display:flex;flex-direction:column;align-items:center;gap:clamp(6px,2.2vh,16px);padding:0 16px}
+#loader .name{font-size:clamp(26px,min(8.6vw,12vh),84px);font-weight:bold;line-height:1.15;letter-spacing:.1em;margin-right:-.1em;white-space:nowrap;color:#fff0c8;text-shadow:-3px -3px 0 #1b1020,3px -3px 0 #1b1020,-3px 3px 0 #1b1020,3px 3px 0 #1b1020,0 4px 0 #1b1020,0 -4px 0 #1b1020,4px 0 0 #1b1020,-4px 0 0 #1b1020}
+#loader .bar{width:min(420px,70vw);height:16px;flex:none;border:3px solid #f1e2b8;border-radius:12px;background:#1a1130;overflow:hidden}
 #loader .bar i{display:block;height:100%;width:100%;transform-origin:left;background:repeating-linear-gradient(115deg,#f2a93b 0 12px,#ffd36a 12px 22px);animation:ldFill 3.5s cubic-bezier(.15,.7,.2,1) forwards}
-#loader .tip{position:absolute;left:0;right:0;bottom:4%;text-align:center;color:#f6e7c2;font-weight:bold;font-size:15px;padding:0 16px}
+#loader .tip{text-align:center;color:#f6e7c2;font-weight:bold;font-size:15px;min-height:1.3em;text-shadow:0 2px 3px #1b1020}
 @keyframes ldTw{50%{opacity:.25}}
 @keyframes ldBob{50%{transform:translateY(-14px)}}
 @keyframes ldSwing{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}
@@ -132,13 +135,15 @@ body.touch #toast{font-size:19px;top:25%}
     <circle cx="640" cy="310" r="92" fill="#ffb53c" opacity=".14"/>
   </g>
   <g fill="#ffd36a"><circle class="rise" cx="610" cy="330" r="3"/><circle class="rise" style="animation-delay:-1.3s" cx="668" cy="345" r="2.5"/><circle class="rise" style="animation-delay:-2.6s" cx="640" cy="360" r="3.5"/></g>
-  <text x="640" y="588" text-anchor="middle" font-size="84" font-weight="bold" letter-spacing="10" fill="#fff0c8" stroke="#1b1020" stroke-width="12" paint-order="stroke">LANTERNLINE</text>
   <g class="drift" fill="#e9c3b0" opacity=".35">
     <path d="M0 640q60-55 130-20 50-60 140-15 80-30 130 25 70-45 160 0 60-50 150-10 80-35 140 20 70-45 150 0 60-40 130-5 90-50 170 5 60-30 120 0 80-55 160 0v130H0z"/>
   </g>
 </svg>
-<div class="bar"><i></i></div>
-<div class="tip" id="tip"></div>
+<div class="foot">
+  <div class="name" data-notr>LANTERNLINE</div>
+  <div class="bar"><i></i></div>
+  <div class="tip" id="tip"></div>
+</div>
 </div>
 <canvas id="c" tabindex="0"></canvas>
 <div id="hud">
@@ -4255,7 +4260,7 @@ function dressUp() {
 }
 
 /* ===================== accounts (the same names and passwords as Dead Drop) ===================== */
-const VERSION = '2026-12-19-ropefix';
+const VERSION = '2026-12-19-loadfix';
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
