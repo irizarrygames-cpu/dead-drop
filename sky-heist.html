@@ -334,8 +334,9 @@ function parkHeli(L, H) {
   L.grid = null;
 }
 function makeHeli(L, x, z, yaw) { const H = { pos: [x, 0, z], vel: [0, 0, 0], yaw, flying: false, pitch: 0, roll: 0, spin: 0 }; parkHeli(L, H); return H; }
-/* in a heist you only get in once you have the money */
-const nearHeli = G => !(G.h && G.h.cash < GOAL) && !G.heli.flying && Math.hypot(G.p.pos[0] - G.heli.pos[0], G.p.pos[2] - G.heli.pos[2]) < 3.6 && G.p.pos[1] - G.heli.pos[1] > -2 && G.p.pos[1] - G.heli.pos[1] < 3.5;
+/* in a heist you only get in once the job is done: enough money, and the one thing they asked for */
+const ready = G => G.h.cash >= G.h.goal && (!G.h.job.must || G.h.loot.some(l => l.id === G.h.job.must && l.state === 'saved'));
+const nearHeli = G => !(G.h && !ready(G)) && !G.heli.flying && Math.hypot(G.p.pos[0] - G.heli.pos[0], G.p.pos[2] - G.heli.pos[2]) < 3.6 && G.p.pos[1] - G.heli.pos[1] > -2 && G.p.pos[1] - G.heli.pos[1] < 3.5;
 function board(G) { const H = G.heli; H.flying = true; H.vel = [0, 0, 0]; parkHeli(G.L, H); releaseHook(G); G.p.roll = 0; G.p.low = false; G.p.mantle = null; G.events.push({ k: 'board' }); }
 function getOut(G) {
   const H = G.heli, p = G.p, L = G.L, c = Math.cos(H.yaw), sn = Math.sin(H.yaw), y = H.pos[1] + 0.3;
@@ -485,7 +486,7 @@ const COURSE = [[-6, 25, -34], [38, 24, -56], [72, 30, -18], [56, 21, 36], [10, 
 function startChase(G) {
   const h = G.h, L = G.L;
   L.boxes = L.boxes.filter(b => b.kind !== 'edge'); L.grid = null; L.half = 120;
-  h.chase = { i: 0, t: 0, cool: 0, bombs: [], police: [{ pos: [-30, 22, -10], vel: [0, 0, 0], yaw: 0, stun: 0 }, { pos: [34, 26, 26], vel: [0, 0, 0], yaw: 0, stun: 0 }] };
+  h.chase = { i: 0, t: 0, cool: 0, bombs: [], police: [[-30, 22, -10], [34, 26, 26], [10, 30, -45]].slice(0, h.job.helis).map(pos => ({ pos, vel: [0, 0, 0], yaw: 0, stun: 0 })) };
   if (h.alarm < 0) h.alarm = 0;
   G.heli.vel[1] = 12;      /* a jump start, up and over whatever is in the way */
   G.events.push({ k: 'chase' });
@@ -523,13 +524,84 @@ function chaseStep(G, inp, dt) {
 /* is there level floor in a straight line, wide enough for a cop? then no need to follow the squares */
 function straight(g, x0, z0, y, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3); for (let k = 1; k <= n; k++) { const [a, b] = cellOf(x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n), m = nodeAt(g, a, b, y); if (m < 0 || Math.abs(g.h[m] - y) > 0.1) return false; } return true; }
 const makeCop = (type, x, z, route, y) => ({ home: y || 0, type, pos: [x, (y || 0) + 0.01, z], vel: [0, 0, 0], yaw: 0, state: route ? 'patrol' : 'chase', route: route || null, at: 0, stun: 0, seen: 0, last: [x, z], lastY: y || 0, stride: 0, say: '', sayT: 0, dist: null, navT: 0, wait: 0 });
-function createHeist(map) {
-  const sky = map === 'sky', L = sky ? makeFreighter() : makeSite(), g = createGame(); g.L = L; g.p.pos = L.spawn.slice(); g.heli = makeHeli(L, ...L.heliAt);
-  g.h = { cash: 0, t: 0, alarm: -1, waves: 0, arrest: 0, over: '', overT: 0, bonks: 0, carry: null, grid: navGrid(L), grabHeld: false, safeT: 0,
-    chase: null, loot: (sky ? SKY_LOOTS : LOOTS).map(([id, name, worth, slow, x, z, yaw, y]) => ({ id, name, worth, slow, pos: [x, y, z], home: [x, y, z], vel: null, yaw, state: 'here' })),
-    cops: sky ? [makeCop('cop', 0, -2, [[0, -2], [-8, 0], [0, 5], [8, -2]]), makeCop('cop', 2, -10, [[2, -10], [-3, -15], [2, -15.5], [3, -9]])] : [makeCop('cop', 0, 8, [[0, 8], [10, 6], [0, 8], [-9, 6]]), makeCop('cop', 4, -4, [[4, -4], [5, 1], [-1, 1], [-1, -4]], FLOOR2)] };
+/* ---------- two more places ---------- */
+function shell(map) {
+  const L = { map, boxes: [], movers: [], lights: [], killY: -20, half: SITE, spawn: [-4, 0.01, 19], ring: [4, 16], heliAt: [-8, 17, 3], backup: [19, 9] };
+  const box = (x0, y0, z0, x1, y1, z1, kind, col, mat) => { const b = { min: [x0, y0, z0], max: [x1, y1, z1], mat: 'stone', hook: kind !== 'edge', kind, col, tex: mat }; L.boxes.push(b); return b; };
+  box(-SITE, -2, -SITE, SITE, 0, SITE, 'floor');
+  for (const s of [-1, 1]) { box(Math.min(s * SITE, s * (SITE + 2)), 0, -SITE - 2, Math.max(s * SITE, s * (SITE + 2)), 40, SITE + 2, 'edge'); box(-SITE - 2, 0, Math.min(s * SITE, s * (SITE + 2)), SITE + 2, 40, Math.max(s * SITE, s * (SITE + 2)), 'edge'); }
+  L.ring = [4, 16];
+  return [L, box];
+}
+/* a building with a wide front door and a door in each side */
+function walls(box, h, col) {
+  box(-14.2, 0, 3.8, -2.2, h, 4.2, 'wall', col); box(2.2, 0, 3.8, 14.2, h, 4.2, 'wall', col); box(-14.2, 0, -18.2, 14.2, h, -17.8, 'wall', col);
+  for (const x of [-14, 14]) { box(x - 0.2, 0, -17.8, x + 0.2, h, -8.4, 'wall', col); box(x - 0.2, 0, -5.4, x + 0.2, h, 3.8, 'wall', col); }
+}
+function makeMuseum() {
+  const [L, box] = shell('museum'), STONE = [0.93, 0.88, 0.76], GOLD = [1, 0.76, 0.2], RED = [0.72, 0.16, 0.22], WOOD = [0.56, 0.36, 0.2];
+  walls(box, 4.4, STONE);
+  box(-13.8, 2.9, -17.8, 13.8, 3.2, -13, 'balcony', STONE, 'stone');
+  for (let i = 0; i < 8; i++) { box(9, 0, -6 - (i + 1) * 0.875, 11.4, (i + 1) * 0.4, -6 - i * 0.875, 'stair', STONE); box(-11.4, 0, -6 - (i + 1) * 0.875, -9, (i + 1) * 0.4, -6 - i * 0.875, 'stair', STONE); }
+  for (const x of [-6, 6]) for (const z of [-10, -2]) box(x - 0.4, 0, z - 0.4, x + 0.4, 4.4, z + 0.4, 'column', [0.97, 0.95, 0.9]);
+  box(-1.1, 0, -9.1, 1.1, 0.9, -6.9, 'plinth', RED, 'cloth');
+  for (const [x, z] of [[-4, -4], [4, -4], [-4, -12], [4, -12]]) box(x - 0.6, 0, z - 0.6, x + 0.6, 1.1, z + 0.6, 'plinth', GOLD, 'iron');
+  for (const x of [-12, 12]) box(x - 1.2, 0, 1.4, x + 1.2, 0.6, 2.4, 'bench', WOOD, 'wood');
+  for (const x of [-5, 5]) box(x - 1.5, 0, 8, x + 1.5, 1, 9, 'hedge', [0.24, 0.6, 0.26], 'leaf');
+  box(-1, 9, -8, 1, 11, -6, 'hookblock'); box(-15, 9, 7, -13, 11, 9, 'hookblock'); box(13, 9, 7, 15, 11, 9, 'hookblock');
+  L.lights = [[0, 4, -8], [-9, 3, -2], [9, 3, -2], [0, 5.5, -15], [-12, 4, -16], [12, 4, -16], [0, 3, 6], [L.ring[0], 2, L.ring[1]]];
+  return L;
+}
+function makeStation() {
+  const [L, box] = shell('station'), BLUE = [0.62, 0.74, 0.92], NAVYW = [0.22, 0.34, 0.62], METALW = [0.5, 0.52, 0.6], WOOD = [0.56, 0.36, 0.2];
+  walls(box, 4.4, BLUE);
+  /* the front desk, and the cells down the left */
+  box(-5, 0, -2, 1, 1.1, -0.8, 'counter', NAVYW, 'wood');
+  for (const z of [-13, -8]) { for (const [a, b] of [[-13.8, -11], [-9, -6]]) box(a, 0, z - 0.1, b, 2.6, z + 0.1, 'bars', METALW, 'iron'); }
+  box(-6.1, 0, -17.8, -5.9, 2.6, -13, 'bars', METALW, 'iron'); box(-6.1, 0, -11, -5.9, 2.6, -8, 'bars', METALW, 'iron');
+  /* the chief's office is upstairs */
+  box(4, 2.9, -17.8, 13.8, 3.2, -8, 'balcony', NAVYW, 'plank');
+  for (let i = 0; i < 8; i++) box(5, 0, -1 - (i + 1) * 0.875, 7.4, (i + 1) * 0.4, -1 - i * 0.875, 'stair', METALW);
+  box(9, 3.2, -15, 12, 4.0, -13.4, 'desk', WOOD, 'wood');
+  for (const x of [9, 10.4, 11.8]) box(x, 0, 0.6, x + 1.2, 2.1, 1.6, 'lockers', [0.3, 0.6, 0.5], 'iron');
+  for (const [x, z] of [[-9, -3], [-9, 1], [2, -12]]) box(x - 1.1, 0, z - 0.6, x + 1.1, 0.85, z + 0.6, 'desk', WOOD, 'wood');
+  for (const x of [-8, 6]) box(x - 1.6, 0, 8.5, x + 1.6, 1.3, 10.2, 'car', x < 0 ? NAVYW : [0.95, 0.95, 0.97], 'iron');
+  box(-1, 9, -8, 1, 11, -6, 'hookblock'); box(-15, 9, 7, -13, 11, 9, 'hookblock'); box(13, 9, 7, 15, 11, 9, 'hookblock');
+  L.lights = [[0, 3.8, -5], [-10, 3, -15], [-10, 3, -10], [9, 5.5, -12], [2, 3, -15], [0, 3, 6], [-8, 3, -1], [L.ring[0], 2, L.ring[1]]];
+  return L;
+}
+const MUSEUM_LOOTS = [
+  ['toilet', 'GOLDEN TOILET', 7000, 0.5, 0, -8, 0, 0.9], ['statue', 'GOLDEN STATUE', 2500, 0.66, 6, -15.5, 0.3, 3.2], ['vase', 'PRICELESS VASE', 2000, 0.92, -6, -15.5, 0, 3.2], ['gold', 'GOLD PILE', 3000, 0.7, -12, -16, 0, 3.2],
+  ['painting', 'PAINTING', 1500, 0.9, -12.6, -2, -1.57, 0], ['painting', 'ANOTHER PAINTING', 1500, 0.9, 12.3, -15.5, 1.57, 3.2], ['bag', 'GIFT SHOP CASH', 1000, 0.95, 10, -1, 0, 0], ['sofa', 'ANTIQUE SOFA', 800, 0.55, -9, -0.5, 3.14, 0]
+];
+const STATION_LOOTS = [
+  ['hat', "THE CHIEF'S GOLDEN HAT", 8000, 0.85, 10.5, -14.2, 3.14, 4.0], ['safe', 'EVIDENCE SAFE', 3500, 0.55, -10, -16, 3.14, 0], ['gold', 'SEIZED GOLD', 3000, 0.7, 11, -10, 0, 3.2], ['chicken', 'JAILED CHICKEN', 500, 1, -10, -10.5, 1, 0],
+  ['bag', 'PARKING FINES', 1000, 0.95, -2, -3, 0, 0], ['sofa', 'BREAK ROOM SOFA', 800, 0.55, -10.5, 2.2, 3.14, 0], ['painting', "CHIEF'S SELF PORTRAIT", 1500, 0.9, 12.8, -12, 1.57, 3.2], ['statue', 'BOWLING TROPHY', 2500, 0.66, 2, -16, 0, 0]
+];
+/* ---------- the jobs: each is a place, a target and how hard the law tries ---------- */
+const JOBS = [
+  { name: 'FIRST SNATCH', note: 'Grab something small and fly off.', map: 'site', goal: 2500, waves: 0, helis: 1, par: 90, cops: [['cop', 0, 8, [[0, 8], [10, 6], [0, 8], [-9, 6]]]] },
+  { name: 'HARD HAT HEIST', note: 'Clean out the building site.', map: 'site', goal: 8000, waves: 3, helis: 2, par: 150 },
+  { name: 'CLOUD CARGO', note: 'Rob the freighter. Mind the edge.', map: 'sky', goal: 9000, waves: 4, helis: 2, par: 170 },
+  { name: 'THE GOLDEN TOILET', note: 'The museum has it. You want it.', map: 'museum', goal: 10000, must: 'toilet', waves: 3, helis: 2, par: 200 },
+  { name: 'ROB THE COPS', note: "Steal the chief's golden hat.", map: 'station', goal: 12000, must: 'hat', waves: 4, helis: 3, par: 240 }
+];
+const PLACES = {
+  site: { make: () => makeSite(), loot: () => LOOTS, cops: [['cop', 0, 8, [[0, 8], [10, 6], [0, 8], [-9, 6]]], ['cop', 4, -4, [[4, -4], [5, 1], [-1, 1], [-1, -4]], FLOOR2]] },
+  sky: { make: () => makeFreighter(), loot: () => SKY_LOOTS, cops: [['cop', 0, -2, [[0, -2], [-8, 0], [0, 5], [8, -2]]], ['cop', 2, -10, [[2, -10], [-3, -15], [2, -15.5], [3, -9]]]] },
+  museum: { make: () => makeMuseum(), loot: () => MUSEUM_LOOTS, cops: [['cop', 3, -6, [[3, -6], [-3, -6], [-3, -11], [3, -11]]], ['cop', 0, -14.5, [[0, -14.5], [-8, -15], [8, -15]], 3.2], ['riot', -8, 0, [[-8, 0], [8, 0]]]] },
+  station: { make: () => makeStation(), loot: () => STATION_LOOTS, cops: [['cop', 0, 1, [[0, 1], [-8, -1], [3, 1]]], ['cop', -3, -10, [[-3, -10], [-3, -16], [1, -10]]], ['riot', -8, -10.5, [[-8, -10.5], [-12, -10.5]]], ['captain', 8, -11, [[8, -11], [12, -11], [8, -16]], 3.2]] }
+};
+/* pass a job number, or just a place for the full-size version of it */
+function createHeist(which) {
+  const job = typeof which === 'number' ? JOBS[which] : { map: which || 'site', goal: GOAL, waves: 4, helis: 2, par: 180 };
+  const place = PLACES[job.map], L = place.make(), g = createGame(); g.L = L; g.p.pos = L.spawn.slice(); g.heli = makeHeli(L, ...L.heliAt);
+  g.h = { job, num: typeof which === 'number' ? which : -1, goal: job.goal, cash: 0, t: 0, alarm: -1, waves: 0, arrest: 0, over: '', overT: 0, bonks: 0, carry: null, grid: navGrid(L), grabHeld: false, safeT: 0, chase: null,
+    loot: place.loot().map(([id, name, worth, slow, x, z, yaw, y]) => ({ id, name, worth, slow, pos: [x, y, z], home: [x, y, z], vel: null, yaw, state: 'here' })),
+    cops: (job.cops || place.cops).map(([type, x, z, route, y]) => makeCop(type, x, z, route, y)) };
   return g;
 }
+
 const say = (c, text) => { c.say = text; c.sayT = 2.2; };
 function canSee(L, c, p) {
   const eye = [c.pos[0], c.pos[1] + 1.55, c.pos[2]], to = [p.pos[0], p.pos[1] + (p.low ? 0.7 : 1.3), p.pos[2]], d = [to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]], len = Math.hypot(d[0], d[1], d[2]);
@@ -675,7 +747,7 @@ function heistStep(G, inp, dt) {
   if (h.alarm >= 0) {
     h.alarm += dt;
     const WAVES = [[1.5, 'cop', 'BACKUP IS HERE!'], [12, 'riot', 'RIOT SQUAD!'], [26, 'jetcop', 'I CAN FLY, PAL!'], [45, 'captain', 'NOBODY ROBS MY TOWN']];
-    if (h.waves < WAVES.length && h.alarm > WAVES[h.waves][0]) { const [, type, text] = WAVES[h.waves++], q = makeCop(type, L.backup[0] - h.waves * 0.8, L.backup[1] + h.waves * 0.3); say(q, text); h.cops.push(q); G.events.push({ k: 'shout' }); }
+    if (h.waves < Math.min(WAVES.length, h.job.waves) && h.alarm > WAVES[h.waves][0]) { const [, type, text] = WAVES[h.waves++], q = makeCop(type, L.backup[0] - h.waves * 0.8, L.backup[1] + h.waves * 0.3); say(q, text); h.cops.push(q); G.events.push({ k: 'shout' }); }
   }
   for (const q of h.cops) copStep(G, q, dt);
   /* the helicopter is a very big bat */
@@ -1484,6 +1556,8 @@ function airship(m, len, wid, balloon, stripe, police, cargo) {
   if (police) { bx(m, -0.5, 9.0, 0, 0.6, 0.35, 0.6, [1, 0.12, 0.1], MAT.glow); bx(m, 0.5, 9.0, 0, 0.6, 0.35, 0.6, [0.15, 0.4, 1], MAT.glow); ball(m, -h + 1.4, -1.9, 0, 0.6, 0.5, 0.6, [1, 0.95, 0.6], MAT.glow, 12); for (const s of [-1, 1]) bx(m, 0, 6.4, s * wid * 0.635, len * 0.36, 0.85, 0.06, WHITE, MAT.plain, 0.02); }
 }
 const THINGS = {
+  toilet: m => { lathe(m, 0, 0, 0.05, [[0, 0.3], [0.12, 0.2], [0.35, 0.22], [0.55, 0.4], [0.66, 0.44], [0.7, 0.34], [0.64, 0.001]], 18, GOLDC, MAT.iron); lathe(m, 0, 0.7, 0.02, [[0, 0.45], [0.06, 0.45], [0.065, 0.3], [0.05, 0.29]], 20, [1, 0.86, 0.4], MAT.iron); bx(m, 0, 0.95, 0.48, 0.78, 0.6, 0.26, GOLDC, MAT.iron, 0.09); bx(m, 0, 1.28, 0.48, 0.84, 0.09, 0.32, [1, 0.86, 0.4], MAT.iron, 0.03); ball(m, 0.28, 1.14, 0.33, 0.06, 0.04, 0.05, WHITE, MAT.iron, 8); ball(m, 0, 1.45, 0.48, 0.11, 0.11, 0.11, [0.3, 0.9, 1], MAT.glow, 8); },
+  hat: m => { lathe(m, 0, 0.05, 0, [[0, 0.34], [0.14, 0.46], [0.25, 0.4], [0.27, 0.001]], 18, GOLDC, MAT.iron); lathe(m, 0, 0.05, 0, [[0, 0.355], [0.1, 0.41]], 18, NAVY, MAT.cloth); bx(m, 0, 0.05, -0.4, 0.46, 0.045, 0.25, INKY, MAT.plain, 0.02); ball(m, 0, 0.22, -0.42, 0.1, 0.1, 0.04, [0.3, 0.9, 1], MAT.glow, 10); for (const s of [-1, 1]) ball(m, s * 0.2, 0.16, -0.36, 0.045, 0.045, 0.03, REDC, MAT.glow, 8); },
   dog: m => { ball(m, 0, 0.5, 0.1, 0.24, 0.24, 0.45, [0.55, 0.36, 0.2], MAT.cloth, 14); ball(m, 0, 0.82, -0.32, 0.2, 0.19, 0.2, [0.62, 0.42, 0.24], MAT.cloth, 12); ball(m, 0, 0.76, -0.52, 0.1, 0.09, 0.15, [0.75, 0.55, 0.34], MAT.cloth, 10); ball(m, 0, 0.78, -0.67, 0.05, 0.045, 0.035, INKY, MAT.plain, 8); for (const s of [-1, 1]) { ball(m, s * 0.19, 0.84, -0.26, 0.06, 0.17, 0.09, DWOOD, MAT.cloth, 8); ball(m, s * 0.08, 0.89, -0.48, 0.035, 0.04, 0.02, WHITE, MAT.plain, 8); ball(m, s * 0.08, 0.885, -0.5, 0.016, 0.022, 0.012, INKY, MAT.plain, 8); for (const z of [-0.18, 0.38]) stick2(m, [s * 0.14, 0.42, z], [s * 0.15, 0.04, z], 0.075, 0.055, [0.55, 0.36, 0.2], MAT.cloth); } stick2(m, [0, 0.62, 0.5], [0, 0.95, 0.68], 0.05, 0.03, [0.55, 0.36, 0.2], MAT.cloth); bx(m, 0, 0.66, -0.28, 0.3, 0.07, 0.24, NAVY, MAT.cloth); bx(m, 0, 0.63, -0.42, 0.07, 0.08, 0.03, BADGE, MAT.iron); },
   piano: m => { const black = [0.09, 0.07, 0.1]; bx(m, 0, 0.92, -0.35, 1.9, 0.34, 1.0, black, MAT.iron, 0.1); bx(m, -0.3, 0.92, 0.45, 1.3, 0.34, 0.9, black, MAT.iron, 0.16); bx(m, 0, 0.88, -0.98, 1.8, 0.1, 0.3, black, MAT.iron, 0.03); for (let i = 0; i < 17; i++) bx(m, -0.8 + i * 0.1, 0.945, -1.0, 0.086, 0.045, 0.24, WHITE, MAT.plain, 0.008); for (let i = 0; i < 16; i++) if (i % 7 !== 2 && i % 7 !== 6) bx(m, -0.75 + i * 0.1, 0.978, -0.94, 0.05, 0.04, 0.13, INKY, MAT.plain, 0.008); for (const [x, z] of [[-0.82, -0.72], [0.82, -0.72], [-0.6, 0.72]]) { stick2(m, [x, 0.78, z], [x, 0.08, z], 0.09, 0.055, black, MAT.iron); ball(m, x, 0.07, z, 0.075, 0.075, 0.075, BADGE, MAT.iron, 8); } const from = m.v.length; bx(m, 0.6, 0, 0, 1.2, 0.05, 1.3, black, MAT.iron, 0.02); xform(m, from, M4.chain(M4.trans(-0.93, 1.13, 0.1), M4.rz(0.62))); stick2(m, [0, 1.1, 0.2], [-0.25, 1.6, 0.2], 0.022, 0.022, BADGE, MAT.iron); },
   sofa: m => { const c = [0.64, 0.14, 0.24], c2 = [0.76, 0.22, 0.3]; bx(m, 0, 0.34, 0, 2.5, 0.4, 0.95, c, MAT.cloth, 0.14); bx(m, 0, 0.85, 0.36, 2.5, 0.8, 0.28, c, MAT.cloth, 0.13); for (const s of [-1, 1]) { bx(m, s * 1.16, 0.64, 0, 0.3, 0.42, 1.0, c, MAT.cloth, 0.14); bx(m, s * 0.5, 0.6, -0.08, 0.98, 0.2, 0.72, c2, MAT.cloth, 0.09); for (const z of [-0.36, 0.36]) stick2(m, [s * 1.1, 0.16, z], [s * 1.14, 0.01, z], 0.06, 0.035, DWOOD, MAT.wood); } bx(m, 0.62, 0.82, 0.1, 0.48, 0.34, 0.16, CREAM, MAT.cloth, 0.08); },
@@ -1533,11 +1607,6 @@ function yardMesh() {
   bx(M, DOOR[0], 3.15, DOOR[1], 3.2, 0.45, 0.55, [0.3, 0.2, 0.45], MAT.wood, 0.12);
   bx(M, DOOR[0], 0.02, DOOR[1], 2.2, 0.03, 1.6, [1, 0.72, 0.2], MAT.glow, 0.01);
   for (const s of [-1.25, 1.25]) ball(M, DOOR[0] + s, 3.6, DOOR[1], 0.2, 0.2, 0.2, [1, 0.75, 0.25], MAT.glow, 10);
-  /* and the doorway to the second map */
-  for (const s of [-1.25, 1.25]) bx(M, DOOR2[0] + s, 1.5, DOOR2[1], 0.4, 3, 0.4, [0.14, 0.34, 0.52], MAT.wood, 0.1);
-  bx(M, DOOR2[0], 3.15, DOOR2[1], 3.2, 0.45, 0.55, [0.14, 0.34, 0.52], MAT.wood, 0.12);
-  bx(M, DOOR2[0], 0.02, DOOR2[1], 2.2, 0.03, 1.6, [0.35, 0.85, 1], MAT.glow, 0.01);
-  for (const s of [-1.25, 1.25]) ball(M, DOOR2[0] + s, 3.6, DOOR2[1], 0.2, 0.2, 0.2, [0.45, 0.9, 1], MAT.glow, 10);
   /* every model that does not move */
   for (const s of SPOTS) {
     const fn = THINGS[s[0]]; if (!fn || s[0] === 'heli') continue;
@@ -1823,6 +1892,7 @@ function hear() {
     if (e.k === 'swing') crackle(0.2, 0.16, 900);
     if (e.k === 'step') stepSound(e.run);
     if (e.k === 'chase') { tune([523, 659, 784, 1046, 0, 784, 1046], 90, 'square', 0.06); }
+    if (e.k === 'won') finishJob();
     if (e.k === 'ringpass') { tune([1046, 1319, 1568, 2093], 60, 'triangle', 0.1); }
     if (e.k === 'boom') { crackle(0.9, 0.7, 900); beep(90, 0.7, 'sine', 0.5, 30); view.shake = 0.8; view.flash = 0.7; burst(e.pos, [0, 0], 18, 9); }
     if (e.k === 'overboard') { beep(900, 0.9, 'sawtooth', 0.07, 120); later(500, () => tune([392, 330, 262], 120, 'triangle', 0.09)); }
@@ -1858,6 +1928,7 @@ function flyHint(w, h, small) {
 }
 function overlay() {
   if (place === 'heist') return heistOverlay();
+  if (jobsOpen) { sizeHud(); return drawJobs(hud.clientWidth, hud.clientHeight); }
   const w = hud.clientWidth, h = hud.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
   if (hud.width !== Math.round(w * d) || hud.height !== Math.round(h * d)) { hud.width = Math.round(w * d); hud.height = Math.round(h * d); }
   H.setTransform(d, 0, 0, d, 0, 0); H.clearRect(0, 0, w, h);
@@ -1873,9 +1944,8 @@ function overlay() {
     placed.push([x, yy, tw]); ink(s[1], x, yy, size);
   }
   if (!view.third && !G.heli.flying) { const aim = aimHook(G.L, eyeOf(G.p), yaw, pitch, touch); H.beginPath(); H.arc(w / 2, h / 2, aim.ok ? 7 : 3.5, 0, 7); H.lineWidth = 2.5; H.strokeStyle = aim.ok ? '#6ff0ff' : 'rgba(255,255,255,0.8)'; H.stroke(); }
-  const dq = project(DOOR[0], 4.3, DOOR[1]); if (dq && dq[2] < 60) ink('HEIST 1: BUILDING SITE ▸ walk in', dq[0] * w, dq[1] * h, clamp(220 / dq[2] + 9, 13, 22), '#ffd36a');
-  const dq2 = project(DOOR2[0], 4.3, DOOR2[1]); if (dq2 && dq2[2] < 60) ink('HEIST 2: SKY FREIGHTER ▸ walk in', dq2[0] * w, dq2[1] * h, clamp(220 / dq2[2] + 9, 13, 22), '#8fe0ff');
-  const small = w < 760;
+  const dq = project(DOOR[0], 4.3, DOOR[1]); if (dq && dq[2] < 60) ink('JOB BOARD ▸ walk in', dq[0] * w, dq[1] * h, clamp(220 / dq[2] + 9, 13, 22), '#ffd36a');
+    const small = w < 760;
   flyHint(w, h, small);
   ink('SKY HEIST', 14, 22, small ? 18 : 26, '#ffd36a', 'left'); ink('art yard', 14, small ? 42 : 48, small ? 12 : 15, '#fff6dc', 'left');
   if (!touch && !G.heli.flying) ink(document.pointerLockElement ? 'WASD move · Shift sprint · Space jump · C roll · hold right click / E grapple · walk into the dotted wall to climb · V see yourself' : 'Click to play · WASD move · Shift sprint · Space jump · C roll · E grapple · V see yourself', w / 2, h - 18, w < 1100 ? 12 : 15);
@@ -1892,7 +1962,9 @@ const stick = { id: null, x: 0, y: 0, bx: 100, by: 300 }, fingers = new Map();
 const buttons = () => { const w = hud.clientWidth, h = hud.clientHeight; if (place === 'heist' && G.h.chase) return [{ k: 'jump', label: 'UP', x: w - 62, y: h - 70, r: 40 }, { k: 'roll', label: 'DOWN', x: w - 56, y: h - 164, r: 32 }, { k: 'swing', label: 'BOMB', x: w - 160, y: h - 62, r: 40 }, { k: 'exit', label: 'EXIT', x: w - 112, y: 40, r: 28 }]; return [...(place !== 'heist' && (G.heli.flying || nearHeli(G)) ? [{ k: 'grab', label: G.heli.flying ? 'OUT' : 'FLY', x: w - 226, y: h - 62, r: 36 }] : []), ...(place === 'heist' ? [{ k: 'grab', label: G.heli.flying ? 'OUT' : G.h.carry ? 'THROW' : nearHeli(G) && !lootNear(G) ? 'FLY' : 'GRAB', x: w - 226, y: h - 62, r: 36 }, { k: 'exit', label: 'EXIT', x: w - 112, y: 40, r: 28 }, { k: 'swing', label: 'BAT', x: w - 236, y: h - 150, r: 36 }] : []), { k: 'jump', label: G.heli.flying ? 'UP' : 'JUMP', x: w - 62, y: h - 70, r: 40 }, { k: 'hook', label: 'HOOK', x: w - 150, y: h - 56, r: 36 }, { k: 'roll', label: G.heli.flying ? 'DOWN' : 'ROLL', x: w - 56, y: h - 164, r: 32 }, { k: 'sprint', label: 'RUN', x: w - 140, y: h - 140, r: 30 }, { k: 'view', label: 'VIEW', x: w - 46, y: 40, r: 28 }]; };
 const held = k => [...fingers.values()].some(f => f.k === k);
 const look = (dx, dy) => { yaw = Math.atan2(Math.sin(yaw - dx), Math.cos(yaw - dx)); pitch = clamp(pitch - dy, -1.45, 1.45); };
-addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault(); if (e.code === 'Backspace') e.preventDefault(); if (e.code === 'KeyV' && !e.repeat) view.third = !view.third; if (e.code === 'KeyM' && !e.repeat) muted = !muted; if (place === 'heist' && !e.repeat) { if (e.code === 'Backspace') leave(); else if (e.code === 'KeyR' && G.h.over) enter(); } keys[e.code] = true; if (!e.repeat) taps[e.code] = true; wake(); });
+addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft'].includes(e.code)) e.preventDefault(); if (e.code === 'Backspace') e.preventDefault(); if (jobsOpen && !e.repeat) { const n = '12345'.indexOf(e.key); if (n >= 0) pickJob(n); else if (e.code === 'Escape' || e.code === 'Backspace') closeJobs(); return; }
+  if (place === 'heist' && G.h.over && !e.repeat) { if (e.code === 'KeyN' && G.h.over === 'won' && G.h.num >= 0 && G.h.num < JOBS.length - 1) enter(G.h.num + 1); else if (e.code === 'KeyJ') { leave(); openJobs(); } }
+  if (e.code === 'KeyV' && !e.repeat) view.third = !view.third; if (e.code === 'KeyM' && !e.repeat) muted = !muted; if (place === 'heist' && !e.repeat) { if (e.code === 'Backspace') leave(); else if (e.code === 'KeyR' && G.h.over) enter(); } keys[e.code] = true; if (!e.repeat) taps[e.code] = true; wake(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.r = false; fingers.clear(); stick.id = null; stick.x = stick.y = 0; });
 function wake() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { /* no sound */ } }
@@ -1900,6 +1972,7 @@ addEventListener('touchend', wake); addEventListener('click', wake);
 hud.addEventListener('contextmenu', e => e.preventDefault());
 hud.addEventListener('pointerdown', e => {
   e.preventDefault(); wake();
+  if (jobsOpen) { const x = e.offsetX, y = e.offsetY, c = jobCards().find(c => x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h); if (c) pickJob(c.i); return; }
   if (place === 'heist' && G.h.over && G.h.overT > 0.8) { const x = e.offsetX, y = e.offsetY, b = endButtons().find(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h); if (b) b.fn(); return; }
   if (e.pointerType === 'touch') {
     if (!touch) { touch = true; document.body.classList.add('touch'); }
@@ -1939,9 +2012,10 @@ function smooth(draw) {
 function tick(dt) {
   clock += dt;
   if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) look(((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 2.4 * dt, ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 2.4 * dt);
+  if (jobsOpen) { acc = 0; for (const k in taps) delete taps[k]; soundTick(dt); return; }
   acc += dt; while (acc >= CFG.tick) { acc -= CFG.tick; for (const o of movingThings()) o.prev = o.pos.slice(); (place === 'heist' ? heistStep : yardStep)(G, readInput(), CFG.tick); for (const k in taps) delete taps[k]; hear(); }
   G.heli.spin += dt * (G.heli.flying ? 24 : 4); fxStep(dt); soundTick(dt);
-  if (place === 'yard' && !G.heli.flying && G.p.pos[1] < 1) for (const [door, map] of [[DOOR, 'site'], [DOOR2, 'sky']]) if (Math.abs(G.p.pos[0] - door[0]) < 0.9 && Math.abs(G.p.pos[2] - door[1]) < 0.6) { enter(map); break; }
+  if (place === 'yard' && !G.heli.flying && !jobsOpen && G.p.pos[1] < 1 && Math.abs(G.p.pos[0] - DOOR[0]) < 0.9 && Math.abs(G.p.pos[2] - DOOR[1]) < 0.6) openJobs();
 }
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
@@ -2023,7 +2097,34 @@ const HOOP = part(m => { for (let i = 0; i < 30; i++) { const a = i / 30 * Math.
 /* a hoop faces the way you come at it */
 const hoopAt = i => { const c = COURSE[i], from = i ? COURSE[i - 1] : [0, 0, 15]; return M4.chain(M4.trans(c[0], c[1], c[2]), M4.ry(Math.atan2(-(c[0] - from[0]), -(c[2] - from[2])))); };
 const LOOTM = {};
-for (const l of LOOTS) LOOTM[l[0]] = part(m => THINGS[l[0]](m));
+for (const l of [...LOOTS, ...SKY_LOOTS, ...MUSEUM_LOOTS, ...STATION_LOOTS]) LOOTM[l[0]] = LOOTM[l[0]] || part(m => THINGS[l[0]](m));
+Object.assign(LABEL_Y, { toilet: 2.2, hat: 1.1 });
+/* the newer places are drawn from their own boxes, plus some dressing */
+function placeMesh(L) {
+  const M = new Mesher(), R = rng(31), museum = L.map === 'museum', PARTY = [[1, 0.24, 0.3], [1, 0.78, 0.1], [0.2, 0.78, 0.35], [0.2, 0.55, 1], [0.95, 0.4, 0.85]];
+  bx(M, 0, -1.05, 0, SITE * 2, 2, SITE * 2, museum ? [0.42, 0.68, 0.34] : [0.56, 0.58, 0.64], museum ? MAT.grass : MAT.stone, 0.3);
+  for (let x = -13; x <= 13; x += 2) for (let z = -17; z <= 3; z += 2) bx(M, x, -0.02, z, 1.98, 0.08, 1.98, ((x + z) / 2) % 2 ? (museum ? [0.93, 0.9, 0.82] : [0.82, 0.86, 0.94]) : (museum ? [0.66, 0.2, 0.24] : [0.4, 0.52, 0.78]), MAT.stone, 0.005);
+  bx(M, 0, 0.01, 12, 4, 0.04, 16, museum ? [0.7, 0.16, 0.2] : [0.36, 0.38, 0.44], museum ? MAT.cloth : MAT.stone, 0.01);
+  const TEX = { stone: MAT.stone, wood: MAT.wood, cloth: MAT.cloth, iron: MAT.iron, leaf: MAT.leaf, plank: MAT.plank };
+  for (const b of L.boxes) {
+    const k = b.kind, [x0, y0, z0] = b.min, [x1, y1, z1] = b.max, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, hh = y1 - y0, d = z1 - z0;
+    if (b.hidden || k === 'floor' || k === 'edge') continue;
+    if (k === 'hookblock') { M.box(b.min, b.max, [0.34, 0.36, 0.5], MAT.rune, 0.3); lathe(M, cx, y0 - 0.34, cz, [[0, 0.02], [0.34, 0.3]], 6, [0.45, 0.9, 1], MAT.glow); continue; }
+    if (k === 'bars') { const along = w > d; for (let t = 0.1; t < (along ? w : d); t += 0.32) bx(M, along ? x0 + t : cx, cy, along ? cz : z0 + t, 0.07, hh, 0.07, b.col, MAT.iron, 0.02); for (const y of [y1 - 0.06, 0.12]) bx(M, cx, y, cz, w, 0.12, d, b.col, MAT.iron, 0.02); continue; }
+    if (k === 'column') { lathe(M, cx, 0, cz, [[0, 0.55], [0.3, 0.55], [0.31, 0.38], [hh - 0.4, 0.34], [hh - 0.3, 0.55], [hh, 0.55]], 16, b.col, MAT.stone); continue; }
+    M.box(b.min, b.max, b.col, TEX[b.tex] || MAT.stone, 0.07);
+    if (k === 'wall') bx(M, cx, y1 + 0.08, cz, w + 0.18, 0.18, d + 0.18, museum ? [1, 0.76, 0.2] : [0.2, 0.3, 0.6], MAT.roof, 0.04);
+    if (k === 'balcony' || k === 'stair') bx(M, cx, y1, z1 - 0.06, w, 0.05, 0.12, [1, 0.76, 0.2], MAT.plain, 0.01);
+    if (k === 'car') { bx(M, cx, y1 + 0.35, cz, w * 0.55, 0.7, d * 0.9, b.col, MAT.iron, 0.25); bx(M, cx, y1 + 0.42, cz, w * 0.57, 0.34, d * 0.92, [0.5, 0.85, 1], MAT.glow, 0.05); bx(M, cx - 0.25, y1 + 0.8, cz, 0.3, 0.16, 0.4, [1, 0.15, 0.1], MAT.glow); bx(M, cx + 0.25, y1 + 0.8, cz, 0.3, 0.16, 0.4, [0.15, 0.4, 1], MAT.glow); for (const sx of [-1, 1]) for (const sz of [-1, 1]) ball(M, cx + sx * w * 0.34, 0.35, cz + sz * d * 0.52, 0.36, 0.36, 0.16, INKY, MAT.cloth, 12); }
+  }
+  /* windows along the front, bunting over the door, a fence, and the drop ring */
+  for (const x of [-10, -6, 6, 10]) { bx(M, x, 2.4, 4.24, 1.7, 1.7, 0.06, [0.55, 0.85, 1], MAT.glow, 0.01); bx(M, x, 2.4, 4.28, 0.09, 1.75, 0.04, [0.3, 0.22, 0.16], MAT.wood); bx(M, x, 2.4, 4.28, 1.75, 0.09, 0.04, [0.3, 0.22, 0.16], MAT.wood); }
+  let last = [-14, 4.6, 4.4]; for (let i = 1; i <= 34; i++) { const t = i / 34, q = [-14 + 28 * t, 4.6 - Math.abs(Math.sin(t * Math.PI * 2)) * 0.55, 4.4]; stick2(M, last, q, 0.02, 0.02, WHITE, MAT.cloth, 5); if (i < 34) flat(M, [q[0] - 0.24, q[1], q[2]], [q[0] + 0.24, q[1], q[2]], [q[0], q[1] - 0.5, q[2]], PARTY[i % 5], MAT.plain); last = q; }
+  for (let i = 0; i < 120; i++) { const x = (R() - 0.5) * 46, z = 6 + R() * 17; if (Math.abs(x) < 3.5) continue; ball(M, x, 0.1, z, 0.2, 0.1, 0.2, [0.3, 0.68, 0.25], MAT.leaf, 7); ball(M, x, 0.25, z, 0.08, 0.08, 0.08, PARTY[i % 5], MAT.plain, 7); }
+  for (let i = -SITE; i < SITE; i += 3) for (const [x, z, along] of [[i + 1.5, -SITE, 1], [i + 1.5, SITE, 1], [-SITE, i + 1.5, 0], [SITE, i + 1.5, 0]]) bx(M, x, 0.8, z, along ? 2.9 : 0.14, 1.6, along ? 0.14 : 2.9, museum ? [0.3, 0.6, 0.3] : [0.24, 0.4, 0.68], museum ? MAT.leaf : MAT.iron, 0.06);
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; ball(M, L.ring[0] + Math.cos(a) * 2.6, 0.08, L.ring[1] + Math.sin(a) * 2.6, 0.13, 0.08, 0.13, i % 2 ? [0.4, 1, 0.5] : [1, 0.85, 0.3], MAT.glow, 8); }
+  return M;
+}
 const SHARDS = part(m => { for (let i = 0; i < 14; i++) bx(m, Math.sin(i * 7) * 0.6, 0.04, Math.cos(i * 3) * 0.6, 0.18, 0.06, 0.12, i % 3 ? WHITE : [0.16, 0.32, 0.82], MAT.plain, 0.01); });
 const batShape = m => { stick2(m, [0, 0, 0], [0, 0.34, 0], 0.028, 0.03, DWOOD, MAT.wood); stick2(m, [0, 0.34, 0], [0, 0.92, 0], 0.038, 0.072, [0.8, 0.45, 0.16], MAT.wood, 12); ball(m, 0, 0.93, 0, 0.074, 0.05, 0.074, [0.8, 0.45, 0.16], MAT.wood, 10); ball(m, 0, -0.01, 0, 0.045, 0.028, 0.045, DWOOD, MAT.wood, 8); for (const y of [0.06, 0.11, 0.16]) lathe(m, 0, y, 0, [[0, 0.035], [0.025, 0.035]], 10, REDC, MAT.cloth); };
 const BAT = part(batShape);
@@ -2083,22 +2184,59 @@ function heistActors() {
   return out;
 }
 /* ---------- in and out ---------- */
-function enter(map) {
+function enter(n) {
   if (place === 'yard') yardG = G;
-  map = map || (place === 'heist' ? G.L.map : 'site');
-  G = createHeist(map); place = 'heist'; MOOD = SUNNY; canvas.style.filter = 'saturate(1.3) brightness(1.09) contrast(1.03)'; view.third = false; view.dip = view.dipV = 0;
-  if (!mapMesh[map]) mapMesh[map] = makeMesh((map === 'sky' ? freighterMesh : houseMesh)(G.L)); sceneMesh = mapMesh[map];
+  if (typeof n !== 'number') n = place === 'heist' ? G.h.num : 0;
+  G = createHeist(n); const map = G.L.map; jobsOpen = false; fx.length = 0; place = 'heist'; MOOD = SUNNY; canvas.style.filter = 'saturate(1.3) brightness(1.09) contrast(1.03)'; view.third = false; view.dip = view.dipV = 0;
+  if (!mapMesh[map]) mapMesh[map] = makeMesh((map === 'sky' ? freighterMesh : map === 'site' ? houseMesh : placeMesh)(G.L)); sceneMesh = mapMesh[map];
   yaw = -0.2; pitch = 0.14; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; fingers.clear();
 }
-let lastMap = 'site';
 function leave() {
   if (place !== 'heist') return;
-  lastMap = G.L.map;
   G = yardG; place = 'yard'; MOOD = DAY; canvas.style.filter = ''; sceneMesh = world;
-  G.p.pos = G.L && sceneMesh === world && lastMap === 'sky' ? [DOOR2[0] + 2.5, 0.01, DOOR2[1] + 3] : [DOOR[0] - 2.5, 0.01, DOOR[1] + 3]; G.p.vel = [0, 0, 0]; G.p.hook = null; G.events.length = 0; yaw = 0; pitch = 0.05;
+  G.p.pos = [DOOR[0] - 2.5, 0.01, DOOR[1] + 3]; G.p.vel = [0, 0, 0]; G.p.hook = null; G.events.length = 0; yaw = 0; pitch = 0.05;
   for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; fingers.clear();
 }
-const endButtons = () => { const w = hud.clientWidth, h = hud.clientHeight, bw = Math.min(200, w * 0.4); return [{ label: 'PLAY AGAIN (R)', x: w / 2 - bw - 8, y: h * 0.66, w: bw, h: 52, fn: () => enter() }, { label: 'BACK TO YARD (⌫)', x: w / 2 + 8, y: h * 0.66, w: bw, h: 52, fn: leave }]; };
+const endButtons = () => {
+  const w = hud.clientWidth, h = hud.clientHeight, won = G.h.over === 'won', n = G.h.num;
+  const list = [...(won && n >= 0 && n < JOBS.length - 1 ? [{ label: 'NEXT JOB (N)', fn: () => enter(n + 1) }] : []), { label: won ? 'REPLAY (R)' : 'TRY AGAIN (R)', fn: () => enter() }, { label: 'ALL JOBS (J)', fn: () => { leave(); openJobs(); } }];
+  const bw = Math.min(190, (w - 40) / list.length - 10);
+  return list.map((b, i) => Object.assign(b, { x: w / 2 - (list.length * (bw + 10) - 10) / 2 + i * (bw + 10), y: h * 0.7, w: bw, h: 52 }));
+};
+/* what you have done so far, kept on this device */
+let save = { open: 1, stars: [], bank: 0 };
+try { Object.assign(save, JSON.parse(localStorage.getItem('skyheist_save') || '{}')); } catch (e) { /* storage blocked: start fresh */ }
+let jobsOpen = false;
+function finishJob() {
+  const Q = G.h; if (Q.num < 0) return;
+  Q.stars = 1 + (Q.cash >= Q.goal * 1.3 ? 1 : 0) + (Q.t <= Q.job.par ? 1 : 0);
+  save.open = Math.max(save.open, Math.min(JOBS.length, Q.num + 2)); save.stars[Q.num] = Math.max(save.stars[Q.num] || 0, Q.stars); save.bank += Q.cash;
+  try { localStorage.setItem('skyheist_save', JSON.stringify(save)); } catch (e) { /* ignore */ }
+}
+function openJobs() {
+  jobsOpen = true; for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; fingers.clear(); stick.id = null; stick.x = stick.y = 0;
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function closeJobs() { jobsOpen = false; G.p.pos = [DOOR[0] - 2.5, 0.01, DOOR[1] + 3]; G.p.vel = [0, 0, 0]; }
+const jobCards = () => {
+  const w = hud.clientWidth, h = hud.clientHeight, cw = Math.min(520, w - 32), ch = Math.min(70, (h - 170) / JOBS.length - 8);
+  return JOBS.map((j, i) => ({ i, x: (w - cw) / 2, y: 100 + i * (ch + 8), w: cw, h: ch })).concat([{ i: -1, x: w / 2 - 80, y: 100 + JOBS.length * (ch + 8) + 4, w: 160, h: 40 }]);
+};
+function pickJob(i) { if (i < 0) closeJobs(); else if (i < save.open) enter(i); else beep(140, 0.15, 'square', 0.06); }
+function drawJobs(w, h) {
+  H.fillStyle = 'rgba(15,12,40,0.82)'; H.fillRect(0, 0, w, h);
+  ink('PICK A JOB', w / 2, 42, 36, '#ffd36a'); ink('Stolen so far: ' + money(save.bank), w / 2, 76, 16, '#7dff9a');
+  for (const c of jobCards()) {
+    const locked = c.i >= save.open;
+    H.fillStyle = c.i < 0 ? '#6a5a9a' : locked ? '#3a3552' : '#f2b852'; H.beginPath(); H.roundRect ? H.roundRect(c.x, c.y, c.w, c.h, 12) : H.rect(c.x, c.y, c.w, c.h); H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke();
+    if (c.i < 0) { ink('BACK', c.x + c.w / 2, c.y + c.h / 2, 17); continue; }
+    const j = JOBS[c.i], small = c.w < 420;
+    ink((c.i + 1) + '.  ' + j.name, c.x + 14, c.y + c.h * 0.34, small ? 15 : 20, locked ? '#9a93b8' : '#fff6dc', 'left');
+    ink(locked ? 'Finish the job before to unlock' : j.note + '  ' + money(j.goal), c.x + 14, c.y + c.h * 0.72, small ? 10 : 13, locked ? '#8a83a8' : '#fff6dc', 'left');
+    ink(locked ? '🔒' : '★★★'.slice(0, save.stars[c.i] || 0) + '☆☆☆'.slice(0, 3 - (save.stars[c.i] || 0)), c.x + c.w - 14, c.y + c.h * 0.34, small ? 15 : 20, '#ffe27a', 'right');
+  }
+}
+function sizeHud() { const w = hud.clientWidth, h = hud.clientHeight, d = Math.min(2, window.devicePixelRatio || 1); if (hud.width !== Math.round(w * d) || hud.height !== Math.round(h * d)) { hud.width = Math.round(w * d); hud.height = Math.round(h * d); } H.setTransform(d, 0, 0, d, 0, 0); H.clearRect(0, 0, w, h); }
 const money = v => '$' + v.toLocaleString('en-US');
 function chaseOverlay(w, h, small) {
   const Q = G.h, C = Q.chase, aim = COURSE[C.i];
@@ -2126,8 +2264,10 @@ function heistOverlay() {
     if (document.pointerLockElement) document.exitPointerLock();
     H.fillStyle = 'rgba(15,10,35,0.66)'; H.fillRect(0, 0, w, h);
     const won = Q.over === 'won';
+    if (Q.num >= 0) ink('JOB ' + (Q.num + 1) + ': ' + Q.job.name, w / 2, h * 0.13, small ? 15 : 22, '#8fe0ff');
     ink(won ? 'YOU GOT AWAY!' : 'BUSTED!', w / 2, h * 0.24, small ? 40 : 62, won ? '#7dff9a' : '#ff6a5a');
-    ink(won ? money(Q.cash) + ' stolen in ' + Math.floor(Q.t / 60) + ':' + ('0' + Math.floor(Q.t % 60)).slice(-2) : 'You had ' + money(Q.cash) + ' of ' + money(GOAL), w / 2, h * 0.4, small ? 19 : 26, '#ffd36a');
+    ink(won ? money(Q.cash) + ' stolen in ' + Math.floor(Q.t / 60) + ':' + ('0' + Math.floor(Q.t % 60)).slice(-2) : 'You had ' + money(Q.cash) + ' of ' + money(G.h.goal), w / 2, h * 0.4, small ? 19 : 26, '#ffd36a');
+    if (won && Q.stars) ink('★★★'.slice(0, Q.stars) + '☆☆☆'.slice(0, 3 - Q.stars), w / 2, h * 0.6, small ? 30 : 44, '#ffe27a');
     ink('Cops bonked: ' + Q.bonks, w / 2, h * 0.5, small ? 16 : 20);
     for (const b of endButtons()) { H.fillStyle = 'rgba(255,200,80,0.92)'; H.beginPath(); H.roundRect ? H.roundRect(b.x, b.y, b.w, b.h, 12) : H.rect(b.x, b.y, b.w, b.h); H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); ink(touch ? b.label.replace(/ \(.\)/, '') : b.label, b.x + b.w / 2, b.y + b.h / 2, small ? 13 : 17); }
     return;
@@ -2139,11 +2279,11 @@ function heistOverlay() {
   for (const l of Q.loot) if (l.state === 'here' && Math.hypot(l.pos[0] - p.pos[0], l.pos[2] - p.pos[2]) < 7) at(l.pos[0], l.pos[1] + (LABEL_Y[l.id] || 2.2), l.pos[2], l.name + '  ' + money(l.worth), 15, '#ffe9a8');
   const RING = G.L.ring;
   at(RING[0], 1.6, RING[1], 'DROP LOOT HERE', 20, '#7dff9a');
-  if (Q.cash >= GOAL) at(G.heli.pos[0], 4, G.heli.pos[2], 'GET IN AND FLY AWAY!', 24, '#7dff9a');
+  if (ready(G)) at(G.heli.pos[0], 4, G.heli.pos[2], 'GET IN AND FLY AWAY!', 24, '#7dff9a');
   /* where the ring is, when it is off screen */
-  if (Q.carry || Q.cash >= GOAL) { const tx = Q.cash >= GOAL ? G.heli.pos[0] : RING[0], tz = Q.cash >= GOAL ? G.heli.pos[2] : RING[1], turn = Math.atan2(Math.sin(Math.atan2(-(tx - p.pos[0]), -(tz - p.pos[2])) - yaw), Math.cos(Math.atan2(-(tx - p.pos[0]), -(tz - p.pos[2])) - yaw)); H.save(); H.translate(w / 2, 88); H.rotate(-turn); H.beginPath(); H.moveTo(0, -16); H.lineTo(12, 10); H.lineTo(0, 4); H.lineTo(-12, 10); H.closePath(); H.fillStyle = '#7dff9a'; H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); H.restore(); }
-  ink(money(Q.cash) + ' / ' + money(GOAL), 14, 24, small ? 19 : 27, Q.cash >= GOAL ? '#7dff9a' : '#ffd36a', 'left');
-  ink(Q.cash >= GOAL ? 'Get to your helicopter and fly away!' : 'Steal ' + money(GOAL) + ' of stuff', 14, small ? 45 : 52, small ? 12 : 15, '#fff6dc', 'left');
+  if (Q.carry || ready(G)) { const tx = ready(G) ? G.heli.pos[0] : RING[0], tz = ready(G) ? G.heli.pos[2] : RING[1], turn = Math.atan2(Math.sin(Math.atan2(-(tx - p.pos[0]), -(tz - p.pos[2])) - yaw), Math.cos(Math.atan2(-(tx - p.pos[0]), -(tz - p.pos[2])) - yaw)); H.save(); H.translate(w / 2, 88); H.rotate(-turn); H.beginPath(); H.moveTo(0, -16); H.lineTo(12, 10); H.lineTo(0, 4); H.lineTo(-12, 10); H.closePath(); H.fillStyle = '#7dff9a'; H.fill(); H.lineWidth = 3; H.strokeStyle = '#1b1020'; H.stroke(); H.restore(); }
+  ink(money(Q.cash) + ' / ' + money(G.h.goal), 14, 24, small ? 19 : 27, Q.cash >= G.h.goal ? '#7dff9a' : '#ffd36a', 'left');
+  ink(ready(G) ? 'Get to your helicopter and fly away!' : Q.job.must && !Q.loot.some(l => l.id === Q.job.must && l.state === 'saved') ? 'Bring back: ' + Q.loot.find(l => l.id === Q.job.must).name : 'Steal ' + money(G.h.goal) + ' of stuff', 14, small ? 45 : 52, small ? 12 : 15, '#fff6dc', 'left');
   if (Q.alarm >= 0) ink('ALARM!', w / 2, 30, small ? 20 : 28, Math.floor(clock * 4) % 2 ? '#ff5a4a' : '#6aa8ff'); else ink('Sneak. They have not seen you yet.', w / 2, 30, small ? 11 : 15, '#c9d8ff');
   const l = !Q.carry && lootNear(G);
   if (l) ink((touch ? 'GRAB' : 'F') + ': grab the ' + l.name, w / 2, h / 2 + 50, small ? 15 : 19, '#ffd36a');
@@ -2158,6 +2298,6 @@ function heistOverlay() {
   if (touch) { H.beginPath(); H.arc(stick.bx, stick.by, 52, 0, 7); H.lineWidth = 3; H.strokeStyle = 'rgba(255,245,215,0.55)'; H.stroke(); H.beginPath(); H.arc(stick.bx + stick.x * 36, stick.by - stick.y * 36, 24, 0, 7); H.fillStyle = 'rgba(255,245,215,0.45)'; H.fill(); }
 }
 pitch = 0.06;
-window.SH = { get G() { return G; }, get place() { return place; }, enter, leave, view, keys, SPOTS, set: (y, p, pos) => { yaw = y; pitch = p; if (pos) { G.p.pos = pos.slice(); G.p.vel = [0, 0, 0]; } }, frame: dt => { tick(dt || 0.016); smooth(() => { render(dt || 0.016); overlay(); }); } };
+window.SH = { openJobs, get save() { return save; }, get G() { return G; }, get place() { return place; }, enter, leave, view, keys, SPOTS, set: (y, p, pos) => { yaw = y; pitch = p; if (pos) { G.p.pos = pos.slice(); G.p.vel = [0, 0, 0]; } }, frame: dt => { tick(dt || 0.016); smooth(() => { render(dt || 0.016); overlay(); }); } };
 requestAnimationFrame(frame);
 </script></body></html>
