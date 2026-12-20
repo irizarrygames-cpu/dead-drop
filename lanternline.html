@@ -56,8 +56,15 @@ button.post{width:180px;padding:9px 9px 11px;background-image:var(--card)}
 .code{font-size:40px;letter-spacing:.2em;font-weight:bold;color:#8c2a1c;user-select:text}
 .check{display:flex;gap:8px;justify-content:center;align-items:center;font-size:13px;font-weight:bold;margin:4px 0}
 .check input{width:18px;height:18px;accent-color:#8c2a1c}
-#invite{display:none;position:fixed;left:50%;top:12px;transform:translateX(-50%) rotate(-1deg);z-index:12;background:var(--tag) center/100% 100%;padding:12px 26px;font-weight:bold;text-align:center}
-#invite button{font-size:14px;padding:5px 16px;margin:4px 3px 0}
+#invite{position:fixed;right:12px;top:12px;z-index:40;display:flex;gap:12px;align-items:center;width:min(330px,88vw);padding:12px 14px 16px;background:#f3e6c4;border:3px solid #2b1d12;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-weight:bold;overflow:hidden;transform:translateX(130%);visibility:hidden;transition:transform .35s cubic-bezier(.2,1.3,.4,1),visibility 0s .35s}
+#invite.show{transform:none;visibility:visible;transition:transform .35s cubic-bezier(.2,1.3,.4,1)}
+#invite i{flex:0 0 46px;height:46px;border-radius:50%;background:#8c2a1c;color:#fff0cf;font-style:normal;font-size:24px;display:flex;align-items:center;justify-content:center;border:3px solid #2b1d12}
+#invite p{font-size:15px;margin-bottom:5px;line-height:1.25}
+#invite button{font-size:14px;padding:5px 14px;margin:0 4px 0 0;background:#e6d2a0;border:2px solid #2b1d12;border-radius:8px}
+#invite button#iyes{background:#3f8f3a;color:#fff}
+#invite>b{position:absolute;left:0;bottom:0;height:5px;width:100%;background:#8c2a1c;transform-origin:left}
+#invite.show>b{animation:countdown 20s linear forwards}
+@keyframes countdown{to{transform:scaleX(0)}}
 .slots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 button.slot{width:108px;padding:5px;font-size:12px}button.slot b{font-size:11px}.slot img{display:block!important}
 button.on{outline:3px solid #8c2a1c}button:disabled{opacity:.55;cursor:default;filter:none}
@@ -622,6 +629,9 @@ function step(G, inp, dt) {
   p.buffer = jumpPressed ? CFG.jumpBuffer : Math.max(0, p.buffer - dt);
   p.noMantle = Math.max(0, p.noMantle - dt);
   p.knockT = Math.max(0, p.knockT - dt);
+  if (G.whip && (G.whip.t -= dt) <= 0) G.whip = null;
+  /* out of lives: the road goes on without you */
+  if (G.benched) { stepCombat(G, { yaw: inp.yaw, pitch: inp.pitch, mx: 0, mz: 0 }, dt); return; }
   zonePlayer(G, dt);
   if (G.whip && (G.whip.t -= dt) <= 0) G.whip = null;
 
@@ -814,7 +824,7 @@ function step(G, inp, dt) {
   }
 
   stepCombat(G, inp, dt);
-  if (p.pos[1] < L.killY) { respawn(G); return; }
+  if (p.pos[1] < L.killY) { loseLife(G); return; }
   checkThings(G);
 }
 
@@ -1031,11 +1041,21 @@ function difficulty(n) {
 function makeZombie(G, s, i) {
   const d = ZTYPES[s.type], max = d.hp * G.hard.hp * (1 + 0.45 * ((G.party || 1) - 1));
   return { type: s.type, d, i, pos: [s.p[0], s.p[1] + 0.02, s.p[2]], home: s.p, vel: [0, 0, 0], hp: max, max, yaw: G.rand() * 6.28, aggro: false, atk: 0, cool: 1,
-    stride: G.rand() * 6, flash: 0, stun: 0, dead: 0, grounded: true, helmet: d.helmet || 0, headless: false, leap: false, rage: 0, node: -1, groan: 2 + G.rand() * 7, look: Math.floor(G.rand() * 3) };
+    stride: G.rand() * 6, flash: 0, stun: 0, dead: 0, grounded: true, helmet: d.helmet || 0, headless: false, leap: false, rage: 0, node: -1, best: 1e9, still: 0, wedge: 0, side: 0, turn: 1, rise: 0, dug: 0, groan: 2 + G.rand() * 7, look: Math.floor(G.rand() * 3) };
+}
+const LIVES = 10;
+/* a fall costs a life. with none left you sit the stage out */
+function loseLife(G) {
+  G.lives--;
+  if (G.lives > 0) { G.events.push({ k: 'life', left: G.lives }); respawn(G); return; }
+  G.lives = 0; G.benched = true;
+  respawn(G); releaseHook(G); G.whip = null;
+  G.events.push({ k: 'benched' });
 }
 function initWorldState(G, opt) {
   G.rand = rng(1000 + (G.def.gen ? G.def.seed : G.index));
   G.peaceful = !!opt.peaceful;
+  G.lives = opt.lives || LIVES; G.benched = false;
   G.party = opt.party || 1; G.guest = !!opt.guest;
   if (opt.party > 1 || opt.guest) G.peers = new Map();
   G.hard = difficulty(G.def.gen ? G.def.stage : [1, 3, 5][G.index]);
@@ -1179,7 +1199,7 @@ function explode(G, at, radius, zdmg, pdmg, kind) {
 }
 /* nobody dies of a bite: every hit shoves you, and the higher your percentage the further you fly */
 function hurtPlayer(G, dmg, from) {
-  if (G.done || dmg < 1 || G.hurtT > 0) return;
+  if (G.benched || G.done || dmg < 1 || G.hurtT > 0) return;
   G.pct = Math.min(999, G.pct + Math.round(dmg)); G.hurtT = 0.7;
   const p = G.p;
   let dx = p.pos[0] - from[0], dz = p.pos[2] - from[2], d = Math.hypot(dx, dz);
@@ -1312,11 +1332,12 @@ function launch(G, z, to) {
   if (Math.hypot(to[0] - z.pos[0], to[2] - z.pos[2]) > 3) G.events.push({ k: 'zjump', p: z.pos.slice(), type: z.type });
 }
 /* is there floor all the way between two points at the same height? */
-function floorBetween(L, a, b) {
-  const n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.6);
+function floorBetween(L, a, b, wide) {
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.5);
   for (let i = 1; i < n; i++) {
     const x = a[0] + (b[0] - a[0]) * i / n, z = a[2] + (b[2] - a[2]) * i / n;
-    if (!hitBox(L, x, a[1] - 0.7, z, null, 0.1, 0.66) || hitBox(L, x, a[1] + 0.5, z, null, 0.2, 0.6)) return false;
+    /* room for the whole body, not just its middle, or they snag on corners */
+    if (!hitBox(L, x, a[1] - 0.7, z, null, 0.1, 0.66) || hitBox(L, x, a[1] + 0.5, z, null, wide || 0.34, 0.6)) return false;
   }
   return true;
 }
@@ -1354,22 +1375,43 @@ function navStep(G, z, out, prey) {
   /* cut the corner when the step after is a walk too */
   const then = f.next[e.b];
   let to = nav.nodes[e.b].p;
-  if (then && !then.jump && floorBetween(G.L, z.pos, nav.nodes[then.b].p)) to = nav.nodes[then.b].p;
+  if (then && !then.jump && floorBetween(G.L, z.pos, nav.nodes[then.b].p, z.d.hw + 0.04)) to = nav.nodes[then.b].p;
   out[0] = to[0] - z.pos[0]; out[1] = to[2] - z.pos[2];
   return true;
 }
 
+/* when there is no way to walk or leap to their prey, they go under the ground and claw up near it */
+function burrow(G, z, prey) {
+  const nav = G.nav;
+  if (!nav || !prey.grounded && prey === G.p) return false;
+  const spots = [];
+  for (const nd of nav.nodes) {
+    const q = nd.p, far = Math.hypot(q[0] - prey.pos[0], q[2] - prey.pos[2]);
+    if (far < 7 || far > 15 || Math.abs(q[1] - prey.pos[1]) > 1.2) continue;
+    if (!floorBetween(G.L, q, [prey.pos[0], q[1], prey.pos[2]], z.d.hw + 0.04)) continue;
+    if (hitBox(G.L, q[0], q[1] + 0.02, q[2], null, z.d.hw, z.d.h) || !hitBox(G.L, q[0], q[1] - 0.5, q[2], null, z.d.hw * 0.6, 0.45)) continue;
+    spots.push(q);
+  }
+  if (!spots.length) return false;
+  const q = spots[Math.floor(G.rand() * spots.length)];
+  z.pos = [q[0], q[1], q[2]]; z.vel = [0, 0, 0]; z.node = -1; z.leap = false; z.grounded = true;
+  z.rise = 1; z.stun = 1.1; z.best = 1e9; z.still = 0; z.dug = 14;
+  G.events.push({ k: 'rise', p: q.slice() });
+  return true;
+}
 function stepZombie(G, z, dt) {
   const L = G.L, p = preyOf(G, z), d = z.d;
   z.flash = Math.max(0, z.flash - dt);
   if (z.dead) { z.dead += dt; return; }
   if (ailments(G, z, dt)) return;
+  if (z.rise > 0) z.rise = Math.max(0, z.rise - dt);
+  z.dug = Math.max(0, z.dug - dt); z.side = Math.max(0, z.side - dt);
   const dx = p.pos[0] - z.pos[0], dz = p.pos[2] - z.pos[2], dy = p.pos[1] - z.pos[1];
   const dist = Math.hypot(dx, dz) || 0.001;
   if (dist > 60 && !z.aggro) return;
   if (z.aggro && dist > 90) { z.aggro = false; z.vel[0] = z.vel[2] = 0; return; }
   z.cool = Math.max(0, z.cool - dt); z.rage = Math.max(0, z.rage - dt);
-  if (!z.aggro && dist < d.sight && Math.abs(dy) < 5) { z.aggro = true; G.events.push({ k: z.type === 'warden' ? 'roar' : 'groan', p: z.pos.slice(), type: z.type }); }
+  if (p !== NOBODY && !z.aggro && dist < d.sight && Math.abs(dy) < 5) { z.aggro = true; G.events.push({ k: z.type === 'warden' ? 'roar' : 'groan', p: z.pos.slice(), type: z.type }); }
   z.groan -= dt;
   if (z.groan <= 0) { z.groan = (z.aggro ? 1.6 : 3) + G.rand() * (z.aggro ? 3.5 : 6); if (dist < 34) G.events.push({ k: z.aggro && G.rand() < 0.4 ? 'snarl' : 'groan', p: z.pos.slice(), type: z.type }); }
   let mx = 0, mz = 0;
@@ -1407,10 +1449,15 @@ function stepZombie(G, z, dt) {
       const hold = z.type === 'spitter' && dist < 9 && dist > 4 && Math.abs(dy) < 2;
       if (!hold && !z.leap && z.grounded) {
         const out = [0, 0];
-        if (Math.abs(dy) < 0.7 && dist < 14 && floorBetween(L, z.pos, p.pos)) { out[0] = dx; out[1] = dz; }
+        if (Math.abs(dy) < 0.7 && dist < 14 && floorBetween(L, z.pos, p.pos, d.hw + 0.04)) { out[0] = dx; out[1] = dz; }
         else if (!navStep(G, z, out, p) && Math.abs(dy) < 1.2) { out[0] = dx; out[1] = dz; }
         const l = Math.hypot(out[0], out[1]);
-        if (l > 0.05 && !z.leap) { mx = out[0] / l * speed; mz = out[1] / l * speed; z.yaw = Math.atan2(mx, mz); }
+        if (l > 0.05 && !z.leap) {
+          mx = out[0] / l * speed; mz = out[1] / l * speed;
+          /* wedged on something: step round it */
+          if (z.side > 0) { const sx = mx; mx = -mz * z.turn; mz = sx * z.turn; }
+          z.yaw = Math.atan2(mx, mz);
+        }
       }
     }
   }
@@ -1444,6 +1491,15 @@ function stepZombie(G, z, dt) {
     moveAxis(L, z.pos, 0, -dx / dist * (min - dist), d.hw, d.h); moveAxis(L, z.pos, 2, -dz / dist * (min - dist), d.hw, d.h);
   }
   const hs = Math.hypot(z.vel[0], z.vel[2]), before = Math.floor(z.stride / Math.PI);
+  if (z.aggro && z.grounded && z.stun <= 0 && !z.leap) {
+    /* pushing but going nowhere */
+    if ((mx || mz) && (blocked || hs < 0.35)) z.wedge += dt; else z.wedge = Math.max(0, z.wedge - dt);
+    if (z.wedge > 0.6) { z.wedge = 0; z.side = 0.45; z.turn = G.rand() < 0.5 ? 1 : -1; z.vel[1] = 8.6; z.grounded = false; z.node = -1; }
+    /* no closer than it was a while ago: find another way */
+    const holding = z.atk > 0 || dist < d.reach + 1 || (z.type === 'spitter' && dist < 10);
+    if (dist < z.best - 1 || holding || p === NOBODY) { z.best = dist; z.still = 0; } else z.still += dt;
+    if (z.still > 6 && z.dug <= 0 && !burrow(G, z, p)) z.still = 4;
+  }
   z.stride += hs * dt * 2.6;
   if (z.grounded && Math.floor(z.stride / Math.PI) !== before && dist < 18) G.events.push({ k: 'zstep', p: z.pos.slice(), type: z.type });
   zoneZombie(G, z, dt);
@@ -2192,13 +2248,14 @@ function buildNav(L) {
    One player (the host) runs the dead. Everyone builds the same map from the same seed, moves themselves,
    and tells the host what they hit. G.peers holds the others: {id, name, pos, vel, yaw, pitch, ...}. */
 function targetsOf(G) {
-  const list = [G.p];
-  if (G.peers) for (const q of G.peers.values()) if (q.pos) list.push(q);
+  const list = G.benched ? [] : [G.p];
+  if (G.peers) for (const q of G.peers.values()) if (q.pos && !q.benched) list.push(q);
   return list;
 }
+const NOBODY = { pos: [0, -9999, 0], vel: [0, 0, 0], node: -1, nodeT: Infinity, hurtT: Infinity };
 /* the dead go for whoever is nearest */
 function preyOf(G, z) {
-  let best = G.p, bd = Infinity;
+  let best = NOBODY, bd = Infinity;
   for (const p of targetsOf(G)) {
     const d = Math.hypot(p.pos[0] - z.pos[0], (p.pos[1] - z.pos[1]) * 2, p.pos[2] - z.pos[2]);
     if (d < bd) { bd = d; best = p; }
@@ -2206,6 +2263,7 @@ function preyOf(G, z) {
   return best;
 }
 function bite(G, who, dmg, from) {
+  if (who === NOBODY) return;
   if (who === G.p) { hurtPlayer(G, dmg, from); return; }
   if ((who.hurtT || 0) > G.t) return;
   who.hurtT = G.t + 0.7;
@@ -2218,7 +2276,7 @@ function snapshot(G) {
   const zs = [];
   G.zombies.forEach((z, i) => {
     if (z.dead > 3 || !near(z)) return;
-    const f = (z.dead ? 1 : 0) | (z.leap ? 2 : 0) | (z.atk > 0 ? 4 : 0) | (z.stun > 0 ? 8 : 0) | (z.headless ? 16 : 0) | (z.aggro ? 32 : 0) | (z.grounded ? 64 : 0) | (z.burn > 0 ? 128 : 0) | (z.chill > 0 ? 256 : 0) | (z.venom > 0 ? 512 : 0);
+    const f = (z.dead ? 1 : 0) | (z.leap ? 2 : 0) | (z.atk > 0 ? 4 : 0) | (z.stun > 0 ? 8 : 0) | (z.headless ? 16 : 0) | (z.aggro ? 32 : 0) | (z.grounded ? 64 : 0) | (z.burn > 0 ? 128 : 0) | (z.chill > 0 ? 256 : 0) | (z.venom > 0 ? 512 : 0) | (z.rise > 0.2 ? 1024 : 0);
     zs.push([i, z.type, r2(z.pos[0]), r2(z.pos[1]), r2(z.pos[2]), r2(z.yaw), Math.ceil(z.hp), f, r2(z.vel[0]), r2(z.vel[2]), Math.max(0, Math.ceil(z.helmet))]);
   });
   return { t: 'snap', z: zs, s: [G.stats.kill, G.stats.boss], shots: G.shots.filter(s => s.kind === 'spit').map(s => [r2(s.p[0]), r2(s.p[1]), r2(s.p[2]), r2(s.v[0]), r2(s.v[1]), r2(s.v[2])]) };
@@ -2242,7 +2300,7 @@ function applySnapshot(G, m) {
     if (!dead && z.dead) z.dead = 0;
     if (helmet === 0 && z.helmet > 0 && z.d.helmet) G.events.push({ k: 'helmet', p: [x, y + z.d.h, zz], dir: [0, 0, 0] });
     z.goal = [x, y, zz]; z.hp = hp; z.helmet = helmet; z.yaw = yaw; z.vel[0] = vx; z.vel[2] = vz;
-    z.leap = !!(f & 2); z.atk = f & 4 ? Math.max(z.atk, 0.2) : 0; z.stun = f & 8 ? 0.2 : 0; z.headless = !!(f & 16); z.aggro = !!(f & 32); z.grounded = !!(f & 64); z.burn = f & 128 ? 0.3 : 0; z.chill = f & 256 ? 0.3 : 0; z.venom = f & 512 ? 0.3 : 0;
+    z.leap = !!(f & 2); z.atk = f & 4 ? Math.max(z.atk, 0.2) : 0; z.stun = f & 8 ? 0.2 : 0; z.headless = !!(f & 16); z.aggro = !!(f & 32); z.grounded = !!(f & 64); z.burn = f & 128 ? 0.3 : 0; z.chill = f & 256 ? 0.3 : 0; z.venom = f & 512 ? 0.3 : 0; if (f & 1024 && !z.rise) { z.rise = 1; G.events.push({ k: 'rise', p: [x, y, zz] }); }
     if (Math.hypot(z.pos[0] - x, z.pos[1] - y, z.pos[2] - zz) > 4) z.pos = [x, y, zz];
   }
   if (Array.isArray(m.s)) { G.stats.kill = Math.max(G.stats.kill, +m.s[0] || 0); G.stats.boss = Math.max(G.stats.boss, +m.s[1] || 0); updateMissions(G); }
@@ -2251,6 +2309,7 @@ function applySnapshot(G, m) {
 /* between snapshots a guest glides the dead along */
 function glide(G, z, dt) {
   z.flash = Math.max(0, z.flash - dt);
+  z.rise = Math.max(0, (z.rise || 0) - dt);
   if (z.dead) { z.dead += dt; return; }
   if (z.goal) { const k = Math.min(1, dt * 14); for (let a = 0; a < 3; a++) z.pos[a] += (z.goal[a] + (a === 1 ? 0 : z.vel[a] * 0.05) - z.pos[a]) * k; }
   const before = Math.floor(z.stride / Math.PI);
@@ -2877,7 +2936,7 @@ const hdr = !!gl.getExtension('EXT_color_buffer_float');
 let touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 if (touch) document.body.classList.add('touch');
 const upright = () => touch && window.innerHeight > window.innerWidth;
-const settings = { sens: 1, fov: 90, vol: 0.8, quality: touch ? 1 : 2, bob: 1, auto: 1, assist: 1 };
+const settings = { sens: 1, fov: 90, vol: 0.8, quality: touch ? 1 : 2, bob: 1, auto: 1, assist: 1, invites: 1 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('lanternline_set') || '{}')); } catch (e) { /* storage blocked: defaults */ }
 function saveSettings() { try { localStorage.setItem('lanternline_set', JSON.stringify(settings)); } catch (e) { /* ignore */ } }
 
@@ -3633,7 +3692,7 @@ function zombieModel(type, look) {
 }
 function zombieParts(z, out) {
   const d = z.d, model = zombieModel(z.type, z.look), sc = d.scale, type = z.type, low = type === 'crawler';
-  const fall = z.dead ? clamp(z.dead / 0.45, 0, 1) : 0, sink = z.dead > 2 ? (z.dead - 2) * 0.35 : 0;
+  const fall = z.dead ? clamp(z.dead / 0.45, 0, 1) : 0, sink = (z.dead > 2 ? (z.dead - 2) * 0.35 : 0) + (z.rise || 0) * z.d.h;
   const sp = clamp(Math.hypot(z.vel[0], z.vel[2]) / Math.max(1, d.speed), 0, 1);
   const atk = z.atk > 0 ? Math.sin(clamp(1 - z.atk / 0.45, 0, 1) * 1.57) : 0;
   const scream = type === 'screamer' && z.stun > 0 && z.cool > 7;
@@ -3800,6 +3859,7 @@ const Sound = {
     else if (k === 'sizzle') { this.burst(3000, 0.6, 0.35, 'highpass'); this.burst(600, 0.35, 0.4, 'lowpass', 1, { to: 120 }); }
     else if (k === 'whoosh') { this.burst(400, 0.6, 0.5, 'bandpass', 1.2, { to: 3200, attack: 0.05 }); this.tone(90, 0.3, { vol: 0.3, to: 260 }); }
     else if (k === 'warp') { this.tone(300, 0.45, { type: 'sine', vol: 0.2, to: 1800, echo: true }); this.tone(1800, 0.45, { vol: 0.12, to: 300, wait: 0.1, echo: true }); }
+    else if (k === 'invite') { [660, 880, 1320].forEach((f, i) => this.tone(f, 0.28, { type: 'triangle', vol: 0.22, wait: i * 0.11 })); this.tone(1760, 0.4, { vol: 0.09, wait: 0.34 }); }
     else if (k === 'snarl') { this.voice((big ? 85 : hi ? 260 : 130) * j, (big ? 50 : 90) * j, 0.45 + Math.random() * 0.4, 0.5, (big ? 420 : 820) * j, 46); this.burst(1600, 0.3, 0.12, 'bandpass', 2); }
     else if (k === 'scream') { this.voice(520, 760, 0.7, 0.5, 1600, 31); this.voice(780, 390, 1.3, 0.5, 2300, 17); this.burst(3200, 1.0, 0.25, 'bandpass', 3, { echo: true }); }
     else if (k === 'zstep') { this.burst((big ? 240 : 520) * j, big ? 0.16 : 0.08, big ? 0.6 : 0.2); if (Math.random() < 0.25) this.burst(1700, 0.14, 0.07, 'bandpass', 1.2, { wait: 0.06 }); }
@@ -4052,7 +4112,7 @@ function dressUp() {
 }
 
 /* ===================== accounts (the same names and passwords as Dead Drop) ===================== */
-const VERSION = '2026-12-19-voice';
+const VERSION = '2026-12-19-lives';
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -4363,9 +4423,21 @@ const Inbox = {
   stop() { if (this.box) this.box.close(); this.box = null; },
   got(m) {
     const from = String(m.from || ''), code = String(m.code || '');
-    if (m.t !== 'invite' || !/^[A-Z0-9]{5}$/.test(code)) return;
     if (!Account.friends.some(f => f.status === 'accepted' && f.username.toLowerCase() === from.toLowerCase())) return;
+    if (m.t === 'reply') {
+      toast(m.answer === 'yes' ? from + ' is joining!' : m.answer === 'muted' ? from + ' has invites turned off' : from + ' declined your invite', 3);
+      return;
+    }
+    if (m.t !== 'invite' || !/^[A-Z0-9]{5}$/.test(code)) return;
+    if (!settings.invites) { this.reply(from, 'muted'); return; }
     showInvite(from, code);
+  },
+  async reply(friend, answer) {
+    try {
+      const ch = await channel('inbox-' + friend.toLowerCase(), () => {});
+      await ch.send({ t: 'reply', from: Account.name, answer });
+      setTimeout(() => ch.close(), 600);
+    } catch (e) { /* they will find out anyway */ }
   },
   async invite(friend) {
     if (!Party.on) await Party.create();
@@ -4380,7 +4452,7 @@ const VOICE_NEAR = 4, VOICE_FAR = 28;
 /* how loud someone is at a distance */
 function voiceLevel(d) { const k = clamp((VOICE_FAR - d) / (VOICE_FAR - VOICE_NEAR), 0, 1); return k * k * (3 - 2 * k); }
 const Voice = {
-  micOn: false, muted: false, asking: false, stream: null, peers: new Map(), quiet: new Set(),
+  micOn: false, muted: false, asking: false, stream: null, peers: new Map(), quiet: new Set(), asked: new Map(),
   friend(name) { return !!Account.name && Account.friends.some(f => f.status === 'accepted' && f.username.toLowerCase() === String(name).toLowerCase()); },
   roster() {
     if (!Party.on) return [];
@@ -4428,7 +4500,10 @@ const Voice = {
   },
   async hear(from, d) {
     const who = this.roster().find(r => r.id === from);
-    if (!who || !d || !this.friend(who.name) || typeof d.sdp !== 'string') return;
+    if (!who || !d || !this.friend(who.name)) return;
+    /* the other side has no line to us: ring them again, unless we only just did */
+    if (d.type === 'need') { const p = this.peers.get(from); if (Party.me < from && (!p || Date.now() - p.born > 6000)) { this.drop(from); this.call(from, who.name); } return; }
+    if (typeof d.sdp !== 'string') return;
     try {
       if (d.type === 'offer') {
         this.drop(from);
@@ -4469,7 +4544,11 @@ const Voice = {
     if (!Party.on || typeof RTCPeerConnection === 'undefined') { if (this.peers.size || this.micOn) this.stop(); return; }
     const list = this.roster().filter(r => this.friend(r.name));
     for (const [id, p] of this.peers) if (!list.some(r => r.id === id) || (p.pc.connectionState !== 'connected' && Date.now() - p.born > 20000)) this.drop(id);
-    for (const r of list) if (!this.peers.has(r.id) && Party.me < r.id) this.call(r.id, r.name);
+    for (const r of list) {
+      if (this.peers.has(r.id)) continue;
+      if (Party.me < r.id) this.call(r.id, r.name);
+      else if (Date.now() - (this.asked.get(r.id) || 0) > 4000) { this.asked.set(r.id, Date.now()); this.signal(r.id, { type: 'need' }); }
+    }
   },
   volume(p) {
     if (this.muted || this.quiet.has(p.name.toLowerCase())) return { v: 0, pan: 0 };
@@ -4803,6 +4882,17 @@ or|o
 Add to Home screen|Añadir a pantalla de inicio
 Or keep the whole game as one file for a computer. Open it in your browser to play.|O guarda todo el juego en un archivo para ordenador. Ábrelo en tu navegador para jugar.
 Save the game file|Guardar el archivo del juego
+Last life!|¡Última vida!
+Out of lives. Watching your friends.|Sin vidas. Mirando a tus amigos.
+Out of lives. The stage starts over.|Sin vidas. El nivel vuelve a empezar.
+Out of lives.|Sin vidas.
+Everyone fell. The stage starts over.|Todos cayeron. El nivel vuelve a empezar.
+Party invites|Invitaciones
+On|Sí
+Muted|Silenciadas
+Join (Y)|Unirse (Y)
+Decline (N)|Rechazar (N)
+Decline|Rechazar
 My mic: ON|Mi micro: SÍ
 My mic: OFF|Mi micro: NO
 Everyone: MUTED|Todos: SILENCIADOS
@@ -4883,6 +4973,12 @@ Left thumb walks, right thumb looks. Hold HOOK to grapple. Aim at a zombie and t
 const ES_ADJ = { Mournful: 'del Lamento', Crooked: 'del Recodo', Drowned: 'del Diluvio', Cinder: 'de las Cenizas', 'Widow\u2019s': 'de la Viuda', Rusted: 'del Óxido', Silent: 'del Silencio', Thistle: 'del Cardo', Ashen: 'del Humo', Gallant: 'del Valor', Broken: 'de las Ruinas', Lantern: 'del Farol', Raven: 'del Cuervo', Bitter: 'de la Amargura' };
 /* phrases with a number or a name inside */
 const ES_RULES = [
+  [/^(\d+) lives left$/, a => `Quedan ${a} vidas`],
+  [/^(\d+) \u00d7 lives$/, a => `${a} \u00d7 vidas`],
+  [/^(.+) invited you to play$/, a => `${a} te invita a jugar`],
+  [/^(.+) is joining!$/, a => `¡${a} se une!`],
+  [/^(.+) has invites turned off$/, a => `${a} tiene las invitaciones apagadas`],
+  [/^(.+) declined your invite$/, a => `${a} rechazó tu invitación`],
   [/^Stage (\d+) is lit$/, (a) => `Nivel ${a} encendido`],
   [/^Stage (\d+): (.+)$/, (a, b) => `Nivel ${a}: ${tr(b)}`],
   [/^(\d+)\. (.+)$/, (a, b) => `${a}. ${tr(b)}`],
@@ -5073,6 +5169,9 @@ function optsScreen(from) {
   <div class="row" style="align-items:center"><b>Language</b>
     <button class="${LANG === 'es' ? '' : 'on'}" data-a="setlang" data-i="en" data-from="${from}" data-notr>English</button>
     <button class="${LANG === 'es' ? 'on' : ''}" data-a="setlang" data-i="es" data-from="${from}" data-notr>Español</button></div>
+  <div class="row" style="align-items:center"><b>Party invites</b>
+    <button class="${settings.invites ? 'on' : ''}" data-a="invites" data-i="1" data-from="${from}">On</button>
+    <button class="${settings.invites ? '' : 'on'}" data-a="invites" data-i="0" data-from="${from}">Muted</button></div>
   <div class="row"><button class="seal" data-a="back" data-i="${from}">Done</button></div>`);
 }
 menu.addEventListener('input', e => {
@@ -5107,7 +5206,7 @@ menu.addEventListener('click', e => {
     startPlay(); toast((G.def.gen ? 'Stage ' + G.def.stage + ': ' : '') + G.L.name, 2.8);
   }
   else if (a === 'resume') startPlay();
-  else if (a === 'check') { respawn(G); startPlay(); }
+  else if (a === 'check') { if (!G.benched) { if (G.p.grounded) respawn(G); else loseLife(G); } startPlay(); }
   else if (a === 'title') { if (Party.on && (state === 'pause' || state === 'win')) Party.leave(); loadLevel(0); titleScreen(); }
   else if (a === 'how') show(`<h2>How to play</h2>${KEYS_HTML}<p class="scrawl">Do the jobs on your note, then walk into the beacon.<br>Zombies cannot kill you. They shove, and the higher your percentage the further you fly, maybe right off the map.<br>Your hook can save you mid-air, or yank a zombie off a ledge.</p><div class="row"><button class="seal" data-a="back" data-i="title">Back</button></div>`);
   else if (a === 'opts') optsScreen(i);
@@ -5273,6 +5372,7 @@ function partyClick(a, i, b) {
   if (a === 'lang') { setLang(i); noteKey = ''; for (const k in sketches) delete sketches[k]; titleScreen(); }
   else if (a === 'mic' || a === 'muteall') { const paused = state === 'pause', go = a === 'mic' ? Voice.setMic(!Voice.micOn) : Promise.resolve(Voice.setMuted(!Voice.muted)); go.then(() => { if (paused && state === 'pause') { state = 'play'; pauseScreen(); } }); }
   else if (a === 'quiet') Voice.toggleQuiet(i);
+  else if (a === 'invites') { settings.invites = +i; saveSettings(); if (!+i) closeInvite(); optsScreen(b.dataset.from); }
   else if (a === 'setlang') { const from = b.dataset.from; setLang(i); noteKey = ''; optsScreen(from); }
   else if (a === 'get') getPage();
   else if (a === 'install') { const e = installEvt; installEvt = null; if (e) { e.prompt(); e.userChoice.finally(() => page === 'get' && getPage()); } }
@@ -5303,13 +5403,35 @@ function partyClick(a, i, b) {
   else return false;
   return true;
 }
+/* a card slides in, chimes, and waits twenty seconds */
+let invite = null;
 function showInvite(from, code) {
+  closeInvite();
   const el = $('invite');
-  el.innerHTML = `${esc(from)} invites you to a party<br><button id="iyes">Join</button><button id="ino">No</button>`;
-  el.style.display = 'block'; Sound.play('mission');
-  $('ino').onclick = () => { el.style.display = 'none'; };
-  $('iyes').onclick = () => { el.style.display = 'none'; if (state === 'play') pauseScreen(); state = 'title'; $('hud').style.display = 'none'; note = ''; Party.join(code).then(partyPage, e => { note = e.message; partyPage(); }); partyPage(); };
+  el.innerHTML = `<i data-notr>${esc(from.charAt(0).toUpperCase())}</i><div><p>${esc(from)} invited you to play</p>
+    <button id="iyes">Join${touch ? '' : ' (Y)'}</button><button id="ino">Decline${touch ? '' : ' (N)'}</button></div><b></b>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  invite = { from, code, timer: setTimeout(() => answerInvite(false), 20000) };
+  $('iyes').onclick = () => answerInvite(true);
+  $('ino').onclick = () => answerInvite(false);
+  Sound.init(); Sound.play('invite');
 }
+function closeInvite() {
+  if (!invite) return;
+  clearTimeout(invite.timer); invite = null; $('invite').classList.remove('show');
+}
+function answerInvite(yes) {
+  const i = invite;
+  if (!i) return;
+  closeInvite(); Sound.play('click'); Inbox.reply(i.from, yes ? 'yes' : 'no');
+  if (!yes) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  clearInput(); state = 'title'; $('hud').style.display = 'none'; note = ''; page = 'party';
+  Party.join(i.code).then(partyPage, e => { note = e.message; partyPage(); });
+  partyPage();
+}
+/* the letterbox is reopened if the connection ever drops */
+setInterval(() => { if (Account.name && !Inbox.box) Inbox.start(); }, 15000);
 Party.onChange = () => { if (page === 'party' && menu.style.display !== 'none') partyPage(); };
 Party.onEnd = why => { if (document.pointerLockElement) document.exitPointerLock(); loadLevel(0); state = 'title'; $('hud').style.display = 'none'; note = why; partyPage(); };
 Party.onMessage = (m, from) => {
@@ -5321,7 +5443,7 @@ Party.onMessage = (m, from) => {
   else if (m.t === 'pos' && from !== Party.me && Array.isArray(m.p) && m.p.length >= 3 && m.p.every(Number.isFinite)) {
     let q = G.peers.get(from);
     if (!q) G.peers.set(from, q = { id: from, pos: m.p.slice(), goal: m.p.slice(), yaw: 0, pitch: 0, stride: 0, speed: 0, gun: 0, hook: null, shot: 0 });
-    q.goal = m.p.slice(); q.yaw = +m.y || 0; q.pitch = +m.x || 0; q.gun = Number.isInteger(m.g) && WEAPONS[m.g] ? m.g : 0; q.speed = +m.s || 0; q.hook = Array.isArray(m.h) && m.h.every(Number.isFinite) ? m.h : null; q.seen = clock;
+    q.benched = !!m.o; q.goal = m.p.slice(); q.yaw = +m.y || 0; q.pitch = +m.x || 0; q.gun = Number.isInteger(m.g) && WEAPONS[m.g] ? m.g : 0; q.speed = +m.s || 0; q.hook = Array.isArray(m.h) && m.h.every(Number.isFinite) ? m.h : null; q.seen = clock;
     if (Math.hypot(q.pos[0] - m.p[0], q.pos[1] - m.p[1], q.pos[2] - m.p[2]) > 5) q.pos = m.p.slice();
   } else if (m.t === 'shot' && Array.isArray(m.e)) {
     const q = G.peers.get(from);
@@ -5341,7 +5463,7 @@ Party.onMessage = (m, from) => {
     else if (m.t === 'win' && !G.done) { G.done = true; G.events.push({ k: 'goal', p: [G.L.goal[0], G.L.goal[1] + 1.8, G.L.goal[2]] }); }
   }
 };
-let sendT = 0;
+let sendT = 0, wipeT = 0;
 /* tell the others where we are and what happened */
 function netStep(dt) {
   if (!Party.on || !G.peers) return;
@@ -5354,9 +5476,14 @@ function netStep(dt) {
   if (sendT <= 0) {
     sendT = 0.07;
     const p = G.p, f = v => Math.round(v * 100) / 100;
-    Party.send({ t: 'pos', who: Party.me, p: p.pos.map(f), y: f(yaw), x: f(pitch), g: G.inv.cur, s: f(Math.hypot(p.vel[0], p.vel[2])), h: p.hook ? p.hook.p.map(f) : null });
+    Party.send({ t: 'pos', o: G.benched ? 1 : 0, who: Party.me, p: p.pos.map(f), y: f(yaw), x: f(pitch), g: G.inv.cur, s: f(Math.hypot(p.vel[0], p.vel[2])), h: p.hook ? p.hook.p.map(f) : null });
     if (Party.host) Party.send(snapshot(G));
   }
+  /* everyone out: the host starts the stage again */
+  if (Party.host && G.benched && !G.done) {
+    const others = [...G.peers.values()];
+    if (others.length >= Party.links.size && others.every(q => q.benched)) { wipeT += dt; if (wipeT > 2.5) { wipeT = 0; loadStage(); toast('Everyone fell. The stage starts over.', 3); } } else wipeT = 0;
+  } else wipeT = 0;
   for (const q of G.peers.values()) {
     const k = Math.min(1, dt * 14);
     for (let a = 0; a < 3; a++) q.pos[a] += (q.goal[a] - q.pos[a]) * k;
@@ -5387,6 +5514,7 @@ const COATS = [[0.9, 0.3, 0.2, 0.45], [0.95, 0.8, 0.2, 0.4], [0.5, 0.3, 0.9, 0.4
 
 /* ---------- input ---------- */
 window.addEventListener('keydown', e => {
+  if (invite && !(e.target && e.target.tagName === 'INPUT') && (e.code === 'KeyY' || e.code === 'KeyN')) { answerInvite(e.code === 'KeyY'); return; }
   if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') { const b = menu.querySelector('button[data-enter]'); if (b) b.click(); } return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && state === 'play') e.preventDefault();
   if (e.repeat) return;
@@ -5581,6 +5709,11 @@ function handleEvents() {
     else if (e.k === 'locker') puff(e.p, 14, [1, 0.8, 0.45], { speed: 1.6, life: 0.9, size: 0.07, g: -1 });
     else if (e.k === 'reload') { if (WEAPONS[e.w].base === 1) reloadBrass(); }
     else if (e.k === 'arc') { for (let i = 0; i <= 10; i++) puff([0, 1, 2].map(a => e.a[a] + (e.b[a] - e.a[a]) * i / 10 + (Math.random() - 0.5) * 0.25), 2, [0.75, 0.55, 1], { speed: 0.6, life: 0.3, size: 0.12, g: 0 }); }
+    else if (e.k === 'life') { toast(e.left === 1 ? 'Last life!' : e.left + ' lives left', 2); noteKey = ''; }
+    else if (e.k === 'benched') {
+      if (Party.on) toast('Out of lives. Watching your friends.', 4);
+      else { toast('Out of lives. The stage starts over.', 2.5); const dead = G; setTimeout(() => { if (G !== dead) return; if (G.def.gen) loadStage(); else loadLevel(G.index); }, 2600); }
+    }
     else if (e.k === 'gadname') toast(e.text + '!', 1.1);
     else if (e.k === 'loot') toast(e.text, 1.6);
     else if (e.k === 'newgun') { toast(WEAPONS[e.g].name, 3); recoilV = -4; }
@@ -5647,6 +5780,8 @@ function camKickStep(dt) {
 }
 function reloadBrass() { pendingBrass.push({ t: 0.45, shell: true }, { t: 0.52, shell: true }); }
 
+/* the friend you watch once your lives are gone */
+function watched() { if (G.peers) for (const q of G.peers.values()) if (q.pos && !q.benched) return q; return null; }
 /* ---------- the drawn-on screen furniture ---------- */
 let notes = {};
 function scrap(key, w, h, seed, tint) { return notes[key] || (notes[key] = paper(w, h, seed, tint)); }
@@ -5732,6 +5867,7 @@ function drawHud(dt) {
     const m = VPlast, at = aim.hit.p, v = [0, 1, 3].map(r => m[r] * at[0] + m[4 + r] * at[1] + m[8 + r] * at[2] + m[12 + r]);
     if (v[2] > 0.3) { const x = cx + v[0] / v[2] * cx, y = cy - v[1] / v[2] * cy; sketchCircle(H, x, y, 13 * k + 4, 4, INK, 21); sketchCircle(H, x, y, 13 * k + 4, 2.2, '#ffcf5c', 21); H.fillStyle = '#ffcf5c'; H.beginPath(); H.arc(x, y, 3, 0, 6.3); H.fill(); }
   }
+  if (G.benched) { const w = watched(); ink(w ? 'Out of lives. Watching your friends.' : 'Out of lives.', cx, Hh * 0.2, 22 * Math.max(0.8, k), '#ffe2a0', 'center'); return; }
   /* what to do next */
   if (VPlast) {
     const o = objective(), m = VPlast, v = [0, 1, 2, 3].map(r => m[r] * o[0] + m[4 + r] * o[1] + m[8 + r] * o[2] + m[12 + r]);
@@ -5769,14 +5905,21 @@ function drawHud(dt) {
   H.save(); H.translate(touch ? 8 : 14, touch ? 8 : 12); H.rotate(-0.012); H.drawImage(noteCache, 0, 0, noteCache.width * k * (touch ? 0.9 : 1), noteCache.height * k * (touch ? 0.9 : 1)); H.restore();
   /* how far the next shove will send you, with the clock under it */
   H.save(); H.translate(W - 14 - 190 * k * (touch ? 0.9 : 1), 14); H.scale(k * (touch ? 0.9 : 1), k * (touch ? 0.9 : 1)); H.rotate(0.018);
-  H.drawImage(scrap('pct', 190, 164, 61), 0, 0);
+  H.drawImage(scrap('pct', 190, 204, 61), 0, 0);
   const hot = clamp(G.pct / 150, 0, 1), jolt = G.hurtT > 0.3 ? (G.hurtT - 0.3) * 14 : 0;
   ink('shove', 95, 27, 16, '#6d5a3d', 'center');
   H.save(); H.translate(95 + Math.sin(clock * 70) * jolt, 80 + Math.cos(clock * 55) * jolt);
   H.font = 'bold ' + (48 + jolt * 3) + 'px ' + FONT; H.textAlign = 'center'; H.lineWidth = 7; H.lineJoin = 'round'; H.strokeStyle = INK; H.strokeText(G.pct + '%', 0, 0);
   H.fillStyle = 'rgb(' + Math.round(250 - hot * 40) + ',' + Math.round(240 - hot * 200) + ',' + Math.round(210 - hot * 190) + ')'; H.fillText(G.pct + '%', 0, 0); H.restore();
   sketchLine(H, [[24, 98], [166, 96]], 2, INK, 2.5, 6);
-  ink(fmt(G.time), 95, 122, 21, INK, 'center'); ink('\u25c6 ' + G.glims + ' / ' + G.L.glims.length, 95, 142, 14, '#2c6a73', 'center'); H.restore();
+  ink(fmt(G.time), 95, 122, 21, INK, 'center'); ink('\u25c6 ' + G.glims + ' / ' + G.L.glims.length, 95, 142, 14, '#2c6a73', 'center');
+  /* one little lantern for every life left */
+  for (let i = 0; i < LIVES; i++) {
+    const x = 27 + (i % 10) * 15, y = 156, lit = i < G.lives;
+    H.fillStyle = lit ? '#f0a030' : 'rgba(70,50,30,.2)'; H.fillRect(x - 4, y + 3, 9, 13);
+    H.strokeStyle = lit ? INK : 'rgba(70,50,30,.35)'; H.lineWidth = 1.6; H.strokeRect(x - 4, y + 3, 9, 13); H.beginPath(); H.moveTo(x - 6, y + 3); H.lineTo(x + 7, y + 3); H.moveTo(x, y + 3); H.lineTo(x, y - 1); H.stroke();
+  }
+  ink(G.lives + ' \u00d7 lives', 95, 191, 13, '#6d5a3d', 'center'); H.restore();
   /* gun and rounds */
   const panel = touch ? gunPanel(W, Hh) : { x: W - 16 - 320 * k, y: Hh - 16 - 134 * k };
   H.save(); H.translate(panel.x, panel.y); H.scale(k, k); H.rotate(0.012);
@@ -6081,6 +6224,7 @@ function render(dt) {
   if (p.grounded && Math.abs(pos[1] - smoothY) < 0.7) smoothY = lerp(smoothY, pos[1], k(22)); else smoothY = pos[1];
 
   let eye, cyaw = yaw, cpitch = pitch, croll = roll;
+  const friend = state !== 'title' && G.benched ? watched() : null;
   if (state === 'title') {
     const a = clock * 0.07;
     eye = [Math.sin(a) * 26, 11 + Math.sin(a * 1.7) * 3, -22 + Math.cos(a) * 26];
@@ -6088,7 +6232,8 @@ function render(dt) {
     cyaw = Math.atan2(-d[0], -d[2]); cpitch = Math.asin(d[1]); croll = 0;
   } else {
     const bob = settings.bob * moveBlend;
-    eye = [pos[0] + Math.cos(yaw) * Math.cos(p.stride) * 0.028 * bob, smoothY + CFG.eye + (Math.abs(Math.sin(p.stride)) - 0.6) * (0.055 + runBlend * 0.035) * bob + camDip * 0.55, pos[2] - Math.sin(yaw) * Math.cos(p.stride) * 0.028 * bob];
+    if (friend) { eye = [friend.pos[0] + Math.sin(friend.yaw) * 4, friend.pos[1] + 3.1, friend.pos[2] + Math.cos(friend.yaw) * 4]; cyaw = friend.yaw; cpitch = -0.3; croll = 0; }
+    else eye = [pos[0] + Math.cos(yaw) * Math.cos(p.stride) * 0.028 * bob, smoothY + CFG.eye + (Math.abs(Math.sin(p.stride)) - 0.6) * (0.055 + runBlend * 0.035) * bob + camDip * 0.55, pos[2] - Math.sin(yaw) * Math.cos(p.stride) * 0.028 * bob];
     if (p.mantle) cpitch += Math.sin(p.mantle.t * Math.PI) * -0.09 * settings.bob;
     cpitch += Math.sin(clock * 61) * shake * 0.018 * settings.bob; croll += Math.sin(clock * 47) * shake * 0.022 * settings.bob;
   }
@@ -6105,7 +6250,7 @@ function render(dt) {
   const movers = L.movers.map((m, i) => moverModel(i));
   const props = propList(clock);
   const rope = state === 'title' ? false : buildRope(dt);
-  const legs = state === 'title' || p.mantle ? [] : bodyParts([pos[0], smoothY, pos[2]], false);
+  const legs = state === 'title' || p.mantle || G.benched ? [] : bodyParts([pos[0], smoothY, pos[2]], false);
 
   /* ---- shadow map ---- */
   const useShadow = settings.quality > 0;
@@ -6215,7 +6360,7 @@ function render(dt) {
   gl.disable(gl.BLEND); gl.depthMask(true);
 
   /* ---- hands (drawn on top so they never poke into walls) ---- */
-  if (state !== 'title') {
+  if (state !== 'title' && !G.benched) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     curProg = worldProg; gl.useProgram(worldProg.p);
     const handVP = M4.mul(M4.persp(1.08 + fovPunch * 0.006, asp, 0.02, 20), view);
@@ -6311,6 +6456,7 @@ function tickFrame(dt) {
 
 /* test hook (used to check the game from the browser console) */
 window.LL = {
+  showInvite, loseLife, get invite() { return invite; }, settings,
   Voice, voiceLevel,
   tr, setLang, esMissed,
   GADGETS, LAND_STUFF,
