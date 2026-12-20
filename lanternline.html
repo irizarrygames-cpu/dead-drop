@@ -19,6 +19,9 @@ canvas{display:block}
 #toast{position:absolute;left:50%;top:15%;transform:translateX(-50%) rotate(-1.2deg);font-size:25px;font-weight:bold;color:#fff2cc;text-shadow:2px 3px 0 #2b1d12,-1px -1px 0 #2b1d12,1px -1px 0 #2b1d12,-1px 1px 0 #2b1d12;opacity:0;transition:opacity .3s;text-align:center;width:min(820px,70vw)}
 #hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) rotate(.5deg);max-width:min(520px,44vw);width:max-content;text-align:center;font-size:15px;font-weight:bold;line-height:1.4;padding:10px 24px;background:var(--tag) center/100% 100%;transition:opacity .3s}
 #hud.under #toast,#hud.under #hint{visibility:hidden}
+#hint.coach{bottom:auto;top:58px;font-size:17px;max-width:min(480px,40vw);padding:11px 22px}
+body.touch #hint.coach{font-size:13px;top:54px;max-width:42vw}
+#hud:has(#hint.coach) #toast{top:34%}
 #fade{position:fixed;inset:0;background:#0c0804;opacity:0;pointer-events:none;transition:opacity .25s}
 #menu{display:flex;pointer-events:auto;overflow:auto;padding:14px;background:radial-gradient(ellipse at center,rgba(30,18,6,.15),rgba(20,11,4,.78))}
 .sheet{margin:auto;position:relative;width:min(500px,100%);padding:30px 34px 32px;text-align:center;background:var(--sheet) center/100% 100%;transform:rotate(-.5deg)}
@@ -427,6 +430,33 @@ function tidy(L) {
   L.grid = null;
 }
 
+/* the very first level anyone plays: one lesson at a time, on solid ground between each */
+const TUTORIAL = {
+  tutorial: true, name: 'The First Lantern', seed: 5, mood: 'dawn', tip: '', owned: [0],
+  missions: [{ type: 'kill', n: 2, text: 'Put zombies to rest' }],
+  build(B) {
+    const L = B.L;
+    L.start = [0, 0.02, 4]; L.yaw = 0;
+    B.island(-7, 7, -7, 7, 0); B.tree(-5, 0, 3); B.lamp(4, 0, -5);
+    B.island(-5, 5, -19.5, -9.5, 0); B.check(0, 0, -13);
+    B.island(-5, 5, -30, -19.5, 2.4, { th: 2.4 }); B.check(0, 2.4, -24);
+    B.hookStone(0, 13.8, -39);
+    B.island(-8, 8, -66, -46, 2.4); B.check(0, 2.4, -49); B.lamp(-6, 2.4, -47); B.tree(-6, 2.4, -63);
+    B.goal(0, 2.4, -61.5);
+    L.route = [
+      { to: [0, 0, -6.6], sprint: true }, { to: [0, 0, -13], jump: true }, { to: [0, 0, -18.8] },
+      { to: [0, 2.4, -22.5], jump: true }, { to: [0, 2.4, -29.4] },
+      { hook: [0, 13.8, -39], to: [0, 2.4, -51] }, { to: [0, 2.4, -60] }
+    ];
+    B.zombieAt = [['shambler', -2.4, 2.4, -55], ['shambler', 2.4, 2.4, -57]];
+    B.crateAt = [5, 2.4, -50];
+  },
+  fill(B) {
+    for (const z of B.zombieAt) B.zombie(...z);
+    B.crate(...B.crateAt, ['ammo']);
+  }
+};
+
 /* ---------- collision ---------- */
 function overlap(b, x0, y0, z0, x1, y1, z1) {
   return x0 < b.max[0] && x1 > b.min[0] && y0 < b.max[1] && y1 > b.min[1] && z0 < b.max[2] && z1 > b.min[2];
@@ -560,7 +590,7 @@ function placeMover(m, t) {
 /* ---------- game state ---------- */
 function createGame(index, opt) {
   const def = typeof index === 'object' ? index : LEVELS[index];
-  if (def.gen) index = -1;
+  if (def.gen || def.tutorial) index = -1;
   const L = makeLevel(def);
   const G = { peers: null, guest: false, out: [], index, def, L, t: 0, time: 0, done: false, events: [], falls: 0, glims: 0, cp: null, p: null };
   spawn(G);
@@ -1031,6 +1061,7 @@ function populate(B, index) {
   B.zombie = (type, x, y, z) => L.spawns.push({ type, p: [x, y, z] });
   for (const k of ['locker', 'crate', 'barrel', 'grave', 'shack', 'checkAt']) B[k] = B.group(k, B[k]);
   if (typeof index === 'object') index.fill(B);
+  else if (index === -1 && B.L.name === TUTORIAL.name) TUTORIAL.fill(B);
   else if (POPULATE[index]) POPULATE[index](B);
 }
 
@@ -1058,12 +1089,12 @@ function initWorldState(G, opt) {
   G.lives = opt.lives || LIVES; G.benched = false;
   G.party = opt.party || 1; G.guest = !!opt.guest;
   if (opt.party > 1 || opt.guest) G.peers = new Map();
-  G.hard = difficulty(G.def.gen ? G.def.stage : [1, 3, 5][G.index]);
+  G.hard = difficulty(G.def.gen ? G.def.stage : G.def.tutorial ? 1 : [1, 3, 5][G.index]);
   G.zombies = G.peaceful ? [] : G.L.spawns.map((s, i) => makeZombie(G, s, i));
   G.pct = 0; G.hurtT = 0; G.shots = []; G.drops = []; G.focus = null; G.lockT = 0; G.prevKeys = {};
   G.stats = { kill: 0, part: 0, page: 0, boss: 0, lockers: 0, crates: 0, cogs: 0 };
   G.pages = [];
-  const guns = opt.guns || (G.def.gen ? G.def.owned : START_GUNS[G.index]);
+  const guns = opt.guns || (G.def.gen || G.def.tutorial ? G.def.owned : START_GUNS[G.index]);
   const slots = cleanSlots(opt.slots, opt.top || 0);
   G.inv = { bloom: 0, slots, have: WEAPONS.map((w, i) => guns.includes(i) || (i >= 5 && slots.includes(i))), mag: WEAPONS.map(w => w.mag), res: WEAPONS.map(w => w.reserve), cur: 0, cool: 0, reload: 0, swap: 0, shot: 9 };
   G.partName = G.def.partName || PART_NAMES[G.index];
@@ -4218,7 +4249,7 @@ function dressUp() {
 }
 
 /* ===================== accounts (the same names and passwords as Dead Drop) ===================== */
-const VERSION = '2026-12-19-autohook';
+const VERSION = '2026-12-19-tutorial';
 const SUPA = { url: 'https://pjahfkdvahdfjleyfors.supabase.co', key: 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x' };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -4989,6 +5020,27 @@ or|o
 Add to Home screen|Añadir a pantalla de inicio
 Or keep the whole game as one file for a computer. Open it in your browser to play.|O guarda todo el juego en un archivo para ordenador. Ábrelo en tu navegador para jugar.
 Save the game file|Guardar el archivo del juego
+The First Lantern|El Primer Farol
+Move the mouse to look around.|Mueve el ratón para mirar.
+Drag with your right thumb to look around.|Arrastra con el pulgar derecho para mirar.
+Walk with W A S D.|Camina con W A S D.
+Push the left stick to walk.|Empuja el mando izquierdo para caminar.
+Press SPACE to jump the gap. Hold SHIFT to run.|Pulsa ESPACIO para saltar el hueco. Mantén SHIFT para correr.
+Tap JUMP to leap the gap. Push the stick far to run.|Toca SALTO para cruzar. Empuja el mando a fondo para correr.
+Jump at the wall and keep holding W to climb.|Salta al muro y mantén W para trepar.
+Jump at the wall and keep pushing forward to climb.|Salta al muro y sigue empujando para trepar.
+Aim at the glowing stone. HOLD right click or E to grapple across.|Apunta a la piedra brillante. MANTÉN clic derecho o E para cruzar.
+Tap HOOK to grapple across.|Toca GANCHO para cruzar.
+Click to shoot the zombies. A headshot does double damage.|Haz clic para disparar. En la cabeza hace el doble de daño.
+Aim at a zombie. Your gun fires by itself.|Apunta a un zombi. El arma dispara sola.
+Walk up to the crate and press F to open it.|Acércate a la caja y pulsa F para abrirla.
+Walk up to the crate and tap USE to open it.|Acércate a la caja y toca USAR para abrirla.
+Walk into the beacon to light it. You are ready!|Entra en el faro para encenderlo. ¡Ya estás listo!
+Skip tutorial|Saltar tutorial
+Play the tutorial|Jugar el tutorial
+You are ready|Ya estás listo
+You have ten lives each stage. Falling off the map costs one.|Tienes diez vidas en cada nivel. Caer del mapa cuesta una.
+Zombies push you. The higher your percentage, the further you fly.|Los zombis te empujan. Cuanto más alto tu porcentaje, más lejos vuelas.
 Nothing to grab here|Aquí no hay dónde engancharse
 One tap on HOOK takes you where you need to go.|Un toque en GANCHO te lleva a donde toca.
 Last life!|¡Última vida!
@@ -5267,6 +5319,7 @@ function pauseScreen() {
   state = 'pause'; clearInput(); if (document.pointerLockElement) document.exitPointerLock();
   show(`<h2>Resting a moment</h2><p class="scrawl">${G.L.name}</p>
   <div class="row"><button class="seal" data-a="resume">Carry on</button></div>
+  ${G.def.tutorial ? '<div class="row"><button data-a="skiptut">Skip tutorial</button></div>' : ''}
   <div class="row"><button data-a="check">Back to lantern</button>${Party.on ? '' : '<button data-a="again">Start again</button>'}</div>
   ${Party.on ? `<p class="scrawl">Party ${Party.code}. The game carries on while you rest.</p>${voiceButtons()}` : ''}
   <div class="row"><button data-a="armoury">Armoury</button><button data-a="opts" data-i="pause">Fiddly bits</button><button data-a="title">Leave</button></div>${KEYS_HTML}`);
@@ -5310,6 +5363,10 @@ menu.addEventListener('click', e => {
   Sound.init(); Sound.play('click');
   if (partyClick(a, i, b)) return;
   if (a === 'play') { loadLevel(+i); startPlay(); toast(G.L.name, 2.6); }
+  else if ((a === 'endless' || a === 'resume-run') && needsTutorial()) { afterTutorial = a; startTutorial(); }
+  else if (a === 'tutorial') { afterTutorial = 'endless'; startTutorial(); }
+  else if (a === 'skiptut') { finishTutorial(); newRun(); startPlay(); toast('Stage 1: ' + G.L.name, 2.8); }
+  else if (a === 'again' && G.def.tutorial) startTutorial();
   else if (a === 'endless' || a === 'resume-run' || a === 'again' || a === 'next') {
     if (a === 'endless') newRun();
     else if (a === 'resume-run') { run = readRun(); loadStage(); }
@@ -5320,12 +5377,18 @@ menu.addEventListener('click', e => {
   else if (a === 'resume') startPlay();
   else if (a === 'check') { if (!G.benched) { if (G.p.grounded) respawn(G); else loseLife(G); } startPlay(); }
   else if (a === 'title') { if (Party.on && (state === 'pause' || state === 'win')) Party.leave(); loadLevel(0); titleScreen(); }
-  else if (a === 'how') show(`<h2>How to play</h2>${KEYS_HTML}<p class="scrawl">Do the jobs on your note, then walk into the beacon.<br>Zombies cannot kill you. They shove, and the higher your percentage the further you fly, maybe right off the map.<br>Your hook can save you mid-air, or yank a zombie off a ledge.</p><div class="row"><button class="seal" data-a="back" data-i="title">Back</button></div>`);
+  else if (a === 'how') show(`<h2>How to play</h2>${KEYS_HTML}<p class="scrawl">Do the jobs on your note, then walk into the beacon.<br>Zombies cannot kill you. They shove, and the higher your percentage the further you fly, maybe right off the map.<br>Your hook can save you mid-air, or yank a zombie off a ledge.</p><div class="row"><button data-a="tutorial">Play the tutorial</button></div><div class="row"><button class="seal" data-a="back" data-i="title">Back</button></div>`);
   else if (a === 'opts') optsScreen(i);
   else if (a === 'back') { if (i === 'pause') { state = 'play'; pauseScreen(); } else titleScreen(); }
 });
 function winScreen() {
   finishT = 0; state = 'win'; clearInput(); if (document.pointerLockElement) document.exitPointerLock();
+  if (G.def.tutorial) {
+    finishTutorial(); lesson = null;
+    show(`<h2>You are ready</h2><p class="scrawl">You have ten lives each stage. Falling off the map costs one.<br>Zombies push you. The higher your percentage, the further you fly.</p>
+      <div class="row"><button class="seal" data-a="endless">The endless road</button></div><div class="row"><button data-a="title">Main page</button></div>`);
+    return;
+  }
   if (G.def.gen) {
     const next = { stage: G.def.stage + 1, seed: run ? run.seed : 1, guns: WEAPONS.map((w, g) => g).filter(g => g < 5 && G.inv.have[g]) };
     /* a guest keeps their own road; it only moves on if this stage is further than they had been */
@@ -5430,6 +5493,38 @@ function langPage() {
   show(`<h2 data-notr>Language · Idioma</h2><p class="scrawl" data-notr>Choose your language<br>Elige tu idioma</p>
     <div class="row"><button class="seal" data-a="lang" data-i="en" data-notr>English</button></div>
     <div class="row"><button class="seal" data-a="lang" data-i="es" data-notr>Español</button></div>`);
+}
+
+/* ---------- the coach: what to do now, in the words of the device you hold ---------- */
+const LESSONS = [
+  { pc: 'Move the mouse to look around.', phone: 'Drag with your right thumb to look around.', done: t => t.turned > 2 },
+  { pc: 'Walk with W A S D.', phone: 'Push the left stick to walk.', done: t => t.walked > 3 },
+  { pc: 'Press SPACE to jump the gap. Hold SHIFT to run.', phone: 'Tap JUMP to leap the gap. Push the stick far to run.', done: () => G.p.pos[2] < -10 && G.p.grounded },
+  { pc: 'Jump at the wall and keep holding W to climb.', phone: 'Jump at the wall and keep pushing forward to climb.', done: () => G.p.pos[2] < -20 && G.p.pos[1] > 2.2 && G.p.grounded },
+  { pc: 'Aim at the glowing stone. HOLD right click or E to grapple across.', phone: 'Tap HOOK to grapple across.', done: () => G.p.pos[2] < -46.5 && G.p.grounded },
+  { pc: 'Click to shoot the zombies. A headshot does double damage.', phone: 'Aim at a zombie. Your gun fires by itself.', done: () => G.stats.kill >= 2 },
+  { pc: 'Walk up to the crate and press F to open it.', phone: 'Walk up to the crate and tap USE to open it.', done: () => G.L.cont.every(c => c.open) },
+  { pc: 'Walk into the beacon to light it. You are ready!', phone: 'Walk into the beacon to light it. You are ready!', done: () => G.done }
+];
+let lesson = null, afterTutorial = 'endless';
+const tutorialDone = () => { try { return !!localStorage.getItem('lanternline_tut'); } catch (e) { return true; } };
+const finishTutorial = () => { try { localStorage.setItem('lanternline_tut', '1'); } catch (e) { /* storage blocked */ } };
+function startTutorial() {
+  loadLevel(TUTORIAL);
+  lesson = { i: 0, turned: 0, walked: 0, yaw, pos: G.p.pos.slice(), shown: '' };
+  startPlay(); toast('The First Lantern', 2.6);
+}
+/* anyone who has never played learns the ropes first */
+function needsTutorial() { const saved = readRun(); return !tutorialDone() && !(saved && saved.stage > 1) && !Party.on; }
+function coach() {
+  if (!G.def.tutorial || !lesson) return false;
+  lesson.turned += Math.abs(yaw - lesson.yaw); lesson.yaw = yaw;
+  const d = Math.hypot(G.p.pos[0] - lesson.pos[0], G.p.pos[2] - lesson.pos[2]); if (d < 2) lesson.walked += d; lesson.pos = G.p.pos.slice();
+  while (lesson.i < LESSONS.length - 1 && LESSONS[lesson.i].done(lesson)) { lesson.i++; Sound.play('reloaded'); }
+  const l = LESSONS[lesson.i], text = (lesson.i + 1) + ' / ' + LESSONS.length + ' \u00b7 ' + tr(touch ? l.phone : l.pc), el = $('hint');
+  if (lesson.shown !== text) { lesson.shown = text; el.dataset.t = text; el.textContent = text; }
+  el.style.opacity = 1; el.classList.add('coach');
+  return true;
 }
 
 /* ---------- account, friends and party pages ---------- */
@@ -5833,7 +5928,7 @@ function handleEvents() {
     else if (e.k === 'life') { toast(e.left === 1 ? 'Last life!' : e.left + ' lives left', 2); noteKey = ''; }
     else if (e.k === 'benched') {
       if (Party.on) toast('Out of lives. Watching your friends.', 4);
-      else { toast('Out of lives. The stage starts over.', 2.5); const dead = G; setTimeout(() => { if (G !== dead) return; if (G.def.gen) loadStage(); else loadLevel(G.index); }, 2600); }
+      else { toast('Out of lives. The stage starts over.', 2.5); const dead = G; setTimeout(() => { if (G !== dead) return; if (G.def.tutorial) startTutorial(); else if (G.def.gen) loadStage(); else loadLevel(G.index); }, 2600); }
     }
     else if (e.k === 'gadname') toast(e.text + '!', 1.1);
     else if (e.k === 'loot') toast(e.text, 1.6);
@@ -6095,6 +6190,8 @@ function drawHud(dt) {
   }
 }
 function updateHud(dt) {
+  if (state === 'play' && coach()) { if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').style.opacity = 0; } drawHud(dt); return; }
+  $('hint').classList.remove('coach');
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').style.opacity = 0; }
   drawHud(dt);
   if (state !== 'play') return;
@@ -6591,6 +6688,7 @@ function tickFrame(dt) {
 
 /* test hook (used to check the game from the browser console) */
 window.LL = {
+  startTutorial, TUTORIAL, get lesson() { return lesson; },
   tapHook, get grabbing() { return auto; },
   showInvite, loseLife, get invite() { return invite; }, settings,
   Voice, voiceLevel,
