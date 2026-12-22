@@ -6,7 +6,7 @@ window.Menu = (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const T = (s, ...a) => esc(tr(s, ...a));
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
-  let page = 'main', msg = '', busy = false, code = '', typed = { name: '', pass: '' };
+  let who = 'gorilla', page = 'main', msg = '', busy = false, code = '', typed = { name: '', pass: '' };
 
   /* ---------- account ---------- */
   const Acc = {
@@ -43,16 +43,21 @@ window.Menu = (() => {
   function render() {
     const el = box(); let h = '<h1>SILVERBACK<br>SNATCH</h1>';
     if (page === 'main') {
-      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button><button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button><div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
+      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button><button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button><button data-a="locker">' + T('LOCKER ROOM') + '</button><button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button><div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
         + '<p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p>';
     } else if (page === 'lang') {
       h += '<p>' + T('LANGUAGE') + '</p><div class="slots">' + I18N.LANGS.map(l => '<button data-a="l:' + l[0] + '"' + (l[0] === I18N.lang ? ' class="big"' : '') + '>' + l[1] + '</button>').join('') + '</div><button data-a="main">' + T('BACK') + '</button>';
+    } else if (page === 'random') {
+      h += '<p>' + T('Finding players…') + '</p><div class="code">' + Math.max(found, Party.on ? Party.members().length : 1) + '/5</div><p>' + T('The closest players with the best connection are picked first. Empty spots are filled by computer players.') + '</p><button data-a="stopfind">' + T('CANCEL') + '</button>';
+    } else if (page === 'locker') {
+      const chimp = who === 'chimp', look = chimp ? myChimp() : myLook();
+      h += '<p>' + T('LOCKER ROOM') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK'].map((n, i) => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + (HeistUI.swatch(i, look[i], chimp)) + T(n) + ' <small>' + (look[i] + 1) + '/' + LOOK_N[i] + '</small></span><button data-a="k:' + i + ':1">▶</button></div>').join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
     } else if (page === 'friends') {
       if (busy) h += '<p>' + T('Looking for the room…') + '</p><button data-a="leave">' + T('CANCEL') + '</button>';
       else if (!Party.on) h += '<button class="big" data-a="create">' + T('CREATE ROOM') + '</button><p>' + T("or type a friend's room code") + '</p><div class="line"><input id="code" maxlength="5" placeholder="' + T('CODE') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">' + T('JOIN') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
       else {
         const list = Party.host || !Party.others.length ? Party.members() : Party.others;
-        h += '<p>' + T('ROOM CODE') + '</p><div class="code">' + esc(Party.code) + '</div><p>' + T('WAITING FOR PLAYERS {0}/4', Math.min(4, list.length)) + '</p><div class="slots">' + [0, 1, 2, 3].map(i => list[i] ? '<div class="on">' + esc(list[i].name) + (list[i].id === Party.me ? ' ' + T('(you)') : '') + '</div>' : '<div>' + T('waiting…') + '</div>').join('') + '</div><p>' + T('Start when everyone is in. Computer players fill the rest, and one player is drawn as the gorilla.') + '</p>'
+        h += '<p>' + T('ROOM CODE') + '</p><div class="code">' + esc(Party.code) + '</div><p>' + T('WAITING FOR PLAYERS {0}/5', Math.min(5, list.length)) + '</p><div class="slots">' + [0, 1, 2, 3, 4].map(i => list[i] ? '<div class="on">' + esc(list[i].name) + (list[i].id === Party.me ? ' ' + T('(you)') : '') + '</div>' : '<div>' + T('waiting…') + '</div>').join('') + '</div><p>' + T('Start when everyone is in. Computer players fill the rest, and one player is drawn as the gorilla.') + '</p>'
           + (Party.host ? '<button class="big" data-a="startroom">' + T('START') + '</button>' : '<p>' + T('Waiting for the host to start…') + '</p>') + '<div class="line"><button data-a="copy">' + T('COPY INVITE') + '</button><button data-a="leave">' + T('LEAVE') + '</button></div>';
       }
     } else if (page === 'account') {
@@ -71,11 +76,40 @@ window.Menu = (() => {
     try { await (make ? Party.create() : Party.join(code)); busy = false; } catch (e) { Party.leave(); busy = false; msg = e.message; }
     render();
   }
+  /* strangers: look, gather in a room, start as soon as everyone is in */
+  let found = 1, hunt = 0;
+  function stopFinding() { clearInterval(hunt); hunt = 0; Match.stop(); }
+  function solo() { stopFinding(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.begin('NOBODY FREE RIGHT NOW: COMPUTER PLAYERS'); }
+  function find() {
+    stopFinding(); page = 'random'; found = 1; msg = ''; render();
+    Match.start({
+      count: n => { if (n !== found) { found = n; if (page === 'random') render(); } },
+      alone: solo,
+      failed: why => { page = 'main'; msg = why; render(); },
+      found: async (code, host, others) => {
+        found = others + 1; render();
+        try { await Party.open(code, host, true); } catch (e) { Party.leave(); if (page === 'random') find(); return; }
+        if (page !== 'random') { Party.leave(); return; }
+        if (!host) return;          /* the host's draw takes us from here */
+        const t0 = Date.now(); let full = 0;
+        hunt = setInterval(() => {
+          const n = Party.members().length, waited = Date.now() - t0;
+          if (n > others) full = full || Date.now();
+          if ((full && Date.now() - full > 1500) || (waited > 9000 && n > 1)) { clearInterval(hunt); hunt = 0; page = 'main'; HeistUI.beginRoom(); }
+          else if (waited > 9000) solo();
+        }, 300);
+      }
+    });
+  }
   function leave() { HeistUI.leaveRoom(); busy = false; msg = ''; }
   async function click(a) {
     msg = '';
+    if (a === 'random') { fill(); return find(); }
+    if (a === 'stopfind') { stopFinding(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; return render(); }
     if (a === 'solo') { fill(); close(); document.body.classList.remove('menu'); HeistUI.begin(); return; }
-    if (a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;
+    if (a.startsWith('w:')) { who = a.slice(2); return render(); }
+    if (a.startsWith('k:') || a === 'kr') { const chimp = who === 'chimp', look = chimp ? myChimp() : myLook(), [, i, d] = a.split(':'); if (a === 'kr') LOOK_N.forEach((n, k) => { look[k] = Math.random() * n | 0; }); else look[+i] = (look[+i] + +d + LOOK_N[+i]) % LOOK_N[+i]; store.set(chimp ? 'bh_chimp' : 'bh_look', look); return render(); }
+    if (a === 'locker' || a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;
     else if (a.startsWith('l:')) { I18N.set(a.slice(2)); HeistUI.relabel(); page = 'main'; }
     else if (a === 'create') { fill(); return room(true); }
     else if (a === 'join') { fill(); return room(false); }
@@ -97,19 +131,19 @@ window.Menu = (() => {
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.a) { wake(); beep(520, 700, 0.07, 'square', 0.04); click(b.dataset.a); } });
     el.addEventListener('input', e => { if (e.target.id === 'code') code = e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (e.target.id === 'name') typed.name = e.target.value; if (e.target.id === 'pass') typed.pass = e.target.value; });
     el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'code') click('join'); if (e.key === 'Enter' && e.target.id === 'pass') click('in'); });
-    document.getElementById('home').addEventListener('click', () => { page = 'main'; HeistUI.toMenu(); });
+    document.getElementById('home').addEventListener('click', () => { stopFinding(); page = 'main'; HeistUI.toMenu(); });
     Party.onChange = () => { if (HeistUI.inMenu) render(); };
     Party.onMessage = (d, from) => {
       if (d.t === 'left') HeistUI.session.left(from);
       else if (d.t === 'roll') { if (!Party.host && Array.isArray(d.list) && d.list.length <= 6) { const list = d.list.map(e => ({ name: String(e && e.name).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16), odds: Math.max(0, Math.min(1, +(e && e.odds) || 0)) })), w = d.winner | 0; if (list[w]) HeistUI.showRoll(list, w, null); } }
       else if (d.t !== 'joined') HeistUI.session.receive(d, from);
     };
-    Party.onEnd = why => { if (!HeistUI.inMenu) HeistUI.toMenu(); page = 'friends'; busy = false; msg = why; render(); };
+    Party.onEnd = why => { const strangers = page === 'random' || document.body.classList.contains('randoms'); stopFinding(); if (!HeistUI.inMenu) HeistUI.toMenu(); page = strangers ? 'main' : 'friends'; busy = false; msg = why; render(); };
     addEventListener('pagehide', () => Party.leave());
     Acc.restore();
     /* an invite link drops you straight into the room */
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
   });
-  return { open, close, record, Acc };
+  return { open, close, record, Acc, get page() { return page; }, get who() { return who; } };
 })();

@@ -7,6 +7,9 @@ const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena, Hei
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d || 0), r2 = v => Math.round(v * 100) / 100;
 const vec = v => (Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 500) ? v.slice() : null);
 const nameOk = n => String(n || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16) || 'chimp';
+/* all that strangers can say to each other */
+const QUICK = ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol'];
+const lookOk = a => (Array.isArray(a) ? a.slice(0, 5).map(v => v & 15) : null);
 const FLAGS = ['grounded', 'sliding', 'climbing', 'braced'];
 const packP = p => ({ p: p.pos.map(r2), v: p.vel.map(r2), f: r2(p.face), x: (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.climbing ? 4 : 0), r: r2(p.roll), h: r2(p.hurt), s: r2(p.stride), a: r2(p.airT), pl: r2(p.pull), fl: r2(p.flip), w: p.wall && p.climbing ? [p.wall.n, p.wall.top] : 0 });
 function unpackP(p, d, jump) {
@@ -25,14 +28,14 @@ function createSession(link, hooks) {
   const pkt = (t, more) => Object.assign({ t, run: S.run }, more);
   function begin(seed, theme, seats, gorilla) {
     S.seats = seats; S.gorilla = gorilla; const mine = seats.find(s => s.id === link.me); S.seat = mine ? mine.seat : -1; S.running = true; S.sendT = 0; S.events = []; S.chatAt = 0;
-    S.H = hooks.begin(seed, theme, seats.map(s => ({ seat: s.seat, name: s.name, local: s.id === link.me })), S.seat, { name: gorilla.name, bot: !gorilla.id, local: gorilla.id === link.me, remote: !!gorilla.id && gorilla.id !== link.me });
+    S.H = hooks.begin(seed, theme, seats.map(s => ({ seat: s.seat, name: s.name, local: s.id === link.me, chimp: s.chimp })), S.seat, { name: gorilla.name, bot: !gorilla.id, local: gorilla.id === link.me, remote: !!gorilla.id && gorilla.id !== link.me, look: lookOk(gorilla.look) });
   }
   /* gorilla: { id (a friend's, or '' for the computer), name } */
   S.start = (seed, theme, gorilla) => {
     if (!link.host) return;
     gorilla = gorilla || { id: '', name: 'GORILLA' };
     S.run = 1 + Math.floor(Math.random() * 1e9);
-    const seats = link.members().filter(m => m.id !== gorilla.id).slice(0, 4).map((m, i) => ({ id: m.id, seat: i, name: nameOk(m.name) }));
+    const seats = link.members().filter(m => m.id !== gorilla.id).slice(0, 4).map((m, i) => ({ id: m.id, seat: i, name: nameOk(m.name), chimp: lookOk(m.chimp) }));
     link.send(pkt('start', { seed, theme, seats, gorilla }));
     begin(seed, theme, seats, gorilla);
   };
@@ -43,16 +46,17 @@ function createSession(link, hooks) {
     if (!d || typeof d.t !== 'string') return;
     if (d.t === 'start') {
       if (link.host || !Array.isArray(d.seats) || !Number.isFinite(d.seed) || (S.running && S.run === d.run)) return;
-      const seats = d.seats.filter(s => s && Number.isInteger(s.seat) && s.seat >= 0 && s.seat < 4 && typeof s.id === 'string').slice(0, 4).map(s => ({ id: s.id, seat: s.seat, name: nameOk(s.name) }));
-      const g = d.gorilla || {}, gorilla = { id: typeof g.id === 'string' ? g.id : '', name: nameOk(g.name) };
+      const seats = d.seats.filter(s => s && Number.isInteger(s.seat) && s.seat >= 0 && s.seat < 4 && typeof s.id === 'string').slice(0, 4).map(s => ({ id: s.id, seat: s.seat, name: nameOk(s.name), chimp: lookOk(s.chimp) }));
+      const g = d.gorilla || {}, gorilla = { id: typeof g.id === 'string' ? g.id : '', name: nameOk(g.name), look: lookOk(g.look) };
       if (!seats.some(s => s.id === link.me) && gorilla.id !== link.me) return;
       S.run = d.run; begin(d.seed, String(d.theme), seats, gorilla); return;
     }
     if (!S.running || d.run !== S.run || !S.H) return;
     const H = S.H;
+    if (link.random && d.t === 'say' && !QUICK.includes(d.text)) return;
     if (link.host) {
       if (S.gorilla && from === S.gorilla.id) {
-        if (d.t === 'pos' && d.k) H.gorilla.input = { mx: num(d.k.mx), mz: num(d.k.mz), yaw: num(d.k.yaw), swat: !!d.k.swat, slam: !!d.k.slam, grab: !!d.k.grab, leap: !!d.k.leap, roar: !!d.k.roar, spin: !!d.k.spin };
+        if (d.t === 'pos' && d.k) H.gorilla.input = { mx: num(d.k.mx), mz: num(d.k.mz), yaw: num(d.k.yaw), swat: !!d.k.swat, slam: !!d.k.slam, grab: !!d.k.grab, leap: !!d.k.leap, roar: !!d.k.roar, spin: !!d.k.spin, rock: !!d.k.rock, clap: !!d.k.clap, charge: !!d.k.charge };
         else if (d.t === 'say') Heist.say(H, d.text, -1);
         return;
       }
@@ -81,7 +85,7 @@ function createSession(link, hooks) {
       else if (c) { c.mash = num(q.ma); if (c.state === 'held') { const at = vec(q.s.p); if (at) { c.G.p.pos = at; c.G.p.vel = [0, 0, 0]; c.G.p.face = num(q.s.f); c.G.p.grounded = false; } } }
     });
     H.loose = (Array.isArray(d.loose) ? d.loose : []).slice(0, 12).map(p => ({ pos: vec(p) || [0, 0, 0], vel: [0, 0, 0], t: 1 }));
-    for (const m of Array.isArray(d.chat) ? d.chat : []) { H.chat.push({ who: nameOk(m.who), col: /^#[0-9a-f]{6}$/i.test(m.col) ? m.col : '#ffffff', text: String(m.text).slice(0, 70), line: typeof m.line === 'string' ? m.line.slice(0, 80) : undefined, id: m.id | 0, at: H.t }); if (H.chat.length > 40) H.chat.shift(); S.events.push({ k: 'chat', id: m.id | 0 }); }
+    for (const m of Array.isArray(d.chat) ? d.chat : []) { if (link.random && typeof m.line !== 'string' && !QUICK.includes(m.text)) continue; H.chat.push({ who: nameOk(m.who), col: /^#[0-9a-f]{6}$/i.test(m.col) ? m.col : '#ffffff', text: String(m.text).slice(0, 70), line: typeof m.line === 'string' ? m.line.slice(0, 80) : undefined, id: m.id | 0, at: H.t }); if (H.chat.length > 40) H.chat.shift(); S.events.push({ k: 'chat', id: m.id | 0 }); }
     for (const e of Array.isArray(d.ev) ? d.ev : []) if (e && typeof e.k === 'string' && e.k !== 'chat') { if (e.pos && !vec(e.pos)) continue; S.events.push(e); }
     for (const o of Array.isArray(d.out) ? d.out : []) {
       if (!me || o.to !== S.seat) continue;

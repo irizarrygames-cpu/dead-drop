@@ -4,6 +4,21 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+CHIMP|黑猩猩|चिंपांज़ी|CHIMPANCÉ|CHIMPANZÉ|الشمبانزي|শিম্পাঞ্জি|CHIMPANZÉ
+LOCKER ROOM|更衣室|लॉकर रूम|VESTUARIO|VESTIAIRE|غرفة الملابس|সাজঘর|VESTIÁRIO
+FUR|毛色|फर|PELAJE|PELAGE|الفرو|পশম|PELAGEM
+PANTS|裤子|पैंट|PANTALÓN|PANTALON|البنطال|প্যান্ট|CALÇA
+FACE|眼镜|चेहरा|CARA|VISAGE|الوجه|মুখ|ROSTO
+HAT|帽子|टोपी|GORRO|CHAPEAU|القبعة|টুপি|CHAPÉU
+NECK|项链|गला|CUELLO|COU|الرقبة|গলা|PESCOÇO
+SURPRISE ME|随机搭配|कुछ भी चुनो|SORPRÉNDEME|SURPRENDS-MOI|فاجئني|চমক দাও|ME SURPREENDA
+PLAY WITH RANDOMS|和陌生人匹配|अनजान खिलाड़ियों के साथ खेलें|JUGAR CON DESCONOCIDOS|JOUER AVEC DES INCONNUS|العب مع غرباء|অচেনাদের সাথে খেলুন|JOGAR COM DESCONHECIDOS
+Finding players…|正在寻找玩家…|खिलाड़ी ढूँढे जा रहे हैं…|Buscando jugadores…|Recherche de joueurs…|جارٍ البحث عن لاعبين…|খেলোয়াড় খোঁজা হচ্ছে…|Procurando jogadores…
+The closest players with the best connection are picked first. Empty spots are filled by computer players.|优先匹配距离最近、网络最好的玩家。空位由电脑填补。|सबसे पास और अच्छे कनेक्शन वाले खिलाड़ी पहले चुने जाते हैं। खाली जगह कंप्यूटर भरता है।|Primero se eligen los jugadores más cercanos y con mejor conexión. La máquina ocupa los huecos.|Les joueurs les plus proches et les mieux connectés sont choisis en premier. L'ordinateur complète.|يُختار أولًا أقرب اللاعبين وأفضلهم اتصالًا. يملأ الكمبيوتر الأماكن الفارغة.|সবচেয়ে কাছের ও ভালো সংযোগের খেলোয়াড় আগে বাছা হয়। বাকি জায়গা কম্পিউটার নেয়।|Os jogadores mais próximos e com melhor conexão entram primeiro. O computador completa as vagas.
+NOBODY FREE RIGHT NOW: COMPUTER PLAYERS|暂时没有玩家：由电脑陪玩|अभी कोई खाली नहीं: कंप्यूटर खिलाड़ी|NO HAY NADIE AHORA: JUEGA LA MÁQUINA|PERSONNE POUR L'INSTANT : ORDINATEUR|لا أحد متاح الآن: لاعبو الكمبيوتر|এখন কেউ নেই: কম্পিউটার খেলোয়াড়|NINGUÉM LIVRE AGORA: COMPUTADOR
+ROCK|石头|पत्थर|ROCA|ROCHER|صخرة|পাথর|PEDRA
+CLAP|拍掌|ताली|PALMADA|CLAP|تصفيق|তালি|PALMAS
+CHARGE|冲撞|धावा|EMBESTIR|CHARGE|هجمة|ধাওয়া|INVESTIDA
 PLAY|开始游戏|खेलें|JUGAR|JOUER|العب|খেলুন|JOGAR
 PLAY WITH FRIENDS|和朋友一起玩|दोस्तों के साथ खेलें|JUGAR CON AMIGOS|JOUER ENTRE AMIS|العب مع الأصدقاء|বন্ধুদের সাথে খেলুন|JOGAR COM AMIGOS
 ACCOUNT: {0}|账号：{0}|खाता: {0}|CUENTA: {0}|COMPTE : {0}|الحساب: {0}|অ্যাকাউন্ট: {0}|CONTA: {0}
@@ -19,7 +34,7 @@ CODE|代码|कोड|CÓDIGO|CODE|الرمز|কোড|CÓDIGO
 JOIN|加入|जुड़ें|UNIRSE|REJOINDRE|انضم|যোগ দিন|ENTRAR
 BACK|返回|वापस|ATRÁS|RETOUR|رجوع|পিছনে|VOLTAR
 ROOM CODE|房间代码|रूम कोड|CÓDIGO DE SALA|CODE DU SALON|رمز الغرفة|রুম কোড|CÓDIGO DA SALA
-WAITING FOR PLAYERS {0}/4|等待玩家 {0}/4|खिलाड़ियों का इंतज़ार {0}/4|ESPERANDO JUGADORES {0}/4|EN ATTENTE DE JOUEURS {0}/4|في انتظار اللاعبين {0}/4|খেলোয়াড়ের অপেক্ষা {0}/4|AGUARDANDO JOGADORES {0}/4
+WAITING FOR PLAYERS {0}/5|等待玩家 {0}/5|खिलाड़ियों का इंतज़ार {0}/5|ESPERANDO JUGADORES {0}/5|EN ATTENTE DE JOUEURS {0}/5|في انتظار اللاعبين {0}/5|খেলোয়াড়ের অপেক্ষা {0}/5|AGUARDANDO JOGADORES {0}/5
 (you)|（你）|(आप)|(tú)|(vous)|(أنت)|(আপনি)|(você)
 waiting…|等待中…|इंतज़ार…|esperando…|en attente…|بانتظار…|অপেক্ষা…|aguardando…
 Start when everyone is in. Computer players fill the rest, and one player is drawn as the gorilla.|所有人到齐后开始。空位由电脑填补，并抽一位玩家当大猩猩。|सबके आने पर शुरू करें। बाकी जगह कंप्यूटर भरेगा, और एक खिलाड़ी गोरिल्ला चुना जाएगा।|Empieza cuando estén todos. La máquina ocupa los huecos y se sortea quién es el gorila.|Lancez quand tout le monde est là. L'ordinateur complète, et un joueur est tiré au sort pour être le gorille.|ابدأ عندما ينضم الجميع. يملأ الكمبيوتر الباقي، ويُختار لاعب بالقرعة ليكون الغوريلا.|সবাই এলে শুরু করুন। বাকি জায়গা কম্পিউটার নেবে, আর একজনকে গরিলা হিসেবে বাছা হবে।|Comece quando todos entrarem. O computador completa as vagas e um jogador é sorteado como gorila.
@@ -90,7 +105,7 @@ MASH SPACE!|狂按空格！|SPACE बार-बार दबाओ!|¡PULSA ESPA
 YOU ARE OUT|你出局了|आप बाहर हैं|ESTÁS FUERA|VOUS ÊTES ÉLIMINÉ|لقد خرجت|আপনি আউট|VOCÊ ESTÁ FORA
 BACK IN {0}|{0} 秒后回来|{0} में वापसी|VUELVES EN {0}|RETOUR DANS {0}|تعود بعد {0}|{0} পরে ফিরবে|VOLTA EM {0}
 watching {0}|正在观看 {0}|{0} को देख रहे हैं|viendo a {0}|vous regardez {0}|تشاهد {0}|{0}-কে দেখছেন|assistindo {0}
-CLICK swat · RIGHT-CLICK slam · E grab · SPACE leap · Q spin · R roar|左键 拍打 · 右键 重砸 · E 抓 · 空格 跳扑 · Q 旋转 · R 怒吼|क्लिक थप्पड़ · राइट-क्लिक पटक · E पकड़ · SPACE छलाँग · Q घूम · R दहाड़|CLIC manotazo · CLIC DERECHO golpe · E agarrar · ESPACIO salto · Q giro · R rugido|CLIC baffe · CLIC DROIT écrasement · E saisir · ESPACE bond · Q toupie · R rugir|نقر صفعة · نقر أيمن ضربة · E إمساك · SPACE وثبة · Q دوران · R زئير|ক্লিক চড় · রাইট-ক্লিক আছাড় · E ধরা · SPACE ঝাঁপ · Q ঘূর্ণি · R গর্জন|CLIQUE tapa · BOTÃO DIREITO pancada · E agarrar · ESPAÇO salto · Q giro · R rugido
+CLICK swat · RIGHT-CLICK slam · E grab · SPACE leap · Q spin · R roar · F rock · C clap · V charge|左键 拍打 · 右键 重砸 · E 抓 · 空格 跳扑 · Q 旋转 · R 怒吼 · F 扔石头 · C 拍掌 · V 冲撞|क्लिक थप्पड़ · राइट-क्लिक पटक · E पकड़ · SPACE छलाँग · Q घूम · R दहाड़ · F पत्थर · C ताली · V धावा|CLIC manotazo · CLIC DERECHO golpe · E agarrar · ESPACIO salto · Q giro · R rugido · F roca · C palmada · V embestida|CLIC baffe · CLIC DROIT écrasement · E saisir · ESPACE bond · Q toupie · R rugir · F rocher · C clap · V charge|نقر صفعة · نقر أيمن ضربة · E إمساك · SPACE وثبة · Q دوران · R زئير · F صخرة · C تصفيق · V هجمة|ক্লিক চড় · রাইট-ক্লিক আছাড় · E ধরা · SPACE ঝাঁপ · Q ঘূর্ণি · R গর্জন · F পাথর · C তালি · V ধাওয়া|CLIQUE tapa · BOTÃO DIREITO pancada · E agarrar · ESPAÇO salto · Q giro · R rugido · F pedra · C palmas · V investida
 YOU WIN|你赢了|आप जीते|GANASTE|GAGNÉ|فزت|আপনি জিতেছেন|VOCÊ VENCEU
 YOU LOSE|你输了|आप हारे|PERDISTE|PERDU|خسرت|আপনি হেরেছেন|VOCÊ PERDEU
 The bananas are yours.|香蕉归你们了。|केले आपके हुए।|Los plátanos son vuestros.|Les bananes sont à vous.|الموز لكم.|কলাগুলো তোমাদের।|As bananas são suas.

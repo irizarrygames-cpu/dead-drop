@@ -867,7 +867,7 @@ function render(dt, p) {
   for (const q of trail) { gl.uniform1f(worldProg.u('uAlpha'), 0.45 * clamp((2.2 - q.t) / 1.2, 0, 1)); draw(skid, chain(trans(q.x, q.y + 0.05, q.z), ry(q.a), scale(0.3, 1, 0.62))); }
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1);
   shown = mine; eyes = view; if (HUI) p = HUI.dress(p); const body = monkeyParts(p, clock, dt); lastBody = body;
-  if ((view === 3 ? camDist > 0.9 : p.roll <= 0) && !(HUI && HUI.hidden())) for (const [m, model] of body) draw(m, model);      /* squeezed right up to him: look past, not through */
+  if ((view === 3 ? camDist > 0.9 : p.roll <= 0) && !(HUI && HUI.hidden())) { if (HUI) HUI.paintMe(); for (const [m, model] of body) draw(m, model); if (HUI) HUI.wearMe(body); }      /* squeezed right up to him: look past, not through */
   if (HUI) HUI.draw(dt, eye, VP, body);
   for (const soft of [false, true]) {
   if (soft) { gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.6); }

@@ -59,20 +59,26 @@ async function channel(name, onMessage, onClose) {
   };
 }
 
+/* ---------- how your gorilla looks: fur, pants, face, hat, neck ---------- */
+const LOOK_N = [8, 6, 4, 6, 3];
+const cleanLook = a => LOOK_N.map((n, i) => { const v = Array.isArray(a) ? a[i] | 0 : 0; return v >= 0 && v < n ? v : 0; });
+const savedLook = key => { try { return cleanLook(JSON.parse(localStorage.getItem(key))); } catch (e) { return cleanLook(); } };
+const myLook = () => savedLook('bh_look'), myChimp = () => savedLook('bh_chimp');          /* your gorilla, your chimp */
+
 /* ===================== the party ===================== */
 /* Guests talk only to the host: directly (WebRTC) when the networks allow it, through the noticeboard when not. */
-const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PARTY_MAX = 4;
+const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PARTY_MAX = 5;
 const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
 const Party = {
   on: false, host: false, code: '', me: '', name: '', links: new Map(), room: null, timer: 0, hostId: '', level: null, onChange: null, onMessage: null, onEnd: null,
-  wanted: '', myName() { return this.wanted || 'chimp' + this.me.slice(0, 3); },
-  async open(code, host) {
+  wanted: '', random: false, myName() { return (!this.random && this.wanted) || 'chimp' + this.me.slice(0, 3); },          /* strangers see a made-up name */
+  async open(code, host, random) {
     this.leave();
-    this.on = true; this.host = host; this.code = code; this.me = Math.random().toString(36).slice(2, 10); this.hostId = host ? this.me : '';
+    this.random = !!random; this.on = true; this.host = host; this.code = code; this.me = Math.random().toString(36).slice(2, 10); this.hostId = host ? this.me : '';
     const mine = this.room = await channel('room-' + code, m => this.fromBoard(m), () => { if (this.room === mine) this.end('Lost the party servers'); });
     if (!host) {
       let tries = 0;
-      const knock = () => { if (this.hostId || !this.on) return; if (++tries > 6) { this.end('No party with that code'); return; } this.room.send({ t: 'knock', from: this.me, name: this.myName() }); this.knockT = setTimeout(knock, 1500); };
+      const knock = () => { if (this.hostId || !this.on) return; if (++tries > 6) { this.end('No party with that code'); return; } this.room.send({ t: 'knock', from: this.me, name: this.myName(), look: myLook(), chimp: myChimp() }); this.knockT = setTimeout(knock, 1500); };
       knock();
     }
     this.timer = setInterval(() => this.housekeeping(), 2000);
@@ -85,7 +91,7 @@ const Party = {
     return this.open(code, false);
   },
   changed() { if (this.onChange) this.onChange(); },
-  members() { return [{ id: this.me, name: this.myName(), host: this.host }, ...[...this.links.values()].map(l => ({ id: l.id, name: l.name, host: l.id === this.hostId }))]; },
+  members() { return [{ id: this.me, name: this.myName(), host: this.host, look: myLook(), chimp: myChimp() }, ...[...this.links.values()].map(l => ({ id: l.id, name: l.name, host: l.id === this.hostId, look: cleanLook(l.look), chimp: cleanLook(l.chimp) }))]; },
   link(id, name) {
     let l = this.links.get(id);
     if (l) return l;
@@ -96,7 +102,7 @@ const Party = {
     if (!this.on || typeof m.from !== 'string' || m.from === this.me || m.from.length > 16 || (m.to && m.to !== this.me)) return;
     if (this.host && m.t === 'knock') {
       if (!this.links.has(m.from) && this.links.size >= PARTY_MAX - 1) { this.room.send({ t: 'full', from: this.me, to: m.from }); return; }
-      const fresh = !this.links.has(m.from), l = this.link(m.from, m.name);
+      const fresh = !this.links.has(m.from), l = this.link(m.from, m.name); l.look = cleanLook(m.look); l.chimp = cleanLook(m.chimp);
       this.room.send({ t: 'welcome', from: this.me, to: m.from, name: this.myName() });
       if (fresh) { this.changed(); this.direct(l, true); this.roster(); if (this.onMessage) this.onMessage({ t: 'joined' }, m.from); }
       return;
@@ -171,8 +177,50 @@ const Party = {
   leave() {
     if (this.room) { this.room.send({ t: 'bye', from: this.me }); const r = this.room; this.room = null; setTimeout(() => r.close(), 200); }
     for (const l of this.links.values()) try { l.pc && l.pc.close(); } catch (e) { /* already closed */ }
-    this.links.clear(); this.others = []; this.on = false; this.host = false; this.hostId = ''; this.code = ''; this.level = null;
+    this.links.clear(); this.others = []; this.on = false; this.random = false; this.host = false; this.hostId = ''; this.code = ''; this.level = null;
     clearInterval(this.timer); clearTimeout(this.knockT);
   },
   end(why) { this.leave(); this.changed(); if (this.onEnd) this.onEnd(why); }
+};
+
+/* ===================== playing with strangers ===================== */
+/* Everyone looking for a game meets on one noticeboard per part of the world. Whoever has waited longest pings the
+   others, takes the quickest four, makes a room and calls them in. Nobody around: the computer fills in. */
+const Match = {
+  on: false, board: null, id: '', run: 0, timer: 0, seen: new Map(), channel: (name, got, lost) => channel(name, got, lost), alone: 20000, gather: 7000,
+  region() { try { return String(Intl.DateTimeFormat().resolvedOptions().timeZone).split('/')[0].replace(/[^A-Za-z]/g, '') || 'world'; } catch (e) { return 'world'; } },
+  zone() { return new Date().getTimezoneOffset(); },
+  async start(h) {          /* h: { count(n), found(code, host, others), alone(), failed(message) } */
+    this.stop(); this.on = true; this.h = h; this.id = Math.random().toString(36).slice(2, 10); this.since = Date.now(); this.first = 0; const run = ++this.run;
+    let board; try { board = await this.channel('find-v1-' + this.region(), d => this.hear(d), () => {}); } catch (e) { if (run === this.run && this.on) { this.stop(); h.failed(e.message); } return; }
+    if (run !== this.run || !this.on) { board.close(); return; }
+    this.board = board; this.since = Date.now(); this.timer = setInterval(() => this.tick(), 1000); this.tick();
+  },
+  post(o) { if (this.board) this.board.send(Object.assign({ from: this.id }, o)); },
+  tick() {
+    if (!this.on) return; const now = Date.now(), age = now - this.since;
+    this.post({ t: 'seek', since: this.since, tz: this.zone() });
+    for (const [id, o] of this.seen) { if (now - o.at > 4000) this.seen.delete(id); else this.post({ t: 'ping', to: id, sent: now }); }
+    const others = [...this.seen.values()];
+    this.h.count(Math.min(5, others.length + 1));
+    /* both sides compare the same two numbers, so exactly one of any two thinks it has waited longer */
+    const eldest = others.every(o => this.since < o.since || (this.since === o.since && this.id < o.id));
+    if (others.length && eldest) { this.first = this.first || now; if (others.length >= 4 || now - this.first >= this.gather) this.pick(others); } else this.first = 0;
+    if (!others.length && age > this.alone) { const h = this.h; this.stop(); h.alone(); }
+  },
+  /* closest first: the quickest answer, and a little extra for every hour of time zones between us */
+  best(others, zone) { const score = o => (o.ping === undefined ? 2000 : o.ping) + Math.abs(o.tz - zone); return others.slice().sort((a, b) => score(a) - score(b)).slice(0, 4); },
+  pick(others) {
+    const to = this.best(others, this.zone()).map(o => o.id); let code = ''; for (let i = 0; i < 5; i++) code += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+    this.post({ t: 'go', to, code }); const h = this.h; this.stop(); h.found(code, true, to.length);
+  },
+  hear(d) {
+    if (!this.on || typeof d.from !== 'string' || d.from === this.id || d.from.length > 16) return;
+    const o = this.seen.get(d.from);
+    if (d.t === 'seek') this.seen.set(d.from, { id: d.from, since: +d.since || 0, tz: +d.tz || 0, at: Date.now(), ping: o && o.ping });
+    else if (d.t === 'ping' && d.to === this.id) this.post({ t: 'pong', to: d.from, sent: d.sent });
+    else if (d.t === 'pong' && d.to === this.id && o) { const ms = Date.now() - d.sent; if (ms >= 0 && (o.ping === undefined || ms < o.ping)) o.ping = ms; }
+    else if (d.t === 'go' && Array.isArray(d.to) && d.to.includes(this.id) && /^[A-Z0-9]{5}$/.test(d.code)) { const h = this.h; this.stop(); h.found(d.code, false, d.to.length); }
+  },
+  stop() { this.on = false; clearInterval(this.timer); this.seen.clear(); const b = this.board; this.board = null; if (b) setTimeout(() => b.close(), 600); }
 };

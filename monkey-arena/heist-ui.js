@@ -3,7 +3,68 @@
    the warnings on the ground, the chat and the screens. The rules are in heist.js. */
 window.HeistUI = (() => {
   const $ = id => document.getElementById(id), RULES = Heist.RULES;
-  const GFUR = [0.085, 0.08, 0.1], GSKIN = [0.27, 0.25, 0.27], GPANT = [0.07, 0.065, 0.085];
+  const GPANT = [0.07, 0.065, 0.085];
+  /* the gorilla's wardrobe: [fur, skin], pants; faces, hats and neckwear are little models stuck on him */
+  const FURS = [[[0.085, 0.08, 0.1], [0.27, 0.25, 0.27]], [[0.42, 0.44, 0.5], [0.19, 0.18, 0.22]], [[0.82, 0.84, 0.9], [0.66, 0.46, 0.42]], [[0.2, 0.095, 0.035], [0.55, 0.36, 0.2]], [[0.45, 0.035, 0.03], [0.2, 0.07, 0.07]], [[0.035, 0.15, 0.48], [0.32, 0.56, 0.76]], [[0.09, 0.34, 0.05], [0.48, 0.62, 0.2]], [[0.23, 0.045, 0.38], [0.58, 0.36, 0.68]]];
+  const PANTSES = [GPANT, [0.55, 0.05, 0.04], [0.05, 0.2, 0.6], [0.08, 0.38, 0.1], [0.8, 0.55, 0.03], [0.85, 0.2, 0.5]];
+  /* who the computer players are when the draw picks them */
+  const BOT_LOOKS = { mikey: [4, 0, 1, 2, 1], sofia: [5, 5, 1, 3, 0], jj: [6, 3, 0, 4, 0], tbone: [3, 4, 2, 1, 1] };
+  /* chimps: their own brown first, and their team's trousers unless they pick others */
+  const CHIMP_FURS = [[[0.34, 0.17, 0.055], [0.77, 0.52, 0.22]], [[0.78, 0.47, 0.04], [0.92, 0.72, 0.42]], FURS[0], FURS[2], FURS[1], FURS[4], FURS[5], [[0.85, 0.24, 0.45], [0.95, 0.66, 0.66]]];
+  const BOT_CHIMPS = { mikey: [0, 0, 0, 2, 0], sofia: [0, 0, 0, 3, 0], jj: [0, 0, 0, 5, 0], tbone: [0, 0, 0, 0, 1] };
+  function paintChimp(l, team) { l = l || [0, 0, 0, 0, 0]; const f = CHIMP_FURS[l[0]]; paint(f[0], f[1], l[1] ? PANTSES[l[1]] : team); }
+  /* put a chimp's parts on: other eyes mean their own shades come off first */
+  function wearChimp(parts, l) {
+    if (!l) return; if (l[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare;
+    wear(parts, l, true);
+  }
+  let gorLook = cleanLook(), wardrobe = null;
+  const lookNow = () => (inMenu ? myLook() : gorLook);
+  function paintGor() { const l = lookNow(); paint(FURS[l[0]][0], FURS[l[0]][1], PANTSES[l[1]]); }
+  function wear(parts, look, chimp) {
+    const l = look || lookNow(), head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare), chest = parts.find(q => q[0] === MONKEY.chest);
+    if (head && l[2] > (chimp ? 1 : 0)) draw_(wardrobe.face[l[2]], head[1]); if (head && l[3]) draw_(wardrobe.hat[l[3]], head[1]); if (chest && l[4]) draw_(wardrobe.neck[l[4]], chest[1]);
+  }
+  function makeWardrobe() {
+    const GOLD = [1, 0.76, 0.08], RED = [0.8, 0.07, 0.05], DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85];
+    const lens = (frame, glass) => part(s => { for (const x of [-1, 1]) { s.box([x * 0.13, 0.205, -0.325], [0.21, 0.12, 0.05], frame, 4); s.box([x * 0.13, 0.2, -0.355], [0.17, 0.08, 0.012], glass, 4); s.box([x * 0.27, 0.24, -0.17], [0.04, 0.04, 0.32], frame, 4); } s.box([0, 0.25, -0.33], [0.08, 0.035, 0.035], frame, 4); });
+    return {
+      face: [null, lens(DARK, [0.08, 0.1, 0.16]), lens(GOLD, [0.35, 0.16, 0.02]), part(s => { s.box([0, 0.21, -0.325], [0.52, 0.11, 0.07], DARK, 4); s.box([0, 0.21, -0.366], [0.46, 0.045, 0.012], [0.1, 1, 0.9], 4); })],
+      hat: [null,
+        part(s => { s.box([0, 0.54, 0.04], [0.34, 0.09, 0.34], GOLD, 4); for (const x of [-0.14, 0, 0.14]) for (const z of [-0.1, 0.18]) s.box([x, 0.63, z], [0.07, 0.11, 0.07], GOLD, 4); s.box([0, 0.55, -0.14], [0.07, 0.05, 0.02], RED, 4); }),
+        part(s => { s.blob([0, 0.47, 0.04], [0.23, 0.14, 0.23], RED, 0, 8, 4); s.box([0, 0.46, -0.27], [0.3, 0.04, 0.2], RED, 0); s.box([0, 0.61, 0.04], [0.06, 0.04, 0.06], WHITE); }),
+        part(s => { s.box([0, 0.56, 0.02], [0.66, 0.07, 0.11], DARK); for (const x of [-1, 1]) { s.box([x * 0.33, 0.4, 0.02], [0.07, 0.3, 0.09], DARK); s.blob([x * 0.37, 0.17, 0.02], [0.11, 0.17, 0.16], [0.1, 0.75, 1], 0, 8, 5); } }),
+        part(s => { for (const x of [-1, 1]) { s.limb([x * 0.17, 0.42, 0.02], [x * 0.38, 0.58, 0.02], 0.09, 0.065, WHITE, 0, 6); s.limb([x * 0.38, 0.58, 0.02], [x * 0.37, 0.82, -0.04], 0.065, 0.01, RED, 0, 6); } }),
+        part(s => { const c = [[0.1, 0.8, 1], [1, 0.85, 0.1], [1, 0.25, 0.6], [0.3, 0.9, 0.3]]; for (let i = 0; i < 4; i++) s.limb([0, 0.47 + i * 0.12, 0.04], [0, 0.59 + i * 0.12, 0.04], 0.19 - i * 0.045, 0.19 - (i + 1) * 0.045, c[i], 0, 8); s.blob([0, 0.97, 0.04], [0.06, 0.06, 0.06], WHITE, 0, 6, 4); })],
+      neck: [null,
+        part(s => { for (let i = 0; i <= 14; i++) { const k = i / 7 - 1; s.box([k * 0.31, 0.5 + k * k * 0.34, -0.43 + k * k * 0.1], [0.07, 0.065, 0.06], GOLD, 4); } s.box([0, 0.37, -0.44], [0.17, 0.19, 0.05], GOLD, 4); s.box([0, 0.37, -0.47], [0.05, 0.11, 0.01], DARK, 4); }),
+        part(s => { s.box([0, 0.73, -0.24], [0.62, 0.15, 0.34], RED); s.box([0.14, 0.5, -0.41], [0.17, 0.4, 0.06], RED); s.box([0.14, 0.34, -0.445], [0.17, 0.05, 0.012], WHITE); })] };
+  }
+  /* a little pixel portrait of a gorilla in those clothes, for the draw and the locker */
+  const css = c => 'rgb(' + c.map(v => Math.round(Math.pow(Math.min(1, v), 0.75) * 255)).join() + ')';
+  const faces = new Map();
+  function face(look) {
+    const l = cleanLook(look), key = l.join(); if (faces.has(key)) return faces.get(key);
+    const c = document.createElement('canvas'); c.width = 20; c.height = 20; const g = c.getContext('2d'), box = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const fur = css(FURS[l[0]][0]), skin = css(FURS[l[0]][1]), pant = css(PANTSES[l[1]]), out = '#0b0810';
+    box(out, 1, 12, 18, 8); box(out, 4, 3, 12, 11); box(fur, 2, 13, 16, 6); box(pant, 6, 18, 8, 2); box(fur, 5, 4, 10, 10); box(fur, 7, 3, 6, 2);
+    box(skin, 6, 7, 8, 3); box(skin, 6, 10, 8, 4); box(out, 7, 11, 1, 1); box(out, 12, 11, 1, 1); box(out, 7, 13, 6, 1); box(skin, 3, 14, 3, 3); box(skin, 14, 14, 3, 3);
+    if (l[2] === 0) { box('#ff3b20', 7, 8, 2, 1); box('#ff3b20', 11, 8, 2, 1); box(out, 6, 7, 3, 1); box(out, 11, 7, 3, 1); }
+    else if (l[2] === 3) { box(out, 5, 7, 10, 3); box('#3ff0e0', 6, 8, 8, 1); }
+    else { const f = l[2] === 2 ? '#ffd020' : '#101018'; box(f, 5, 7, 10, 1); box(f, 6, 8, 3, 2); box(f, 11, 8, 3, 2); box('#ffffff', 6, 8, 1, 1); box('#ffffff', 11, 8, 1, 1); }
+    if (l[3] === 1) { box('#ffd020', 6, 2, 8, 2); box('#ffd020', 6, 0, 2, 2); box('#ffd020', 9, 0, 2, 2); box('#ffd020', 12, 0, 2, 2); box('#e02818', 9, 2, 2, 1); }
+    if (l[3] === 2) { box('#e02818', 5, 2, 10, 3); box('#e02818', 7, 1, 6, 1); box('#a81810', 3, 4, 6, 1); }
+    if (l[3] === 3) { box('#181820', 5, 2, 10, 1); box('#181820', 4, 3, 1, 4); box('#181820', 15, 3, 1, 4); box('#28c8ff', 3, 6, 2, 4); box('#28c8ff', 15, 6, 2, 4); }
+    if (l[3] === 4) for (const [x, y] of [[4, 3], [3, 2], [3, 1], [15, 3], [16, 2], [16, 1]]) box(y === 1 ? '#e02818' : '#f4f0d8', x, y, 1, 1);
+    if (l[3] === 5) { box('#ff40a0', 7, 2, 6, 2); box('#ffd020', 8, 1, 4, 1); box('#28c8ff', 9, 0, 2, 1); }
+    if (l[4] === 1) { for (const [x, y] of [[5, 14], [6, 15], [7, 16], [12, 16], [13, 15], [14, 14]]) box('#ffd020', x, y, 1, 1); box('#ffd020', 8, 16, 4, 3); }
+    if (l[4] === 2) { box('#e02818', 5, 14, 10, 2); box('#e02818', 11, 16, 3, 4); }
+    const url = c.toDataURL(); faces.set(key, url); return url;
+  }
+  const swatch = (i, v, chimp) => (i < 2 ? '<i style="background:' + css(i ? (chimp && !v ? [0.11, 0.12, 0.19] : PANTSES[v]) : (chimp ? CHIMP_FURS : FURS)[v][0]) + '"></i>' : '');
+  /* my own chimp is drawn by app.js, between these two */
+  const paintMe = () => { if (me && me.id >= 0 && !inMenu) paintChimp(me.look, me.pants); };
+  const wearMe = body => { if (me && me.id >= 0 && !inMenu) { wearChimp(body, me.look); paint(); } };
   let cine = null, round = 1, wins = 0, losses = 0, H = null, started = false, mesh = null, me, others = [], gor, watch = 1, VP = null, thump = 0, chatShown = -1, overAt = 0, tags = new Map(), bubbles = new Map(), rings = [], stats = '';
   const el = {};
   /* who is playing this round: pending is filled in for a room of friends */
@@ -24,6 +85,9 @@ window.HeistUI = (() => {
     grab: '.........|.##.##.##|.##.##.##|.########|##.######|#########|.########|..######.|..######.',
     leap: '.....####|......###|.....#.##|....#...#|...#.....|..#......|.........|###...###|#########',
     roar: '#...#...#|.#..#..#.|..#.#.#..|.........|##.###.##|.........|..#.#.#..|.#..#..#.|#...#...#',
+    rock: '.........|...###...|..##.##..|.#####.#.|##.######|#########|###.###.#|.#######.|..#####..',
+    clap: '#...#...#|.#..#..#.|.........|..##.##..|#.##.##.#|..##.##..|.........|.#..#..#.|#...#...#',
+    dash: '.........|#...#....|##..##...|.##..##..|..##..##.|.##..##..|##..##...|#...#....|.........',
     chat: '#########|#.......#|#.#.#.#.#|#.......#|#########|..##.....|..#......'
   };
   function icons() {
@@ -37,7 +101,7 @@ window.HeistUI = (() => {
   /* words that sit in the page itself */
   function relabel() {
     const put = (sel, key) => { const e = document.querySelector(sel); if (e) e.textContent = tr(key); };
-    put('#chatbtn', 'CHAT'); put('#home', 'MENU'); put('#swat', 'SWAT'); put('#roar', 'ROAR'); put('#rotate b', 'TURN YOUR PHONE SIDEWAYS');
+    put('#chatbtn', 'CHAT'); put('#home', 'MENU'); put('#swat', 'SWAT'); put('#roar', 'ROAR'); put('#rock', 'ROCK'); put('#clap', 'CLAP'); put('#dash', 'CHARGE'); put('#rotate b', 'TURN YOUR PHONE SIDEWAYS');
     put('#jump', kong() ? 'LEAP' : 'JUMP'); put('#slide', kong() ? 'SLAM' : 'SLIDE'); put('#roll', kong() ? 'SPIN' : 'ROLL'); put('#throw', kong() ? 'GRAB' : 'EMOTE');
     for (const b of el.say.querySelectorAll('button[data-t]')) b.textContent = tr(b.dataset.t);
     el.say.querySelector('input').placeholder = tr('Press ENTER to chat...'); el.say.querySelector('input').dir = 'auto'; chatShown = -1;
@@ -45,51 +109,53 @@ window.HeistUI = (() => {
   let held = {}, reveal = 0, rolling = null;
   const pity = () => { try { return JSON.parse(localStorage.getItem('bh_pity')) || {}; } catch (e) { return {}; } };
   const keepPity = v => { try { localStorage.setItem('bh_pity', JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
-  const session = Net.createSession({ get me() { return Party.me; }, get host() { return Party.host; }, send: (o, to) => Party.send(o, to), members: () => Party.members() },
+  const session = Net.createSession({ get me() { return Party.me; }, get host() { return Party.host; }, get random() { return Party.random; }, send: (o, to) => Party.send(o, to), members: () => Party.members() },
     { begin: (seed, theme, humans, seat, gorilla) => { pending = { humans, seat, gorilla }; online = true; go(seed, theme); return H; }, revived: () => { mine.q = null; } });
   const sayIt = text => (online ? session.say(text) : Heist.say(H, text, me.id));
 
   /* the round begins: everyone to their places */
   function go(seed, theme) {
     if (rolling) { clearInterval(rolling); rolling = null; } el.roll.style.display = 'none';
-    cine = null; inMenu = false; started = true; document.body.classList.remove('cine', 'menu'); newMap(seed, theme); relabel(); el.screen.style.display = 'none'; Menu.close();
+    cine = null; inMenu = false; started = true; document.body.classList.remove('cine', 'menu'); newMap(seed, theme); relabel(); el.screen.style.display = 'none'; Menu.close(); document.body.classList.toggle('randoms', online && Party.random);
     show(kong() ? tr('YOU ARE THE GORILLA') : H.gorilla.name === 'GORILLA' ? tr('STEAL {0} BANANAS!', RULES.goal) : tr('{0} IS THE GORILLA', H.gorilla.name.toUpperCase()));
   }
   /* the draw: a light runs along the players, slows down and stops on the gorilla */
   function showRoll(list, winner, done) {
     const n = list.length; if (rolling) clearInterval(rolling);
     el.screen.style.display = 'none'; el.roll.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock();
-    el.roll.innerHTML = '<h2>' + tr('EVERYONE IS IN') + '</h2><div class="cards">' + list.map(e => '<div class="who"><i></i><b>' + esc(label(e.name)) + '</b><span>' + Math.round(e.odds * 100) + '%</span></div>').join('') + '</div><p>' + tr('Who is the gorilla?') + '</p>';
+    el.roll.classList.remove('done');
+    el.roll.innerHTML = '<u></u><h2>' + tr('EVERYONE IS IN') + '</h2><img class="star" src="' + face(list[0].look) + '" alt=""><div class="cards">' + list.map(e => '<div class="who"><img src="' + face(e.look) + '" alt=""><b>' + esc(label(e.name)) + '</b><span>' + Math.round(e.odds * 100) + '%</span></div>').join('') + '</div><p>' + tr('Who is the gorilla?') + '</p>';
     const cards = el.roll.querySelectorAll('.who'), steps = n * 5 + winner, t0 = performance.now(), length = 3600; let last = -1;
     rolling = setInterval(() => {
       const k = Math.min(1, (performance.now() - t0) / length), at = Math.floor((1 - Math.pow(1 - k, 3)) * steps);
-      if (at !== last) { last = at; cards.forEach((c, i) => c.classList.toggle('lit', i === at % n)); wake(); beep(500 + (at % n) * 70, 520 + (at % n) * 70, 0.05, 'square', 0.06); }
-      if (k >= 1) { clearInterval(rolling); cards[winner].classList.add('won'); el.roll.querySelector('p').textContent = tr('{0} IS THE GORILLA', label(list[winner].name).toUpperCase()); boom(0.4); rolling = setTimeout(() => { rolling = null; if (done) done(); }, 1300); }
+      if (at !== last) { last = at; cards.forEach((c, i) => c.classList.toggle('lit', i === at % n)); el.roll.querySelector('.star').src = face(list[at % n].look); wake(); beep(500 + (at % n) * 70, 520 + (at % n) * 70, 0.05, 'square', 0.06); }
+      if (k >= 1) { clearInterval(rolling); cards[winner].classList.add('won'); el.roll.classList.add('done'); el.roll.querySelector('.star').src = face(list[winner].look); for (let i = 0; i < 3; i++) setTimeout(() => beep(300 + i * 220, 320 + i * 220, 0.16, 'square', 0.09), i * 120); el.roll.querySelector('p').textContent = list[winner].name === 'you' ? tr('YOU ARE THE GORILLA') : tr('{0} IS THE GORILLA', label(list[winner].name).toUpperCase()); boom(0.4); rolling = setTimeout(() => { rolling = null; if (done) done(); }, 2100); }
     }, 40);
   }
   /* work out who is in, draw the gorilla, then start. Solo: you and four computer players, all here already */
   function startRound() {
     wake(); const seed = 1 + (Math.random() * 1e6 | 0), saved = pity();
-    const bots = k => Heist.CREW.slice(0, k).map(c => ({ name: c.name, bot: true }));
+    const bots = k => Heist.CREW.slice(0, k).map(c => ({ name: c.name, bot: true, look: BOT_LOOKS[c.name] }));
     if (online || Party.on) {
       if (!Party.host) return;
-      const members = Party.members().slice(0, 4), list = members.map(m => ({ name: m.name, id: m.id, since: saved[m.name] || 0 })).concat(bots(5 - members.length));
+      const members = Party.members().slice(0, 5), list = members.map(m => ({ name: m.name, id: m.id, look: m.look, since: saved[m.name] || 0 })).concat(bots(5 - members.length));
       const o = Heist.odds(list), w = Heist.pickGorilla(list); list.forEach((e, i) => { e.odds = o[i]; if (!e.bot) saved[e.name] = i === w ? 0 : (e.since || 0) + 1; }); keepPity(saved);
-      const shown = list.map(e => ({ name: e.name, odds: e.odds }));
+      const shown = list.map(e => ({ name: e.name, odds: e.odds, look: e.look }));
       Party.send({ t: 'roll', list: shown, winner: w }); online = true;
-      showRoll(shown, w, () => { pending = null; session.start(seed, freshWorld(), list[w].bot ? { id: '', name: list[w].name } : { id: list[w].id, name: list[w].name }); });
+      showRoll(shown, w, () => { pending = null; session.start(seed, freshWorld(), list[w].bot ? { id: '', name: list[w].name, look: list[w].look } : { id: list[w].id, name: list[w].name, look: list[w].look }); });
       return;
     }
-    const list = [{ name: 'you', since: saved.you || 0 }].concat(bots(4)), o = Heist.odds(list), w = Heist.pickGorilla(list);
+    if (note) { show(tr(note)); note = ''; }
+    const list = [{ name: 'you', since: saved.you || 0, look: myLook() }].concat(bots(4)), o = Heist.odds(list), w = Heist.pickGorilla(list);
     list.forEach((e, i) => { e.odds = o[i]; }); saved.you = w === 0 ? 0 : (saved.you || 0) + 1; keepPity(saved);
-    showRoll(list, w, () => { pending = w === 0 ? { humans: [], seat: -1, gorilla: { name: 'you', local: true } } : { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: list[w].name, bot: true } }; go(seed, freshWorld()); });
+    showRoll(list, w, () => { pending = w === 0 ? { humans: [], seat: -1, gorilla: { name: 'you', local: true, look: list[0].look } } : { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: list[w].name, bot: true, look: list[w].look } }; go(seed, freshWorld()); });
   }
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   /* the gorilla's buttons, from keys, mouse and the phone */
   function gorillaKeys(inp) {
     return { mx: inp.mx, mz: inp.mz, yaw: inp.yaw,
       swat: !!(tapped.g_swat || (tapped.toss && !tapped.KeyE && !tapped.g_grab)), slam: !!(tapped.g_slam || (tapped.roll && !tapped.KeyQ && !tapped.g_spin)),
-      grab: !!(tapped.g_grab || down('KeyE')), spin: !!(tapped.g_spin || down('KeyQ')), roar: !!(tapped.g_roar || down('KeyR')), leap: !!(tapped.g_leap || tapped.jump || down('Space')) };
+      grab: !!(tapped.g_grab || down('KeyE')), spin: !!(tapped.g_spin || down('KeyQ')), roar: !!(tapped.g_roar || down('KeyR')), rock: !!(tapped.g_rock || down('KeyF')), clap: !!(tapped.g_clap || down('KeyC')), charge: !!(tapped.g_charge || down('KeyV')), leap: !!(tapped.g_leap || tapped.jump || down('Space')) };
   }
 
   function init() {
@@ -97,26 +163,28 @@ window.HeistUI = (() => {
     for (const id of ['score', 'team', 'tags', 'mid', 'chat', 'say', 'screen', 'chatbtn', 'throw', 'banner', 'wipe']) el[id] = $(id);
     el.roll = $('rolldraw');
     icons(); queueMicrotask(relabel); el.breath = $('breath');
-    for (const [id, key] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (kong()) tapped['g_' + key] = true; });
+    for (const [id, key] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (kong()) tapped['g_' + key] = true; });
     const banana = part(s => { const P = [[-0.34, 0.14], [-0.2, 0], [0, -0.05], [0.2, 0], [0.34, 0.16]]; for (let i = 0; i < 4; i++) s.limb([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], [0.05, 0.1, 0.11, 0.09][i], [0.1, 0.11, 0.09, 0.04][i], [1, 0.82, 0.08], 5, 6); s.box([0.37, 0.19, 0], [0.08, 0.09, 0.07], [0.35, 0.22, 0.05], 0); });
     const fan = (half, inner) => part(s => { for (let i = 0; i < 28; i++) { const a = -half + i * half * 2 / 28, b = a + half * 2 / 28, at = (q, r) => [-Math.sin(q) * r, 0, -Math.cos(q) * r]; s.quad(at(a, inner), at(a, 1), at(b, 1), at(b, inner), [1, 0.16, 0.08], 4); } });
     const beamOf = col => part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], col, 4); } });
     const redRing = part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, y) => [Math.cos(q), y, Math.sin(q)]; s.quad(at(a, 0), at(b, 0), at(b, 0.09), at(a, 0.09), [1, 0.2, 0.08], 4); } });
-    mesh = { redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
+    const rock = part(s => { const R = Arena.rng(4); s.blob([0, 0, 0], [1.3, 1.15, 1.25], [0.45, 0.42, 0.46], 0, 7, 5, 0.28, R); });
+    wardrobe = makeWardrobe();
+    mesh = { rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
       ring: part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 0.09), at(a, 1, 0.09), [1, 0.9, 0.55], 4); s.quad(at(a, 0.93, 0), at(b, 0.93, 0), at(b, 1, 0), at(a, 1, 0), [1, 0.9, 0.55], 4); } }),
       beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
       flag: part(s => { s.limb([0, 0, 0], [0, 6, 0], 0.16, 0.12, [0.45, 0.3, 0.16], 0, 6); s.quad([0, 6, 0], [2.6, 5.6, 0], [2.6, 4.3, 0], [0, 4.5, 0], [0.15, 0.85, 0.35], 4); s.quad([0, 6, 0.01], [0, 4.5, 0.01], [2.6, 4.3, 0.01], [2.6, 5.6, 0.01], [0.15, 0.85, 0.35], 4); for (let i = 0; i < 7; i++) { const a = i * 0.9; s.box([Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2], [0.9, 0.6, 0.9], [0.5, 0.33, 0.16], 2); } }) };
     /* chat: enter to type, or the buttons */
     const input = el.say.querySelector('input'), quick = el.say.querySelector('.quick');
     for (const q of ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol']) { const b = document.createElement('button'); b.textContent = tr(q); b.dataset.t = q; b.addEventListener('pointerdown', e => { e.preventDefault(); sayIt(q); closeSay(); }); quick.appendChild(b); }
-    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { sayIt(input.value); closeSay(); } if (e.key === 'Escape') closeSay(); });
+    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { if (!Party.random) sayIt(input.value); closeSay(); } if (e.key === 'Escape') closeSay(); });
     el.chatbtn.addEventListener('click', () => (el.say.classList.contains('open') ? closeSay() : openSay(false)));
     input.addEventListener('focus', () => { el.say.classList.add('open'); for (const k in keys) keys[k] = false; });
     input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) el.say.classList.remove('open'); }, 150));
     const send = document.createElement('button'); send.textContent = tr('SEND'); send.dataset.t = 'SEND'; send.addEventListener('pointerdown', e => { e.preventDefault(); sayIt(input.value); closeSay(); }); el.say.querySelector('.row').appendChild(send);
     el.throw.addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.toss = true; if (!me.carry) doEmote(); });
   }
-  function openSay(focus) { el.say.classList.add('open'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); if (focus) setTimeout(() => el.say.querySelector('input').focus(), 0); }
+  function openSay(focus) { focus = focus && !Party.random; el.say.classList.add('open'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); if (focus) setTimeout(() => el.say.querySelector('input').focus(), 0); }
   function closeSay() { const i = el.say.querySelector('input'); i.value = ''; i.blur(); el.say.classList.remove('open'); }
   function key(e) {
     if (e.target && e.target.tagName === 'INPUT') return true;
@@ -127,7 +195,9 @@ window.HeistUI = (() => {
 
   /* ---------- a match ---------- */
   function match(seed, theme) {
-    H = Heist.createMatch(seed, theme, pending ? pending.humans : null, pending ? pending.gorilla : null); const seat = pending ? pending.seat : 0; pending = null;
+    { const q = pending && pending.gorilla; gorLook = cleanLook(q && (q.look || (q.local ? myLook() : BOT_LOOKS[q.name]))); }
+    const pending_humans = pending && pending.humans; H = Heist.createMatch(seed, theme, pending ? pending.humans : null, pending ? pending.gorilla : null); const seat = pending ? pending.seat : 0; pending = null;
+    { const people = pending_humans; H.chimps.forEach(c => { const h = people && people.find(q => q.seat === c.id); c.look = h ? cleanLook(h.chimp || (h.local ? myChimp() : null)) : c.player ? myChimp() : BOT_CHIMPS[c.name] || cleanLook(); }); }
     me = seat >= 0 ? H.chimps[seat] : { id: -1, name: H.gorilla.name, col: '#ff6a4a', state: 'alive', carry: false, pry: 0, mash: 0, G: { L: H.L, t: 0, events: [], p: Arena.newPlayer(H.gorilla.pos) } };
     const k = seat < 0; document.body.classList.toggle('gor', k); held = {}; reveal = 0; if (k) { yaw = H.gorilla.face; pitch = -0.28; }
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
@@ -138,17 +208,19 @@ window.HeistUI = (() => {
     return me.G;
   }
   /* solo: you and three computer chimps */
-  function begin() { wake(); if (online || Party.on) leaveRoom(); startRound(); }
+  let note = '';
+  function begin(why) { wake(); if (online || Party.on) leaveRoom(); note = typeof why === 'string' ? why : ''; document.body.classList.remove('randoms'); startRound(); }
   /* the host of a room starts everyone off */
   function beginRoom() { if (!Party.host) return; wake(); startRound(); }
   function leaveRoom() { online = false; session.stop(); Party.leave(); }
-  function toMenu() { if (rolling) { clearInterval(rolling); clearTimeout(rolling); rolling = null; } if (el.roll) el.roll.style.display = 'none'; if (online || Party.on) leaveRoom(); document.body.classList.remove('gor'); started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); closeSay(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); Menu.open(); }
+  function toMenu() { document.body.classList.remove('randoms'); if (rolling) { clearInterval(rolling); clearTimeout(rolling); rolling = null; } if (el.roll) el.roll.style.display = 'none'; if (online || Party.on) leaveRoom(); document.body.classList.remove('gor'); started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); closeSay(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); Menu.open(); }
   function card(html, button, go) { el.screen.style.display = 'flex'; el.screen.innerHTML = '<div class="card">' + html + '<div class="row2"><button data-go>' + button + '</button><button data-menu>' + tr('MENU') + '</button></div></div>'; const b = el.screen.querySelector('[data-go]'); if (go) b.addEventListener('click', go); else b.disabled = true; el.screen.querySelector('[data-menu]').addEventListener('click', toMenu); }
   function results() {
     const won = (H.phase === 'won') !== kong();
     card('<h1 class="' + (won ? 'win' : 'lose') + '">' + tr(won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + (kong() ? (won ? tr('You kept your bananas. They got {0}.', H.score) : tr('They took all your bananas.')) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, RULES.goal)) + ' · ' + tr('Round {0} · wins {1} · losses {2}', round, wins, losses) + '</p><table><tr><th></th><th>' + tr('bananas') + '</th><th>' + tr('smacked') + '</th><th>' + tr('knocked out') + '</th></tr>'
       + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + esc(label(c.name)) + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table></div>', tr(guest() ? 'WAITING FOR HOST' : 'NEXT ROUND'), guest() ? null : again);
     if (document.pointerLockElement) document.exitPointerLock();
+    if (online && Party.random && Party.host) { const r = round; setTimeout(() => { if (online && Party.random && !inMenu && round === r) again(); }, 12000); }          /* strangers do not wait on anyone's button */
   }
   /* panels painted from the world you are in: its stone for the bricks, its ground for the grass on top */
   let skinned = '';
@@ -229,6 +301,9 @@ window.HeistUI = (() => {
     if (s === 'spin') { if (wind) { q.twist = -0.8; q.y = HIP - 0.1; q.a = [[1.2, 1.2], [1.2, 1.2]]; } else { q.lean = -0.5; q.a = [[0.25, 1.65], [0.25, 1.65]]; q.e = [0.05, 0.05]; } }
     if (s === 'leap') { if (wind) { q.y = HIP - 0.24; q.lean = -0.9; q.l = [1.4, 1.4]; q.k = [-2, -2]; q.a = [[-0.5, 0.4], [-0.5, 0.4]]; } else if (!g.hit) { q.lean = -0.35; q.a = [[3, 0.6], [3, 0.6]]; q.e = [0.4, 0.4]; q.l = [1.5, 1.1]; q.k = [-1.9, -1.6]; } else { q.y = HIP - 0.2; q.lean = -0.95; q.a = [[1.2, 0.2], [1.2, 0.2]]; q.l = [1.1, 1.1]; q.k = [-1.5, -1.5]; } }
     if (s === 'roar') { const beat = Math.sin(t * 19); q.lean = 0.22; q.head = 0.6; q.headY = beat * 0.08; q.twist = beat * 0.12; q.y = HIP + 0.08; q.a = [[0.95 + Math.max(0, beat) * 0.6, -0.12], [0.95 + Math.max(0, -beat) * 0.6, -0.12]]; q.e = [2.15 - Math.max(0, beat) * 0.6, 2.15 - Math.max(0, -beat) * 0.6]; }
+    if (s === 'rock') { if (wind) { q.lean = 0.25; q.y = HIP + 0.1; q.a = [[3, 0.3], [3, 0.3]]; q.e = [0.7, 0.7]; } else { q.lean = -0.8; q.a = [[1.6, 0.15], [1.6, 0.15]]; q.e = [0.05, 0.05]; } }
+    if (s === 'clap') { if (wind) { q.lean = -0.05; q.head = 0.2; q.a = [[1.6, 1.6], [1.6, 1.6]]; q.e = [0.15, 0.15]; } else { q.lean = -0.55; q.a = [[1.6, -0.28], [1.6, -0.28]]; q.e = [0.2, 0.2]; } }
+    if (s === 'charge' && wind) { q.y = HIP - 0.22; q.lean = -1; q.head = 0.9; q.l = [1.3, 1.3]; q.k = [-1.8, -1.8]; q.a = [[-0.4, 0.5], [-0.4, 0.5]]; }
     if (s === 'sulk') { q.y = 0.34; q.lean = 0.12; q.head = -0.5; q.headY = Math.sin(t * 1.3) * 0.25; q.l = [1.55, 1.55]; q.k = [-0.5, -0.5]; q.a = [[0.5, 0.35], [0.5, 0.35]]; q.ls = [0.35, 0.35]; }
     return q;
   }
@@ -274,12 +349,13 @@ window.HeistUI = (() => {
     add(-3.6, 3, front - 0.5, pants[1], () => ({ hands: [-1, 1].map(s => [s * (0.76 - Math.max(0, Math.sin(clock * 6.5)) * 0.18), 1.1, -0.1]), pole: s => [s, -0.55, 0.1], smooth: true }), t => ({ lean: 0.1, twist: Math.sin(t * 3.2) * 0.3 }));
     add(3.4, 3.4, front + 0.5, pants[0], () => ({ hands: Math.floor(clock * 2.6) % 2 ? [[-0.62, 0.05, -0.3], [1.05, 1.35, -0.25]] : [[-1.05, 1.35, -0.25], [0.62, 0.05, -0.3]], pole: s => [s, -0.4, 0.2], smooth: true }), t => ({ y: HIP + Math.abs(Math.sin(t * 6.5)) * 0.09, twist: Math.floor(t * 2.6) % 2 ? 0.4 : -0.4 }));
     add(0.2, 4.6, front, pants[3], () => ({ hands: [[-0.42, 0.02, -0.34], [0.34, 0.95, -0.55]], pole: s => [s, -0.6, 0.15], smooth: true }), t => ({ lean: 0.05, headY: Math.sin(t) * 0.3 }));
+    add(0, -2.6, front, pants[0], () => null, t => ({ lean: -0.2 + Math.sin(t * 1.9) * 0.04, head: 0.3, headY: Math.sin(t * 0.8) * 0.4, a: [[0.5, 0.3], [0.5, 0.3]] })); actors[actors.length - 1].model = true;
     return actors;
   }
   function drawMenuScene(dt) {
-    for (const a of menuSet) { shown = a.shown; eyes = 3; if (a.p.size) paint(GFUR, GSKIN, GPANT); else paint(null, null, a.pants); for (const [m, model] of monkeyParts(Object.assign({}, a.p, { pos: a.p.pos.slice() }), clock, dt)) draw_(m, model); }
+    for (const a of menuSet) { shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants); const locker = Menu.page === 'locker', mineChimp = locker && Menu.who === 'chimp'; if (locker ? (mineChimp ? !a.model : !a.p.size) : a.model) continue; if (mineChimp) paintChimp(myChimp(), a.pants); const parts = monkeyParts(Object.assign({}, a.p, { pos: a.p.pos.slice(), face: a.p.face + (locker ? Math.sin(clock * 0.6) * 0.9 : 0) }), clock, dt); if (mineChimp && myChimp()[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else if (mineChimp) wearChimp(parts, myChimp()); }
     shown = mine; eyes = view; paint();
-    for (let i = 0; i < 22; i++) { const layer = i < 10 ? 0 : i < 17 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
+    for (let i = 0; i < (Menu.page === 'locker' ? 0 : 22); i++) { const layer = i < 10 ? 0 : i < 17 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
   }
   function startCinema(won) {
     cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0 };
@@ -301,6 +377,8 @@ window.HeistUI = (() => {
   }
   /* the camera: a slow circle, pushing in, looking up at them */
   function shot() {
+    if (inMenu && Menu.page === 'locker' && Menu.who === 'chimp') { const x = H.pile[0], y = H.pile[1], z = H.pile[2]; return { eye: [x - 0.6, y + 2.2, z + 2.6], at: [x - 1.5, y + 1.2, z - 2.6] }; }
+    if (inMenu && Menu.page === 'locker') { const x = H.pile[0], y = H.pile[1], z = H.pile[2]; return { eye: [x - 1.5, y + 4.6, z + 9.5], at: [x - 3.6, y + 3.4, z - 2.6] }; }
     if (inMenu) {          /* he stands to the right, leaving the left for the buttons */
       const a = Math.sin(clock * 0.12) * 0.35, y = H.pile[1], narrow = innerWidth / innerHeight < 1.5 ? 1.5 : 0;
       return { eye: [Math.sin(a) * (15 + narrow) - 2, y + 4.2, Math.cos(a) * (15 + narrow)], at: [-4.6, y + 3, -1] };
@@ -317,8 +395,8 @@ window.HeistUI = (() => {
     cine.t += dt; rush = 0.55 + Math.sin(cine.t * 3) * 0.15;
     draw_(cine.mesh, trans(cine.at[0], PEAK, cine.at[2]));
     for (const a of cine.actors) {
-      shown = a.shown; eyes = 3; if (a.p.size) paint(GFUR, GSKIN, GPANT); else paint(null, null, a.pants);
-      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }), parts = monkeyParts(p, clock, dt); for (const [m, model] of parts) draw_(m, model);
+      shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants);
+      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }), parts = monkeyParts(p, clock, dt); for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts);
     }
     shown = mine; eyes = view; paint();
     const x = cine.at[0], z = cine.at[2];
@@ -351,15 +429,16 @@ window.HeistUI = (() => {
     for (const o of others) {
       const c = o.c; if (c.state === 'dead') { o.shown.q = null; continue; }
       const p = dress(Object.assign({}, c.G.p, { pos: lerp3(o.prev, c.G.p.pos, k), held: c.state === 'held' }), c);
-      shown = o.shown; eyes = 3; paint(null, null, c.pants);
-      const parts = monkeyParts(p, T0, dt); for (const [m, model] of parts) draw_(m, model);
+      shown = o.shown; eyes = 3; paintChimp(c.look, c.pants);
+      const parts = monkeyParts(p, T0, dt); if (c.look && c.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); wearChimp(parts, c.look);
       bananaIn(parts, p, c);
     }
     Object.assign(gor.p, { pos: lerp3(gor.prev, g.pos, k), vel: g.vel, face: g.face, stride: g.stride });
-    shown = gor.shown; eyes = 3; paint(GFUR, GSKIN, GPANT);
+    shown = gor.shown; eyes = 3; paintGor();
     const bulk = monkeyParts(gor.p, T0, dt), inside = Math.hypot(eye[0] - gor.p.pos[0], eye[2] - gor.p.pos[2]) < 3.4 && eye[1] - gor.p.pos[1] < 8;          /* camera in his belly: see through him */
     if (inside) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.22); }
     for (const [m, model] of bulk) draw_(m, model);
+    if (!inside) wear(bulk);
     if (inside) { gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1); }
     shown = mine; eyes = view; paint();
     if (me.state === 'alive') bananaIn(body, dress(G.p), me);
@@ -375,12 +454,13 @@ window.HeistUI = (() => {
     alpha(0.35); for (const o of others) if (o.c.state !== 'dead') under(o.c.G.p.pos, clamp(0.8 - (o.c.G.p.pos[1] - Arena.height(H.L, o.c.G.p.pos[0], o.c.G.p.pos[2])) * 0.03, 0.35, 0.8));
     under(gor.p.pos, 3.3); alpha(1);
     const flatAt = (m, x, z, r, face, y) => draw_(m, chain(trans(x, y === undefined ? ground(x, z) : y, z), ry(face || 0), scale(r, 1, r)));
-    const winding = g.state === 'leap' ? Heist.WIND.leap + 0.95 : g.state === 'roar' ? 0 : Heist.WIND[g.state];
+    const winding = g.state === 'leap' ? Heist.WIND.leap + 0.95 : g.state === 'rock' ? Heist.WIND.rock + Heist.FLIGHT : g.state === 'roar' ? 0 : Heist.WIND[g.state];
+    if (g.state === 'rock' && g.mark && !g.hit) { const k = clamp((g.t - Heist.WIND.rock) / Heist.FLIGHT, 0, 1), x = lerp(g.mark.fx, g.mark.x, k), z = lerp(g.mark.fz, g.mark.z, k), y = lerp(g.pos[1] + 9, Arena.height(H.L, g.mark.x, g.mark.z) + 0.8, k) + Math.sin(k * Math.PI) * 7; alpha(1); draw_(mesh.rock, chain(trans(x, y, z), ry(T0 * 5), rz(T0 * 7))); }
     if (winding && !g.hit && H.phase === 'play') {
       const soon = clamp(g.t / winding, 0, 1), flash = 0.22 + soon * 0.3 + (soon > 0.7 ? Math.sin(T0 * 40) * 0.12 : 0);
       alpha(flash);
       if (g.mark) { flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.r * (0.35 + soon * 0.65)); alpha(0.85); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r); if (g.mark.core) { alpha(0.4); flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.core, 0, ground(g.mark.x, g.mark.z) + 0.05); } }
-      else flatAt(g.state === 'grab' ? mesh.grab : mesh.swat, g.pos[0], g.pos[2], g.state === 'grab' ? 10 : 11, g.face, g.pos[1] + 0.25);
+      else flatAt(g.state === 'grab' || g.state === 'charge' ? mesh.grab : g.state === 'clap' ? mesh.cone : mesh.swat, g.pos[0], g.pos[2], { grab: 10, clap: 14, charge: 18 }[g.state] || 11, g.face, g.pos[1] + 0.25);
     }
     for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; if (q.t > 0.45) { rings.splice(i, 1); continue; } const s = q.r * (0.25 + q.t / 0.45 * 0.85); alpha(1 - q.t / 0.45); draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2, q.pos[2]), scale(s, 6 * (1 - q.t / 0.45) + 1, s))); }
     alpha(0.8); flatAt(mesh.rim, H.home[0], H.home[2], RULES.homeR, 0, H.home[1] + 0.12);
@@ -405,7 +485,7 @@ window.HeistUI = (() => {
     el.breath.style.display = kong() && started && H.phase === 'play' && !cine && !inMenu ? 'block' : 'none';
     if (kong()) {
       el.breath.firstChild.style.width = Math.round(g.stam) + '%'; el.breath.classList.toggle('low', g.stam < 32 || g.denied > 0);
-      for (const [id, k] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar']]) { const b = $(id); b.style.setProperty('--cd', (g.cds[k] / Heist.GKEYS.cd[k]).toFixed(3)); b.classList.toggle('tired', g.stam < Heist.GKEYS.cost[k]); }
+      for (const [id, k] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) { const b = $(id); b.style.setProperty('--cd', (g.cds[k] / Heist.GKEYS.cd[k]).toFixed(3)); b.classList.toggle('tired', g.stam < Heist.GKEYS.cost[k]); }
     }
     if (overAt && now > overAt) { overAt = 0; startCinema(H.phase === 'won'); }
     /* his footsteps shake the ground when he is close */
@@ -423,7 +503,7 @@ window.HeistUI = (() => {
       if (kong()) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
     }
     let mid = '';
-    if (kong() && started && H.phase === 'play' && !cine && !matchMedia('(pointer: coarse)').matches) mid = '<small>' + tr('CLICK swat · RIGHT-CLICK slam · E grab · SPACE leap · Q spin · R roar') + '</small>';
+    if (kong() && started && H.phase === 'play' && !cine && !matchMedia('(pointer: coarse)').matches) mid = '<small>' + tr('CLICK swat · RIGHT-CLICK slam · E grab · SPACE leap · Q spin · R roar · F rock · C clap · V charge') + '</small>';
     if (cine) for (const t of tags.values()) t.style.display = 'none';
     if (started && H.phase === 'play') {
       if (me.state === 'held') mid = tr(matchMedia('(pointer: coarse)').matches ? 'MASH JUMP!' : 'MASH SPACE!') + '<i><b style="width:' + Math.min(100, me.mash / 7 * 100) + '%"></b></i>';
@@ -444,5 +524,5 @@ window.HeistUI = (() => {
     if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % 4 : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get H() { return H; }, begin, get started() { return started; } };
+  return { swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get H() { return H; }, begin, get started() { return started; } };
 })();
