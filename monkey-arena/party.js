@@ -189,7 +189,7 @@ const Party = {
 
 /* ===================== playing with strangers ===================== */
 /* Everyone looking for a game meets on one noticeboard per part of the world. Whoever has waited longest pings the
-   others, takes the quickest four, makes a room and calls them in. Nobody around: the computer fills in. */
+   others, takes the quickest four, makes a room and calls them in. Nobody around: keep looking. */
 const Match = {
   on: false, board: null, id: '', run: 0, timer: 0, seen: new Map(), channel: (name, got, lost) => channel(name, got, lost), wait: 18000,
   region() { try { return String(Intl.DateTimeFormat().resolvedOptions().timeZone).split('/')[0].replace(/[^A-Za-z]/g, '') || 'world'; } catch (e) { return 'world'; } },
@@ -210,8 +210,7 @@ const Match = {
     /* both sides compare the same two numbers, so exactly one of any two thinks it has waited longer */
     const eldest = others.every(o => this.since < o.since || (this.since === o.since && this.id < o.id));
     if (others.length && eldest && ((others.length >= 4 && age >= 3000) || age >= this.wait)) this.pick(others);          /* a full game starts soon, but only after listening long enough to know who has waited longer */
-    else if (!others.length && age >= this.wait) { const h = this.h; this.stop(); h.alone(); }
-  },
+      },
   /* closest first: the quickest answer, and a little extra for every hour of time zones between us */
   best(others, zone) { const score = o => (o.ping === undefined ? 2000 : o.ping) + Math.abs(o.tz - zone); return others.slice().sort((a, b) => score(a) - score(b)).slice(0, 4); },
   pick(others) {

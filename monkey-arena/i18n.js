@@ -4,6 +4,17 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+A match needs at least 2 players.|比赛至少需要 2 名玩家。|मैच के लिए कम से कम 2 खिलाड़ी चाहिए।|Se necesitan al menos 2 jugadores.|Il faut au moins 2 joueurs.|تحتاج المباراة إلى لاعبين على الأقل.|ম্যাচের জন্য অন্তত ২ জন লাগে।|A partida precisa de pelo menos 2 jogadores.
+PLAY OFFLINE|离线游玩|ऑफ़लाइन खेलें|JUGAR SIN CONEXIÓN|JOUER HORS LIGNE|العب دون اتصال|অফলাইনে খেলুন|JOGAR OFFLINE
+You need at least 2 players. One is drawn as the gorilla and the rest are chimps.|至少需要 2 名玩家。抽一人当大猩猩，其余是黑猩猩。|कम से कम 2 खिलाड़ी चाहिए। एक गोरिल्ला चुना जाता है, बाकी चिंपांज़ी।|Hacen falta al menos 2 jugadores. Uno es el gorila y el resto, chimpancés.|Il faut au moins 2 joueurs. Un est tiré comme gorille, les autres sont des chimpanzés.|تحتاج لاعبين على الأقل. يُختار واحد ليكون الغوريلا والباقي شمبانزي.|অন্তত ২ জন লাগে। একজন গরিলা, বাকিরা শিম্পাঞ্জি।|São precisos pelo menos 2 jogadores. Um é o gorila e os outros, chimpanzés.
+GAME SETTINGS|游戏设置|खेल सेटिंग|AJUSTES DE PARTIDA|RÉGLAGES|إعدادات اللعبة|খেলার সেটিং|AJUSTES DA PARTIDA
+CUSTOM GAME|自定义游戏|अपना खेल|PARTIDA PERSONALIZADA|PARTIE PERSONNALISÉE|لعبة مخصصة|নিজের খেলা|PARTIDA PERSONALIZADA
+MAP|地图|नक्शा|MAPA|CARTE|الخريطة|ম্যাপ|MAPA
+TIME|时间|समय|TIEMPO|TEMPS|الوقت|সময়|TEMPO
+CRATES|空投箱|बक्से|CAJAS|CAISSES|الصناديق|বাক্স|CAIXAS
+MAP VOTE|投票选图|वोट से नक्शा|MAPA POR VOTO|VOTE DE CARTE|تصويت الخريطة|ভোটে ম্যাপ|MAPA POR VOTO
+ON|开|चालू|SÍ|OUI|تشغيل|চালু|SIM
+OFF|关|बंद|NO|NON|إيقاف|বন্ধ|NÃO
 fly: hold jump|飞行：按住跳跃|उड़ान: कूद दबाएँ|vuela: mantén saltar|vol : maintenez saut|طيران: استمر بالقفز|ওড়া: লাফ চেপে রাখো|voa: segure pular
 faster|更快|तेज़|más rápido|plus rapide|أسرع|দ্রুততর|mais rápido
 jump higher|跳得更高|ऊँची कूद|salta más|saute plus haut|قفز أعلى|উঁচু লাফ|pula mais alto

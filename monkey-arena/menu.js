@@ -48,10 +48,26 @@ window.Menu = (() => {
   addEventListener('appinstalled', () => { offer = null; store.set('bh_installed', 1); page = 'main'; if (HeistUI.inMenu) render(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
+  /* ---------- your own room's rules ---------- */
+  const MAPS = () => ['vote', ...Arena.WORLDS];
+  const rules = () => { const r = store.get('bh_room') || {}; return Object.assign(Heist.rulesOf(r), { map: MAPS().includes(r.map) ? r.map : 'vote' }); };
+  let shown = null;          /* in someone else's room: what they have chosen */
+  const mapName = m => (m === 'vote' || !LOOK[m] ? T('MAP VOTE') : T(LOOK[m].name));
+  const summary = r => '🍌 ' + r.goal + ' · ' + Math.round(r.time / 60) + ':00 · ' + mapName(r.map) + ' · ' + T('CRATES') + ' ' + T(r.crates ? 'ON' : 'OFF');
+  const tell = () => { if (Party.on && Party.host) Party.send({ t: 'rules', r: rules() }); };
+  function rulesPage() {
+    const r = rules(), row = (k, label, value) => '<div class="pick"><button data-a="r:' + k + ':-1">◀</button><span>' + T(label) + ' <small>' + value + '</small></span><button data-a="r:' + k + ':1">▶</button></div>';
+    return '<p>' + T('GAME SETTINGS') + '</p>' + row('goal', 'BANANAS', r.goal) + row('map', 'MAP', mapName(r.map)) + row('time', 'TIME', Math.round(r.time / 60) + ':00') + row('crates', 'CRATES', T(r.crates ? 'ON' : 'OFF'))
+      + (Party.on ? '<button data-a="friends">' + T('BACK') + '</button>' : '<div class="line"><button class="big" data-a="custom">' + T('START') + '</button><button data-a="main">' + T('BACK') + '</button></div>');
+  }
+  function turn(k, d) {
+    const r = rules(), list = k === 'map' ? MAPS() : Heist.CHOICES[k], i = list.indexOf(r[k]); r[k] = list[(i + d + list.length) % list.length]; store.set('bh_room', r); tell();
+  }
+
   function render() {
     const el = box(); let h = '<h1>SILVERBACK<br>SNATCH</h1>';
     if (page === 'main') {
-      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button>' + (window.SS_FILE ? '' : '<button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button>') + '<button data-a="locker">' + T('LOCKER ROOM') + '</button>' + (window.SS_FILE ? '' : '<button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button>') + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
+      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button>' + (window.SS_FILE ? '' : '<button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button>') + '<button data-a="locker">' + T('LOCKER ROOM') + '</button>' + (window.SS_FILE ? '<button data-a="rules">' + T('CUSTOM GAME') + '</button>' : '') + (window.SS_FILE ? '' : '<button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button>') + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
         + '<p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p>'
         + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
@@ -59,17 +75,16 @@ window.Menu = (() => {
     } else if (page === 'lang') {
       h += '<p>' + T('LANGUAGE') + '</p><div class="slots">' + I18N.LANGS.map(l => '<button data-a="l:' + l[0] + '"' + (l[0] === I18N.lang ? ' class="big"' : '') + '>' + l[1] + '</button>').join('') + '</div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'random') {
-      h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + seats.length + '/5</div><div class="slots">' + [0, 1, 2, 3, 4].map(i => (seats[i] ? '<div class="on">' + esc(seats[i]) + '</div>' : '<div>' + T('waiting…') + '</div>')).join('') + '</div><p>' + T('The closest players with the best connection are picked first.') + '</p><button data-a="stopfind">' + T('CANCEL') + '</button>';
-    } else if (page === 'locker') {
-      const chimp = who === 'chimp', look = chimp ? myChimp() : myLook();
-      h += '<p>' + T('LOCKER ROOM') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK'].map((n, i) => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + (HeistUI.swatch(i, look[i], chimp)) + T(n) + ' <small>' + (look[i] + 1) + '/' + LOOK_N[i] + '</small></span><button data-a="k:' + i + ':1">▶</button></div>').join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
+      h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + found + '/5</div><p>' + T('A match needs at least 2 players.') + '</p><p>' + T('The closest players with the best connection are picked first.') + '</p><div class="line"><button data-a="stopfind">' + T('CANCEL') + '</button><button data-a="solo">' + T('PLAY OFFLINE') + '</button></div>';
+    } else if (page === 'rules') {
+      h += rulesPage();
     } else if (page === 'friends') {
       if (busy) h += '<p>' + T('Looking for the room…') + '</p><button data-a="leave">' + T('CANCEL') + '</button>';
       else if (!Party.on) h += '<button class="big" data-a="create">' + T('CREATE ROOM') + '</button><p>' + T("or type a friend's room code") + '</p><div class="line"><input id="code" maxlength="5" placeholder="' + T('CODE') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">' + T('JOIN') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
       else {
         const list = Party.host || !Party.others.length ? Party.members() : Party.others;
-        h += '<p>' + T('ROOM CODE') + '</p><div class="code">' + esc(Party.code) + '</div><p>' + T('WAITING FOR PLAYERS {0}/5', Math.min(5, list.length)) + '</p><div class="slots">' + [0, 1, 2, 3, 4].map(i => list[i] ? '<div class="on">' + esc(list[i].name) + (list[i].id === Party.me ? ' ' + T('(you)') : '') + '</div>' : '<div>' + T('waiting…') + '</div>').join('') + '</div><p>' + T('Start when everyone is in. Computer players fill the rest, and one player is drawn as the gorilla.') + '</p>'
-          + (Party.host ? '<button class="big" data-a="startroom">' + T('START') + '</button>' : '<p>' + T('Waiting for the host to start…') + '</p>') + '<div class="line"><button data-a="copy">' + T('COPY INVITE') + '</button><button data-a="leave">' + T('LEAVE') + '</button></div>';
+        h += '<p>' + T('ROOM CODE') + '</p><div class="code">' + esc(Party.code) + '</div><p>' + T('WAITING FOR PLAYERS {0}/5', Math.min(5, list.length)) + '</p><div class="slots">' + [0, 1, 2, 3, 4].map(i => list[i] ? '<div class="on">' + esc(list[i].name) + (list[i].id === Party.me ? ' ' + T('(you)') : '') + '</div>' : '<div>' + T('waiting…') + '</div>').join('') + '</div><p>' + T('You need at least 2 players. One is drawn as the gorilla and the rest are chimps.') + '</p>'
+          + '<p>' + summary(Party.host ? rules() : shown || rules()) + '</p>' + (Party.host ? '<div class="line"><button data-a="rules">' + T('GAME SETTINGS') + '</button><button class="big" data-a="startroom"' + (list.length < 2 ? ' disabled' : '') + '>' + T('START') + '</button></div>' : '<p>' + T('Waiting for the host to start…') + '</p>') + '<div class="line"><button data-a="copy">' + T('COPY INVITE') + '</button><button data-a="leave">' + T('LEAVE') + '</button></div>';
       }
     } else if (page === 'account') {
       if (Acc.name) h += '<p>' + T('Signed in as {0}', Acc.name) + '</p><p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p><p>' + T('Friends see this name in your room.') + '</p><button data-a="out">' + T('SIGN OUT') + '</button><button data-a="main">' + T('BACK') + '</button>';
@@ -87,32 +102,25 @@ window.Menu = (() => {
     try { await (make ? Party.create() : Party.join(code)); busy = false; } catch (e) { Party.leave(); busy = false; msg = e.message; }
     render();
   }
-  /* strangers: look, gather in a room, start when everyone is in. The places fill one by one */
-  let hunt = 0, joins = 0, seats = [];
-  function stopFinding() { clearInterval(hunt); clearInterval(joins); hunt = joins = 0; Match.stop(); }
-  function seat(name) { if (seats.length >= 5) return; seats.push(name); beep(600 + seats.length * 90, 900 + seats.length * 90, 0.08, 'square', 0.05); if (page === 'random') render(); }
-  function solo() { stopFinding(); if (Party.on) { Party.leave(); } page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.begin(true); }
+  /* strangers: look until at least one other person turns up, gather in a room, start when everyone is in */
+  let hunt = 0, found = 1;
+  function stopFinding() { clearInterval(hunt); hunt = 0; Match.stop(); }
   function find() {
-    stopFinding(); page = 'random'; msg = ''; Party.nick = nickFor(Math.random()); const cast = HeistUI.newCast(), t0 = Date.now(), when = [2500, 6000, 9500, 13000].map(t => t + Math.random() * 2500);
-    seats = [Party.nick]; render();
-    let real = 1;
-    joins = setInterval(() => { const t = Date.now() - t0; while (seats.length < 5 && (seats.length < real || t > when[seats.length - 1])) seat(cast[seats.length - 1].name); }, 200);
+    stopFinding(); page = 'random'; msg = ''; found = 1; Party.nick = nickFor(Math.random()); render();
     Match.start({
-      count: n => { real = Math.max(real, n); },
-      alone: solo,
-      failed: () => { setTimeout(() => { if (page === 'random') solo(); }, Math.max(0, 16000 - (Date.now() - t0))); },
+      count: n => { if (n !== found && page === 'random') { found = n; beep(600 + n * 90, 900 + n * 90, 0.08, 'square', 0.05); render(); } },
+      failed: why => { msg = why; page = 'main'; render(); },
       found: async (code, host, others) => {
-        real = others + 1;
-        try { await Party.open(code, host, true); } catch (e) { Party.leave(); if (page === 'random') solo(); return; }
+        found = others + 1; render();
+        try { await Party.open(code, host, true); } catch (e) { Party.leave(); if (page === 'random') find(); return; }
         if (page !== 'random') { Party.leave(); return; }
-        seats[0] = Party.myName(); render();
         if (!host) return;          /* the host's vote takes us from here */
-        const t1 = Date.now(); let full = 0;
+        const t0 = Date.now(); let full = 0;
         hunt = setInterval(() => {
-          const n = Party.members().length, waited = Date.now() - t1;
+          const n = Party.members().length, waited = Date.now() - t0;
           if (n > others) full = full || Date.now();
           if ((full && Date.now() - full > 1500) || (waited > 9000 && n > 1)) { stopFinding(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginRoom(); }
-          else if (waited > 9000) solo();
+          else if (waited > 9000) { HeistUI.leaveRoom(); find(); }
         }, 300);
       }
     });
@@ -122,8 +130,11 @@ window.Menu = (() => {
     msg = '';
     if (a === 'random') { fill(); return find(); }
     if (a === 'stopfind') { stopFinding(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; return render(); }
-    if (a === 'solo') { fill(); close(); document.body.classList.remove('menu'); HeistUI.begin(); return; }
+    if (a === 'solo') { if (Party.on) HeistUI.leaveRoom(); fill(); close(); document.body.classList.remove('menu'); HeistUI.begin(); return; }
     if (a === 'install') { if (offer) { const o = offer; offer = null; o.prompt(); return; } page = 'install'; return render(); }
+    if (a === 'rules') { page = 'rules'; return render(); }
+    if (a.startsWith('r:')) { const [, k, d] = a.split(':'); turn(k, +d); return render(); }
+    if (a === 'custom') { fill(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginCustom(); return; }
     if (a.startsWith('w:')) { who = a.slice(2); return render(); }
     if (a.startsWith('k:') || a === 'kr') { const chimp = who === 'chimp', look = chimp ? myChimp() : myLook(), [, i, d] = a.split(':'); if (a === 'kr') LOOK_N.forEach((n, k) => { look[k] = Math.random() * n | 0; }); else look[+i] = (look[+i] + +d + LOOK_N[+i]) % LOOK_N[+i]; store.set(chimp ? 'bh_chimp' : 'bh_look', look); return render(); }
     if (a === 'locker' || a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;
@@ -131,7 +142,7 @@ window.Menu = (() => {
     else if (a === 'create') { fill(); return room(true); }
     else if (a === 'join') { fill(); return room(false); }
     else if (a === 'leave') leave();
-    else if (a === 'startroom') { fill(); HeistUI.beginRoom(); return; }
+    else if (a === 'startroom') { if (Party.members().length < 2) msg = 'A match needs at least 2 players.'; else { fill(); HeistUI.beginRoom(); return; } }
     else if (a === 'copy') { const url = location.origin + location.pathname + '?room=' + Party.code; try { await navigator.clipboard.writeText(url); msg = 'Invite link copied'; } catch (e) { msg = url; } }
     else if (a === 'out') Acc.signOut();
     else if (a === 'up' || a === 'in') {
@@ -151,15 +162,17 @@ window.Menu = (() => {
     document.getElementById('home').addEventListener('click', () => { stopFinding(); page = 'main'; HeistUI.toMenu(); });
     Party.onChange = () => { if (HeistUI.inMenu) render(); };
     Party.onMessage = (d, from) => {
-      if (d.t === 'left') HeistUI.someoneLeft(from);
+      if (d.t === 'joined') tell();
+      if (d.t === 'rules') { if (!Party.host && d.r) { shown = Object.assign(Heist.rulesOf(d.r), { map: MAPS().includes(d.r.map) ? d.r.map : 'vote' }); if (HeistUI.inMenu) render(); } }
+      else if (d.t === 'left') HeistUI.someoneLeft(from);
       else if (d.t === 'gone') { if (!Party.host) HeistUI.gone(d); }
       else if (d.t === 'roll') { if (!Party.host && Array.isArray(d.list) && d.list.length <= 6) { const list = d.list.map(e => ({ name: String(e && e.name).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16), odds: Math.max(0, Math.min(1, +(e && e.odds) || 0)) })), w = d.winner | 0; if (list[w]) HeistUI.showRoll(list, w, null); } }
       else if (d.t === 'vote' || d.t === 'pick' || d.t === 'tally' || d.t === 'chosen') { if (!Party.host && d.t === 'vote') { stopFinding(); page = 'main'; close(); document.body.classList.remove('menu'); } HeistUI.ballot(d, from); }
       else if (d.t !== 'joined') HeistUI.session.receive(d, from);
     };
-    Party.onEnd = why => { if (page === 'random') { setTimeout(solo, 0); return; } const strangers = document.body.classList.contains('randoms'), playing = !HeistUI.inMenu, host = HeistUI.hostName; stopFinding();
+    Party.onEnd = why => { if (page === 'random') { setTimeout(find, 0); return; } const strangers = document.body.classList.contains('randoms'), playing = !HeistUI.inMenu, host = HeistUI.hostName; stopFinding();
       if (why === 'The host left' && host) HeistUI.gone({ name: host, gorilla: HeistUI.hostWasGorilla });
-      if (why === 'The host left' && strangers && playing) { HeistUI.begin(true); return; }
+      if (why === 'The host left' && strangers && playing) { HeistUI.toMenu(); find(); return; }
       HeistUI.toMenu(); page = strangers ? 'main' : 'friends'; busy = false; msg = why; render(); };
     addEventListener('pagehide', () => Party.leave());
     if (window.SS_FILE) return;
@@ -176,5 +189,5 @@ window.Menu = (() => {
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
   });
-  return { open, close, record, Acc, get page() { return page; }, get who() { return who; } };
+  return { open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
 })();

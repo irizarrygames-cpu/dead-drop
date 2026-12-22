@@ -26,18 +26,18 @@ function createSession(link, hooks) {
   const S = { H: null, seat: 0, run: 0, seats: [], running: false, sendT: 0, events: [], chatAt: 0, early: [] };
   const seatOf = id => { const s = S.seats.find(q => q.id === id); return s ? s.seat : -1; };
   const pkt = (t, more) => Object.assign({ t, run: S.run }, more);
-  function begin(seed, theme, seats, gorilla, cast) {
+  function begin(seed, theme, seats, gorilla, cast, rules) {
     S.seats = seats; S.gorilla = gorilla; const mine = seats.find(s => s.id === link.me); S.seat = mine ? mine.seat : -1; S.running = true; S.sendT = 0; S.events = []; S.chatAt = 0;
-    S.H = hooks.begin(seed, theme, seats.map(s => ({ seat: s.seat, name: s.name, local: s.id === link.me, chimp: s.chimp })), S.seat, { name: gorilla.name, bot: !gorilla.id, local: gorilla.id === link.me, remote: !!gorilla.id && gorilla.id !== link.me, look: lookOk(gorilla.look) }, cast);
+    S.H = hooks.begin(seed, theme, seats.map(s => ({ seat: s.seat, name: s.name, local: s.id === link.me, chimp: s.chimp })), S.seat, { name: gorilla.name, bot: !gorilla.id, local: gorilla.id === link.me, remote: !!gorilla.id && gorilla.id !== link.me, look: lookOk(gorilla.look) }, cast, rules);
   }
   /* gorilla: { id (a friend's, or '' for the computer), name } */
-  S.start = (seed, theme, gorilla, cast) => {
+  S.start = (seed, theme, gorilla, cast, rules) => {
     if (!link.host) return;
     gorilla = gorilla || { id: '', name: 'GORILLA' };
     S.run = 1 + Math.floor(Math.random() * 1e9);
     const seats = link.members().filter(m => m.id !== gorilla.id).slice(0, 4).map((m, i) => ({ id: m.id, seat: i, name: nameOk(m.name), chimp: lookOk(m.chimp) }));
-    link.send(pkt('start', { seed, theme, seats, gorilla, cast }));
-    begin(seed, theme, seats, gorilla, cast);
+    link.send(pkt('start', { seed, theme, seats, gorilla, cast, rules }));
+    begin(seed, theme, seats, gorilla, cast, rules);
   };
   S.stop = () => { S.running = false; S.H = null; S.seats = []; };
   S.left = id => {          /* returns who it was, so everyone can be told */
@@ -53,7 +53,7 @@ function createSession(link, hooks) {
       const g = d.gorilla || {}, gorilla = { id: typeof g.id === 'string' ? g.id : '', name: nameOk(g.name), look: lookOk(g.look) };
       if (!seats.some(s => s.id === link.me) && gorilla.id !== link.me) return;
       const cast = Array.isArray(d.cast) ? d.cast.slice(0, 4).map(c => ({ name: nameOk(c && c.name), chimp: lookOk(c && c.chimp) })) : null;
-      S.run = d.run; begin(d.seed, String(d.theme), seats, gorilla, cast); return;
+      S.run = d.run; begin(d.seed, String(d.theme), seats, gorilla, cast, d.rules); return;
     }
     if (!S.running || d.run !== S.run || !S.H) return;
     const H = S.H;

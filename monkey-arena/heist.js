@@ -25,6 +25,9 @@ const itemOf = (side, kind) => (typeof kind === 'number' ? kind : ITEMS.findInde
 const PWIND = { swat: 0.24, pound: 0.3, slam: 0.55, grab: 0.34, spin: 0.42, leap: 0.45, roar: 1.3, rock: 0.45, clap: 0.6, charge: 0.6 };
 const PACE = { swat: 0.85, slam: 0.45, grab: 0.55, spin: 0.85, rock: 0.7, clap: 0.45, roar: 0.35 };
 const windOf = g => (g.player ? (g.state === 'slam' && g.v === 2 ? PWIND.pound : PWIND[g.state]) : WIND[g.state]) || 0;
+/* what the owner of a room can change. Anything odd falls back to the usual game */
+const CHOICES = { goal: [5, 10, 15, 20], time: [120, 240, 360, 480], crates: [1, 0] };
+const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1 });          /* fill 0: online, only the people who are there */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -79,7 +82,8 @@ const HEARD = [
 
 /* humans: the friends playing, [{ seat, name, local, remote }]; computer chimps fill the other seats */
 /* gorilla: who plays him: { name, bot } for the computer, { name, local } or { name, remote } for a person */
-function createMatch(seed, theme, humans, gorilla, cast) {          /* cast: names for the computer chimps in a match with strangers, who then only use the quick phrases */
+function createMatch(seed, theme, humans, gorilla, cast, custom) {
+  const set = rulesOf(custom);          /* cast: names for the computer chimps in a match with strangers, who then only use the quick phrases */
   gorilla = gorilla || { name: 'GORILLA', bot: true };
   humans = humans && (humans.length || !gorilla.bot) ? humans : [{ seat: 0, name: 'you', local: true }];
   const stand = cast && cast.filter(c => c.name !== gorilla.name);
@@ -89,13 +93,14 @@ function createMatch(seed, theme, humans, gorilla, cast) {          /* cast: nam
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 10 }]);
   const gy = (x, z) => A.height(L, x, z);
   L.heist = [home.x, 0, home.z];
-  const H = { L, seed, quick: !!cast, crates: [], litter: [], decoys: [], chillT: 0, dropT: DROP.first, crateId: 0, t: 0, left: RULES.time, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
+  const H = { L, seed, quick: !!cast, crates: [], litter: [], decoys: [], chillT: 0, dropT: set.crates ? DROP.first : Infinity, crateId: 0, t: 0, left: set.time, goal: set.goal, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
     home: [home.x, gy(home.x, home.z), home.z], pile: [0, gy(0, 0), 0], rand: R, chimps: [],
     gorilla: { pos: [0, gy(0, 6), 6], vel: [0, 0, 0], face: faceTo([0, 0, 6], [home.x, 0, home.z]), state: 'guard', t: 0, cool: 2.5, roarCool: 14, leapCool: 8, target: null, held: null, stride: 0, mark: null, patrol: 0, alert: 0, hit: false, mad: 0 } };
   const spawn = i => { const x = home.x + Math.cos(i * 1.7) * 3, z = home.z + Math.sin(i * 1.7) * 3; return [x, gy(x, z), z]; };
   const YOURS = ['#ffe14a', '#ff9ad5', '#c9a6ff', '#ffb04a'], PANTS = [[0.11, 0.12, 0.19], [0.52, 0.08, 0.4], [0.3, 0.14, 0.55], [0.6, 0.32, 0.03]];
   let bots = 0;
-  for (let i = 0; i < 4; i++) {
+  const places = set.fill ? 4 : Math.max(1, Math.min(4, humans.length));
+  for (let i = 0; i < places; i++) {
     const h = humans.find(q => q.seat === i), c = h ? { name: h.name, col: YOURS[i], pants: PANTS[i], player: true, remote: !h.local, chatty: 0 } : crew[bots++];
     const chimp = Object.assign({ id: i, G: { L, t: 0, events: [], p: A.newPlayer(spawn(i)) }, spawn: spawn(i), state: 'alive', carry: false, respawn: 0, mash: 0, pry: 0, score: 0, hits: 0, deaths: 0, immune: 0, grabHeld: false, tossHeld: false }, c);
     chimp.G.p.face = faceTo(chimp.spawn, H.pile);
@@ -367,7 +372,7 @@ function launchGorilla(H) {
 function stepGorilla(H, dt) {
   const g = H.gorilla, gy = () => A.height(H.L, g.pos[0], g.pos[2]);
   g.t += dt; g.special = Math.max(0, g.special - dt); for (const k in g.cds) g.cds[k] = Math.max(0, g.cds[k] - dt); g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
-  const rage = 1 + (H.score / RULES.goal) * 0.16 + (H.final ? 0.08 : 0);          /* the more you take, the angrier he gets */
+  const rage = 1 + (H.score / H.goal) * 0.16 + (H.final ? 0.08 : 0);          /* the more you take, the angrier he gets */
   let best = null, bs = 0; for (const c of H.chimps) { const s = sees(H, c); if (s > bs) { bs = s; best = c; } }
   const wind = windOf(g);
   if (g.player && ['swat', 'slam', 'grab', 'spin', 'rock', 'clap', 'roar'].includes(g.state)) duringAttack(H, dt, rage);
@@ -601,9 +606,9 @@ function step(H, pin, dt) {
       else c.pry = 0;
     } else c.pry = 0;
     if (c.carry && c.safe) {
-      c.carry = false; c.party = H.t + 1.6; const extra = val(c, 'double', 0); if (extra) { c.power = null; c.powerT = 0; } c.score += 1 + extra; H.score = Math.min(RULES.goal, H.score + 1 + extra); H.events.push({ k: 'score', id: c.id, pos: p.pos.slice() });
+      c.carry = false; c.party = H.t + 1.6; const extra = val(c, 'double', 0); if (extra) { c.power = null; c.powerT = 0; } c.score += 1 + extra; H.score = Math.min(H.goal, H.score + 1 + extra); H.events.push({ k: 'score', id: c.id, pos: p.pos.slice() });
       if (c.player) talk(H, bot(H), 'yourScore', 0.8); else talk(H, c, 'score', 0.6);
-      if (H.score === RULES.goal - 2) talk(H, bot(H), 'close', 2, 1.5);
+      if (H.score === H.goal - 2) talk(H, bot(H), 'close', 2, 1.5);
     }
     /* carrying a banana slows you down a little */
     if (c.carry && !has(c, 'haul') && !c.remote && p.grounded && !p.sliding && p.roll <= 0) { const s = Math.hypot(p.vel[0], p.vel[2]), top = RULES.carry * (p.boost || 1); if (s > top) { p.vel[0] *= top / s; p.vel[2] *= top / s; } }
@@ -619,7 +624,7 @@ function step(H, pin, dt) {
   }
   stepSupply(H, dt); stepGorilla(H, dt); stepLoose(H, dt);
   const allOut = H.final && H.chimps.every(c => c.state === 'dead');
-  if (H.score >= RULES.goal) end(H, 'won'); else if (H.left <= 0 || allOut) end(H, 'lost');
+  if (H.score >= H.goal) end(H, 'won'); else if (H.left <= 0 || allOut) end(H, 'lost');
   flush(H);
 }
 function end(H, result) {
@@ -631,6 +636,6 @@ function end(H, result) {
 function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id, m.line); } }
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
-const API = { PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);
