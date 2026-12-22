@@ -150,12 +150,16 @@ window.Menu = (() => {
     document.getElementById('home').addEventListener('click', () => { stopFinding(); page = 'main'; HeistUI.toMenu(); });
     Party.onChange = () => { if (HeistUI.inMenu) render(); };
     Party.onMessage = (d, from) => {
-      if (d.t === 'left') HeistUI.session.left(from);
+      if (d.t === 'left') HeistUI.someoneLeft(from);
+      else if (d.t === 'gone') { if (!Party.host) HeistUI.gone(d); }
       else if (d.t === 'roll') { if (!Party.host && Array.isArray(d.list) && d.list.length <= 6) { const list = d.list.map(e => ({ name: String(e && e.name).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16), odds: Math.max(0, Math.min(1, +(e && e.odds) || 0)) })), w = d.winner | 0; if (list[w]) HeistUI.showRoll(list, w, null); } }
       else if (d.t === 'vote' || d.t === 'pick' || d.t === 'tally' || d.t === 'chosen') { if (!Party.host && d.t === 'vote') { stopFinding(); page = 'main'; close(); document.body.classList.remove('menu'); } HeistUI.ballot(d, from); }
       else if (d.t !== 'joined') HeistUI.session.receive(d, from);
     };
-    Party.onEnd = why => { if (page === 'random') { setTimeout(solo, 0); return; } const strangers = document.body.classList.contains('randoms'); stopFinding(); HeistUI.toMenu(); page = strangers ? 'main' : 'friends'; busy = false; msg = why; render(); };
+    Party.onEnd = why => { if (page === 'random') { setTimeout(solo, 0); return; } const strangers = document.body.classList.contains('randoms'), playing = !HeistUI.inMenu, host = HeistUI.hostName; stopFinding();
+      if (why === 'The host left' && host) HeistUI.gone({ name: host, gorilla: HeistUI.hostWasGorilla });
+      if (why === 'The host left' && strangers && playing) { HeistUI.begin(true); return; }
+      HeistUI.toMenu(); page = strangers ? 'main' : 'friends'; busy = false; msg = why; render(); };
     addEventListener('pagehide', () => Party.leave());
     Acc.restore();
     /* an invite link drops you straight into the room */

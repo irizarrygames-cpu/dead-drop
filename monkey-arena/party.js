@@ -75,10 +75,10 @@ const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PARTY_MAX = 5;
 const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
 const Party = {
   on: false, host: false, code: '', me: '', name: '', links: new Map(), room: null, timer: 0, hostId: '', level: null, onChange: null, onMessage: null, onEnd: null,
-  wanted: '', random: false, nick: '', myName() { return this.random ? this.nick || nickFor(this.me) : this.wanted || 'chimp' + this.me.slice(0, 3); },          /* strangers see a made-up name */
+  wanted: '', random: false, nick: '', gone: null, myName() { return this.random ? this.nick || nickFor(this.me) : this.wanted || 'chimp' + this.me.slice(0, 3); },          /* strangers see a made-up name */
   async open(code, host, random) {
     this.leave();
-    this.random = !!random; this.on = true; this.host = host; this.code = code; this.me = Math.random().toString(36).slice(2, 10); this.hostId = host ? this.me : '';
+    this.random = !!random; this.gone = null; this.on = true; this.host = host; this.code = code; this.me = Math.random().toString(36).slice(2, 10); this.hostId = host ? this.me : '';
     const mine = this.room = await channel('room-' + code, m => this.fromBoard(m), () => { if (this.room === mine) this.end('Lost the party servers'); });
     if (!host) {
       let tries = 0;
@@ -125,7 +125,7 @@ const Party = {
     if (typeof RTCPeerConnection === 'undefined') return null;
     try {
       const pc = l.pc = new RTCPeerConnection({ iceServers: STUN });
-      const attach = ch => { l.ch = ch; ch.onopen = () => { l.direct = true; this.changed(); }; ch.onclose = () => { l.direct = false; }; ch.onmessage = ev => { if (typeof ev.data !== 'string' || ev.data.length > 60000) return; l.seen = Date.now(); try { this.deliver(JSON.parse(ev.data), l.id); } catch (e) { /* bad message */ } }; };
+      const attach = ch => { l.ch = ch; ch.onopen = () => { l.direct = true; this.changed(); }; ch.onclose = () => { l.direct = false; setTimeout(() => { if (this.links.get(l.id) === l && Date.now() - l.seen > 5000) this.drop(l.id); }, 6000); }; ch.onmessage = ev => { if (typeof ev.data !== 'string' || ev.data.length > 60000) return; l.seen = Date.now(); try { this.deliver(JSON.parse(ev.data), l.id); } catch (e) { /* bad message */ } }; };
       pc.ondatachannel = ev => attach(ev.channel);
       const gathered = () => new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); setTimeout(res, 2500); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && res()); });
       const post = async () => { await gathered(); this.room && this.room.send({ t: 'rtc', from: this.me, to: l.id, d: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } }); };
@@ -169,14 +169,14 @@ const Party = {
     if (!l) return;
     this.links.delete(id);
     try { l.pc && l.pc.close(); } catch (e) { /* already closed */ }
-    if (!this.host && id === this.hostId) { this.end('The host left'); return; }
+    if (!this.host && id === this.hostId) { this.gone = { name: l.name, id }; this.end('The host left'); return; }
     this.roster(); this.changed(); if (this.onMessage) this.onMessage({ t: 'left' }, id);
   },
   housekeeping() {
     if (!this.on) return;
     this.send({ t: 'ping' });
     if (this.host) this.roster();
-    for (const l of [...this.links.values()]) if (Date.now() - l.seen > 30000) this.drop(l.id);
+    for (const l of [...this.links.values()]) if (Date.now() - l.seen > 12000) this.drop(l.id);
   },
   leave() {
     if (this.room) { this.room.send({ t: 'bye', from: this.me }); const r = this.room; this.room = null; setTimeout(() => r.close(), 200); }

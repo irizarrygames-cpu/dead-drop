@@ -40,7 +40,10 @@ function createSession(link, hooks) {
     begin(seed, theme, seats, gorilla, cast);
   };
   S.stop = () => { S.running = false; S.H = null; S.seats = []; };
-  S.left = id => { if (link.host && S.H && S.gorilla && S.gorilla.id === id) { S.gorilla = { id: '', name: S.gorilla.name }; Heist.takeGorilla(S.H); return; } const n = seatOf(id); if (n < 0 || !link.host) return; S.seats = S.seats.filter(s => s.id !== id); if (S.H) Heist.takeOver(S.H, n); };
+  S.left = id => {          /* returns who it was, so everyone can be told */
+    if (link.host && S.H && S.gorilla && S.gorilla.id === id) { const name = S.gorilla.name; S.gorilla = { id: '', name }; Heist.takeGorilla(S.H); return { name, gorilla: true }; }
+    const n = seatOf(id); if (n < 0 || !link.host) return null; S.seats = S.seats.filter(s => s.id !== id); if (!S.H) return null; const name = S.H.chimps[n].name; Heist.takeOver(S.H, n); return { name, seat: n };
+  };
   S.say = text => { if (link.host) Heist.say(S.H, text, S.seat < 0 ? -1 : S.seat); else link.send(pkt('say', { text: String(text).slice(0, 70) })); };
   S.receive = (d, from) => {
     if (!d || typeof d.t !== 'string') return;

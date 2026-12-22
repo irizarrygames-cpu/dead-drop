@@ -248,8 +248,15 @@ body.sys #votemap,body.sys #votemap *{font-family:'ArenaPixel',system-ui,sans-se
 /* the download page */
 #menu img.cover{width:100%;border:3px solid #0b0810;image-rendering:pixelated;flex:none;box-shadow:0 0 18px #ffc61a88}
 @media (max-height:430px){#menu img.cover{width:80%;align-self:center}}
+/* somebody left: bottom right on a computer, top right on a phone (the buttons live at the bottom there) */
+#left{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:12px;z-index:16;display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:none;max-width:46vw;text-align:right}
+#left.top,.touch #left{top:52px;bottom:auto}
+#left div{background:var(--brickdark,#2a2740) top left/48px 48px;border:3px solid #0b0810;border-right:6px solid #ff5a3a;padding:6px 10px;font-size:11px;line-height:1.5;text-shadow:2px 2px 0 #000;animation:slide .3s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes slide{from{transform:translateX(120%)}to{transform:none}}
+.touch #left div{font-size:8px;padding:4px 7px}.menu #left{top:8px;bottom:auto}
+body.sys #left div{font-family:'ArenaPixel',system-ui,sans-serif}body.rtl #left div{direction:rtl}
 </style></head>
-<body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
+<body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
 <div id="breath"><b></b></div>
 <div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="banner"></div><div id="grip"><div></div></div>
 <div class="btn" id="jump">JUMP</div><div class="btn" id="slide">SLIDE</div><div class="btn" id="roll">ROLL</div><div class="btn" id="map">NEXT MAP</div>

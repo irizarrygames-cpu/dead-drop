@@ -4,6 +4,11 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+{0} left the game|{0} 离开了游戏|{0} खेल छोड़ गया|{0} salió de la partida|{0} a quitté la partie|{0} غادر اللعبة|{0} খেলা ছেড়ে গেছে|{0} saiu da partida
+The gorilla, {0}, left the game|大猩猩 {0} 离开了游戏|गोरिल्ला {0} खेल छोड़ गया|El gorila, {0}, salió de la partida|Le gorille, {0}, a quitté la partie|الغوريلا {0} غادر اللعبة|গরিলা {0} খেলা ছেড়ে গেছে|O gorila, {0}, saiu da partida
+A computer player takes over|电脑玩家接手|कंप्यूटर खिलाड़ी ने जगह ली|Un jugador de la máquina toma su lugar|L'ordinateur prend sa place|يتولى الكمبيوتر مكانه|কম্পিউটার তার জায়গা নিল|O computador assume o lugar
+{0} joined the game|{0} 加入了游戏|{0} खेल में आया|{0} entró en la partida|{0} a rejoint la partie|{0} انضم إلى اللعبة|{0} খেলায় যোগ দিল|{0} entrou na partida
+Picking a new gorilla…|正在重新抽大猩猩…|नया गोरिल्ला चुना जा रहा है…|Sorteando un nuevo gorila…|Tirage d'un nouveau gorille…|يجري اختيار غوريلا جديدة…|নতুন গরিলা বাছা হচ্ছে…|Sorteando um novo gorila…
 DOWNLOAD APP|下载应用|ऐप डाउनलोड करें|DESCARGAR APP|TÉLÉCHARGER|حمّل التطبيق|অ্যাপ নামান|BAIXAR APP
 On iPhone: open this page in Safari, tap Share, then Add to Home Screen.|iPhone：用 Safari 打开本页，点“分享”，再点“添加到主屏幕”。|iPhone: इस पेज को Safari में खोलें, Share दबाएँ, फिर Add to Home Screen.|En iPhone: abre la página en Safari, toca Compartir y Añadir a pantalla de inicio.|Sur iPhone : ouvrez la page dans Safari, touchez Partager puis Sur l'écran d'accueil.|على iPhone: افتح الصفحة في Safari، اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية.|iPhone: Safari-তে পাতাটি খুলে Share চাপুন, তারপর Add to Home Screen।|No iPhone: abra no Safari, toque em Compartilhar e Adicionar à Tela de Início.
 In your browser menu, choose Install app or Add to Home screen.|在浏览器菜单里选择“安装应用”或“添加到主屏幕”。|ब्राउज़र मेन्यू में Install app या Add to Home screen चुनें।|En el menú del navegador, elige Instalar app o Añadir a pantalla de inicio.|Dans le menu du navigateur, choisissez Installer ou Ajouter à l'écran d'accueil.|من قائمة المتصفح اختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية.|ব্রাউজার মেনু থেকে Install app বা Add to Home screen বেছে নিন।|No menu do navegador, escolha Instalar app ou Adicionar à tela inicial.

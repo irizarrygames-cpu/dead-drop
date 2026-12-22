@@ -119,6 +119,7 @@ window.HeistUI = (() => {
 
   /* the round begins: everyone to their places */
   function go(seed, theme) {
+    halt = false;
     if (rolling) { clearInterval(rolling); rolling = null; } el.roll.style.display = 'none';
     cine = null; inMenu = false; started = true; document.body.classList.remove('cine', 'menu'); newMap(seed, theme); relabel(); el.screen.style.display = 'none'; Menu.close(); document.body.classList.toggle('randoms', randoms);
     show(kong() ? tr('YOU ARE THE GORILLA') : H.gorilla.name === 'GORILLA' ? tr('STEAL {0} BANANAS!', RULES.goal) : tr('{0} IS THE GORILLA', H.gorilla.name.toUpperCase()));
@@ -154,7 +155,7 @@ window.HeistUI = (() => {
       const o = Heist.odds(list), w = Heist.pickGorilla(list); list.forEach((e, i) => { e.odds = o[i]; if (e.id) saved[e.name] = i === w ? 0 : (e.since || 0) + 1; }); keepPity(saved);
       const shown = list.map(e => ({ name: e.name, odds: e.odds, look: e.look }));
       Party.send({ t: 'roll', list: shown, winner: w });
-      showRoll(shown, w, () => { pending = null; session.start(seed, theme, { id: list[w].id || '', name: list[w].name, look: list[w].look }, names(list)); });
+      showRoll(shown, w, () => { pending = null; if (list[w].id && !Party.members().some(m => m.id === list[w].id)) { gone({ name: list[w].name, gorilla: true }); Party.send({ t: 'gone', name: list[w].name, gorilla: true }); drawLots(theme); return; } session.start(seed, theme, { id: list[w].id || '', name: list[w].name, look: list[w].look }, names(list)); });
       return;
     }
     const list = [{ name: randoms ? Party.nick || nickFor(myId) : 'you', me: true, since: saved.you || 0, look: myLook() }].concat(bots(4)), o = Heist.odds(list), w = Heist.pickGorilla(list);
@@ -187,7 +188,7 @@ window.HeistUI = (() => {
     box([1, 0.82, 0.1], 22, 25, 4, 2); box([1, 0.82, 0.1], 24, 23, 3, 2);
     return c.toDataURL();
   }
-  function stopVote() { if (voting) { clearInterval(voting.timer); clearTimeout(voting.after); voting = null; } if (el.vote) el.vote.style.display = 'none'; }
+  function stopVote() { halt = false; if (voting) { clearInterval(voting.timer); clearTimeout(voting.after); voting = null; } if (el.vote) el.vote.style.display = 'none'; }
   function showVote(options) {
     el.screen.style.display = 'none'; el.roll.style.display = 'none'; el.vote.style.display = 'flex'; el.vote.classList.remove('done'); if (document.pointerLockElement) document.exitPointerLock();
     el.vote.innerHTML = '<u></u><h2>' + tr('VOTE FOR THE MAP') + '</h2><div class="cards">' + options.map((t, i) => '<button data-v="' + i + '"><img src="' + paintMap(t) + '" alt=""><b>' + tr(LOOK[t].name) + '</b><span></span><em>0</em></button>').join('') + '</div><p><i></i></p>';
@@ -230,6 +231,27 @@ window.HeistUI = (() => {
     }, 100);
   }
   /* votes arriving from the others */
+  /* ---------- somebody left ---------- */
+  let halt = false, hostId = '';
+  function notice(text, top) {
+    const box = $('left'), line = document.createElement('div'); line.textContent = text; box.classList.toggle('top', !!top); box.appendChild(line);
+    while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => line.remove(), 6000); beep(420, 200, 0.18, 'square', 0.07);
+  }
+  function gone(d) {
+    const name = String(d.name || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16); if (!name) return;
+    if (d.gorilla) { notice(tr('The gorilla, {0}, left the game', name), true); if (H && H.phase === 'play' && !inMenu) notice(tr('Picking a new gorilla…'), true); }
+    else { notice(tr('{0} left the game', name)); const fresh = String(d.fresh || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16); notice(fresh ? tr('{0} joined the game', fresh) : tr('A computer player takes over')); }
+  }
+  function someoneLeft(id) {
+    const who = session.left(id); if (!who) return;
+    if (!who.gorilla && randoms && H) {          /* with strangers the seat goes to somebody "new" */
+      const used = new Set(H.chimps.map(c => c.name).concat(H.gorilla.name)); let fresh; do fresh = nickFor(Math.random().toString(36).slice(2)); while (used.has(fresh));
+      H.chimps[who.seat].name = fresh; who.fresh = fresh;
+    }
+    Party.send(Object.assign({ t: 'gone' }, who)); gone(who);
+    /* no gorilla, no game: stop, and draw again from whoever is still here */
+    if (who.gorilla && H && H.phase === 'play' && !rolling && !voting) { const theme = H.L.theme; halt = true; setTimeout(() => { if (halt && online && Party.host && !inMenu) drawLots(theme); }, 2200); }
+  }
   function ballot(d, from) {
     if (Party.host) { if (d.t === 'pick' && voting && !voting.done && (d.i === 0 || d.i === 1 || d.i === 2)) voting.picks.set(String(from), d.i); return; }
     if (d.t === 'vote' && Array.isArray(d.options) && d.options.length === 3 && d.options.every(t => Arena.WORLDS.includes(t))) { stopVote(); voting = { host: false, options: d.options, done: false }; showVote(d.options); }
@@ -324,7 +346,7 @@ window.HeistUI = (() => {
 
   /* one tick of the match; false means nothing moved */
   function step(dt) {
-    if (!started) return false;
+    if (!started || halt) return false;
     if (!online && portrait()) return false;          /* phone held upright: the game waits */
     for (const o of others) o.prev = o.c.G.p.pos.slice(); gor.prev = H.gorilla.pos.slice();
     const inp = input(); if (inp.toss) latch = 0.2; else latch = Math.max(0, latch - dt);
@@ -611,5 +633,5 @@ window.HeistUI = (() => {
     if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % 4 : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get H() { return H; }, begin, get started() { return started; } };
+  return { gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get H() { return H; }, begin, get started() { return started; } };
 })();
