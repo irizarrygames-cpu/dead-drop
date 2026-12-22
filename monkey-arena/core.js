@@ -156,6 +156,9 @@ function step(G, inp, dt) {
   if (p.jet > 0) p.jet = Math.max(0, p.jet - dt);
   if (p.jumpT > 0) { p.jumpT -= dt; if (p.jumpT <= 0) p.jumpMul = 1; }
   if (p.gravT > 0) { p.gravT -= dt; if (p.gravT <= 0) p.gravMul = 1; }
+  if (p.climbT > 0) { p.climbT -= dt; if (p.climbT <= 0) p.climbMul = 1; }
+  if (p.slideT > 0) { p.slideT -= dt; if (p.slideT <= 0) p.slideMul = 1; }
+  if (p.airT2 > 0) p.airT2 -= dt; if (p.grounded || p.climbing) p.again = false;
   if (p.stuck > 0) { p.stuck = Math.max(0, p.stuck - dt); inp = { yaw: inp.yaw }; v[0] = v[2] = 0; }
   if (p.hurt > 0) { p.hurt = Math.max(0, p.hurt - dt); inp = { yaw: inp.yaw }; p.lock = Math.max(p.lock, 0.03); if (p.grounded) { const k = Math.exp(-4 * dt); v[0] *= k; v[2] *= k; } }
   const say = (k, more) => G.events.push(Object.assign({ k }, more));
@@ -206,7 +209,7 @@ function step(G, inp, dt) {
       const was = p.pull % 1; p.pull += M.pulls * (tired ? 0.65 : 1) * (inp.sprint ? 1.35 : 1) * dt; const k = p.pull % 1;
       if (was < 0.35 && k >= 0.35) say('pull', { tired });
       const heave = 0.35 + (k < 0.35 ? 0 : Math.sin((k - 0.35) / 0.65 * Math.PI) * 1.57);      /* surges with each pull, never stops dead; averages 1 */
-      if (into > 0.25) v[1] = M.climb * heave * (tired ? 0.8 : 1) * (inp.sprint ? 1.3 : 1);
+      if (into > 0.25) v[1] = M.climb * heave * (tired ? 0.8 : 1) * (inp.sprint ? 1.3 : 1) * (p.climbMul || 1);
       v[0] += -w.n[1] * along * 3 * heave; v[2] += w.n[0] * along * 3 * heave;
     } else if (into < -0.6) v[1] = -4;
     const before = p.grip; p.grip -= (moving ? M.drain * (inp.sprint ? 1.7 : 1) : into < -0.6 ? 2 : M.hang) * dt;
@@ -221,7 +224,7 @@ function step(G, inp, dt) {
     const s = Math.hypot(v[0], v[2]);
     if (s > 0.01) {          /* steer without losing speed, and slowly run out of it on the flat */
       p.turn = wl > 0.1 ? (v[2] * wx - v[0] * wz) / s : 0;       /* how hard you are carving, for the lean */
-      let dx = v[0] / s + wx * M.slideTurn * dt, dz = v[2] / s + wz * M.slideTurn * dt; const n = Math.hypot(dx, dz) || 1, next = clamp(s - M.slideDrag * L.drag * dt, 0, M.slideMax);
+      let dx = v[0] / s + wx * M.slideTurn * dt, dz = v[2] / s + wz * M.slideTurn * dt; const n = Math.hypot(dx, dz) || 1, next = clamp(s + ((p.slideMul || 1) - 1) * 6 * dt - M.slideDrag * L.drag * dt, 0, M.slideMax);
       v[0] = dx / n * next; v[2] = dz / n * next; p.face = Math.atan2(-v[0], -v[2]);
     }
   } else if (p.lock <= 0) {          /* just after a wall kick the stick waits, so the kick is never cancelled */
@@ -242,6 +245,7 @@ function step(G, inp, dt) {
     if (p.climbing) {          /* kick off the wall */
       const n = p.wall.n; v[0] = n[0] * M.kickOut; v[2] = n[1] * M.kickOut; v[1] = M.kickUp; p.climbing = false; p.noGrab = 0.18; p.lock = 0.22; p.grip = Math.max(0, p.grip - M.kickCost); p.face = Math.atan2(-n[0], -n[1]); p.flip = 0.45; p.buffer = 0; say('kick');
     } else if (p.grounded || p.coyote > 0) { v[1] = (M.jump + (p.sliding ? 1.5 : 0)) * (p.jumpMul || 1); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; p.roll = 0; say('jump'); }
+    else if (p.airT2 > 0 && !p.again) { v[1] = M.jump * (p.jumpMul || 1); p.again = true; p.buffer = 0; p.flip = 0.45; say('jump'); }
   }
 
   if (!p.climbing && !p.grounded) { v[1] -= (v[1] > 0 && inp.jump ? M.gravity : M.fall) * L.grav * (p.gravMul || 1) * dt; v[1] = Math.max(v[1], -45); }

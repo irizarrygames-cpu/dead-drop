@@ -95,6 +95,7 @@ window.HeistUI = (() => {
     shield: '#########|#...#...#|#...#...#|#########|#...#...#|.#..#..#.|.#..#..#.|..#.#.#..|...###...',
     ghost: '..#####..|.#######.|##..#..##|##..#..##|#########|#########|#########|#########|#.#.#.#.#',
     star: '....#....|...###...|...###...|#########|.#######.|..#####..|..##.##..|.##...##.|.#.....#.',
+    gun: '.........|########.|#########|########.|..##.....|..###....|..###....|..##.....|.........',
     chat: '#########|#.......#|#.#.#.#.#|#.......#|#########|..##.....|..#......'
   };
   function icons() {
@@ -299,7 +300,9 @@ window.HeistUI = (() => {
 
   /* which little picture stands for each effect */
   const PICTURE = { jet: 'leap', speed: 'dash', jump: 'jump', float: 'roll', shield: 'shield', ghost: 'ghost', peel: 'slide', decoy: 'emote', pull: 'grab', haul: 'throw', magnet: 'grab', double: 'star', blink: 'dash', launch: 'leap', daze: 'roar', blind: 'clap', mud: 'slam', tiny: 'star',
-    turbo: 'dash', rage: 'swat', xray: 'star', traps: 'slam', breath: 'roar', reach: 'swat', force: 'slam', quake: 'slam', suck: 'spin', freeze: 'star', recall: 'throw', steady: 'shield', throne: 'star', chill: 'spin' };
+    turbo: 'dash', rage: 'swat', xray: 'star', traps: 'slam', breath: 'roar', reach: 'swat', force: 'slam', quake: 'slam', suck: 'spin', freeze: 'star', recall: 'throw', steady: 'shield', throne: 'star', chill: 'spin',
+    climb: 'grab', air: 'jump', slide: 'slide', arms: 'grab', open: 'throw', lucky: 'star', escape: 'spin', second: 'shield', rally: 'dash', time: 'star', share: 'shield', den: 'shield', lock: 'shield', drop: 'roar', pocket: 'grab', hush: 'chat', butter: 'slam', sleep: 'ghost', clock: 'star', stomp: 'slam', spring: 'leap', reclaim: 'throw' };
+  const pic = key => PICTURE[key] || (key.startsWith('make_') ? 'rock' : key.startsWith('gun_') ? 'gun' : 'star');
   let slotsShown = '';
   const useSlot = i => { if (!H || H.phase !== 'play' || !me) return; const bag = kong() ? H.gorilla.inv : me.inv; if (!bag || i >= bag.length) return; wake(); if (online) session.use(i); else Heist.use(H, me.id, i); };
   /* the gorilla's time at the bananas, in words, with a bar: filling red inside, emptying green while he stays out */
@@ -314,8 +317,8 @@ window.HeistUI = (() => {
   }
   function slots() {
     const show = started && !inMenu && !cine && H && H.phase === 'play' && (kong() || me.state === 'alive'), box = $('inv'); box.style.display = show ? 'flex' : 'none'; if (!show) return;
-    const bag = (kong() ? H.gorilla.inv : me.inv) || [], key = bag.join() + '|' + I18N.lang; if (key === slotsShown) return; slotsShown = key;
-    box.innerHTML = [0, 1, 2, 3].map(i => { const it = Items.ITEMS[bag[i]]; return it ? '<button class="t' + it.tier + '" data-s="' + i + '" title="' + esc(it.name) + '"><u>' + (i + 1) + '</u><i style="-webkit-mask-image:var(--ic-' + PICTURE[it.fx[0][0]] + ');mask-image:var(--ic-' + PICTURE[it.fx[0][0]] + ')"></i><b>' + esc(itemDoes(bag[i])) + '</b></button>' : '<button class="empty" data-s="' + i + '"><u>' + (i + 1) + '</u></button>'; }).join('');
+    const holder = kong() ? H.gorilla : me, bag = holder.inv || [], rounds = holder.ammo || {}, key = bag.map(id => id + ':' + (rounds[id] || '')).join() + '|' + I18N.lang; if (key === slotsShown) return; slotsShown = key;
+    box.innerHTML = [0, 1, 2, 3].map(i => { const it = Items.ITEMS[bag[i]]; return it ? '<button class="t' + it.tier + '" data-s="' + i + '" title="' + esc(it.name) + '"><u>' + (i + 1) + '</u>' + (it.ammo ? '<em>×' + (rounds[bag[i]] === undefined ? it.ammo : rounds[bag[i]]) + '</em>' : '') + '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i><b>' + esc(itemDoes(bag[i])) + '</b></button>' : '<button class="empty" data-s="' + i + '"><u>' + (i + 1) + '</u></button>'; }).join('');
   }
 
   function init() {
@@ -339,7 +342,31 @@ window.HeistUI = (() => {
     const trap = part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, at = q => [Math.cos(q) * 1.05, 0.1, Math.sin(q) * 1.05]; s.limb(at(a), at(a + 0.52), 0.1, 0.1, [0.35, 0.35, 0.4], 0, 5); s.limb(at(a), [Math.cos(a) * 0.8, 0.55, Math.sin(a) * 0.8], 0.09, 0.01, [0.8, 0.82, 0.88], 0, 4); } s.blob([0, 0.06, 0], [0.7, 0.08, 0.7], [0.45, 0.9, 0.2], 4, 8, 3); });
     const bubble = part(s => s.blob([0, 0, 0], [1.25, 1.35, 1.25], [0.4, 0.85, 1], 4, 10, 7));
     const lidOf = (wood, band) => part(s => { s.box([0, 0, 0], [1.72, 0.24, 1.72], band, 0); s.box([0, 0.16, 0], [1.4, 0.14, 1.4], wood, 2); });
-    mesh = { lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
+    /* one little model for each thing that can be built */
+    const disc = (col, rim, deco) => part(s => { for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, b = (i + 1) / 18 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.tri([0, 0.14, 0], at(b, 0.9, 0.12), at(a, 0.9, 0.12), col, 0, [0, -5, 0]); s.quad(at(a, 0.9, 0.12), at(b, 0.9, 0.12), at(b, 1, 0.02), at(a, 1, 0.02), rim, 0, [0, -5, 0]); } if (deco) deco(s); });
+    const spread = (n, f) => { for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.25 + (i % 4) * 0.2; f(Math.cos(a) * r, Math.sin(a) * r, i); } };
+    const THINGS = {
+      bounce: disc([0.9, 0.15, 0.25], [0.15, 0.1, 0.2], s => s.blob([0, 0.14, 0], [0.45, 0.12, 0.45], [1, 0.85, 0.1], 0, 10, 4)),
+      pad: disc([0.1, 0.55, 0.9], [0.05, 0.2, 0.4], s => { for (const z of [-0.4, 0.1, 0.6]) for (const x of [-1, 1]) s.limb([0, 0.18, z - 0.35], [x * 0.4, 0.18, z], 0.07, 0.07, [1, 0.95, 0.3], 0, 5); }),
+      tar: disc([0.04, 0.03, 0.05], [0.12, 0.09, 0.1], s => spread(6, (x, z) => s.blob([x, 0.15, z], [0.14, 0.09, 0.14], [0.09, 0.07, 0.09], 0, 6, 3))),
+      ice: disc([0.75, 0.92, 1], [0.4, 0.7, 0.95], s => spread(7, (x, z) => s.limb([x, 0.1, z], [x, 0.34, z], 0.07, 0.005, [0.95, 0.98, 1], 0, 4))),
+      net: disc([0.35, 0.25, 0.12], [0.25, 0.18, 0.08], s => { for (let k = -0.6; k <= 0.6; k += 0.3) { s.box([k, 0.17, 0], [0.05, 0.04, 1.5], [0.85, 0.72, 0.45], 0); s.box([0, 0.19, k], [1.5, 0.04, 0.05], [0.85, 0.72, 0.45], 0); } }),
+      mine: disc([0.3, 0.25, 0.1], [0.15, 0.12, 0.05], s => { s.blob([0, 0.2, 0], [0.4, 0.22, 0.4], [1, 0.82, 0.08], 0, 8, 4); s.box([0, 0.46, 0], [0.1, 0.14, 0.1], [0.9, 0.1, 0.05], 4); }),
+      turret: part(s => { s.box([0, 0.3, 0], [1.6, 0.6, 1.6], [0.4, 0.26, 0.12], 2); s.limb([0, 0.5, 0], [0, 2, 0], 0.22, 0.18, [0.5, 0.33, 0.16], 0, 6); s.limb([0, 2, 0], [0.9, 2.6, 0], 0.14, 0.12, [0.5, 0.33, 0.16], 0, 6); s.blob([1, 2.75, 0], [0.34, 0.34, 0.34], [0.25, 0.14, 0.06], 0, 8, 5); }),
+      smoke: part(s => spread(11, (x, z, i) => s.blob([x * 0.85, 0.18 + (i % 3) * 0.16, z * 0.85], [0.3, 0.24, 0.3], [0.78, 0.8, 0.86], 0, 7, 4))),
+      dome: part(s => s.blob([0, 0, 0], [1, 0.75, 1], [0.5, 1, 0.75], 4, 12, 7)),
+      spikes: disc([0.25, 0.22, 0.24], [0.15, 0.12, 0.14], s => spread(16, (x, z) => s.limb([x, 0.05, z], [x * 1.05, 0.55, z * 1.05], 0.09, 0.004, [0.82, 0.84, 0.9], 0, 4))),
+      swamp: disc([0.16, 0.3, 0.1], [0.09, 0.18, 0.06], s => spread(8, (x, z) => s.blob([x, 0.14, z], [0.12, 0.07, 0.12], [0.35, 0.55, 0.15], 0, 6, 3))),
+      eye: part(s => { s.box([0, 1.6, 0], [0.8, 3.2, 0.8], [0.35, 0.22, 0.12], 2); s.blob([0, 3.5, 0], [0.55, 0.45, 0.55], [1, 0.95, 0.85], 4, 10, 6); s.blob([0, 3.5, -0.5], [0.22, 0.22, 0.14], [0.9, 0.1, 0.05], 4, 8, 4); s.blob([0, 3.5, 0.5], [0.22, 0.22, 0.14], [0.9, 0.1, 0.05], 4, 8, 4); }),
+      geyser: disc([0.4, 0.8, 1], [0.35, 0.3, 0.35], s => s.limb([0, 0.1, 0], [0, 0.9, 0], 0.3, 0.1, [0.75, 0.92, 1], 4, 8)),
+      magnet: part(s => { s.limb([0, 0, 0], [0, 1.6, 0], 0.18, 0.16, [0.3, 0.3, 0.35], 0, 6); for (const x of [-1, 1]) { s.box([x * 0.45, 2.1, 0], [0.3, 1, 0.3], [0.85, 0.08, 0.06], 0); s.box([x * 0.45, 2.7, 0], [0.32, 0.25, 0.32], [0.9, 0.9, 0.95], 0); } s.box([0, 1.7, 0], [1.2, 0.3, 0.3], [0.85, 0.08, 0.06], 0); }),
+      cage: part(s => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; s.limb([Math.cos(a) * 0.8, 0, Math.sin(a) * 0.8], [Math.cos(a) * 0.55, 1.1, Math.sin(a) * 0.55], 0.04, 0.04, [0.55, 0.56, 0.62], 0, 5); } s.blob([0, 1.15, 0], [0.55, 0.1, 0.55], [0.35, 0.36, 0.42], 0, 9, 3); }),
+      bomb: part(s => { s.blob([0, 0.22, 0], [0.24, 0.22, 0.24], [0.4, 0.36, 0.4], 0, 8, 6); s.box([0, 0.5, 0], [0.06, 0.12, 0.06], [1, 0.5, 0.1], 4); }),
+      vines: disc([0.1, 0.25, 0.07], [0.07, 0.17, 0.05], s => spread(12, (x, z, i) => s.limb([x, 0.05, z], [x + Math.sin(i) * 0.25, 0.6, z + Math.cos(i) * 0.25], 0.06, 0.01, [0.2, 0.55, 0.12], 0, 5))),
+      fire: part(s => { spread(7, (x, z, i) => s.blob([x * 0.4, 0.2 + (i % 3) * 0.14, z * 0.4], [0.1, 0.24, 0.1], i % 2 ? [1, 0.55, 0.08] : [1, 0.86, 0.3], 4, 6, 4)); s.box([0, 0.08, 0], [0.9, 0.12, 0.18], [0.35, 0.2, 0.1], 2); s.box([0, 0.1, 0], [0.18, 0.12, 0.9], [0.35, 0.2, 0.1], 2); })
+    };
+    const slab = part(s => { s.box([0, 0.5, 0], [2, 1, 2], [0.55, 0.45, 0.35], 2); s.box([0, 1.02, 0], [2.1, 0.08, 2.1], [0.85, 0.7, 0.2], 0); }), stone = part(s => { s.box([0, 0.5, 0], [2, 1, 2], [0.34, 0.31, 0.36], 2); s.box([0, 1.02, 0], [2.1, 0.08, 2.1], [0.7, 0.1, 0.06], 0); });
+    mesh = { THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
       ring: part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 0.09), at(a, 1, 0.09), [1, 0.9, 0.55], 4); s.quad(at(a, 0.93, 0), at(b, 0.93, 0), at(b, 1, 0), at(a, 1, 0), [1, 0.9, 0.55], 4); } }),
       beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
       flag: part(s => { s.limb([0, 0, 0], [0, 6, 0], 0.16, 0.12, [0.45, 0.3, 0.16], 0, 6); s.quad([0, 6, 0], [2.6, 5.6, 0], [2.6, 4.3, 0], [0, 4.5, 0], [0.15, 0.85, 0.35], 4); s.quad([0, 6, 0.01], [0, 4.5, 0.01], [2.6, 4.3, 0.01], [2.6, 5.6, 0.01], [0.15, 0.85, 0.35], 4); for (let i = 0; i < 7; i++) { const a = i * 0.9; s.box([Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2], [0.9, 0.6, 0.9], [0.5, 0.33, 0.16], 2); } }) };
@@ -450,6 +477,10 @@ window.HeistUI = (() => {
         if (got) { const f = $('flash'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = 'flash .6s ease-out'; [0, 90, 180, 300].forEach((ms, i) => setTimeout(() => beep(520 + i * 260, 560 + i * 260, 0.22, 'square', 0.1), ms)); } }
     }
     else if (e.k === 'power') { const got = e.id === -1 ? kong() : mineToo; burst(e.pos, 18, 'spark', 5, 7, 0.7); if (got) { show(itemName(e.kind)); } else beep(500, 700, 0.1, 'square', 0.04 * near(e.pos)); }
+    else if (e.k === 'built') { const loud = near(e.pos); beep(240, 480, 0.18, 'square', 0.1 * loud + 0.02); burst(e.pos, 16, 'dust', 6, 4, 0.7); burst(e.pos, 8, 'spark', 4, 7, 0.6); }
+    else if (e.k === 'boing') { beep(220, 900, 0.22, 'triangle', 0.12 * near(e.pos) + 0.02); burst(e.pos, 10, 'spark', 3, 10, 0.5); }
+    else if (e.k === 'shot' && e.to) { beep(500, 90, 0.2, 'square', 0.1 * near(e.pos) + 0.02); for (let i = 1; i < 8; i++) burst([0, 1, 2].map(n => e.pos[n] + (e.to[n] - e.pos[n]) * i / 8), 2, 'stone', 1, 1, 0.3); }
+    else if (e.k === 'far') { if (e.id === -1 ? kong() : mineToo) show(tr('TOO FAR AWAY')); }
     else if (e.k === 'missed') { if (mineToo) show(tr('MISSED YOU!')); beep(900, 600, 0.12, 'triangle', 0.08); }
     else if (e.k === 'slipped') { boom(0.3); shake = Math.max(shake, near(e.pos)); beep(900, 100, 0.5, 'triangle', 0.14); burst(e.pos, 22, 'spark', 8, 6, 0.8); show(tr('HE SLIPPED!')); }
     else if (e.k === 'blocked') { beep(1400, 400, 0.25, 'triangle', 0.12); burst(e.pos, 24, 'spark', 9, 6, 0.6); if (mineToo) show(tr('SHIELD BLOCKED IT')); }
@@ -627,7 +658,7 @@ window.HeistUI = (() => {
     if (cine) { drawCinema(dt); return; }
     if (inMenu) { drawMenuScene(dt); return; }
     for (const o of others) {
-      const c = o.c; if (c.state === 'dead' || (kong() && Heist.has(c, 'ghost'))) { o.shown.q = null; continue; }          /* the gorilla cannot see an invisible chimp at all */
+      const c = o.c; if (c.state === 'dead' || (kong() && (Heist.has(c, 'ghost') || c.veil))) { o.shown.q = null; continue; }          /* the gorilla cannot see an invisible chimp at all */
       const p = dress(Object.assign({}, c.G.p, { pos: lerp3(o.prev, c.G.p.pos, k), held: c.state === 'held' }), c);
       shown = o.shown; eyes = 3; paintChimp(c.look, c.pants);
       if (Heist.has(c, 'ghost')) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.3); }
@@ -650,6 +681,11 @@ window.HeistUI = (() => {
     draw_(mesh.flag, chain(trans(H.home[0], H.home[1], H.home[2])));
     /* supply drops: crates on parachutes, peels and traps, decoys that look like the real thing */
     for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : mesh.crateC, at); if (k < 1) draw_(mesh.chute, at); }
+    for (const t of H.things) {
+      const grow = Math.min(1, t.age * 3.5), [x, y, z] = t.pos;
+      if (t.k === 'wall' || t.k === 'tower' || t.k === 'rampart') draw_(t.k === 'rampart' ? mesh.stone : mesh.slab, chain(trans(x, y - 0.1, z), scale(t.w, t.h * grow + 0.1, t.d)));
+      else if (mesh.THINGS[t.k] && t.k !== 'dome' && t.k !== 'smoke') { const flat = ['turret', 'eye', 'magnet'].includes(t.k) ? 1 : t.k === 'bomb' ? t.r * 0.4 * (1 + Math.sin(t.age * 22) * 0.07) : t.k === 'cage' ? t.r : t.r; const tall = ['turret', 'eye', 'magnet'].includes(t.k) ? 1 : t.k === 'bomb' || t.k === 'cage' ? flat : 1.6; draw_(mesh.THINGS[t.k], chain(trans(x, y + 0.02, z), ry(t.k === 'turret' ? Math.atan2(-(g.pos[2] - z), g.pos[0] - x) : t.k === 'eye' ? clock : 0), scale(flat * grow, tall * grow, flat * grow))); }
+    }
     for (const q of H.litter) draw_(q.kind === 'trap' ? mesh.trap : mesh.peel, chain(trans(q.pos[0], q.pos[1], q.pos[2]), ry(q.pos[0] * 3)));
     for (let i = 0; i < H.decoys.length; i++) {
       const d = H.decoys[i], by = H.chimps[d.by] || H.chimps[0]; while (ghosts.length <= i) ghosts.push(newShown());
@@ -682,6 +718,7 @@ window.HeistUI = (() => {
       alpha(0.55 * (1 - k)); draw_(mesh.beam, chain(at, scale(1 + k * 3, 40, 1 + k * 3))); alpha(0.8 * (1 - k)); for (let n = 0; n < 3; n++) draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2 + n * 0.9, q.pos[2]), scale(1 + k * (12 - n * 2), 3, 1 + k * (12 - n * 2))));
       alpha(0.5 * (1 - k)); draw_(mesh.bubble, chain(trans(q.pos[0], q.pos[1] + 1, q.pos[2]), scale(1 + k * 5, 1 + k * 4, 1 + k * 5)));
     }
+    for (const t of H.things) if (t.k === 'smoke' || t.k === 'dome') { const fade = Math.min(1, t.age * 3, (t.life - t.age) * 1.5); alpha((t.k === 'smoke' ? 0.55 : 0.2) * fade); draw_(mesh.THINGS[t.k], chain(trans(t.pos[0], t.pos[1], t.pos[2]), ry(clock * (t.k === 'smoke' ? 0.5 : 0.2)), scale(t.r, t.k === 'smoke' ? t.r * 0.8 : t.r, t.r))); }
     for (const c of H.chimps) {
       if (c.state !== 'alive') continue; const p = c === me ? G.p : c.G.p;
       if (Heist.has(c, 'shield')) { alpha(0.22 + Math.sin(T0 * 5) * 0.05); draw_(mesh.bubble, chain(trans(p.pos[0], p.pos[1] + 0.95, p.pos[2]), ry(T0))); }
@@ -724,7 +761,7 @@ window.HeistUI = (() => {
     if (team !== stats) { stats = team; el.team.innerHTML = team; }
     while (bubbles.size) { const [id, b] = bubbles.entries().next().value; if (b.until < now) bubbles.delete(id); else break; }
     if (VP && started && !cine && !inMenu) {
-      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (kong() && Heist.has(c, 'ghost')) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
+      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (kong() && (Heist.has(c, 'ghost') || c.veil)) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
       put(tag('pile'), H.pile, 3.5, '<b style="color:#ffe14a">🍌 ' + tr('BANANAS') + (g.camp > 0.05 && H.phase === 'play' ? ' · <em style="color:#ff6a4a;font-style:normal">⏱' + Math.max(0, Math.ceil(Heist.RING.stay - g.camp)) + '</em>' : '') + '</b>', !me.carry && me.state === 'alive');
       put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
       if (kong()) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);

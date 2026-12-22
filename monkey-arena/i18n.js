@@ -4,6 +4,65 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+coconuts stun him|椰子打晕它|नारियल उसे सुन्न करे|cocos que lo aturden|noix de coco étourdissantes|جوز هند يصعقه|নারকেল অবশ করে|cocos que atordoam
+boomerang stuns from far|回旋镖远距离打晕|दूर से बूमरैंग|bumerán de largo alcance|boomerang longue portée|مرتدة بعيدة المدى|দূর থেকে বুমেরাং|bumerangue de longe
+slingshot slows him|弹弓减慢它|गुलेल धीमा करे|tirachinas que lo frena|lance-pierre ralentissant|مقلاع يبطئه|গুলতি ধীর করে|estilingue que freia
+hammer flattens him|锤子砸扁它|हथौड़ा पटक दे|martillo que lo aplasta|marteau écraseur|مطرقة تسحقه|হাতুড়ি চ্যাপ্টা করে|martelo que achata
+rocket blasts him back|火箭把它轰退|रॉकेट पीछे उड़ाए|cohete que lo empuja|roquette qui le repousse|صاروخ يدفعه|রকেট পিছনে ছোড়ে|foguete que empurra
+ray freezes him|射线冻住它|किरण जमा दे|rayo que lo congela|rayon congélateur|شعاع يجمّده|রশ্মি জমিয়ে দেয়|raio que congela
+mud gun slows him|泥浆枪减慢它|कीचड़ बंदूक धीमा करे|pistola de barro|pistolet à boue|مسدس طين يبطئه|কাদা বন্দুক ধীর করে|arma de lama
+pie blinds him|派糊它一脸|पाई अंधा करे|tarta que lo ciega|tarte aveuglante|فطيرة تعميه|পাই অন্ধ করে|torta que cega
+cannon blasts a chimp|炮轰黑猩猩|तोप चिंपांज़ी उड़ाए|cañón contra chimpancés|canon anti-chimpanzé|مدفع يقذف شمبانزي|কামান শিম্পাঞ্জি ওড়ায়|canhão contra chimpanzé
+club swats chimps|棒打黑猩猩|गदा चिंपांज़ी मारे|garrote contra chimpancés|massue anti-chimpanzé|هراوة تضرب الشمبانزي|গদা শিম্পাঞ্জি মারে|porrete contra chimpanzés
+lasso drags a chimp|套索拖走黑猩猩|फंदा चिंपांज़ी खींचे|lazo que arrastra|lasso qui traîne|حبل يسحب شمبانزي|ফাঁস শিম্পাঞ্জি টানে|laço que arrasta
+bees hold chimps|蜜蜂困住黑猩猩|मधुमक्खियाँ रोकें|abejas que retienen|abeilles qui retiennent|نحل يوقفهم|মৌমাছি আটকায়|abelhas que seguram
+lightning stops a chimp|闪电定住黑猩猩|बिजली रोक दे|rayo que paraliza|foudre paralysante|برق يشلّه|বিদ্যুৎ থামায়|raio que paralisa
+TOO FAR AWAY|太远了|बहुत दूर|DEMASIADO LEJOS|TROP LOIN|بعيد جدًا|অনেক দূরে|LONGE DEMAIS
+climb faster|爬得更快|तेज़ चढ़ाई|trepa más rápido|grimpe plus vite|تسلق أسرع|দ্রুত চড়া|escala mais rápido
+jump again in the air|空中再跳一次|हवा में दोबारा कूद|salta otra vez en el aire|ressautez en l'air|قفزة ثانية في الهواء|হাওয়ায় আবার লাফ|pule de novo no ar
+slide much faster|滑得快得多|बहुत तेज़ फिसलन|deslizas mucho más rápido|glissade bien plus rapide|انزلاق أسرع بكثير|অনেক দ্রুত পিছলানো|desliza muito mais rápido
+grab the pile from farther|从更远处拿香蕉|दूर से केले पकड़ो|coge el montón desde lejos|saisissez le tas de plus loin|خذ الموز من بعيد|দূর থেকে কলা ধরা|pegue o monte de longe
+open crates faster|开箱更快|बक्से जल्दी खोलो|abre cajas antes|caisses ouvertes plus vite|فتح الصناديق أسرع|দ্রুত বাক্স খোলা|abre caixas mais rápido
+two more finds|再得两件道具|दो और चीज़ें|dos hallazgos más|deux trouvailles de plus|غرضان إضافيان|আরও দুটি জিনিস|mais dois achados
+break free when grabbed|被抓住时挣脱|पकड़ से छूटो|suéltate si te agarran|échappez à sa poigne|أفلت عند الإمساك|ধরা থেকে ছুটে যাও|solte-se quando agarrado
+survive a squash|被砸扁也能活|कुचलने से बचो|sobrevive a un aplastón|survit à un écrasement|انجُ من السحق|চাপা পড়েও বাঁচো|sobrevive a um esmagão
+all chimps faster|全体黑猩猩加速|सब चिंपांज़ी तेज़|todos más rápidos|tous les chimpanzés plus vite|كل الشمبانزي أسرع|সব শিম্পাঞ্জি দ্রুত|todos mais rápidos
+more time on the clock|增加时间|घड़ी में और समय|más tiempo|plus de temps|وقت إضافي|আরও সময়|mais tempo
+protects the whole troop|保护整个队伍|पूरी टोली की रक्षा|protege a todo el grupo|protège toute la troupe|يحمي الفريق كله|পুরো দলকে বাঁচায়|protege o bando todo
+bigger hideout|藏身处变大|बड़ा अड्डा|escondite más grande|planque plus grande|مخبأ أكبر|বড় আস্তানা|esconderijo maior
+locks the banana pile|锁住香蕉堆|केले के ढेर पर ताला|bloquea el montón|verrouille le tas|يقفل كومة الموز|কলার স্তূপে তালা|tranca o monte
+makes chimps drop bananas|让黑猩猩掉香蕉|चिंपांज़ी के केले गिराए|hace soltar plátanos|fait lâcher les bananes|يُسقط موز الشمبانزي|শিম্পাঞ্জির কলা ফেলায়|faz soltar bananas
+empties chimp pockets|清空黑猩猩的口袋|चिंपांज़ी की जेब खाली|vacía sus bolsillos|vide leurs poches|يفرغ جيوبهم|পকেট খালি করে|esvazia os bolsos
+chimps cannot use items|黑猩猩无法使用道具|चिंपांज़ी चीज़ें इस्तेमाल न कर सकें|sin usar objetos|objets interdits aux chimpanzés|لا يستطيعون استخدام الأغراض|শিম্পাঞ্জি জিনিস চালাতে পারে না|sem usar itens
+chimps grab slower|黑猩猩拿得更慢|चिंपांज़ी धीरे पकड़ें|agarran más lento|ils saisissent plus lentement|يمسكون أبطأ|শিম্পাঞ্জি ধীরে ধরে|pegam mais devagar
+knocked out chimps wait longer|出局的黑猩猩等更久|बाहर हुए देर से लौटें|los eliminados esperan más|les K.O. attendent plus|الخارجون ينتظرون أكثر|আউট হলে বেশি অপেক্ষা|nocauteados esperam mais
+less time for chimps|减少黑猩猩的时间|चिंपांज़ी का समय कम|menos tiempo para ellos|moins de temps pour eux|وقت أقل للشمبانزي|শিম্পাঞ্জির সময় কম|menos tempo para eles
+every step shakes|每一步都震动|हर कदम से धरती हिले|cada paso tiembla|chaque pas tremble|كل خطوة تهز|প্রতি পায়ে কাঁপন|cada passo treme
+leap again and again|可以连续跳扑|बार-बार छलाँग|salta una y otra vez|bonds à répétition|وثب متكرر|বারবার ঝাঁপ|salta várias vezes
+takes a banana back|拿回一根香蕉|एक केला वापस ले|recupera un plátano|reprend une banane|يستعيد موزة|একটি কলা ফেরত নেয়|pega uma banana de volta
+builds a bounce pad|放置弹跳垫|उछाल गद्दी बनाए|pone un trampolín|pose un trampoline|يبني منصة قفز|লাফানোর গদি বানায়|monta um trampolim
+builds a wall|建一堵墙|दीवार बनाए|levanta un muro|monte un mur|يبني جدارًا|দেয়াল বানায়|ergue um muro
+builds a climbing tower|建一座攀爬塔|चढ़ने की मीनार बनाए|levanta una torre|monte une tour|يبني برج تسلق|চড়ার মিনার বানায়|ergue uma torre
+lays a speed strip|铺加速带|तेज़ पट्टी बिछाए|pone una pista rápida|pose une piste rapide|يضع شريط سرعة|গতির পাটি পাতে|coloca uma pista rápida
+pours tar that slows him|倒焦油减慢它|उसे धीमा करने वाला तारकोल|vierte brea que lo frena|verse du goudron|يسكب قطرانًا يبطئه|আলকাতরা ঢেলে ধীর করে|despeja piche que o freia
+lays ice he slips on|铺冰让它滑倒|फिसलाने वाली बर्फ़|pone hielo resbaladizo|pose de la glace|يضع جليدًا ينزلق عليه|পিছলানোর বরফ পাতে|coloca gelo escorregadio
+hides a net that holds him|藏一张困住它的网|उसे फँसाने वाला जाल|esconde una red|cache un filet|يخفي شبكة تمسكه|আটকানোর জাল লুকায়|esconde uma rede
+builds a coconut thrower|建椰子投掷器|नारियल फेंकने वाला यंत्र|construye una catapulta de cocos|construit un lance-cocos|يبني قاذفة جوز هند|নারকেল ছোড়ার যন্ত্র|monta um lançador de cocos
+makes a smoke cloud to hide in|放烟雾藏身|छिपने को धुआँ|humo para esconderse|nuage de fumée|سحابة دخان للاختباء|লুকানোর ধোঁয়া|fumaça para se esconder
+raises a safe dome|升起安全罩|सुरक्षा गुंबद|alza una cúpula segura|dresse un dôme|يرفع قبة آمنة|নিরাপদ গম্বুজ|ergue uma cúpula segura
+buries a banana bomb|埋香蕉炸弹|केला बम दबाए|entierra una bomba platanera|enterre une mine banane|يدفن قنبلة موز|কলা বোমা পোঁতে|enterra uma mina banana
+puts up a scarecrow decoy|立稻草人诱饵|पुतला खड़ा करे|planta un espantapájaros|plante un épouvantail|ينصب فزّاعة|কাকতাড়ুয়া বসায়|arma um espantalho
+grows spikes|长出尖刺|काँटे उगाए|hace crecer pinchos|fait pousser des piques|ينبت أشواكًا|কাঁটা গজায়|faz crescer espinhos
+raises a rock wall|升起石墙|पत्थर की दीवार|alza un muro de roca|dresse un mur de roche|يرفع جدارًا صخريًا|পাথরের দেয়াল|ergue um muro de pedra
+makes a swamp that slows chimps|造沼泽减慢黑猩猩|चिंपांज़ी धीमे करने वाला दलदल|crea un pantano|crée un marais|يصنع مستنقعًا|শিম্পাঞ্জি ধীর করা জলা|cria um pântano
+plants a watching totem|立监视图腾|निगरानी स्तंभ|planta un tótem vigía|plante un totem guetteur|ينصب طوطم مراقبة|নজরদার স্তম্ভ|planta um totem vigia
+opens a geyser|打开喷泉|गर्म फव्वारा|abre un géiser|ouvre un geyser|يفتح نافورة حارة|গরম ফোয়ারা|abre um gêiser
+plants a chimp magnet|立黑猩猩磁铁|चिंपांज़ी चुंबक|planta un imán de chimpancés|plante un aimant à chimpanzés|ينصب مغناطيس شمبانزي|শিম্পাঞ্জি চুম্বক|planta um ímã de chimpanzés
+sets a cage|放置笼子|पिंजरा लगाए|coloca una jaula|pose une cage|ينصب قفصًا|খাঁচা পাতে|arma uma gaiola
+drops a timed boulder|扔定时巨石|समय वाला पत्थर गिराए|suelta una roca con mecha|lâche un rocher à retardement|يُسقط صخرة موقوتة|সময়-বাঁধা পাথর ফেলে|solta uma pedra com pavio
+grows grabbing vines|长出缠人藤蔓|पकड़ने वाली बेलें|hace crecer lianas|fait pousser des lianes|ينبت كرومًا ممسكة|জড়ানো লতা|faz crescer cipós
+lights a fire that speeds him|点火让它加速|उसे तेज़ करने वाली आग|enciende un fuego que lo acelera|allume un feu qui l'accélère|يشعل نارًا تسرّعه|গতি বাড়ানো আগুন|acende um fogo que o acelera
+There are 400 different finds: 250 for chimps and 150 for the gorilla. Some give you a power, others are weapons or build things like walls, bounce pads and traps. They go into your 4 slots. Use one with keys 1-4 or by tapping it.|共有 400 种道具：黑猩猩 250 种，大猩猩 150 种。有的给能力，有的是武器，有的建造墙、弹跳垫和陷阱。它们进入 4 个格子，按 1-4 或点击使用。|400 अलग चीज़ें हैं: चिंपांज़ी की 250, गोरिल्ला की 150। कुछ शक्ति देती हैं, कुछ हथियार हैं, कुछ दीवार, गद्दी और जाल बनाती हैं। ये 4 खानों में जाती हैं; 1-4 या छूकर इस्तेमाल करें।|Hay 400 hallazgos: 250 para chimpancés y 150 para el gorila. Unos dan poderes, otros son armas y otros construyen muros, trampolines y trampas. Van a tus 4 huecos; usa 1-4 o tócalos.|Il y a 400 trouvailles : 250 pour les chimpanzés, 150 pour le gorille. Certaines donnent un pouvoir, d'autres sont des armes ou construisent murs, trampolines et pièges. Touches 1-4 ou toucher.|هناك 400 غرض: 250 للشمبانزي و150 للغوريلا. بعضها يمنح قوة، وبعضها أسلحة، وبعضها يبني جدرانًا ومنصات قفز وفخاخًا. تذهب إلى 4 خانات؛ استخدم 1-4 أو المس.|৪০০ রকম জিনিস: শিম্পাঞ্জির ২৫০, গরিলার ১৫০। কিছু শক্তি দেয়, কিছু অস্ত্র, কিছু দেয়াল, গদি আর ফাঁদ বানায়। ৪টি ঘরে জমা হয়; ১-৪ বা ছুঁয়ে ব্যবহার করো।|São 400 achados: 250 para chimpanzés e 150 para o gorila. Uns dão poderes, outros são armas e outros constroem muros, trampolins e armadilhas. Vão para 4 espaços; use 1-4 ou toque.
 LAYOUT|布局|बनावट|DISEÑO|AGENCEMENT|التصميم|বিন্যাস|FORMATO
 CLASSIC|经典|क्लासिक|CLÁSICO|CLASSIQUE|كلاسيكي|ক্লাসিক|CLÁSSICO
 MAZE|迷宫|भूलभुलैया|LABERINTO|LABYRINTHE|المتاهة|গোলকধাঁধা|LABIRINTO

@@ -48,9 +48,69 @@ function build(side, table, pairs) {
 }
 build('c', CHIMP, 130 - Object.keys(CHIMP).length * 3);
 build('g', GORILLA, 70 - Object.keys(GORILLA).length * 3);
+/* a hundred more effects... (added after the first two hundred, so their numbers never change) */
+const CHIMP2 = {
+  climb: ['climb faster', 'Spider', 'Grips', [1.5, 2, 2.8], [9, 12, 15]],
+  air: ['jump again in the air', 'Winged', 'Anklets', [1, 1, 1], [9, 12, 15]],
+  slide: ['slide much faster', 'Greased', 'Board', [1.6, 2.4, 3.4], [9, 12, 15]],
+  arms: ['grab the pile from farther', 'Stretchy', 'Arms', [1.6, 2.1, 2.8], [10, 13, 16]],
+  open: ['open crates faster', 'Handy', 'Crowbar', [2, 3, 5], [12, 16, 20]],
+  lucky: ['two more finds', 'Lucky', 'Coin', [1, 2, 3], [0, 0, 0]],
+  escape: ['break free when grabbed', 'Slippery', 'Butter', [1, 1, 1], [9, 13, 17]],
+  second: ['survive a squash', 'Phoenix', 'Feather', [1, 1, 1], [10, 14, 18]],
+  rally: ['all chimps faster', 'Victory', 'Banner', [1.2, 1.3, 1.42], [6, 8, 10]],
+  time: ['more time on the clock', 'Golden', 'Hourglass', [10, 20, 30], [0, 0, 0]],
+  share: ['protects the whole troop', 'Guardian', 'Charm', [2, 3.5, 5], [0, 0, 0]],
+  den: ['bigger hideout', 'Roomy', 'Carpet', [1.4, 1.9, 2.5], [10, 14, 18]]
+};
+const GORILLA2 = {
+  lock: ['locks the banana pile', 'Heavy', 'Padlock', [4, 6, 9], [0, 0, 0]],
+  drop: ['makes chimps drop bananas', 'Booming', 'Gong', [25, 45, 90], [0, 0, 0]],
+  pocket: ['empties chimp pockets', 'Sneaky', 'Glove', [1, 2, 4], [0, 0, 0]],
+  hush: ['chimps cannot use items', 'Silent', 'Bell', [5, 8, 12], [0, 0, 0]],
+  butter: ['chimps grab slower', 'Sappy', 'Honey', [0.6, 0.45, 0.3], [9, 12, 15]],
+  sleep: ['knocked out chimps wait longer', 'Sleepy', 'Pillow', [3, 5, 8], [10, 14, 18]],
+  clock: ['less time for chimps', 'Ticking', 'Watch', [10, 18, 28], [0, 0, 0]],
+  stomp: ['every step shakes', 'Stomping', 'Anklet', [5.5, 7, 8.5], [6, 8, 10]],
+  spring: ['leap again and again', 'Spring', 'Heels', [1, 1, 1], [7, 10, 13]],
+  reclaim: ['takes a banana back', 'Greedy', 'Basket', [1, 2, 3], [0, 0, 0]]
+};
+/* ...and a hundred that build things */
+const CHIMP3 = {
+  bounce: ['builds a bounce pad', 'Springy', 'Trampoline'], wall: ['builds a wall', 'Sturdy', 'Barricade'], tower: ['builds a climbing tower', 'Tall', 'Lookout'],
+  pad: ['lays a speed strip', 'Zippy', 'Runway'], tar: ['pours tar that slows him', 'Gooey', 'Tar Pit'], ice: ['lays ice he slips on', 'Icy', 'Rink'],
+  net: ['hides a net that holds him', 'Hidden', 'Net'], turret: ['builds a coconut thrower', 'Coconut', 'Catapult'], smoke: ['makes a smoke cloud to hide in', 'Misty', 'Cloud'],
+  dome: ['raises a safe dome', 'Safe', 'Bunker'], mine: ['buries a banana bomb', 'Banana', 'Mine'], crow: ['puts up a scarecrow decoy', 'Straw', 'Scarecrow']
+};
+const GORILLA3 = {
+  spikes: ['grows spikes', 'Spiky', 'Patch'], rampart: ['raises a rock wall', 'Stone', 'Rampart'], swamp: ['makes a swamp that slows chimps', 'Murky', 'Swamp'],
+  eye: ['plants a watching totem', 'Watching', 'Totem'], geyser: ['opens a geyser', 'Boiling', 'Geyser'], magnet: ['plants a chimp magnet', 'Pulling', 'Post'],
+  cage: ['sets a cage', 'Iron', 'Cage'], bomb: ['drops a timed boulder', 'Ticking', 'Boulder'], vines: ['grows grabbing vines', 'Creeping', 'Vines'], fire: ['lights a fire that speeds him', 'Blazing', 'Bonfire']
+};
+const MADE = ['Small ', '', 'Giant '];
+function things(side, table, count) {
+  const keys = Object.keys(table);
+  for (const k of keys) for (let s = 0; s < 3; s++) { const e = table[k]; ITEMS.push({ side, name: MADE[s] + e[1] + ' ' + e[2], fx: [['make_' + k, s + 1]], t: 3, tags: [e[0]] }); }
+  const all = []; for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) all.push([keys[i], keys[j]]);
+  for (let n = keys.length * 3, at = 0; n < count; n++, at = (at + 37) % all.length) { const [a, b] = all[at]; ITEMS.push({ side, name: table[a][1] + ' ' + table[b][2] + ' Kit', fx: [['make_' + a, 2], ['make_' + b, 2]], t: 3, tags: [table[a][0], table[b][0]] }); }
+}
+build('c', CHIMP2, 60 - Object.keys(CHIMP2).length * 3);
+build('g', GORILLA2, 40 - Object.keys(GORILLA2).length * 3);
+things('c', CHIMP3, Object.keys(CHIMP3).length * 3);
+things('g', GORILLA3, Object.keys(GORILLA3).length * 3);
+/* ...and weapons: they stay in your slot, one shot per press, aimed for you at the other side */
+const WEAPONS = {
+  coconut: ['c', 'coconuts stun him', 'Coconut Blaster'], boomerang: ['c', 'boomerang stuns from far', 'Banana Boomerang'], sling: ['c', 'slingshot slows him', 'Slingshot'], hammer: ['c', 'hammer flattens him', 'Toy Hammer'],
+  rocket: ['c', 'rocket blasts him back', 'Banana Bazooka'], ray: ['c', 'ray freezes him', 'Freeze Ray'], mudgun: ['c', 'mud gun slows him', 'Mud Soaker'], pie: ['c', 'pie blinds him', 'Cream Pie'],
+  cannon: ['g', 'cannon blasts a chimp', 'Boulder Cannon'], club: ['g', 'club swats chimps', 'Tree Club'], lasso: ['g', 'lasso drags a chimp', 'Vine Lasso'], bees: ['g', 'bees hold chimps', 'Bee Jar'], zap: ['g', 'lightning stops a chimp', 'Storm Staff']
+};
+const ROUNDS = { c: [3, 5, 7], g: [3, 5] }, GRADE = ['Toy ', '', 'Golden '];
+for (const [k, [side, says, name]] of Object.entries(WEAPONS)) ROUNDS[side].forEach((n, s) => ITEMS.push({ side, name: GRADE[side === 'g' ? s + 1 : s] + name, fx: [['gun_' + k, s + 1]], t: 3, ammo: n, tags: [says] }));
 /* how much fuss opening it deserves: 2 a great prize (flash, blast, light), 1 a good one (sparks), 0 a small one (just the lid) */
-const GREAT = ['jet', 'ghost', 'double', 'launch', 'daze', 'rage', 'quake', 'freeze', 'throne', 'xray'], SMALL = ['jump', 'float', 'peel', 'tiny', 'haul', 'magnet', 'steady', 'recall', 'chill'];
+const GREAT = ['jet', 'ghost', 'double', 'launch', 'daze', 'rage', 'quake', 'freeze', 'throne', 'xray', 'lucky', 'second', 'time', 'reclaim', 'gun_rocket', 'gun_hammer', 'gun_zap', 'make_turret', 'make_dome', 'make_tower', 'make_rampart', 'make_cage'], SMALL = ['jump', 'float', 'peel', 'tiny', 'haul', 'magnet', 'steady', 'recall', 'chill', 'climb', 'slide', 'arms', 'open', 'den'];
 for (const it of ITEMS) it.tier = it.fx.some(f => GREAT.includes(f[0])) || it.name.startsWith('Mega ') ? 2 : it.fx.every(f => SMALL.includes(f[0])) ? 0 : 1;
+const used = new Set();
+for (const it of ITEMS) { let name = it.name, n = 2; while (used.has(name)) name = it.name + ' ' + n++; it.name = name; used.add(name); }
 const API = { ITEMS, CHIMP, GORILLA };
 if (typeof module !== 'undefined') module.exports = API; else root.Items = API;
 })(typeof window !== 'undefined' ? window : globalThis);
