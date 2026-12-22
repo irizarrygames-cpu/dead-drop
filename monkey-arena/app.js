@@ -131,12 +131,8 @@ const part = build => { const s = new Shape(); build(s); return mesh(s); };
 /* ---------- the monkey: brown, black shades, dark trousers, great big tan fists ---------- */
 const FUR = [0.34, 0.17, 0.055], FURD = [0.24, 0.115, 0.04], TAN = [0.77, 0.52, 0.22], TAND = [0.55, 0.34, 0.14], PANT = [0.11, 0.12, 0.19], BLACK = [0.015, 0.015, 0.02], WHITE = [0.9, 0.93, 0.95];
 const MONKEY = {
-  torso: part(s => {
-    s.blob([0, 0.5, 0.02], [0.52, 0.4, 0.36], FUR, 0, 8, 5);                 /* shoulders and back */
-    s.blob([0, 0.18, 0.04], [0.31, 0.32, 0.25], FUR, 0, 8, 5);
-    s.blob([0, 0.4, -0.23], [0.33, 0.29, 0.14], TAN, 0, 8, 5);               /* chest */
-    s.blob([0, 0.13, -0.17], [0.22, 0.2, 0.11], TAN, 0, 8, 4);
-  }),
+  torso: part(s => { s.blob([0, 0.18, 0.04], [0.31, 0.32, 0.25], FUR, 0, 8, 5); s.blob([0, 0.13, -0.17], [0.22, 0.2, 0.11], TAN, 0, 8, 4); }),          /* belly */
+  chest: part(s => { s.blob([0, 0.5, 0.02], [0.52, 0.4, 0.36], FUR, 0, 8, 5); s.blob([0, 0.4, -0.23], [0.33, 0.29, 0.14], TAN, 0, 8, 5); }),          /* shoulders, back and chest */
   hips: part(s => { s.blob([0, 0, 0.02], [0.33, 0.22, 0.26], PANT, 0, 8, 5); s.box([0, 0.13, -0.02], [0.52, 0.07, 0.44], [0.07, 0.07, 0.12]); }),
   head: part(s => {
     s.blob([0, 0.17, 0.03], [0.29, 0.3, 0.27], FUR, 0, 8, 6);
@@ -155,17 +151,15 @@ const MONKEY = {
     s.box([0, 0.245, -0.318], [0.07, 0.03, 0.035], BLACK, 4); s.box([0, 0.27, -0.31], [0.47, 0.03, 0.05], BLACK, 4);
   }),
   upper: part(s => { s.blob([0, -0.02, 0], [0.2, 0.2, 0.2], FUR, 0, 8, 4); s.limb([0, -0.04, 0], [0, -0.42, 0], 0.17, 0.125, FUR); }),
-  fore: part(s => {
-    s.limb([0, 0, 0], [0, -0.33, 0], 0.125, 0.17, FUR); s.limb([0, -0.28, 0], [0, -0.36, 0], 0.17, 0.155, FURD);
-    s.blob([0, -0.49, -0.02], [0.2, 0.17, 0.19], TAN, 0, 8, 4);              /* the fist */
-    for (let i = 0; i < 4; i++) s.box([-0.12 + i * 0.08, -0.55, -0.15], [0.066, 0.17, 0.13], i % 2 ? TAN : [0.7, 0.46, 0.19]);
-    s.limb([0.16, -0.43, -0.06], [0.17, -0.54, -0.16], 0.055, 0.045, TAN, 0, 5);
+  fore: part(s => { s.limb([0, 0, 0], [0, -0.33, 0], 0.125, 0.17, FUR); s.limb([0, -0.28, 0], [0, -0.36, 0], 0.17, 0.155, FURD); }),
+  hand: part(s => {          /* the fist, hinged at the wrist */
+    s.blob([0, -0.11, -0.02], [0.2, 0.17, 0.19], TAN, 0, 8, 4);
+    for (let i = 0; i < 4; i++) s.box([-0.12 + i * 0.08, -0.17, -0.15], [0.066, 0.17, 0.13], i % 2 ? TAN : [0.7, 0.46, 0.19]);
+    s.limb([0.16, -0.05, -0.06], [0.17, -0.16, -0.16], 0.055, 0.045, TAN, 0, 5);
   }),
   thigh: part(s => s.limb([0, 0.02, 0], [0, -0.22, 0], 0.17, 0.13, PANT)),
-  shin: part(s => {
-    s.limb([0, 0, 0], [0, -0.2, 0], 0.13, 0.11, PANT); s.blob([0, -0.27, -0.08], [0.15, 0.09, 0.22], TAN, 0, 8, 4);
-    for (let i = -1; i <= 1; i++) s.box([i * 0.085, -0.3, -0.27], [0.075, 0.09, 0.14], TAN);
-  })
+  shin: part(s => s.limb([0, 0, 0], [0, -0.2, 0], 0.13, 0.11, PANT)),
+  foot: part(s => { s.blob([0, -0.07, -0.08], [0.15, 0.09, 0.22], TAN, 0, 8, 4); for (let i = -1; i <= 1; i++) s.box([i * 0.085, -0.1, -0.27], [0.075, 0.09, 0.14], TAN); })
 };
 const HIP = 0.6;
 /* ---------- climbing: hands and feet take hold of real spots on the wall ---------- */
@@ -240,20 +234,22 @@ function gripWall(out, p, chest, root) {
     } else if (flat) hand = shimmy(g.hands[i], s, y + 1.8, 0.17, 0.54, i ? 0.5 : 0);
     else hand = move(g.hands[i], s, y + 2.15, 0.17, 0.85, 2.3, 0.66);
     const elbow = reach(sh, hand, ARM, add(add(times(tan, -s), [0, -0.7, 0]), times(away, 0.6)));
-    limbs.push([MONKEY.upper, segment(sh, elbow, ARM[0], away)], [MONKEY.fore, segment(elbow, hand, ARM[1], away)]);
+    const fore = segment(elbow, hand, ARM[1], away);
+    limbs.push([MONKEY.upper, segment(sh, elbow, ARM[0], away)], [MONKEY.fore, fore], [MONKEY.hand, chain(fore, trans(0, -0.38, 0), rx(g.hands[i].from ? -0.8 : 0.15))]);
     const hip = point(root, s * 0.21, -0.04, 0.05);
     let foot;
     if (p.mantle) { const knee = Math.sin(clamp((p.mantle.t - 0.35) / 0.65, 0, 1) * Math.PI); foot = [hip[0] - n[0] * (0.1 + knee * 0.3), hip[1] - 0.46 + knee * 0.35 * (i ? 1 : 0.2), hip[2] - n[1] * (0.1 + knee * 0.3)]; }
     else if (flat) foot = shimmy(g.feet[i], s, y + 0.2, 0.1, 0.34, i ? 0 : 0.5);
     else foot = move(g.feet[i], s, y + 0.42, 0.1, -0.08, 0.5, 0.34);
     const knee = reach(hip, foot, LEG, add(add(times(tan, -s), [0, 0.25, 0]), times(away, 0.5)));
-    limbs.push([MONKEY.thigh, segment(hip, knee, LEG[0], away)], [MONKEY.shin, segment(knee, foot, LEG[1], away)]);
+    const shin = segment(knee, foot, LEG[1], away);
+    limbs.push([MONKEY.thigh, segment(hip, knee, LEG[0], away)], [MONKEY.shin, shin], [MONKEY.foot, chain(shin, trans(0, -0.2, 0), rx(g.feet[i].from ? 0.8 : 0))]);
   });
   return body.concat(limbs);
 }
 /* where every joint is. a: arm swing and spread, e: elbow, l: leg, k: knee */
 function pose(p, t) {
-  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, headY: 0, twist: 0, ls: [0.12, 0.12], long: [1, 1], prone: 0 };
+  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, headY: 0, twist: 0, bend: 0, w: [0, 0], an: [0, 0], ls: [0.12, 0.12], long: [1, 1], prone: 0 };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
   if (p.roll > 0) {          /* a real tumble: dive onto the hands, curl up and go over one shoulder, come up on the feet */
     const k = 1 - p.roll / M.rollT, turn = clamp((k - 0.1) / 0.76, 0, 1), tuck = Math.min(1, k / 0.2, (1 - k) / 0.22), mixT = (a, b) => a + (b - a) * tuck;
@@ -293,7 +289,7 @@ function pose(p, t) {
 }
 const shown = { q: null, stretch: 1, sv: 0, face: 0 };
 /* the bits of him that stick out furthest, in each part's own space */
-const TIPS = new Map([[MONKEY.fore, [[0, -0.66, -0.16], [0, -0.45, -0.24], [0.2, -0.49, 0], [-0.2, -0.49, 0], [0, -0.45, 0.17]]], [MONKEY.head, [[0, -0.02, -0.44], [0, 0.52, 0.05], [0.36, 0.17, 0], [-0.36, 0.17, 0]]], [MONKEY.shin, [[0, -0.34, -0.34], [0, -0.34, 0.1]]], [MONKEY.upper, [[0, -0.42, 0]]], [MONKEY.torso, [[0.52, 0.5, 0], [-0.52, 0.5, 0], [0, 0.5, -0.38], [0, 0.5, 0.38], [0, 0.9, 0.05], [0, 0.18, 0.3]]], [MONKEY.hips, [[0, 0, 0.29], [0, -0.22, 0]]]]);
+const TIPS = new Map([[MONKEY.hand, [[0, -0.28, -0.16], [0, -0.07, -0.24], [0.2, -0.11, 0], [-0.2, -0.11, 0], [0, -0.07, 0.17]]], [MONKEY.head, [[0, -0.02, -0.44], [0, 0.52, 0.05], [0.36, 0.17, 0], [-0.36, 0.17, 0]]], [MONKEY.foot, [[0, -0.14, -0.34], [0, -0.14, 0.1]]], [MONKEY.upper, [[0, -0.42, 0]]], [MONKEY.chest, [[0.52, 0.5, 0], [-0.52, 0.5, 0], [0, 0.5, -0.38], [0, 0.5, 0.38], [0, 0.9, 0.05]]], [MONKEY.torso, [[0, 0.18, 0.3]]], [MONKEY.hips, [[0, 0, 0.29], [0, -0.22, 0]]]]);
 const tipPoints = parts => { const out = []; for (const [mesh, m] of parts) for (const [x, y, z] of TIPS.get(mesh) || []) out.push([m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]); return out; };
 /* slide the whole drawing of him clear of whatever any tip is poking into */
 function unclip(parts, p) {
@@ -320,16 +316,33 @@ function unclip(parts, p) {
   }
   return parts;
 }
+/* wrists, ankles and spine: they follow whatever the big joints are doing */
+function joints(q, p, t) {
+  const speed = Math.hypot(p.vel[0], p.vel[2]), both = v => [v, v];
+  if (p.roll > 0) { q.bend = -0.45; q.w = both(1); q.an = both(0.6); }
+  else if (p.climbing || p.mantle) { q.bend = Math.sin(p.pull * 6.283) * 0.14; q.w = both(0); q.an = both(0); }
+  else if (p.flip > 0) { q.bend = -0.5; q.w = both(0.8); q.an = both(0.7); }
+  else if (p.sliding) { q.bend = 0.26 + Math.sin(t * 9) * 0.08; q.w = [-0.6 + Math.sin(t * 13) * 0.5, -0.6 - Math.sin(t * 13) * 0.5]; q.an = both(1.25); }
+  else if (!p.grounded && p.airT > 0.1) { if (p.vel[1] > 0) { q.bend = 0.28; q.w = [-0.7, -0.4]; q.an = [0.9, 0.5]; } else { q.bend = -0.25; q.w = [Math.sin(t * 18) * 0.7, -Math.sin(t * 18) * 0.7]; q.an = [-0.45, -0.2]; } }
+  else if (speed > 1) {
+    const s = p.stride, k = clamp(speed / M.run, 0, 1);          /* the spine coils and whips, wrists and ankles flick through after */
+    q.bend = Math.sin(s + 0.9) * 0.24 * k; q.w = [Math.sin(s - 1.3) * 0.85 * k, Math.sin(s - 1.7) * 0.85 * k]; q.an = [-Math.sin(s - 0.9) * 0.75 * k, -Math.sin(s - 1.25) * 0.75 * k];
+  } else { const b = Math.sin(t * 2.6); q.bend = b * 0.06; q.w = [Math.sin(t * 2.6 - 1) * 0.16, Math.sin(t * 2.6 - 1.4) * 0.16]; q.an = both(0); if (q.e[0] > 1.2) { q.w = [(q.e[0] - 1.7) * 1.1, (q.e[1] - 1.7) * 1.1]; q.bend = 0.14; } }
+  return q;
+}
 function monkeyParts(p, t, dt) {
-  const want = pose(p, t); if (view === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
+  const want = joints(pose(p, t), p, t); if (view === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
   const k = 1 - Math.exp(-(p.climbing || p.mantle ? 14 : 26) * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
   if (!shown.v) shown.v = {};
   const STIFF = p.climbing || p.mantle ? 260 : 520, DAMP = 2 * (p.climbing || p.mantle ? 0.85 : 0.58) * Math.sqrt(STIFF), steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
-  const spring = (x, v, goal, key) => { for (let i = 0; i < steps; i++) { v[key] = (v[key] || 0) + ((goal - x) * STIFF - (v[key] || 0) * DAMP) * h; x += v[key] * h; } return x; };
+  const LOOSE = { e: 0.55, k: 0.6, w: 0.34, an: 0.36, head: 0.5, headY: 0.5, bend: 0.6, twist: 0.7 };
+  let soft = 1;
+  const spring = (x, v, goal, key) => { const stiff = STIFF * soft, damp = DAMP * Math.sqrt(soft) * (soft < 1 ? 0.85 : 1); for (let i = 0; i < steps; i++) { v[key] = (v[key] || 0) + ((goal - x) * stiff - (v[key] || 0) * damp) * h; x += v[key] * h; } return x; };
   const q = shown.q;
   for (const key in want) {
     if (key === 'spin') { q.spin = want.spin; continue; }
+    soft = p.climbing || p.mantle ? 1 : LOOSE[key] || 1;
     if (Array.isArray(want[key])) { const vel = shown.v[key] || (shown.v[key] = {}); q[key] = q[key].map((x, i) => Array.isArray(x) ? x.map((y, j) => spring(y, vel, want[key][i][j], i * 2 + j)) : spring(x, vel, want[key][i], i)); }
     else q[key] = spring(q[key], shown.v, want[key], key);
   }
@@ -352,15 +365,17 @@ function monkeyParts(p, t, dt) {
   shown.bank = lerp(shown.bank || 0, p.sliding ? clamp(p.turn, -1, 1) * 0.5 : 0, 1 - Math.exp(-12 * dt));
   root = chain(root, trans(0, -q.y, 0), rz(shown.bank + q.roll + shown.lean2), trans(0, q.y, 0));
   if (q.prone) root = chain(root, rx(q.prone));
-  const chest = chain(root, ry(q.twist), rx(q.lean));
-  out.push([MONKEY.hips, chain(root, ry(-q.twist * 0.6), rx(q.lean * 0.4))], [MONKEY.torso, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
+  const belly = chain(root, ry(q.twist * 0.3), rx(q.lean)), chest = chain(belly, trans(0, 0.3, 0.02), ry(q.twist * 0.7), rx(q.bend), trans(0, -0.3, -0.02));
+  out.push([MONKEY.hips, chain(root, ry(-q.twist * 0.6), rx(q.lean * 0.4))], [MONKEY.torso, belly], [MONKEY.chest, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
   if (p.climbing || p.mantle) return gripWall(out, p, chest, root);
   shown.grip = null;
   [-1, 1].forEach((s, i) => {
     const sh = chain(chest, trans(s * 0.56, 0.6, -0.04), rz(s * q.a[i][1]), rx(q.a[i][0]), scale(1, q.long[i], 1));
-    out.push([MONKEY.upper, sh], [MONKEY.fore, chain(sh, trans(0, -0.42, 0), rx(q.e[i]))]);
+    const fore = chain(sh, trans(0, -0.42, 0), rx(q.e[i]));
+    out.push([MONKEY.upper, sh], [MONKEY.fore, fore], [MONKEY.hand, chain(fore, trans(0, -0.38, 0), rx(q.w[i]))]);
     const hip = chain(root, trans(s * 0.21, -0.04, 0.05), rz(s * q.ls[i]), rx(q.l[i]));
-    out.push([MONKEY.thigh, hip], [MONKEY.shin, chain(hip, trans(0, -0.22, 0), rx(q.k[i]))]);
+    const shin = chain(hip, trans(0, -0.22, 0), rx(q.k[i]));
+    out.push([MONKEY.thigh, hip], [MONKEY.shin, shin], [MONKEY.foot, chain(shin, trans(0, -0.2, 0), rx(q.an[i]))]);
   });
   if (view === 1) {          /* through his own eyes: no head in the way, and the body sits just behind the camera */
     const back = p.climbing ? 0 : 0.34, bx = Math.sin(shown.face) * back, bz = Math.cos(shown.face) * back, own = out.filter(([mesh]) => mesh !== MONKEY.head);
