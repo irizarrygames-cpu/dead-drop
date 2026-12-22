@@ -253,7 +253,7 @@ function gripWall(out, p, chest, root) {
 }
 /* where every joint is. a: arm swing and spread, e: elbow, l: leg, k: knee */
 function pose(p, t) {
-  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, headY: 0, ls: [0.12, 0.12], long: [1, 1], prone: 0 };
+  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, headY: 0, twist: 0, ls: [0.12, 0.12], long: [1, 1], prone: 0 };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
   if (p.roll > 0) {          /* a real tumble: dive onto the hands, curl up and go over one shoulder, come up on the feet */
     const k = 1 - p.roll / M.rollT, turn = clamp((k - 0.1) / 0.76, 0, 1), tuck = Math.min(1, k / 0.2, (1 - k) / 0.22), mixT = (a, b) => a + (b - a) * tuck;
@@ -267,19 +267,31 @@ function pose(p, t) {
     q.lean = -0.12 + shake; q.head = 0.5 + shake; q.headY = -hand * r * 0.35; q.y = HIP - 0.04; q.roll = -hand * r * 0.1 + shake; }
   else if (p.sliding) {          /* the goal celebration: down on his knees, leaning back, arms flung up in a V */
     const w = Math.sin(t * 11) * 0.05;
-    q.y = 0.4; q.lean = 0.48; q.head = -0.22 + w; q.a = [[0.1 + w, 2.15], [0.1 - w, 2.15]]; q.e = [0.3, 0.3]; q.long = [1.08, 1.08]; q.l = [0.42, 0.42]; q.k = [-2, -2]; q.ls = [0.34, 0.34]; }
+    const pump = Math.sin(t * 9); q.y = 0.4 + pump * 0.015; q.lean = 0.48 + pump * 0.05; q.head = -0.3 + pump * 0.12; q.twist = Math.sin(t * 4.5) * 0.16; q.a = [[0.1 + w + pump * 0.2, 2.15 + pump * 0.18], [0.1 - w - pump * 0.2, 2.15 - pump * 0.18]]; q.e = [0.3 + Math.max(0, pump) * 0.6, 0.3 + Math.max(0, -pump) * 0.6]; q.long = [1.08, 1.08]; q.l = [0.42, 0.42]; q.k = [-2, -2]; q.ls = [0.34, 0.34]; }
   else if (!p.grounded && p.airT > 0.1) {
-    if (p.vel[1] > 0) { q.lean = -0.4; q.a = [[2.6, 0.5], [2.6, 0.5]]; q.e = [0.4, 0.4]; q.l = [1.3, 0.4]; q.k = [-1.7, -1]; }
+    if (p.vel[1] > 0) { const up = clamp(p.vel[1] / 12, 0, 1); q.lean = -0.25 - up * 0.3; q.head = 0.35; q.twist = 0.18 * up; q.a = [[2.3 + up * 0.7, 0.45], [1.5 + up * 0.4, 0.8]]; q.e = [0.25, 0.8]; q.l = [1.5, 0.15]; q.k = [-1.9, -0.6]; }
     else { q.lean = -0.45; q.a = [[1.6 + Math.sin(t * 16) * 0.25, 1.2], [1.6 - Math.sin(t * 16) * 0.25, 1.2]]; q.e = [0.35, 0.35]; q.l = [0.7, 0.9]; q.k = [-1, -1.2]; }
   } else if (speed > 1) {          /* a bounding knuckle gallop */
     const s = Math.sin(p.stride), c = Math.cos(p.stride), k = clamp(speed / M.run, 0, 1);
     q.lean = -0.3 - k * 0.55 + c * 0.09 * k; q.head = 0.2 + k * 0.5 - c * 0.07; q.y = HIP - 0.04 + (0.5 + 0.5 * s) * 0.13 * k;          /* a smooth rise and fall */
-    q.a = [[0.6 + s * 1.05 * k, 0.16], [0.6 + Math.sin(p.stride - 0.4) * 1.05 * k, 0.16]]; q.e = [0.15 + Math.max(0, c) * 0.8, 0.15 + Math.max(0, Math.cos(p.stride - 0.4)) * 0.8];
+    const fast = clamp((speed - M.run) / (M.sprint - M.run), 0, 1);          /* flat out: shoulders roll, elbows fly, head stays on the prize */
+    q.twist = Math.sin(p.stride - 0.2) * (0.09 + 0.13 * fast) * k; q.roll = c * (0.04 + 0.06 * fast) * k; q.headY = -q.twist * 0.8;
+    q.a = [[0.6 + s * (1.05 + 0.35 * fast) * k, 0.16 + Math.max(0, c) * 0.22 * fast], [0.6 + Math.sin(p.stride - 0.4) * (1.05 + 0.35 * fast) * k, 0.16 + Math.max(0, Math.cos(p.stride - 0.4)) * 0.22 * fast]]; q.e = [0.15 + Math.max(0, c) * 0.8, 0.15 + Math.max(0, Math.cos(p.stride - 0.4)) * 0.8];
     q.l = [0.5 - s * 0.95 * k, 0.5 - Math.sin(p.stride - 0.35) * 0.95 * k]; q.k = [-0.65 - Math.max(0, -c) * 1.1, -0.65 - Math.max(0, -c) * 1.1];
-  } else { q.y += Math.sin(t * 3) * 0.015; q.lean += Math.sin(t * 3) * 0.025; }
+  } else {
+    const breath = Math.sin(t * 2.6), idle = t - (shown.moved || 0), cycle = idle % 7;
+    q.y += breath * 0.022; q.lean += breath * 0.035; q.a = [[0.34 + breath * 0.04, 0.16 + breath * 0.04], [0.34 + breath * 0.04, 0.16 + breath * 0.04]];
+    q.headY = Math.sin(idle * 0.9) * 0.45 * clamp(idle - 0.8, 0, 1); q.head += Math.sin(idle * 1.7) * 0.07;
+    if (idle > 3 && cycle > 3 && cycle < 4.7) {          /* BOOM BOOM BOOM */
+      const beat = Math.sin((cycle - 3) * 17);
+      q.y = HIP + 0.07; q.lean = 0.14; q.head = 0.42; q.headY = beat * 0.08; q.twist = beat * 0.14;
+      q.a = [[0.95 + Math.max(0, beat) * 0.55, -0.12], [0.95 + Math.max(0, -beat) * 0.55, -0.12]]; q.e = [2.15 - Math.max(0, beat) * 0.6, 2.15 - Math.max(0, -beat) * 0.6];
+      if ((beat > 0) !== shown.thump) { shown.thump = beat > 0; beep(105, 55, 0.11, 'sine', 0.2); }
+    }
+  }
   return q;
 }
-const shown = { q: null, stretch: 1, face: 0 };
+const shown = { q: null, stretch: 1, sv: 0, face: 0 };
 /* the bits of him that stick out furthest, in each part's own space */
 const TIPS = new Map([[MONKEY.fore, [[0, -0.66, -0.16], [0, -0.45, -0.24], [0.2, -0.49, 0], [-0.2, -0.49, 0], [0, -0.45, 0.17]]], [MONKEY.head, [[0, -0.02, -0.44], [0, 0.52, 0.05], [0.36, 0.17, 0], [-0.36, 0.17, 0]]], [MONKEY.shin, [[0, -0.34, -0.34], [0, -0.34, 0.1]]], [MONKEY.upper, [[0, -0.42, 0]]], [MONKEY.torso, [[0.52, 0.5, 0], [-0.52, 0.5, 0], [0, 0.5, -0.38], [0, 0.5, 0.38], [0, 0.9, 0.05], [0, 0.18, 0.3]]], [MONKEY.hips, [[0, 0, 0.29], [0, -0.22, 0]]]]);
 const tipPoints = parts => { const out = []; for (const [mesh, m] of parts) for (const [x, y, z] of TIPS.get(mesh) || []) out.push([m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]); return out; };
@@ -312,11 +324,24 @@ function monkeyParts(p, t, dt) {
   const want = pose(p, t); if (view === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
   const k = 1 - Math.exp(-(p.climbing || p.mantle ? 14 : 26) * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
-  const mix = (a, b) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : lerp(a, b, k);
-  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll), headY: mix(shown.q.headY, want.headY), ls: mix(shown.q.ls, want.ls), long: mix(shown.q.long, want.long), prone: mix(shown.q.prone, want.prone) };
-  shown.stretch = lerp(shown.stretch, p.grounded || p.climbing || p.mantle ? 1 : clamp(1 + Math.abs(p.vel[1]) * 0.008, 1, 1.18), 1 - Math.exp(-14 * dt));
+  if (!shown.v) shown.v = {};
+  const STIFF = p.climbing || p.mantle ? 260 : 520, DAMP = 2 * (p.climbing || p.mantle ? 0.85 : 0.58) * Math.sqrt(STIFF), steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
+  const spring = (x, v, goal, key) => { for (let i = 0; i < steps; i++) { v[key] = (v[key] || 0) + ((goal - x) * STIFF - (v[key] || 0) * DAMP) * h; x += v[key] * h; } return x; };
+  const q = shown.q;
+  for (const key in want) {
+    if (key === 'spin') { q.spin = want.spin; continue; }
+    if (Array.isArray(want[key])) { const vel = shown.v[key] || (shown.v[key] = {}); q[key] = q[key].map((x, i) => Array.isArray(x) ? x.map((y, j) => spring(y, vel, want[key][i][j], i * 2 + j)) : spring(x, vel, want[key][i], i)); }
+    else q[key] = spring(q[key], shown.v, want[key], key);
+  }
+  /* squash and stretch bounces too */
+  const tall = p.grounded || p.climbing || p.mantle ? 1 + (p.roll > 0 ? Math.sin((1 - p.roll / M.rollT) * 6.283) * 0.14 : 0) : clamp(1 + Math.abs(p.vel[1]) * 0.011, 1, 1.22);
+  for (let i = 0; i < steps; i++) { shown.sv = (shown.sv || 0) + ((tall - shown.stretch) * 320 - shown.sv * 15) * h; shown.stretch = clamp(shown.stretch + shown.sv * h, 0.6, 1.4); }
+  if (Math.hypot(p.vel[0], p.vel[2]) > 0.5 || !p.grounded || p.roll > 0) shown.moved = t;
   if (view === 1 && !p.climbing && !p.mantle) shown.face = yaw;          /* first person: your body turns with you */
-  else shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-28 * dt));
+  else shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-22 * dt));
+  /* lean into the turns when running */
+  const turning = Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face));
+  shown.lean2 = lerp(shown.lean2 || 0, p.grounded && !p.sliding && p.roll <= 0 ? clamp(turning * 0.9, -0.3, 0.3) : 0, 1 - Math.exp(-9 * dt));
   const st = shown.stretch, wide = 1 / Math.sqrt(st), out = [];
   /* lie along the hill while sliding on it */
   let tilt = 0;
@@ -325,10 +350,10 @@ function monkeyParts(p, t, dt) {
   let root = chain(trans(p.pos[0], p.pos[1], p.pos[2]), ry(shown.face), rx(shown.tilt), scale(wide, st, wide), trans(0, q.y, 0));
   if (q.spin) root = chain(root, trans(0, 0.34, -0.16), rx(q.spin), trans(0, -0.34, 0.16));
   shown.bank = lerp(shown.bank || 0, p.sliding ? clamp(p.turn, -1, 1) * 0.5 : 0, 1 - Math.exp(-12 * dt));
-  root = chain(root, trans(0, -q.y, 0), rz(shown.bank + q.roll), trans(0, q.y, 0));
+  root = chain(root, trans(0, -q.y, 0), rz(shown.bank + q.roll + shown.lean2), trans(0, q.y, 0));
   if (q.prone) root = chain(root, rx(q.prone));
-  const chest = chain(root, rx(q.lean));
-  out.push([MONKEY.hips, chain(root, rx(q.lean * 0.4))], [MONKEY.torso, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
+  const chest = chain(root, ry(q.twist), rx(q.lean));
+  out.push([MONKEY.hips, chain(root, ry(-q.twist * 0.6), rx(q.lean * 0.4))], [MONKEY.torso, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
   if (p.climbing || p.mantle) return gripWall(out, p, chest, root);
   shown.grip = null;
   [-1, 1].forEach((s, i) => {
@@ -473,6 +498,7 @@ function buildWorld(L) {
 const speedEl = document.getElementById('speed'), gripEl = document.getElementById('grip'), gripFill = gripEl.firstElementChild;
 const glide = [0, 0, 0];
 let fpBack = 0, lastN = [0, 0];
+let lastBeat = 0, rolling = false;
 let low = 0, fovNow = 1.02, lastEye = [0, 0, 0], lastBody = [];
 let G, seed = 1 + (Math.random() * 1e6 | 0), yaw = 0, pitch = -0.22, view = 3, camDist = 6, camY = 0, clock = 0, acc = 0, last = 0, prev = null;
 const fx = [];
@@ -512,7 +538,7 @@ function slideFx(dt) {
 function react(e) {
   if (e.k === 'jump') { beep(260, 720, 0.14, 'square', 0.06); puff(5); }
   if (e.k === 'kick') { beep(340, 960, 0.14, 'square', 0.06); puff(8); }
-  if (e.k === 'land') { beep(150, 50, 0.12, 'sine', 0.2); puff(Math.min(20, e.v), 'dust', 6, 0.8); puff(Math.min(10, e.v / 2), 'grass', 5, 4); shake = Math.max(shake, clamp((e.v - 12) / 30, 0, 0.8)); shown.stretch = 1 - clamp(e.v / 75, 0.08, 0.35); }
+  if (e.k === 'land') { beep(150, 50, 0.12, 'sine', 0.2); puff(Math.min(20, e.v), 'dust', 6, 0.8); puff(Math.min(10, e.v / 2), 'grass', 5, 4); shake = Math.max(shake, clamp((e.v - 12) / 30, 0, 0.8)); shown.stretch = 1 - clamp(e.v / 60, 0.1, 0.4); shown.sv = 0; }
   if (e.k === 'slide') { beep(520, 160, 0.25, 'sawtooth', 0.04); puff(14, 'dust', 5); puff(8, 'grass', 6, 4); }
   if (e.k === 'roll') { beep(420, 110, 0.22, 'sawtooth', 0.05); puff(12, 'dust', 5, 1); puff(5, 'grass', 4, 3); }
   if (e.k === 'slideEnd') { held.slide = false; document.getElementById('slide').classList.remove('on'); puff(5); }
@@ -672,6 +698,11 @@ function tick(dt) {
       if (Math.hypot(d[0], d[2]) > 0.18 || d[1] > 0.18) { for (let i = 0; i < 3; i++) glide[i] = clamp(glide[i] - (i === 1 ? Math.max(0, d[i]) : d[i]), -1.2, 1.2); prev = G.p.pos.slice(); } }
     for (let i = 0; i < 3; i++) glide[i] *= Math.exp(-14 * M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
   slideFx(dt);
+  { const q = G.p, fastNow = Math.hypot(q.vel[0], q.vel[2]), beat = Math.floor(q.stride / Math.PI);
+    if (q.grounded && !q.sliding && q.roll <= 0 && fastNow > 8 && beat !== lastBeat) { puff(fastNow > 13 ? 6 : 2, 'dust', 2.5, 1.3, 0.4); if (fastNow > 13) puff(3, 'grass', 3, 3, 0.45); beep(95, 55, 0.07, 'sine', fastNow > 13 ? 0.09 : 0.04); }
+    lastBeat = beat;
+    if (rolling && q.roll <= 0 && q.grounded) { puff(14, 'dust', 4.5, 0.8, 0.45); beep(130, 50, 0.13, 'sine', 0.18); shown.stretch = 0.78; shown.sv = 0; }
+    rolling = q.roll > 0; }
   const g = G.p.grip / M.grip; gripEl.style.opacity = g < 0.995 ? 1 : 0; gripFill.style.width = g * 100 + '%'; gripFill.style.background = g < 0.28 ? '#ff4a3a' : '#8ff05a';
   if (G.p.grounded && !G.p.sliding && Math.hypot(G.p.vel[0], G.p.vel[2]) > 13 && Math.random() < dt * 22) puff(1, 'dust', 1.5, 1, 0.4);
   const s = Math.hypot(G.p.vel[0], G.p.vel[2]); speedEl.style.opacity = s > 18 ? 1 : 0; if (s > 18) speedEl.textContent = Math.round(s * 3.6) + ' KM/H';
