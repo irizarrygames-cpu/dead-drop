@@ -50,7 +50,7 @@ void main(){
 const fullVS = `out vec2 vUv; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUv=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`;
 const inkProg = program(fullVS, `
 in vec2 vUv; uniform sampler2D uTex; uniform sampler2D uDepth; uniform vec2 uPx; uniform float uInk, uSpeed, uTime; out vec4 o;
-float z(vec2 p){ float d=texture(uDepth,p).r*2.0-1.0; return 2.0*0.1*400.0/(400.1-d*399.9); }
+float z(vec2 p){ float d=texture(uDepth,p).r*2.0-1.0; return 2.0*0.06*400.0/(400.06-d*399.94); }
 void main(){
   vec3 c=texture(uTex,vUv).rgb; float m=z(vUv), e=0.0;
   for(int i=0;i<4;i++){ vec2 k=(i==0?vec2(1,0):i==1?vec2(0,1):i==2?vec2(1,1):vec2(1,-1))*uPx*uInk;
@@ -157,18 +157,19 @@ function pose(p, t) {
   const speed = Math.hypot(p.vel[0], p.vel[2]);
   if (p.roll > 0) { const k = 1 - p.roll / M.rollT; q.y = 0.46; q.spin = -(k * k * (3 - 2 * k)) * 6.283; q.lean = -0.9; q.head = -0.55; q.a = [[1.35, 0.2], [1.35, 0.2]]; q.e = [1.9, 1.9]; q.l = [2.15, 2.15]; q.k = [-2.4, -2.4]; }
   else if (p.flip > 0) { q.spin = -(1 - p.flip / 0.45) * 6.283; q.a = [[1.4, 0.3], [1.4, 0.3]]; q.e = [1.6, 1.6]; q.l = [1.9, 1.9]; q.k = [-2.2, -2.2]; }
-  else if (p.mantle) { const m = p.mantle.t, push = clamp(m / 0.65, 0, 1), knee = Math.sin(clamp((m - 0.4) / 0.6, 0, 1) * Math.PI); q.lean = -0.2 - Math.sin(m * Math.PI) * 0.9; q.head = 0.5 * (1 - m); q.a = [[2.9 - push * 2.3, 0.35], [2.9 - push * 2.3, 0.35]]; q.e = [Math.sin(push * Math.PI) * 1.8, Math.sin(push * Math.PI) * 1.8]; q.l = [0.45 + knee * 1.7, 0.3]; q.k = [-0.7 - knee * 1.5, -0.6]; }
+  else if (p.mantle) { const m = p.mantle.t, push = clamp(m / 0.7, 0, 1), knee = Math.sin(clamp((m - 0.4) / 0.6, 0, 1) * Math.PI); q.lean = -0.2 - Math.sin(m * Math.PI) * 0.9; q.head = 0.5 * (1 - m); q.a = [[2.9 - push * 2.3, 0.35], [2.9 - push * 2.3, 0.35]]; q.e = [Math.sin(push * Math.PI) * 1.8, Math.sin(push * Math.PI) * 1.8]; q.l = [0.45 + knee * 1.7, 0.3]; q.k = [-0.7 - knee * 1.5, -0.6]; }
   else if (p.climbing) {
     const k = p.pull % 1, hand = Math.floor(p.pull) % 2, ease = x => x * x * (3 - 2 * x), r = k < 0.35 ? ease(k / 0.35) : 1 - ease((k - 0.35) / 0.65), shake = p.grip < 28 ? Math.sin(t * 47) * 0.09 : 0;
-    q.lean = 0.08 - (1 - r) * 0.2 + shake; q.head = 0.55 * r - 0.1 + shake; q.y = HIP - 0.13 * r; q.roll = (hand ? -1 : 1) * r * 0.2 + shake * 0.6;
+    q.lean = 0.06 - (1 - r) * 0.1 + shake; q.head = 0.35 * r + 0.1 + shake; q.y = HIP - 0.08 * r; q.roll = (hand ? -1 : 1) * r * 0.14 + shake * 0.6;
     /* arms and legs thrown wide: overhead a minus spread is what points outwards */
     for (const i of [0, 1]) { const me = i === hand, u = me ? r : 0, step = me ? 0 : r;
-      q.a[i] = [1.9 + u * 1.2, -(0.95 - u * 0.5)]; q.e[i] = 0.9 - u * 0.9 + (me ? 0 : shake); q.long[i] = 1.12 + u * 0.38;
-      q.l[i] = 0.25 + step * 1.35; q.k[i] = -0.35 - step * 1.5; q.ls[i] = 0.55 + step * 0.45; }
+      q.a[i] = [2.6 + u * 0.5, -(0.85 - u * 0.45)]; q.e[i] = 0.55 - u * 0.5 + (me ? 0 : shake); q.long[i] = 1.08 + u * 0.3;
+      q.l[i] = 0.15 + step * 0.85; q.k[i] = -0.4 - step * 1.1; q.ls[i] = 0.55 + step * 0.4;
+      if (view === 1) { q.a[i] = [1.85 + u * 0.65, 0.12]; q.e[i] = 0.45 - u * 0.35; q.long[i] = 1 + u * 0.1; } }
   }
-  else if (p.sliding) {          /* belly down, fists out in front, legs straight behind: Superman */
-    const w = Math.sin(t * 13) * 0.04;
-    q.y = 0.56; q.prone = -1.38; q.lean = 0; q.head = 1.3; q.a = [[3.28 + w, -0.14], [3.28 - w, -0.14]]; q.e = [0.04, 0.04]; q.long = [1.18, 1.18]; q.l = [-0.12 - w, -0.12 + w]; q.k = [-0.12, -0.12]; q.ls = [0.16, 0.16]; }
+  else if (p.sliding) {          /* the goal celebration: down on his knees, leaning back, arms flung up in a V */
+    const w = Math.sin(t * 11) * 0.05;
+    q.y = 0.4; q.lean = 0.48; q.head = -0.22 + w; q.a = [[0.1 + w, 2.15], [0.1 - w, 2.15]]; q.e = [0.3, 0.3]; q.long = [1.08, 1.08]; q.l = [0.42, 0.42]; q.k = [-2, -2]; q.ls = [0.34, 0.34]; }
   else if (!p.grounded && p.airT > 0.1) {
     if (p.vel[1] > 0) { q.lean = -0.4; q.a = [[2.6, 0.5], [2.6, 0.5]]; q.e = [0.4, 0.4]; q.l = [1.3, 0.4]; q.k = [-1.7, -1]; }
     else { q.lean = -0.45; q.a = [[1.6 + Math.sin(t * 16) * 0.25, 1.2], [1.6 - Math.sin(t * 16) * 0.25, 1.2]]; q.e = [0.35, 0.35]; q.l = [0.7, 0.9]; q.k = [-1, -1.2]; }
@@ -181,13 +182,43 @@ function pose(p, t) {
   return q;
 }
 const shown = { q: null, stretch: 1, face: 0 };
+/* the bits of him that stick out furthest, in each part's own space */
+const TIPS = new Map([[MONKEY.fore, [[0, -0.66, -0.16], [0, -0.45, -0.24], [0.2, -0.49, 0], [-0.2, -0.49, 0], [0, -0.45, 0.17]]], [MONKEY.head, [[0, -0.02, -0.44], [0, 0.52, 0.05], [0.36, 0.17, 0], [-0.36, 0.17, 0]]], [MONKEY.shin, [[0, -0.34, -0.34], [0, -0.34, 0.1]]], [MONKEY.upper, [[0, -0.42, 0]]], [MONKEY.torso, [[0.52, 0.5, 0], [-0.52, 0.5, 0], [0, 0.5, -0.38], [0, 0.5, 0.38]]]]);
+const tipPoints = parts => { const out = []; for (const [mesh, m] of parts) for (const [x, y, z] of TIPS.get(mesh) || []) out.push([m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]); return out; };
+/* slide the whole drawing of him clear of whatever any tip is poking into */
+function unclip(parts, p) {
+  if (p.mantle) return parts;
+  const L = G.L, gap = 0.04;
+  for (let pass = 0; pass < 2; pass++) {
+    let xa = 0, xb = 0, za = 0, zb = 0, up = 0;
+    const move = (dx, dz) => { xa = Math.max(xa, dx); xb = Math.min(xb, dx); za = Math.max(za, dz); zb = Math.min(zb, dz); };
+    for (const [x, y, z] of tipPoints(parts)) {
+      const lim = HALF - gap; if (x > lim) move(lim - x, 0); if (x < -lim) move(-lim - x, 0); if (z > lim) move(0, lim - z); if (z < -lim) move(0, -lim - z);
+      for (const b of L.boxes) {
+        if (y <= b.y0 || y >= b.y1 || x <= b.x0 - gap || x >= b.x1 + gap || z <= b.z0 - gap || z >= b.z1 + gap) continue;
+        /* out of the face he himself is standing off */
+        if (p.pos[0] <= b.x0) move(b.x0 - gap - x, 0); else if (p.pos[0] >= b.x1) move(b.x1 + gap - x, 0); else if (p.pos[2] <= b.z0) move(0, b.z0 - gap - z); else if (p.pos[2] >= b.z1) move(0, b.z1 + gap - z);
+      }
+      for (const c of L.cyls) {
+        if (y <= c.y0 || y >= c.y1 || Math.hypot(x - c.x, z - c.z) >= c.r + gap) continue;
+        const nx = p.pos[0] - c.x, nz = p.pos[2] - c.z, n = Math.hypot(nx, nz) || 1, need = c.r + gap - ((x - c.x) * nx + (z - c.z) * nz) / n; move(nx / n * need, nz / n * need);
+      }
+      if (!p.climbing) up = Math.max(up, Math.min(0.5, Arena.height(L, x, z) - y));
+    }
+    const dx = xa + xb, dz = za + zb; if (Math.abs(dx) + Math.abs(dz) + up < 0.005) break;
+    for (const [, m] of parts) { m[12] += dx; m[13] += up; m[14] += dz; }
+  }
+  return parts;
+}
 function monkeyParts(p, t, dt) {
-  const want = pose(p, t), k = 1 - Math.exp(-26 * dt);          /* snaps into each pose, with no mush */
+  const want = pose(p, t); if (view === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
+  const k = 1 - Math.exp(-(p.climbing || p.mantle ? 14 : 26) * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
   const mix = (a, b) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : lerp(a, b, k);
   const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll), ls: mix(shown.q.ls, want.ls), long: mix(shown.q.long, want.long), prone: mix(shown.q.prone, want.prone) };
   shown.stretch = lerp(shown.stretch, p.grounded || p.climbing || p.mantle ? 1 : clamp(1 + Math.abs(p.vel[1]) * 0.008, 1, 1.18), 1 - Math.exp(-14 * dt));
-  shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-28 * dt));
+  if (view === 1 && !p.climbing && !p.mantle) shown.face = yaw;          /* first person: your body turns with you */
+  else shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-28 * dt));
   const st = shown.stretch, wide = 1 / Math.sqrt(st), out = [];
   /* lie along the hill while sliding on it */
   let tilt = 0;
@@ -206,7 +237,12 @@ function monkeyParts(p, t, dt) {
     const hip = chain(root, trans(s * 0.21, -0.04, 0.05), rz(s * q.ls[i]), rx(q.l[i]));
     out.push([MONKEY.thigh, hip], [MONKEY.shin, chain(hip, trans(0, -0.22, 0), rx(q.k[i]))]);
   });
-  return out;
+  if (view === 1) {          /* through his own eyes: no head in the way, and the body sits just behind the camera */
+    const back = p.climbing ? 0 : 0.34, bx = Math.sin(shown.face) * back, bz = Math.cos(shown.face) * back, own = out.filter(([mesh]) => mesh !== MONKEY.head);
+    for (const [, m] of own) { m[12] += bx; m[14] += bz; }
+    return unclip(own, p);
+  }
+  return unclip(out, p);
 }
 
 /* ---------- the arena ---------- */
@@ -217,13 +253,13 @@ const BITS = { dust, grass: part(s => s.box([0, 0, 0], [0.12, 0.05, 0.2], [0.4, 
 const skid = part(s => s.quad([-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [0.05, 0.1, 0.03], 4));
 const trail = [];
 let rush = 0, shake = 0, roll = 0;
-function tree(s, x, y, z, r, top, leaf, R) {
+function tree(s, x, y, z, r, top, leaf, R, crown) {
   const trunk = [0.3, 0.17, 0.15];
   s.limb([x, y - 0.5, z], [x, top, z], r * 1.12, r * 0.82, trunk, 0, 7);
   for (let i = 0; i < 4; i++) { const a = i * 1.57 + R(); s.limb([x, y + 0.7, z], [x + Math.cos(a) * r * 1.9, y - 0.2, z + Math.sin(a) * r * 1.9], r * 0.4, r * 0.15, trunk, 0, 5); }
-  const G1 = [0.09, 0.22, 0.1], G2 = [0.15, 0.31, 0.09];
+  const G1 = [0.09, 0.22, 0.1], G2 = [0.15, 0.31, 0.09]; s = crown || s;
   s.blob([x, top - 0.45, z], [leaf, 1.05, leaf], G1, 3, 10, 5, 0.1, R);
-  for (let i = 0; i < 5; i++) { const a = i * 1.26 + R(); s.blob([x + Math.cos(a) * leaf * 0.68, top - 0.8 - R() * 0.5, z + Math.sin(a) * leaf * 0.68], [leaf * 0.5, leaf * 0.36, leaf * 0.5], i % 2 ? G1 : G2, 3, 7, 4, 0.16, R); }
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + R(); s.blob([x + Math.cos(a) * leaf * 0.68, top - 0.55 - R() * 0.4, z + Math.sin(a) * leaf * 0.68], [leaf * 0.5, Math.min(0.75, leaf * 0.3), leaf * 0.5], i % 2 ? G1 : G2, 3, 7, 4, 0.16, R); }
   s.blob([x, top - 0.1, z], [leaf * 0.62, 0.6, leaf * 0.62], G2, 3, 8, 4, 0.12, R);
 }
 function buildWorld(L) {
@@ -252,7 +288,7 @@ function buildWorld(L) {
     else { const h = 2 + R() * 4; s.box(at(1.4, WALL + h / 2), [2.6, h, 2.6], [0.45, 0.5, 0.48], 2); }
     if (R() < 0.7) { const p = at(-0.2, 0); s.blob([p[0], 0.8, p[2]], [2 + R() * 2, 1.6 + R() * 2.5, 2 + R() * 2], [0.11, 0.26, 0.13], 3, 8, 5, 0.18, R); }
   }
-  L.cyls.forEach((c, i) => tree(s, c.x, c.y0 + 1, c.z, c.r, c.y1, L.discs[i].r, R));
+  const crowns = L.cyls.map((c, i) => { const crown = new Shape(); tree(s, c.x, c.y0 + 1, c.z, c.r, c.y1, L.discs[i].r, R, crown); return mesh(crown); });
   /* tufts and pebbles */
   for (let i = 0; i < 900; i++) {
     const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = Arena.height(L, x, z);
@@ -260,15 +296,17 @@ function buildWorld(L) {
     else if (i % 31 === 1) { const col = R() < 0.5 ? [1, 0.82, 0.15] : [1, 0.45, 0.55]; s.box([x, y + 0.34, z], [0.2, 0.12, 0.2], col, 4); s.box([x, y + 0.16, z], [0.05, 0.3, 0.05], [0.2, 0.35, 0.1]); }
     else for (let k = 0; k < 5; k++) { const a = k * 1.3 + R(), bx = x + Math.cos(a) * 0.14, bz = z + Math.sin(a) * 0.14; s.tri([bx - 0.06, y, bz], [bx + 0.06, y, bz], [bx + Math.cos(a) * 0.18, y + 0.25 + R() * 0.3, bz + Math.sin(a) * 0.18], [0.27, 0.44, 0.1], 4); }
   }
-  return mesh(s);
+  return { ground: mesh(s), crowns };
 }
 
 /* ---------- a run ---------- */
 const speedEl = document.getElementById('speed'), gripEl = document.getElementById('grip'), gripFill = gripEl.firstElementChild;
-let low = 0, fovNow = 1.02;
+const glide = [0, 0, 0];
+let fpBack = 0, lastN = [0, 0];
+let low = 0, fovNow = 1.02, lastEye = [0, 0, 0], lastBody = [];
 let G, seed = 1 + (Math.random() * 1e6 | 0), yaw = 0, pitch = -0.22, view = 3, camDist = 6, camY = 0, clock = 0, acc = 0, last = 0, prev = null;
 const fx = [];
-function newMap(s) { seed = s; G = Arena.createGame(seed); if (world) drop(world); world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; shown.q = null; }
+function newMap(s) { seed = s; G = Arena.createGame(seed); if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; shown.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null;
 function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur); }
@@ -382,41 +420,57 @@ function resize() {
 }
 const identity = ident();
 function draw(m, model) { gl.uniformMatrix4fv(worldProg.u('uModel'), false, model || identity); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
+/* is this spot inside something you could see the inside of? */
+function inSolid(x, y, z, m) {
+  const L = G.L;
+  return Math.abs(x) > HALF - m || Math.abs(z) > HALF - m || y < Arena.height(L, x, z) + m
+    || L.boxes.some(b => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m && y > b.y0 && y < b.y1 + m)
+    || L.cyls.some(c => y > c.y0 && y < c.y1 + m && Math.hypot(x - c.x, z - c.z) < c.r + m);
+}
 /* how far the camera can sit before something is in the way */
 function clearDist(from, dir, far) {
-  for (let t = 0.5; t <= far; t += 0.25) {
-    const x = from[0] + dir[0] * t, y = from[1] + dir[1] * t, z = from[2] + dir[2] * t;
-    if (Math.abs(x) > HALF - 0.4 || Math.abs(z) > HALF - 0.4 || y < Arena.height(G.L, x, z) + 0.35 || G.L.boxes.some(b => x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3 && y > b.y0 && y < b.y1 + 0.3)) return Math.max(1.2, t - 0.4);
-  }
+  for (let t = 0.1; t <= far; t += 0.12) if (inSolid(from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t, 0.38)) return Math.max(0, t - 0.15);
   return far;
 }
 function render(dt, p) {
   resize();
   const speed = Math.hypot(p.vel[0], p.vel[2]), dir = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
-  camY = lerp(camY, p.pos[1], 1 - Math.exp(-(p.grounded ? 18 : 10) * dt));
+  camY = lerp(camY, p.pos[1], 1 - Math.exp(-(p.grounded ? 18 : p.climbing || p.mantle ? 6 : 10) * dt));
   let eye;
-  if (view === 3) { low = lerp(low, p.sliding ? 0.55 : 0, 1 - Math.exp(-7 * dt)); const head = [p.pos[0], camY + 1.75 - low, p.pos[2]], want = clearDist(head, times(dir, -1), zoom + clamp((speed - 11) * 0.12, 0, 2.2)); camDist = want < camDist ? want : lerp(camDist, want, 1 - Math.exp(-6 * dt)); eye = add(head, times(dir, -camDist)); }
-  else eye = [p.pos[0] + dir[0] * 0.3, p.pos[1] + (p.sliding ? 0.9 : 1.55), p.pos[2] + dir[2] * 0.3];
+  if (view === 3) { low = lerp(low, p.sliding ? 0.55 : 0, 1 - Math.exp(-7 * dt)); const head = [p.pos[0], Math.max(camY + 1.75 - low, p.pos[1] + 0.9), p.pos[2]]; if (inSolid(head[0], head[1], head[2], 0.38)) head[1] = p.pos[1] + 1; const want = clearDist(head, times(dir, -1), zoom + clamp((speed - 11) * 0.12, 0, 2.2)); camDist = want < camDist ? want : lerp(camDist, want, 1 - Math.exp(-6 * dt)); eye = add(head, times(dir, -camDist)); }
+  else {
+    camDist = 0; eye = [p.pos[0], p.pos[1] + (p.sliding ? 1.3 : 1.75), p.pos[2]];
+    const n = p.climbing && p.wall ? p.wall.n : [0, 0]; fpBack = lerp(fpBack, p.climbing ? 0.55 : 0, 1 - Math.exp(-10 * dt));
+    if (p.climbing) lastN = n; const bx = eye[0] + lastN[0] * fpBack, bz = eye[2] + lastN[1] * fpBack; if (!inSolid(bx, eye[1], bz, 0.15)) { eye[0] = bx; eye[2] = bz; }
+  }
   const asp = target.w / target.h; fovNow = lerp(fovNow, clamp(1.02 + (speed - 11) * 0.02, 1.02, 1.45), 1 - Math.exp(-7 * dt));
   shake *= Math.exp(-9 * dt); roll = lerp(roll, p.sliding ? -clamp(p.turn, -1, 1) * 0.06 : 0, 1 - Math.exp(-6 * dt));
-  const jit = shake * 0.12 + rush * 0.012; eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
+  const jit = view === 1 || camDist < 1 ? 0 : shake * 0.12 + rush * 0.012; eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
   const fov = fovNow * (asp < 1 ? 1.3 : 1), flatR = norm(cross(dir, [0, 1, 0])), flatU = cross(flatR, dir), right = add(times(flatR, Math.cos(roll)), times(flatU, Math.sin(roll))), up = cross(right, dir);
   const look = new Float32Array([right[0], up[0], -dir[0], 0, right[1], up[1], -dir[1], 0, right[2], up[2], -dir[2], 0, -(right[0] * eye[0] + right[1] * eye[1] + right[2] * eye[2]), -(up[0] * eye[0] + up[1] * eye[1] + up[2] * eye[2]), dir[0] * eye[0] + dir[1] * eye[1] + dir[2] * eye[2], 1]);
-  const VP = mul(persp(fov, asp, 0.1, 400), look);
+  const VP = mul(persp(fov, asp, 0.06, 400), look);
+  lastEye = eye;
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb); gl.viewport(0, 0, target.w, target.h);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
   const th = Math.tan(fov / 2);
   gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform1f(worldProg.u('uAlpha'), 1);
-  draw(world);
+  draw(world.ground);
+  /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
+  const within = (q, d) => q[1] > d.y - 2.4 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
+  world.crowns.forEach((m, i) => { if (!clear[i]) draw(m); });
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.2);
+  world.crowns.forEach((m, i) => { if (clear[i]) draw(m); });
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1);
   /* a soft shadow where you will land */
   const floor = Arena.floorAt(G.L, p.pos[0], p.pos[2], p.pos[1] + 0.1), off = p.pos[1] - floor.y, s = clamp(0.8 - off * 0.03, 0.3, 0.8), sl = floor.flat ? [0, 0] : [(Arena.height(G.L, p.pos[0] + 0.5, p.pos[2]) - Arena.height(G.L, p.pos[0] - 0.5, p.pos[2])), (Arena.height(G.L, p.pos[0], p.pos[2] + 0.5) - Arena.height(G.L, p.pos[0], p.pos[2] - 0.5))];
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.4);
   draw(shadowDisc, chain(trans(p.pos[0], floor.y + 0.07, p.pos[2]), new Float32Array([1, sl[0], 0, 0, 0, 1, 0, 0, 0, sl[1], 1, 0, 0, 0, 0, 1]), scale(s, 1, s)));
   for (const q of trail) { gl.uniform1f(worldProg.u('uAlpha'), 0.45 * clamp((2.2 - q.t) / 1.2, 0, 1)); draw(skid, chain(trans(q.x, q.y + 0.05, q.z), ry(q.a), scale(0.3, 1, 0.62))); }
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1);
-  if (view === 3) for (const [m, model] of monkeyParts(p, clock, dt)) draw(m, model);
+  const body = monkeyParts(p, clock, dt); lastBody = body;
+  if (view === 3 ? camDist > 0.9 : p.roll <= 0) for (const [m, model] of body) draw(m, model);      /* squeezed right up to him: look past, not through */
   for (const soft of [false, true]) {
   if (soft) { gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.6); }
   for (const q of fx) { if ((q.kind === 'dust') !== soft) continue; const k = Math.max(0.05, 1 - q.t / q.life), g = soft ? (1.9 - k) * Math.min(1, k * 2.5) : k; draw(BITS[q.kind], chain(trans(q.p[0], q.p[1], q.p[2]), ry(q.kind === 'spark' || q.kind === 'white' ? Math.atan2(q.v[0], q.v[2]) : q.spin + q.t * 11), rx(q.kind === 'grass' ? q.t * 13 : 0), scale(g, g, g))); }
@@ -435,17 +489,21 @@ function tick(dt) {
     const v = G.p.vel, s = Math.hypot(v[0], v[2]);
     if (s > 4) { const behind = Math.atan2(-v[0], -v[2]), gap = Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)); if (Math.abs(gap) < 2.4) yaw += gap * (1 - Math.exp(-(G.p.sliding ? 2.6 : 1.3) * dt)); pitch = lerp(pitch, G.p.sliding ? -0.34 : -0.24, 1 - Math.exp(-1.2 * dt)); }
   }
-  while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); Arena.step(G, input(), M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
+  while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); Arena.step(G, input(), M.tick);
+    /* a sudden nudge (a step up, a corner) is drawn as a quick glide, never a blink */
+    { const d = G.p.pos.map((v, i) => v - prev[i] - G.p.vel[i] * M.tick);
+      if (Math.hypot(d[0], d[2]) > 0.18 || d[1] > 0.18) { for (let i = 0; i < 3; i++) glide[i] = clamp(glide[i] - (i === 1 ? Math.max(0, d[i]) : d[i]), -1.2, 1.2); prev = G.p.pos.slice(); } }
+    for (let i = 0; i < 3; i++) glide[i] *= Math.exp(-14 * M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
   slideFx(dt);
   const g = G.p.grip / M.grip; gripEl.style.opacity = g < 0.995 ? 1 : 0; gripFill.style.width = g * 100 + '%'; gripFill.style.background = g < 0.28 ? '#ff4a3a' : '#8ff05a';
   if (G.p.grounded && !G.p.sliding && Math.hypot(G.p.vel[0], G.p.vel[2]) > 13 && Math.random() < dt * 22) puff(1, 'dust', 1.5, 1, 0.4);
   const s = Math.hypot(G.p.vel[0], G.p.vel[2]); speedEl.style.opacity = s > 18 ? 1 : 0; if (s > 18) speedEl.textContent = Math.round(s * 3.6) + ' KM/H';
   for (let i = trail.length - 1; i >= 0; i--) if ((trail[i].t += dt) > 2.2) trail.splice(i, 1);
   for (let i = fx.length - 1; i >= 0; i--) { const q = fx[i]; q.t += dt; if (q.t > q.life) { fx.splice(i, 1); continue; } q.v[1] -= (q.kind === 'dust' ? 2 : 14) * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; }
-  const a = acc / M.tick, p = prev ? Object.assign({}, G.p, { pos: G.p.pos.map((v, i) => lerp(prev[i], v, a)) }) : G.p;
+  const a = acc / M.tick, p = prev ? Object.assign({}, G.p, { pos: G.p.pos.map((v, i) => lerp(prev[i], v, a) + glide[i]) }) : G.p;
   render(dt, p);
 }
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
 help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · SCROLL zoom · F full screen · N new map';
-window.ARENA = { zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
+window.ARENA = { glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 requestAnimationFrame(frame);

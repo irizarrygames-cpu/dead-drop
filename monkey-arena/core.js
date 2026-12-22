@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const HALF = 70, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 3.6, pulls: 2.1, grip: 100, drain: 15, hang: 6, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.46, rollV: 18, rollCool: 0.22, slideTurn: 3.2, tick: 1 / 120 };
+const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 3.6, reach: 1.35, pulls: 1.7, grip: 100, drain: 15, hang: 6, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.46, rollV: 18, rollCool: 0.22, slideTurn: 3.2, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
@@ -54,6 +54,8 @@ function pushOut(L, p) {
   if (p[2] > lim) { p[2] = lim; hit(0, -1, WALL); } if (p[2] < -lim) { p[2] = -lim; hit(0, 1, WALL); }
   for (const b of L.boxes) {
     if (y >= b.y1 - 0.05 || y + H <= b.y0) continue;
+    /* dipping a little into the top you are landing on: that is a landing, not a reason to be thrown off the side */
+    if (y >= b.y1 - 0.45 && p[0] > b.x0 && p[0] < b.x1 && p[2] > b.z0 && p[2] < b.z1) continue;
     const dx0 = p[0] - (b.x0 - R), dx1 = (b.x1 + R) - p[0], dz0 = p[2] - (b.z0 - R), dz1 = (b.z1 + R) - p[2];
     if (dx0 <= 0 || dx1 <= 0 || dz0 <= 0 || dz1 <= 0) continue;
     const m = Math.min(dx0, dx1, dz0, dz1);
@@ -85,8 +87,8 @@ function step(G, inp, dt) {
 
   /* hauling yourself over the edge: up on your arms, then a knee over */
   if (p.mantle) {
-    const m = p.mantle; m.t = Math.min(1, m.t + dt / M.mantle);
-    const up = clamp(m.t / 0.65, 0, 1), over = clamp((m.t - 0.55) / 0.45, 0, 1), ease = k => k * k * (3 - 2 * k);
+    const m = p.mantle; m.t = Math.min(1, m.t + dt / m.time);
+    const up = clamp(m.t / 0.7, 0, 1), over = clamp((m.t - 0.4) / 0.6, 0, 1), ease = k => k * k * (3 - 2 * k);
     p.pos[1] = m.y0 + (m.top + 0.02 - m.y0) * ease(up); p.pos[0] = m.x0 - m.n[0] * 1.15 * ease(over); p.pos[2] = m.z0 - m.n[1] * 1.15 * ease(over);
     p.pos[1] = Math.max(p.pos[1], height(L, p.pos[0], p.pos[2])); v[0] = v[1] = v[2] = 0; p.airT = 0;          /* (a hillside can be higher than the ledge) */
     if (m.t >= 1) { p.mantle = null; p.grounded = true; p.coyote = M.coyote; }
@@ -122,7 +124,7 @@ function step(G, inp, dt) {
     if (moving) {
       const was = p.pull % 1; p.pull += M.pulls * (tired ? 0.65 : 1) * (inp.sprint ? 1.35 : 1) * dt; const k = p.pull % 1;
       if (was < 0.35 && k >= 0.35) say('pull', { tired });
-      const heave = k < 0.35 ? 0 : Math.sin((k - 0.35) / 0.65 * Math.PI) / 0.414;          /* 0.414 makes the average come out right */
+      const heave = 0.35 + (k < 0.35 ? 0 : Math.sin((k - 0.35) / 0.65 * Math.PI) * 1.57);      /* surges with each pull, never stops dead; averages 1 */
       if (into > 0.25) v[1] = M.climb * heave * (tired ? 0.8 : 1) * (inp.sprint ? 1.3 : 1);
       v[0] += -w.n[1] * along * 3 * heave; v[2] += w.n[0] * along * 3 * heave;
     } else if (into < -0.6) v[1] = -4;
@@ -187,7 +189,7 @@ function step(G, inp, dt) {
   } else p.stick = 0;
   if (p.climbing) {
     /* near the top: haul yourself over. The arena walls have no top you can get onto */
-    if (p.pos[1] > p.wall.top - 1.25 && p.wall.top < WALL) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
+    if (p.pos[1] > p.wall.top - M.reach && p.wall.top < WALL) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: M.mantle + 0.22 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
     else if (p.wall.top >= WALL && p.pos[1] > WALL - 1.4) { p.pos[1] = WALL - 1.4; v[1] = 0; }
     else if (!wall) p.climbing = false;
   }
