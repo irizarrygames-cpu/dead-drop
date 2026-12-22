@@ -40,7 +40,7 @@ window.Menu = (() => {
 
   /* ---------- the pages ---------- */
   function render() {
-    const el = box(); let h = '<h1>BANANA<br>HEIST</h1>';
+    const el = box(); let h = '<h1>SILVERBACK<br>SNATCH</h1>';
     if (page === 'main') {
       h += '<button class="big" data-a="solo">PLAY</button><button data-a="friends">PLAY WITH FRIENDS</button><button data-a="account">' + (Acc.name ? 'ACCOUNT: ' + esc(Acc.name) : 'SIGN UP / SIGN IN') + '</button><button data-a="how">HOW TO PLAY</button>'
         + '<p>Wins ' + Acc.stats.wins + ' · Losses ' + Acc.stats.losses + '</p>';
@@ -49,7 +49,7 @@ window.Menu = (() => {
       else if (!Party.on) h += '<button class="big" data-a="create">CREATE ROOM</button><p>or type a friend\'s room code</p><div class="line"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">JOIN</button></div><button data-a="main">BACK</button>';
       else {
         const list = Party.host || !Party.others.length ? Party.members() : Party.others;
-        h += '<p>ROOM CODE</p><div class="code">' + esc(Party.code) + '</div><p>' + list.slice(0, 4).map((m, i) => (i + 1) + '. ' + esc(m.name) + (m.id === Party.me ? ' (you)' : '')).join('<br>') + (list.length < 4 ? '<br>Computer chimps fill the empty spots' : '') + '</p>'
+        h += '<p>ROOM CODE</p><div class="code">' + esc(Party.code) + '</div><p>WAITING FOR PLAYERS ' + Math.min(4, list.length) + '/4</p><div class="slots">' + [0, 1, 2, 3].map(i => list[i] ? '<div class="on">' + esc(list[i].name) + (list[i].id === Party.me ? ' (you)' : '') + '</div>' : '<div>waiting…</div>').join('') + '</div><p>Start when everyone is in. Computer players fill the rest, and one player is drawn as the gorilla.</p>'
           + (Party.host ? '<button class="big" data-a="startroom">START</button>' : '<p>Waiting for the host to start…</p>') + '<div class="line"><button data-a="copy">COPY INVITE</button><button data-a="leave">LEAVE</button></div>';
       }
     } else if (page === 'account') {
@@ -57,7 +57,7 @@ window.Menu = (() => {
       else h += '<input id="name" maxlength="16" placeholder="NAME" autocomplete="username" autocapitalize="off" spellcheck="false" value="' + esc(typed.name) + '"><input id="pass" type="password" maxlength="60" placeholder="PASSWORD" autocomplete="current-password" value="' + esc(typed.pass) + '">'
         + '<label><input id="agree" type="checkbox"><span>I accept the <a href="privacy.html" target="_blank" rel="noopener">privacy page</a> (to sign up)</span></label><div class="line"><button data-a="up"' + (busy ? ' disabled' : '') + '>SIGN UP</button><button data-a="in"' + (busy ? ' disabled' : '') + '>SIGN IN</button></div><button data-a="main">BACK</button>';
     } else {
-      h += '<p>Steal 10 bananas from the giant gorilla and carry them to your flag.</p><p>Red on the ground means move. Roll to dodge, jump a shockwave, slide between his legs.</p><p>' + (PHONE ? 'Left thumb moves (push all the way to sprint). Right thumb looks. Buttons jump, slide, roll and emote.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL slide · Q roll · E throw or emote · ENTER chat') + '</p><button data-a="main">BACK</button>';
+      h += '<p>One player is drawn as the giant gorilla. The chimps steal 10 bananas and carry them to their flag. The longer you go without being the gorilla, the better your odds.</p><p>Red on the ground means move. Roll to dodge, jump a shockwave, slide between his legs.</p><p>' + (PHONE ? 'Left thumb moves (push all the way to sprint). Right thumb looks. Buttons jump, slide, roll and emote.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL slide · Q roll · E throw or emote · ENTER chat') + '</p><button data-a="main">BACK</button>';
     }
     el.innerHTML = h + (msg ? '<p class="warn">' + esc(msg) + '</p>' : '');
   }
@@ -71,7 +71,7 @@ window.Menu = (() => {
   function leave() { HeistUI.leaveRoom(); busy = false; msg = ''; }
   async function click(a) {
     msg = '';
-    if (a === 'solo') { fill(); close(); HeistUI.begin(); return; }
+    if (a === 'solo') { fill(); close(); document.body.classList.remove('menu'); HeistUI.begin(); return; }
     if (a === 'friends' || a === 'main' || a === 'how' || a === 'account') page = a;
     else if (a === 'create') { fill(); return room(true); }
     else if (a === 'join') { fill(); return room(false); }
@@ -95,7 +95,11 @@ window.Menu = (() => {
     el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'code') click('join'); if (e.key === 'Enter' && e.target.id === 'pass') click('in'); });
     document.getElementById('home').addEventListener('click', () => { page = 'main'; HeistUI.toMenu(); });
     Party.onChange = () => { if (HeistUI.inMenu) render(); };
-    Party.onMessage = (d, from) => { if (d.t === 'left') HeistUI.session.left(from); else if (d.t !== 'joined') HeistUI.session.receive(d, from); };
+    Party.onMessage = (d, from) => {
+      if (d.t === 'left') HeistUI.session.left(from);
+      else if (d.t === 'roll') { if (!Party.host && Array.isArray(d.list) && d.list.length <= 6) { const list = d.list.map(e => ({ name: String(e && e.name).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16), odds: Math.max(0, Math.min(1, +(e && e.odds) || 0)) })), w = d.winner | 0; if (list[w]) HeistUI.showRoll(list, w, null); } }
+      else if (d.t !== 'joined') HeistUI.session.receive(d, from);
+    };
     Party.onEnd = why => { if (!HeistUI.inMenu) HeistUI.toMenu(); page = 'friends'; busy = false; msg = why; render(); };
     addEventListener('pagehide', () => Party.leave());
     Acc.restore();

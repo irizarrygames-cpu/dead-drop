@@ -15,8 +15,13 @@ const ahead = (face, d) => [-Math.sin(face) * d, -Math.cos(face) * d];
 const CREW = [
   { name: 'mikey', col: '#ff7a5c', pants: [0.62, 0.1, 0.08], style: 'bold', react: 0.3, dodge: 0.55, chatty: 0.9 },
   { name: 'sofia', col: '#6fd3ff', pants: [0.08, 0.36, 0.62], style: 'sneaky', react: 0.38, dodge: 0.65, chatty: 0.6 },
-  { name: 'jj', col: '#9dff6a', pants: [0.14, 0.45, 0.12], style: 'helper', react: 0.34, dodge: 0.6, chatty: 0.75 }
+  { name: 'jj', col: '#9dff6a', pants: [0.14, 0.45, 0.12], style: 'helper', react: 0.34, dodge: 0.6, chatty: 0.75 },
+  { name: 'tbone', col: '#ffa45c', pants: [0.62, 0.3, 0.04], style: 'bold', react: 0.33, dodge: 0.55, chatty: 0.7 }
 ];
+/* who gets to be the gorilla. Everyone is in the draw; the longer a person has gone without it, the better their odds.
+   list: [{ name, bot, since }] */
+function odds(list) { const w = list.map(e => e.bot ? 0.6 : 1 + 0.75 * Math.min(8, e.since || 0)), sum = w.reduce((a, b) => a + b, 0); return w.map(v => v / sum); }
+function pickGorilla(list, roll) { const o = odds(list); let at = roll === undefined ? Math.random() : roll; for (let i = 0; i < o.length; i++) { at -= o[i]; if (at <= 0) return i; } return o.length - 1; }
 const LINES = {
   start: ['lets get this bread. i mean banana', 'ok dont die this time', 'im going left', 'who wants to be the bait lol', 'quiet.. hes right there', 'ez bananas', 'bro hes HUGE'],
   grab: ['got one', 'banana secured', 'coming home with it', 'got it got it got it', 'cover me', 'dont look at me dont look at me'],
@@ -39,6 +44,7 @@ const LINES = {
   rush: ['GOING', 'rushing', 'all in!!'], wait: ['ok waiting', 'holding', 'fine but hurry'], help: ['omw', 'coming', 'hang on'],
   hi: ['yo', 'heyy', 'sup', 'hi hi'], thanks: ['np', 'ofc', 'u owe me a banana'], praise: ['ty ty', 'i know', 'aw thx'], rude: ['rude', 'ok buddy', 'you first then'],
   lol: ['LMAO', 'fr', '💀💀'], where: ['pile is in the middle, hideout has the flag', 'follow the arrows bro', 'middle. where the giant angry guy is'],
+  taunt: ['come get us big guy', 'you cant catch me', 'nice try', 'slow monkey detected', 'banana tax'],
   what: ['huh', 'wdym', 'focus on the bananas', 'ye', 'idk man just grab bananas', 'true']
 };
 /* what you typed -> what they understand */
@@ -50,8 +56,11 @@ const HEARD = [
 ];
 
 /* humans: the friends playing, [{ seat, name, local, remote }]; computer chimps fill the other seats */
-function createMatch(seed, theme, humans) {
-  humans = humans && humans.length ? humans : [{ seat: 0, name: 'you', local: true }];
+/* gorilla: who plays him: { name, bot } for the computer, { name, local } or { name, remote } for a person */
+function createMatch(seed, theme, humans, gorilla) {
+  gorilla = gorilla || { name: 'GORILLA', bot: true };
+  humans = humans && (humans.length || !gorilla.bot) ? humans : [{ seat: 0, name: 'you', local: true }];
+  const crew = CREW.filter(c => c.name !== gorilla.name);
   const R = A.rng(seed * 7919 + 13), ang = R() * TAU;
   const home = { x: Math.cos(ang) * 54, z: Math.sin(ang) * 54 };
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 10 }]);
@@ -64,12 +73,13 @@ function createMatch(seed, theme, humans) {
   const YOURS = ['#ffe14a', '#ff9ad5', '#c9a6ff', '#ffb04a'], PANTS = [[0.11, 0.12, 0.19], [0.52, 0.08, 0.4], [0.3, 0.14, 0.55], [0.6, 0.32, 0.03]];
   let bots = 0;
   for (let i = 0; i < 4; i++) {
-    const h = humans.find(q => q.seat === i), c = h ? { name: h.name, col: YOURS[i], pants: PANTS[i], player: true, remote: !h.local, chatty: 0 } : CREW[bots++];
+    const h = humans.find(q => q.seat === i), c = h ? { name: h.name, col: YOURS[i], pants: PANTS[i], player: true, remote: !h.local, chatty: 0 } : crew[bots++];
     const chimp = Object.assign({ id: i, G: { L, t: 0, events: [], p: A.newPlayer(spawn(i)) }, spawn: spawn(i), state: 'alive', carry: false, respawn: 0, mash: 0, pry: 0, score: 0, hits: 0, deaths: 0, immune: 0, grabHeld: false, tossHeld: false }, c);
     chimp.G.p.face = faceTo(chimp.spawn, H.pile);
     brain(H, chimp);
     H.chimps.push(chimp);
   }
+  H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; H.gorilla.roarWait = 0; H.gorilla.spinWait = 0;
   talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
 }
@@ -96,6 +106,10 @@ function post(H, who, col, text, id) { H.chat.push({ who, col, text, id, at: H.t
 /* you say something: it shows up, and somebody answers (and may do what you asked) */
 function say(H, text, id) {
   id = id || 0; const me = H.chimps[id];
+  if (!me) {          /* the gorilla is talking: they talk back */
+    const words = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 70); if (!words) return;
+    post(H, H.gorilla.name, '#ff6a4a', words, -1); const c = bot(H); if (c) { c.bot.quiet = 0; talk(H, c, H.rand() < 0.5 ? 'taunt' : 'rude', 9, 0.8 + H.rand()); } return;
+  }
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 70); if (!text) return;
   post(H, me.name, me.col, text, id);
   const heard = (HEARD.find(([re]) => re.test(text)) || [0, 'what'])[1], alive = H.chimps.filter(c => !c.player && c.state === 'alive');
@@ -167,8 +181,8 @@ function move(H, to, speed, dt) {
 }
 function attack(H, kind, c) {
   const g = H.gorilla; setState(g, kind); g.target = c ? c.id : null; g.vel = [0, 0, 0];
-  if (kind === 'slam') { const d = clamp(dist(g.pos, c.G.p.pos), 3.5, 7.5), f = ahead(g.face, d); g.mark = { x: g.pos[0] + f[0], z: g.pos[2] + f[1], r: 8.5, core: 3.5 }; }
-  if (kind === 'leap') { const p = c.G.p; let x = p.pos[0] + p.vel[0] * 0.55, z = p.pos[2] + p.vel[2] * 0.55; const k = RULES.leash / Math.max(RULES.leash, Math.hypot(x, z)); x *= k; z *= k; g.mark = { x, z, r: 9.5, core: 3.8 }; g.from = g.pos.slice(); g.face = faceTo(g.pos, [x, 0, z]); }
+  if (kind === 'slam') { const d = c ? clamp(dist(g.pos, c.G.p.pos), 3.5, 7.5) : 5.5, f = ahead(g.face, d); g.mark = { x: g.pos[0] + f[0], z: g.pos[2] + f[1], r: 8.5, core: 3.5 }; }
+  if (kind === 'leap') { const p = c ? c.G.p : { pos: [g.pos[0] + ahead(g.face, 24)[0], 0, g.pos[2] + ahead(g.face, 24)[1]], vel: [0, 0, 0] }; let x = p.pos[0] + p.vel[0] * 0.55, z = p.pos[2] + p.vel[2] * 0.55; const k = RULES.leash / Math.max(RULES.leash, Math.hypot(x, z)); x *= k; z *= k; g.mark = { x, z, r: 9.5, core: 3.8 }; g.from = g.pos.slice(); g.face = faceTo(g.pos, [x, 0, z]); }
   if (kind === 'spin') g.mark = { x: g.pos[0], z: g.pos[2], r: 8, core: 0 };
   H.events.push({ k: 'windup', kind, id: g.target, pos: g.pos.slice() });
 }
@@ -184,10 +198,26 @@ function shockwave(H, x, z, core, r) {
 }
 function stepGorilla(H, dt) {
   const g = H.gorilla, gy = () => A.height(H.L, g.pos[0], g.pos[2]);
-  g.t += dt; g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
+  g.t += dt; g.roarWait = Math.max(0, g.roarWait - dt); g.spinWait = Math.max(0, g.spinWait - dt); g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
   const rage = 1 + (H.score / RULES.goal) * 0.16 + (H.final ? 0.08 : 0);          /* the more you take, the angrier he gets */
   let best = null, bs = 0; for (const c of H.chimps) { const s = sees(H, c); if (s > bs) { bs = s; best = c; } }
-  if (g.state === 'guard' || g.state === 'chase') {
+  if (g.player && (g.state === 'guard' || g.state === 'chase')) {
+    g.pos[1] = gy();
+    const inp = g.input || {}, press = k => { const yes = !!inp[k] && !g.was[k]; g.was[k] = !!inp[k]; return yes; };
+    const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0), wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0), wl = Math.hypot(wx, wz);
+    g.state = wl > 0.2 ? 'chase' : 'guard';
+    if (wl > 0.2) move(H, [g.pos[0] + wx / wl * 8, 0, g.pos[2] + wz / wl * 8], RULES.run * rage, dt); else g.vel = [0, 0, 0];
+    /* the nearest chimp in front of him is who a blow is aimed at */
+    let aim = null, ad = 12; for (const c of H.chimps) { if (c.state !== 'alive' || c.safe) continue; const d = dist(g.pos, c.G.p.pos); if (d < ad && Math.abs(wrap(faceTo(g.pos, c.G.p.pos) - g.face)) < 1.5) { ad = d; aim = c; } }
+    g.target = aim ? aim.id : null;
+    const keys = { swat: press('swat'), slam: press('slam'), grab: press('grab'), leap: press('leap'), roar: press('roar'), spin: press('spin') };
+    if (keys.roar && g.roarWait <= 0) { g.roarWait = 14; attack(H, 'roar'); }
+    else if (g.cool <= 0) {
+      if (keys.swat) attack(H, 'swat', aim); else if (keys.slam) attack(H, 'slam', aim); else if (keys.grab) attack(H, 'grab', aim);
+      else if (keys.spin && g.spinWait <= 0) { g.spinWait = 3; attack(H, 'spin'); }
+      else if (keys.leap && g.leapCool <= 0) { g.leapCool = 4; const f = ahead(wl > 0.2 ? Math.atan2(-wx, -wz) : (inp.yaw || g.face), 1); g.face = Math.atan2(-f[0], -f[1]); attack(H, 'leap'); }
+    }
+  } else if (g.state === 'guard' || g.state === 'chase') {
     g.pos[1] = gy();
     if (g.roarCool <= 0 && !g.held) { g.roarCool = 26 + H.rand() * 10; attack(H, 'roar'); }
     else if (best && (Math.hypot(best.G.p.pos[0], best.G.p.pos[2]) < RULES.leash + 6)) {
@@ -322,7 +352,9 @@ function think(H, c, dt) {
 }
 
 /* ---------- one step of the match. pin: your buttons (mx mz yaw sprint jump slide roll toss) ---------- */
+/* pin: your buttons. As a chimp they drive your chimp; as the gorilla they drive him */
 function step(H, pin, dt) {
+  if (H.gorilla.player && !H.gorilla.remote) H.gorilla.input = pin;
   if (H.phase !== 'play') { for (const c of H.chimps) if (c.state === 'alive') A.step(c.G, { yaw: c.G.p.face }, dt); H.t += dt; flush(H); return; }
   H.t += dt; H.left = Math.max(0, H.left - dt);
   if (!H.final && H.left <= RULES.final) { H.final = true; H.events.push({ k: 'final' }); talk(H, bot(H), 'last', 3, 0.6); }
@@ -376,6 +408,7 @@ function end(H, result) {
 }
 function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id); } }
 
-const API = { WIND, RULES, CREW, createMatch, step, say, takeOver };
+function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
+const API = { WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);
