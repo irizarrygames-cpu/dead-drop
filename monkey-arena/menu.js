@@ -40,15 +40,25 @@ window.Menu = (() => {
   const record = won => { Acc.stats[won ? 'wins' : 'losses']++; Acc.save(); };
 
   /* ---------- the pages ---------- */
+  /* installing: Android and computers offer a prompt, iPhones have it behind the share button */
+  let offer = null;
+  const installed = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement || navigator.standalone === true;
+  const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; });
+  addEventListener('appinstalled', () => { offer = null; page = 'main'; if (HeistUI.inMenu) render(); });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
   function render() {
     const el = box(); let h = '<h1>SILVERBACK<br>SNATCH</h1>';
     if (page === 'main') {
-      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button><button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button><button data-a="locker">' + T('LOCKER ROOM') + '</button><button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button><div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
+      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button><button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button><button data-a="locker">' + T('LOCKER ROOM') + '</button>' + (installed() ? '' : '<button data-a="install">⇩ ' + T('DOWNLOAD APP') + '</button>') + '<button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button><div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
         + '<p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p>';
+    } else if (page === 'install') {
+      h = '<img class="cover" src="cover.png" alt="Silverback Snatch"><p>' + T(apple() ? 'On iPhone: open this page in Safari, tap Share, then Add to Home Screen.' : 'In your browser menu, choose Install app or Add to Home screen.') + '</p><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'lang') {
       h += '<p>' + T('LANGUAGE') + '</p><div class="slots">' + I18N.LANGS.map(l => '<button data-a="l:' + l[0] + '"' + (l[0] === I18N.lang ? ' class="big"' : '') + '>' + l[1] + '</button>').join('') + '</div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'random') {
-      h += '<p>' + T('Finding players…') + '</p><div class="code">' + Math.max(found, Party.on ? Party.members().length : 1) + '/5</div><p>' + T('The closest players with the best connection are picked first. Empty spots are filled by computer players.') + '</p><button data-a="stopfind">' + T('CANCEL') + '</button>';
+      h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + seats.length + '/5</div><div class="slots">' + [0, 1, 2, 3, 4].map(i => (seats[i] ? '<div class="on">' + esc(seats[i]) + '</div>' : '<div>' + T('waiting…') + '</div>')).join('') + '</div><p>' + T('The closest players with the best connection are picked first.') + '</p><button data-a="stopfind">' + T('CANCEL') + '</button>';
     } else if (page === 'locker') {
       const chimp = who === 'chimp', look = chimp ? myChimp() : myLook();
       h += '<p>' + T('LOCKER ROOM') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK'].map((n, i) => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + (HeistUI.swatch(i, look[i], chimp)) + T(n) + ' <small>' + (look[i] + 1) + '/' + LOOK_N[i] + '</small></span><button data-a="k:' + i + ':1">▶</button></div>').join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
@@ -76,26 +86,31 @@ window.Menu = (() => {
     try { await (make ? Party.create() : Party.join(code)); busy = false; } catch (e) { Party.leave(); busy = false; msg = e.message; }
     render();
   }
-  /* strangers: look, gather in a room, start as soon as everyone is in */
-  let found = 1, hunt = 0;
-  function stopFinding() { clearInterval(hunt); hunt = 0; Match.stop(); }
-  function solo() { stopFinding(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.begin('NOBODY FREE RIGHT NOW: COMPUTER PLAYERS'); }
+  /* strangers: look, gather in a room, start when everyone is in. The places fill one by one */
+  let hunt = 0, joins = 0, seats = [];
+  function stopFinding() { clearInterval(hunt); clearInterval(joins); hunt = joins = 0; Match.stop(); }
+  function seat(name) { if (seats.length >= 5) return; seats.push(name); beep(600 + seats.length * 90, 900 + seats.length * 90, 0.08, 'square', 0.05); if (page === 'random') render(); }
+  function solo() { stopFinding(); if (Party.on) { Party.leave(); } page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.begin(true); }
   function find() {
-    stopFinding(); page = 'random'; found = 1; msg = ''; render();
+    stopFinding(); page = 'random'; msg = ''; Party.nick = nickFor(Math.random()); const cast = HeistUI.newCast(), t0 = Date.now(), when = [2500, 6000, 9500, 13000].map(t => t + Math.random() * 2500);
+    seats = [Party.nick]; render();
+    let real = 1;
+    joins = setInterval(() => { const t = Date.now() - t0; while (seats.length < 5 && (seats.length < real || t > when[seats.length - 1])) seat(cast[seats.length - 1].name); }, 200);
     Match.start({
-      count: n => { if (n !== found) { found = n; if (page === 'random') render(); } },
+      count: n => { real = Math.max(real, n); },
       alone: solo,
-      failed: why => { page = 'main'; msg = why; render(); },
+      failed: () => { setTimeout(() => { if (page === 'random') solo(); }, Math.max(0, 16000 - (Date.now() - t0))); },
       found: async (code, host, others) => {
-        found = others + 1; render();
-        try { await Party.open(code, host, true); } catch (e) { Party.leave(); if (page === 'random') find(); return; }
+        real = others + 1;
+        try { await Party.open(code, host, true); } catch (e) { Party.leave(); if (page === 'random') solo(); return; }
         if (page !== 'random') { Party.leave(); return; }
-        if (!host) return;          /* the host's draw takes us from here */
-        const t0 = Date.now(); let full = 0;
+        seats[0] = Party.myName(); render();
+        if (!host) return;          /* the host's vote takes us from here */
+        const t1 = Date.now(); let full = 0;
         hunt = setInterval(() => {
-          const n = Party.members().length, waited = Date.now() - t0;
+          const n = Party.members().length, waited = Date.now() - t1;
           if (n > others) full = full || Date.now();
-          if ((full && Date.now() - full > 1500) || (waited > 9000 && n > 1)) { clearInterval(hunt); hunt = 0; page = 'main'; HeistUI.beginRoom(); }
+          if ((full && Date.now() - full > 1500) || (waited > 9000 && n > 1)) { stopFinding(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginRoom(); }
           else if (waited > 9000) solo();
         }, 300);
       }
@@ -107,6 +122,7 @@ window.Menu = (() => {
     if (a === 'random') { fill(); return find(); }
     if (a === 'stopfind') { stopFinding(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; return render(); }
     if (a === 'solo') { fill(); close(); document.body.classList.remove('menu'); HeistUI.begin(); return; }
+    if (a === 'install') { if (offer) { const o = offer; offer = null; o.prompt(); return; } page = 'install'; return render(); }
     if (a.startsWith('w:')) { who = a.slice(2); return render(); }
     if (a.startsWith('k:') || a === 'kr') { const chimp = who === 'chimp', look = chimp ? myChimp() : myLook(), [, i, d] = a.split(':'); if (a === 'kr') LOOK_N.forEach((n, k) => { look[k] = Math.random() * n | 0; }); else look[+i] = (look[+i] + +d + LOOK_N[+i]) % LOOK_N[+i]; store.set(chimp ? 'bh_chimp' : 'bh_look', look); return render(); }
     if (a === 'locker' || a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;
@@ -125,7 +141,7 @@ window.Menu = (() => {
     render();
   }
   function open() { render(); }
-  function close() { msg = ''; busy = false; }
+  function close() { stopFinding(); msg = ''; busy = false; }
   addEventListener('DOMContentLoaded', () => {
     const el = box();
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.a) { wake(); beep(520, 700, 0.07, 'square', 0.04); click(b.dataset.a); } });
@@ -136,9 +152,10 @@ window.Menu = (() => {
     Party.onMessage = (d, from) => {
       if (d.t === 'left') HeistUI.session.left(from);
       else if (d.t === 'roll') { if (!Party.host && Array.isArray(d.list) && d.list.length <= 6) { const list = d.list.map(e => ({ name: String(e && e.name).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16), odds: Math.max(0, Math.min(1, +(e && e.odds) || 0)) })), w = d.winner | 0; if (list[w]) HeistUI.showRoll(list, w, null); } }
+      else if (d.t === 'vote' || d.t === 'pick' || d.t === 'tally' || d.t === 'chosen') { if (!Party.host && d.t === 'vote') { stopFinding(); page = 'main'; close(); document.body.classList.remove('menu'); } HeistUI.ballot(d, from); }
       else if (d.t !== 'joined') HeistUI.session.receive(d, from);
     };
-    Party.onEnd = why => { const strangers = page === 'random' || document.body.classList.contains('randoms'); stopFinding(); if (!HeistUI.inMenu) HeistUI.toMenu(); page = strangers ? 'main' : 'friends'; busy = false; msg = why; render(); };
+    Party.onEnd = why => { if (page === 'random') { setTimeout(solo, 0); return; } const strangers = document.body.classList.contains('randoms'); stopFinding(); HeistUI.toMenu(); page = strangers ? 'main' : 'friends'; busy = false; msg = why; render(); };
     addEventListener('pagehide', () => Party.leave());
     Acc.restore();
     /* an invite link drops you straight into the room */

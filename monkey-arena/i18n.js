@@ -4,6 +4,11 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+DOWNLOAD APP|下载应用|ऐप डाउनलोड करें|DESCARGAR APP|TÉLÉCHARGER|حمّل التطبيق|অ্যাপ নামান|BAIXAR APP
+On iPhone: open this page in Safari, tap Share, then Add to Home Screen.|iPhone：用 Safari 打开本页，点“分享”，再点“添加到主屏幕”。|iPhone: इस पेज को Safari में खोलें, Share दबाएँ, फिर Add to Home Screen.|En iPhone: abre la página en Safari, toca Compartir y Añadir a pantalla de inicio.|Sur iPhone : ouvrez la page dans Safari, touchez Partager puis Sur l'écran d'accueil.|على iPhone: افتح الصفحة في Safari، اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية.|iPhone: Safari-তে পাতাটি খুলে Share চাপুন, তারপর Add to Home Screen।|No iPhone: abra no Safari, toque em Compartilhar e Adicionar à Tela de Início.
+In your browser menu, choose Install app or Add to Home screen.|在浏览器菜单里选择“安装应用”或“添加到主屏幕”。|ब्राउज़र मेन्यू में Install app या Add to Home screen चुनें।|En el menú del navegador, elige Instalar app o Añadir a pantalla de inicio.|Dans le menu du navigateur, choisissez Installer ou Ajouter à l'écran d'accueil.|من قائمة المتصفح اختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية.|ব্রাউজার মেনু থেকে Install app বা Add to Home screen বেছে নিন।|No menu do navegador, escolha Instalar app ou Adicionar à tela inicial.
+VOTE FOR THE MAP|投票选地图|मैप के लिए वोट करें|VOTA EL MAPA|VOTEZ POUR LA CARTE|صوّت للخريطة|ম্যাপের জন্য ভোট দিন|VOTE NO MAPA
+The closest players with the best connection are picked first.|优先匹配距离最近、网络最好的玩家。|सबसे पास और अच्छे कनेक्शन वाले खिलाड़ी पहले चुने जाते हैं।|Primero se eligen los jugadores más cercanos y con mejor conexión.|Les joueurs les plus proches et les mieux connectés sont choisis en premier.|يُختار أولًا أقرب اللاعبين وأفضلهم اتصالًا.|সবচেয়ে কাছের ও ভালো সংযোগের খেলোয়াড় আগে বাছা হয়।|Os jogadores mais próximos e com melhor conexão entram primeiro.
 CHIMP|黑猩猩|चिंपांज़ी|CHIMPANCÉ|CHIMPANZÉ|الشمبانزي|শিম্পাঞ্জি|CHIMPANZÉ
 LOCKER ROOM|更衣室|लॉकर रूम|VESTUARIO|VESTIAIRE|غرفة الملابس|সাজঘর|VESTIÁRIO
 FUR|毛色|फर|PELAJE|PELAGE|الفرو|পশম|PELAGEM
@@ -14,8 +19,6 @@ NECK|项链|गला|CUELLO|COU|الرقبة|গলা|PESCOÇO
 SURPRISE ME|随机搭配|कुछ भी चुनो|SORPRÉNDEME|SURPRENDS-MOI|فاجئني|চমক দাও|ME SURPREENDA
 PLAY WITH RANDOMS|和陌生人匹配|अनजान खिलाड़ियों के साथ खेलें|JUGAR CON DESCONOCIDOS|JOUER AVEC DES INCONNUS|العب مع غرباء|অচেনাদের সাথে খেলুন|JOGAR COM DESCONHECIDOS
 Finding players…|正在寻找玩家…|खिलाड़ी ढूँढे जा रहे हैं…|Buscando jugadores…|Recherche de joueurs…|جارٍ البحث عن لاعبين…|খেলোয়াড় খোঁজা হচ্ছে…|Procurando jogadores…
-The closest players with the best connection are picked first. Empty spots are filled by computer players.|优先匹配距离最近、网络最好的玩家。空位由电脑填补。|सबसे पास और अच्छे कनेक्शन वाले खिलाड़ी पहले चुने जाते हैं। खाली जगह कंप्यूटर भरता है।|Primero se eligen los jugadores más cercanos y con mejor conexión. La máquina ocupa los huecos.|Les joueurs les plus proches et les mieux connectés sont choisis en premier. L'ordinateur complète.|يُختار أولًا أقرب اللاعبين وأفضلهم اتصالًا. يملأ الكمبيوتر الأماكن الفارغة.|সবচেয়ে কাছের ও ভালো সংযোগের খেলোয়াড় আগে বাছা হয়। বাকি জায়গা কম্পিউটার নেয়।|Os jogadores mais próximos e com melhor conexão entram primeiro. O computador completa as vagas.
-NOBODY FREE RIGHT NOW: COMPUTER PLAYERS|暂时没有玩家：由电脑陪玩|अभी कोई खाली नहीं: कंप्यूटर खिलाड़ी|NO HAY NADIE AHORA: JUEGA LA MÁQUINA|PERSONNE POUR L'INSTANT : ORDINATEUR|لا أحد متاح الآن: لاعبو الكمبيوتر|এখন কেউ নেই: কম্পিউটার খেলোয়াড়|NINGUÉM LIVRE AGORA: COMPUTADOR
 ROCK|石头|पत्थर|ROCA|ROCHER|صخرة|পাথর|PEDRA
 CLAP|拍掌|ताली|PALMADA|CLAP|تصفيق|তালি|PALMAS
 CHARGE|冲撞|धावा|EMBESTIR|CHARGE|هجمة|ধাওয়া|INVESTIDA

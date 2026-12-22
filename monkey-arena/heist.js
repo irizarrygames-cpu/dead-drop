@@ -50,6 +50,8 @@ const LINES = {
   taunt: ['come get us big guy', 'you cant catch me', 'nice try', 'slow monkey detected', 'banana tax'],
   what: ['huh', 'wdym', 'focus on the bananas', 'ye', 'idk man just grab bananas', 'true']
 };
+/* with strangers everyone has only the quick phrases, so the computer keeps to them too */
+const QUICKLY = { start: 'go go go', grab: 'go go go', rush: 'go go go', score: 'go go go', close: 'go go go', last: 'wait', wait: 'wait', roar: 'wait', chased: 'help', grabbed: 'help', squash: 'lol', follow: 'follow me', bait: 'distract him', distract: 'distract him', help: 'follow me' };
 /* what you typed -> what they understand */
 const HEARD = [
   [/\b(follow|come with|with me|on me)\b/i, 'follow'], [/\b(distract|bait|aggro|pull him|lure)\b/i, 'distract'],
@@ -60,16 +62,17 @@ const HEARD = [
 
 /* humans: the friends playing, [{ seat, name, local, remote }]; computer chimps fill the other seats */
 /* gorilla: who plays him: { name, bot } for the computer, { name, local } or { name, remote } for a person */
-function createMatch(seed, theme, humans, gorilla) {
+function createMatch(seed, theme, humans, gorilla, cast) {          /* cast: names for the computer chimps in a match with strangers, who then only use the quick phrases */
   gorilla = gorilla || { name: 'GORILLA', bot: true };
   humans = humans && (humans.length || !gorilla.bot) ? humans : [{ seat: 0, name: 'you', local: true }];
-  const crew = CREW.filter(c => c.name !== gorilla.name);
+  const stand = cast && cast.filter(c => c.name !== gorilla.name);
+  const crew = CREW.filter(c => c.name !== gorilla.name).map((c, k) => (stand && stand[k] ? Object.assign({}, c, { name: stand[k].name, chimp: stand[k].chimp }) : c));
   const R = A.rng(seed * 7919 + 13), ang = R() * TAU;
   const home = { x: Math.cos(ang) * 54, z: Math.sin(ang) * 54 };
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 10 }]);
   const gy = (x, z) => A.height(L, x, z);
   L.heist = [home.x, 0, home.z];
-  const H = { L, seed, t: 0, left: RULES.time, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
+  const H = { L, seed, quick: !!cast, t: 0, left: RULES.time, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
     home: [home.x, gy(home.x, home.z), home.z], pile: [0, gy(0, 0), 0], rand: R, chimps: [],
     gorilla: { pos: [0, gy(0, 6), 6], vel: [0, 0, 0], face: faceTo([0, 0, 6], [home.x, 0, home.z]), state: 'guard', t: 0, cool: 2.5, roarCool: 14, leapCool: 8, target: null, held: null, stride: 0, mark: null, patrol: 0, alert: 0, hit: false, mad: 0 } };
   const spawn = i => { const x = home.x + Math.cos(i * 1.7) * 3, z = home.z + Math.sin(i * 1.7) * 3; return [x, gy(x, z), z]; };
@@ -100,9 +103,9 @@ function talk(H, c, key, chance, delay) {
   if (!c || c.player) return;
   if (H.rand() > (chance === undefined ? 1 : chance) * c.chatty) return;
   if (H.queue.filter(m => m.who === c.name).length || (H.t < c.bot.quiet && key !== 'win' && key !== 'lose')) return;
-  const list = LINES[key]; let text = list[(H.rand() * list.length) | 0];
+  const list = H.quick ? [QUICKLY[key] || 'lol'] : LINES[key]; let text = list[(H.rand() * list.length) | 0];
   const line = text;
-  if (H.rand() < 0.08 && text.length > 5) { const i = 1 + ((H.rand() * (text.length - 3)) | 0); text = text.slice(0, i) + text[i + 1] + text[i] + text.slice(i + 2); }          /* fat fingers */
+  if (!H.quick && H.rand() < 0.08 && text.length > 5) { const i = 1 + ((H.rand() * (text.length - 3)) | 0); text = text.slice(0, i) + text[i + 1] + text[i] + text.slice(i + 2); }          /* fat fingers */
   c.bot.quiet = H.t + 5 + H.rand() * 5;
   H.queue.push({ at: H.t + (delay || 0.5 + H.rand() * 1.1) + text.length * 0.02, who: c.name, col: c.col, text, line, id: c.id });
 }

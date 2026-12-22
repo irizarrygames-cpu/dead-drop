@@ -65,13 +65,17 @@ const cleanLook = a => LOOK_N.map((n, i) => { const v = Array.isArray(a) ? a[i] 
 const savedLook = key => { try { return cleanLook(JSON.parse(localStorage.getItem(key))); } catch (e) { return cleanLook(); } };
 const myLook = () => savedLook('bh_look'), myChimp = () => savedLook('bh_chimp');          /* your gorilla, your chimp */
 
+/* nicknames for matches with strangers: made from a player's id, so nobody types anything personal */
+const NICKS = ['jayden', 'kai', 'nova', 'mango', 'zed', 'luca', 'mira', 'ghost', 'pixel', 'toasty', 'reese', 'noodle', 'dex', 'ivy', 'blaze', 'koko', 'rex', 'finn', 'ari', 'milo', 'skye', 'beans', 'tako', 'juno', 'remy', 'ozzy', 'nico', 'pip', 'ash', 'leo'];
+function nickFor(id) { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const n = NICKS[h % NICKS.length], k = (h >>> 8) % 5; return k === 0 ? n + ((h >>> 12) % 90 + 10) : k === 1 ? n + '_' + ((h >>> 12) % 9 + 1) : k === 2 ? n[0].toUpperCase() + n.slice(1) : n; }
+
 /* ===================== the party ===================== */
 /* Guests talk only to the host: directly (WebRTC) when the networks allow it, through the noticeboard when not. */
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PARTY_MAX = 5;
 const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
 const Party = {
   on: false, host: false, code: '', me: '', name: '', links: new Map(), room: null, timer: 0, hostId: '', level: null, onChange: null, onMessage: null, onEnd: null,
-  wanted: '', random: false, myName() { return (!this.random && this.wanted) || 'chimp' + this.me.slice(0, 3); },          /* strangers see a made-up name */
+  wanted: '', random: false, nick: '', myName() { return this.random ? this.nick || nickFor(this.me) : this.wanted || 'chimp' + this.me.slice(0, 3); },          /* strangers see a made-up name */
   async open(code, host, random) {
     this.leave();
     this.random = !!random; this.on = true; this.host = host; this.code = code; this.me = Math.random().toString(36).slice(2, 10); this.hostId = host ? this.me : '';
@@ -187,11 +191,11 @@ const Party = {
 /* Everyone looking for a game meets on one noticeboard per part of the world. Whoever has waited longest pings the
    others, takes the quickest four, makes a room and calls them in. Nobody around: the computer fills in. */
 const Match = {
-  on: false, board: null, id: '', run: 0, timer: 0, seen: new Map(), channel: (name, got, lost) => channel(name, got, lost), alone: 20000, gather: 7000,
+  on: false, board: null, id: '', run: 0, timer: 0, seen: new Map(), channel: (name, got, lost) => channel(name, got, lost), wait: 18000,
   region() { try { return String(Intl.DateTimeFormat().resolvedOptions().timeZone).split('/')[0].replace(/[^A-Za-z]/g, '') || 'world'; } catch (e) { return 'world'; } },
   zone() { return new Date().getTimezoneOffset(); },
   async start(h) {          /* h: { count(n), found(code, host, others), alone(), failed(message) } */
-    this.stop(); this.on = true; this.h = h; this.id = Math.random().toString(36).slice(2, 10); this.since = Date.now(); this.first = 0; const run = ++this.run;
+    this.stop(); this.on = true; this.h = h; this.id = Math.random().toString(36).slice(2, 10); this.since = Date.now(); this.wait = 15500 + Math.random() * 4000; const run = ++this.run;
     let board; try { board = await this.channel('find-v1-' + this.region(), d => this.hear(d), () => {}); } catch (e) { if (run === this.run && this.on) { this.stop(); h.failed(e.message); } return; }
     if (run !== this.run || !this.on) { board.close(); return; }
     this.board = board; this.since = Date.now(); this.timer = setInterval(() => this.tick(), 1000); this.tick();
@@ -205,8 +209,8 @@ const Match = {
     this.h.count(Math.min(5, others.length + 1));
     /* both sides compare the same two numbers, so exactly one of any two thinks it has waited longer */
     const eldest = others.every(o => this.since < o.since || (this.since === o.since && this.id < o.id));
-    if (others.length && eldest) { this.first = this.first || now; if (others.length >= 4 || now - this.first >= this.gather) this.pick(others); } else this.first = 0;
-    if (!others.length && age > this.alone) { const h = this.h; this.stop(); h.alone(); }
+    if (others.length && eldest && (others.length >= 4 || age >= this.wait)) this.pick(others);          /* a full game starts at once */
+    else if (!others.length && age >= this.wait) { const h = this.h; this.stop(); h.alone(); }
   },
   /* closest first: the quickest answer, and a little extra for every hour of time zones between us */
   best(others, zone) { const score = o => (o.ping === undefined ? 2000 : o.ping) + Math.abs(o.tz - zone); return others.slice().sort((a, b) => score(a) - score(b)).slice(0, 4); },

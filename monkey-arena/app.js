@@ -779,7 +779,7 @@ const lift = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = s
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 document.getElementById('roll').addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.roll = true; });
 const jumpEl = document.getElementById('jump'), slideEl = document.getElementById('slide');
-jumpEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.jump = true; tapped.jump = true; jumpEl.classList.add('on'); jumpEl.setPointerCapture(e.pointerId); });
+jumpEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.jump = true; tapped.jump = true; jumpEl.classList.add('on'); try { jumpEl.setPointerCapture(e.pointerId); } catch (err) { /* the finger already lifted */ } });
 for (const ev of ['pointerup', 'pointercancel']) jumpEl.addEventListener(ev, () => { held.jump = false; jumpEl.classList.remove('on'); });
 slideEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.slide = !held.slide; slideEl.classList.toggle('on', held.slide); });      /* tap on, tap off: your thumb is then free to jump */
 document.getElementById('map').addEventListener('pointerdown', () => newMap(1 + (Math.random() * 1e6 | 0)));
@@ -800,7 +800,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(PHONE ? 340 : 400, Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400, Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
@@ -910,7 +910,8 @@ function tick(dt) {
   if (HUI) HUI.frame(dt);
   render(dt, HUI ? HUI.camera(p) : p);
 }
-function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
+function frame(now) { if (PHONE && HUI && HUI.inMenu && now - last < 31) { requestAnimationFrame(frame); return; }          /* the menu runs at half rate and a smaller picture on a phone */
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
 help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · E emotes · SCROLL zoom · F full screen · N next world';
 window.ARENA = { doEmote, get emote() { return emote; }, input, glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 if (PHONE) { touchPlay = true; document.body.classList.add('touch'); }
