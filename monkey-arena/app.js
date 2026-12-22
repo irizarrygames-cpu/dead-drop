@@ -153,14 +153,17 @@ const MONKEY = {
 const HIP = 0.6;
 /* where every joint is. a: arm swing and spread, e: elbow, l: leg, k: knee */
 function pose(p, t) {
-  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0 };
+  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, ls: [0.12, 0.12], long: [1, 1] };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
   if (p.flip > 0) { q.spin = -(1 - p.flip / 0.45) * 6.283; q.a = [[1.4, 0.3], [1.4, 0.3]]; q.e = [1.6, 1.6]; q.l = [1.9, 1.9]; q.k = [-2.2, -2.2]; }
   else if (p.mantle) { const m = p.mantle.t, push = clamp(m / 0.65, 0, 1), knee = Math.sin(clamp((m - 0.4) / 0.6, 0, 1) * Math.PI); q.lean = -0.2 - Math.sin(m * Math.PI) * 0.9; q.head = 0.5 * (1 - m); q.a = [[2.9 - push * 2.3, 0.35], [2.9 - push * 2.3, 0.35]]; q.e = [Math.sin(push * Math.PI) * 1.8, Math.sin(push * Math.PI) * 1.8]; q.l = [0.45 + knee * 1.7, 0.3]; q.k = [-0.7 - knee * 1.5, -0.6]; }
   else if (p.climbing) {
     const k = p.pull % 1, hand = Math.floor(p.pull) % 2, ease = x => x * x * (3 - 2 * x), r = k < 0.35 ? ease(k / 0.35) : 1 - ease((k - 0.35) / 0.65), shake = p.grip < 28 ? Math.sin(t * 47) * 0.09 : 0;
-    q.lean = -0.05 - (1 - r) * 0.22 + shake; q.head = 0.55 * r - 0.1 + shake; q.y = HIP - 0.13 * r; q.roll = (hand ? -1 : 1) * r * 0.2 + shake * 0.6;
-    for (const i of [0, 1]) { const me = i === hand, u = me ? r : 0; q.a[i] = [1.75 + u * 1.35, 0.42 - u * 0.2]; q.e[i] = 1.75 - u * 1.65 + (me ? 0 : shake); const step = me ? 0 : r; q.l[i] = 0.55 + step * 1.2; q.k[i] = -0.9 - step * 1.1; }
+    q.lean = 0.08 - (1 - r) * 0.2 + shake; q.head = 0.55 * r - 0.1 + shake; q.y = HIP - 0.13 * r; q.roll = (hand ? -1 : 1) * r * 0.2 + shake * 0.6;
+    /* arms and legs thrown wide: overhead a minus spread is what points outwards */
+    for (const i of [0, 1]) { const me = i === hand, u = me ? r : 0, step = me ? 0 : r;
+      q.a[i] = [1.9 + u * 1.2, -(0.95 - u * 0.5)]; q.e[i] = 0.9 - u * 0.9 + (me ? 0 : shake); q.long[i] = 1.12 + u * 0.38;
+      q.l[i] = 0.25 + step * 1.35; q.k[i] = -0.35 - step * 1.5; q.ls[i] = 0.55 + step * 0.45; }
   }
   else if (p.sliding) { q.y = 0.32; q.lean = 0.55; q.head = -0.45; q.a = [[-0.8, 0.5], [1.5 + Math.sin(t * 9) * 0.15, 0.7]]; q.e = [0.3, 0.3]; q.l = [1.55, 1.25]; q.k = [-0.15, -1.5]; }
   else if (!p.grounded && p.airT > 0.1) {
@@ -179,7 +182,7 @@ function monkeyParts(p, t, dt) {
   const want = pose(p, t), k = 1 - Math.exp(-26 * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
   const mix = (a, b) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : lerp(a, b, k);
-  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll) };
+  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll), ls: mix(shown.q.ls, want.ls), long: mix(shown.q.long, want.long) };
   shown.stretch = lerp(shown.stretch, p.grounded || p.climbing || p.mantle ? 1 : clamp(1 + Math.abs(p.vel[1]) * 0.008, 1, 1.18), 1 - Math.exp(-14 * dt));
   shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-28 * dt));
   const st = shown.stretch, wide = 1 / Math.sqrt(st), out = [];
@@ -190,9 +193,9 @@ function monkeyParts(p, t, dt) {
   const chest = chain(root, rx(q.lean));
   out.push([MONKEY.hips, chain(root, rx(q.lean * 0.4))], [MONKEY.torso, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), rx(q.head))]);
   [-1, 1].forEach((s, i) => {
-    const sh = chain(chest, trans(s * 0.56, 0.6, -0.04), rz(s * q.a[i][1]), rx(q.a[i][0]));
+    const sh = chain(chest, trans(s * 0.56, 0.6, -0.04), rz(s * q.a[i][1]), rx(q.a[i][0]), scale(1, q.long[i], 1));
     out.push([MONKEY.upper, sh], [MONKEY.fore, chain(sh, trans(0, -0.42, 0), rx(q.e[i]))]);
-    const hip = chain(root, trans(s * 0.21, -0.04, 0.05), rz(s * 0.12), rx(q.l[i]));
+    const hip = chain(root, trans(s * 0.21, -0.04, 0.05), rz(s * q.ls[i]), rx(q.l[i]));
     out.push([MONKEY.thigh, hip], [MONKEY.shin, chain(hip, trans(0, -0.22, 0), rx(q.k[i]))]);
   });
   return out;
