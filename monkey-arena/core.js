@@ -8,7 +8,8 @@ function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^
 
 /* ---------- ten worlds. Each has its own shape of land, its own things to climb and its own feel ---------- */
 const WORLDS = ['jungle', 'desert', 'snow', 'space', 'volcano', 'candy', 'beach', 'haunted', 'canyon', 'city'];
-function makeMap(seed, theme) {
+/* clear: circles kept flat and empty (for a match: the banana pile and the hideout) */
+function makeMap(seed, theme, clear) {
   theme = WORLDS.includes(theme) ? theme : 'jungle';
   const Rn = rng(seed * 2654435761 + WORLDS.indexOf(theme) * 977), rand = (a, b) => a + Rn() * (b - a);
   const L = { seed, theme, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null };
@@ -40,6 +41,7 @@ function makeMap(seed, theme) {
     for (const c of craters) { const d = Math.hypot(x - c.x, z - c.z) / c.r; if (d < 1.5) y += d < 1 ? -c.h * (1 - d * d) + c.h * 0.55 * d * d * d : c.h * 0.55 * (1.5 - d) * 2; }
     if (theme === 'canyon') { const step = 3.5, k = y / step, f = k - Math.floor(k); y = (Math.floor(k) + clamp((f - 0.35) / 0.3, 0, 1)) * step; }          /* flat shelves with short steep drops */
     const calm = clamp((Math.hypot(x, z) - 6) / 10, 0, 1);          /* you start on flat ground */
+    for (const c of clear || []) y *= clamp((Math.hypot(x - c.x, z - c.z) - c.r) / 9, 0, 1);
     L.hills[j * (N + 1) + i] = clamp(y, -5, 15) * calm * clamp((HALF - Math.max(Math.abs(x), Math.abs(z))) / 14, 0.25, 1);
   }
 
@@ -66,6 +68,12 @@ function makeMap(seed, theme) {
   if (theme === 'haunted') { for (let i = 0; i < 90; i++) { const at = place(1.2); if (at) box(at.x, at.z, 0.6, 0.25, low(at.x, at.z, 1, 1) - 0.5, height(L, at.x, at.z) + rand(0.9, 1.6), 'grave'); } towers(12, 3, 6, 5, 11, 'crypt'); poles(55, 5, 11, 0.6, 1, 0, 0, 0.3); }
   if (theme === 'canyon') { towers(30, 3, 8, 5, 15, 'mesa'); floats(6, 'mesa'); poles(24, 3, 7, 0.5, 0.8, 1.6, 2.4, 1.4); }
   if (theme === 'city') { for (let gx = -4; gx <= 4; gx++) for (let gz = -4; gz <= 4; gz++) { if (Math.abs(gx) + Math.abs(gz) < 1 || Rn() < 0.14) continue; const x = gx * 21 + rand(-2, 2), z = gz * 21 + rand(-2, 2), w = rand(3.5, 6.5), d = rand(3.5, 6.5), h = Math.abs(gx) + Math.abs(gz) < 3 ? rand(4, 8) : rand(6, 20); spots.push({ x, z, r: Math.hypot(w, d) }); box(x, z, w, d, -2, h, 'building'); } poles(30, 5, 7, 0.22, 0.28, 0, 0, 0.3, 2); }
+  if (clear) {
+    const hit = (x0, x1, z0, z1) => clear.some(c => Math.hypot(clamp(c.x, x0, x1) - c.x, clamp(c.z, z0, z1) - c.z) < c.r);
+    L.boxes = L.boxes.filter(b => !hit(b.x0, b.x1, b.z0, b.z1));
+    const keep = L.cyls.map(c => !hit(c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r));
+    L.cyls = L.cyls.filter((c, i) => keep[i]); L.discs = L.discs.filter((d, i) => keep[i]);
+  }
   return L;
 }
 /* the ground under a point (the same two triangles per square that get drawn) */
@@ -108,13 +116,17 @@ function pushOut(L, p) {
 }
 
 /* ---------- the monkey ---------- */
+function newPlayer(pos) { return { pos: pos.slice(), vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, roll: 0, rollCool: 0, rollV: 0, rollDir: [0, -1], airRolled: false, rollHeld: false, hurt: 0 }; }
+/* knocked flying: no control for a moment */
+function fling(G, vx, vy, vz, time) { const p = G.p; p.vel = [vx, vy, vz]; p.hurt = time; p.grounded = false; p.coyote = 0; p.climbing = false; p.mantle = null; p.sliding = false; p.roll = 0; p.noGrab = time; p.pos[1] += 0.15; p.face = Math.atan2(vx, vz); }
 function createGame(seed, theme) {
-  const L = makeMap(seed || 1, theme), y = height(L, 0, 0);
-  return { L, t: 0, events: [], p: { pos: [0, y, 0], vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, roll: 0, rollCool: 0, rollV: 0, rollDir: [0, -1], airRolled: false, rollHeld: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false } };
+  const L = makeMap(seed || 1, theme);
+  return { L, t: 0, events: [], p: newPlayer([0, height(L, 0, 0), 0]) };
 }
 /* inp: mx mz (stick, forward is mz), yaw (camera), jump, slide */
 function step(G, inp, dt) {
   const p = G.p, L = G.L, v = p.vel; G.t += dt;
+  if (p.hurt > 0) { p.hurt = Math.max(0, p.hurt - dt); inp = { yaw: inp.yaw }; p.lock = Math.max(p.lock, 0.03); if (p.grounded) { const k = Math.exp(-4 * dt); v[0] *= k; v[2] *= k; } }
   const say = (k, more) => G.events.push(Object.assign({ k }, more));
   const jumpP = !!inp.jump && !p.jumpHeld, slideP = !!inp.slide && !p.slideHeld; p.jumpHeld = !!inp.jump; p.slideHeld = !!inp.slide;
   const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0);
@@ -233,6 +245,6 @@ function step(G, inp, dt) {
     else if (!wall) p.climbing = false;
   }
 }
-const API = { WORLDS, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
+const API = { newPlayer, fling, makeMap, WORLDS, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
 if (typeof module !== 'undefined') module.exports = API; else root.Arena = API;
 })(typeof window !== 'undefined' ? window : globalThis);

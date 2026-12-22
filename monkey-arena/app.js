@@ -44,11 +44,12 @@ const worldProg = program(`
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in float aK;
 uniform mat4 uVP, uModel; out vec3 vN, vC, vL, vW; flat out float vK;
 void main(){ vec4 w=uModel*vec4(aP,1.0); vW=w.xyz; vL=aP; vN=mat3(uModel)*aN; vC=aC; vK=aK; gl_Position=uVP*w; }`, `
-in vec3 vN, vC, vL, vW; flat in float vK; uniform vec3 uEye, uFog; uniform float uAlpha, uDen; out vec4 o;
+in vec3 vN, vC, vL, vW; flat in float vK; uniform vec3 uEye, uFog, uFur, uTan, uPant; uniform float uAlpha, uDen; out vec4 o;
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
 void main(){
   vec3 n=normalize(vN), c=vC;
-  if(vK<0.5){ vec3 q=floor(vL*17.0+0.01); c*=0.86+h(q)*0.22+h(floor(vL*6.0))*0.08; }                     /* skin, fur, cloth */
+  if(vK<0.5){ if(distance(vC,vec3(0.34,0.17,0.055))<0.012) c=uFur; else if(distance(vC,vec3(0.24,0.115,0.04))<0.012) c=uFur*0.7; else if(distance(vC,vec3(0.77,0.52,0.22))<0.012) c=uTan; else if(distance(vC,vec3(0.55,0.34,0.14))<0.012||distance(vC,vec3(0.7,0.46,0.19))<0.012) c=uTan*0.75; else if(distance(vC,vec3(0.11,0.12,0.19))<0.012) c=uPant;
+    vec3 q=floor(vL*17.0+0.01); c*=0.86+h(q)*0.22+h(floor(vL*6.0))*0.08; }                     /* skin, fur, cloth */
   else if(vK<1.5){ vec3 q=floor(vW*vec3(1.0,0.0,1.0)+0.001); c*=0.84+h(q)*0.24+h(floor(vW*4.0))*0.1; }    /* grass in squares */
   else if(vK<2.5){ float u=abs(n.x)>abs(n.z)?vW.z:vW.x, row=floor(vW.y/0.9), s=u/1.8+mod(row,2.0)*0.5;     /* stone blocks */
     float line=step(fract(s),0.05)+step(fract(vW.y/0.9),0.09); c*=(0.82+h(vec3(floor(s),row,1.0))*0.28+h(floor(vW*5.0))*0.14)*(line>0.0?0.66:1.0); }
@@ -130,11 +131,7 @@ const part = build => { const s = new Shape(); build(s); return mesh(s); };
 
 /* ---------- the monkey: brown, black shades, dark trousers, great big tan fists ---------- */
 const FUR = [0.34, 0.17, 0.055], FURD = [0.24, 0.115, 0.04], TAN = [0.77, 0.52, 0.22], TAND = [0.55, 0.34, 0.14], PANT = [0.11, 0.12, 0.19], BLACK = [0.015, 0.015, 0.02], WHITE = [0.9, 0.93, 0.95];
-const MONKEY = {
-  torso: part(s => { s.blob([0, 0.18, 0.04], [0.31, 0.32, 0.25], FUR, 0, 8, 5); s.blob([0, 0.13, -0.17], [0.22, 0.2, 0.11], TAN, 0, 8, 4); }),          /* belly */
-  chest: part(s => { s.blob([0, 0.5, 0.02], [0.52, 0.4, 0.36], FUR, 0, 8, 5); s.blob([0, 0.4, -0.23], [0.33, 0.29, 0.14], TAN, 0, 8, 5); }),          /* shoulders, back and chest */
-  hips: part(s => { s.blob([0, 0, 0.02], [0.33, 0.22, 0.26], PANT, 0, 8, 5); s.box([0, 0.13, -0.02], [0.52, 0.07, 0.44], [0.07, 0.07, 0.12]); }),
-  head: part(s => {
+function headShape(s, shades) {
     s.blob([0, 0.17, 0.03], [0.29, 0.3, 0.27], FUR, 0, 8, 6);
     s.blob([0, 0.39, 0.06], [0.17, 0.14, 0.18], FUR, 0, 7, 4);
     for (const x of [-1, 1]) { s.blob([x * 0.11, 0.27, -0.19], [0.13, 0.085, 0.09], TAN, 0, 7, 4); s.blob([x * 0.31, 0.17, 0.02], [0.075, 0.13, 0.1], TAN, 0, 7, 4); s.blob([x * 0.34, 0.17, -0.005], [0.045, 0.075, 0.06], TAND, 0, 6, 4); }
@@ -143,13 +140,23 @@ const MONKEY = {
     s.blob([0, 0.09, -0.38], [0.09, 0.055, 0.05], TAN, 0, 6, 3);
     for (const x of [-1, 1]) s.box([x * 0.04, 0.085, -0.43], [0.028, 0.025, 0.02], BLACK, 4);
     s.box([0, -0.06, -0.417], [0.2, 0.022, 0.02], TAND); for (const x of [-1, 1]) s.box([x * 0.12, -0.035, -0.395], [0.06, 0.022, 0.02], TAND);
+  if (!shades) {          /* heavy brows and little red eyes */
+    for (const x of [-1, 1]) { s.box([x * 0.12, 0.2, -0.3], [0.09, 0.05, 0.03], [0.9, 0.16, 0.05], 4); s.box([x * 0.12, 0.2, -0.318], [0.03, 0.035, 0.008], BLACK, 4); s.limb([x * 0.02, 0.245, -0.31], [x * 0.24, 0.32, -0.26], 0.05, 0.035, FURD); }
+    return;
+  }
     for (const x of [-1, 1]) {                                               /* sunglasses */
       s.box([x * 0.13, 0.205, -0.315], [0.205, 0.115, 0.05], BLACK, 4); s.box([x * 0.13, 0.2, -0.343], [0.175, 0.085, 0.012], [0.05, 0.06, 0.09], 4);
       s.box([x * 0.17 - 0.012, 0.225, -0.352], [0.035, 0.028, 0.006], WHITE, 4); s.box([x * 0.135 - 0.012, 0.203, -0.352], [0.018, 0.018, 0.006], [0.5, 0.6, 0.7], 4);
       s.box([x * 0.27, 0.24, -0.17], [0.035, 0.035, 0.3], BLACK, 4);
     }
     s.box([0, 0.245, -0.318], [0.07, 0.03, 0.035], BLACK, 4); s.box([0, 0.27, -0.31], [0.47, 0.03, 0.05], BLACK, 4);
-  }),
+}
+const MONKEY = {
+  torso: part(s => { s.blob([0, 0.18, 0.04], [0.31, 0.32, 0.25], FUR, 0, 8, 5); s.blob([0, 0.13, -0.17], [0.22, 0.2, 0.11], TAN, 0, 8, 4); }),          /* belly */
+  chest: part(s => { s.blob([0, 0.5, 0.02], [0.52, 0.4, 0.36], FUR, 0, 8, 5); s.blob([0, 0.4, -0.23], [0.33, 0.29, 0.14], TAN, 0, 8, 5); }),          /* shoulders, back and chest */
+  hips: part(s => { s.blob([0, 0, 0.02], [0.33, 0.22, 0.26], PANT, 0, 8, 5); s.box([0, 0.13, -0.02], [0.52, 0.07, 0.44], [0.07, 0.07, 0.12]); }),
+  head: part(s => headShape(s, true)),
+  angry: part(s => headShape(s, false)),
   upper: part(s => { s.blob([0, -0.02, 0], [0.2, 0.2, 0.2], FUR, 0, 8, 4); s.limb([0, -0.04, 0], [0, -0.42, 0], 0.17, 0.125, FUR); }),
   fore: part(s => { s.limb([0, 0, 0], [0, -0.33, 0], 0.125, 0.17, FUR); s.limb([0, -0.28, 0], [0, -0.36, 0], 0.17, 0.155, FURD); }),
   hand: part(s => {          /* the fist, hinged at the wrist */
@@ -251,7 +258,9 @@ function gripWall(out, p, chest, root) {
 function pose(p, t) {
   const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, headY: 0, twist: 0, bend: 0, w: [0, 0], an: [0, 0], ls: [0.12, 0.12], long: [1, 1], leg: [1, 1], prone: 0 };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
-  if (p.roll > 0) {          /* a real tumble: dive onto the hands, curl up and go over one shoulder, come up on the feet */
+  if (p.held) { q.y = HIP; q.lean = 0.2; q.a = [[2.6 + Math.sin(t * 17) * 0.6, 0.9], [2.6 - Math.sin(t * 17) * 0.6, 0.9]]; q.e = [0.5, 0.5]; q.l = [0.5 + Math.sin(t * 15) * 0.9, 0.5 - Math.sin(t * 15) * 0.9]; q.k = [-1, -1]; }
+  else if (p.hurt > 0 && !p.grounded) { q.spin = t * 11; q.a = [[1.9 + Math.sin(t * 21), 1.3], [1.9 - Math.sin(t * 21), 1.3]]; q.e = [0.6, 0.6]; q.l = [1.1 + Math.sin(t * 19) * 0.7, 1.1 - Math.sin(t * 19) * 0.7]; q.k = [-1.3, -1.3]; }
+  else if (p.roll > 0) {          /* a real tumble: dive onto the hands, curl up and go over one shoulder, come up on the feet */
     const k = 1 - p.roll / M.rollT, turn = clamp((k - 0.1) / 0.76, 0, 1), tuck = Math.min(1, k / 0.2, (1 - k) / 0.22), mixT = (a, b) => a + (b - a) * tuck;
     q.spin = -(turn * 0.6 + turn * turn * (3 - 2 * turn) * 0.4) * 6.283; q.roll = Math.sin(turn * Math.PI) * 0.42;
     q.y = mixT(0.52, 0.34); q.lean = mixT(-0.6, -1.25); q.head = mixT(0.2, -0.75);
@@ -284,12 +293,14 @@ function pose(p, t) {
       const beat = Math.sin((cycle - 3) * 17);
       q.y = HIP + 0.07; q.lean = 0.14; q.head = 0.42; q.headY = beat * 0.08; q.twist = beat * 0.14;
       q.a = [[0.95 + Math.max(0, beat) * 0.55, -0.12], [0.95 + Math.max(0, -beat) * 0.55, -0.12]]; q.e = [2.15 - Math.max(0, beat) * 0.6, 2.15 - Math.max(0, -beat) * 0.6];
-      if ((beat > 0) !== shown.thump) { shown.thump = beat > 0; beep(105, 55, 0.11, 'sine', 0.2); }
+      if ((beat > 0) !== shown.thump) { shown.thump = beat > 0; if (shown === mine) beep(105, 55, 0.11, 'sine', 0.2); }
     }
   }
   return q;
 }
-const shown = { q: null, stretch: 1, sv: 0, face: 0 };
+const newShown = () => ({ q: null, stretch: 1, sv: 0, face: 0 });
+const mine = newShown();
+let shown = mine, eyes = 3;          /* whose body is being posed, and is it being looked out of */
 /* the bits of him that stick out furthest, in each part's own space */
 const TIPS = new Map([[MONKEY.hand, [[0, -0.28, -0.16], [0, -0.07, -0.24], [0.2, -0.11, 0], [-0.2, -0.11, 0], [0, -0.07, 0.17]]], [MONKEY.head, [[0, -0.02, -0.44], [0, 0.52, 0.05], [0.36, 0.17, 0], [-0.36, 0.17, 0]]], [MONKEY.foot, [[0, -0.14, -0.34], [0, -0.14, 0.1]]], [MONKEY.upper, [[0, -0.42, 0]]], [MONKEY.chest, [[0.52, 0.5, 0], [-0.52, 0.5, 0], [0, 0.5, -0.38], [0, 0.5, 0.38], [0, 0.9, 0.05]]], [MONKEY.torso, [[0, 0.18, 0.3]]], [MONKEY.hips, [[0, 0, 0.29], [0, -0.22, 0]]]]);
 const tipPoints = parts => { const out = []; for (const [mesh, m] of parts) for (const [x, y, z] of TIPS.get(mesh) || []) out.push([m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]); return out; };
@@ -333,11 +344,11 @@ function joints(q, p, t) {
   return q;
 }
 function monkeyParts(p, t, dt) {
-  const want = joints(pose(p, t), p, t); if (view === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
+  const want = p.poseFn ? p.poseFn(pose(p, t), t) : joints(pose(p, t), p, t); if (eyes === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
   const k = 1 - Math.exp(-(p.climbing || p.mantle ? 14 : 26) * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
   if (!shown.v) shown.v = {};
-  const STIFF = p.climbing || p.mantle ? 260 : 520, DAMP = 2 * (p.climbing || p.mantle ? 0.85 : 0.58) * Math.sqrt(STIFF), steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
+  const STIFF = p.heavy ? 170 : p.climbing || p.mantle ? 260 : 520, DAMP = 2 * (p.climbing || p.mantle ? 0.85 : 0.58) * Math.sqrt(STIFF), steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
   const LOOSE = { e: 0.55, k: 0.6, w: 0.34, an: 0.36, head: 0.5, headY: 0.5, bend: 0.6, twist: 0.7 };
   let soft = 1;
   const spring = (x, v, goal, key) => { const stiff = STIFF * soft, damp = DAMP * Math.sqrt(soft) * (soft < 1 ? 0.85 : 1); for (let i = 0; i < steps; i++) { v[key] = (v[key] || 0) + ((goal - x) * stiff - (v[key] || 0) * damp) * h; x += v[key] * h; } return x; };
@@ -352,7 +363,7 @@ function monkeyParts(p, t, dt) {
   const tall = p.grounded || p.climbing || p.mantle ? 1 + (p.roll > 0 ? Math.sin((1 - p.roll / M.rollT) * 6.283) * 0.14 : 0) : clamp(1 + Math.abs(p.vel[1]) * 0.011, 1, 1.22);
   for (let i = 0; i < steps; i++) { shown.sv = (shown.sv || 0) + ((tall - shown.stretch) * 320 - shown.sv * 15) * h; shown.stretch = clamp(shown.stretch + shown.sv * h, 0.6, 1.4); }
   if (Math.hypot(p.vel[0], p.vel[2]) > 0.5 || !p.grounded || p.roll > 0) shown.moved = t;
-  if (view === 1 && !p.climbing && !p.mantle) shown.face = yaw;          /* first person: your body turns with you */
+  if (eyes === 1 && !p.climbing && !p.mantle) shown.face = yaw;          /* first person: your body turns with you */
   else shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-22 * dt));
   /* lean into the turns when running */
   const turning = Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face));
@@ -362,13 +373,14 @@ function monkeyParts(p, t, dt) {
   let tilt = 0;
   if (p.sliding && p.grounded && !Arena.floorAt(G.L, p.pos[0], p.pos[2], p.pos[1] + 0.1).flat) { const fx2 = -Math.sin(shown.face) * 0.9, fz2 = -Math.cos(shown.face) * 0.9; tilt = Math.atan((Arena.height(G.L, p.pos[0] + fx2, p.pos[2] + fz2) - Arena.height(G.L, p.pos[0] - fx2, p.pos[2] - fz2)) / 1.8); }
   shown.tilt = lerp(shown.tilt || 0, tilt, 1 - Math.exp(-14 * dt));
-  let root = chain(trans(p.pos[0], p.pos[1], p.pos[2]), ry(shown.face), rx(shown.tilt), scale(wide, st, wide), trans(0, q.y, 0));
+  const big = p.size || 1;
+  let root = chain(trans(p.pos[0], p.pos[1], p.pos[2]), ry(shown.face), rx(shown.tilt), scale(wide * big, st * big, wide * big), trans(0, q.y, 0));
   if (q.spin) root = chain(root, trans(0, 0.34, -0.16), rx(q.spin), trans(0, -0.34, 0.16));
   shown.bank = lerp(shown.bank || 0, p.sliding ? clamp(p.turn, -1, 1) * 0.5 : 0, 1 - Math.exp(-12 * dt));
   root = chain(root, trans(0, -q.y, 0), rz(shown.bank + q.roll + shown.lean2), trans(0, q.y, 0));
   if (q.prone) root = chain(root, rx(q.prone));
   const belly = chain(root, ry(q.twist * 0.3), rx(q.lean)), chest = chain(belly, trans(0, 0.3, 0.02), ry(q.twist * 0.7), rx(q.bend), trans(0, -0.3, -0.02));
-  out.push([MONKEY.hips, chain(root, ry(-q.twist * 0.6), rx(q.lean * 0.4))], [MONKEY.torso, belly], [MONKEY.chest, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
+  out.push([MONKEY.hips, chain(root, ry(-q.twist * 0.6), rx(q.lean * 0.4))], [MONKEY.torso, belly], [MONKEY.chest, chest], [p.size ? MONKEY.angry : MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
   if (p.climbing || p.mantle) return gripWall(out, p, chest, root);
   shown.grip = null;
   [-1, 1].forEach((s, i) => {
@@ -379,11 +391,12 @@ function monkeyParts(p, t, dt) {
     const shin = chain(hip, trans(0, -0.22, 0), rx(q.k[i]));
     out.push([MONKEY.thigh, hip], [MONKEY.shin, shin], [MONKEY.foot, chain(shin, trans(0, -0.2, 0), rx(q.an[i]))]);
   });
-  if (view === 1) {          /* through his own eyes: no head in the way, and the body sits just behind the camera */
+  if (eyes === 1) {          /* through his own eyes: no head in the way, and the body sits just behind the camera */
     const back = p.climbing ? 0 : 0.34, bx = Math.sin(shown.face) * back, bz = Math.cos(shown.face) * back, own = out.filter(([mesh]) => mesh !== MONKEY.head);
     for (const [, m] of own) { m[12] += bx; m[14] += bz; }
     return unclip(own, p);
   }
+  if (p.size) return out;
   if (p.roll > 0 && p.grounded) {
     let low = 99; for (const q2 of tipPoints(out)) low = Math.min(low, q2[1]);
     const k = 1 - p.roll / M.rollT, contact = Math.min(1, k / 0.15, (1 - k) / 0.2), lift = (p.pos[1] + 0.03 - low) * contact;
@@ -520,12 +533,15 @@ let low = 0, fovNow = 1.02, lastEye = [0, 0, 0], lastBody = [];
 let G, seed = 1 + (Math.random() * 1e6 | 0), yaw = 0, pitch = -0.22, view = 3, camDist = 6, camY = 0, clock = 0, acc = 0, last = 0, prev = null;
 const fx = [];
 const banner = document.getElementById('banner');
+/* ?free=1 is the old empty playground */
+const HUI = window.HeistUI && !new URLSearchParams(location.search).has('free') ? window.HeistUI : null;
+if (HUI) HUI.init();
 /* each time you join: a different kind of world from last time, laid out afresh */
 function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (WORLDS.includes(asked)) return asked; const rest = WORLDS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
 const nextWorld = () => WORLDS[(WORLDS.indexOf(G.L.theme) + 1) % WORLDS.length];
-function newMap(s, theme) { seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = Arena.createGame(seed, theme); T = LOOK[theme]; try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
+function newMap(s, theme) { seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = LOOK[theme]; try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
-  banner.textContent = T.name; banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; shown.q = null; glide.fill(0); }
+  banner.textContent = T.name; banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null;
 function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur); }
@@ -577,7 +593,7 @@ let tapped = {}, drag = null, looked = 9, touchPlay = false;
 const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
 /* Shift sprints, Ctrl or C slides. F is full screen, where Ctrl+W can be kept from closing the tab */
 function fullscreen() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'ControlLeft', 'ControlRight']).catch(() => {}); }).catch(() => {}); }
-addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(1 + (Math.random() * 1e6 | 0)); if (e.code === 'KeyF') fullscreen(); });
+addEventListener('keydown', e => { if (HUI && HUI.key(e)) return; if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN' && !HUI) newMap(1 + (Math.random() * 1e6 | 0)); if (e.code === 'KeyF') fullscreen(); });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keyup', e => { keys[e.code] = false; });
 /* Ctrl+W closes a browser tab and no page can stop that, so at least ask first */
@@ -589,6 +605,7 @@ canvas.addEventListener('pointerdown', e => {
     if (stick.id !== null && !stick.x && !stick.y && performance.now() - stick.at < 250) { looks.set(stick.id, [stick.bx, stick.by]); stick.id = null; stickEl.style.display = 'none'; looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
     if (e.clientX < innerWidth * 0.45 && stick.id === null && !looks.size) { stick.at = performance.now(); stick.id = e.pointerId; stick.bx = e.clientX; stick.by = e.clientY; stickEl.style.display = 'block'; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; knob.style.transform = ''; } else looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
   if (e.button === 2) { tapped.roll = true; return; }
+  if (e.button === 0 && document.pointerLockElement === canvas) tapped.toss = true;
   drag = [e.clientX, e.clientY]; if (canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* drag to look instead */ } }
 });
 addEventListener('pointermove', e => {
@@ -624,7 +641,7 @@ addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.del
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
   mx: clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y, -1, 1), yaw,
-  jump: down('Space') || held.jump || !!tapped.jump, sprint: !!(keys.ShiftLeft || keys.ShiftRight), roll: down('KeyQ') || !!tapped.roll, slide: down('ControlLeft') || down('ControlRight') || down('KeyC') || held.slide || !!tapped.slide
+  jump: down('Space') || held.jump || !!tapped.jump, sprint: !!(keys.ShiftLeft || keys.ShiftRight), toss: down('KeyE') || !!tapped.toss, roll: down('KeyQ') || !!tapped.roll, slide: down('ControlLeft') || down('ControlRight') || down('KeyC') || held.slide || !!tapped.slide
 });
 
 /* ---------- drawing ---------- */
@@ -641,6 +658,8 @@ function resize() {
   target = { fb, color, depth, w, h };
 }
 const identity = ident();
+window.drawMesh = (m, model) => draw(m, model);
+function paint(fur, tan, pant) { gl.uniform3fv(worldProg.u('uFur'), fur || FUR); gl.uniform3fv(worldProg.u('uTan'), tan || TAN); gl.uniform3fv(worldProg.u('uPant'), pant || PANT); }
 function draw(m, model) { gl.uniformMatrix4fv(worldProg.u('uModel'), false, model || identity); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
 /* is this spot inside something you could see the inside of? */
 function inSolid(x, y, z, m) {
@@ -677,7 +696,7 @@ function render(dt, p) {
   const th = Math.tan(fov / 2);
   gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uFog'), T.fog); gl.uniform3fv(skyProg.u('uTop'), T.sky); gl.uniform3fv(skyProg.u('uCloud'), T.cloud); gl.uniform1f(skyProg.u('uStars'), T.stars || 0); gl.uniform1f(skyProg.u('uMoon'), T.moon || 0); gl.uniform1f(skyProg.u('uPlanet'), T.planet || 0); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
-  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den); gl.uniform1f(worldProg.u('uAlpha'), 1);
+  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den); gl.uniform1f(worldProg.u('uAlpha'), 1);
   draw(world.ground);
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
   const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
@@ -691,8 +710,9 @@ function render(dt, p) {
   draw(shadowDisc, chain(trans(p.pos[0], floor.y + 0.07, p.pos[2]), new Float32Array([1, sl[0], 0, 0, 0, 1, 0, 0, 0, sl[1], 1, 0, 0, 0, 0, 1]), scale(s, 1, s)));
   for (const q of trail) { gl.uniform1f(worldProg.u('uAlpha'), 0.45 * clamp((2.2 - q.t) / 1.2, 0, 1)); draw(skid, chain(trans(q.x, q.y + 0.05, q.z), ry(q.a), scale(0.3, 1, 0.62))); }
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1);
-  const body = monkeyParts(p, clock, dt); lastBody = body;
-  if (view === 3 ? camDist > 0.9 : p.roll <= 0) for (const [m, model] of body) draw(m, model);      /* squeezed right up to him: look past, not through */
+  shown = mine; eyes = view; const body = monkeyParts(p, clock, dt); lastBody = body;
+  if ((view === 3 ? camDist > 0.9 : p.roll <= 0) && !(HUI && HUI.hidden())) for (const [m, model] of body) draw(m, model);      /* squeezed right up to him: look past, not through */
+  if (HUI) HUI.draw(dt, eye, VP);
   for (const soft of [false, true]) {
   if (soft) { gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.6); }
   for (const q of fx) { if ((q.kind === 'dust') !== soft) continue; const k = Math.max(0.05, 1 - q.t / q.life), g = soft ? (1.9 - k) * Math.min(1, k * 2.5) : k; draw(BITS[q.kind], chain(trans(q.p[0], q.p[1], q.p[2]), ry(q.kind === 'spark' || q.kind === 'white' ? Math.atan2(q.v[0], q.v[2]) : q.spin + q.t * 11), rx(q.kind === 'grass' ? q.t * 13 : 0), scale(g, g, g))); }
@@ -711,7 +731,7 @@ function tick(dt) {
     const v = G.p.vel, s = Math.hypot(v[0], v[2]);
     if (s > 4) { const behind = Math.atan2(-v[0], -v[2]), gap = Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)); if (Math.abs(gap) < 2.4) yaw += gap * (1 - Math.exp(-(G.p.sliding ? 2.6 : 1.3) * dt)); pitch = lerp(pitch, G.p.sliding ? -0.34 : -0.24, 1 - Math.exp(-1.2 * dt)); }
   }
-  while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); Arena.step(G, input(), M.tick);
+  while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); if (HUI) { if (!HUI.step(M.tick)) { tapped = {}; continue; } } else Arena.step(G, input(), M.tick);
     /* a sudden nudge (a step up, a corner) is drawn as a quick glide, never a blink */
     { const d = G.p.pos.map((v, i) => v - prev[i] - G.p.vel[i] * M.tick);
       if (Math.hypot(d[0], d[2]) > 0.18 || d[1] > 0.18) { for (let i = 0; i < 3; i++) glide[i] = clamp(glide[i] - (i === 1 ? Math.max(0, d[i]) : d[i]), -1.2, 1.2); prev = G.p.pos.slice(); } }
@@ -728,9 +748,10 @@ function tick(dt) {
   for (let i = trail.length - 1; i >= 0; i--) if ((trail[i].t += dt) > 2.2) trail.splice(i, 1);
   for (let i = fx.length - 1; i >= 0; i--) { const q = fx[i]; q.t += dt; if (q.t > q.life) { fx.splice(i, 1); continue; } q.v[1] -= (q.kind === 'dust' ? 2 : 14) * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; }
   const a = acc / M.tick, p = prev ? Object.assign({}, G.p, { pos: G.p.pos.map((v, i) => lerp(prev[i], v, a) + glide[i]) }) : G.p;
-  render(dt, p);
+  if (HUI) HUI.frame(dt);
+  render(dt, HUI ? HUI.camera(p) : p);
 }
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
 help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · SCROLL zoom · F full screen · N next world';
-window.ARENA = { glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
+window.ARENA = { input, glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 requestAnimationFrame(frame);
