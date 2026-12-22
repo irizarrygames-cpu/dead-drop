@@ -76,9 +76,20 @@ function music(dt) {
 }
 
 /* ===================== the world ===================== */
-let worldMesh = makeMesh(mountainMesh(G.L)), worldFor = G.L, extraMesh = makeMesh(new Mesher(), true);
+let worldMesh = [], softMesh = [], built = false;
+/* cut the mountain into slices from south to north, so only what is near casts shadows and the far end is skipped */
+const SLICE = 18;
+function slices(mesher) {
+  const v = mesher.v, bins = new Map();
+  for (let i = 0; i < v.length; i += 30) { const k = Math.floor((v[i + 2] + v[i + 12] + v[i + 22]) / 3 / SLICE); let b = bins.get(k); if (!b) bins.set(k, b = []); for (let j = 0; j < 30; j++) b.push(v[i + j]); }
+  return [...bins].map(([k, data]) => ({ z: (k + 0.5) * SLICE, mesh: makeMesh({ v: data }) }));
+}
+const drawNear = (list, z, reach) => { for (const s of list) if (Math.abs(s.z - z) < reach + SLICE / 2) drawMesh(s.mesh); };
+/* the mountain is the same every run, so it is only built once */
+function buildWorld(L) { if (built) return; const w = mountainMesh(L); worldMesh = slices(w.solid); softMesh = slices(w.soft); built = true; }
+buildWorld(G.L);
 const ropeMesh = makeMesh(new Mesher(), true), emptyVao = gl.createVertexArray();
-const MOOD = { sun: norm([-0.42, 0.72, 0.5]), sunCol: [1.4, 1.2, 0.86], top: [0.01, 0.34, 0.6], hor: [0.3, 0.76, 0.8], low: [0.06, 0.34, 0.44], ambSky: [0.42, 0.62, 0.74], ambGround: [0.34, 0.3, 0.22], fog: 0.0044, night: 0 };
+const MOOD = { sun: norm([-0.42, 0.74, 0.5]), sunCol: [1.38, 1.12, 0.74], sky: [0.32, 0.54, 0.72], ground: [0.2, 0.2, 0.16], fogCol: [0.035, 0.27, 0.38], fog: 0.015 };
 const ID = M4.ident();
 let curProg = null, VP = ID, EYE = [0, 0, 0];
 const look = { stretch: 1, squashV: 0, spin: 0, rollFor: 0, shake: 0, flash: 0, fov: 0, camY: null, dist: 5.4, run: 0, punch: 0 };
@@ -139,22 +150,23 @@ function actors() {
   for (const m of G.mushrooms) { const sq = 1 - m.squash * 0.45; out.push([PROPS.shroom, M4.chain(M4.trans(m.pos[0], m.pos[1], m.pos[2]), M4.scale(1 + m.squash * 0.3, sq, 1 + m.squash * 0.3))]); }
   for (const q of G.pillows) out.push([PROPS.pillow, M4.trans(q.pos[0], q.pos[1], q.pos[2])]);
   for (const b of L.boxes) if (b.kind === 'piton') out.push([PROPS.rung, M4.chain(M4.trans((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2), M4.scale(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]))]);
+  for (let i = 0; i < 46; i++) { const cell = v => Math.floor(v / 9) * 9, x = cell(p.pos[0]) + ((i * 7.31) % 27) - 9 + Math.sin(clock * 0.5 + i) * 1.3, z = cell(p.pos[2]) + ((i * 11.77) % 27) - 9 + Math.cos(clock * 0.4 + i * 2) * 1.3, y = cell(p.pos[1]) + ((i * 3.9) % 9) + Math.sin(clock * 0.9 + i * 3) * 0.5, s = 0.45 + 0.55 * Math.max(0, Math.sin(clock * 2.2 + i * 1.7)); out.push([PROPS.fly, M4.chain(M4.trans(x, y, z), M4.scale(s, s, s))]); }
   for (const q of fx) { const s = Math.max(0.05, (1 - q.t / q.life) * (q.kind === 'spark' ? 1 : 1.3)); out.push([q.kind === 'spark' ? PROPS.spark : PROPS.dust, M4.chain(M4.trans(q.p[0], q.p[1], q.p[2]), M4.ry(q.t * 9), M4.scale(s, s, s))]); }
   return out;
 }
 /* vines and ropes are rebuilt every frame: they sway and stretch */
 function ropes(handAt) {
   const M = new Mesher(), p = G.p;
-  const rope = (a, b, sag, r, col, leaves) => { let lastP = a; const n = 14; for (let i = 1; i <= n; i++) { const t = i / n, q = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * sag, lerp(a[2], b[2], t)]; seg3(M, lastP, q, r, r, col, MAT.plain, 4); if (leaves && i % 3 === 0) blob(M, q[0] + 0.16, q[1], q[2], 0.22, 0.06, 0.13, LEAFG, MAT.leaf, 5, 3); lastP = q; } };
+  const rope = (a, b, sag, r, col, leaves) => { let lastP = a; const n = 16; for (let i = 1; i <= n; i++) { const t = i / n, q = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * sag, lerp(a[2], b[2], t)]; rod2(M, lastP, q, r, r, col, leaves ? ART.bark : ART.cloth, 7); if (leaves) for (let k = 0; k < 3; k++) { const an = i * 2.1 + k * 2.1; leaf(M, q, [Math.cos(an), -0.35, Math.sin(an)], 0.26, 0.09, k ? LEAFG : LEAFL); } lastP = q; } };
   for (const v of G.L.vines) {
     const sway = Math.sin(clock * 1.3 + v.top[2]) * 0.25, mine = p.vine && p.vine.q === v;
     const end = mine ? handAt : [v.top[0], v.top[1] - v.len, v.top[2] + sway];
-    rope(v.top, end, 0, 0.07, [0.34, 0.58, 0.2], true); if (!mine) blob(M, end[0], end[1], end[2], 0.2, 0.24, 0.2, LEAFD, MAT.leaf, 6, 3, 0.2);
+    rope(v.top, end, 0, 0.07, [0.34, 0.58, 0.2], true); if (!mine) crown(M, end[0], end[1], end[2], 0.42, 0.36, 40, rng(5));
   }
   /* you and the goat */
-  const g = G.goat, a = [p.pos[0], p.pos[1] + (p.low ? 0.4 : 0.65), p.pos[2]], b = [g.pos[0], g.pos[1] + 0.68, g.pos[2]], d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  if (d < 14) rope(a, b, Math.max(0, MOVE.rope - d) * 0.14, 0.035, [0.95, 0.78, 0.4]);
-  if (p.hook) { rope(handAt, p.hook.p, 0, 0.04, [0.85, 0.62, 0.3]); blob(M, p.hook.p[0], p.hook.p[1], p.hook.p[2], 0.14, 0.14, 0.14, GOLD, MAT.iron, 6, 3); }
+  const g = G.goat, a = [p.pos[0] + Math.cos(p.face) * 0.25, p.pos[1] + (p.low ? 0.4 : 0.68), p.pos[2] - Math.sin(p.face) * 0.25], b = [g.pos[0], g.pos[1] + 0.68, g.pos[2]], d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  if (d < 14) rope(a, b, Math.min(0.42, Math.max(0, MOVE.rope - d) * 0.07), 0.026, [0.5, 0.16, 0.12]);
+  if (p.hook) { rope(handAt, p.hook.p, 0, 0.04, [0.85, 0.62, 0.3]); orb(M, p.hook.p[0], p.hook.p[1], p.hook.p[2], 0.14, 0.14, 0.14, GOLD, ART.gold, 8); }
   updateMesh(ropeMesh, M);
 }
 /* your own fists in first person */
@@ -174,11 +186,6 @@ function hands(camM) {
   return out;
 }
 
-function frameUniforms(prog, eye) {
-  gl.uniform3fv(prog.u('uSun'), MOOD.sun); gl.uniform3fv(prog.u('uSunCol'), MOOD.sunCol); gl.uniform3fv(prog.u('uTop'), MOOD.top); gl.uniform3fv(prog.u('uHor'), MOOD.hor); gl.uniform3fv(prog.u('uLow'), MOOD.low);
-  gl.uniform1i(prog.u('uNoise'), 3); if (prog === worldProg) { gl.uniform1i(prog.u('uTex'), 4); gl.uniform4f(prog.u('uTint'), 0, 0, 0, 0); }
-  gl.uniform1f(prog.u('uNight'), 0); gl.uniform1f(prog.u('uTime'), clock); gl.uniform3fv(prog.u('uEye'), eye);
-}
 function drawMesh(mesh, model) { if (!mesh.count) return; gl.uniformMatrix4fv(curProg.u('uModel'), false, model || ID); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); }
 const drawList = list => { for (const [mesh, m] of list) drawMesh(mesh, m); };
 function render(dt) {
@@ -190,7 +197,7 @@ function render(dt) {
   look.run = lerp(look.run, clamp((hs - MOVE.walk) / (MOVE.sprint - MOVE.walk), 0, 1), k(5));
   look.fov = lerp(look.fov, look.run * 9 + clamp((speed - 13) / 14, 0, 1) * 16 + (p.roll > 0 ? 6 : 0), k(6));
   if (look.camY === null) look.camY = p.pos[1]; look.camY = lerp(look.camY, p.pos[1], k(p.grounded ? 14 : 8));
-  let eye, cyaw = yaw, cpitch = pitch, croll = 0, hfov = 84 + look.fov;
+  let eye, cyaw = yaw, cpitch = pitch, croll = 0, hfov = (view === 1 ? 86 : 76) + look.fov;
   if (screen === 'camp') {      /* stand the monkey in whatever room the menu leaves */
     cyaw = 0.34; cpitch = -0.14; hfov = 70;
     const off = clamp((menu.offsetWidth || 0) / innerWidth, 0, 0.8) * Math.tan(hfov * Math.PI / 360) * 3.5;
@@ -198,7 +205,7 @@ function render(dt) {
   }
   else if (view === 3) {
     const d = lookDir(yaw, pitch), head = [p.pos[0], look.camY + 1.25 - look.run * 0.28, p.pos[2]];
-    let far = 4.6 + look.run * 0.8; const hit = raycast(G.L, head, [-d[0], -d[1], -d[2]], far); if (hit) far = Math.max(0.9, hit.t - 0.3);
+    let far = 3.7 + look.run * 0.9; const hit = raycast(G.L, head, [-d[0], -d[1], -d[2]], far); if (hit) far = Math.max(0.9, hit.t - 0.3);
     look.dist = far < look.dist ? far : lerp(look.dist, far, k(5));
     eye = [head[0] - d[0] * look.dist, head[1] - d[1] * look.dist, head[2] - d[2] * look.dist];
     const ramp = Core.rampAt(G.L, eye[0], eye[2]); if (ramp) eye[1] = Math.max(eye[1], Core.rampY(ramp, eye[2]) + 0.4);
@@ -218,42 +225,44 @@ function render(dt) {
   let hand = [p.pos[0], p.pos[1] + (p.vine ? 1.55 : 0.9), p.pos[2]];
   if (hl) { const at = (x, y, z) => [0, 1, 2].map(i => camM[12 + i] + camM[i] * x + camM[4 + i] * y + camM[8 + i] * z); hand = p.vine ? at(0, 0.02, -0.75) : at(-0.3, -0.3, -0.72); }
   ropes(hand);
-  /* shadows */
-  const R = 26, f = MOOD.sun, rt = norm(cross([0, 1, 0], f)), up = cross(f, rt), texel = 2 * R / SHADOW, c3 = a => p.pos[0] * a[0] + p.pos[1] * a[1] + p.pos[2] * a[2];
+  /* shadows: the ground, rocks and characters cast them; greenery only receives */
+  const R = 22, f = MOOD.sun, rt = norm(cross([0, 1, 0], f)), up = cross(f, rt), texel = 2 * R / SHADOW, c3 = a => p.pos[0] * a[0] + p.pos[1] * a[1] + p.pos[2] * a[2];
   const sx = Math.round(c3(rt) / texel) * texel, sy = Math.round(c3(up) / texel) * texel;
   const shadowVP = M4.mul(M4.ortho(R, 1, 150), new Float32Array([rt[0], up[0], f[0], 0, rt[1], up[1], f[1], 0, rt[2], up[2], f[2], 0, -sx, -sy, -c3(f) - 70, 1]));
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFB); gl.viewport(0, 0, SHADOW, SHADOW);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
   curProg = depthProg; gl.useProgram(depthProg.p); gl.uniformMatrix4fv(depthProg.u('uVP'), false, shadowVP);
-  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); drawMesh(worldMesh); drawList(list); drawMesh(ropeMesh); gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); drawNear(worldMesh, p.pos[2], R + 4); drawList(list); gl.disable(gl.POLYGON_OFFSET_FILL);
   /* the scene */
   gl.bindFramebuffer(gl.FRAMEBUFFER, RT.ms); gl.viewport(0, 0, RT.w, RT.h);
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  curProg = worldProg; gl.useProgram(worldProg.p); frameUniforms(worldProg, eye);
-  gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); gl.uniformMatrix4fv(worldProg.u('uShadow'), false, shadowVP);
-  gl.uniform3fv(worldProg.u('uAmbSky'), MOOD.ambSky); gl.uniform3fv(worldProg.u('uAmbGround'), MOOD.ambGround);
-  gl.uniform1f(worldProg.u('uFog'), MOOD.fog); gl.uniform1f(worldProg.u('uPatch'), 0.6); gl.uniform1f(worldProg.u('uShadowOn'), 1); gl.uniform1f(worldProg.u('uObj'), 0);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(worldProg.u('uMap'), 0);
+  curProg = artProg; gl.useProgram(artProg.p);
+  const U = n => artProg.u(n);
+  gl.uniformMatrix4fv(U('uVP'), false, VP); gl.uniformMatrix4fv(U('uShadow'), false, shadowVP);
+  gl.uniform3fv(U('uEye'), eye); gl.uniform3fv(U('uSun'), MOOD.sun); gl.uniform3fv(U('uSunCol'), MOOD.sunCol); gl.uniform3fv(U('uSky'), MOOD.sky); gl.uniform3fv(U('uGround'), MOOD.ground); gl.uniform3fv(U('uFogCol'), MOOD.fogCol);
+  gl.uniform1f(U('uFog'), MOOD.fog); gl.uniform1f(U('uTime'), clock); gl.uniform1f(U('uObj'), 0); gl.uniform1f(U('uFloor'), Math.min(0, p.pos[1] - 6));
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U('uMap'), 0); gl.uniform1i(U('uArt'), 5);
   const lp = new Float32Array(32), lc = new Float32Array(24);
-  G.L.fires.filter(q => q.lit).slice(0, 8).forEach((q, i) => { lp.set([q.pos[0], q.pos[1] + 0.9, q.pos[2], 7], i * 4); lc.set([1.1, 0.6, 0.2], i * 3); });
-  gl.uniform4fv(worldProg.u('uLightP[0]'), lp); gl.uniform3fv(worldProg.u('uLightC[0]'), lc);
-  drawMesh(worldMesh); drawMesh(ropeMesh);
-  gl.uniform1f(worldProg.u('uObj'), 1); drawList(list); gl.uniform1f(worldProg.u('uObj'), 0);
+  G.L.fires.filter(q => q.lit || q === G.L.fires[0]).slice(0, 8).forEach((q, i) => { const fl = 1 + Math.sin(clock * 11 + i * 2) * 0.08; lp.set([q.pos[0], q.pos[1] + 0.9, q.pos[2], 7.5], i * 4); lc.set([1.5 * fl, 0.7 * fl, 0.2], i * 3); });
+  gl.uniform4fv(U('uLightP[0]'), lp); gl.uniform3fv(U('uLightC[0]'), lc);
+  drawNear(worldMesh, eye[2], 150); drawNear(softMesh, eye[2], 95); drawMesh(ropeMesh);
+  gl.uniform1f(U('uObj'), 1); drawList(list); gl.uniform1f(U('uObj'), 0);
   gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
-  curProg = skyProg; gl.useProgram(skyProg.p); frameUniforms(skyProg, eye); gl.uniformMatrix4fv(skyProg.u('uInv'), false, M4.invert(VP));
+  curProg = jungleSky; gl.useProgram(jungleSky.p);
+  gl.uniformMatrix4fv(jungleSky.u('uInv'), false, M4.invert(VP)); gl.uniform3fv(jungleSky.u('uEye'), eye); gl.uniform3fv(jungleSky.u('uSun'), MOOD.sun); gl.uniform3fv(jungleSky.u('uSunCol'), MOOD.sunCol); gl.uniform3fv(jungleSky.u('uFogCol'), MOOD.fogCol); gl.uniform1f(jungleSky.u('uTime'), clock); gl.uniform1i(jungleSky.u('uNoise'), 3);
   gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS); gl.depthMask(true);
-  if (hl) { curProg = worldProg; gl.useProgram(worldProg.p); gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(worldProg.u('uVP'), false, M4.mul(M4.persp(1.1, asp, 0.02, 20), vm)); gl.uniform1f(worldProg.u('uObj'), 1); drawList(hl); gl.uniform1f(worldProg.u('uObj'), 0); }
+  if (hl) { curProg = artProg; gl.useProgram(artProg.p); gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(U('uVP'), false, M4.mul(M4.persp(1.1, asp, 0.02, 20), vm)); gl.uniform1f(U('uObj'), 1); drawList(hl); gl.uniform1f(U('uObj'), 0); }
   /* bloom and the final picture */
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, RT.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, RT.scene.fb); gl.blitFramebuffer(0, 0, RT.w, RT.h, 0, 0, RT.w, RT.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(emptyVao); gl.useProgram(blurProg.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(blurProg.u('uTex'), 0);
   const pass = (src, dst, x, y, th) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.uniform2f(blurProg.u('uStep'), x / dst.w, y / dst.h); gl.uniform1f(blurProg.u('uThresh'), th); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   const [b0, b1, b2, b3] = RT.b;
   pass(RT.scene, b0, 1, 0, hdr ? 1.1 : 0.86); pass(b0, b1, 0, 1.3, 0); pass(b1, b0, 1.3, 0, 0); pass(b0, b2, 1.4, 0, 0); pass(b2, b3, 0, 1.6, 0);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(finalProg.p);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, RT.scene.tex); gl.uniform1i(finalProg.u('uTex'), 0);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b1.tex); gl.uniform1i(finalProg.u('uBloom'), 1);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, b3.tex); gl.uniform1i(finalProg.u('uBloom2'), 2); gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1f(finalProg.u('uSpeed'), screen === 'play' ? clamp((speed - 11) / 10, 0, 1) : 0); gl.uniform1f(finalProg.u('uTime'), clock); gl.uniform1f(finalProg.u('uLdr'), hdr ? 0 : 1);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(gradeProg.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, RT.scene.tex); gl.uniform1i(gradeProg.u('uTex'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b1.tex); gl.uniform1i(gradeProg.u('uBloom'), 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, b3.tex); gl.uniform1i(gradeProg.u('uBloom2'), 2); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1f(gradeProg.u('uSpeed'), screen === 'play' ? clamp((speed - 11) / 10, 0, 1) : 0); gl.uniform1f(gradeProg.u('uTime'), clock); gl.uniform1f(gradeProg.u('uLdr'), hdr ? 0 : 1);
   gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
 }
 
@@ -305,7 +314,6 @@ function campScreen() {
   screen = 'camp'; if (document.pointerLockElement) document.exitPointerLock();
   G = Core.createGame({ tools: picked }); look.camY = null;
   G.goat.pos = [-1.5, 0.01, 12.4]; G.goat.yaw = Math.PI + 0.8;
-  if (worldFor !== G.L) { freeMesh(worldMesh); worldMesh = makeMesh(mountainMesh(G.L)); worldFor = G.L; }
   drawCamp();
 }
 function drawCamp() {
@@ -332,7 +340,7 @@ menu.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; wake(); beep(520, 0.08, 'square', 0.04, 700);
   if (b.dataset.tool) { const id = b.dataset.tool; if (picked.includes(id)) picked = picked.filter(x => x !== id); else { picked.push(id); if (picked.length > 2) picked.shift(); } store.set('dwm_tools', picked); const at = menu.scrollTop; drawCamp(); menu.scrollTop = at; return; }
   const a = b.dataset.a;
-  if (a === 'start') { G = Core.createGame({ tools: picked }); if (worldFor !== G.L) { freeMesh(worldMesh); worldMesh = makeMesh(mountainMesh(G.L)); worldFor = G.L; } yaw = 0; pitch = -0.18; look.camY = null; fx.length = 0; winT = 0; play(); }
+  if (a === 'start') { G = Core.createGame({ tools: picked }); yaw = 0; pitch = -0.18; look.camY = null; fx.length = 0; winT = 0; play(); }
   if (a === 'resume') play();
   if (a === 'camp') campScreen();
   if (a === 'view') { toggleView(); screen === 'camp' ? drawCamp() : pauseScreen(); }
