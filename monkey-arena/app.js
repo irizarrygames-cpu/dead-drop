@@ -312,13 +312,13 @@ function react(e) {
 const keys = {}, stick = { id: null, x: 0, y: 0, bx: 0, by: 0 }, held = { jump: false, slide: false }, looks = new Map(), stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
 let tapped = {}, drag = null, looked = 9, touchPlay = false;
 const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
-/* sprint: tap Ctrl to switch it on or off, or hold it */
-let sprintOn = false, ctrlAt = 0;
-addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(seed + 1); if (/Control/.test(e.code)) { sprintOn = !sprintOn; ctrlAt = performance.now(); } });
-addEventListener('keyup', e => { keys[e.code] = false; if (/Control/.test(e.code) && performance.now() - ctrlAt > 280) sprintOn = false; });
+/* Shift sprints, Ctrl or C slides. F is full screen, where Ctrl+W can be kept from closing the tab */
+function fullscreen() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'ControlLeft', 'ControlRight']).catch(() => {}); }).catch(() => {}); }
+addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(seed + 1); if (e.code === 'KeyF') fullscreen(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
 /* Ctrl+W closes a browser tab and no page can stop that, so at least ask first */
-addEventListener('beforeunload', e => { if (keys.ControlLeft || keys.ControlRight || sprintOn) { e.preventDefault(); e.returnValue = ''; } });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; sprintOn = false; stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; looks.clear(); for (const el of document.querySelectorAll('.btn')) el.classList.remove('on'); });
+addEventListener('beforeunload', e => { if (keys.ControlLeft || keys.ControlRight) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; looks.clear(); for (const el of document.querySelectorAll('.btn')) el.classList.remove('on'); });
 canvas.addEventListener('pointerdown', e => {
   wake(); e.preventDefault();
   if (e.pointerType === 'touch') { touchPlay = true; document.body.classList.add('touch'); /* two fingers put down together are a pinch, wherever they land */
@@ -358,7 +358,7 @@ addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.del
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
   mx: clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y, -1, 1), yaw,
-  jump: down('Space') || held.jump || !!tapped.jump, sprint: sprintOn || !!(keys.ControlLeft || keys.ControlRight), slide: down('ShiftLeft') || down('ShiftRight') || down('KeyC') || held.slide || !!tapped.slide
+  jump: down('Space') || held.jump || !!tapped.jump, sprint: !!(keys.ShiftLeft || keys.ShiftRight), slide: down('ControlLeft') || down('ControlRight') || down('KeyC') || held.slide || !!tapped.slide
 });
 
 /* ---------- drawing ---------- */
@@ -440,6 +440,6 @@ function tick(dt) {
   render(dt, p);
 }
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
-help.textContent = 'WASD run · SPACE jump · CTRL sprint (tap or hold) · run into a wall or tree to climb · SPACE on a wall to kick off · SHIFT slide · V camera · SCROLL zoom · N new map';
+help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · V camera · SCROLL zoom · F full screen · N new map';
 window.ARENA = { zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 requestAnimationFrame(frame);
