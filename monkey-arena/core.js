@@ -191,7 +191,7 @@ function step(G, inp, dt) {
     }
     if (p.grounded || wl > 0.05) { const dx = wx * top - v[0], dz = wz * top - v[2], d = Math.hypot(dx, dz); if (d <= acc) { v[0] = wx * top; v[2] = wz * top; } else { v[0] += dx / d * acc; v[2] += dz / d * acc; } }
     if (wl > 0.15) p.face = Math.atan2(-wx, -wz);
-    if (p.grounded && speed > 1) p.stride += speed * dt * 1.15;
+    if (p.grounded && speed > 1) p.stride += Math.min(speed * 0.95, 8 + speed * 0.16) * dt;
   }
 
   if (p.buffer > 0) {

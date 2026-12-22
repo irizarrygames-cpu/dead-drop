@@ -273,7 +273,7 @@ function pose(p, t) {
     else { q.lean = -0.45; q.a = [[1.6 + Math.sin(t * 16) * 0.25, 1.2], [1.6 - Math.sin(t * 16) * 0.25, 1.2]]; q.e = [0.35, 0.35]; q.l = [0.7, 0.9]; q.k = [-1, -1.2]; }
   } else if (speed > 1) {          /* a bounding knuckle gallop */
     const s = Math.sin(p.stride), c = Math.cos(p.stride), k = clamp(speed / M.run, 0, 1);
-    q.lean = -0.3 - k * 0.55 + c * 0.16 * k; q.head = 0.2 + k * 0.5 - c * 0.12; q.y = HIP - 0.04 + Math.max(0, s) * 0.2 * k;
+    q.lean = -0.3 - k * 0.55 + c * 0.09 * k; q.head = 0.2 + k * 0.5 - c * 0.07; q.y = HIP - 0.04 + (0.5 + 0.5 * s) * 0.13 * k;          /* a smooth rise and fall */
     q.a = [[0.6 + s * 1.05 * k, 0.16], [0.6 + Math.sin(p.stride - 0.4) * 1.05 * k, 0.16]]; q.e = [0.15 + Math.max(0, c) * 0.8, 0.15 + Math.max(0, Math.cos(p.stride - 0.4)) * 0.8];
     q.l = [0.5 - s * 0.95 * k, 0.5 - Math.sin(p.stride - 0.35) * 0.95 * k]; q.k = [-0.65 - Math.max(0, -c) * 1.1, -0.65 - Math.max(0, -c) * 1.1];
   } else { q.y += Math.sin(t * 3) * 0.015; q.lean += Math.sin(t * 3) * 0.025; }
@@ -301,7 +301,7 @@ function unclip(parts, p) {
         if (y <= c.y0 || y >= c.y1 || Math.hypot(x - c.x, z - c.z) >= c.r + gap) continue;
         const nx = p.pos[0] - c.x, nz = p.pos[2] - c.z, n = Math.hypot(nx, nz) || 1, need = c.r + gap - ((x - c.x) * nx + (z - c.z) * nz) / n; move(nx / n * need, nz / n * need);
       }
-      if (!p.climbing) up = Math.max(up, Math.min(0.5, Arena.height(L, x, z) - y));
+      if (p.sliding) up = Math.max(up, Math.min(0.5, Arena.height(L, x, z) - y));
     }
     const dx = xa + xb, dz = za + zb; if (Math.abs(dx) + Math.abs(dz) + up < 0.005) break;
     for (const [, m] of parts) { m[12] += dx; m[13] += up; m[14] += dz; }
