@@ -1,10 +1,10 @@
 # Render Blueprint: hosts Dead Drop as a free static site.
-# The build copies zombie.html to site/index.html so the game opens at the main address, and duel.html (the 1v1 game Drop Duel) to /duel.html, patient.html (Patient Zero) to /patient.html, and patient3d.html (its first person version) to /patient3d.html, and sky-heist.html (Sky Heist) to /sky-heist.html, and monkey/ (Do not Wake the Mountain) to /monkey/.
+# The build copies zombie.html to site/index.html so the game opens at the main address, and duel.html (the 1v1 game Drop Duel) to /duel.html, patient.html (Patient Zero) to /patient.html, and patient3d.html (its first person version) to /patient3d.html, and sky-heist.html (Sky Heist) to /sky-heist.html, and monkey/ (Do not Wake the Mountain) to /monkey/, and monkey-arena/ to /monkey-arena/.
 services:
   - type: web
     name: dead-drop-zombies
     runtime: static
-    buildCommand: mkdir -p site && cp zombie.html site/index.html && cp duel.html site/duel.html && cp patient.html site/patient.html && cp patient3d.html site/patient3d.html && cp sky-heist.html site/sky-heist.html && cp -r monkey site/monkey && cp lanternline.html site/lanternline.html && cp privacy.html site/privacy.html && cp -r fonts site/fonts && cp app/* site/ && mkdir -p site/.well-known && cp app/.well-known/* site/.well-known/
+    buildCommand: mkdir -p site && cp zombie.html site/index.html && cp duel.html site/duel.html && cp patient.html site/patient.html && cp patient3d.html site/patient3d.html && cp sky-heist.html site/sky-heist.html && cp -r monkey site/monkey && cp -r monkey-arena site/monkey-arena && cp lanternline.html site/lanternline.html && cp privacy.html site/privacy.html && cp -r fonts site/fonts && cp app/* site/ && mkdir -p site/.well-known && cp app/.well-known/* site/.well-known/
     staticPublishPath: ./site
     headers:
       - path: /*

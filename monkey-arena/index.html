@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Monkey Arena</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1a6f8f;position:fixed;inset:0;-webkit-user-select:none;user-select:none;touch-action:none;font:900 14px "Arial Black","Trebuchet MS",sans-serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
+#speed{position:fixed;left:0;right:0;bottom:12%;text-align:center;font-size:34px;color:#ffe14a;text-shadow:0 4px 0 #14101f,2px 0 0 #14101f,-2px 0 0 #14101f,0 -2px 0 #14101f;pointer-events:none;opacity:0;font-style:italic}
+#help{position:fixed;left:12px;bottom:10px;text-shadow:0 2px 0 #000,0 0 4px #000;pointer-events:none;font-size:13px}
+.btn{position:fixed;width:82px;height:82px;border-radius:50%;border:3px solid #fff9;background:#0007;display:none;align-items:center;justify-content:center}
+.touch .btn{display:flex}.touch #help{display:none}
+#jump{right:24px;bottom:30px}#slide{right:122px;bottom:18px}#map{right:12px;top:12px;width:58px;height:58px;font-size:11px}
+#stick{position:fixed;width:110px;height:110px;margin:-55px;border-radius:50%;border:3px solid #fff7;display:none;pointer-events:none}
+</style></head>
+<body><canvas id="c"></canvas><div id="help"></div><div id="stick"></div><div id="speed"></div>
+<div class="btn" id="jump">JUMP</div><div class="btn" id="slide">SLIDE</div><div class="btn" id="map">NEW MAP</div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body></html>
