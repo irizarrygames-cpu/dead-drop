@@ -42,8 +42,10 @@ function program(vs, fs) {
 }
 const worldProg = program(`
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in float aK;
-uniform mat4 uVP, uModel; out vec3 vN, vC, vL, vW; flat out float vK;
-void main(){ vec4 w=uModel*vec4(aP,1.0); vW=w.xyz; vL=aP; vN=mat3(uModel)*aN; vC=aC; vK=aK; gl_Position=uVP*w; }`, `
+uniform mat4 uVP, uModel; uniform float uTime; out vec3 vN, vC, vL, vW; flat out float vK;
+void main(){ vec4 w=uModel*vec4(aP,1.0);
+  if(aK>5.5){ float b=fract(aP.y*3.0)*0.0+1.0; w.x+=sin(uTime*2.2+w.x*0.6+w.z*0.4)*0.13*aN.y*b; w.z+=cos(uTime*1.7+w.x*0.3+w.z*0.7)*0.09*aN.y*b; }
+  vW=w.xyz; vL=aP; vN=mat3(uModel)*aN; vC=aC; vK=aK; gl_Position=uVP*w; }`, `
 in vec3 vN, vC, vL, vW; flat in float vK; uniform vec3 uEye, uFog, uFur, uTan, uPant; uniform float uAlpha, uDen; out vec4 o;
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
 void main(){
@@ -55,10 +57,13 @@ void main(){
     float line=step(fract(s),0.05)+step(fract(vW.y/0.9),0.09); c*=(0.82+h(vec3(floor(s),row,1.0))*0.28+h(floor(vW*5.0))*0.14)*(line>0.0?0.66:1.0); }
   else if(vK<3.5){ c*=0.7+h(floor(vW*3.2))*0.55; }                                                        /* leaves */
   else if(vK<4.5){ o=vec4(c,uAlpha); return; }                                                            /* flat: glints, shadows, glowing things */
+  else if(vK>5.5){ float d3=length(vW-uEye); o=vec4(mix(c*1.08,uFog,clamp(1.0-exp(-pow(d3*uDen,1.6)),0.0,0.93)),uAlpha); return; }
   else if(vK<5.5){ float d2=length(vW-uEye); o=vec4(mix(c,uFog,clamp(1.0-exp(-pow(d2*uDen*0.6,1.6)),0.0,0.8)),uAlpha); return; }   /* neon and lava: glows through the haze */
   float sun=dot(n,normalize(vec3(-0.45,0.75,0.35)));
   float light=sun>0.55?1.12:sun>0.05?0.9:0.66;
   c*=light*mix(vec3(0.8,0.93,1.12),vec3(1.14,1.05,0.9),clamp(sun,0.0,1.0));
+  if(vK<0.5){ float rim=pow(1.0-abs(dot(n,normalize(uEye-vW))),3.0); c+=rim*mix(uFog,vec3(1.0,0.92,0.7),0.55)*0.42; }          /* a bright edge lifts them off the ground */
+  c*=0.93+0.07*clamp(vW.y*0.25+0.4,0.0,1.0);
   float d=length(vW-uEye), f=1.0-exp(-pow(d*uDen,1.6));
   o=vec4(mix(c,uFog,clamp(f,0.0,0.93)),uAlpha);
 }`);
@@ -72,6 +77,10 @@ void main(){
     float a=z(vUv+k), b=z(vUv-k); e=max(e,(a+b-2.0*m)/m); }
   float ink=smoothstep(0.045,0.09,e)*(1.0-smoothstep(24.0,75.0,m));
   c=mix(c,vec3(0.02,0.015,0.03),ink);
+  /* bright things glow a little, and the colours get a lift */
+  vec3 glow=vec3(0.0); for(int i=0;i<8;i++){ float a=float(i)*0.785; vec3 s2=texture(uTex,vUv+vec2(cos(a),sin(a))*uPx*(i%2==0?3.5:6.0)).rgb; glow+=max(s2-0.78,0.0); }
+  c+=glow*0.16;
+  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.14); c=(c-0.5)*1.05+0.505;
   vec2 v=vUv-0.5; float r=length(v*vec2(1.0,0.8)), a=atan(v.y,v.x);
   float streak=fract(sin(floor(a*38.0)*91.7+floor(uTime*24.0)*13.1)*4375.5);
   c=mix(c,vec3(0.93,0.98,1.0),step(0.86,streak)*smoothstep(0.27,0.55,r)*uSpeed*0.75);
@@ -91,6 +100,7 @@ void main(){
   if(d.y>0.06&&cl>0.62) c=mix(c,uCloud,0.75);
   if(uMoon>0.5){ float m=distance(floor(d*130.0)/130.0,normalize(vec3(-0.4,0.42,-0.82))); if(m<0.075) c=vec3(0.92,0.93,0.82)*(h(floor(d.xy*60.0))>0.8?0.85:1.0); else c+=vec3(0.25,0.25,0.3)*max(0.0,1.0-(m-0.075)*9.0); }
   if(uPlanet>0.5){ vec3 pd=normalize(vec3(0.5,0.36,-0.79)), q=floor(d*120.0)/120.0; float m=distance(q,pd); if(m<0.16){ float lit=clamp(0.5+dot(q-pd,vec3(-4.0,3.0,0.0)),0.2,1.0); c=(noise(q.xy*26.0)>0.56?vec3(0.2,0.6,0.25):vec3(0.12,0.35,0.85))*lit; } }
+  float sd=max(dot(d,normalize(vec3(-0.45,0.42,-0.79))),0.0); if(uStars<0.5) c+=vec3(1.0,0.86,0.55)*(pow(sd,400.0)*1.2+pow(sd,14.0)*0.22);
   o=vec4(c,1.0);
 }`);
 
@@ -101,6 +111,7 @@ Shape.prototype.tri = function (a, b, c, col, k, mid) {
   if (mid) { const out = sub(times(add(add(a, b), c), 1 / 3), mid); if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0) n = times(n, -1); }
   for (const p of [a, b, c]) this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], k || 0);
 };
+Shape.prototype.blade = function (a, b, tip, col) { for (const [p, w, k] of [[a, 0, 0.8], [b, 0, 0.8], [tip, 1, 1.35]]) this.v.push(p[0], p[1], p[2], 0, w, 0, col[0] * k, col[1] * k, col[2] * k, 6); };
 Shape.prototype.quad = function (a, b, c, d, col, k, mid) { this.tri(a, b, c, col, k, mid); this.tri(a, c, d, col, k, mid); };
 Shape.prototype.blob = function (c, r, col, k, seg, rows, lump, rand) {
   seg = seg || 8; rows = rows || 5; const g = [];
@@ -350,6 +361,28 @@ function beatHands(k) {
 
 /* ---------- emotes: stand still and press E, each press is the next one ---------- */
 const EMOTES = ['FLEX', 'HANDSTAND', 'SHADES', 'DISCO', 'BACKFLIP'];
+/* sparks, dust, music and thuds that go with whichever one you are doing */
+let fxBeat = -1, fxAt = 0;
+function burstAt(pos, n, kind, spread, up, life) { const keep = G.p.pos, v = G.p.vel; G.p.pos = pos; G.p.vel = [0, 0, 0]; puff(n, kind, spread, up, life); G.p.pos = keep; G.p.vel = v; }
+function emoteFx() {
+  if (!emote) { fxBeat = -1; return; }
+  const t = clock - emote.at, p = G.p, fists = lastBody.filter(([m]) => m === MONKEY.hand).map(([, m]) => [m[12], m[13] - p.pos[1] < 0 ? p.pos[1] : m[13], m[14]]);
+  if (fxAt !== emote.at) { fxAt = emote.at; fxBeat = -1; burstAt(p.pos, 16, 'spark', 4, 6, 0.6); }
+  const every = [0.483, 0.349, 3.6, 0.385, 1.5][emote.i], beat = Math.floor((t + [0.24, 0, 0.5, 0, 0.45][emote.i]) / every);
+  if (beat === fxBeat) return; fxBeat = beat;
+  if (emote.i === 0) { for (const f of fists) burstAt(f, 7, 'spark', 3, 3, 0.45); beep(150, 90, 0.14, 'sawtooth', 0.05); shake = Math.max(shake, 0.1); }
+  if (emote.i === 1) { for (const f of fists) burstAt([f[0], p.pos[1], f[2]], 3, 'dust', 2, 1, 0.45); beep([523, 587, 659, 784][beat % 4], [523, 587, 659, 784][beat % 4], 0.12, 'triangle', 0.07); }
+  if (emote.i === 2 && beat > 0) { burstAt([p.pos[0] - Math.sin(shown.face) * 0.5, p.pos[1] + 1.55, p.pos[2] - Math.cos(shown.face) * 0.5], 14, 'white', 3, 3, 0.4); beep(1800, 2600, 0.25, 'sine', 0.08); }
+  if (emote.i === 3) { if (beat % 2) { beep(3200, 2800, 0.04, 'square', 0.025); } else { beep(110, 45, 0.18, 'sine', 0.22); } beep([262, 330, 392, 330, 440, 392, 330, 294][beat % 8], [262, 330, 392, 330, 440, 392, 330, 294][beat % 8], 0.16, 'square', 0.035); burstAt([p.pos[0] + (beat % 2 ? 1.3 : -1.3), p.pos[1] + 1.8, p.pos[2]], 5, 'spark', 2, 2, 0.6); }
+  if (emote.i === 4 && beat > 0) { burstAt(p.pos, 18, 'dust', 5, 0.8, 0.5); burstAt(p.pos, 8, 'spark', 4, 4, 0.5); beep(130, 45, 0.22, 'sine', 0.22); shake = Math.max(shake, 0.3); }
+}
+/* the floor lights up under a disco */
+function emoteFloor() {
+  const act = emote; if (!act || act.i !== 3) return;
+  const p = G.p, beat = Math.floor(clock * 2.6), cols = [[1, 0.2, 0.75], [0.15, 0.95, 1], [1, 0.85, 0.2], [0.5, 1, 0.35]];
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const c = (i * 3 + j * 5 + beat + 40) % 4; if (i * i + j * j > 5) continue; draw(FLOOR[c], chain(trans(p.pos[0] + i * 0.95, p.pos[1] + 0.05, p.pos[2] + j * 0.95), scale(0.44, 1, 0.44))); }
+}
+const FLOOR = [[1, 0.2, 0.75], [0.15, 0.95, 1], [1, 0.85, 0.2], [0.5, 1, 0.35]].map(col => part(s => s.quad([-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1], col, 4)));
 let emote = null, emoteNext = 0;
 function doEmote() {
   const p = G.p;
@@ -406,7 +439,8 @@ function joints(q, p, t) {
 function monkeyParts(p, t, dt) {
   shown.beat = null;
   let want = p.poseFn ? p.poseFn(pose(p, t), t) : joints(pose(p, t), p, t), placed = null;
-  if (shown === mine && emote) { if (!p.grounded || Math.hypot(p.vel[0], p.vel[2]) > 0.6 || p.roll > 0 || p.climbing || p.sliding || p.held || p.hurt > 0) emote = null; else { placed = emotePose(want, emote.i, t - emote.at); shown.beat = null; shown.moved = t - 1; } }
+  const act = shown === mine ? emote : shown.emote;
+  if (act) { if (!p.grounded || Math.hypot(p.vel[0], p.vel[2]) > 0.6 || p.roll > 0 || p.climbing || p.sliding || p.held || p.hurt > 0) { if (shown === mine) emote = null; else shown.emote = null; } else { placed = emotePose(want, act.i, t - act.at); shown.beat = null; shown.moved = t - 1; } }
   else if (shown.beat !== null) placed = { hands: beatHands(shown.beat), pole: s2 => [s2, -0.5, 0.05] };
   if (p.size && H_roaring()) placed = { hands: beatHands((t * 6) % 4), pole: s2 => [s2, -0.5, 0.05] };
   if (p.hands) placed = p.hands(t) || placed;
@@ -421,7 +455,7 @@ function monkeyParts(p, t, dt) {
   const q = shown.q;
   for (const key in want) {
     if (key === 'spin') { q.spin = want.spin; continue; }
-    if (shown === mine && emote && emote.i === 4 && (key === 'y' || key === 'l' || key === 'k')) { q[key] = want[key]; continue; }
+    if (act && act.i === 4 && (key === 'y' || key === 'l' || key === 'k')) { q[key] = want[key]; continue; }
     soft = p.climbing || p.mantle ? 1 : LOOSE[key] || 1;
     if (Array.isArray(want[key])) { const vel = shown.v[key] || (shown.v[key] = {}); q[key] = q[key].map((x, i) => Array.isArray(x) ? x.map((y, j) => spring(y, vel, want[key][i][j], i * 2 + j)) : spring(x, vel, want[key][i], i)); }
     else q[key] = spring(q[key], shown.v, want[key], key);
@@ -454,7 +488,7 @@ function monkeyParts(p, t, dt) {
   if (!placed) shown.hands = null;
   [-1, 1].forEach((s, i) => {
     if (placed && placed.hands[i]) {          /* (a null hand keeps swinging as usual) */
-      const was = shown.hands || (shown.hands = [[-0.6, 0, -0.3], [0.6, 0, -0.3]]), k2 = placed.smooth || (emote && shown === mine) ? 1 - Math.exp(-20 * dt) : 1 - Math.exp(-60 * dt);
+      const was = shown.hands || (shown.hands = [[-0.6, 0, -0.3], [0.6, 0, -0.3]]), k2 = placed.smooth || act ? 1 - Math.exp(-20 * dt) : 1 - Math.exp(-60 * dt);
       const hand = was[i] = lerp3(was[i], placed.hands[i], k2), from = [s * 0.56, 0.6, -0.04], elbow = reach(from, hand, ARM, placed.pole(s)), fore2 = chain(chest, segment(elbow, hand, ARM[1], [0, 0, 1]));
       out.push([MONKEY.upper, chain(chest, segment(from, elbow, ARM[0], [0, 0, 1]))], [MONKEY.fore, fore2], [MONKEY.hand, chain(fore2, trans(0, -0.38, 0))]);
     } else {
@@ -472,7 +506,7 @@ function monkeyParts(p, t, dt) {
     return unclip(own, p);
   }
   if (p.size) return out;
-  if (shown === mine && emote && emote.i === 1) { let low = 99; for (const q2 of tipPoints(out)) low = Math.min(low, q2[1]); const lift2 = (p.pos[1] + 0.04 - low) * Math.min(1, (t - emote.at) / 0.3); for (const [, m] of out) m[13] += lift2; return out; }
+  if (act && act.i === 1) { let low = 99; for (const q2 of tipPoints(out)) low = Math.min(low, q2[1]); const lift2 = (p.pos[1] + 0.04 - low) * Math.min(1, (t - act.at) / 0.3); for (const [, m] of out) m[13] += lift2; return out; }
   if (p.roll > 0 && p.grounded) {
     let low = 99; for (const q2 of tipPoints(out)) low = Math.min(low, q2[1]);
     const k = 1 - p.roll / M.rollT, contact = Math.min(1, k / 0.15, (1 - k) / 0.2), lift = (p.pos[1] + 0.03 - low) * contact;
@@ -584,8 +618,33 @@ function buildWorld(L) {
   }
   const crowns = L.cyls.map((c, i) => { const crown = new Shape(); tree(s, c.x, c.y0 + 1, c.z, c.r, c.y1, L.discs[i].r, R, crown); return mesh(crown); });
 
+  if (L.heist) {
+    const at = (x, z) => Arena.height(L, x, z), STONE = shade(T.stone, 1.1), WOOD = [0.5, 0.32, 0.15], FIRE = [1, 0.55, 0.08], GOLD = [1, 0.8, 0.15];
+    const torch = (x, z, h) => { const y = at(x, z); s.limb([x, y - 0.2, z], [x, y + h, z], 0.16, 0.12, WOOD, 0, 6); s.box([x, y + h + 0.1, z], [0.5, 0.2, 0.5], STONE, 2); s.blob([x, y + h + 0.5, z], [0.22, 0.42, 0.22], FIRE, 5, 6, 4); s.blob([x, y + h + 0.42, z], [0.12, 0.26, 0.12], [1, 0.9, 0.35], 5, 5, 3); };
+    for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, x = Math.cos(a) * 4.7, z = Math.sin(a) * 4.7; s.box([x, at(x, z) + 0.08, z], [1, 0.34, 1], i % 2 ? STONE : shade(STONE, 0.8), 2); }
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 14 + r * 8; i++) { const a = i / (14 + r * 8) * 6.283 + r, q = 1.2 + r * 1.15, x = Math.cos(a) * q, z = Math.sin(a) * q; s.box([x, at(x, z) + 0.02, z], [0.85, 0.08, 0.85], (i + r) % 2 ? T.cap : shade(GOLD, 0.75), 1); }
+    for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; torch(Math.cos(a) * 9, Math.sin(a) * 9, 3.2); }
+    for (let i = 0; i < 8; i++) { const a = i * 0.785, x = Math.cos(a) * 15, z = Math.sin(a) * 15, y = at(x, z); s.box([x, y + 0.9, z], [1.1, 2.2, 1.1], STONE, 2); s.box([x, y + 2.15, z], [1.35, 0.3, 1.35], shade(STONE, 1.2), 2); s.box([x, y + 2.55, z], [0.45, 0.5, 0.45], GOLD, 0); }
+    const [hx, , hz] = L.heist, d = Math.hypot(hx, hz), ux = hx / d, uz = hz / d;
+    for (let q = 7; q < d - 8; q += 2.1) { const side = Math.sin(q * 1.3) * 0.8, x = ux * q - uz * side, z = uz * q + ux * side; s.blob([x, at(x, z) + 0.02, z], [0.75, 0.12, 0.6], shade(STONE, 0.85 + R() * 0.3), 0, 7, 3, 0.18, R); }
+    for (const q of [14, 28, 40]) for (const side of [-2.6, 2.6]) torch(ux * q - uz * side, uz * q + ux * side, 1.6);
+    /* the hideout: a deck, a roof of leaves, crates and lamps behind the flag */
+    const bx = ux * (d + 8.5), bz = uz * (d + 8.5), by = at(bx, bz);
+    for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) s.box([bx - uz * i * 1.3 + ux * j * 1.3, by + 0.12, bz + ux * i * 1.3 + uz * j * 1.3], [1.28, 0.24, 1.28], (i + j) % 2 ? WOOD : shade(WOOD, 0.8), 2);
+    for (const side of [-3, 3]) { const x = bx - uz * side, z = bz + ux * side; s.limb([x, by, z], [x, by + 3.6, z], 0.22, 0.18, WOOD, 0, 6); torch(bx - uz * side * 1.7, bz + ux * side * 1.7, 2); }
+    for (let i = -3; i <= 3; i++) s.blob([bx - uz * i * 1.05, by + 3.9 - Math.abs(i) * 0.12, bz + ux * i * 1.05], [1.1, 0.45, 1.5], T.leaf[i & 1], 3, 8, 4, 0.15, R);
+    for (const [i, j, h] of [[-2, 0.9, 0.9], [-1.2, 1.1, 0.6], [2, 0.8, 0.8], [2.2, 0.8, 1.7]]) s.box([bx - uz * i + ux * j, by + h * 0.55, bz + ux * i + uz * j], [0.8, 0.8, 0.8], WOOD, 2);
+  }
+  /* bushes and toadstools */
+  for (let i = 0; i < 260; i++) {
+    const x = (R() - 0.5) * (E * 2 - 6), z = (R() - 0.5) * (E * 2 - 6), y = Arena.height(L, x, z);
+    if ((L.lava !== null && y < L.lava + 0.4) || (L.water !== null && y < L.water + 0.2) || Math.hypot(x, z) < 17 || th === 'city' || th === 'space') continue;
+    if (th === 'jungle' || th === 'haunted' || th === 'candy') { if (i % 2) { const h = 0.3 + R() * 0.45, cap = th === 'haunted' ? [0.55, 0.95, 0.75] : th === 'candy' ? [0.98, 0.35, 0.55] : [0.86, 0.2, 0.12]; s.limb([x, y - 0.1, z], [x, y + h, z], 0.09, 0.07, [0.92, 0.88, 0.76], 0, 5); s.blob([x, y + h + 0.06, z], [0.28 + h * 0.3, 0.17, 0.28 + h * 0.3], cap, th === 'haunted' ? 5 : 0, 7, 4); } else s.blob([x, y + 0.2, z], [0.6 + R() * 0.6, 0.45 + R() * 0.3, 0.6 + R() * 0.6], T.leaf[i % 4 ? 0 : 1], 3, 7, 4, 0.2, R); }
+    else s.blob([x, y + 0.1, z], [0.45 + R() * 0.7, 0.3 + R() * 0.45, 0.45 + R() * 0.7], i % 3 ? T.rock : T.tuft, 0, 6, 4, 0.25, R);
+  }
+
   /* small things lying about */
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 3200; i++) {
     const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = Arena.height(L, x, z);
     if ((L.lava !== null && y < L.lava + 0.2) || (L.water !== null && y < L.water)) continue;
     if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], T.rock, 0, 6, 3, 0.2, R);
@@ -595,9 +654,23 @@ function buildWorld(L) {
     else if (th === 'haunted' && i % 37 === 1) s.box([x, y + 1 + R(), z], [0.12, 0.12, 0.12], [0.6, 1, 0.5], 4);
     else if (th === 'beach' && i % 41 === 1) s.blob([x, y + 0.08, z], [0.24, 0.1, 0.24], pick([[0.98, 0.5, 0.35], [0.98, 0.85, 0.75]]), 0, 5, 3);
     else if (i % 31 === 1 && (th === 'jungle' || th === 'beach')) { s.box([x, y + 0.34, z], [0.2, 0.12, 0.2], R() < 0.5 ? [1, 0.82, 0.15] : [1, 0.45, 0.55], 4); s.box([x, y + 0.16, z], [0.05, 0.3, 0.05], T.tuft); }
-    else for (let k = 0; k < (th === 'desert' || th === 'canyon' ? 2 : 5); k++) { const a = k * 1.3 + R(), bx = x + Math.cos(a) * 0.14, bz = z + Math.sin(a) * 0.14; s.tri([bx - 0.06, y, bz], [bx + 0.06, y, bz], [bx + Math.cos(a) * 0.18, y + 0.25 + R() * 0.3, bz + Math.sin(a) * 0.18], T.tuft, 4); }
+    else for (let k = 0; k < (th === 'desert' || th === 'canyon' ? 2 : 5); k++) { const a = k * 1.3 + R(), bx = x + Math.cos(a) * 0.14, bz = z + Math.sin(a) * 0.14; s.blade([bx - 0.06, y, bz], [bx + 0.06, y, bz], [bx + Math.cos(a) * 0.18, y + 0.3 + R() * 0.4, bz + Math.sin(a) * 0.18], T.tuft); }
   }
   return { ground: mesh(s), crowns };
+}
+
+/* leaves, snow, embers, fireflies... drifting round the camera */
+const MOTES = { jungle: [[0.55, 0.85, 0.2], -0.5, 0.11], desert: [[0.98, 0.8, 0.5], -0.15, 0.06], snow: [[1, 1, 1], -1.3, 0.07], space: [[0.6, 0.9, 1], 0.15, 0.05], volcano: [[1, 0.5, 0.1], 1.4, 0.08], candy: [[1, 0.6, 0.85], -0.7, 0.1], beach: [[1, 1, 1], 0.1, 0.045], haunted: [[0.7, 1, 0.4], 0.12, 0.07], canyon: [[0.98, 0.65, 0.35], -0.2, 0.06], city: [[0.3, 0.95, 1], 0.5, 0.06] };
+const motes = {};
+function drawMotes(eye) {
+  const th = G.L.theme, [col, fall, size] = MOTES[th], m = motes[th] || (motes[th] = part(s => s.box([0, 0, 0], [1, 0.35, 0.8], col, 4))), R = 26;
+  const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
+  for (let i = 0; i < 90; i++) {
+    const x = wrap(i * 7.31 + Math.sin(clock * 0.7 + i) * 1.6, eye[0]), z = wrap(i * 11.77 + Math.cos(clock * 0.6 + i * 2) * 1.6, eye[2]), y = wrap(i * 3.77 + clock * fall + Math.sin(clock + i) * 0.4, eye[1]);
+    if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) < 2.2) continue;
+    const k = size * (0.6 + 0.6 * Math.abs(Math.sin(clock * 2 + i)));
+    draw(m, chain(trans(x, y, z), ry(clock + i), rz(clock * 1.7 + i), scale(k, k, k)));
+  }
 }
 
 /* ---------- a run ---------- */
@@ -775,8 +848,10 @@ function render(dt, p) {
   const th = Math.tan(fov / 2);
   gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uFog'), T.fog); gl.uniform3fv(skyProg.u('uTop'), T.sky); gl.uniform3fv(skyProg.u('uCloud'), T.cloud); gl.uniform1f(skyProg.u('uStars'), T.stars || 0); gl.uniform1f(skyProg.u('uMoon'), T.moon || 0); gl.uniform1f(skyProg.u('uPlanet'), T.planet || 0); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
-  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den); gl.uniform1f(worldProg.u('uAlpha'), 1);
+  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
   draw(world.ground);
+  drawMotes(eye);
+  emoteFloor();
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
   const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
   world.crowns.forEach((m, i) => { if (!clear[i]) draw(m); });
@@ -816,6 +891,9 @@ function tick(dt) {
       if (Math.hypot(d[0], d[2]) > 0.18 || d[1] > 0.18) { for (let i = 0; i < 3; i++) glide[i] = clamp(glide[i] - (i === 1 ? Math.max(0, d[i]) : d[i]), -1.2, 1.2); prev = G.p.pos.slice(); } }
     for (let i = 0; i < 3; i++) glide[i] *= Math.exp(-14 * M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
   slideFx(dt);
+  emoteFx();
+  /* the camera comes round to the front to watch, unless you are steering it */
+  if (emote && view === 3 && looked > 0.5) { const front = shown.face + Math.PI, gap = Math.atan2(Math.sin(front - yaw), Math.cos(front - yaw)), k = 1 - Math.exp(-3 * dt); yaw += gap * k; pitch = lerp(pitch, -0.12, k); }
   { const q = G.p, fastNow = Math.hypot(q.vel[0], q.vel[2]), beat = Math.floor(q.stride / Math.PI);
     if (q.grounded && !q.sliding && q.roll <= 0 && fastNow > 8 && beat !== lastBeat) { puff(fastNow > 13 ? 6 : 2, 'dust', 2.5, 1.3, 0.4); if (fastNow > 13) puff(3, 'grass', 3, 3, 0.45); beep(95, 55, 0.07, 'sine', fastNow > 13 ? 0.09 : 0.04); }
     lastBeat = beat;

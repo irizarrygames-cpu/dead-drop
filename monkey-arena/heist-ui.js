@@ -85,7 +85,7 @@ window.HeistUI = (() => {
     else if (e.k === 'grabbed' && mineToo) show('HE GOT YOU!');
     else if (e.k === 'wriggle') { beep(300, 900, 0.2, 'triangle', 0.1); if (mineToo) show('SLIPPED FREE!'); }
     else if (e.k === 'pick' && mineToo) { beep(500, 900, 0.12, 'square', 0.1); show('GOT ONE! RUN TO THE FLAG'); }
-    else if (e.k === 'score') { beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? 'YOU BANKED ONE!' : who.name + ' BANKED ONE') + '  ' + H.score + '/' + RULES.goal); }
+    else if (e.k === 'score') { const o = others.find(o => o.c === who); if (o) o.shown.emote = { i: [0, 3, 4, 1][(H.score + e.id) % 4], at: clock }; beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? 'YOU BANKED ONE!' : who.name + ' BANKED ONE') + '  ' + H.score + '/' + RULES.goal); }
     else if (e.k === 'returned' && mineToo) show('HE TOOK IT BACK');
     else if (e.k === 'revive' && mineToo) { show('BACK IN!'); mine.q = null; }
     else if (e.k === 'final') { show('LAST MINUTE: NO RESPAWNS'); beep(200, 800, 0.6, 'sawtooth', 0.1); }
@@ -227,6 +227,9 @@ window.HeistUI = (() => {
     /* see-through things: warnings, rings, beams */
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const alpha = a => gl.uniform1f(worldProg.u('uAlpha'), a), ground = (x, z) => Arena.height(H.L, x, z) + 0.14;
+    const under = (pos, r) => { const f = Arena.floorAt(H.L, pos[0], pos[2], pos[1] + 0.2); draw_(shadowDisc, chain(trans(pos[0], f.y + 0.09, pos[2]), scale(r, 1, r))); };
+    alpha(0.35); for (const o of others) if (o.c.state !== 'dead') under(o.c.G.p.pos, clamp(0.8 - (o.c.G.p.pos[1] - Arena.height(H.L, o.c.G.p.pos[0], o.c.G.p.pos[2])) * 0.03, 0.35, 0.8));
+    under(gor.p.pos, 3.3); alpha(1);
     const flatAt = (m, x, z, r, face, y) => draw_(m, chain(trans(x, y === undefined ? ground(x, z) : y, z), ry(face || 0), scale(r, 1, r)));
     const winding = g.state === 'leap' ? Heist.WIND.leap + 0.95 : g.state === 'roar' ? 0 : Heist.WIND[g.state];
     if (winding && !g.hit && H.phase === 'play') {
@@ -247,9 +250,9 @@ window.HeistUI = (() => {
   function tag(key, cls) { let t = tags.get(key); if (!t) { t = document.createElement('div'); t.className = 'tag'; el.tags.appendChild(t); tags.set(key, t); } return t; }
   function put(t, pos, up, html, edge) {
     const s = project(pos[0], pos[1] + up, pos[2]);
-    let x = s.x, y = s.y, off = !s.front || x < 30 || x > innerWidth - 30 || y < 70 || y > innerHeight - 50;
+    let x = s.x, y = s.y, top = innerHeight < 430 ? 70 : 190, off = !s.front || x < 30 || x > innerWidth - 30 || y < top || y > innerHeight - 50;
     if (off && !edge) { t.style.display = 'none'; return; }
-    if (off) { let dx = x - innerWidth / 2, dy = y - innerHeight / 2; if (!s.front) { dx = -dx; dy = Math.abs(dy) + innerHeight; } const k = Math.min((innerWidth / 2 - 60) / (Math.abs(dx) || 1), (innerHeight / 2 - 90) / (Math.abs(dy) || 1)); x = innerWidth / 2 + dx * k; y = innerHeight / 2 + dy * k; }
+    if (off) { let dx = x - innerWidth / 2, dy = y - innerHeight / 2; if (!s.front) { dx = -dx; dy = Math.abs(dy) + innerHeight; } const k = Math.min((innerWidth / 2 - 70) / (Math.abs(dx) || 1), (innerHeight / 2 - top) / (Math.abs(dy) || 1)); x = innerWidth / 2 + dx * k; y = innerHeight / 2 + dy * k; }
     t.style.display = 'block'; t.style.left = x + 'px'; t.style.top = y + 'px'; if (t._h !== html) { t._h = html; t.innerHTML = html; }
   }
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));

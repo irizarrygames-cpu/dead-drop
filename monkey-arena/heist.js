@@ -54,6 +54,7 @@ function createMatch(seed, theme) {
   const home = { x: Math.cos(ang) * 54, z: Math.sin(ang) * 54 };
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 10 }]);
   const gy = (x, z) => A.height(L, x, z);
+  L.heist = [home.x, 0, home.z];
   const H = { L, seed, t: 0, left: RULES.time, phase: 'play', score: 0, ready: 0, events: [], chat: [], queue: [], loose: [], final: false,
     home: [home.x, gy(home.x, home.z), home.z], pile: [0, gy(0, 0), 0], rand: R, chimps: [],
     gorilla: { pos: [0, gy(0, 6), 6], vel: [0, 0, 0], face: faceTo([0, 0, 6], [home.x, 0, home.z]), state: 'guard', t: 0, cool: 2.5, roarCool: 14, leapCool: 8, target: null, held: null, stride: 0, mark: null, patrol: 0, alert: 0, hit: false, mad: 0 } };
@@ -267,6 +268,7 @@ function think(H, c, dt) {
   b.think = 0.11 + H.rand() * 0.07;
   const hunted = g.target === c.id && g.state !== 'guard' && dg < 26;
   let goal = null, sprint = true, mood;
+  if (H.t < c.party && !hunted && dg > 16) return { yaw: inp.yaw };          /* a little dance after banking one */
   const away = () => { const k = faceTo(g.pos, p.pos) + b.side * 0.55; const f = ahead(k, 15); return [p.pos[0] + f[0], 0, p.pos[2] + f[1]]; };
   const nearest = H.loose.filter(x => dist(x.pos, p.pos) < 40 && dist(x.pos, g.pos) > 6).sort((x, y) => dist(x.pos, p.pos) - dist(y.pos, p.pos))[0];
   if (c.carry) {
@@ -330,7 +332,7 @@ function step(H, pin, dt) {
       else c.pry = 0;
     } else c.pry = 0;
     if (c.carry && c.safe) {
-      c.carry = false; c.score++; H.score++; H.events.push({ k: 'score', id: c.id, pos: p.pos.slice() });
+      c.carry = false; c.party = H.t + 1.6; c.score++; H.score++; H.events.push({ k: 'score', id: c.id, pos: p.pos.slice() });
       if (c.player) talk(H, H.chimps[1 + ((H.rand() * 3) | 0)], 'yourScore', 0.8); else talk(H, c, 'score', 0.6);
       if (H.score === RULES.goal - 2) talk(H, H.chimps[3], 'close', 2, 1.5);
     }
