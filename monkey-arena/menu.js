@@ -51,9 +51,9 @@ window.Menu = (() => {
   function render() {
     const el = box(); let h = '<h1>SILVERBACK<br>SNATCH</h1>';
     if (page === 'main') {
-      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button><button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button><button data-a="locker">' + T('LOCKER ROOM') + '</button><button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button><div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
+      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button>' + (window.SS_FILE ? '' : '<button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button>') + '<button data-a="locker">' + T('LOCKER ROOM') + '</button>' + (window.SS_FILE ? '' : '<button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button>') + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
         + '<p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p>'
-        + (installed() ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
+        + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
       h = '<img class="cover" src="cover.png" alt="Silverback Snatch"><p>' + T(apple() ? 'On iPhone: open this page in Safari, tap Share, then Add to Home Screen.' : 'In your browser menu, choose Install app or Add to Home screen.') + '</p><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'lang') {
@@ -162,7 +162,16 @@ window.Menu = (() => {
       if (why === 'The host left' && strangers && playing) { HeistUI.begin(true); return; }
       HeistUI.toMenu(); page = strangers ? 'main' : 'friends'; busy = false; msg = why; render(); };
     addEventListener('pagehide', () => Party.leave());
+    if (window.SS_FILE) return;
     Acc.restore();
+    /* an installed app can sit open for days: when a newer version is on the site, load it (only ever from the menu) */
+    const mine = (document.querySelector('meta[name=build]') || {}).content;
+    const fresh = async () => {
+      if (!mine || mine === 'dev') return;
+      try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const v = (await r.text()).trim();
+        if (v && v !== mine && HeistUI.inMenu && !Party.on && !Match.on && sessionStorage.getItem('bh_tried') !== v) { sessionStorage.setItem('bh_tried', v); location.reload(); } } catch (e) { /* no connection */ }
+    };
+    fresh(); setInterval(fresh, 60000); addEventListener('visibilitychange', () => { if (!document.hidden) fresh(); });
     /* an invite link drops you straight into the room */
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
