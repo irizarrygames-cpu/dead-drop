@@ -1,8 +1,10 @@
 'use strict';
 /* every model, built in code. front is -z. uses ball, stick2, xform from the engine and ART materials */
-const FUR = [0.085, 0.072, 0.09], FURL = [0.16, 0.13, 0.15], SKIN2 = [0.62, 0.36, 0.18], SKINL = [0.76, 0.5, 0.27], SKIND = [0.36, 0.19, 0.1], JACKET = [0.075, 0.07, 0.095], PANTSY = [0.98, 0.7, 0.05], PANTSD = [0.7, 0.44, 0.03],
-  GOLD = [1, 0.68, 0.08], GOLDL = [1, 0.86, 0.3], WHITEC = [0.95, 0.94, 0.9], INKC = [0.03, 0.022, 0.035], LEAFG = [0.13, 0.42, 0.12], LEAFD = [0.05, 0.24, 0.13], LEAFL = [0.3, 0.56, 0.14], BARK = [0.34, 0.19, 0.11], DIRT = [0.34, 0.22, 0.14];
+const FUR = [0.085, 0.072, 0.09], FURL = [0.16, 0.13, 0.15], SKIN2 = [0.62, 0.36, 0.18], SKINL = [0.76, 0.5, 0.27], SKIND = [0.36, 0.19, 0.1], GOLD = [1, 0.68, 0.08], GOLDL = [1, 0.86, 0.3], WHITEC = [0.95, 0.94, 0.9], INKC = [0.03, 0.022, 0.035], LEAFG = [0.13, 0.42, 0.12], LEAFD = [0.05, 0.24, 0.13], LEAFL = [0.3, 0.56, 0.14], BARK = [0.34, 0.19, 0.11], DIRT = [0.34, 0.22, 0.14];
 
+/* each friend wears different colours */
+let JACKET = [0.075, 0.07, 0.095], PANTSY = [0.98, 0.7, 0.05], PANTSD = [0.7, 0.44, 0.03];
+const KITCOLS = [[JACKET, PANTSY, PANTSD], [[0.72, 0.09, 0.08], [0.9, 0.88, 0.82], [0.6, 0.58, 0.55]], [[0.07, 0.2, 0.72], [1, 0.42, 0.04], [0.68, 0.25, 0.02]], [[0.4, 0.1, 0.62], [0.2, 0.76, 0.22], [0.1, 0.48, 0.13]]];
 const orb = (m, x, y, z, rx, ry, rz, col, mat, seg) => ball(m, x, y, z, rx, ry, rz, col, mat === undefined ? ART.plain : mat, seg || 14);
 const rod2 = (m, a, b, r0, r1, col, mat, seg) => { if (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) > 0.004) stick2(m, a, b, r0, r1, col, mat === undefined ? ART.plain : mat, seg || 9); };
 const block = (m, x, y, z, w, h, d, c, mat, bev) => m.box([x - w / 2, y - h / 2, z - d / 2], [x + w / 2, y + h / 2, z + d / 2], c, mat === undefined ? ART.plain : mat, bev === undefined ? Math.min(w, h, d) * 0.22 : bev);
@@ -43,7 +45,7 @@ function chainAlong(m, pts, r, thick) {
 }
 
 /* ---------- the monkey, in jointed pieces ---------- */
-const MONKEY = {
+const makeMonkey = () => ({
   torso: part(m => {
     orb(m, 0, 0.36, 0.035, 0.4, 0.33, 0.285, JACKET, ART.cloth, 18);                 /* the back and shoulders of the jacket */
     orb(m, 0, 0.16, 0.01, 0.275, 0.24, 0.225, JACKET, ART.cloth, 16);
@@ -127,7 +129,9 @@ const MONKEY = {
     orb(m, -0.105, -0.29, -0.11, 0.035, 0.035, 0.06, SKIND, ART.skin, 8);
     tufts(m, [0, -0.22, 0], 0.09, 0.05, 0.09, 16, 0.07, FUR, 31);
   })
-};
+});
+const KITS = KITCOLS.map(k => { [JACKET, PANTSY, PANTSD] = k; return makeMonkey(); });
+const MONKEY = KITS[0];
 const HIP_Y = 0.56;
 /* what every joint is doing. t runs on, k is how strongly */
 function monkeyPose(kind, t, k) {
@@ -142,26 +146,28 @@ function monkeyPose(kind, t, k) {
   else if (kind === 'swing') { P.lean = 0.12 + k * 0.5; P.head = 0.1; P.arm = [[3.0, 0.12], [3.0, 0.12]]; P.elbow = [0.08, 0.08]; P.leg = [0.6 - k, 0.45 - k]; P.knee = [-0.8, -0.95]; }
   else if (kind === 'glide') { P.lean = -0.85 + Math.sin(t * 3) * 0.04; P.head = 0.85; P.arm = [[3.2, 0.35], [3.2, 0.35]]; P.elbow = [0.2, 0.2]; P.leg = [-0.3, -0.55]; P.knee = [-0.4, -0.7]; }
   else if (kind === 'mantle') { const g = Math.sin(Math.min(1, k) * Math.PI); P.lean = -0.4 - g * 0.6; P.arm = [[2.7 - k * 2.2, 0.3], [2.7 - k * 2.2, 0.3]]; P.elbow = [g * 1.4, g * 1.4]; P.leg = [0.4 + g * 1.3, 0.3 + g * 0.6]; P.knee = [-0.6 - g * 1.4, -0.6 - g]; }
+  else if (kind === 'brace') { P.y = 0.45; P.lean = -0.95; P.head = 0.85; P.arm = [[1.35, 0.55], [1.35, 0.55]]; P.elbow = [0.1, 0.1]; P.leg = [1.3, 1.3]; P.knee = [-1.8, -1.8]; }
   else if (kind === 'hang') { P.lean = 0.05; P.arm = [[2.9, 0.2], [1.0, 0.8]]; P.elbow = [0.1, 0.7]; P.leg = [0.3 + Math.sin(t * 3) * 0.2, 0.1 - Math.sin(t * 3) * 0.2]; P.knee = [-0.8, -0.6]; }
   return P;
 }
 /* stretch: how tall and thin (1 = normal). pushes [mesh, matrix] pairs */
-function drawMonkey(out, x, y, z, yaw, P, stretch, tint) {
+function drawMonkey(out, x, y, z, yaw, P, stretch, kit) {
+  const K = KITS[kit || 0];
   const wide = 1 / Math.sqrt(stretch);
   let root = M4.chain(M4.trans(x, y, z), M4.ry(yaw), M4.scale(wide, stretch, wide), M4.trans(0, P.y, 0));
   if (P.spin) root = M4.chain(root, M4.rx(P.spin));
-  const add = (mesh, m) => out.push([mesh, m, tint]);
+  const add = (mesh, m) => out.push([mesh, m]);
   const chest = M4.chain(root, M4.rx(P.lean));
-  add(MONKEY.hips, M4.chain(root, M4.rx(P.lean * 0.5)));
-  add(MONKEY.torso, chest);
+  add(K.hips, M4.chain(root, M4.rx(P.lean * 0.5)));
+  add(K.torso, chest);
   const head = M4.chain(chest, M4.trans(0, 0.57, -0.13), M4.ry(P.headY), M4.rx(P.head), M4.scale(1.1, 1.1, 1.1));
-  add(MONKEY.head, head); add(MONKEY.shades, head);
-  add(MONKEY.chain, M4.chain(chest, M4.trans(0, 0.52, -0.2), M4.rx(P.chain * 0.45), M4.trans(0, -0.52, 0.2)));
+  add(K.head, head); add(K.shades, head);
+  add(K.chain, M4.chain(chest, M4.trans(0, 0.52, -0.2), M4.rx(P.chain * 0.45), M4.trans(0, -0.52, 0.2)));
   [-1, 1].forEach((s, i) => {
     const sh = M4.chain(chest, M4.trans(s * 0.43, 0.44, -0.02), M4.rz(s * P.arm[i][1]), M4.rx(P.arm[i][0]));
-    add(MONKEY.upper, sh); add(MONKEY.fore, M4.chain(sh, M4.trans(0, -0.34, 0), M4.rx(P.elbow[i])));
+    add(K.upper, sh); add(K.fore, M4.chain(sh, M4.trans(0, -0.34, 0), M4.rx(P.elbow[i])));
     const hip = M4.chain(root, M4.trans(s * 0.17, -0.02, 0.04), M4.rz(s * 0.08), M4.rx(P.leg[i]));
-    add(MONKEY.thigh, hip); add(MONKEY.shin, M4.chain(hip, M4.trans(0, -0.25, 0), M4.rx(P.knee[i])));
+    add(K.thigh, hip); add(K.shin, M4.chain(hip, M4.trans(0, -0.25, 0), M4.rx(P.knee[i])));
   });
   return chest;
 }
