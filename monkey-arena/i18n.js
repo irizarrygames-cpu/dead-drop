@@ -4,6 +4,18 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+LAYOUT|布局|बनावट|DISEÑO|AGENCEMENT|التصميم|বিন্যাস|FORMATO
+CLASSIC|经典|क्लासिक|CLÁSICO|CLASSIQUE|كلاسيكي|ক্লাসিক|CLÁSSICO
+MAZE|迷宫|भूलभुलैया|LABERINTO|LABYRINTHE|المتاهة|গোলকধাঁধা|LABIRINTO
+SKYWAYS|空中走廊|आसमानी रास्ते|PASARELAS|VOIES AÉRIENNES|ممرات الهواء|আকাশপথ|PASSARELAS
+HIGH TOWERS|高塔|ऊँची मीनारें|TORRES ALTAS|HAUTES TOURS|الأبراج العالية|উঁচু মিনার|TORRES ALTAS
+CRATER|陨石坑|गड्ढा|CRÁTER|CRATÈRE|الفوهة|খাদ|CRATERA
+TEMPLES|神庙|मंदिर|TEMPLOS|TEMPLES|المعابد|মন্দির|TEMPLOS
+BRIDGES|桥梁|पुल|PUENTES|PONTS|الجسور|সেতু|PONTES
+THICKET|密林|घना जंगल|ESPESURA|FOURRÉ|الأجمة|ঝোপঝাড়|MATAGAL
+FORTRESS|堡垒|किला|FORTALEZA|FORTERESSE|القلعة|দুর্গ|FORTALEZA
+TERRACES|梯田|सीढ़ीदार खेत|TERRAZAS|TERRASSES|المدرجات|সোপান|TERRAÇOS
+TRENCHES|战壕|खाइयाँ|TRINCHERAS|TRANCHÉES|الخنادق|পরিখা|TRINCHEIRAS
 PRESS {0} TO USE|按 {0} 使用|इस्तेमाल के लिए {0} दबाएँ|PULSA {0} PARA USAR|APPUYEZ SUR {0}|اضغط {0} للاستخدام|ব্যবহার করতে {0} চাপুন|APERTE {0} PARA USAR
 TAP IT TO USE|点击使用|इस्तेमाल के लिए छुएँ|TÓCALO PARA USAR|TOUCHEZ POUR UTILISER|المسه للاستخدام|ব্যবহার করতে ছুঁয়ে দিন|TOQUE PARA USAR
 GET OUT OF THE YELLOW CIRCLE! LAUNCH IN {0}|快离开黄圈！{0} 秒后弹飞|पीले घेरे से निकलो! {0} में उड़ोगे|¡SAL DEL CÍRCULO AMARILLO! VUELAS EN {0}|SORTEZ DU CERCLE JAUNE ! ÉJECTION DANS {0}|اخرج من الدائرة الصفراء! القذف بعد {0}|হলুদ বৃত্ত ছাড়ো! {0} পরে ছিটকাবে|SAIA DO CÍRCULO AMARELO! LANÇAMENTO EM {0}

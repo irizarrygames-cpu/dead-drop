@@ -18,6 +18,16 @@ const LOOK = {
   city: { name: 'NEON ROOFTOPS', fog: [0.1, 0.06, 0.22], sky: [0.02, 0.01, 0.07], cloud: [0.35, 0.1, 0.42], den: 0.007, stars: 1, moon: 1, low: [0.1, 0.1, 0.15], high: [0.14, 0.14, 0.2], stone: [0.16, 0.15, 0.26], cap: [0.28, 0.27, 0.4], wall: [0.13, 0.09, 0.22], leaf: [[1, 0.2, 0.75], [0.15, 0.95, 1]], trunk: [0.3, 0.3, 0.4], tree: 'lamp', tuft: [0.3, 0.3, 0.4], rock: [0.24, 0.24, 0.32], bit: [0.6, 0.6, 0.75] }
 };
 let T = LOOK.jungle;
+/* a layout changes the time of day as well: the same world, lit differently */
+const HOURS = [null, { tint: [1.18, 0.92, 0.76], sky: [1.3, 0.85, 0.75] }, { tint: [0.62, 0.7, 1.02], sky: [0.25, 0.3, 0.6], stars: 1, moon: 1 }, { tint: [1.08, 0.94, 1.08], sky: [1.2, 0.9, 1.1] }, { tint: [0.92, 1.02, 1.02], sky: [0.8, 0.95, 1], den: 1.5 }];
+const lookOf = id => {
+  const base = LOOK[Arena.worldOf(id)] || LOOK.jungle, i = Arena.LAYOUTS.findIndex(q => q[0] === Arena.layoutOf(id)), h = i > 0 ? HOURS[i % HOURS.length] : null;
+  if (!h) return base;
+  const mul = (c, k) => c.map((v, n) => Math.min(1, v * k[n])), out = Object.assign({}, base, { fog: mul(base.fog, h.tint), sky: mul(base.sky, h.sky), cloud: mul(base.cloud, h.tint), low: mul(base.low, h.tint), high: mul(base.high, h.tint), stone: mul(base.stone, h.tint), cap: mul(base.cap, h.tint), wall: mul(base.wall, h.tint) });
+  if (h.stars) out.stars = 1; if (h.moon) out.moon = 1; if (h.den) out.den = base.den * h.den;
+  return out;
+};
+const mapName = id => { const k = Arena.layoutOf(id), l = Arena.LAYOUTS.find(q => q[0] === k); return tr((LOOK[Arena.worldOf(id)] || LOOK.jungle).name) + (k && l ? ' · ' + tr(l[1]) : ''); };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 /* ---------- small maths ---------- */
@@ -688,12 +698,12 @@ const portrait = () => PHONE && innerHeight > innerWidth;
 const HUI = window.HeistUI && !new URLSearchParams(location.search).has('free') ? window.HeistUI : null;
 if (HUI) HUI.init();
 /* each time you join: a different kind of world from last time, laid out afresh */
-function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (WORLDS.includes(asked)) return asked; const rest = WORLDS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
-const nextWorld = () => WORLDS[(WORLDS.indexOf(G.L.theme) + 1) % WORLDS.length];
+function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (Arena.MAPS.includes(asked)) return asked; const rest = Arena.MAPS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
+const nextWorld = () => Arena.MAPS[(Arena.MAPS.indexOf(G.L.map) + 1) % Arena.MAPS.length];
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
-function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = LOOK[theme]; try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
+function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = lookOf(theme); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
-  banner.textContent = tr(T.name); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
+  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null;
 function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur); }

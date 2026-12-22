@@ -8,11 +8,18 @@ function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^
 
 /* ---------- ten worlds. Each has its own shape of land, its own things to climb and its own feel ---------- */
 const WORLDS = ['jungle', 'desert', 'snow', 'space', 'volcano', 'candy', 'beach', 'haunted', 'canyon', 'city'];
+/* and ten more ways to lay each of them out, so there are 110 maps. A map is 'world' (its own way) or 'world~layout' */
+const LAYOUTS = [['', ''], ['maze', 'MAZE'], ['sky', 'SKYWAYS'], ['towers', 'HIGH TOWERS'], ['crater', 'CRATER'], ['temples', 'TEMPLES'], ['bridges', 'BRIDGES'], ['thicket', 'THICKET'], ['fort', 'FORTRESS'], ['terraces', 'TERRACES'], ['trenches', 'TRENCHES']];
+const MAPS = []; for (const w of WORLDS) for (const [k] of LAYOUTS) MAPS.push(k ? w + '~' + k : w);
+const worldOf = id => String(id).split('~')[0], layoutOf = id => String(id).split('~')[1] || '';
+/* what each world builds with, and what its trees are like */
+const STONE = { jungle: 'tower', desert: 'pyramid', snow: 'ice', space: 'metal', volcano: 'basalt', candy: 'cake', beach: 'sand', haunted: 'crypt', canyon: 'mesa', city: 'building' };
+const TREE = { jungle: [6, 12, 0.7, 1.1, 2.8, 4, 2.2], desert: [3, 7, 0.55, 0.8, 0, 0, 0.3], snow: [5, 10, 0.6, 0.9, 1.3, 1.6, 6.5], space: [4, 14, 0.7, 1.4, 0, 0, 0.3], volcano: [3, 8, 0.5, 0.8, 0, 0, 0.3], candy: [5, 11, 0.45, 0.6, 2.4, 3.4, 4], beach: [6, 12, 0.5, 0.75, 2, 2.6, 1.6], haunted: [5, 11, 0.6, 1, 0, 0, 0.3], canyon: [3, 7, 0.5, 0.8, 1.6, 2.4, 1.4], city: [5, 7, 0.22, 0.28, 0, 0, 0.3] };
 /* clear: circles kept flat and empty (for a match: the banana pile and the hideout) */
 function makeMap(seed, theme, clear) {
-  theme = WORLDS.includes(theme) ? theme : 'jungle';
-  const Rn = rng(seed * 2654435761 + WORLDS.indexOf(theme) * 977), rand = (a, b) => a + Rn() * (b - a);
-  const L = { seed, theme, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null };
+  const map = MAPS.includes(theme) ? theme : 'jungle', lay = layoutOf(map); theme = worldOf(map);
+  const Rn = rng(seed * 2654435761 + WORLDS.indexOf(theme) * 977 + LAYOUTS.findIndex(q => q[0] === lay) * 7717), rand = (a, b) => a + Rn() * (b - a);
+  const L = { seed, theme, map, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null };
   if (theme === 'space') L.grav = 0.5;
   if (theme === 'snow') L.drag = 0.45;
   if (theme === 'volcano') L.lava = -1.4;
@@ -30,16 +37,21 @@ function makeMap(seed, theme, clear) {
     haunted: () => { bump(34, 10, 24, 1, 6); bump(14, 8, 12, -2.5, -1); },
     canyon: () => { bump(30, 16, 30, 3, 12); },
     city: () => { } };
-  shape[theme]();
-  if (theme !== 'city') bumps.push({ x: rand(-12, 12), z: rand(-40, -32), r: 28, h: theme === 'snow' ? 14 : 11 });          /* there is always a great slide hill in front of you */
-  const craters = []; if (theme === 'space') for (let i = 0; i < 16; i++) craters.push({ x: rand(-85, 85), z: rand(-85, 85), r: rand(8, 17), h: rand(2.5, 4.5) });
+  /* a layout brings its own land */
+  const LAND = { maze: () => bump(8, 14, 24, 1, 2.5), sky: () => bump(20, 10, 20, 1, 4), towers: () => bump(8, 16, 28, 2, 5), crater: () => bump(14, 8, 16, 1, 4), temples: () => bump(10, 14, 24, 1, 3),
+    bridges: () => { bump(26, 9, 16, -5, -3); bump(14, 12, 22, 2, 5); }, thicket: () => bump(40, 9, 18, 1, 5), fort: () => bump(10, 14, 22, 1, 3), terraces: () => bump(30, 18, 32, 4, 11), trenches: () => bump(12, 12, 22, 1, 4) };
+  if (lay) LAND[lay](); else shape[theme]();
+  if (theme !== 'city' || lay) bumps.push({ x: rand(-12, 12), z: rand(-40, -32), r: 28, h: theme === 'snow' ? 14 : 11 });          /* there is always a great slide hill in front of you */
+  const craters = []; if (theme === 'space' && !lay) for (let i = 0; i < 16; i++) craters.push({ x: rand(-85, 85), z: rand(-85, 85), r: rand(8, 17), h: rand(2.5, 4.5) });
   const turn = rand(0, 3.14), cs = Math.cos(turn), sn = Math.sin(turn);
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = -HALF + i * CELL, z = -HALF + j * CELL; let y = 0;
     for (const b of bumps) { const d = Math.hypot(x - b.x, z - b.z) / b.r; if (d < 1) { const k = 1 - d * d; y += b.h * k * k; } }
-    if (theme === 'desert') { const u = x * cs + z * sn, v = z * cs - x * sn, w = u / 17 + Math.sin(v / 23) * 1.3, f = w - Math.floor(w); y += (f < 0.72 ? f / 0.72 : (1 - f) / 0.28) * (3.6 + Math.sin(v / 31) * 1.6); }          /* long dunes: gentle up one side, steep down the other */
+    if (lay === 'crater') y += 10 * Math.exp(-Math.pow((Math.hypot(x, z) - 58) / 11, 2));          /* one great ring of hills */
+    if (lay === 'trenches' && Math.abs(Math.sin(x / 13 + Math.sin(z / 28) * 1.4)) < 0.3) y -= 4.5;
+    if (theme === 'desert' && !lay) { const u = x * cs + z * sn, v = z * cs - x * sn, w = u / 17 + Math.sin(v / 23) * 1.3, f = w - Math.floor(w); y += (f < 0.72 ? f / 0.72 : (1 - f) / 0.28) * (3.6 + Math.sin(v / 31) * 1.6); }          /* long dunes: gentle up one side, steep down the other */
     for (const c of craters) { const d = Math.hypot(x - c.x, z - c.z) / c.r; if (d < 1.5) y += d < 1 ? -c.h * (1 - d * d) + c.h * 0.55 * d * d * d : c.h * 0.55 * (1.5 - d) * 2; }
-    if (theme === 'canyon') { const step = 3.5, k = y / step, f = k - Math.floor(k); y = (Math.floor(k) + clamp((f - 0.35) / 0.3, 0, 1)) * step; }          /* flat shelves with short steep drops */
+    if ((theme === 'canyon' && !lay) || lay === 'terraces') { const step = 3.5, k = y / step, f = k - Math.floor(k); y = (Math.floor(k) + clamp((f - 0.35) / 0.3, 0, 1)) * step; }          /* flat shelves with short steep drops */
     const calm = clamp((Math.hypot(x, z) - 6) / 10, 0, 1);          /* you start on flat ground */
     for (const c of clear || []) y *= clamp((Math.hypot(x - c.x, z - c.z) - c.r) / 9, 0, 1);
     L.hills[j * (N + 1) + i] = clamp(y, -5, 15) * calm * clamp((HALF - Math.max(Math.abs(x), Math.abs(z))) / 14, 0.25, 1);
@@ -58,6 +70,19 @@ function makeMap(seed, theme, clear) {
   /* anything tall and round to climb, with a flat top to stand on. depth: how far its crown hangs below that top */
   const poles = (n, hMin, hMax, rMin, rMax, topMin, topMax, depth, clear) => { for (let i = 0; i < n; i++) { const at = place(clear || 3); if (!at) continue; const y = low(at.x, at.z, 1, 1), h = rand(hMin, hMax), r = rand(rMin, rMax), top = topMin ? rand(topMin, topMax) : r; L.cyls.push({ x: at.x, z: at.z, r, y0: y - 1, y1: y + h }); L.discs.push({ x: at.x, z: at.z, r: top, y: y + h + 0.6, depth }); } };
 
+  if (lay) {
+    const K = STONE[theme], trees = n => poles(n, ...TREE[theme]), ground = (x, z) => height(L, x, z);
+    if (lay === 'maze') { for (let gx = -4; gx <= 4; gx++) for (let gz = -4; gz <= 4; gz++) { if (Rn() < 0.22) continue; const x = gx * 21 + rand(-3, 3), z = gz * 21 + rand(-3, 3), flat = Rn() < 0.5, w = flat ? rand(5, 7.5) : 0.9, dd = flat ? 0.9 : rand(5, 7.5); box(x, z, w, dd, low(x, z, w, dd) - 2, ground(x, z) + rand(4, 8), K); spots.push({ x, z, r: 6 }); } trees(14); }
+    if (lay === 'sky') { floats(38, K === 'building' ? 'metal' : K); towers(8, 2, 4, 6, 11, K); trees(16); }
+    if (lay === 'towers') { towers(42, 2, 5, 9, 24, K); floats(6, K); }
+    if (lay === 'crater') { towers(26, 2, 5, 3, 9, K); floats(8, K); trees(34); }
+    if (lay === 'temples') { stacks(15, 7, 4, 2.6, K); trees(16); }
+    if (lay === 'bridges') { for (let i = 0; i < 16; i++) { const at = place(12); if (!at) continue; const along = Rn() < 0.5, y = ground(at.x, at.z) + rand(4.5, 7.5), w = along ? 10 : 1.6, dd = along ? 1.6 : 10; box(at.x, at.z, w, dd, y - 0.8, y, K); for (const s of [-8.6, 8.6]) { const x = at.x + (along ? s : 0), z = at.z + (along ? 0 : s); box(x, z, 1.2, 1.2, low(x, z, 1.2, 1.2) - 2, y - 0.6, K); } } towers(8, 2, 4, 3, 8, K); trees(18); }
+    if (lay === 'thicket') { trees(150); towers(8, 2, 4, 4, 9, K); }
+    if (lay === 'fort') { for (let i = 0; i < 6; i++) { const at = place(15); if (!at) continue; const base = low(at.x, at.z, 11, 11) - 2, top = ground(at.x, at.z) + rand(4, 6); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(at.x + dx * 10, at.z + dz * 10, 2, 2, base, top + 4, K); const open = (Rn() * 4) | 0; [[0, -10, 7, 0.8], [0, 10, 7, 0.8], [-10, 0, 0.8, 7], [10, 0, 0.8, 7]].forEach(([dx, dz, w, dd], n) => { if (n !== open) box(at.x + dx, at.z + dz, w, dd, base, top, K); }); } trees(18); }
+    if (lay === 'terraces') { towers(16, 3, 7, 2, 6, K); stacks(6, 5, 3, 2.6, K); trees(28); }
+    if (lay === 'trenches') { towers(18, 2, 5, 3, 9, K); floats(12, K === 'building' ? 'metal' : K); trees(22); }
+  } else {
   if (theme === 'jungle') { towers(24, 2.5, 6, 4, 13); poles(80, 6, 12, 0.7, 1.1, 2.8, 4, 2.2); }
   if (theme === 'desert') { stacks(7, 9, 4, 2.6, 'pyramid'); towers(14, 2, 5, 3, 9); poles(40, 3, 7, 0.55, 0.8, 0, 0, 0.3); }
   if (theme === 'snow') { towers(14, 2, 4, 3, 10, 'ice'); poles(80, 5, 10, 0.6, 0.9, 1.3, 1.6, 6.5); stacks(5, 4, 3, 2.6, 'ice'); }
@@ -68,6 +93,7 @@ function makeMap(seed, theme, clear) {
   if (theme === 'haunted') { for (let i = 0; i < 90; i++) { const at = place(1.2); if (at) box(at.x, at.z, 0.6, 0.25, low(at.x, at.z, 1, 1) - 0.5, height(L, at.x, at.z) + rand(0.9, 1.6), 'grave'); } towers(12, 3, 6, 5, 11, 'crypt'); poles(55, 5, 11, 0.6, 1, 0, 0, 0.3); }
   if (theme === 'canyon') { towers(30, 3, 8, 5, 15, 'mesa'); floats(6, 'mesa'); poles(24, 3, 7, 0.5, 0.8, 1.6, 2.4, 1.4); }
   if (theme === 'city') { for (let gx = -4; gx <= 4; gx++) for (let gz = -4; gz <= 4; gz++) { if (Math.abs(gx) + Math.abs(gz) < 1 || Rn() < 0.14) continue; const x = gx * 21 + rand(-2, 2), z = gz * 21 + rand(-2, 2), w = rand(3.5, 6.5), d = rand(3.5, 6.5), h = Math.abs(gx) + Math.abs(gz) < 3 ? rand(4, 8) : rand(6, 20); spots.push({ x, z, r: Math.hypot(w, d) }); box(x, z, w, d, -2, h, 'building'); } poles(30, 5, 7, 0.22, 0.28, 0, 0, 0.3, 2); }
+  }
   if (clear) {
     const hit = (x0, x1, z0, z1) => clear.some(c => Math.hypot(clamp(c.x, x0, x1) - c.x, clamp(c.z, z0, z1) - c.z) < c.r);
     L.boxes = L.boxes.filter(b => !hit(b.x0, b.x1, b.z0, b.z1));
@@ -253,6 +279,6 @@ function step(G, inp, dt) {
     else if (!wall) p.climbing = false;
   }
 }
-const API = { newPlayer, fling, makeMap, WORLDS, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
+const API = { newPlayer, fling, makeMap, WORLDS, MAPS, LAYOUTS, worldOf, layoutOf, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
 if (typeof module !== 'undefined') module.exports = API; else root.Arena = API;
 })(typeof window !== 'undefined' ? window : globalThis);

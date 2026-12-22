@@ -150,7 +150,7 @@ window.HeistUI = (() => {
     /* the owner of a room may have picked the map: then there is nothing to vote on */
     const set = custom();
     if (Party.on && Party.members().length < 2) { tooFew(); return; }
-    if (set && Arena.WORLDS.includes(set.map)) drawLots(set.map); else vote(theme => drawLots(theme));
+    if (set && Arena.MAPS.includes(set.map)) drawLots(set.map); else vote(theme => drawLots(theme));
   }
   /* the room owner's choices, only in your own room (or your own custom game) */
   let own = false;
@@ -199,21 +199,33 @@ window.HeistUI = (() => {
   /* ---------- everyone votes for the map ---------- */
   const VOTE_MS = 9000;
   function paintMap(theme) {
-    const L = LOOK[theme], c = document.createElement('canvas'); c.width = 48; c.height = 30; const g = c.getContext('2d'), R = Arena.rng(Arena.WORLDS.indexOf(theme) * 71 + 3);
+    const L = lookOf(theme), lay = Arena.layoutOf(theme), c = document.createElement('canvas'); c.width = 48; c.height = 30; const g = c.getContext('2d'), R = Arena.rng(Arena.MAPS.indexOf(theme) * 71 + 3);
     const box = (col, x, y, w, h, k) => { g.fillStyle = 'rgb(' + col.map(v => Math.round(Math.min(1, v * (k || 1)) * 255)).join() + ')'; g.fillRect(x, y, w, h); };
     box(L.sky, 0, 0, 48, 12); box(L.fog, 0, 12, 48, 8); for (let i = 0; i < 5; i++) box(L.cloud, R() * 40 | 0, 2 + (R() * 7 | 0), 4 + (R() * 8 | 0), 2);
     if (L.stars) for (let i = 0; i < 30; i++) box([1, 1, 1], R() * 48 | 0, R() * 12 | 0, 1, 1);
     if (L.moon || L.planet) { box([0.95, 0.93, 0.8], 37, 3, 6, 6); box([0.95, 0.93, 0.8], 36, 4, 8, 4); }
-    for (let x = 0; x < 48; x++) { const h = 19 + Math.round(Math.sin(x * 0.21 + Arena.WORLDS.indexOf(theme)) * 2.5); box(L.cap, x, h, 1, 2, x % 3 ? 1 : 1.2); box(L.low, x, h + 2, 1, 30 - h, x % 4 ? 0.9 : 1); }
+    for (let x = 0; x < 48; x++) { const h = 19 + Math.round(Math.sin(x * 0.21 + Arena.MAPS.indexOf(theme)) * 2.5); box(L.cap, x, h, 1, 2, x % 3 ? 1 : 1.2); box(L.low, x, h + 2, 1, 30 - h, x % 4 ? 0.9 : 1); }
     for (const x of [3, 33]) { const h = 8 + (R() * 6 | 0), y = 22 - h; box(L.stone, x, y, 9, h); for (let k = y + 2; k < 22; k += 3) box(L.stone, x, k, 9, 1, 0.65); box(L.cap, x - 1, y - 2, 11, 2, 1.25); }
     const leaf = L.leaf[0]; for (const x of [17, 26, 43]) { box([0.4, 0.26, 0.12], x + 2, 15, 2, 9); box(leaf, x - 1, 11, 8, 4); box(leaf, x + 1, 9, 4, 2, 1.3); }
+    /* what the layout looks like, sketched in front */
+    const st = L.stone, cap = L.cap;
+    if (lay === 'maze') for (const [x, y, w, h] of [[6, 18, 12, 2], [16, 13, 2, 7], [28, 20, 2, 8], [30, 20, 10, 2], [42, 14, 2, 6]]) box(st, x, y, w, h, 0.8);
+    if (lay === 'sky') for (const [x, y] of [[8, 15], [17, 11], [27, 8], [37, 13]]) { box(st, x, y, 7, 2); box(cap, x, y - 1, 7, 1, 1.2); }
+    if (lay === 'towers') for (const [x, h] of [[13, 17], [21, 12], [29, 20], [40, 14]]) box(st, x, 24 - h, 4, h, 1.15);
+    if (lay === 'crater') { for (let x = 0; x < 48; x++) { const h = Math.round(8 * Math.exp(-Math.pow((Math.abs(x - 24) - 17) / 4, 2))); if (h) box(L.high, x, 21 - h, 1, h + 1); } }
+    if (lay === 'temples') for (const x of [14, 34]) for (let k = 0; k < 4; k++) box(st, x - 8 + k * 2, 22 - k * 3, 16 - k * 4, 3, 0.85 + k * 0.1);
+    if (lay === 'bridges') { box(st, 6, 13, 36, 2, 1.1); for (const x of [8, 23, 38]) box(st, x, 15, 3, 9, 0.8); }
+    if (lay === 'thicket') for (let x = 2; x < 48; x += 5) { box([0.4, 0.26, 0.12], x + 1, 13, 1, 11); box(L.leaf[0], x - 1, 9 + (x % 3), 5, 4); }
+    if (lay === 'fort') { box(st, 12, 16, 24, 8); for (const x of [9, 34]) box(st, x, 11, 5, 13, 1.15); box([0.05, 0.04, 0.08], 21, 19, 6, 5); }
+    if (lay === 'terraces') for (let k = 0; k < 5; k++) box(k % 2 ? cap : L.high, k * 6, 23 - k * 3, 48 - k * 6, 3, 0.9);
+    if (lay === 'trenches') for (const x of [10, 26, 40]) box(L.low, x, 19, 5, 11, 0.4);
     box([1, 0.82, 0.1], 22, 25, 4, 2); box([1, 0.82, 0.1], 24, 23, 3, 2);
     return c.toDataURL();
   }
   function stopVote() { halt = false; if (voting) { clearInterval(voting.timer); clearTimeout(voting.after); voting = null; } if (el.vote) el.vote.style.display = 'none'; }
   function showVote(options) {
     el.screen.style.display = 'none'; el.roll.style.display = 'none'; el.vote.style.display = 'flex'; el.vote.classList.remove('done'); if (document.pointerLockElement) document.exitPointerLock();
-    el.vote.innerHTML = '<u></u><h2>' + tr('VOTE FOR THE MAP') + '</h2><div class="cards">' + options.map((t, i) => '<button data-v="' + i + '"><img src="' + paintMap(t) + '" alt=""><b>' + tr(LOOK[t].name) + '</b><span></span><em>0</em></button>').join('') + '</div><p><i></i></p>';
+    el.vote.innerHTML = '<u></u><h2>' + tr('VOTE FOR THE MAP') + '</h2><div class="cards">' + options.map((t, i) => '<button data-v="' + i + '"><img src="' + paintMap(t) + '" alt=""><b>' + mapName(t) + '</b><span></span><em>0</em></button>').join('') + '</div><p><i></i></p>';
     el.vote.querySelector('p i').style.animationDuration = VOTE_MS + 'ms';
     for (const b of el.vote.querySelectorAll('button')) b.addEventListener('pointerdown', e => { e.preventDefault(); wake(); choose(+b.dataset.v); });
   }
@@ -233,8 +245,9 @@ window.HeistUI = (() => {
   }
   function vote(done) {
     stopVote(); if (rolling) return;
-    const last = H && H.L.theme, pool = Arena.WORLDS.filter(w => w !== last), options = [];
-    while (options.length < 3) options.push(pool.splice(Math.random() * pool.length | 0, 1)[0]);
+    /* three maps from three different worlds */
+    const last = H && H.L.theme, worlds = Arena.WORLDS.filter(w => w !== last), options = [];
+    while (options.length < 3) { const w = worlds.splice(Math.random() * worlds.length | 0, 1)[0], l = Arena.LAYOUTS[Math.random() * Arena.LAYOUTS.length | 0][0]; options.push(l ? w + '~' + l : w); }
     const humans = online ? Math.min(5, Party.members().length) : 1, others = online ? 0 : 4;          /* only real people vote online */
     const v = voting = { host: true, options, picks: new Map(), t0: performance.now(), done: false, timer: 0, after: 0 };
     /* the computer players make up their minds one at a time */
@@ -268,11 +281,11 @@ window.HeistUI = (() => {
     const who = session.left(id); if (!who) return;
     Party.send(Object.assign({ t: 'gone' }, who)); gone(who);
     /* no gorilla, no game: stop, and draw again from whoever is still here */
-    if (who.gorilla && H && H.phase === 'play' && !rolling && !voting) { const theme = H.L.theme; halt = true; setTimeout(() => { if (halt && online && Party.host && !inMenu) drawLots(theme); }, 2200); }
+    if (who.gorilla && H && H.phase === 'play' && !rolling && !voting) { const theme = H.L.map; halt = true; setTimeout(() => { if (halt && online && Party.host && !inMenu) drawLots(theme); }, 2200); }
   }
   function ballot(d, from) {
     if (Party.host) { if (d.t === 'pick' && voting && !voting.done && (d.i === 0 || d.i === 1 || d.i === 2)) voting.picks.set(String(from), d.i); return; }
-    if (d.t === 'vote' && Array.isArray(d.options) && d.options.length === 3 && d.options.every(t => Arena.WORLDS.includes(t))) { stopVote(); voting = { host: false, options: d.options, done: false }; showVote(d.options); }
+    if (d.t === 'vote' && Array.isArray(d.options) && d.options.length === 3 && d.options.every(t => Arena.MAPS.includes(t))) { stopVote(); voting = { host: false, options: d.options, done: false }; showVote(d.options); }
     else if (d.t === 'tally' && voting && Array.isArray(d.v)) counts(d.v.map(n => Math.max(0, Math.min(5, n | 0))));
     else if (d.t === 'chosen' && voting) { voting.done = true; winner(d.i | 0); }
   }
@@ -381,7 +394,7 @@ window.HeistUI = (() => {
   /* panels painted from the world you are in: its stone for the bricks, its ground for the grass on top */
   let skinned = '';
   function skin() {
-    if (!H || skinned === H.L.theme) return; skinned = H.L.theme;
+    if (!H || skinned === H.L.map) return; skinned = H.L.map;
     const R = Arena.rng(9), tile = (w, h, paintPx) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const col = paintPx(x, y); if (col) { g.fillStyle = 'rgb(' + col.map(v => Math.round(clamp(v, 0, 1) * 255)).join() + ')'; g.fillRect(x, y, 1, 1); } } return 'url(' + c.toDataURL() + ')'; };
     const bricks = base => tile(16, 16, (x, y) => { const row = y >> 2, joint = y % 4 === 3 || (x + (row % 2) * 4) % 8 === 7, block = ((x + (row % 2) * 4) >> 3) + row * 3, k = (joint ? 0.55 : 0.9 + (block * 37 % 5) * 0.06) + (R() - 0.5) * 0.14; return base.map(v => v * k); });
     const grassTop = T.cap, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), stone = mix(T.stone, [0.16, 0.14, 0.24], 0.42);

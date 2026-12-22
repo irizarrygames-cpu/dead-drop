@@ -49,19 +49,23 @@ window.Menu = (() => {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   /* ---------- your own room's rules ---------- */
-  const MAPS = () => ['vote', ...Arena.WORLDS];
+  const MAPS = () => ['vote', ...Arena.MAPS];
   const rules = () => { const r = store.get('bh_room') || {}; return Object.assign(Heist.rulesOf(r), { map: MAPS().includes(r.map) ? r.map : 'vote' }); };
   let shown = null;          /* in someone else's room: what they have chosen */
-  const mapName = m => (m === 'vote' || !LOOK[m] ? T('MAP VOTE') : T(LOOK[m].name));
-  const summary = r => '🍌 ' + r.goal + ' · ' + Math.round(r.time / 60) + ':00 · ' + mapName(r.map) + ' · ' + T('CRATES') + ' ' + T(r.crates ? 'ON' : 'OFF');
+  const mapLabel = m => (m === 'vote' || !Arena.MAPS.includes(m) ? T('MAP VOTE') : esc(mapName(m)));
+  const summary = r => '🍌 ' + r.goal + ' · ' + Math.round(r.time / 60) + ':00 · ' + mapLabel(r.map) + ' · ' + T('CRATES') + ' ' + T(r.crates ? 'ON' : 'OFF');
   const tell = () => { if (Party.on && Party.host) Party.send({ t: 'rules', r: rules() }); };
   function rulesPage() {
     const r = rules(), row = (k, label, value) => '<div class="pick"><button data-a="r:' + k + ':-1">◀</button><span>' + T(label) + ' <small>' + value + '</small></span><button data-a="r:' + k + ':1">▶</button></div>';
-    return '<p>' + T('GAME SETTINGS') + '</p>' + row('goal', 'BANANAS', r.goal) + row('map', 'MAP', mapName(r.map)) + row('time', 'TIME', Math.round(r.time / 60) + ':00') + row('crates', 'CRATES', T(r.crates ? 'ON' : 'OFF'))
+    return '<p>' + T('GAME SETTINGS') + '</p>' + row('goal', 'BANANAS', r.goal) + row('world', 'MAP', r.map === 'vote' ? T('MAP VOTE') : T(LOOK[Arena.worldOf(r.map)].name)) + (r.map === 'vote' ? '' : row('layout', 'LAYOUT', Arena.layoutOf(r.map) ? T(Arena.LAYOUTS.find(q => q[0] === Arena.layoutOf(r.map))[1]) : T('CLASSIC'))) + row('time', 'TIME', Math.round(r.time / 60) + ':00') + row('crates', 'CRATES', T(r.crates ? 'ON' : 'OFF'))
       + (Party.on ? '<button data-a="friends">' + T('BACK') + '</button>' : '<div class="line"><button class="big" data-a="custom">' + T('START') + '</button><button data-a="main">' + T('BACK') + '</button></div>');
   }
   function turn(k, d) {
-    const r = rules(), list = k === 'map' ? MAPS() : Heist.CHOICES[k], i = list.indexOf(r[k]); r[k] = list[(i + d + list.length) % list.length]; store.set('bh_room', r); tell();
+    const r = rules(), next = (list, v) => list[(list.indexOf(v) + d + list.length) % list.length], join = (w, l) => (l ? w + '~' + l : w);
+    if (k === 'world') { const w = next(['vote', ...Arena.WORLDS], r.map === 'vote' ? 'vote' : Arena.worldOf(r.map)); r.map = w === 'vote' ? 'vote' : join(w, r.map === 'vote' ? '' : Arena.layoutOf(r.map)); }
+    else if (k === 'layout') r.map = join(Arena.worldOf(r.map), next(Arena.LAYOUTS.map(q => q[0]), Arena.layoutOf(r.map)));
+    else r[k] = next(Heist.CHOICES[k], r[k]);
+    store.set('bh_room', r); tell();
   }
 
   function render() {
