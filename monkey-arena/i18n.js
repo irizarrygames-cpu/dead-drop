@@ -1,0 +1,304 @@
+/* Eight languages. The English words are the key; {0} {1} are filled in afterwards. Order in each row:
+   English | 中文 | हिन्दी | Español | Français | العربية | বাংলা | Português */
+(function (root) {
+'use strict';
+const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
+const ROWS = String.raw`
+PLAY|开始游戏|खेलें|JUGAR|JOUER|العب|খেলুন|JOGAR
+PLAY WITH FRIENDS|和朋友一起玩|दोस्तों के साथ खेलें|JUGAR CON AMIGOS|JOUER ENTRE AMIS|العب مع الأصدقاء|বন্ধুদের সাথে খেলুন|JOGAR COM AMIGOS
+ACCOUNT: {0}|账号：{0}|खाता: {0}|CUENTA: {0}|COMPTE : {0}|الحساب: {0}|অ্যাকাউন্ট: {0}|CONTA: {0}
+SIGN UP / SIGN IN|注册 / 登录|साइन अप / साइन इन|CREAR CUENTA / ENTRAR|S'INSCRIRE / SE CONNECTER|إنشاء حساب / دخول|সাইন আপ / সাইন ইন|CRIAR CONTA / ENTRAR
+HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
+LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
+Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}
+Looking for the room…|正在寻找房间…|कमरा ढूँढा जा रहा है…|Buscando la sala…|Recherche du salon…|جارٍ البحث عن الغرفة…|রুম খোঁজা হচ্ছে…|Procurando a sala…
+CANCEL|取消|रद्द करें|CANCELAR|ANNULER|إلغاء|বাতিল|CANCELAR
+CREATE ROOM|创建房间|कमरा बनाएँ|CREAR SALA|CRÉER UN SALON|إنشاء غرفة|রুম তৈরি করুন|CRIAR SALA
+or type a friend's room code|或输入朋友的房间代码|या दोस्त का रूम कोड लिखें|o escribe el código de un amigo|ou tapez le code d'un ami|أو اكتب رمز غرفة صديقك|অথবা বন্ধুর রুম কোড লিখুন|ou digite o código de um amigo
+CODE|代码|कोड|CÓDIGO|CODE|الرمز|কোড|CÓDIGO
+JOIN|加入|जुड़ें|UNIRSE|REJOINDRE|انضم|যোগ দিন|ENTRAR
+BACK|返回|वापस|ATRÁS|RETOUR|رجوع|পিছনে|VOLTAR
+ROOM CODE|房间代码|रूम कोड|CÓDIGO DE SALA|CODE DU SALON|رمز الغرفة|রুম কোড|CÓDIGO DA SALA
+WAITING FOR PLAYERS {0}/4|等待玩家 {0}/4|खिलाड़ियों का इंतज़ार {0}/4|ESPERANDO JUGADORES {0}/4|EN ATTENTE DE JOUEURS {0}/4|في انتظار اللاعبين {0}/4|খেলোয়াড়ের অপেক্ষা {0}/4|AGUARDANDO JOGADORES {0}/4
+(you)|（你）|(आप)|(tú)|(vous)|(أنت)|(আপনি)|(você)
+waiting…|等待中…|इंतज़ार…|esperando…|en attente…|بانتظار…|অপেক্ষা…|aguardando…
+Start when everyone is in. Computer players fill the rest, and one player is drawn as the gorilla.|所有人到齐后开始。空位由电脑填补，并抽一位玩家当大猩猩。|सबके आने पर शुरू करें। बाकी जगह कंप्यूटर भरेगा, और एक खिलाड़ी गोरिल्ला चुना जाएगा।|Empieza cuando estén todos. La máquina ocupa los huecos y se sortea quién es el gorila.|Lancez quand tout le monde est là. L'ordinateur complète, et un joueur est tiré au sort pour être le gorille.|ابدأ عندما ينضم الجميع. يملأ الكمبيوتر الباقي، ويُختار لاعب بالقرعة ليكون الغوريلا.|সবাই এলে শুরু করুন। বাকি জায়গা কম্পিউটার নেবে, আর একজনকে গরিলা হিসেবে বাছা হবে।|Comece quando todos entrarem. O computador completa as vagas e um jogador é sorteado como gorila.
+START|开始|शुरू करें|EMPEZAR|LANCER|ابدأ|শুরু|COMEÇAR
+Waiting for the host to start…|等待房主开始…|होस्ट के शुरू करने का इंतज़ार…|Esperando a que empiece el anfitrión…|En attente de l'hôte…|في انتظار المضيف ليبدأ…|হোস্টের শুরুর অপেক্ষা…|Esperando o anfitrião começar…
+COPY INVITE|复制邀请|न्योता कॉपी करें|COPIAR INVITACIÓN|COPIER L'INVITATION|انسخ الدعوة|আমন্ত্রণ কপি করুন|COPIAR CONVITE
+LEAVE|离开|निकलें|SALIR|QUITTER|مغادرة|বেরিয়ে যান|SAIR
+Invite link copied|邀请链接已复制|न्योते का लिंक कॉपी हो गया|Enlace copiado|Lien copié|تم نسخ رابط الدعوة|আমন্ত্রণ লিংক কপি হয়েছে|Link copiado
+Signed in as {0}|已登录：{0}|{0} के रूप में साइन इन|Sesión iniciada: {0}|Connecté : {0}|مسجّل باسم {0}|{0} নামে সাইন ইন|Conectado como {0}
+Friends see this name in your room.|朋友在房间里会看到这个名字。|कमरे में दोस्तों को यही नाम दिखेगा।|Tus amigos ven este nombre en la sala.|Vos amis voient ce nom dans le salon.|يرى أصدقاؤك هذا الاسم في غرفتك.|রুমে বন্ধুরা এই নাম দেখবে।|Os amigos veem este nome na sala.
+SIGN OUT|退出登录|साइन आउट|CERRAR SESIÓN|SE DÉCONNECTER|تسجيل الخروج|সাইন আউট|SAIR DA CONTA
+NAME|名字|नाम|NOMBRE|NOM|الاسم|নাম|NOME
+PASSWORD|密码|पासवर्ड|CONTRASEÑA|MOT DE PASSE|كلمة المرور|পাসওয়ার্ড|SENHA
+I accept the|我同意|मैं स्वीकार करता हूँ|Acepto la|J'accepte la|أوافق على|আমি মেনে নিচ্ছি|Aceito a
+privacy page|隐私页面|निजता पेज|página de privacidad|page de confidentialité|صفحة الخصوصية|গোপনীয়তা পাতা|página de privacidade
+(to sign up)|（注册时需要）|(साइन अप के लिए)|(para crear la cuenta)|(pour s'inscrire)|(للتسجيل)|(সাইন আপের জন্য)|(para criar a conta)
+SIGN UP|注册|साइन अप|CREAR CUENTA|S'INSCRIRE|إنشاء حساب|সাইন আপ|CRIAR CONTA
+SIGN IN|登录|साइन इन|ENTRAR|SE CONNECTER|دخول|সাইন ইন|ENTRAR
+One player is drawn as the giant gorilla. The chimps steal 10 bananas and carry them to their flag. The longer you go without being the gorilla, the better your odds.|抽一位玩家当巨型大猩猩。黑猩猩要偷 10 根香蕉带回自己的旗子。越久没当大猩猩，抽中的几率越高。|एक खिलाड़ी विशाल गोरिल्ला चुना जाता है। चिंपांज़ी 10 केले चुराकर अपने झंडे तक ले जाते हैं। जितने समय से आप गोरिल्ला नहीं बने, मौका उतना ज़्यादा।|Se sortea quién es el gorila gigante. Los chimpancés roban 10 plátanos y los llevan a su bandera. Cuanto más tiempo sin ser gorila, más probabilidades.|Un joueur est tiré au sort pour être le gorille géant. Les chimpanzés volent 10 bananes et les rapportent à leur drapeau. Plus vous attendez, plus vos chances montent.|يُختار لاعب بالقرعة ليكون الغوريلا العملاقة. تسرق الشمبانزي 10 موزات وتحملها إلى رايتها. كلما طال انتظارك زادت فرصتك.|একজন খেলোয়াড় বিশাল গরিলা হয়। শিম্পাঞ্জিরা ১০টি কলা চুরি করে নিজেদের পতাকায় নিয়ে যায়। যত বেশি দিন গরিলা হননি, সুযোগ তত বেশি।|Um jogador é sorteado como o gorila gigante. Os chimpanzés roubam 10 bananas e levam até a bandeira. Quanto mais tempo sem ser o gorila, maior a chance.
+Red on the ground means move. Roll to dodge, jump a shockwave, slide between his legs.|地面变红就快跑。翻滚躲避，跳过冲击波，从他胯下滑过。|ज़मीन लाल हो तो हटें। लुढ़ककर बचें, झटके की लहर कूदें, उसकी टाँगों के बीच से फिसलें।|Si el suelo está rojo, muévete. Rueda para esquivar, salta la onda y deslízate entre sus piernas.|Sol rouge : bougez. Roulez pour esquiver, sautez l'onde de choc, glissez entre ses jambes.|الأرض حمراء؟ تحرّك. تدحرج لتفادي الضربة، اقفز فوق الموجة، وانزلق بين ساقيه.|মাটি লাল হলে সরে যান। গড়িয়ে এড়ান, ধাক্কার ঢেউ লাফিয়ে পার হোন, তার পায়ের ফাঁক দিয়ে পিছলে যান।|Chão vermelho: saia daí. Role para desviar, pule a onda de choque e deslize entre as pernas dele.
+Left thumb moves (push all the way to sprint). Right thumb looks. Buttons jump, slide, roll and emote.|左手拇指移动（推到底冲刺），右手拇指转视角。按钮可跳跃、滑行、翻滚和做表情。|बाएँ अँगूठे से चलें (पूरा धकेलें तो दौड़ें)। दाएँ से देखें। बटन: कूद, फिसल, लुढ़क, इमोट।|El pulgar izquierdo mueve (a tope para correr). El derecho mira. Botones: saltar, deslizar, rodar y gesto.|Pouce gauche : bouger (à fond pour sprinter). Pouce droit : regarder. Boutons : sauter, glisser, rouler, émote.|الإبهام الأيسر للحركة (ادفع للآخر للعدو). الأيمن للنظر. الأزرار: قفز، انزلاق، تدحرج، حركة.|বাঁ বুড়ো আঙুলে চলুন (পুরো ঠেললে দৌড়)। ডানে তাকান। বোতাম: লাফ, পিছলানো, গড়ানো, ইমোট।|Polegar esquerdo move (até o fim para correr). O direito olha. Botões: pular, deslizar, rolar e emote.
+WASD move · SHIFT sprint · SPACE jump · CTRL slide · Q roll · E throw or emote · ENTER chat|WASD 移动 · SHIFT 冲刺 · 空格 跳 · CTRL 滑行 · Q 翻滚 · E 扔或表情 · ENTER 聊天|WASD चलें · SHIFT दौड़ · SPACE कूद · CTRL फिसल · Q लुढ़क · E फेंकें या इमोट · ENTER चैट|WASD mover · SHIFT correr · ESPACIO saltar · CTRL deslizar · Q rodar · E lanzar o gesto · ENTER chat|ZQSD/WASD bouger · SHIFT sprint · ESPACE sauter · CTRL glisser · Q rouler · E lancer ou émote · ENTRÉE chat|WASD للحركة · SHIFT عدو · SPACE قفز · CTRL انزلاق · Q تدحرج · E رمي أو حركة · ENTER دردشة|WASD চলুন · SHIFT দৌড় · SPACE লাফ · CTRL পিছলান · Q গড়ান · E ছুড়ুন বা ইমোট · ENTER চ্যাট|WASD mover · SHIFT correr · ESPAÇO pular · CTRL deslizar · Q rolar · E jogar ou emote · ENTER chat
+Name: 3-16 letters, numbers or _|名字：3-16 个字母、数字或 _|नाम: 3-16 अक्षर, अंक या _|Nombre: 3-16 letras, números o _|Nom : 3 à 16 lettres, chiffres ou _|الاسم: من 3 إلى 16 حرفًا أو رقمًا أو _|নাম: ৩-১৬টি অক্ষর, সংখ্যা বা _|Nome: 3-16 letras, números ou _
+Password: at least 6 characters|密码：至少 6 个字符|पासवर्ड: कम से कम 6 अक्षर|Contraseña: mínimo 6 caracteres|Mot de passe : 6 caractères minimum|كلمة المرور: 6 أحرف على الأقل|পাসওয়ার্ড: অন্তত ৬টি অক্ষর|Senha: pelo menos 6 caracteres
+Tick the box to accept the privacy page|请勾选同意隐私页面|निजता पेज मानने के लिए बॉक्स पर टिक करें|Marca la casilla para aceptar la privacidad|Cochez la case pour accepter la confidentialité|ضع علامة للموافقة على صفحة الخصوصية|গোপনীয়তা পাতা মানতে বাক্সে টিক দিন|Marque a caixa para aceitar a privacidade
+No internet connection|没有网络连接|इंटरनेट कनेक्शन नहीं है|Sin conexión a internet|Pas de connexion internet|لا يوجد اتصال بالإنترنت|ইন্টারনেট সংযোগ নেই|Sem conexão com a internet
+That name is already taken|这个名字已被使用|यह नाम पहले से लिया जा चुका है|Ese nombre ya está en uso|Ce nom est déjà pris|هذا الاسم مستخدم بالفعل|এই নাম আগেই নেওয়া হয়েছে|Esse nome já está em uso
+Wrong name or password|名字或密码错误|गलत नाम या पासवर्ड|Nombre o contraseña incorrectos|Nom ou mot de passe incorrect|الاسم أو كلمة المرور خطأ|ভুল নাম বা পাসওয়ার্ড|Nome ou senha errados
+Sign up is switched off right now|目前暂停注册|अभी साइन अप बंद है|El registro está desactivado ahora|L'inscription est désactivée|التسجيل متوقف حاليًا|এখন সাইন আপ বন্ধ|O cadastro está desativado agora
+No party with that code|没有这个代码的房间|इस कोड का कोई कमरा नहीं|No hay sala con ese código|Aucun salon avec ce code|لا توجد غرفة بهذا الرمز|এই কোডের কোনো রুম নেই|Não há sala com esse código
+That party is full|房间已满|यह कमरा भर चुका है|La sala está llena|Le salon est complet|الغرفة ممتلئة|রুম ভরে গেছে|A sala está cheia
+The host left|房主离开了|होस्ट चला गया|El anfitrión se fue|L'hôte est parti|غادر المضيف|হোস্ট চলে গেছে|O anfitrião saiu
+A party code is 5 letters|房间代码是 5 个字符|रूम कोड 5 अक्षरों का होता है|El código tiene 5 letras|Le code fait 5 lettres|رمز الغرفة 5 أحرف|রুম কোড ৫ অক্ষরের|O código tem 5 letras
+Could not reach the party servers|无法连接房间服务器|कमरे के सर्वर से संपर्क नहीं हो सका|No se pudo conectar con los servidores|Serveurs de salon injoignables|تعذّر الوصول إلى خوادم الغرف|রুম সার্ভারে পৌঁছানো যায়নি|Não foi possível falar com os servidores
+Lost the party servers|与房间服务器断开|कमरे का सर्वर छूट गया|Se perdió la conexión con los servidores|Connexion aux serveurs perdue|انقطع الاتصال بخوادم الغرف|রুম সার্ভারের সংযোগ হারিয়েছে|Conexão com os servidores perdida
+STEAL {0} BANANAS!|偷走 {0} 根香蕉！|{0} केले चुराओ!|¡ROBA {0} PLÁTANOS!|VOLEZ {0} BANANES !|اسرق {0} موزات!|{0}টি কলা চুরি করো!|ROUBE {0} BANANAS!
+YOU ARE THE GORILLA|你是大猩猩|आप गोरिल्ला हैं|ERES EL GORILA|VOUS ÊTES LE GORILLE|أنت الغوريلا|আপনিই গরিলা|VOCÊ É O GORILA
+{0} IS THE GORILLA|{0} 是大猩猩|{0} गोरिल्ला है|{0} ES EL GORILA|{0} EST LE GORILLE|{0} هو الغوريلا|{0} হলো গরিলা|{0} É O GORILA
+EVERYONE IS IN|全员到齐|सब आ गए|YA ESTÁN TODOS|TOUT LE MONDE EST LÀ|الجميع هنا|সবাই এসে গেছে|TODOS ENTRARAM
+Who is the gorilla?|谁当大猩猩？|गोरिल्ला कौन?|¿Quién es el gorila?|Qui est le gorille ?|من هو الغوريلا؟|কে হবে গরিলা?|Quem é o gorila?
+ROAR! YOU CAN SEE THEM|吼！你能看见他们了|दहाड़! अब वे दिख रहे हैं|¡RUGIDO! PUEDES VERLOS|RUGISSEMENT ! VOUS LES VOYEZ|زئير! يمكنك رؤيتهم|গর্জন! ওদের দেখতে পাচ্ছ|RUGIDO! VOCÊ OS VÊ
+ROAR! HE CAN SEE YOU|吼！他看见你了|दहाड़! वह आपको देख सकता है|¡RUGIDO! ¡TE VE!|RUGISSEMENT ! IL VOUS VOIT|زئير! إنه يراك|গর্জন! সে তোমাকে দেখছে|RUGIDO! ELE TE VÊ
+YEET!|飞出去啦！|उड़ गए!|¡A VOLAR!|ET HOP !|طِرت!|উড়ে গেলে!|VOOU!
+BONK!|砰！|धप!|¡PUM!|BOUM !|طاخ!|ঠাস!|POW!
+YEETED {0}|把 {0} 扔飞了|{0} को उड़ा दिया|¡{0} SALIÓ VOLANDO!|{0} S'ENVOLE !|طيّرت {0}|{0}-কে উড়িয়ে দিলে|VOCÊ ARREMESSOU {0}
+BONKED {0}|打中了 {0}|{0} को मारा|LE DISTE A {0}|{0} EST TOUCHÉ|ضربت {0}|{0}-কে ধাক্কা দিলে|VOCÊ ACERTOU {0}
+KNOCKED OUT|出局了|आप बाहर|FUERA DE COMBATE|K.O.|خرجت من اللعب|আপনি আউট|NOCAUTE
+SMASHED! BACK IN {0}|被砸扁了！{0} 秒后回来|कुचले गए! {0} में वापसी|¡APLASTADO! VUELVES EN {0}|ÉCRASÉ ! RETOUR DANS {0}|سُحقت! تعود بعد {0}|চ্যাপ্টা! {0} পরে ফিরবে|ESMAGADO! VOLTA EM {0}
+{0} GOT SMASHED|{0} 被砸扁了|{0} कुचला गया|{0} FUE APLASTADO|{0} S'EST FAIT ÉCRASER|سُحق {0}|{0} চ্যাপ্টা হলো|{0} FOI ESMAGADO
+HE SEES YOU!|他看见你了！|उसने देख लिया!|¡TE HA VISTO!|IL VOUS A VU !|لقد رآك!|সে দেখে ফেলেছে!|ELE TE VIU!
+HE GOT YOU!|他抓住你了！|उसने पकड़ लिया!|¡TE ATRAPÓ!|IL VOUS TIENT !|أمسك بك!|সে ধরে ফেলেছে!|ELE TE PEGOU!
+SLIPPED FREE!|挣脱了！|छूट गए!|¡TE ZAFASTE!|LIBÉRÉ !|أفلتّ!|ছুটে গেলে!|ESCAPOU!
+GOT ONE! RUN TO THE FLAG|拿到了！跑向旗子|मिल गया! झंडे की ओर भागो|¡LO TIENES! CORRE A LA BANDERA|UNE DE PRISE ! AU DRAPEAU|حصلت على واحدة! اركض إلى الراية|একটা পেয়েছ! পতাকায় দৌড়াও|PEGOU! CORRA PARA A BANDEIRA
+YOU BANKED ONE!|你存入了一根！|आपने एक जमा किया!|¡HAS GUARDADO UNO!|UNE BANANE À L'ABRI !|أوصلت واحدة!|একটা জমা দিলে!|VOCÊ GUARDOU UMA!
+{0} BANKED ONE|{0} 存入了一根|{0} ने एक जमा किया|{0} GUARDÓ UNO|{0} EN A MIS UNE À L'ABRI|{0} أوصل واحدة|{0} একটা জমা দিল|{0} GUARDOU UMA
+HE TOOK IT BACK|他抢回去了|उसने वापस ले लिया|TE LO HA QUITADO|IL L'A REPRISE|استعادها|সে ফিরিয়ে নিল|ELE PEGOU DE VOLTA
+BACK IN!|回来了！|वापस!|¡DE VUELTA!|DE RETOUR !|عدت!|ফিরে এলে!|DE VOLTA!
+LAST MINUTE: NO RESPAWNS|最后一分钟：不能复活|आखिरी मिनट: दोबारा नहीं आ सकते|ÚLTIMO MINUTO: SIN REAPARECER|DERNIÈRE MINUTE : PAS DE RETOUR|الدقيقة الأخيرة: لا عودة|শেষ মিনিট: আর ফেরা নেই|ÚLTIMO MINUTO: SEM VOLTA
+HEIST COMPLETE!|偷窃成功！|चोरी कामयाब!|¡ROBO COMPLETADO!|CASSE RÉUSSI !|تمت السرقة!|চুরি সফল!|ROUBO COMPLETO!
+THE GORILLA WINS|大猩猩赢了|गोरिल्ला जीता|GANA EL GORILA|LE GORILLE GAGNE|فازت الغوريلا|গরিলা জিতল|O GORILA VENCE
+BANANAS|香蕉|केले|PLÁTANOS|BANANES|الموز|কলা|BANANAS
+HIDEOUT|藏身处|अड्डा|ESCONDITE|PLANQUE|المخبأ|আস্তানা|ESCONDERIJO
+GORILLA|大猩猩|गोरिल्ला|GORILA|GORILLE|الغوريلا|গরিলা|GORILA
+you|你|आप|tú|vous|أنت|আপনি|você
+STUCK TIGHT… {0}|卡住了… {0}|अटका है… {0}|ATASCADO… {0}|COINCÉE… {0}|عالقة… {0}|আটকে আছে… {0}|PRESA… {0}
+MASH JUMP!|狂按跳跃！|कूद बटन बार-बार दबाओ!|¡PULSA SALTAR SIN PARAR!|MARTELEZ SAUT !|اضغط القفز بسرعة!|লাফ বারবার চাপো!|APERTE PULAR SEM PARAR!
+MASH SPACE!|狂按空格！|SPACE बार-बार दबाओ!|¡PULSA ESPACIO SIN PARAR!|MARTELEZ ESPACE !|اضغط المسافة بسرعة!|SPACE বারবার চাপো!|APERTE ESPAÇO SEM PARAR!
+YOU ARE OUT|你出局了|आप बाहर हैं|ESTÁS FUERA|VOUS ÊTES ÉLIMINÉ|لقد خرجت|আপনি আউট|VOCÊ ESTÁ FORA
+BACK IN {0}|{0} 秒后回来|{0} में वापसी|VUELVES EN {0}|RETOUR DANS {0}|تعود بعد {0}|{0} পরে ফিরবে|VOLTA EM {0}
+watching {0}|正在观看 {0}|{0} को देख रहे हैं|viendo a {0}|vous regardez {0}|تشاهد {0}|{0}-কে দেখছেন|assistindo {0}
+CLICK swat · RIGHT-CLICK slam · E grab · SPACE leap · Q spin · R roar|左键 拍打 · 右键 重砸 · E 抓 · 空格 跳扑 · Q 旋转 · R 怒吼|क्लिक थप्पड़ · राइट-क्लिक पटक · E पकड़ · SPACE छलाँग · Q घूम · R दहाड़|CLIC manotazo · CLIC DERECHO golpe · E agarrar · ESPACIO salto · Q giro · R rugido|CLIC baffe · CLIC DROIT écrasement · E saisir · ESPACE bond · Q toupie · R rugir|نقر صفعة · نقر أيمن ضربة · E إمساك · SPACE وثبة · Q دوران · R زئير|ক্লিক চড় · রাইট-ক্লিক আছাড় · E ধরা · SPACE ঝাঁপ · Q ঘূর্ণি · R গর্জন|CLIQUE tapa · BOTÃO DIREITO pancada · E agarrar · ESPAÇO salto · Q giro · R rugido
+YOU WIN|你赢了|आप जीते|GANASTE|GAGNÉ|فزت|আপনি জিতেছেন|VOCÊ VENCEU
+YOU LOSE|你输了|आप हारे|PERDISTE|PERDU|خسرت|আপনি হেরেছেন|VOCÊ PERDEU
+The bananas are yours.|香蕉归你们了。|केले आपके हुए।|Los plátanos son vuestros.|Les bananes sont à vous.|الموز لكم.|কলাগুলো তোমাদের।|As bananas são suas.
+You kept your bananas. They got {0}.|你保住了香蕉。他们只拿到 {0} 根。|आपने केले बचा लिए। उन्हें {0} मिले।|Has guardado tus plátanos. Ellos sacaron {0}.|Vous avez gardé vos bananes. Ils en ont pris {0}.|حافظت على موزك. أخذوا {0}.|কলা বাঁচিয়েছ। ওরা পেল {0}টি।|Você guardou suas bananas. Eles levaram {0}.
+They took all your bananas.|他们偷走了所有香蕉。|वे आपके सारे केले ले गए।|Se llevaron todos tus plátanos.|Ils ont pris toutes vos bananes.|أخذوا كل موزك.|ওরা সব কলা নিয়ে গেছে।|Levaram todas as suas bananas.
+He kept them: {0} of {1}.|他守住了：{0}/{1}。|उसने बचा लिए: {1} में से {0}।|Se los quedó: {0} de {1}.|Il les a gardées : {0} sur {1}.|احتفظ بها: {0} من {1}.|সে রেখে দিল: {1}টির মধ্যে {0}টি।|Ele ficou com elas: {0} de {1}.
+Round {0} · wins {1} · losses {2}|第 {0} 回合 · 胜 {1} · 负 {2}|राउंड {0} · जीत {1} · हार {2}|Ronda {0} · victorias {1} · derrotas {2}|Manche {0} · victoires {1} · défaites {2}|الجولة {0} · فوز {1} · خسارة {2}|রাউন্ড {0} · জয় {1} · হার {2}|Rodada {0} · vitórias {1} · derrotas {2}
+bananas|香蕉|केले|plátanos|bananes|الموز|কলা|bananas
+smacked|被拍飞|थप्पड़ खाए|golpes|baffes|صفعات|চড় খেয়েছে|tapas
+knocked out|出局|बाहर हुए|K.O.|K.O.|خروج|আউট|nocautes
+NEXT ROUND|下一回合|अगला राउंड|SIGUIENTE RONDA|MANCHE SUIVANTE|الجولة التالية|পরের রাউন্ড|PRÓXIMA RODADA
+WAITING FOR HOST|等待房主|होस्ट का इंतज़ार|ESPERANDO AL ANFITRIÓN|EN ATTENTE DE L'HÔTE|بانتظار المضيف|হোস্টের অপেক্ষা|AGUARDANDO O ANFITRIÃO
+MENU|菜单|मेन्यू|MENÚ|MENU|القائمة|মেনু|MENU
+ROUND {0}|第 {0} 回合|राउंड {0}|RONDA {0}|MANCHE {0}|الجولة {0}|রাউন্ড {0}|RODADA {0}
+KM/H|公里/时|किमी/घं|KM/H|KM/H|كم/س|কিমি/ঘ|KM/H
+FLEX|秀肌肉|मसल्स|MÚSCULO|MUSCLES|استعراض|পেশী|MÚSCULOS
+HANDSTAND|倒立|हैंडस्टैंड|PINO|ÉQUILIBRE|وقوف على اليدين|হাতে ভর|BANANEIRA
+SHADES|墨镜|चश्मा|GAFAS|LUNETTES|النظارة|চশমা|ÓCULOS
+DISCO|迪斯科|डिस्को|DISCO|DISCO|ديسكو|ডিস্কো|DISCO
+BACKFLIP|后空翻|बैकफ्लिप|VOLTERETA|SALTO ARRIÈRE|شقلبة خلفية|ডিগবাজি|MORTAL
+JUNGLE RUINS|丛林遗迹|जंगल के खंडहर|RUINAS DE LA SELVA|RUINES DE LA JUNGLE|أطلال الأدغال|জঙ্গলের ধ্বংসাবশেষ|RUÍNAS DA SELVA
+SUNSET DUNES|落日沙丘|सूर्यास्त के टीले|DUNAS AL ATARDECER|DUNES AU COUCHANT|كثبان الغروب|সূর্যাস্তের বালিয়াড়ি|DUNAS DO PÔR DO SOL
+FROZEN PEAKS|冰封山峰|जमी चोटियाँ|CUMBRES HELADAS|PICS GELÉS|القمم المتجمدة|বরফের চূড়া|PICOS GELADOS
+MOON BASE|月球基地|चाँद का अड्डा|BASE LUNAR|BASE LUNAIRE|قاعدة القمر|চাঁদের ঘাঁটি|BASE LUNAR
+LAVA CAVERNS|熔岩洞穴|लावा की गुफाएँ|CAVERNAS DE LAVA|CAVERNES DE LAVE|كهوف الحمم|লাভার গুহা|CAVERNAS DE LAVA
+CANDY HILLS|糖果山丘|कैंडी की पहाड़ियाँ|COLINAS DE CARAMELO|COLLINES DE BONBONS|تلال الحلوى|ক্যান্ডি পাহাড়|COLINAS DE DOCES
+COCONUT ISLES|椰子群岛|नारियल द्वीप|ISLAS DE COCOS|ÎLES COCOTIERS|جزر جوز الهند|নারকেল দ্বীপ|ILHAS DOS COCOS
+HAUNTED GRAVEYARD|闹鬼墓地|भूतिया कब्रिस्तान|CEMENTERIO ENCANTADO|CIMETIÈRE HANTÉ|المقبرة المسكونة|ভূতুড়ে কবরস্থান|CEMITÉRIO ASSOMBRADO
+RED CANYON|红色峡谷|लाल घाटी|CAÑÓN ROJO|CANYON ROUGE|الوادي الأحمر|লাল গিরিখাত|CÂNION VERMELHO
+NEON ROOFTOPS|霓虹屋顶|नियॉन छतें|AZOTEAS DE NEÓN|TOITS NÉON|أسطح النيون|নিয়ন ছাদ|TELHADOS NEON
+Press ENTER to chat...|按 ENTER 聊天…|चैट के लिए ENTER दबाएँ…|Pulsa ENTER para chatear…|ENTRÉE pour discuter…|اضغط ENTER للدردشة…|চ্যাট করতে ENTER চাপুন…|Aperte ENTER para conversar…
+SEND|发送|भेजें|ENVIAR|ENVOYER|إرسال|পাঠান|ENVIAR
+CHAT|聊天|चैट|CHAT|CHAT|دردشة|চ্যাট|CHAT
+JUMP|跳|कूद|SALTAR|SAUTER|قفز|লাফ|PULAR
+SLIDE|滑行|फिसल|DESLIZAR|GLISSER|انزلاق|পিছলাও|DESLIZAR
+ROLL|翻滚|लुढ़क|RODAR|ROULER|تدحرج|গড়াও|ROLAR
+EMOTE|表情|इमोट|GESTO|ÉMOTE|حركة|ইমোট|EMOTE
+THROW|扔|फेंक|LANZAR|LANCER|ارمِ|ছোড়ো|JOGAR
+LEAP|跳扑|छलाँग|SALTO|BOND|وثبة|ঝাঁপ|SALTO
+SLAM|重砸|पटक|GOLPE|ÉCRASER|ضربة|আছাড়|PANCADA
+SPIN|旋转|घूम|GIRO|TOUPIE|دوران|ঘূর্ণি|GIRO
+GRAB|抓|पकड़|AGARRAR|SAISIR|إمساك|ধরো|AGARRAR
+SWAT|拍打|थप्पड़|MANOTAZO|BAFFE|صفعة|চড়|TAPA
+ROAR|怒吼|दहाड़|RUGIR|RUGIR|زئير|গর্জন|RUGIR
+TURN YOUR PHONE SIDEWAYS|请把手机横过来|अपना फ़ोन आड़ा करें|GIRA EL TELÉFONO|TOURNEZ VOTRE TÉLÉPHONE|أدِر هاتفك بالعرض|ফোনটি আড়াআড়ি ধরুন|VIRE O CELULAR DE LADO
+follow me|跟着我|मेरे पीछे आओ|sígueme|suivez-moi|اتبعوني|আমার পিছে এসো|me sigam
+distract him|引开他|उसका ध्यान भटकाओ|distraedlo|distrayez-le|شتّتوه|ওর মন সরাও|distraiam ele
+go go go|冲冲冲|चलो चलो चलो|vamos vamos|allez allez|هيا هيا هيا|চলো চলো চলো|vai vai vai
+wait|等等|रुको|esperad|attendez|انتظروا|থামো|esperem
+help|救命|मदद|ayuda|à l'aide|النجدة|বাঁচাও|socorro
+lol|哈哈|हाहा|jaja|mdr|ههه|হাহা|kkk
+lets get this bread. i mean banana|开工赚钱…我是说赚香蕉|चलो माल कमाएँ, मतलब केला|a por la pasta. digo, el plátano|allons chercher le pognon. enfin, la banane|يلا نجيب الرزق. أقصد الموز|চলো রোজগার করি, মানে কলা|bora pegar a grana. digo, a banana
+ok dont die this time|这次别死啊|इस बार मरना मत|vale, esta vez no os muráis|ok, on ne meurt pas cette fois|طيب لا تموتوا هالمرة|এবার কিন্তু মরো না|ok, sem morrer dessa vez
+im going left|我走左边|मैं बाएँ जा रहा हूँ|voy por la izquierda|je passe à gauche|أنا رايح يسار|আমি বাঁয়ে যাচ্ছি|vou pela esquerda
+who wants to be the bait lol|谁来当诱饵哈哈|चारा कौन बनेगा, हाहा|quién quiere ser el cebo jaja|qui veut faire l'appât mdr|مين بيكون الطُعم ههه|টোপ কে হবে, হাহা|quem quer ser a isca kkk
+quiet.. hes right there|嘘…他就在那儿|चुप.. वो वहीं है|shh.. está ahí mismo|chut.. il est juste là|هس.. إنه هناك|চুপ.. ও ওখানেই|shh.. ele tá bem ali
+ez bananas|香蕉到手易如反掌|केले तो आसान हैं|plátanos fáciles|bananes faciles|موز سهل|সহজ কলা|banana fácil
+bro hes HUGE|兄弟他也太大了|भाई वो तो बहुत बड़ा है|tío es ENORME|frère il est ÉNORME|يا أخي ضخم جدًا|ভাই ও তো বিশাল|mano ele é ENORME
+got one|拿到一根|एक मिल गया|tengo uno|j'en ai une|معي واحدة|একটা পেয়েছি|peguei uma
+banana secured|香蕉已到手|केला सुरक्षित|plátano asegurado|banane sécurisée|الموزة في الأمان|কলা হাতে|banana garantida
+coming home with it|我带回来了|लेकर आ रहा हूँ|voy a casa con él|je la ramène|راجع بها|নিয়ে ফিরছি|tô levando pra casa
+got it got it got it|拿到了拿到了|मिल गया मिल गया|lo tengo lo tengo|je l'ai je l'ai|معي معي معي|পেয়েছি পেয়েছি|peguei peguei
+cover me|掩护我|मुझे कवर करो|cubridme|couvrez-moi|غطّوني|আমাকে আড়াল দাও|me deem cobertura
+dont look at me dont look at me|别看我别看我|मुझे मत देख मुझे मत देख|no me mires no me mires|me regarde pas me regarde pas|لا تطالعني لا تطالعني|আমার দিকে তাকিয়ো না|não olha pra mim não olha
+HES ON ME|他盯上我了|वो मेरे पीछे है|¡VIENE A POR MÍ!|IL EST SUR MOI|إنه ورائي|ও আমার পিছনে|ELE TÁ EM MIM
+help help help|救命救命|बचाओ बचाओ|ayuda ayuda ayuda|à l'aide à l'aide|النجدة النجدة|বাঁচাও বাঁচাও|socorro socorro
+why is it always me|怎么总是我|हमेशा मैं ही क्यों|por qué siempre yo|pourquoi toujours moi|ليش دايمًا أنا|সবসময় আমিই কেন|por que sempre eu
+AAAA|啊啊啊啊|आआआआ|AAAA|AAAA|آآآآ|আআআআ|AAAA
+get him off me|快把他弄走|इसे हटाओ|quitádmelo de encima|enlevez-le moi|أبعدوه عني|ওকে সরাও|tira ele de mim
+he picked me bro|他偏偏选了我|भाई उसने मुझे चुन लिया|me ha elegido a mí tío|il m'a choisi frère|اختارني أنا يا أخي|ভাই ও আমাকেই বাছল|ele me escolheu mano
+RUNNING|快跑中|भाग रहा हूँ|CORRIENDO|JE COURS|أنا أركض|দৌড়াচ্ছি|CORRENDO
+OW|嗷|आउच|AY|AÏE|آخ|উফ|AI
+BRO|兄弟啊|भाई|TÍO|FRÈRE|يا أخي|ভাই|MANO
+i can see my house from here|我从这儿能看见我家了|यहाँ से मेरा घर दिख रहा है|desde aquí veo mi casa|je vois ma maison d'ici|أشوف بيتنا من هنا|এখান থেকে আমার বাড়ি দেখা যায়|dá pra ver minha casa daqui
+WHEEEE|呜呼~~|व्हीईई|YUJUUU|YOUHOUUU|ويييي|উইইই|UHUUU
+that was personal|他是冲我来的|ये निजी दुश्मनी थी|eso fue personal|ça c'était personnel|هذي كانت شخصية|এটা ব্যক্তিগত ছিল|isso foi pessoal
+my banana!!|我的香蕉！！|मेरा केला!!|¡mi plátano!|ma banane !!|موزتي!!|আমার কলা!!|minha banana!!
+he smacked me into next week|他一巴掌把我拍到下周了|उसने मुझे अगले हफ़्ते पहुँचा दिया|me ha mandado a la semana que viene|il m'a envoyé à la semaine prochaine|صفعني للأسبوع الجاي|এমন চড়, পরের সপ্তাহে পৌঁছে গেলাম|me mandou pra semana que vem
+im dead lmao|我死了哈哈哈|मैं मर गया हाहा|estoy muerto jajaja|je suis mort mdr|متّ ههههه|আমি শেষ হাহা|morri kkkk
+he sat on me basically|他基本就是坐我身上了|समझो वो मुझ पर बैठ गया|básicamente se me sentó encima|il s'est carrément assis sur moi|تقريبًا قعد عليّ|ও বলতে গেলে আমার ওপর বসল|ele basicamente sentou em mim
+rip me|我没了|अलविदा मुझे|ddd por mí|rip moi|الله يرحمني|আমার ইন্তেকাল|rip eu
+nah that was lag|不算，刚才卡了|नहीं यार वो लैग था|nah eso fue lag|nan c'était le lag|لا هذا لاق|না ওটা ল্যাগ ছিল|não, isso foi lag
+i got flattened|我被拍扁了|मैं पिचक गया|me han aplanado|je suis tout plat|صرت مسطّح|আমি চ্যাপ্টা|virei panqueca
+tell my story|记得传颂我的故事|मेरी कहानी सुनाना|contad mi historia|racontez mon histoire|احكوا قصتي|আমার গল্পটা বোলো|contem minha história
+ok that one was my fault|好吧这次怪我|ठीक है, ये मेरी गलती थी|vale esa fue culpa mía|ok celle-là c'est ma faute|طيب هذي غلطتي|ঠিক আছে, ওটা আমার দোষ|ok essa foi culpa minha
+HES HOLDING ME|他抓着我呢|उसने मुझे पकड़ रखा है|¡ME TIENE AGARRADO!|IL ME TIENT|إنه ماسكني|ও আমাকে ধরে আছে|ELE TÁ ME SEGURANDO
+put me DOWN|放我下来|मुझे नीचे उतार|BÁJAME|POSE-MOI|نزّلني|আমাকে নামাও|ME PÕE NO CHÃO
+help hes looking at me|救命他在看我|बचाओ वो मुझे घूर रहा है|socorro me está mirando|au secours il me regarde|النجدة يطالعني|বাঁচাও ও আমাকে দেখছে|socorro ele tá me olhando
+his breath stinks|他嘴好臭|इसकी साँस बदबूदार है|le apesta el aliento|il pue de la gueule|ريحة فمه قوية|ওর মুখে গন্ধ|que bafo horrível
+no no no not the throw|不不不别扔|नहीं नहीं फेंकना मत|no no no que no me tire|non non non pas le lancer|لا لا لا لا ترميني|না না ছুড়ো না|não não não me joga não
+im back|我回来了|मैं वापस आ गया|he vuelto|je suis de retour|رجعت|ফিরে এসেছি|voltei
+ok round two|好，第二回合|चलो, दूसरा राउंड|venga, segundo asalto|allez, deuxième round|يلا الجولة الثانية|চলো, দ্বিতীয় দফা|beleza, segundo round
+did yall miss me|想我了没|मुझे याद किया?|me habéis echado de menos|je vous ai manqué|اشتقتوا لي؟|আমাকে মিস করলে?|sentiram minha falta
+revenge time|复仇时间到|बदले का वक्त|hora de vengarse|l'heure de la revanche|وقت الانتقام|প্রতিশোধের সময়|hora da vingança
+BANKED|入账|जमा|GUARDADO|À L'ABRI|وصلت|জমা|GUARDADA
+thats one more|又一根|एक और|uno más|une de plus|وحدة زيادة|আরও একটা|mais uma
+too easy|太简单了|बहुत आसान|demasiado fácil|trop facile|سهلة مرة|খুব সহজ|fácil demais
+lets gooo|冲啊啊|चलो चलो|vamooos|allez là|يلاااا|চলোওও|boraaa
+yesss|好耶|येस्स|siii|ouiii|أيوااا|ইয়েস|isso aí
+W|牛|शानदार|BRUTAL|GG|كفو|দারুণ|BOA
+nice one|漂亮|बढ़िया|muy buena|bien joué|حلوة|চমৎকার|mandou bem
+ok youre cracked|行你是高手|तू तो उस्ताद है|vale eres un máquina|ok t'es trop fort|أنت وحش|তুমি তো ওস্তাদ|tu é brabo
+clutch|关键球|ऐन वक्त पर|clutch|clutch|في وقتها|ঠিক সময়ে|no sufoco
+carry us|带我们飞|हमें जिता दो|llévanos a la victoria|porte-nous|شيلنا|আমাদের টেনে নাও|carrega a gente
+sheeesh|哇塞|उफ़्फ़|madre mía|woaaah|يا سلام|বাপরে|eitaaa
+nooo|不要啊|नहींं|nooo|nooon|لاااا|নাাা|nãooo
+bro 💀|兄弟 💀|भाई 💀|tío 💀|frère 💀|يا أخي 💀|ভাই 💀|mano 💀
+i saw that|我看见了|मैंने देखा|eso lo he visto|j'ai vu ça|شفتها|আমি দেখেছি|eu vi isso
+we lost a good one|我们痛失一员大将|एक अच्छा साथी गया|hemos perdido a uno bueno|on a perdu un brave|فقدنا واحد طيب|একজন ভালো সাথী গেল|perdemos um dos bons
+you good?|你没事吧？|तू ठीक है?|estás bien?|ça va ?|أنت بخير؟|ঠিক আছ?|tá bem?
+he got you bad|他打得你真狠|बुरा पकड़ा तुझे|te ha dado fuerte|il t'a pas raté|ضربك بقوة|জব্বর মেরেছে|te pegou feio
+rip|安息|अलविदा|dep|rip|الله يرحمه|শান্তিতে থাকো|rip
+lmaooo|笑死|हाहाहा|jajajaja|mdrrr|ههههههه|হাহাহা|kkkkk
+focus up|集中注意|ध्यान दो|concentraos|on se concentre|ركّزوا|মন দাও|foco
+not again|又来了|फिर से नहीं|otra vez no|pas encore|مو مرة ثانية|আবার না|de novo não
+who fed the gorilla|谁把大猩猩喂饱了|गोरिल्ला को किसने खिलाया|quién alimentó al gorila|qui a nourri le gorille|مين أطعم الغوريلا|গরিলাকে কে খাওয়াল|quem deu comida pro gorila
+he sees us|他看见我们了|उसने हमें देख लिया|nos ha visto|il nous voit|شافنا|ও আমাদের দেখছে|ele viu a gente
+uh oh|糟了|अरे अरे|uy|oh oh|أوه لا|এই রে|ih
+dont move|别动|हिलना मत|no os mováis|bougez pas|لا تتحركوا|নড়ো না|não se mexam
+hes mad now|他发火了|अब वो गुस्से में है|ahora está cabreado|là il est énervé|الحين عصّب|এবার ও রেগেছে|agora ele ficou bravo
+yeah thats not good|这可不妙|ये अच्छा नहीं है|eso no es bueno|ouais c'est pas bon|هذا مو زين|এটা ভালো না|isso não é bom
+hey ugly over here|喂丑八怪看这边|ओए बदसूरत, इधर|eh feo, aquí|hé le moche, par ici|هيه يا قبيح هنا|এই কুৎসিত, এদিকে|ei feioso, aqui
+ill distract him, GO|我引开他，快上|मैं इसे भटकाता हूँ, जाओ|yo lo distraigo, YA|je le distrais, FONCEZ|أنا أشغله، انطلقوا|আমি ওকে সামলাই, যাও|eu distraio ele, VAI
+come get me big boy|来抓我啊大块头|आजा पकड़ ले, मोटे|ven a por mí grandullón|viens me chercher gros bébé|تعال امسكني يا ضخم|আয় ধর আমাকে, পালোয়ান|vem me pegar grandão
+im bait, take the bananas|我当诱饵，快拿香蕉|मैं चारा हूँ, केले ले लो|yo hago de cebo, coged los plátanos|je fais l'appât, prenez les bananes|أنا الطعم، خذوا الموز|আমি টোপ, তোমরা কলা নাও|sou a isca, peguem as bananas
+YOO look at me|喂看我啊|ओए मुझे देख|EHH mírame|YO regarde-moi|هييي طالعني|এই আমাকে দেখ|EI olha pra mim
+last minute no respawns. dont die|最后一分钟不能复活，别死|आखिरी मिनट, मरना मत|último minuto sin reaparecer. no muráis|dernière minute sans retour. mourez pas|آخر دقيقة بدون رجعة. لا تموتوا|শেষ মিনিট, ফেরা নেই। মরো না|último minuto sem volta. não morram
+ONE LIFE now be careful|只剩一条命了小心|अब एक ही जान, सावधान|UNA VIDA, cuidado|UNE SEULE VIE, attention|حياة وحدة بس، انتبهوا|এখন এক জীবন, সাবধান|UMA VIDA só, cuidado
+final minute lock in|最后一分钟，认真起来|आखिरी मिनट, पूरा ध्यान|último minuto, a tope|dernière minute, à fond|آخر دقيقة، ركّزوا|শেষ মিনিট, পুরো মন দাও|último minuto, foco total
+two more!!|还差两根！！|बस दो और!!|¡¡faltan dos!!|encore deux !!|باقي ثنتين!!|আর দুটো!!|faltam duas!!
+we almost got this|我们快赢了|बस जीतने वाले हैं|casi lo tenemos|on y est presque|قربنا نفوز|প্রায় হয়ে গেছে|tá quase nossa
+dont choke now|现在别掉链子|अब गड़बड़ मत करना|no la caguéis ahora|craquez pas maintenant|لا تخربونها الحين|এখন গুলিয়ে ফেলো না|não vacilem agora
+GGGGG|打得好|शानदार खेल|GGGGG|GGGGG|لعبة حلوة|দারুণ খেলা|GGGGG
+WE DID IT|我们做到了|हमने कर दिखाया|LO LOGRAMOS|ON L'A FAIT|سويناها|আমরা পেরেছি|CONSEGUIMOS
+ez clap|轻松拿下|आसान जीत|facilísimo|les doigts dans le nez|فوز سهل|সহজ জয়|muito fácil
+he can keep the rest|剩下的就留给他吧|बाकी वो रख ले|que se quede el resto|il peut garder le reste|الباقي له|বাকিটা ও রাখুক|ele pode ficar com o resto
+best heist ever|史上最强偷窃|अब तक की सबसे अच्छी चोरी|el mejor robo de la historia|le meilleur casse de tous les temps|أحسن سرقة بالتاريخ|সেরা চুরি|o melhor roubo de todos
+gg|打得不错|अच्छा खेले|gg|gg|لعب حلو|ভালো খেলা|gg
+we were so close|就差一点|बस थोड़ा रह गया|estuvimos tan cerca|on y était presque|كنا قريبين مرة|অল্পের জন্য|foi por pouco
+run it back|再来一局|एक बार फिर|otra|on remet ça|نعيدها|আবার হোক|bora de novo
+that gorilla is hacking|那猩猩开挂了|ये गोरिल्ला चीटिंग कर रहा है|ese gorila usa hacks|ce gorille triche|الغوريلا يغش|গরিলাটা হ্যাক করছে|esse gorila tá de hack
+rematch rn|马上复仇战|अभी दोबारा मैच|revancha ya|revanche tout de suite|مباراة ثانية الحين|এখনই রিম্যাচ|revanche agora
+ok following you|好，跟着你|ठीक है, पीछे आ रहा हूँ|vale, te sigo|ok je te suis|تمام وراك|ঠিক আছে, পিছে আছি|beleza, tô te seguindo
+right behind you|就在你身后|तेरे ठीक पीछे|justo detrás de ti|juste derrière toi|وراك بالضبط|তোমার ঠিক পিছনে|bem atrás de você
+lead the way|你带路|रास्ता दिखाओ|tú primero|ouvre la voie|دلّنا الطريق|পথ দেখাও|vai na frente
+say less, im on it|别说了，交给我|बोलो मत, हो गया|ni una palabra más, voy|dis plus rien, je gère|ولا كلمة، عليّ|আর বলতে হবে না|deixa comigo
+ok ill bait him|好，我去引他|ठीक है, मैं चारा बनता हूँ|vale, hago de cebo|ok je l'attire|تمام أنا أستدرجه|ঠিক আছে, আমি টোপ|ok, eu atraio ele
+watch this|看好了|ये देखो|mirad esto|regardez ça|شوفوا هذا|এটা দেখো|olha isso
+GOING|上了|जा रहा हूँ|VOY|J'Y VAIS|رايح|যাচ্ছি|INDO
+rushing|冲了|धावा|a saco|je fonce|هجوم|ছুটছি|partindo pra cima
+all in!!|全力一搏！！|पूरा दम!!|¡¡a por todas!!|à fond !!|بكل قوتنا!!|সব দিয়ে!!|tudo ou nada!!
+ok waiting|好，我等着|ठीक है, रुका हूँ|vale, espero|ok j'attends|تمام منتظر|ঠিক আছে, থামছি|ok, esperando
+holding|原地待命|रुका हुआ हूँ|aguanto|je tiens|ثابت|দাঁড়িয়ে আছি|segurando
+fine but hurry|行，但快点|ठीक, पर जल्दी|vale pero rápido|ok mais vite|طيب بس بسرعة|ঠিক আছে, তাড়াতাড়ি|tá, mas anda logo
+omw|马上到|आ रहा हूँ|voy|j'arrive|جاي|আসছি|tô indo
+coming|来了|आया|ya voy|je viens|جايك|এই আসছি|chegando
+hang on|撑住|टिके रहो|aguanta|tiens bon|اصبر|একটু ধরে থাকো|segura aí
+yo|哟|ओए|ey|yo|هلا|এই|e aí
+heyy|嗨|हेय|holaa|coucou|هاي|হেই|oii
+sup|咋了|क्या चल रहा|qué tal|quoi de neuf|شلونك|কী খবর|suave?
+hi hi|嗨嗨|हाय हाय|holi|salut salut|أهلين|হাই হাই|oi oi
+np|不客气|कोई बात नहीं|de nada|de rien|العفو|ব্যাপার না|de boa
+ofc|当然|बिलकुल|claro|évidemment|أكيد|অবশ্যই|claro
+u owe me a banana|你欠我一根香蕉|तुझ पर एक केला उधार|me debes un plátano|tu me dois une banane|عليك لي موزة|আমার একটা কলা পাওনা|você me deve uma banana
+ty ty|谢谢谢谢|शुक्रिया|gracias gracias|merci merci|شكرًا شكرًا|ধন্যবাদ|valeu valeu
+i know|我知道|पता है|lo sé|je sais|أدري|জানি|eu sei
+aw thx|哎呀谢啦|अरे शुक्रिया|ay gracias|oh merci|يسلمو|আরে ধন্যবাদ|ah valeu
+rude|没礼貌|बदतमीज़|qué borde|sympa dis donc|قليل أدب|অভদ্র|grosso
+ok buddy|行吧老兄|ठीक है भाई|vale campeón|ok mon gars|طيب يا بطل|আচ্ছা ভাই|tá bom, campeão
+you first then|那你先上|तो पहले तू जा|pues tú primero|alors toi d'abord|طيب أنت أول|তাহলে তুমি আগে|então vai você primeiro
+LMAO|笑死我了|हाहाहा|JAJAJA|MDR|هههههه|হাহাহা|KKKKK
+fr|真的|सच में|de verdad|grave|والله|সত্যি|real
+💀💀|💀💀|💀💀|💀💀|💀💀|💀💀|💀💀|💀💀
+pile is in the middle, hideout has the flag|香蕉堆在中间，藏身处插着旗|ढेर बीच में है, अड्डे पर झंडा है|el montón está en el centro, el escondite tiene la bandera|le tas est au milieu, la planque a le drapeau|الكومة بالنص، والمخبأ عنده الراية|স্তূপ মাঝখানে, আস্তানায় পতাকা|o monte fica no meio, o esconderijo tem a bandeira
+follow the arrows bro|跟着箭头走啊兄弟|भाई तीर देखो|sigue las flechas tío|suis les flèches frère|اتبع الأسهم يا أخي|ভাই তীরচিহ্ন দেখো|segue as setas mano
+middle. where the giant angry guy is|中间。那个暴躁巨汉那儿|बीच में, जहाँ गुस्सैल दानव है|en el centro. donde el grandullón cabreado|au milieu. là où y a le géant énervé|بالنص. عند الضخم المعصّب|মাঝখানে, যেখানে রাগী দৈত্যটা|no meio. onde tá o gigante bravo
+huh|啊？|हँ?|eh?|hein|هاه؟|অ্যাঁ?|hã?
+wdym|啥意思|मतलब?|qué dices|comment ça|وش قصدك|মানে?|como assim
+focus on the bananas|专心搞香蕉|केलों पर ध्यान दो|céntrate en los plátanos|concentre-toi sur les bananes|ركّز على الموز|কলায় মন দাও|foca nas bananas
+ye|嗯|हाँ|sí|ouais|إيه|হুঁ|aham
+idk man just grab bananas|不知道啊拿香蕉就行了|पता नहीं, बस केले उठाओ|ni idea, tú coge plátanos|j'sais pas, prends des bananes|ما أدري، بس خذ موز|জানি না, কলা নাও|sei lá, só pega banana
+true|确实|सही|verdad|c'est vrai|صح|ঠিক|verdade
+come get us big guy|来抓我们啊大个子|पकड़ो हमें, पहलवान|ven a por nosotros grandullón|viens nous chercher le costaud|تعال امسكنا يا كبير|ধরো আমাদের, পালোয়ান|vem pegar a gente grandão
+you cant catch me|你抓不到我|मुझे पकड़ नहीं सकते|no me pillas|tu m'attraperas pas|ما تقدر تمسكني|আমাকে ধরতে পারবে না|você não me pega
+nice try|想得美|अच्छी कोशिश|buen intento|bien tenté|محاولة حلوة|ভালো চেষ্টা|boa tentativa
+slow monkey detected|发现慢吞吞的猴子|धीमा बंदर पकड़ा गया|mono lento detectado|singe lent détecté|تم رصد قرد بطيء|ধীর বানর ধরা পড়েছে|macaco lento detectado
+banana tax|香蕉税到了|केला टैक्स|impuesto platanero|taxe banane|ضريبة الموز|কলা ট্যাক্স|imposto da banana
+`;
+const INDEX = {}, TABLE = [];
+for (const line of ROWS.split('\n')) { if (!line.trim()) continue; const c = line.split('|'); TABLE.push(c); INDEX[c[0]] = c; }
+const known = l => LANGS.some(q => q[0] === l);
+const I = { LANGS, TABLE, lang: 'en' };
+I.tr = function (s, ...args) {
+  const row = INDEX[s], k = LANGS.findIndex(q => q[0] === I.lang);
+  let out = row && row[k] ? row[k] : String(s);
+  return args.length ? out.replace(/\{(\d)\}/g, (m, i) => (args[i] === undefined ? m : args[i])) : out;
+};
+I.set = function (l) {
+  I.lang = known(l) ? l : 'en';
+  try { localStorage.setItem('bh_lang', I.lang); } catch (e) { /* storage blocked */ }
+  if (typeof document !== 'undefined' && document.body) { document.body.classList.toggle('rtl', I.lang === 'ar'); document.body.classList.toggle('sys', ['zh', 'hi', 'ar', 'bn'].includes(I.lang)); document.documentElement.lang = I.lang; }
+};
+if (typeof module !== 'undefined') module.exports = I;
+else {
+  root.I18N = I; root.tr = I.tr;
+  /* first visit: the language of the phone or browser */
+  let want = null; try { want = localStorage.getItem('bh_lang'); } catch (e) { /* storage blocked */ }
+  const asked = new URLSearchParams(location.search).get('lang');
+  I.set(asked || want || String(navigator.language || 'en').slice(0, 2).toLowerCase());
+}
+})(typeof window !== 'undefined' ? window : globalThis);

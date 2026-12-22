@@ -4,6 +4,7 @@ window.Menu = (() => {
   const URL0 = 'https://pjahfkdvahdfjleyfors.supabase.co', KEY = 'sb_publishable_2cL981OU2O07OL2I462R4g_3Ruwcy_x';          /* the public key, meant to be in the page */
   const box = () => document.getElementById('menu');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const T = (s, ...a) => esc(tr(s, ...a));
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
   let page = 'main', msg = '', busy = false, code = '', typed = { name: '', pass: '' };
 
@@ -42,24 +43,26 @@ window.Menu = (() => {
   function render() {
     const el = box(); let h = '<h1>SILVERBACK<br>SNATCH</h1>';
     if (page === 'main') {
-      h += '<button class="big" data-a="solo">PLAY</button><button data-a="friends">PLAY WITH FRIENDS</button><button data-a="account">' + (Acc.name ? 'ACCOUNT: ' + esc(Acc.name) : 'SIGN UP / SIGN IN') + '</button><button data-a="how">HOW TO PLAY</button>'
-        + '<p>Wins ' + Acc.stats.wins + ' · Losses ' + Acc.stats.losses + '</p>';
+      h += '<button class="big" data-a="solo">' + T('PLAY') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button><button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button><div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
+        + '<p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p>';
+    } else if (page === 'lang') {
+      h += '<p>' + T('LANGUAGE') + '</p><div class="slots">' + I18N.LANGS.map(l => '<button data-a="l:' + l[0] + '"' + (l[0] === I18N.lang ? ' class="big"' : '') + '>' + l[1] + '</button>').join('') + '</div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'friends') {
-      if (busy) h += '<p>Looking for the room…</p><button data-a="leave">CANCEL</button>';
-      else if (!Party.on) h += '<button class="big" data-a="create">CREATE ROOM</button><p>or type a friend\'s room code</p><div class="line"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">JOIN</button></div><button data-a="main">BACK</button>';
+      if (busy) h += '<p>' + T('Looking for the room…') + '</p><button data-a="leave">' + T('CANCEL') + '</button>';
+      else if (!Party.on) h += '<button class="big" data-a="create">' + T('CREATE ROOM') + '</button><p>' + T("or type a friend's room code") + '</p><div class="line"><input id="code" maxlength="5" placeholder="' + T('CODE') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">' + T('JOIN') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
       else {
         const list = Party.host || !Party.others.length ? Party.members() : Party.others;
-        h += '<p>ROOM CODE</p><div class="code">' + esc(Party.code) + '</div><p>WAITING FOR PLAYERS ' + Math.min(4, list.length) + '/4</p><div class="slots">' + [0, 1, 2, 3].map(i => list[i] ? '<div class="on">' + esc(list[i].name) + (list[i].id === Party.me ? ' (you)' : '') + '</div>' : '<div>waiting…</div>').join('') + '</div><p>Start when everyone is in. Computer players fill the rest, and one player is drawn as the gorilla.</p>'
-          + (Party.host ? '<button class="big" data-a="startroom">START</button>' : '<p>Waiting for the host to start…</p>') + '<div class="line"><button data-a="copy">COPY INVITE</button><button data-a="leave">LEAVE</button></div>';
+        h += '<p>' + T('ROOM CODE') + '</p><div class="code">' + esc(Party.code) + '</div><p>' + T('WAITING FOR PLAYERS {0}/4', Math.min(4, list.length)) + '</p><div class="slots">' + [0, 1, 2, 3].map(i => list[i] ? '<div class="on">' + esc(list[i].name) + (list[i].id === Party.me ? ' ' + T('(you)') : '') + '</div>' : '<div>' + T('waiting…') + '</div>').join('') + '</div><p>' + T('Start when everyone is in. Computer players fill the rest, and one player is drawn as the gorilla.') + '</p>'
+          + (Party.host ? '<button class="big" data-a="startroom">' + T('START') + '</button>' : '<p>' + T('Waiting for the host to start…') + '</p>') + '<div class="line"><button data-a="copy">' + T('COPY INVITE') + '</button><button data-a="leave">' + T('LEAVE') + '</button></div>';
       }
     } else if (page === 'account') {
-      if (Acc.name) h += '<p>Signed in as ' + esc(Acc.name) + '</p><p>Wins ' + Acc.stats.wins + ' · Losses ' + Acc.stats.losses + '</p><p>Friends see this name in your room.</p><button data-a="out">SIGN OUT</button><button data-a="main">BACK</button>';
-      else h += '<input id="name" maxlength="16" placeholder="NAME" autocomplete="username" autocapitalize="off" spellcheck="false" value="' + esc(typed.name) + '"><input id="pass" type="password" maxlength="60" placeholder="PASSWORD" autocomplete="current-password" value="' + esc(typed.pass) + '">'
-        + '<label><input id="agree" type="checkbox"><span>I accept the <a href="privacy.html" target="_blank" rel="noopener">privacy page</a> (to sign up)</span></label><div class="line"><button data-a="up"' + (busy ? ' disabled' : '') + '>SIGN UP</button><button data-a="in"' + (busy ? ' disabled' : '') + '>SIGN IN</button></div><button data-a="main">BACK</button>';
+      if (Acc.name) h += '<p>' + T('Signed in as {0}', Acc.name) + '</p><p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p><p>' + T('Friends see this name in your room.') + '</p><button data-a="out">' + T('SIGN OUT') + '</button><button data-a="main">' + T('BACK') + '</button>';
+      else h += '<input id="name" maxlength="16" placeholder="' + T('NAME') + '" autocomplete="username" autocapitalize="off" spellcheck="false" value="' + esc(typed.name) + '"><input id="pass" type="password" maxlength="60" placeholder="' + T('PASSWORD') + '" autocomplete="current-password" value="' + esc(typed.pass) + '">'
+        + '<label><input id="agree" type="checkbox"><span>' + T('I accept the') + ' <a href="privacy.html" target="_blank" rel="noopener">' + T('privacy page') + '</a> ' + T('(to sign up)') + '</span></label><div class="line"><button data-a="up"' + (busy ? ' disabled' : '') + '>' + T('SIGN UP') + '</button><button data-a="in"' + (busy ? ' disabled' : '') + '>' + T('SIGN IN') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
     } else {
-      h += '<p>One player is drawn as the giant gorilla. The chimps steal 10 bananas and carry them to their flag. The longer you go without being the gorilla, the better your odds.</p><p>Red on the ground means move. Roll to dodge, jump a shockwave, slide between his legs.</p><p>' + (PHONE ? 'Left thumb moves (push all the way to sprint). Right thumb looks. Buttons jump, slide, roll and emote.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL slide · Q roll · E throw or emote · ENTER chat') + '</p><button data-a="main">BACK</button>';
+      h += '<p>' + T('One player is drawn as the giant gorilla. The chimps steal 10 bananas and carry them to their flag. The longer you go without being the gorilla, the better your odds.') + '</p><p>' + T('Red on the ground means move. Roll to dodge, jump a shockwave, slide between his legs.') + '</p><p>' + T(PHONE ? 'Left thumb moves (push all the way to sprint). Right thumb looks. Buttons jump, slide, roll and emote.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL slide · Q roll · E throw or emote · ENTER chat') + '</p><button data-a="main">' + T('BACK') + '</button>';
     }
-    el.innerHTML = h + (msg ? '<p class="warn">' + esc(msg) + '</p>' : '');
+    el.innerHTML = h + (msg ? '<p class="warn">' + T(msg) + '</p>' : '');
   }
   /* on a phone: go full screen and stay sideways, where the phone allows it (iPhones do not) */
   function fill() { if (!PHONE) return; try { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) { /* not allowed here */ } }
@@ -72,7 +75,8 @@ window.Menu = (() => {
   async function click(a) {
     msg = '';
     if (a === 'solo') { fill(); close(); document.body.classList.remove('menu'); HeistUI.begin(); return; }
-    if (a === 'friends' || a === 'main' || a === 'how' || a === 'account') page = a;
+    if (a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;
+    else if (a.startsWith('l:')) { I18N.set(a.slice(2)); HeistUI.relabel(); page = 'main'; }
     else if (a === 'create') { fill(); return room(true); }
     else if (a === 'join') { fill(); return room(false); }
     else if (a === 'leave') leave();

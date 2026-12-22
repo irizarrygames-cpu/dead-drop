@@ -388,7 +388,7 @@ function doEmote() {
   const p = G.p;
   if (!p.grounded || p.sliding || p.climbing || p.roll > 0 || Math.hypot(p.vel[0], p.vel[2]) > 0.6 || p.hurt > 0) return false;
   emote = { i: emoteNext, at: clock }; emoteNext = (emoteNext + 1) % EMOTES.length;
-  banner.textContent = EMOTES[emote.i]; banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = '';
+  banner.textContent = tr(EMOTES[emote.i]); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = '';
   beep(440 + emote.i * 90, 880 + emote.i * 90, 0.12, 'square', 0.06);
   return true;
 }
@@ -693,7 +693,7 @@ const nextWorld = () => WORLDS[(WORLDS.indexOf(G.L.theme) + 1) % WORLDS.length];
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
 function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = LOOK[theme]; try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
-  banner.textContent = T.name; banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
+  banner.textContent = tr(T.name); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null;
 function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur); }
@@ -903,7 +903,7 @@ function tick(dt) {
     rolling = q.roll > 0; }
   const g = G.p.grip / M.grip; gripEl.style.opacity = g < 0.995 ? 1 : 0; gripFill.style.width = g * 100 + '%'; gripFill.style.background = g < 0.28 ? '#ff4a3a' : '#8ff05a';
   if (G.p.grounded && !G.p.sliding && Math.hypot(G.p.vel[0], G.p.vel[2]) > 13 && Math.random() < dt * 22) puff(1, 'dust', 1.5, 1, 0.4);
-  const s = Math.hypot(G.p.vel[0], G.p.vel[2]); const showSpeed = G.p.sliding && s > 12; speedEl.style.opacity = showSpeed ? 1 : 0; if (showSpeed) speedEl.textContent = Math.round(s * 3.6) + ' KM/H';
+  const s = Math.hypot(G.p.vel[0], G.p.vel[2]); const showSpeed = G.p.sliding && s > 12; speedEl.style.opacity = showSpeed ? 1 : 0; if (showSpeed) speedEl.textContent = Math.round(s * 3.6) + ' ' + tr('KM/H');
   for (let i = trail.length - 1; i >= 0; i--) if ((trail[i].t += dt) > 2.2) trail.splice(i, 1);
   for (let i = fx.length - 1; i >= 0; i--) { const q = fx[i]; q.t += dt; if (q.t > q.life) { fx.splice(i, 1); continue; } q.v[1] -= (q.kind === 'dust' ? 2 : 14) * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; }
   const a = acc / M.tick, p = prev ? Object.assign({}, G.p, { pos: G.p.pos.map((v, i) => lerp(prev[i], v, a) + glide[i]) }) : G.p;

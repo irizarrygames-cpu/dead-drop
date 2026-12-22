@@ -98,11 +98,12 @@ function talk(H, c, key, chance, delay) {
   if (H.rand() > (chance === undefined ? 1 : chance) * c.chatty) return;
   if (H.queue.filter(m => m.who === c.name).length || (H.t < c.bot.quiet && key !== 'win' && key !== 'lose')) return;
   const list = LINES[key]; let text = list[(H.rand() * list.length) | 0];
+  const line = text;
   if (H.rand() < 0.08 && text.length > 5) { const i = 1 + ((H.rand() * (text.length - 3)) | 0); text = text.slice(0, i) + text[i + 1] + text[i] + text.slice(i + 2); }          /* fat fingers */
   c.bot.quiet = H.t + 5 + H.rand() * 5;
-  H.queue.push({ at: H.t + (delay || 0.5 + H.rand() * 1.1) + text.length * 0.02, who: c.name, col: c.col, text, id: c.id });
+  H.queue.push({ at: H.t + (delay || 0.5 + H.rand() * 1.1) + text.length * 0.02, who: c.name, col: c.col, text, line, id: c.id });
 }
-function post(H, who, col, text, id) { H.chat.push({ who, col, text, id, at: H.t }); if (H.chat.length > 40) H.chat.shift(); H.events.push({ k: 'chat', id }); }
+function post(H, who, col, text, id, line) { H.chat.push({ who, col, text, id, line, at: H.t }); if (H.chat.length > 40) H.chat.shift(); H.events.push({ k: 'chat', id }); }
 /* you say something: it shows up, and somebody answers (and may do what you asked) */
 function say(H, text, id) {
   id = id || 0; const me = H.chimps[id];
@@ -406,9 +407,9 @@ function end(H, result) {
   setState(H.gorilla, result === 'won' ? 'sulk' : 'roar'); H.gorilla.mark = null;
   for (const c of H.chimps) if (!c.player) talk(H, c, result === 'won' ? 'win' : 'lose', 3, 0.6 + H.rand() * 2);
 }
-function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id); } }
+function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id, m.line); } }
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
-const API = { WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);
