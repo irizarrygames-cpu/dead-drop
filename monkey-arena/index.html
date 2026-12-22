@@ -20,13 +20,15 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #top{position:fixed;left:0;right:0;top:8px;text-align:center;pointer-events:none;text-shadow:0 3px 0 #14101f,2px 0 0 #14101f,-2px 0 0 #14101f,0 -2px 0 #14101f}
 #score{font-size:clamp(22px,4vw,34px);color:#ffe14a}#team{font-size:clamp(11px,2vw,15px);margin-top:2px;display:flex;gap:14px;justify-content:center}
 #banner{font-size:clamp(20px,4.4vw,40px)!important;top:19%!important}
-#chat{position:fixed;left:10px;bottom:12px;width:min(360px,44vw);font:700 14px "Trebuchet MS",sans-serif;pointer-events:none;text-shadow:0 1px 0 #000}
+#chat{position:fixed;left:10px;bottom:62px;width:min(360px,44vw);font:700 14px "Trebuchet MS",sans-serif;pointer-events:none;text-shadow:0 1px 0 #000}
 #chat div{background:#0008;border-radius:8px;padding:3px 9px;margin-top:4px;width:fit-content;max-width:100%}
-.touch #chat{top:92px;bottom:auto;font-size:12px;width:40vw}
-#say{position:fixed;left:10px;bottom:12px;display:none;flex-direction:column;gap:6px;width:min(420px,70vw);z-index:5}
-.touch #say{top:52px;bottom:auto}
+.touch #chat{top:150px;bottom:auto;font-size:12px;width:40vw}
+#say{position:fixed;left:10px;bottom:12px;display:flex;flex-direction:column;gap:6px;width:min(360px,44vw);z-index:5}
+#say .row{display:flex;gap:6px}#say .row input{flex:1;min-width:0}#say .row button{padding:6px 12px;font-size:12px}
+#say .quick{display:none}#say.open .quick{display:flex}#say.open{width:min(440px,70vw)}
+.touch #say{display:none;top:52px;bottom:auto}.touch #say.open{display:flex}
 #say input{font:700 16px "Trebuchet MS",sans-serif;padding:8px 10px;border-radius:10px;border:3px solid #14101f;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
-#say .quick{display:flex;flex-wrap:wrap;gap:6px}
+#say .quick{flex-wrap:wrap;gap:6px}
 button{font:900 14px "Arial Black",sans-serif;color:#fff;background:#4b3b86;border:3px solid #14101f;border-radius:12px;padding:8px 12px;cursor:pointer;box-shadow:0 3px 0 #14101f}
 #chatbtn{position:fixed;left:10px;top:10px;display:none}.touch.heist #chatbtn{display:block}
 #throw{right:134px;bottom:132px;width:76px;height:76px;font-size:12px}
@@ -42,7 +44,7 @@ button{font:900 14px "Arial Black",sans-serif;color:#fff;background:#4b3b86;bord
 #screen table{margin:8px auto;border-collapse:collapse;font:700 14px "Trebuchet MS",sans-serif}#screen td,#screen th{padding:3px 12px}
 @media (max-height:430px){#screen .card{padding:10px 16px}#screen p{font-size:12px;margin:4px 0}#screen h1{font-size:28px}}
 </style></head>
-<body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><input maxlength="70" placeholder="say something..." enterkeyhint="send"></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div>
+<body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div>
 <div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="banner"></div><div id="grip"><div></div></div>
 <div class="btn" id="jump">JUMP</div><div class="btn" id="slide">SLIDE</div><div class="btn" id="roll">ROLL</div><div class="btn" id="map">NEXT MAP</div>
 <script src="core.js"></script>

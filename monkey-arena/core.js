@@ -149,7 +149,8 @@ function step(G, inp, dt) {
   p.roll = Math.max(0, p.roll - dt); p.rollCool = Math.max(0, p.rollCool - dt);
   if (rollP && !p.climbing && p.rollCool <= 0 && (p.grounded || !p.airRolled)) {
     p.rollDir = wl > 0.2 ? [wx / wl, wz / wl] : [-Math.sin(p.face), -Math.cos(p.face)];
-    p.rollV = clamp(Math.hypot(v[0], v[2]) + 3, M.rollV, M.slideMax); p.roll = M.rollT; p.rollCool = M.rollT + M.rollCool; p.sliding = false; p.slideSpent = false; p.lock = 0;
+    p.rollV = clamp(Math.hypot(v[0], v[2]) + 3, M.rollV, M.slideMax); p.roll = M.rollT; p.rollCool = M.rollT + M.rollCool; p.sliding = false; p.slideSpent = true; p.lock = 0;          /* no sliding out of a roll unless you press slide again */
+
     p.face = Math.atan2(-p.rollDir[0], -p.rollDir[1]); if (!p.grounded) { p.airRolled = true; v[1] = Math.max(v[1], 4); }
     say('roll');
   }
@@ -160,9 +161,9 @@ function step(G, inp, dt) {
     /* a steep drop under you keeps a slide going (or starts one) however slow you are */
     const downhill = !floorAt(L, p.pos[0], p.pos[2], p.pos[1] + 0.1).flat && Math.hypot(gx, gz) > 0.22 && v[0] * gx + v[2] * gz <= 0.01;
     if (!p.sliding) {
-      if (downhill || (!p.slideSpent && s >= M.slideMin + 1)) { p.sliding = true; p.slideSpent = false; if (s > 3 && s < M.slideMax && p.boostCool <= 0) { const k = (s + M.slideBoost) / s; v[0] *= k; v[2] *= k; p.boostCool = 0.9; say('boost'); } say('slide'); }
+      if (downhill || (!p.slideSpent && s >= M.slideMin + 1 && wl > 0.1)) { p.sliding = true; p.slideSpent = false; if (s > 3 && s < M.slideMax && p.boostCool <= 0) { const k = (s + M.slideBoost) / s; v[0] *= k; v[2] *= k; p.boostCool = 0.9; say('boost'); } say('slide'); }
       else p.slideSpent = true;          /* too slow: you stay on your feet until you press again */
-    } else if (s < M.slideMin && !downhill) { p.sliding = false; p.slideSpent = true; say('slideEnd'); }
+    } else if ((s < M.slideMin || wl < 0.1) && !downhill) { p.sliding = false; p.slideSpent = true; say('slideEnd'); }
   } else if (!inp.slide) { p.sliding = false; p.slideSpent = false; }
 
   if (p.climbing) {

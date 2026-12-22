@@ -20,11 +20,14 @@ window.HeistUI = (() => {
     const input = el.say.querySelector('input'), quick = el.say.querySelector('.quick');
     for (const q of ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol']) { const b = document.createElement('button'); b.textContent = q; b.addEventListener('pointerdown', e => { e.preventDefault(); Heist.say(H, q); closeSay(); }); quick.appendChild(b); }
     input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { Heist.say(H, input.value); closeSay(); } if (e.key === 'Escape') closeSay(); });
-    el.chatbtn.addEventListener('click', () => (el.say.style.display === 'flex' ? closeSay() : openSay(false)));
+    el.chatbtn.addEventListener('click', () => (el.say.classList.contains('open') ? closeSay() : openSay(false)));
+    input.addEventListener('focus', () => { el.say.classList.add('open'); for (const k in keys) keys[k] = false; });
+    input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) el.say.classList.remove('open'); }, 150));
+    const send = document.createElement('button'); send.textContent = 'SEND'; send.addEventListener('pointerdown', e => { e.preventDefault(); Heist.say(H, input.value); closeSay(); }); el.say.querySelector('.row').appendChild(send);
     el.throw.addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.toss = true; });
   }
-  function openSay(focus) { el.say.style.display = 'flex'; for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); if (focus) setTimeout(() => el.say.querySelector('input').focus(), 0); }
-  function closeSay() { const i = el.say.querySelector('input'); i.value = ''; i.blur(); el.say.style.display = 'none'; }
+  function openSay(focus) { el.say.classList.add('open'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); if (focus) setTimeout(() => el.say.querySelector('input').focus(), 0); }
+  function closeSay() { const i = el.say.querySelector('input'); i.value = ''; i.blur(); el.say.classList.remove('open'); }
   function key(e) {
     if (e.target && e.target.tagName === 'INPUT') return true;
     if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (!started) { begin(); return true; } if (H.phase !== 'play' && el.screen.style.display !== 'none') { again(); return true; } openSay(true); return true; }
@@ -191,7 +194,9 @@ window.HeistUI = (() => {
     }
     if (el.mid._h !== mid) { el.mid._h = mid; el.mid.innerHTML = mid; }
     /* the chat keeps the last few lines, and old ones fade away */
-    const lines = H.chat.filter(m => H.t - m.at < 14).slice(-5), id = lines.length + ':' + (H.chat.length ? H.chat[H.chat.length - 1].at : 0);
+    /* the messages sit on top of the chat box, however tall it is just now */
+    const under = matchMedia('(pointer: coarse)').matches ? '' : el.say.offsetHeight + 18 + 'px'; if (el.chat._b !== under) { el.chat._b = under; el.chat.style.bottom = under; }
+    const lines = H.chat.slice(-6), id = lines.length + ':' + (H.chat.length ? H.chat[H.chat.length - 1].at : 0);
     if (chatShown !== id) { chatShown = id; el.chat.innerHTML = lines.map(m => '<div><b style="color:' + m.col + '">' + m.who + '</b> ' + esc(m.text) + '</div>').join(''); }
   }
   /* a ghost watches a friend */
