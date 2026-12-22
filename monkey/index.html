@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Don't Wake the Mountain</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#06566e;position:fixed;inset:0;-webkit-user-select:none;user-select:none;touch-action:none;font-family:"Trebuchet MS",sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#nogl{display:none;position:fixed;inset:0;color:#fff;font:20px sans-serif;padding:40px;text-align:center}
+#menu{position:fixed;overflow:auto;color:#fff7df;box-sizing:border-box;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#menu.hidden{display:none}
+#menu.camp{top:0;bottom:0;right:0;width:min(600px,64%);padding:18px 22px;background:rgba(18,14,36,.86);border-left:4px solid #14101f}
+#menu.pause{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:20px;background:rgba(14,10,30,.78);text-align:center}
+h1{margin:0;font:900 clamp(24px,4.4vw,46px)/1 "Arial Black",sans-serif;color:#ffd23f;text-shadow:0 4px 0 #14101f,0 0 18px #0008}
+h2{margin:0 0 10px;font:900 clamp(24px,5vw,44px) "Arial Black",sans-serif;color:#ffd23f}
+.sub{margin:6px 0 10px;color:#bff6ff;font-weight:bold}
+.label{margin:6px 0;font-weight:900;color:#8dffb0}
+.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+button{font:900 15px "Trebuchet MS",sans-serif;color:#fff7df;background:#4b3b86;border:3px solid #14101f;border-radius:12px;padding:10px 14px;cursor:pointer;box-shadow:0 4px 0 #14101f}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #14101f}
+button:disabled{opacity:.45;cursor:default}
+.tool{text-align:left;padding:7px 10px}
+.tool b{display:block;font-size:14px}.tool span{display:block;font:bold 11px "Trebuchet MS",sans-serif;opacity:.85}
+.tool.on{background:#e8930c;color:#1b1020}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 8px}
+.col{display:flex;flex-direction:column;gap:10px;margin:10px 0;min-width:260px}
+.big{background:#1fa84a;font-size:19px}
+.small{font-size:12px;margin:6px 0;opacity:.9}.help{max-width:620px;line-height:1.5}
+@media (max-width:760px){#menu.camp{width:74%;padding:10px 12px}.tool span{font-size:10px}}
+@media (max-height:430px){h1{font-size:22px}.sub{display:none}.tools{grid-template-columns:repeat(2,1fr);gap:5px}.tool span{display:none}button{padding:7px 10px}.row{margin:8px 0 4px}}
+</style></head>
+<body><canvas id="c"></canvas><canvas id="hud"></canvas><div id="menu" class="hidden"></div>
+<div id="nogl">This game needs WebGL 2. Please open it in a current version of Chrome, Edge, Firefox or Safari.</div>
+<script src="base.js"></script>
+<script src="engine.js"></script>
+<script src="core.js"></script>
+<script src="models.js"></script>
+<script src="app.js"></script>
+</body></html>
