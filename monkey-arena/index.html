@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Heist</title>
+<link rel="stylesheet" href="pixel.css">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#1a6f8f;position:fixed;inset:0;-webkit-user-select:none;user-select:none;touch-action:none;font:900 14px "Arial Black","Trebuchet MS",sans-serif;color:#fff}
@@ -72,6 +73,39 @@ button{font:900 14px "Arial Black",sans-serif;color:#fff;background:#4b3b86;bord
 @media (max-height:430px){.cine #screen table{font-size:11px}.cine #screen td,.cine #screen th{padding:0 8px}.cine #screen button{padding:5px 24px;font-size:16px}}
 #wipe{position:fixed;inset:0;z-index:20;background:#ffcf1f;color:#14101f;display:flex;align-items:center;justify-content:center;font:900 clamp(26px,6vw,60px) "Arial Black",sans-serif;text-align:center;transform:translateX(-101%);transition:transform .45s ease-in-out;pointer-events:none}
 #wipe.go{transform:translateX(0)}
+/* ===== the look of the game: pixel letters, stone blocks with grass on top, like the towers on the map.
+   --brick, --brickdark, --grass and --wood are painted for whichever world you are in ===== */
+body,button,input,#score,#team,#chat,#chat div,#mid,#banner,#speed,.tag,.tag span,#screen,#screen *,#say input,#help,#wipe,.btn{font-family:'ArenaPixel',monospace!important;font-weight:400!important;font-style:normal!important;letter-spacing:.02em}
+body{-webkit-font-smoothing:none;font-smooth:never}
+#score,#team span,#chat div,#say input,#say button,#chatbtn,#screen .card,.btn,.tag span{border-radius:0!important;image-rendering:pixelated}
+#score,#screen .card{background:var(--grass) top left/48px 18px repeat-x,var(--brick) top left/64px 64px!important;border:4px solid #0b0810!important;box-shadow:inset 0 0 0 3px #ffffff22,0 6px 0 #0b0810,0 10px 18px #0008!important}
+#score{padding:20px 24px 8px!important;font-size:clamp(24px,4.6vw,46px)!important;text-shadow:4px 4px 0 #0b0810!important}
+#team{text-shadow:none!important}
+#team span{background:var(--brickdark) top left/48px 48px!important;border:3px solid #0b0810!important;box-shadow:0 4px 0 #0b0810;padding:6px 10px 5px!important;font-size:clamp(11px,1.8vw,17px);text-shadow:2px 2px 0 #0b0810}
+#chat div{background:#0b0810cc!important;border:0!important;border-left:6px solid var(--trim)!important;text-shadow:2px 2px 0 #000;font-size:clamp(11px,1.4vw,14px)!important;line-height:1.5;padding:6px 10px!important}
+#say input{background:#f6efd9!important;border:4px solid #0b0810!important;box-shadow:inset 3px 3px 0 #0003;color:#201528!important;font-size:13px!important;padding:12px!important}
+#say button,#chatbtn,#say .quick button{background:var(--wood) top left/48px 48px!important;border:4px solid #0b0810!important;box-shadow:inset 0 0 0 2px #ffffff33,0 5px 0 #0b0810!important;text-shadow:2px 2px 0 #0b0810;font-size:12px!important;padding:10px 12px!important}
+#screen button{border-radius:0!important;background:var(--grass) top left/48px 18px repeat-x,var(--wood) top left/48px 48px!important;border:4px solid #0b0810!important;box-shadow:inset 0 0 0 3px #ffffff33,0 7px 0 #0b0810!important;text-shadow:3px 3px 0 #0b0810;padding:24px 44px 14px!important;font-size:clamp(18px,3vw,28px)!important}
+#screen button:active,#say button:active,#chatbtn:active{transform:translateY(4px);box-shadow:none!important}
+#screen .card{padding-top:40px!important;text-shadow:2px 2px 0 #0b0810}
+#screen h1{font-size:clamp(24px,5.6vw,52px)!important;text-shadow:5px 5px 0 #0b0810,-3px 0 0 #0b0810,0 -3px 0 #0b0810!important}
+#screen p{font-size:clamp(10px,1.4vw,13px)!important;line-height:1.9!important}
+#screen table{font-size:12px}
+#mid{font-size:clamp(16px,3vw,30px)!important;text-shadow:4px 4px 0 #0b0810,-2px 0 0 #0b0810,0 -2px 0 #0b0810!important}
+#mid i,#grip{border-radius:0!important;border:4px solid #0b0810!important}#mid i b,#grip div{background:repeating-linear-gradient(90deg,#ffe14a 0 10px,#e8a90c 10px 13px)!important}
+#banner{font-size:clamp(18px,4vw,40px)!important;text-shadow:5px 5px 0 #0b0810,-3px 0 0 #0b0810,0 -3px 0 #0b0810!important}
+#speed{font-size:clamp(20px,4vw,36px)!important;text-shadow:4px 4px 0 #0b0810!important}
+.tag{font-size:12px!important;text-shadow:2px 2px 0 #0b0810,-2px 0 0 #0b0810,0 -2px 0 #0b0810!important}
+.tag span{background:#f6efd9!important;border:3px solid #0b0810!important;box-shadow:0 3px 0 #0b0810;font-size:11px!important;color:#201528!important;text-shadow:none!important;margin-bottom:6px!important}
+.btn{background:var(--brickdark) top left/48px 48px!important;border:4px solid #0b0810!important;box-shadow:inset 0 0 0 3px #ffffff40,0 6px 0 #0b0810;font-size:12px!important;text-shadow:2px 2px 0 #0b0810;opacity:.92}
+.btn.on{background:var(--wood) top left/48px 48px!important;transform:translateY(4px);box-shadow:inset 0 0 0 3px #ffe14a!important}
+#stick,#knob{border-radius:0!important}#stick{border:4px solid #fff8!important}#knob{background:var(--brick) top left/48px 48px!important;border:4px solid #0b0810;box-sizing:border-box}
+#wipe{background:var(--brick) top left/96px 96px!important;color:#fff!important;text-shadow:5px 5px 0 #0b0810;font-size:clamp(18px,4vw,40px)!important;line-height:1.8}
+.cine #screen .card{background:none!important;box-shadow:none!important}
+.cine #screen h1{font-size:clamp(34px,10vw,110px)!important;text-shadow:8px 8px 0 #0b0810,-5px 0 0 #0b0810,0 -5px 0 #0b0810,5px -5px 0 #0b0810!important}
+.cine #screen .low{border-radius:0!important;background:var(--brickdark) top left/48px 48px!important;border:4px solid #0b0810;font-size:10px}
+.cine #screen .low p,.cine #screen .low table{font-size:10px!important}
+@media (max-height:430px){#score{font-size:18px!important;padding:14px 14px 4px!important}#team span{font-size:9px!important;padding:3px 6px!important}#screen .card{padding:22px 14px 8px!important}#screen h1{font-size:22px!important}#screen p{font-size:8px!important;margin:3px 0!important;line-height:1.7!important}#screen button{font-size:14px!important;padding:16px 30px 8px!important}.cine #screen h1{font-size:40px!important}.btn{font-size:9px!important}#chat div{font-size:9px!important}#mid{font-size:14px!important}}
 </style></head>
 <body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="wipe"></div>
 <div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="banner"></div><div id="grip"><div></div></div>

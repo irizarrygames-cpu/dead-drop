@@ -59,6 +59,18 @@ window.HeistUI = (() => {
       + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + c.name + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table></div>', 'NEXT ROUND', again);
     if (document.pointerLockElement) document.exitPointerLock();
   }
+  /* panels painted from the world you are in: its stone for the bricks, its ground for the grass on top */
+  let skinned = '';
+  function skin() {
+    if (!H || skinned === H.L.theme) return; skinned = H.L.theme;
+    const R = Arena.rng(9), tile = (w, h, paintPx) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const col = paintPx(x, y); if (col) { g.fillStyle = 'rgb(' + col.map(v => Math.round(clamp(v, 0, 1) * 255)).join() + ')'; g.fillRect(x, y, 1, 1); } } return 'url(' + c.toDataURL() + ')'; };
+    const bricks = base => tile(16, 16, (x, y) => { const row = y >> 2, joint = y % 4 === 3 || (x + (row % 2) * 4) % 8 === 7, block = ((x + (row % 2) * 4) >> 3) + row * 3, k = (joint ? 0.55 : 0.9 + (block * 37 % 5) * 0.06) + (R() - 0.5) * 0.14; return base.map(v => v * k); });
+    const grassTop = T.cap, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), stone = mix(T.stone, [0.16, 0.14, 0.24], 0.42);
+    const drip = Array.from({ length: 16 }, () => 2 + ((R() * 4) | 0));
+    const vars = { brick: bricks(stone), brickdark: bricks(stone.map(v => v * 0.68)), wood: tile(16, 16, (x, y) => { const k = (y % 5 === 4 ? 0.6 : 0.92 + ((y / 5) | 0) % 2 * 0.12) + (R() - 0.5) * 0.14; return [0.56 * k, 0.36 * k, 0.17 * k]; }), grass: tile(16, 6, (x, y) => (y < drip[x] ? grassTop.map(v => v * (y === 0 ? 1.45 : 1.1 + (R() - 0.5) * 0.3)) : null)) };
+    for (const k in vars) document.body.style.setProperty('--' + k, vars[k]);
+    document.body.style.setProperty('--trim', 'rgb(' + T.cap.map(v => Math.round(Math.min(1, v * 1.5) * 255)).join() + ')');
+  }
   const clock2 = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
   function show(text) { el.banner.textContent = text; el.banner.style.animation = 'none'; void el.banner.offsetWidth; el.banner.style.animation = ''; }
 
@@ -257,7 +269,7 @@ window.HeistUI = (() => {
   }
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   function frame(dt) {
-    const g = H.gorilla, now = performance.now();
+    const g = H.gorilla, now = performance.now(); skin();
     { const label = me.carry ? 'THROW' : 'EMOTE'; if (el.throw.textContent !== label) el.throw.textContent = label; }
     if (overAt && now > overAt) { overAt = 0; startCinema(H.phase === 'won'); }
     /* his footsteps shake the ground when he is close */
