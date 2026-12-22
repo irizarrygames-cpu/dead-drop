@@ -153,7 +153,7 @@ const MONKEY = {
 const HIP = 0.6;
 /* where every joint is. a: arm swing and spread, e: elbow, l: leg, k: knee */
 function pose(p, t) {
-  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, ls: [0.12, 0.12], long: [1, 1] };
+  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, ls: [0.12, 0.12], long: [1, 1], prone: 0 };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
   if (p.flip > 0) { q.spin = -(1 - p.flip / 0.45) * 6.283; q.a = [[1.4, 0.3], [1.4, 0.3]]; q.e = [1.6, 1.6]; q.l = [1.9, 1.9]; q.k = [-2.2, -2.2]; }
   else if (p.mantle) { const m = p.mantle.t, push = clamp(m / 0.65, 0, 1), knee = Math.sin(clamp((m - 0.4) / 0.6, 0, 1) * Math.PI); q.lean = -0.2 - Math.sin(m * Math.PI) * 0.9; q.head = 0.5 * (1 - m); q.a = [[2.9 - push * 2.3, 0.35], [2.9 - push * 2.3, 0.35]]; q.e = [Math.sin(push * Math.PI) * 1.8, Math.sin(push * Math.PI) * 1.8]; q.l = [0.45 + knee * 1.7, 0.3]; q.k = [-0.7 - knee * 1.5, -0.6]; }
@@ -165,7 +165,9 @@ function pose(p, t) {
       q.a[i] = [1.9 + u * 1.2, -(0.95 - u * 0.5)]; q.e[i] = 0.9 - u * 0.9 + (me ? 0 : shake); q.long[i] = 1.12 + u * 0.38;
       q.l[i] = 0.25 + step * 1.35; q.k[i] = -0.35 - step * 1.5; q.ls[i] = 0.55 + step * 0.45; }
   }
-  else if (p.sliding) { q.y = 0.32; q.lean = 0.55; q.head = -0.45; q.a = [[-0.8, 0.5], [1.5 + Math.sin(t * 9) * 0.15, 0.7]]; q.e = [0.3, 0.3]; q.l = [1.55, 1.25]; q.k = [-0.15, -1.5]; }
+  else if (p.sliding) {          /* belly down, fists out in front, legs straight behind: Superman */
+    const w = Math.sin(t * 13) * 0.04;
+    q.y = 0.56; q.prone = -1.38; q.lean = 0; q.head = 1.3; q.a = [[3.28 + w, -0.14], [3.28 - w, -0.14]]; q.e = [0.04, 0.04]; q.long = [1.18, 1.18]; q.l = [-0.12 - w, -0.12 + w]; q.k = [-0.12, -0.12]; q.ls = [0.16, 0.16]; }
   else if (!p.grounded && p.airT > 0.1) {
     if (p.vel[1] > 0) { q.lean = -0.4; q.a = [[2.6, 0.5], [2.6, 0.5]]; q.e = [0.4, 0.4]; q.l = [1.3, 0.4]; q.k = [-1.7, -1]; }
     else { q.lean = -0.45; q.a = [[1.6 + Math.sin(t * 16) * 0.25, 1.2], [1.6 - Math.sin(t * 16) * 0.25, 1.2]]; q.e = [0.35, 0.35]; q.l = [0.7, 0.9]; q.k = [-1, -1.2]; }
@@ -182,14 +184,19 @@ function monkeyParts(p, t, dt) {
   const want = pose(p, t), k = 1 - Math.exp(-26 * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
   const mix = (a, b) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : lerp(a, b, k);
-  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll), ls: mix(shown.q.ls, want.ls), long: mix(shown.q.long, want.long) };
+  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll), ls: mix(shown.q.ls, want.ls), long: mix(shown.q.long, want.long), prone: mix(shown.q.prone, want.prone) };
   shown.stretch = lerp(shown.stretch, p.grounded || p.climbing || p.mantle ? 1 : clamp(1 + Math.abs(p.vel[1]) * 0.008, 1, 1.18), 1 - Math.exp(-14 * dt));
   shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-28 * dt));
   const st = shown.stretch, wide = 1 / Math.sqrt(st), out = [];
-  let root = chain(trans(p.pos[0], p.pos[1], p.pos[2]), ry(shown.face), scale(wide, st, wide), trans(0, q.y, 0));
+  /* lie along the hill while sliding on it */
+  let tilt = 0;
+  if (p.sliding && p.grounded && !Arena.floorAt(G.L, p.pos[0], p.pos[2], p.pos[1] + 0.1).flat) { const fx2 = -Math.sin(shown.face) * 0.9, fz2 = -Math.cos(shown.face) * 0.9; tilt = Math.atan((Arena.height(G.L, p.pos[0] + fx2, p.pos[2] + fz2) - Arena.height(G.L, p.pos[0] - fx2, p.pos[2] - fz2)) / 1.8); }
+  shown.tilt = lerp(shown.tilt || 0, tilt, 1 - Math.exp(-14 * dt));
+  let root = chain(trans(p.pos[0], p.pos[1], p.pos[2]), ry(shown.face), rx(shown.tilt), scale(wide, st, wide), trans(0, q.y, 0));
   if (q.spin) root = chain(root, trans(0, 0.3, 0), rx(q.spin), trans(0, -0.3, 0));
   shown.bank = lerp(shown.bank || 0, p.sliding ? clamp(p.turn, -1, 1) * 0.5 : 0, 1 - Math.exp(-12 * dt));
   root = chain(root, trans(0, -q.y, 0), rz(shown.bank + q.roll), trans(0, q.y, 0));
+  if (q.prone) root = chain(root, rx(q.prone));
   const chest = chain(root, rx(q.lean));
   out.push([MONKEY.hips, chain(root, rx(q.lean * 0.4))], [MONKEY.torso, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), rx(q.head))]);
   [-1, 1].forEach((s, i) => {
