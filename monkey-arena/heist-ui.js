@@ -24,7 +24,7 @@ window.HeistUI = (() => {
     input.addEventListener('focus', () => { el.say.classList.add('open'); for (const k in keys) keys[k] = false; });
     input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) el.say.classList.remove('open'); }, 150));
     const send = document.createElement('button'); send.textContent = 'SEND'; send.addEventListener('pointerdown', e => { e.preventDefault(); Heist.say(H, input.value); closeSay(); }); el.say.querySelector('.row').appendChild(send);
-    el.throw.addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.toss = true; });
+    el.throw.addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.toss = true; if (!me.carry) doEmote(); });
   }
   function openSay(focus) { el.say.classList.add('open'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); if (focus) setTimeout(() => el.say.querySelector('input').focus(), 0); }
   function closeSay() { const i = el.say.querySelector('input'); i.value = ''; i.blur(); el.say.classList.remove('open'); }
@@ -50,7 +50,7 @@ window.HeistUI = (() => {
     const touch = matchMedia('(pointer: coarse)').matches;
     card('<h1>BANANA HEIST</h1><p>You are a chimp. A <b>giant gorilla</b> is guarding his bananas in the middle of the map.<br>Get <b>' + RULES.goal + ' bananas</b> back to your flag with your three friends before time runs out.</p>'
       + '<p>Red on the ground = get out of the way. <b>Roll</b> to dodge, <b>jump</b> a shockwave, <b>slide</b> between his legs.<br>A swat sends you flying. A slam on top of you knocks you out.</p>'
-      + '<p>' + (touch ? 'Left thumb moves, right thumb looks. CHAT to talk to your team.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL/C slide · Q or right-click roll · E or click throw banana · ENTER chat') + '</p>', 'PLAY', begin);
+      + '<p>' + (touch ? 'Left thumb moves, right thumb looks. CHAT to talk to your team.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL/C slide · Q or right-click roll · E throw, or emote when standing still · ENTER chat') + '</p>', 'PLAY', begin);
   }
   function results() {
     const won = H.phase === 'won';
@@ -170,6 +170,7 @@ window.HeistUI = (() => {
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   function frame(dt) {
     const g = H.gorilla, now = performance.now();
+    { const label = me.carry ? 'THROW' : 'EMOTE'; if (el.throw.textContent !== label) el.throw.textContent = label; }
     if (overAt && now > overAt) { overAt = 0; results(); }
     /* his footsteps shake the ground when he is close */
     const gs = Math.hypot(g.vel[0], g.vel[2]); thump -= dt * gs;

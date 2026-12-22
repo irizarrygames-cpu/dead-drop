@@ -131,7 +131,7 @@ const part = build => { const s = new Shape(); build(s); return mesh(s); };
 
 /* ---------- the monkey: brown, black shades, dark trousers, great big tan fists ---------- */
 const FUR = [0.34, 0.17, 0.055], FURD = [0.24, 0.115, 0.04], TAN = [0.77, 0.52, 0.22], TAND = [0.55, 0.34, 0.14], PANT = [0.11, 0.12, 0.19], BLACK = [0.015, 0.015, 0.02], WHITE = [0.9, 0.93, 0.95];
-function headShape(s, shades) {
+function headShape(s, shades, bare) {
     s.blob([0, 0.17, 0.03], [0.29, 0.3, 0.27], FUR, 0, 8, 6);
     s.blob([0, 0.39, 0.06], [0.17, 0.14, 0.18], FUR, 0, 7, 4);
     for (const x of [-1, 1]) { s.blob([x * 0.11, 0.27, -0.19], [0.13, 0.085, 0.09], TAN, 0, 7, 4); s.blob([x * 0.31, 0.17, 0.02], [0.075, 0.13, 0.1], TAN, 0, 7, 4); s.blob([x * 0.34, 0.17, -0.005], [0.045, 0.075, 0.06], TAND, 0, 6, 4); }
@@ -140,6 +140,7 @@ function headShape(s, shades) {
     s.blob([0, 0.09, -0.38], [0.09, 0.055, 0.05], TAN, 0, 6, 3);
     for (const x of [-1, 1]) s.box([x * 0.04, 0.085, -0.43], [0.028, 0.025, 0.02], BLACK, 4);
     s.box([0, -0.06, -0.417], [0.2, 0.022, 0.02], TAND); for (const x of [-1, 1]) s.box([x * 0.12, -0.035, -0.395], [0.06, 0.022, 0.02], TAND);
+  if (bare) { for (const x of [-1, 1]) { s.box([x * 0.11, 0.21, -0.29], [0.085, 0.06, 0.02], WHITE, 4); s.box([x * 0.1, 0.205, -0.303], [0.04, 0.045, 0.01], BLACK, 4); } return; }
   if (!shades) {          /* heavy brows and little red eyes */
     for (const x of [-1, 1]) { s.box([x * 0.12, 0.2, -0.3], [0.09, 0.05, 0.03], [0.9, 0.16, 0.05], 4); s.box([x * 0.12, 0.2, -0.318], [0.03, 0.035, 0.008], BLACK, 4); s.limb([x * 0.02, 0.245, -0.31], [x * 0.24, 0.32, -0.26], 0.05, 0.035, FURD); }
     return;
@@ -157,6 +158,8 @@ const MONKEY = {
   hips: part(s => { s.blob([0, 0, 0.02], [0.33, 0.22, 0.26], PANT, 0, 8, 5); s.box([0, 0.13, -0.02], [0.52, 0.07, 0.44], [0.07, 0.07, 0.12]); }),
   head: part(s => headShape(s, true)),
   angry: part(s => headShape(s, false)),
+  bare: part(s => headShape(s, false, true)),
+  specs: part(s => { for (const x of [-1, 1]) { s.box([x * 0.13, 0.205, -0.315], [0.205, 0.115, 0.05], BLACK, 4); s.box([x * 0.13, 0.2, -0.343], [0.175, 0.085, 0.012], [0.05, 0.06, 0.09], 4); s.box([x * 0.17 - 0.012, 0.225, -0.352], [0.035, 0.028, 0.006], WHITE, 4); s.box([x * 0.27, 0.24, -0.17], [0.035, 0.035, 0.3], BLACK, 4); } s.box([0, 0.245, -0.318], [0.07, 0.03, 0.035], BLACK, 4); s.box([0, 0.27, -0.31], [0.47, 0.03, 0.05], BLACK, 4); }),
   upper: part(s => { s.blob([0, -0.02, 0], [0.2, 0.2, 0.2], FUR, 0, 8, 4); s.limb([0, -0.04, 0], [0, -0.42, 0], 0.17, 0.125, FUR); }),
   fore: part(s => { s.limb([0, 0, 0], [0, -0.33, 0], 0.125, 0.17, FUR); s.limb([0, -0.28, 0], [0, -0.36, 0], 0.17, 0.155, FURD); }),
   hand: part(s => {          /* the fist, hinged at the wrist */
@@ -289,11 +292,13 @@ function pose(p, t) {
     const breath = Math.sin(t * 2.6), idle = t - (shown.moved || 0), cycle = idle % 7;
     q.y += breath * 0.022; q.lean += breath * 0.035; q.a = [[0.34 + breath * 0.04, 0.16 + breath * 0.04], [0.34 + breath * 0.04, 0.16 + breath * 0.04]];
     q.headY = Math.sin(idle * 0.9) * 0.45 * clamp(idle - 0.8, 0, 1); q.head += Math.sin(idle * 1.7) * 0.07;
-    if (idle > 3 && cycle > 3 && cycle < 4.7) {          /* BOOM BOOM BOOM */
-      const beat = Math.sin((cycle - 3) * 17);
-      q.y = HIP + 0.07; q.lean = 0.14; q.head = 0.42; q.headY = beat * 0.08; q.twist = beat * 0.14;
-      q.a = [[0.95 + Math.max(0, beat) * 0.55, -0.12], [0.95 + Math.max(0, -beat) * 0.55, -0.12]]; q.e = [2.15 - Math.max(0, beat) * 0.6, 2.15 - Math.max(0, -beat) * 0.6];
-      if ((beat > 0) !== shown.thump) { shown.thump = beat > 0; if (shown === mine) beep(105, 55, 0.11, 'sine', 0.2); }
+    const k = (cycle - 3) / 0.34;
+    if (idle > 3 && k >= 0 && k < 4 && !p.size) {          /* BOOM BOOM BOOM BOOM */
+      const f = k % 1, jolt = f > 0.6 ? 1 - (f - 0.6) / 0.4 : 0;
+      q.y = HIP + 0.09 - jolt * 0.04; q.lean = 0.16 + jolt * 0.04; q.head = 0.45 + jolt * 0.08; q.headY = 0; q.twist = (Math.floor(k) % 2 ? 1 : -1) * jolt * 0.1;
+      shown.beat = k;
+      const n = Math.floor(k + 0.4);
+      if (k % 1 >= 0.6 && shown.thump !== Math.floor(k) + Math.floor(idle / 7) * 10) { shown.thump = Math.floor(k) + Math.floor(idle / 7) * 10; if (shown === mine) { boom(0.3); shake = Math.max(shake, 0.18); } }
     }
   }
   return q;
@@ -329,6 +334,61 @@ function unclip(parts, p) {
   }
   return parts;
 }
+/* ---------- the chest pound: four great booms, fists landing on the chest ---------- */
+let thud = null;
+function boom(vol) {
+  if (!AC) return;
+  beep(115, 38, 0.3, 'sine', vol); beep(70, 35, 0.34, 'triangle', vol * 0.7);
+  if (!thud) { thud = AC.createBuffer(1, AC.sampleRate * 0.1, AC.sampleRate); const d = thud.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+  const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = thud; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = vol * 1.6; src.connect(f); f.connect(g); g.connect(AC.destination); src.start();
+}
+/* where the two fists are, on the chest's own measurements, k = which strike and how far through it */
+function beatHands(k) {
+  const strike = Math.floor(k), f = k - strike, hit = f < 0.6 ? Math.pow(f / 0.6, 3) : 1 - (f - 0.6) / 0.4 * 0.75;
+  return [-1, 1].map((side, i) => { const mine2 = strike % 2 === i, h = mine2 ? hit : 0.2; return [side * lerp(0.42, 0.16, h), lerp(0.62, 0.4, h), lerp(-0.86, -0.47, h)]; });
+}
+
+/* ---------- emotes: stand still and press E, each press is the next one ---------- */
+const EMOTES = ['FLEX', 'HANDSTAND', 'SHADES', 'DISCO', 'BACKFLIP'];
+let emote = null, emoteNext = 0;
+function doEmote() {
+  const p = G.p;
+  if (!p.grounded || p.sliding || p.climbing || p.roll > 0 || Math.hypot(p.vel[0], p.vel[2]) > 0.6 || p.hurt > 0) return false;
+  emote = { i: emoteNext, at: clock }; emoteNext = (emoteNext + 1) % EMOTES.length;
+  banner.textContent = EMOTES[emote.i]; banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = '';
+  beep(440 + emote.i * 90, 880 + emote.i * 90, 0.12, 'square', 0.06);
+  return true;
+}
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+/* the body for an emote; returns where the hands go (on the chest's measurements) if they are placed by hand */
+function emotePose(q, i, t) {
+  const beat = Math.sin(t * 6.5), u = smooth(t / 0.35);
+  Object.assign(q, { y: HIP, lean: 0, head: 0.25, headY: 0, twist: 0, bend: 0.05, roll: 0, spin: 0, l: [0.3, 0.3], k: [-0.45, -0.45], ls: [0.2, 0.2], w: [0, 0], an: [0, 0], a: [[0.3, 0.2], [0.3, 0.2]], e: [0.15, 0.15], long: [1, 1] });
+  if (i === 0) {          /* both biceps, pumping */
+    const pump = Math.max(0, beat); q.lean = 0.12; q.head = 0.3 + pump * 0.15; q.twist = Math.sin(t * 3.25) * 0.35; q.headY = -q.twist * 0.6; q.bend = 0.12 + pump * 0.1; q.y = HIP + 0.04 - pump * 0.05;
+    return { hands: [-1, 1].map(s => [s * (0.78 - pump * 0.2), 1.1 + pump * 0.06, -0.1]), pole: s => [s, -0.55, 0.1] };
+  }
+  if (i === 1) {          /* up on his hands, legs going */
+    const kick = Math.sin(t * 9); q.spin = Math.PI * u; q.lean = 0.05; q.head = 0.9; q.a = [[3.05 + Math.sin(t * 4.5) * 0.08, -0.2], [3.05 - Math.sin(t * 4.5) * 0.08, -0.2]]; q.e = [0.1, 0.1]; q.long = [1.25, 1.25];
+    q.l = [kick * 0.85, -kick * 0.85]; q.k = [-0.35 - Math.max(0, -kick) * 1.1, -0.35 - Math.max(0, kick) * 1.1]; q.ls = [0.35, 0.35]; q.roll = Math.sin(t * 4.5) * 0.07; return null;
+  }
+  if (i === 2) {          /* off come the shades: a twirl, a puff of breath, and back on */
+    const c = t % 3.6, out = c < 0.5 ? 0 : c < 1 ? smooth((c - 0.5) / 0.5) : c < 2.6 ? 1 : 1 - smooth((c - 2.6) / 0.5);
+    const up = c < 0.5 ? smooth(c / 0.5) : c < 3.1 ? 1 : 1 - smooth((c - 3.1) / 0.4);
+    const hand = lerp3([0.34, 0.95, -0.55], [0.5, 0.78, -0.98], out), rest = [0.62, 0.1, -0.25];
+    q.lean = 0.06; q.head = c > 1.8 && c < 2.4 ? -0.05 : 0.25 + (c > 3.1 ? Math.sin((c - 3.1) * 16) * 0.15 : 0); q.headY = out * -0.25; q.twist = out * 0.2;
+    return { hands: [[-0.42, 0.02, -0.34], lerp3(rest, hand, up)], pole: s => [s, -0.6, 0.15], specs: c > 0.5 && c < 3.1 ? { at: lerp3(rest, hand, up), turn: c > 1.1 && c < 1.9 ? smooth((c - 1.1) / 0.8) * 12.566 : 0, on: 1 - out } : null };
+  }
+  if (i === 3) {          /* disco: point up, point down, hips swinging */
+    const side = Math.floor(t * 2.6) % 2; q.y = HIP + 0.02 + Math.abs(beat) * 0.09; q.twist = (side ? 1 : -1) * 0.4; q.roll = (side ? 1 : -1) * 0.12; q.headY = -q.twist * 0.5; q.head = 0.3; q.l = side ? [0.55, 0.15] : [0.15, 0.55]; q.k = side ? [-0.9, -0.3] : [-0.3, -0.9];
+    return { hands: side ? [[-0.62, 0.05, -0.3], [1.05, 1.35, -0.25]] : [[-1.05, 1.35, -0.25], [0.62, 0.05, -0.3]], pole: s => [s, -0.4, 0.2], smooth: true };
+  }
+  const c = t % 1.5, crouch = c < 0.3 ? Math.sin(c / 0.3 * Math.PI / 2) : c < 0.45 ? 1 - (c - 0.3) / 0.15 : c > 1.05 ? Math.max(0, 1 - (c - 1.05) / 0.3) : 0, air = clamp((c - 0.35) / 0.7, 0, 1);
+  q.y = HIP - crouch * 0.22 + Math.sin(air * Math.PI) * 1.9; q.spin = smooth(air) * 6.283; q.lean = -0.5 * crouch; q.head = 0.2;
+  const tuck = Math.sin(air * Math.PI); q.l = [0.4 + tuck * 1.6, 0.4 + tuck * 1.6]; q.k = [-0.5 - tuck * 1.7, -0.5 - tuck * 1.7]; q.a = air > 0.02 && air < 0.98 ? [[1.3, 0.35], [1.3, 0.35]] : [[2.4 * (1 - crouch) - 0.6 * crouch, 0.6], [2.4 * (1 - crouch) - 0.6 * crouch, 0.6]]; q.e = [0.3 + tuck * 1.3, 0.3 + tuck * 1.3];
+  return null;
+}
+const lerp3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 /* wrists, ankles and spine: they follow whatever the big joints are doing */
 function joints(q, p, t) {
   const speed = Math.hypot(p.vel[0], p.vel[2]), both = v => [v, v];
@@ -344,7 +404,12 @@ function joints(q, p, t) {
   return q;
 }
 function monkeyParts(p, t, dt) {
-  const want = p.poseFn ? p.poseFn(pose(p, t), t) : joints(pose(p, t), p, t); if (eyes === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
+  shown.beat = null;
+  let want = p.poseFn ? p.poseFn(pose(p, t), t) : joints(pose(p, t), p, t), placed = null;
+  if (shown === mine && emote) { if (!p.grounded || Math.hypot(p.vel[0], p.vel[2]) > 0.6 || p.roll > 0 || p.climbing || p.sliding || p.held || p.hurt > 0) emote = null; else { placed = emotePose(want, emote.i, t - emote.at); shown.beat = null; shown.moved = t - 1; } }
+  else if (shown.beat !== null) placed = { hands: beatHands(shown.beat), pole: s2 => [s2, -0.5, 0.05] };
+  if (p.size && H_roaring()) placed = { hands: beatHands((t * 6) % 4), pole: s2 => [s2, -0.5, 0.05] };
+  if (eyes === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
   const k = 1 - Math.exp(-(p.climbing || p.mantle ? 14 : 26) * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
   if (!shown.v) shown.v = {};
@@ -355,6 +420,7 @@ function monkeyParts(p, t, dt) {
   const q = shown.q;
   for (const key in want) {
     if (key === 'spin') { q.spin = want.spin; continue; }
+    if (shown === mine && emote && emote.i === 4 && (key === 'y' || key === 'l' || key === 'k')) { q[key] = want[key]; continue; }
     soft = p.climbing || p.mantle ? 1 : LOOSE[key] || 1;
     if (Array.isArray(want[key])) { const vel = shown.v[key] || (shown.v[key] = {}); q[key] = q[key].map((x, i) => Array.isArray(x) ? x.map((y, j) => spring(y, vel, want[key][i][j], i * 2 + j)) : spring(x, vel, want[key][i], i)); }
     else q[key] = spring(q[key], shown.v, want[key], key);
@@ -380,13 +446,21 @@ function monkeyParts(p, t, dt) {
   root = chain(root, trans(0, -q.y, 0), rz(shown.bank + q.roll + shown.lean2), trans(0, q.y, 0));
   if (q.prone) root = chain(root, rx(q.prone));
   const belly = chain(root, ry(q.twist * 0.3), rx(q.lean)), chest = chain(belly, trans(0, 0.3, 0.02), ry(q.twist * 0.7), rx(q.bend), trans(0, -0.3, -0.02));
-  out.push([MONKEY.hips, chain(root, ry(-q.twist * 0.6), rx(q.lean * 0.4))], [MONKEY.torso, belly], [MONKEY.chest, chest], [p.size ? MONKEY.angry : MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
+  out.push([MONKEY.hips, chain(root, ry(-q.twist * 0.6), rx(q.lean * 0.4))], [MONKEY.torso, belly], [MONKEY.chest, chest], [p.size ? MONKEY.angry : placed && placed.specs ? MONKEY.bare : MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
   if (p.climbing || p.mantle) return gripWall(out, p, chest, root);
+  if (placed && placed.specs) { const g2 = placed.specs, at = g2.at; out.push([MONKEY.specs, chain(chest, trans(lerp(at[0] - 0.16, 0, g2.on), lerp(at[1], 0.93, g2.on), lerp(at[2] - 0.06, -0.54, g2.on)), rz(g2.turn), trans(0, -0.21, 0.32))]); }
   shown.grip = null;
+  if (!placed) shown.hands = null;
   [-1, 1].forEach((s, i) => {
+    if (placed) {
+      const was = shown.hands || (shown.hands = [[-0.6, 0, -0.3], [0.6, 0, -0.3]]), k2 = placed.smooth || (emote && shown === mine) ? 1 - Math.exp(-20 * dt) : 1 - Math.exp(-60 * dt);
+      const hand = was[i] = lerp3(was[i], placed.hands[i], k2), from = [s * 0.56, 0.6, -0.04], elbow = reach(from, hand, ARM, placed.pole(s)), fore2 = chain(chest, segment(elbow, hand, ARM[1], [0, 0, 1]));
+      out.push([MONKEY.upper, chain(chest, segment(from, elbow, ARM[0], [0, 0, 1]))], [MONKEY.fore, fore2], [MONKEY.hand, chain(fore2, trans(0, -0.38, 0))]);
+    } else {
     const sh = chain(chest, trans(s * 0.56, 0.6, -0.04), rz(s * q.a[i][1]), rx(q.a[i][0]), scale(1, q.long[i], 1));
-    const fore = chain(sh, trans(0, -0.42, 0), rx(q.e[i]));
-    out.push([MONKEY.upper, sh], [MONKEY.fore, fore], [MONKEY.hand, chain(fore, trans(0, -0.38, 0), rx(q.w[i]))]);
+      const fore = chain(sh, trans(0, -0.42, 0), rx(q.e[i]));
+      out.push([MONKEY.upper, sh], [MONKEY.fore, fore], [MONKEY.hand, chain(fore, trans(0, -0.38, 0), rx(q.w[i]))]);
+  }
     const hip = chain(root, trans(s * 0.21, -0.04, 0.05), rz(s * q.ls[i]), rx(q.l[i]), scale(1, q.leg[i], 1));
     const shin = chain(hip, trans(0, -0.22, 0), rx(q.k[i]));
     out.push([MONKEY.thigh, hip], [MONKEY.shin, shin], [MONKEY.foot, chain(shin, trans(0, -0.2, 0), rx(q.an[i]))]);
@@ -397,6 +471,7 @@ function monkeyParts(p, t, dt) {
     return unclip(own, p);
   }
   if (p.size) return out;
+  if (shown === mine && emote && emote.i === 1) { let low = 99; for (const q2 of tipPoints(out)) low = Math.min(low, q2[1]); const lift2 = (p.pos[1] + 0.04 - low) * Math.min(1, (t - emote.at) / 0.3); for (const [, m] of out) m[13] += lift2; return out; }
   if (p.roll > 0 && p.grounded) {
     let low = 99; for (const q2 of tipPoints(out)) low = Math.min(low, q2[1]);
     const k = 1 - p.roll / M.rollT, contact = Math.min(1, k / 0.15, (1 - k) / 0.2), lift = (p.pos[1] + 0.03 - low) * contact;
@@ -539,7 +614,8 @@ if (HUI) HUI.init();
 /* each time you join: a different kind of world from last time, laid out afresh */
 function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (WORLDS.includes(asked)) return asked; const rest = WORLDS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
 const nextWorld = () => WORLDS[(WORLDS.indexOf(G.L.theme) + 1) % WORLDS.length];
-function newMap(s, theme) { seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = LOOK[theme]; try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
+const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
+function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = LOOK[theme]; try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
   banner.textContent = T.name; banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
@@ -593,7 +669,7 @@ let tapped = {}, drag = null, looked = 9, touchPlay = false;
 const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
 /* Shift sprints, Ctrl or C slides. F is full screen, where Ctrl+W can be kept from closing the tab */
 function fullscreen() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'ControlLeft', 'ControlRight']).catch(() => {}); }).catch(() => {}); }
-addEventListener('keydown', e => { if (HUI && HUI.key(e)) return; if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN' && !HUI) newMap(1 + (Math.random() * 1e6 | 0)); if (e.code === 'KeyF') fullscreen(); });
+addEventListener('keydown', e => { if (HUI && HUI.key(e)) return; if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN' && !HUI) newMap(1 + (Math.random() * 1e6 | 0)); if (e.code === 'KeyF') fullscreen(); if (e.code === 'KeyE') doEmote(); });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keyup', e => { keys[e.code] = false; });
 /* Ctrl+W closes a browser tab and no page can stop that, so at least ask first */
@@ -752,6 +828,6 @@ function tick(dt) {
   render(dt, HUI ? HUI.camera(p) : p);
 }
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
-help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · SCROLL zoom · F full screen · N next world';
-window.ARENA = { input, glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
+help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · E emotes · SCROLL zoom · F full screen · N next world';
+window.ARENA = { doEmote, get emote() { return emote; }, input, glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 requestAnimationFrame(frame);
