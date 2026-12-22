@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const HALF = 70, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 3.6, pulls: 2.1, grip: 100, drain: 15, hang: 6, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideTurn: 3.2, tick: 1 / 120 };
+const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 3.6, pulls: 2.1, grip: 100, drain: 15, hang: 6, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, slideTurn: 3.2, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
@@ -71,7 +71,7 @@ function pushOut(L, p) {
 /* ---------- the monkey ---------- */
 function createGame(seed) {
   const L = makeMap(seed || 1), y = height(L, 0, 0);
-  return { L, t: 0, events: [], p: { pos: [0, y, 0], vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false } };
+  return { L, t: 0, events: [], p: { pos: [0, y, 0], vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false } };
 }
 /* inp: mx mz (stick, forward is mz), yaw (camera), jump, slide */
 function step(G, inp, dt) {
@@ -95,8 +95,14 @@ function step(G, inp, dt) {
 
   /* sliding: hold it, and hills pull you */
   if (p.grounded && inp.slide) {
-    if (!p.sliding) { p.sliding = true; const s = Math.hypot(v[0], v[2]); if (s > 3 && s < M.slideMax && p.boostCool <= 0) { const k = (s + M.slideBoost) / s; v[0] *= k; v[2] *= k; p.boostCool = 0.9; say('boost'); } say('slide'); }
-  } else if (!inp.slide) p.sliding = false;
+    const s = Math.hypot(v[0], v[2]), [gx, gz] = slopeAt(L, p.pos[0], p.pos[2]);
+    /* a steep drop under you keeps a slide going (or starts one) however slow you are */
+    const downhill = !floorAt(L, p.pos[0], p.pos[2], p.pos[1] + 0.1).flat && Math.hypot(gx, gz) > 0.22 && v[0] * gx + v[2] * gz <= 0.01;
+    if (!p.sliding) {
+      if (downhill || (!p.slideSpent && s >= M.slideMin + 1)) { p.sliding = true; p.slideSpent = false; if (s > 3 && s < M.slideMax && p.boostCool <= 0) { const k = (s + M.slideBoost) / s; v[0] *= k; v[2] *= k; p.boostCool = 0.9; say('boost'); } say('slide'); }
+      else p.slideSpent = true;          /* too slow: you stay on your feet until you press again */
+    } else if (s < M.slideMin && !downhill) { p.sliding = false; p.slideSpent = true; say('slideEnd'); }
+  } else if (!inp.slide) { p.sliding = false; p.slideSpent = false; }
 
   if (p.climbing) {
     /* hand over hand: reach up (no movement), then heave (all of it) */

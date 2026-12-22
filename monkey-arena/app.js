@@ -299,6 +299,7 @@ function react(e) {
   if (e.k === 'kick') { beep(340, 960, 0.14, 'square', 0.06); puff(8); }
   if (e.k === 'land') { beep(150, 50, 0.12, 'sine', 0.2); puff(Math.min(20, e.v), 'dust', 6, 0.8); puff(Math.min(10, e.v / 2), 'grass', 5, 4); shake = Math.max(shake, clamp((e.v - 12) / 30, 0, 0.8)); shown.stretch = 1 - clamp(e.v / 75, 0.08, 0.35); }
   if (e.k === 'slide') { beep(520, 160, 0.25, 'sawtooth', 0.04); puff(14, 'dust', 5); puff(8, 'grass', 6, 4); }
+  if (e.k === 'slideEnd') { held.slide = false; document.getElementById('slide').classList.remove('on'); puff(5); }
   if (e.k === 'boost') { beep(200, 900, 0.22, 'square', 0.05); shake = Math.max(shake, 0.25); }
   if (e.k === 'air') { puff(10, 'grass', 4, 3); puff(6, 'white', 2, 1, 0.3); }
   if (e.k === 'grab') { beep(120, 60, 0.1, 'sine', 0.22); puff(6, 'stone', 2, 1, 0.5); }
