@@ -5,6 +5,9 @@
 'use strict';
 const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena;
 const RULES = { goal: 10, time: 240, final: 60, respawn: 6, homeR: 7, pileR: 3.2, leash: 46, size: 4.3, walk: 9.7, run: 14.2, turn: 4.2, pry: 2.3, rest: 0.72, carry: 11.6, again: 7 };
+/* a person's gorilla: every attack has its own recovery and costs breath. Breath comes back fast on the move and
+   slowly standing still, and swinging again without having moved costs much more. */
+const GKEYS = { cd: { swat: 1.3, slam: 2.8, grab: 2.2, spin: 4.5, leap: 4, roar: 14 }, cost: { swat: 20, slam: 32, grab: 24, spin: 34, leap: 22, roar: 0 }, rest: 6, move: 17, planted: 1.6, walk: 3.5 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -79,7 +82,7 @@ function createMatch(seed, theme, humans, gorilla) {
     brain(H, chimp);
     H.chimps.push(chimp);
   }
-  H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; H.gorilla.roarWait = 0; H.gorilla.spinWait = 0;
+  H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0 }, walked: 99, denied: 0 });
   talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
 }
@@ -199,25 +202,32 @@ function shockwave(H, x, z, core, r) {
 }
 function stepGorilla(H, dt) {
   const g = H.gorilla, gy = () => A.height(H.L, g.pos[0], g.pos[2]);
-  g.t += dt; g.roarWait = Math.max(0, g.roarWait - dt); g.spinWait = Math.max(0, g.spinWait - dt); g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
+  g.t += dt; for (const k in g.cds) g.cds[k] = Math.max(0, g.cds[k] - dt); g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
   const rage = 1 + (H.score / RULES.goal) * 0.16 + (H.final ? 0.08 : 0);          /* the more you take, the angrier he gets */
   let best = null, bs = 0; for (const c of H.chimps) { const s = sees(H, c); if (s > bs) { bs = s; best = c; } }
   if (g.player && (g.state === 'guard' || g.state === 'chase')) {
-    g.pos[1] = gy();
+    g.pos[1] = gy(); const bx = g.pos[0], bz = g.pos[2];
     const inp = g.input || {}, press = k => { const yes = !!inp[k] && !g.was[k]; g.was[k] = !!inp[k]; return yes; };
     const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0), wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0), wl = Math.hypot(wx, wz);
     g.state = wl > 0.2 ? 'chase' : 'guard';
     if (wl > 0.2) move(H, [g.pos[0] + wx / wl * 8, 0, g.pos[2] + wz / wl * 8], RULES.run * rage, dt); else g.vel = [0, 0, 0];
+    const went = Math.hypot(g.pos[0] - bx, g.pos[2] - bz); g.walked = Math.min(99, g.walked + went);
+    g.stam = Math.min(100, g.stam + (went > dt * 3 ? GKEYS.move : GKEYS.rest) * dt);
     /* the nearest chimp in front of him is who a blow is aimed at */
     let aim = null, ad = 12; for (const c of H.chimps) { if (c.state !== 'alive' || c.safe) continue; const d = dist(g.pos, c.G.p.pos); if (d < ad && Math.abs(wrap(faceTo(g.pos, c.G.p.pos) - g.face)) < 1.5) { ad = d; aim = c; } }
     g.target = aim ? aim.id : null;
     const keys = { swat: press('swat'), slam: press('slam'), grab: press('grab'), leap: press('leap'), roar: press('roar'), spin: press('spin') };
-    if (keys.roar && g.roarWait <= 0) { g.roarWait = 14; attack(H, 'roar'); }
-    else if (g.cool <= 0) {
-      if (keys.swat) attack(H, 'swat', aim); else if (keys.slam) attack(H, 'slam', aim); else if (keys.grab) attack(H, 'grab', aim);
-      else if (keys.spin && g.spinWait <= 0) { g.spinWait = 3; attack(H, 'spin'); }
-      else if (keys.leap && g.leapCool <= 0) { g.leapCool = 4; const f = ahead(wl > 0.2 ? Math.atan2(-wx, -wz) : (inp.yaw || g.face), 1); g.face = Math.atan2(-f[0], -f[1]); attack(H, 'leap'); }
+    const want = keys.roar && g.cds.roar <= 0 ? 'roar' : g.cool <= 0 ? ['swat', 'slam', 'grab', 'spin', 'leap'].find(k => keys[k]) : null;
+    if (want && g.cds[want] <= 0) {
+      const cost = GKEYS.cost[want] * (g.walked < GKEYS.walk ? GKEYS.planted : 1);
+      if (g.stam < cost) g.denied = 0.6;
+      else {
+        g.stam -= cost; g.cds[want] = GKEYS.cd[want]; if (want !== 'roar') g.walked = 0;
+        if (want === 'leap') { const f = ahead(wl > 0.2 ? Math.atan2(-wx, -wz) : (inp.yaw || g.face), 1); g.face = Math.atan2(-f[0], -f[1]); g.walked = 99; }
+        attack(H, want, want === 'swat' || want === 'slam' || want === 'grab' ? aim : null);
+      }
     }
+    g.denied = Math.max(0, g.denied - dt);
   } else if (g.state === 'guard' || g.state === 'chase') {
     g.pos[1] = gy();
     if (g.roarCool <= 0 && !g.held) { g.roarCool = 26 + H.rand() * 10; attack(H, 'roar'); }
@@ -331,7 +341,7 @@ function think(H, c, dt) {
     mood = 'fetch'; goal = nearest ? nearest.pos : H.pile;
     const guard = dist(g.pos, goal), looking = Math.abs(wrap(faceTo(g.pos, goal) - g.face)) < 1.2, busy = g.target !== null && g.target !== c.id;
     /* the sneaky ones hang about behind him until he is looking the other way */
-    if (b.order !== 'rush' && c.style !== 'bold' && guard < 14 && looking && !busy && dg < 34) {
+    if (b.order !== 'rush' && c.style !== 'bold' && !(g.player && g.stam < 25) && guard < 14 && looking && !busy && dg < 34) {
       mood = 'sneak'; b.orbit += dt * 2.5 * b.side; const f = ahead(g.face + Math.PI + Math.sin(b.orbit * 0.3) * 0.5, 17); goal = [g.pos[0] + f[0], 0, g.pos[2] + f[1]]; sprint = dg < 12;
     }
   }
@@ -410,6 +420,6 @@ function end(H, result) {
 function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id, m.line); } }
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
-const API = { LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { GKEYS, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);

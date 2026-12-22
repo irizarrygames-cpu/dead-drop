@@ -11,6 +11,25 @@ window.HeistUI = (() => {
   const guest = () => online && !Party.host;
   /* playing the gorilla? Then "me" is just a stand-in that rides along with him */
   const kong = () => !!me && me.id === -1;
+  /* little pixel pictures for the phone buttons */
+  const ICONS = {
+    jump: '....#....|...###...|..#####..|.#######.|...###...|...###...|...###...|.........|.#######.',
+    slide: '.##......|.##......|..##.....|..###....|...######|...####..|.........|#.#.#.#.#|.#.#.#.#.',
+    roll: '...###...|.##...##.|.#.....#.|#.......#|#.....###|#......#.|.#.......|.##...##.|...###...',
+    emote: '..#####..|.#.....#.|#..#.#..#|#..#.#..#|#.......#|#.#...#.#|#..###..#|.#.....#.|..#####..',
+    throw: '......##.|.....###.|....###..|...###...|..###....|.###.....|####.....|###......|.........',
+    swat: '..#.#.#..|..#.#.#.#|..#.#.#.#|..#######|#.#######|#########|.########|..######.|...####..',
+    slam: '...###...|...###...|.#######.|..#####..|...###...|....#....|.........|##.###.##|.##.#.##.',
+    spin: '...####..|.##....#.|.#......#|#..###..#|#.#...#.#|#.#.###.#|#..#....#|.#..####.|..##.....',
+    grab: '.........|.##.##.##|.##.##.##|.########|##.######|#########|.########|..######.|..######.',
+    leap: '.....####|......###|.....#.##|....#...#|...#.....|..#......|.........|###...###|#########',
+    roar: '#...#...#|.#..#..#.|..#.#.#..|.........|##.###.##|.........|..#.#.#..|.#..#..#.|#...#...#',
+    chat: '#########|#.......#|#.#.#.#.#|#.......#|#########|..##.....|..#......'
+  };
+  function icons() {
+    for (const k in ICONS) { let d = ''; ICONS[k].split('|').forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') d += 'M' + x + ' ' + y + 'h1v1h-1z'; });
+      document.documentElement.style.setProperty('--ic-' + k, "url(\"data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'><path d='" + d + "'/></svg>") + "\")"); }
+  }
   const label = name => (name === 'you' || name === 'GORILLA' ? tr(name) : name);
   /* a computer player's line is looked up by its English; what a person types is shown as typed */
   const QUICK = ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol'];
@@ -77,7 +96,7 @@ window.HeistUI = (() => {
     document.body.classList.add('heist');
     for (const id of ['score', 'team', 'tags', 'mid', 'chat', 'say', 'screen', 'chatbtn', 'throw', 'banner', 'wipe']) el[id] = $(id);
     el.roll = $('rolldraw');
-    queueMicrotask(relabel);
+    icons(); queueMicrotask(relabel); el.breath = $('breath');
     for (const [id, key] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (kong()) tapped['g_' + key] = true; });
     const banana = part(s => { const P = [[-0.34, 0.14], [-0.2, 0], [0, -0.05], [0.2, 0], [0.34, 0.16]]; for (let i = 0; i < 4; i++) s.limb([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], [0.05, 0.1, 0.11, 0.09][i], [0.1, 0.11, 0.09, 0.04][i], [1, 0.82, 0.08], 5, 6); s.box([0.37, 0.19, 0], [0.08, 0.09, 0.07], [0.35, 0.22, 0.05], 0); });
     const fan = (half, inner) => part(s => { for (let i = 0; i < 28; i++) { const a = -half + i * half * 2 / 28, b = a + half * 2 / 28, at = (q, r) => [-Math.sin(q) * r, 0, -Math.cos(q) * r]; s.quad(at(a, inner), at(a, 1), at(b, 1), at(b, inner), [1, 0.16, 0.08], 4); } });
@@ -382,7 +401,12 @@ window.HeistUI = (() => {
   }
   function frame(dt) {
     const g = H.gorilla, now = performance.now(); skin();
-    { const label = tr(me.carry ? 'THROW' : 'EMOTE'); if (el.throw.textContent !== label) el.throw.textContent = label; }
+    { const label = tr(kong() ? 'GRAB' : me.carry ? 'THROW' : 'EMOTE'); if (el.throw.textContent !== label) el.throw.textContent = label; el.throw.classList.toggle('carry', me.carry && !kong()); }
+    el.breath.style.display = kong() && started && H.phase === 'play' && !cine && !inMenu ? 'block' : 'none';
+    if (kong()) {
+      el.breath.firstChild.style.width = Math.round(g.stam) + '%'; el.breath.classList.toggle('low', g.stam < 32 || g.denied > 0);
+      for (const [id, k] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar']]) { const b = $(id); b.style.setProperty('--cd', (g.cds[k] / Heist.GKEYS.cd[k]).toFixed(3)); b.classList.toggle('tired', g.stam < Heist.GKEYS.cost[k]); }
+    }
     if (overAt && now > overAt) { overAt = 0; startCinema(H.phase === 'won'); }
     /* his footsteps shake the ground when he is close */
     const gs = Math.hypot(g.vel[0], g.vel[2]); thump -= dt * gs;
