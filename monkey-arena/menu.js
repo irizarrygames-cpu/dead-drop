@@ -69,13 +69,13 @@ window.Menu = (() => {
   }
 
   function render() {
-    const el = box(); let h = '<h1>SILVERBACK<br>SNATCH</h1>';
+    const el = box(); let h = '<h1>BANANA<br>BANDITS</h1>';
     if (page === 'main') {
       h += '<button class="big" data-a="solo">' + T('PLAY') + '</button>' + (window.SS_FILE ? '' : '<button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button>') + '<button data-a="locker">' + T('LOCKER ROOM') + '</button>' + (window.SS_FILE ? '<button data-a="rules">' + T('CUSTOM GAME') + '</button>' : '') + (window.SS_FILE ? '' : '<button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button>') + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button></div>'
         + '<p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p>'
         + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
-      h = '<img class="cover" src="cover.png" alt="Silverback Snatch"><p>' + T(apple() ? 'On iPhone: open this page in Safari, tap Share, then Add to Home Screen.' : 'In your browser menu, choose Install app or Add to Home screen.') + '</p><button data-a="main">' + T('BACK') + '</button>';
+      h = '<img class="cover" src="cover.png" alt="Banana Bandits"><p>' + T(apple() ? 'On iPhone: open this page in Safari, tap Share, then Add to Home Screen.' : 'In your browser menu, choose Install app or Add to Home screen.') + '</p><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'lang') {
       h += '<p>' + T('LANGUAGE') + '</p><div class="slots">' + I18N.LANGS.map(l => '<button data-a="l:' + l[0] + '"' + (l[0] === I18N.lang ? ' class="big"' : '') + '>' + l[1] + '</button>').join('') + '</div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'random') {
