@@ -10,12 +10,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .touch .btn{display:flex}.touch #help{display:none}
 .btn.on{background:#e8930ccc;transform:scale(.92)}
 #grip{position:fixed;left:50%;bottom:19%;width:150px;height:12px;margin-left:-75px;background:#0009;border:3px solid #14101f;border-radius:8px;opacity:0;pointer-events:none;overflow:hidden}#grip div{height:100%;width:100%}
-#jump{right:max(24px,env(safe-area-inset-right));bottom:34px;width:104px;height:104px}#slide{right:142px;bottom:18px}#map{right:12px;top:12px;width:58px;height:58px;font-size:11px}
+#jump{right:max(24px,env(safe-area-inset-right));bottom:34px;width:104px;height:104px}#slide{right:142px;bottom:18px}#roll{right:34px;bottom:156px;width:80px;height:80px}#map{right:12px;top:12px;width:58px;height:58px;font-size:11px}
 #stick{position:fixed;width:120px;height:120px;margin:-60px;border-radius:50%;border:3px solid #fff7;background:#0003;display:none;pointer-events:none}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fffb}
 </style></head>
 <body><canvas id="c"></canvas><div id="help"></div><div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="grip"><div></div></div>
-<div class="btn" id="jump">JUMP</div><div class="btn" id="slide">SLIDE</div><div class="btn" id="map">NEW MAP</div>
+<div class="btn" id="jump">JUMP</div><div class="btn" id="slide">SLIDE</div><div class="btn" id="roll">ROLL</div><div class="btn" id="map">NEW MAP</div>
 <script src="core.js"></script>
 <script src="app.js"></script>
 </body></html>

@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const HALF = 70, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 3.6, pulls: 2.1, grip: 100, drain: 15, hang: 6, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, slideTurn: 3.2, tick: 1 / 120 };
+const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 3.6, pulls: 2.1, grip: 100, drain: 15, hang: 6, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.46, rollV: 18, rollCool: 0.22, slideTurn: 3.2, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
@@ -71,7 +71,7 @@ function pushOut(L, p) {
 /* ---------- the monkey ---------- */
 function createGame(seed) {
   const L = makeMap(seed || 1), y = height(L, 0, 0);
-  return { L, t: 0, events: [], p: { pos: [0, y, 0], vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false } };
+  return { L, t: 0, events: [], p: { pos: [0, y, 0], vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, roll: 0, rollCool: 0, rollV: 0, rollDir: [0, -1], airRolled: false, rollHeld: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false } };
 }
 /* inp: mx mz (stick, forward is mz), yaw (camera), jump, slide */
 function step(G, inp, dt) {
@@ -93,8 +93,18 @@ function step(G, inp, dt) {
     return;
   }
 
+  /* dodge roll: a quick tumble where you push, or straight ahead. Once on the ground, or once per jump */
+  const rollP = !!inp.roll && !p.rollHeld; p.rollHeld = !!inp.roll;
+  p.roll = Math.max(0, p.roll - dt); p.rollCool = Math.max(0, p.rollCool - dt);
+  if (rollP && !p.climbing && p.rollCool <= 0 && (p.grounded || !p.airRolled)) {
+    p.rollDir = wl > 0.2 ? [wx / wl, wz / wl] : [-Math.sin(p.face), -Math.cos(p.face)];
+    p.rollV = clamp(Math.hypot(v[0], v[2]) + 3, M.rollV, M.slideMax); p.roll = M.rollT; p.rollCool = M.rollT + M.rollCool; p.sliding = false; p.slideSpent = false; p.lock = 0;
+    p.face = Math.atan2(-p.rollDir[0], -p.rollDir[1]); if (!p.grounded) { p.airRolled = true; v[1] = Math.max(v[1], 4); }
+    say('roll');
+  }
+
   /* sliding: hold it, and hills pull you */
-  if (p.grounded && inp.slide) {
+  if (p.grounded && inp.slide && p.roll <= 0) {
     const s = Math.hypot(v[0], v[2]), [gx, gz] = slopeAt(L, p.pos[0], p.pos[2]);
     /* a steep drop under you keeps a slide going (or starts one) however slow you are */
     const downhill = !floorAt(L, p.pos[0], p.pos[2], p.pos[1] + 0.1).flat && Math.hypot(gx, gz) > 0.22 && v[0] * gx + v[2] * gz <= 0.01;
@@ -120,6 +130,8 @@ function step(G, inp, dt) {
     if (before >= 28 && p.grip < 28) say('tired');
     p.face = Math.atan2(w.n[0], w.n[1]);
     if (p.grip <= 0 || slideP) { if (p.grip <= 0) { p.grip = 0; p.spent = true; say('slip'); } p.climbing = false; p.noGrab = 0.4; v[0] = w.n[0] * 2; v[2] = w.n[1] * 2; }
+  } else if (p.roll > 0) {
+    p.rollV = Math.max(M.run, p.rollV - 14 * dt); v[0] = p.rollDir[0] * p.rollV; v[2] = p.rollDir[1] * p.rollV;
   } else if (p.grounded && p.sliding) {
     const [gx, gz] = slopeAt(L, p.pos[0], p.pos[2]), flat = floorAt(L, p.pos[0], p.pos[2], p.pos[1]).flat;
     if (!flat) { v[0] -= gx * M.gravity * 1.25 * dt; v[2] -= gz * M.gravity * 1.25 * dt; }
@@ -146,7 +158,7 @@ function step(G, inp, dt) {
   if (p.buffer > 0) {
     if (p.climbing) {          /* kick off the wall */
       const n = p.wall.n; v[0] = n[0] * M.kickOut; v[2] = n[1] * M.kickOut; v[1] = M.kickUp; p.climbing = false; p.noGrab = 0.18; p.lock = 0.22; p.grip = Math.max(0, p.grip - M.kickCost); p.face = Math.atan2(-n[0], -n[1]); p.flip = 0.45; p.buffer = 0; say('kick');
-    } else if (p.grounded || p.coyote > 0) { v[1] = M.jump + (p.sliding ? 1.5 : 0); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; say('jump'); }
+    } else if (p.grounded || p.coyote > 0) { v[1] = M.jump + (p.sliding ? 1.5 : 0); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; p.roll = 0; say('jump'); }
   }
 
   if (!p.climbing && !p.grounded) { v[1] -= (v[1] > 0 && inp.jump ? M.gravity : M.fall) * dt; v[1] = Math.max(v[1], -45); }
@@ -163,13 +175,13 @@ function step(G, inp, dt) {
   else if (p.pos[1] < f.y) { p.pos[1] = f.y; p.grounded = true; v[1] = 0; }
   else { if (was && p.sliding && v[1] <= 0) { const [gx, gz] = slopeAt(L, p.pos[0] - v[0] * 0.08, p.pos[2] - v[2] * 0.08); v[1] = Math.max(0, gx * v[0] + gz * v[2]) * 0.8; if (v[1] > 2) say('air'); } p.grounded = false; }
 
-  if (p.grounded) { p.grip = Math.min(M.grip, p.grip + 90 * dt); p.spent = false; if (!was && p.airT > 0.2) say('land', { v: fell }); p.climbing = false; p.coyote = M.coyote; p.airT = 0; }
+  if (p.grounded) { p.grip = Math.min(M.grip, p.grip + 90 * dt); p.spent = false; p.airRolled = false; if (!was && p.airT > 0.2) say('land', { v: fell }); p.climbing = false; p.coyote = M.coyote; p.airT = 0; }
   else { p.coyote = Math.max(0, p.coyote - dt); p.airT += dt; if (was) p.coyote = M.coyote; }
 
   /* grab walls: jump at one, or run at it and keep pushing */
   if (wall) {
     const into = -(wx * wall.n[0] + wz * wall.n[1]);
-    if (!p.climbing && !p.spent && p.noGrab <= 0 && into > 0.35 && wall.top > p.pos[1] + 1 && (!p.grounded || (p.stick += dt) > 0.08)) { p.climbing = true; p.wall = wall; p.grounded = false; p.sliding = false; v[1] = 0; p.pos[1] = Math.max(p.pos[1], floorAt(L, p.pos[0], p.pos[2], p.pos[1]).y + 0.35); p.pull = Math.floor(p.pull) + 0.02; say('grab'); }
+    if (!p.climbing && p.roll <= 0 && !p.spent && p.noGrab <= 0 && into > 0.35 && wall.top > p.pos[1] + 1 && (!p.grounded || (p.stick += dt) > 0.08)) { p.climbing = true; p.wall = wall; p.grounded = false; p.sliding = false; v[1] = 0; p.pos[1] = Math.max(p.pos[1], floorAt(L, p.pos[0], p.pos[2], p.pos[1]).y + 0.35); p.pull = Math.floor(p.pull) + 0.02; say('grab'); }
     else if (p.climbing) p.wall = wall;
     if (p.sliding && into <= 0.35) { const d = v[0] * wall.n[0] + v[2] * wall.n[1]; if (d < 0) { v[0] -= wall.n[0] * d; v[2] -= wall.n[1] * d; } }
   } else p.stick = 0;

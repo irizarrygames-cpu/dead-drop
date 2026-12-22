@@ -155,7 +155,8 @@ const HIP = 0.6;
 function pose(p, t) {
   const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, ls: [0.12, 0.12], long: [1, 1], prone: 0 };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
-  if (p.flip > 0) { q.spin = -(1 - p.flip / 0.45) * 6.283; q.a = [[1.4, 0.3], [1.4, 0.3]]; q.e = [1.6, 1.6]; q.l = [1.9, 1.9]; q.k = [-2.2, -2.2]; }
+  if (p.roll > 0) { const k = 1 - p.roll / M.rollT; q.y = 0.46; q.spin = -(k * k * (3 - 2 * k)) * 6.283; q.lean = -0.9; q.head = -0.55; q.a = [[1.35, 0.2], [1.35, 0.2]]; q.e = [1.9, 1.9]; q.l = [2.15, 2.15]; q.k = [-2.4, -2.4]; }
+  else if (p.flip > 0) { q.spin = -(1 - p.flip / 0.45) * 6.283; q.a = [[1.4, 0.3], [1.4, 0.3]]; q.e = [1.6, 1.6]; q.l = [1.9, 1.9]; q.k = [-2.2, -2.2]; }
   else if (p.mantle) { const m = p.mantle.t, push = clamp(m / 0.65, 0, 1), knee = Math.sin(clamp((m - 0.4) / 0.6, 0, 1) * Math.PI); q.lean = -0.2 - Math.sin(m * Math.PI) * 0.9; q.head = 0.5 * (1 - m); q.a = [[2.9 - push * 2.3, 0.35], [2.9 - push * 2.3, 0.35]]; q.e = [Math.sin(push * Math.PI) * 1.8, Math.sin(push * Math.PI) * 1.8]; q.l = [0.45 + knee * 1.7, 0.3]; q.k = [-0.7 - knee * 1.5, -0.6]; }
   else if (p.climbing) {
     const k = p.pull % 1, hand = Math.floor(p.pull) % 2, ease = x => x * x * (3 - 2 * x), r = k < 0.35 ? ease(k / 0.35) : 1 - ease((k - 0.35) / 0.65), shake = p.grip < 28 ? Math.sin(t * 47) * 0.09 : 0;
@@ -299,6 +300,7 @@ function react(e) {
   if (e.k === 'kick') { beep(340, 960, 0.14, 'square', 0.06); puff(8); }
   if (e.k === 'land') { beep(150, 50, 0.12, 'sine', 0.2); puff(Math.min(20, e.v), 'dust', 6, 0.8); puff(Math.min(10, e.v / 2), 'grass', 5, 4); shake = Math.max(shake, clamp((e.v - 12) / 30, 0, 0.8)); shown.stretch = 1 - clamp(e.v / 75, 0.08, 0.35); }
   if (e.k === 'slide') { beep(520, 160, 0.25, 'sawtooth', 0.04); puff(14, 'dust', 5); puff(8, 'grass', 6, 4); }
+  if (e.k === 'roll') { beep(420, 110, 0.22, 'sawtooth', 0.05); puff(12, 'dust', 5, 1); puff(5, 'grass', 4, 3); }
   if (e.k === 'slideEnd') { held.slide = false; document.getElementById('slide').classList.remove('on'); puff(5); }
   if (e.k === 'boost') { beep(200, 900, 0.22, 'square', 0.05); shake = Math.max(shake, 0.25); }
   if (e.k === 'air') { puff(10, 'grass', 4, 3); puff(6, 'white', 2, 1, 0.3); }
@@ -316,6 +318,7 @@ const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.2
 /* Shift sprints, Ctrl or C slides. F is full screen, where Ctrl+W can be kept from closing the tab */
 function fullscreen() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'ControlLeft', 'ControlRight']).catch(() => {}); }).catch(() => {}); }
 addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(seed + 1); if (e.code === 'KeyF') fullscreen(); });
+addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keyup', e => { keys[e.code] = false; });
 /* Ctrl+W closes a browser tab and no page can stop that, so at least ask first */
 addEventListener('beforeunload', e => { if (keys.ControlLeft || keys.ControlRight) { e.preventDefault(); e.returnValue = ''; } });
@@ -325,6 +328,7 @@ canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') { touchPlay = true; document.body.classList.add('touch'); /* two fingers put down together are a pinch, wherever they land */
     if (stick.id !== null && !stick.x && !stick.y && performance.now() - stick.at < 250) { looks.set(stick.id, [stick.bx, stick.by]); stick.id = null; stickEl.style.display = 'none'; looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
     if (e.clientX < innerWidth * 0.45 && stick.id === null && !looks.size) { stick.at = performance.now(); stick.id = e.pointerId; stick.bx = e.clientX; stick.by = e.clientY; stickEl.style.display = 'block'; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; knob.style.transform = ''; } else looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  if (e.button === 2) { tapped.roll = true; return; }
   drag = [e.clientX, e.clientY]; if (canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* drag to look instead */ } }
 });
 addEventListener('pointermove', e => {
@@ -344,6 +348,7 @@ addEventListener('pointermove', e => {
 });
 const lift = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; } looks.delete(e.pointerId); drag = null; };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+document.getElementById('roll').addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.roll = true; });
 const jumpEl = document.getElementById('jump'), slideEl = document.getElementById('slide');
 jumpEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.jump = true; tapped.jump = true; jumpEl.classList.add('on'); jumpEl.setPointerCapture(e.pointerId); });
 for (const ev of ['pointerup', 'pointercancel']) jumpEl.addEventListener(ev, () => { held.jump = false; jumpEl.classList.remove('on'); });
@@ -359,7 +364,7 @@ addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.del
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
   mx: clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y, -1, 1), yaw,
-  jump: down('Space') || held.jump || !!tapped.jump, sprint: !!(keys.ShiftLeft || keys.ShiftRight), slide: down('ControlLeft') || down('ControlRight') || down('KeyC') || held.slide || !!tapped.slide
+  jump: down('Space') || held.jump || !!tapped.jump, sprint: !!(keys.ShiftLeft || keys.ShiftRight), roll: down('KeyQ') || !!tapped.roll, slide: down('ControlLeft') || down('ControlRight') || down('KeyC') || held.slide || !!tapped.slide
 });
 
 /* ---------- drawing ---------- */
@@ -441,6 +446,6 @@ function tick(dt) {
   render(dt, p);
 }
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
-help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · V camera · SCROLL zoom · F full screen · N new map';
+help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · SCROLL zoom · F full screen · N new map';
 window.ARENA = { zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 requestAnimationFrame(frame);
