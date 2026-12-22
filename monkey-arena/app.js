@@ -294,9 +294,13 @@ function react(e) {
 const keys = {}, stick = { id: null, x: 0, y: 0, bx: 0, by: 0 }, held = { jump: false, slide: false }, looks = new Map(), stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
 let tapped = {}, drag = null, looked = 9, touchPlay = false;
 const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
-addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code)) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(seed + 1); });
-addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; looks.clear(); for (const el of document.querySelectorAll('.btn')) el.classList.remove('on'); });
+/* sprint: tap Ctrl to switch it on or off, or hold it */
+let sprintOn = false, ctrlAt = 0;
+addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(seed + 1); if (/Control/.test(e.code)) { sprintOn = !sprintOn; ctrlAt = performance.now(); } });
+addEventListener('keyup', e => { keys[e.code] = false; if (/Control/.test(e.code) && performance.now() - ctrlAt > 280) sprintOn = false; });
+/* Ctrl+W closes a browser tab and no page can stop that, so at least ask first */
+addEventListener('beforeunload', e => { if (keys.ControlLeft || keys.ControlRight || sprintOn) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; sprintOn = false; stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; looks.clear(); for (const el of document.querySelectorAll('.btn')) el.classList.remove('on'); });
 canvas.addEventListener('pointerdown', e => {
   wake(); e.preventDefault();
   if (e.pointerType === 'touch') { touchPlay = true; document.body.classList.add('touch'); if (e.clientX < innerWidth * 0.45 && stick.id === null) { stick.id = e.pointerId; stick.bx = e.clientX; stick.by = e.clientY; stickEl.style.display = 'block'; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; knob.style.transform = ''; } else looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
@@ -322,7 +326,7 @@ document.getElementById('map').addEventListener('pointerdown', () => newMap(seed
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
   mx: clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y, -1, 1), yaw,
-  jump: down('Space') || held.jump || !!tapped.jump, slide: down('ShiftLeft') || down('ShiftRight') || down('KeyC') || held.slide || !!tapped.slide
+  jump: down('Space') || held.jump || !!tapped.jump, sprint: sprintOn || !!(keys.ControlLeft || keys.ControlRight), slide: down('ShiftLeft') || down('ShiftRight') || down('KeyC') || held.slide || !!tapped.slide
 });
 
 /* ---------- drawing ---------- */
@@ -395,13 +399,14 @@ function tick(dt) {
   }
   while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); Arena.step(G, input(), M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
   slideFx(dt);
-  const s = Math.hypot(G.p.vel[0], G.p.vel[2]); speedEl.style.opacity = s > 15 ? 1 : 0; if (s > 15) speedEl.textContent = Math.round(s * 3.6) + ' KM/H';
+  if (G.p.grounded && !G.p.sliding && Math.hypot(G.p.vel[0], G.p.vel[2]) > 13 && Math.random() < dt * 22) puff(1, 'dust', 1.5, 1, 0.4);
+  const s = Math.hypot(G.p.vel[0], G.p.vel[2]); speedEl.style.opacity = s > 18 ? 1 : 0; if (s > 18) speedEl.textContent = Math.round(s * 3.6) + ' KM/H';
   for (let i = trail.length - 1; i >= 0; i--) if ((trail[i].t += dt) > 2.2) trail.splice(i, 1);
   for (let i = fx.length - 1; i >= 0; i--) { const q = fx[i]; q.t += dt; if (q.t > q.life) { fx.splice(i, 1); continue; } q.v[1] -= (q.kind === 'dust' ? 2 : 14) * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; }
   const a = acc / M.tick, p = prev ? Object.assign({}, G.p, { pos: G.p.pos.map((v, i) => lerp(prev[i], v, a)) }) : G.p;
   render(dt, p);
 }
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
-help.textContent = 'WASD run · SPACE jump · run into a wall or tree to climb · SPACE on a wall to kick off · SHIFT slide · V camera · N new map';
+help.textContent = 'WASD run · SPACE jump · CTRL sprint (tap or hold) · run into a wall or tree to climb · SPACE on a wall to kick off · SHIFT slide · V camera · N new map';
 window.ARENA = { get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 requestAnimationFrame(frame);

@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const HALF = 70, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 7.5, slip: 3, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideTurn: 3.2, tick: 1 / 120 };
+const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 7.5, slip: 3, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideTurn: 3.2, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
@@ -91,7 +91,7 @@ function step(G, inp, dt) {
   if (p.climbing) {
     const w = p.wall, into = -(wx * w.n[0] + wz * w.n[1]);
     v[0] = -w.n[0] * 2; v[2] = -w.n[1] * 2;
-    v[1] = into > 0.25 ? M.climb : into < -0.6 ? -M.climb : -M.slip;
+    v[1] = into > 0.25 ? M.climb * (inp.sprint ? 1.45 : 1) : into < -0.6 ? -M.climb : -M.slip;
     /* sidle along the wall */
     const along = wx * -w.n[1] + wz * w.n[0]; v[0] += -w.n[1] * along * 4; v[2] += w.n[0] * along * 4;
     p.face = Math.atan2(w.n[0], w.n[1]); p.stride += Math.abs(v[1]) * dt * 1.6;
@@ -107,7 +107,7 @@ function step(G, inp, dt) {
   } else if (p.lock <= 0) {          /* just after a wall kick the stick waits, so the kick is never cancelled */
     const acc = (p.grounded ? (wl > 0.05 ? M.accel : M.friction) : M.air) * dt, speed = Math.hypot(v[0], v[2]);
     /* in the air you keep speed you earned from a slide; the stick only turns it */
-    const top = p.grounded ? M.run : Math.max(M.run, speed);
+    const pace = inp.sprint ? M.sprint : M.run, top = p.grounded ? pace : Math.max(pace, speed);
     if (wl > 0.05 && speed > 3) {
       /* a gentle turn swings your speed round; a sharp about-face still skids and goes */
       const have = Math.atan2(v[2], v[0]), gap = Math.atan2(Math.sin(Math.atan2(wz, wx) - have), Math.cos(Math.atan2(wz, wx) - have));
