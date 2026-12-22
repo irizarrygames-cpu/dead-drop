@@ -151,22 +151,89 @@ const MONKEY = {
   })
 };
 const HIP = 0.6;
+/* ---------- climbing: hands and feet take hold of real spots on the wall ---------- */
+const ARM = [0.42, 0.5], LEG = [0.22, 0.29];
+const point = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+/* a limb segment from a towards b (the mesh hangs down its own -y), its back turned to `back` */
+function segment(a, b, len, back) {
+  const yv = times(sub(a, b), 1 / len), u = norm(yv); let z = sub(back, times(u, back[0] * u[0] + back[1] * u[1] + back[2] * u[2])); z = norm(Math.hypot(...z) < 0.01 ? [u[1], -u[0], 0] : z);
+  const x = cross(u, z);
+  return new Float32Array([x[0], x[1], x[2], 0, yv[0], yv[1], yv[2], 0, z[0], z[1], z[2], 0, a[0], a[1], a[2], 1]);
+}
+/* two bones from a root to a target, the joint bending towards `pole` */
+function reach(root, target, [l1, l2], pole) {
+  const d = sub(target, root), dist = Math.hypot(...d) || 1e-4, dir = times(d, 1 / dist), stretch = clamp(dist / ((l1 + l2) * 0.98), 1, 1.75), a = l1 * stretch, b = l2 * stretch, far = Math.min(dist, (a + b) * 0.999);
+  const along = (a * a - b * b + far * far) / (2 * far), off = Math.sqrt(Math.max(0, a * a - along * along));
+  const side = norm(sub(pole, times(dir, pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2])));
+  return add(add(root, times(dir, along)), times(side, off));
+}
+/* the spot on the wall a given distance sideways of him, at a given height, standing `proud` of the surface */
+function wallSpot(p, n, top, side, y, proud) {
+  const L = G.L, tx = -n[1], tz = n[0];
+  let x = p.pos[0] - n[0] * Arena.R + tx * side, z = p.pos[2] - n[1] * Arena.R + tz * side;
+  const trunk = L.cyls.find(c => Math.hypot(p.pos[0] - c.x, p.pos[2] - c.z) < c.r + Arena.R + 0.15 && p.pos[1] < c.y1);
+  if (trunk) { const k = (trunk.r + proud) / (Math.hypot(x - trunk.x, z - trunk.z) || 1); x = trunk.x + (x - trunk.x) * k; z = trunk.z + (z - trunk.z) * k; }
+  else {
+    const box = L.boxes.find(b => p.pos[0] > b.x0 - Arena.R - 0.15 && p.pos[0] < b.x1 + Arena.R + 0.15 && p.pos[2] > b.z0 - Arena.R - 0.15 && p.pos[2] < b.z1 + Arena.R + 0.15 && p.pos[1] < b.y1);
+    if (box) { if (n[0]) z = clamp(z, box.z0 + 0.1, box.z1 - 0.1); else x = clamp(x, box.x0 + 0.1, box.x1 - 0.1); }
+    x += n[0] * proud; z += n[1] * proud;
+  }
+  return [x, Math.min(y, top + 0.04), z];
+}
+function gripWall(out, p, chest, root) {
+  const n = p.mantle ? p.mantle.n : p.wall.n, top = p.mantle ? p.mantle.top : p.wall.top, away = [n[0], 0, n[1]], tan = [-n[1], 0, n[0]], y = p.pos[1];
+  const body = view === 1 ? out.filter(([mesh]) => mesh !== MONKEY.head) : out;
+  if (!p.mantle) for (const [, m] of body) { m[12] += n[0] * 0.1; m[14] += n[1] * 0.1; }          /* room for his nose */
+  /* which shoulder is on which side depends on the way he faces: s = -1 is his left, and tan points to his left */
+  const spot = (s, h, proud) => wallSpot(p, n, top, -s * (proud > 0.12 ? 0.66 : 0.36), h, proud);
+  let g = shown.grip;
+  const cyc = Math.floor(p.pull), k = p.pull % 1;
+  if (!g) g = shown.grip = { cyc, hands: [-1, 1].map((s, i) => ({ cur: spot(s, y + 1.85 - i * 0.45, 0.17), from: null })), feet: [-1, 1].map((s, i) => ({ cur: spot(s * 0.8, y + 0.1 + i * 0.25, 0.1), from: null })) };
+  if (cyc !== g.cyc) { g.cyc = cyc; const h = cyc % 2; g.hands[h].from = g.hands[h].cur.slice(); g.feet[1 - h].from = g.feet[1 - h].cur.slice(); }
+  const move = (limb, s, goalY, proud, lo, hi, width) => {
+    if (limb.from) {          /* letting go, swinging up off the wall, and taking hold again */
+      const u = clamp(k / 0.4, 0, 1), e = u * u * (3 - 2 * u), to = wallSpot(p, n, top, -s * width, goalY, proud), lift = Math.sin(u * Math.PI) * 0.16;
+      limb.cur = [lerp(limb.from[0], to[0], e) + n[0] * lift, lerp(limb.from[1], to[1], e), lerp(limb.from[2], to[2], e) + n[1] * lift];
+      if (u >= 1) limb.from = null;
+    } else {          /* holding: it stays put while the body moves past it, until it is out of reach */
+      const want = wallSpot(p, n, top, -s * width, clamp(limb.cur[1], y + lo, y + hi), proud);
+      if (Math.hypot(limb.cur[0] - want[0], limb.cur[2] - want[2]) > 0.55 || limb.cur[1] < y + lo || limb.cur[1] > y + hi) limb.cur = want;
+    }
+    return limb.cur;
+  };
+  const limbs = [];
+  [-1, 1].forEach((s, i) => {
+    const sh = point(chest, s * 0.52, 0.58, -0.04);
+    let hand;
+    if (p.mantle) {          /* both hands on the lip, pushing down as he comes up over it */
+      const lip = wallSpot({ pos: [p.mantle.x0, p.mantle.y0, p.mantle.z0] }, n, top, -s * 0.42, top + 0.04, -0.06), down = [sh[0] - n[0] * 0.2, Math.max(top + 0.12, sh[1] - 0.85), sh[2] - n[1] * 0.2], let_go = clamp((p.mantle.t - 0.72) / 0.28, 0, 1);
+      hand = lip.map((v, j) => lerp(v, down[j], let_go));
+    } else hand = move(g.hands[i], s, y + 2.15, 0.17, 0.85, 2.3, 0.66);
+    const elbow = reach(sh, hand, ARM, add(add(times(tan, -s), [0, -0.7, 0]), times(away, 0.6)));
+    limbs.push([MONKEY.upper, segment(sh, elbow, ARM[0], away)], [MONKEY.fore, segment(elbow, hand, ARM[1], away)]);
+    const hip = point(root, s * 0.21, -0.04, 0.05);
+    let foot;
+    if (p.mantle) { const knee = Math.sin(clamp((p.mantle.t - 0.35) / 0.65, 0, 1) * Math.PI); foot = [hip[0] - n[0] * (0.1 + knee * 0.3), hip[1] - 0.46 + knee * 0.35 * (i ? 1 : 0.2), hip[2] - n[1] * (0.1 + knee * 0.3)]; }
+    else foot = move(g.feet[i], s, y + 0.42, 0.1, -0.08, 0.5, 0.34);
+    const knee = reach(hip, foot, LEG, add(add(times(tan, -s), [0, 0.25, 0]), times(away, 0.5)));
+    limbs.push([MONKEY.thigh, segment(hip, knee, LEG[0], away)], [MONKEY.shin, segment(knee, foot, LEG[1], away)]);
+  });
+  return body.concat(limbs);
+}
 /* where every joint is. a: arm swing and spread, e: elbow, l: leg, k: knee */
 function pose(p, t) {
-  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, ls: [0.12, 0.12], long: [1, 1], prone: 0 };
+  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, headY: 0, ls: [0.12, 0.12], long: [1, 1], prone: 0 };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
-  if (p.roll > 0) { const k = 1 - p.roll / M.rollT; q.y = 0.46; q.spin = -(k * k * (3 - 2 * k)) * 6.283; q.lean = -0.9; q.head = -0.55; q.a = [[1.35, 0.2], [1.35, 0.2]]; q.e = [1.9, 1.9]; q.l = [2.15, 2.15]; q.k = [-2.4, -2.4]; }
+  if (p.roll > 0) {          /* a real tumble: dive onto the hands, curl up and go over one shoulder, come up on the feet */
+    const k = 1 - p.roll / M.rollT, turn = clamp((k - 0.1) / 0.76, 0, 1), tuck = Math.min(1, k / 0.2, (1 - k) / 0.22), mixT = (a, b) => a + (b - a) * tuck;
+    q.spin = -(turn * 0.6 + turn * turn * (3 - 2 * turn) * 0.4) * 6.283; q.roll = Math.sin(turn * Math.PI) * 0.42;
+    q.y = mixT(0.52, 0.34); q.lean = mixT(-0.6, -1.25); q.head = mixT(0.2, -0.75);
+    const arm = k < 0.2 ? 1.9 : 1.15; q.a = [[mixT(0.8, arm), 0.3], [mixT(0.8, arm), 0.3]]; q.e = [mixT(0.3, 1.7), mixT(0.3, 1.7)]; q.l = [mixT(0.5, 2), mixT(0.5, 2.3)]; q.k = [mixT(-0.7, -2.3), mixT(-0.7, -2.5)]; q.ls = [0.2, 0.2]; }
   else if (p.flip > 0) { q.spin = -(1 - p.flip / 0.45) * 6.283; q.a = [[1.4, 0.3], [1.4, 0.3]]; q.e = [1.6, 1.6]; q.l = [1.9, 1.9]; q.k = [-2.2, -2.2]; }
   else if (p.mantle) { const m = p.mantle.t, push = clamp(m / 0.7, 0, 1), knee = Math.sin(clamp((m - 0.4) / 0.6, 0, 1) * Math.PI); q.lean = -0.2 - Math.sin(m * Math.PI) * 0.9; q.head = 0.5 * (1 - m); q.a = [[2.9 - push * 2.3, 0.35], [2.9 - push * 2.3, 0.35]]; q.e = [Math.sin(push * Math.PI) * 1.8, Math.sin(push * Math.PI) * 1.8]; q.l = [0.45 + knee * 1.7, 0.3]; q.k = [-0.7 - knee * 1.5, -0.6]; }
   else if (p.climbing) {
-    const k = p.pull % 1, hand = Math.floor(p.pull) % 2, ease = x => x * x * (3 - 2 * x), r = k < 0.35 ? ease(k / 0.35) : 1 - ease((k - 0.35) / 0.65), shake = p.grip < 28 ? Math.sin(t * 47) * 0.09 : 0;
-    q.lean = 0.06 - (1 - r) * 0.1 + shake; q.head = 0.35 * r + 0.1 + shake; q.y = HIP - 0.08 * r; q.roll = (hand ? -1 : 1) * r * 0.14 + shake * 0.6;
-    /* arms and legs thrown wide: overhead a minus spread is what points outwards */
-    for (const i of [0, 1]) { const me = i === hand, u = me ? r : 0, step = me ? 0 : r;
-      q.a[i] = [2.6 + u * 0.5, -(0.85 - u * 0.45)]; q.e[i] = 0.55 - u * 0.5 + (me ? 0 : shake); q.long[i] = 1.08 + u * 0.3;
-      q.l[i] = 0.15 + step * 0.85; q.k[i] = -0.4 - step * 1.1; q.ls[i] = 0.55 + step * 0.4;
-      if (view === 1) { q.a[i] = [1.85 + u * 0.65, 0.12]; q.e[i] = 0.45 - u * 0.35; q.long[i] = 1 + u * 0.1; } }
-  }
+    const k = p.pull % 1, hand = Math.floor(p.pull) % 2 ? 1 : -1, r = k < 0.35 ? Math.sin(k / 0.35 * Math.PI / 2) : 1 - (k - 0.35) / 0.65, shake = p.grip < 28 ? Math.sin(t * 47) * 0.05 : 0;
+    q.lean = -0.12 + shake; q.head = 0.5 + shake; q.headY = -hand * r * 0.35; q.y = HIP - 0.04; q.roll = -hand * r * 0.1 + shake; }
   else if (p.sliding) {          /* the goal celebration: down on his knees, leaning back, arms flung up in a V */
     const w = Math.sin(t * 11) * 0.05;
     q.y = 0.4; q.lean = 0.48; q.head = -0.22 + w; q.a = [[0.1 + w, 2.15], [0.1 - w, 2.15]]; q.e = [0.3, 0.3]; q.long = [1.08, 1.08]; q.l = [0.42, 0.42]; q.k = [-2, -2]; q.ls = [0.34, 0.34]; }
@@ -183,7 +250,7 @@ function pose(p, t) {
 }
 const shown = { q: null, stretch: 1, face: 0 };
 /* the bits of him that stick out furthest, in each part's own space */
-const TIPS = new Map([[MONKEY.fore, [[0, -0.66, -0.16], [0, -0.45, -0.24], [0.2, -0.49, 0], [-0.2, -0.49, 0], [0, -0.45, 0.17]]], [MONKEY.head, [[0, -0.02, -0.44], [0, 0.52, 0.05], [0.36, 0.17, 0], [-0.36, 0.17, 0]]], [MONKEY.shin, [[0, -0.34, -0.34], [0, -0.34, 0.1]]], [MONKEY.upper, [[0, -0.42, 0]]], [MONKEY.torso, [[0.52, 0.5, 0], [-0.52, 0.5, 0], [0, 0.5, -0.38], [0, 0.5, 0.38]]]]);
+const TIPS = new Map([[MONKEY.fore, [[0, -0.66, -0.16], [0, -0.45, -0.24], [0.2, -0.49, 0], [-0.2, -0.49, 0], [0, -0.45, 0.17]]], [MONKEY.head, [[0, -0.02, -0.44], [0, 0.52, 0.05], [0.36, 0.17, 0], [-0.36, 0.17, 0]]], [MONKEY.shin, [[0, -0.34, -0.34], [0, -0.34, 0.1]]], [MONKEY.upper, [[0, -0.42, 0]]], [MONKEY.torso, [[0.52, 0.5, 0], [-0.52, 0.5, 0], [0, 0.5, -0.38], [0, 0.5, 0.38], [0, 0.9, 0.05], [0, 0.18, 0.3]]], [MONKEY.hips, [[0, 0, 0.29], [0, -0.22, 0]]]]);
 const tipPoints = parts => { const out = []; for (const [mesh, m] of parts) for (const [x, y, z] of TIPS.get(mesh) || []) out.push([m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]); return out; };
 /* slide the whole drawing of him clear of whatever any tip is poking into */
 function unclip(parts, p) {
@@ -215,7 +282,7 @@ function monkeyParts(p, t, dt) {
   const k = 1 - Math.exp(-(p.climbing || p.mantle ? 14 : 26) * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
   const mix = (a, b) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : lerp(a, b, k);
-  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll), ls: mix(shown.q.ls, want.ls), long: mix(shown.q.long, want.long), prone: mix(shown.q.prone, want.prone) };
+  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll), headY: mix(shown.q.headY, want.headY), ls: mix(shown.q.ls, want.ls), long: mix(shown.q.long, want.long), prone: mix(shown.q.prone, want.prone) };
   shown.stretch = lerp(shown.stretch, p.grounded || p.climbing || p.mantle ? 1 : clamp(1 + Math.abs(p.vel[1]) * 0.008, 1, 1.18), 1 - Math.exp(-14 * dt));
   if (view === 1 && !p.climbing && !p.mantle) shown.face = yaw;          /* first person: your body turns with you */
   else shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-28 * dt));
@@ -225,12 +292,14 @@ function monkeyParts(p, t, dt) {
   if (p.sliding && p.grounded && !Arena.floorAt(G.L, p.pos[0], p.pos[2], p.pos[1] + 0.1).flat) { const fx2 = -Math.sin(shown.face) * 0.9, fz2 = -Math.cos(shown.face) * 0.9; tilt = Math.atan((Arena.height(G.L, p.pos[0] + fx2, p.pos[2] + fz2) - Arena.height(G.L, p.pos[0] - fx2, p.pos[2] - fz2)) / 1.8); }
   shown.tilt = lerp(shown.tilt || 0, tilt, 1 - Math.exp(-14 * dt));
   let root = chain(trans(p.pos[0], p.pos[1], p.pos[2]), ry(shown.face), rx(shown.tilt), scale(wide, st, wide), trans(0, q.y, 0));
-  if (q.spin) root = chain(root, trans(0, 0.3, 0), rx(q.spin), trans(0, -0.3, 0));
+  if (q.spin) root = chain(root, trans(0, 0.34, -0.16), rx(q.spin), trans(0, -0.34, 0.16));
   shown.bank = lerp(shown.bank || 0, p.sliding ? clamp(p.turn, -1, 1) * 0.5 : 0, 1 - Math.exp(-12 * dt));
   root = chain(root, trans(0, -q.y, 0), rz(shown.bank + q.roll), trans(0, q.y, 0));
   if (q.prone) root = chain(root, rx(q.prone));
   const chest = chain(root, rx(q.lean));
-  out.push([MONKEY.hips, chain(root, rx(q.lean * 0.4))], [MONKEY.torso, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), rx(q.head))]);
+  out.push([MONKEY.hips, chain(root, rx(q.lean * 0.4))], [MONKEY.torso, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), ry(q.headY), rx(q.head))]);
+  if (p.climbing || p.mantle) return gripWall(out, p, chest, root);
+  shown.grip = null;
   [-1, 1].forEach((s, i) => {
     const sh = chain(chest, trans(s * 0.56, 0.6, -0.04), rz(s * q.a[i][1]), rx(q.a[i][0]), scale(1, q.long[i], 1));
     out.push([MONKEY.upper, sh], [MONKEY.fore, chain(sh, trans(0, -0.42, 0), rx(q.e[i]))]);
@@ -241,6 +310,11 @@ function monkeyParts(p, t, dt) {
     const back = p.climbing ? 0 : 0.34, bx = Math.sin(shown.face) * back, bz = Math.cos(shown.face) * back, own = out.filter(([mesh]) => mesh !== MONKEY.head);
     for (const [, m] of own) { m[12] += bx; m[14] += bz; }
     return unclip(own, p);
+  }
+  if (p.roll > 0 && p.grounded) {
+    let low = 99; for (const q2 of tipPoints(out)) low = Math.min(low, q2[1]);
+    const k = 1 - p.roll / M.rollT, contact = Math.min(1, k / 0.15, (1 - k) / 0.2), lift = (p.pos[1] + 0.03 - low) * contact;
+    for (const [, m] of out) m[13] += lift;
   }
   return unclip(out, p);
 }
