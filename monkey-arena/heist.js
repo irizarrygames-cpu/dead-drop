@@ -8,6 +8,9 @@ const RULES = { goal: 10, time: 240, final: 60, respawn: 6, homeR: 7, pileR: 3.2
 /* a person's gorilla: every attack has its own recovery and costs breath. Breath comes back fast on the move and
    slowly standing still, and swinging again without having moved costs much more. */
 const GKEYS = { cd: { swat: 2, slam: 3.8, grab: 3.2, spin: 4.5, leap: 4, roar: 14, rock: 11, clap: 12, charge: 13 }, cost: { swat: 20, slam: 32, grab: 24, spin: 34, leap: 22, roar: 0, rock: 40, clap: 42, charge: 44 }, rest: 3.5, move: 13, planted: 2, walk: 3.5 };
+/* he may not camp the bananas: after `stay` seconds in the circle he is blown out of it. The count only starts again
+   once he has been outside for `away` seconds. */
+const RING = { r: 13, stay: 10, away: 3, air: 1.1, land: 31, daze: 0.9 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -85,7 +88,7 @@ function createMatch(seed, theme, humans, gorilla, cast) {          /* cast: nam
     brain(H, chimp);
     H.chimps.push(chimp);
   }
-  H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0, rock: 0, clap: 0, charge: 0 }, walked: 99, denied: 0, special: 15 });
+  H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0, rock: 0, clap: 0, charge: 0 }, walked: 99, denied: 0, special: 15, camp: 0, outside: 0, leaving: false });
   talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
 }
@@ -211,12 +214,29 @@ function shockwave(H, x, z, core, r) {
     else if (d < r && p[1] - y < 1.1 && c.G.p.grounded) { const n = d || 1; smack(H, c, (p[0] - x) / n, (p[2] - z) / n, 15, 13); }          /* jump the shockwave and it misses you */
   }
 }
+function launchGorilla(H) {
+  const g = H.gorilla; if (g.held !== null) { const c = H.chimps[g.held]; c.state = 'alive'; g.held = null; }
+  const d = Math.hypot(g.pos[0], g.pos[2]), a = d > 0.5 ? Math.atan2(g.pos[2], g.pos[0]) : H.rand() * TAU;
+  setState(g, 'flung'); g.from = g.pos.slice(); g.mark = { x: Math.cos(a) * RING.land, z: Math.sin(a) * RING.land, r: 0, core: 0 }; g.vel = [0, 0, 0]; g.camp = 0; g.outside = 0; g.leaving = false; g.target = null;
+  H.events.push({ k: 'launched', pos: g.from.slice() }); talk(H, bot(H), 'score', 0.6);
+}
 function stepGorilla(H, dt) {
   const g = H.gorilla, gy = () => A.height(H.L, g.pos[0], g.pos[2]);
   g.t += dt; g.special = Math.max(0, g.special - dt); for (const k in g.cds) g.cds[k] = Math.max(0, g.cds[k] - dt); g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
   const rage = 1 + (H.score / RULES.goal) * 0.16 + (H.final ? 0.08 : 0);          /* the more you take, the angrier he gets */
   let best = null, bs = 0; for (const c of H.chimps) { const s = sees(H, c); if (s > bs) { bs = s; best = c; } }
-  if (g.player && (g.state === 'guard' || g.state === 'chase')) {
+  if (g.state !== 'flung') {
+    if (Math.hypot(g.pos[0], g.pos[2]) < RING.r) { g.camp += dt; g.outside = 0; }
+    else if (g.camp > 0) { g.outside += dt; if (g.outside >= RING.away) { g.camp = 0; g.outside = 0; g.leaving = false; } }
+    if (g.camp >= RING.stay) launchGorilla(H);
+  }
+  if (g.state === 'flung') {
+    const k = Math.min(1, g.t / RING.air), y1 = A.height(H.L, g.mark.x, g.mark.z);
+    g.pos[0] = g.from[0] + (g.mark.x - g.from[0]) * k; g.pos[2] = g.from[2] + (g.mark.z - g.from[2]) * k;
+    g.pos[1] = k < 1 ? g.from[1] + (y1 - g.from[1]) * k + Math.sin(k * Math.PI) * 16 : y1;
+    if (k >= 1 && !g.hit) { g.hit = true; H.events.push({ k: 'slam', pos: [g.mark.x, y1, g.mark.z], r: 7 }); }
+    if (g.t > RING.air + RING.daze) { g.mark = null; setState(g, 'chase'); g.cool = 0.4; }
+  } else if (g.player && (g.state === 'guard' || g.state === 'chase')) {
     g.pos[1] = gy(); const bx = g.pos[0], bz = g.pos[2];
     const inp = g.input || {}, press = k => { const yes = !!inp[k] && !g.was[k]; g.was[k] = !!inp[k]; return yes; };
     const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0), wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0), wl = Math.hypot(wx, wz);
@@ -242,7 +262,9 @@ function stepGorilla(H, dt) {
     g.denied = Math.max(0, g.denied - dt);
   } else if (g.state === 'guard' || g.state === 'chase') {
     g.pos[1] = gy();
-    if (g.roarCool <= 0 && !g.held) { g.roarCool = 26 + H.rand() * 10; attack(H, 'roar'); }
+    if (g.camp > RING.stay - 2.5) g.leaving = true;
+    if (g.leaving) { const a = Math.atan2(g.pos[2], g.pos[0]), out = RING.r + 5; g.state = 'chase'; if (Math.hypot(g.pos[0], g.pos[2]) < out - 1) move(H, [Math.cos(a) * out, 0, Math.sin(a) * out], RULES.run * rage, dt); else g.vel = [0, 0, 0]; }
+    else if (g.roarCool <= 0 && !g.held) { g.roarCool = 26 + H.rand() * 10; attack(H, 'roar'); }
     else if (best && (Math.hypot(best.G.p.pos[0], best.G.p.pos[2]) < RULES.leash + 6)) {
       if (g.target !== best.id) { g.target = best.id; if (!best.player) talk(H, best, 'chased', 0.6, 0.8); H.events.push({ k: 'spotted', id: best.id }); }
       g.state = 'chase';
@@ -332,7 +354,7 @@ function stepGorilla(H, dt) {
     if (!g.hit && g.t > 0.4) { g.hit = true; g.mad = 5; H.events.push({ k: 'roar', pos: g.pos.slice() }); talk(H, bot(H), 'roar', 0.7); }
     if (g.t > WIND.roar) { setState(g, 'chase'); g.cool = 0.5; }
   }
-  if (g.state !== 'leap') { g.pos[1] = gy(); const k = (RULES.leash + 2) / Math.max(RULES.leash + 2, Math.hypot(g.pos[0], g.pos[2])); g.pos[0] *= k; g.pos[2] *= k; }
+  if (g.state !== 'leap' && g.state !== 'flung') { g.pos[1] = gy(); const k = (RULES.leash + 2) / Math.max(RULES.leash + 2, Math.hypot(g.pos[0], g.pos[2])); g.pos[0] *= k; g.pos[2] *= k; }
 }
 
 /* ---------- a computer chimp's thumbs ---------- */
@@ -449,6 +471,6 @@ function end(H, result) {
 function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id, m.line); } }
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
-const API = { GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);

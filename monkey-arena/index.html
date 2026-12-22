@@ -157,7 +157,7 @@ body{-webkit-font-smoothing:none;font-smooth:never}
 #menu .slots{display:grid;grid-template-columns:1fr 1fr;gap:6px}#menu .slots div{border:3px dashed #ffffff44;padding:8px 4px;font-size:10px;text-align:center;color:#ffffff77}#menu .slots div.on{border:3px solid #0b0810;background:var(--brickdark) top left/48px 48px;color:#8dff9a}
 /* the gorilla's buttons */
 
-.gor #mid{bottom:6%}.gor #mid small{font-size:9px}.gor #speed,.gor #grip{display:none}
+.gor #mid{bottom:40px}.gor #mid small{font-size:9px}.gor #speed,.gor #grip{display:none}
 
 /* other writing systems use the phone's own letters; Arabic reads from the right */
 body.sys,body.sys button,body.sys input,body.sys #menu,body.sys #menu *,body.sys #screen *,body.sys #rolldraw *,body.sys #banner,body.sys #mid,body.sys #mid *,body.sys #chat *,body.sys .tag,body.sys .tag *,body.sys .btn,body.sys #team span,body.sys #rotate b{font-family:'ArenaPixel',system-ui,'Noto Sans',sans-serif!important;letter-spacing:0!important}
@@ -255,6 +255,9 @@ body.sys #votemap,body.sys #votemap *{font-family:'ArenaPixel',system-ui,sans-se
 @keyframes slide{from{transform:translateX(120%)}to{transform:none}}
 .touch #left div{font-size:8px;padding:4px 7px}.menu #left{top:8px;bottom:auto}
 body.sys #left div{font-family:'ArenaPixel',system-ui,sans-serif}body.rtl #left div{direction:rtl}
+#menu button.get{position:fixed;right:max(10px,env(safe-area-inset-right));top:10px;display:flex;gap:8px;align-items:center;padding:6px 12px 6px 6px;background:linear-gradient(#63d15a,#63d15a) top/100% 6px no-repeat,var(--wood) top left/48px 48px;border-color:#ffe14a;animation:getme 1.6s ease-in-out infinite}
+#menu button.get img{width:30px;height:30px;image-rendering:pixelated;border:2px solid #0b0810}
+@keyframes getme{50%{box-shadow:0 0 16px #ffe14a,0 4px 0 #0b0810}}
 </style></head>
 <body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
 <div id="breath"><b></b></div>

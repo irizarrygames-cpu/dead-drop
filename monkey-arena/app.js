@@ -57,7 +57,7 @@ void main(){
     float line=step(fract(s),0.05)+step(fract(vW.y/0.9),0.09); c*=(0.82+h(vec3(floor(s),row,1.0))*0.28+h(floor(vW*5.0))*0.14)*(line>0.0?0.66:1.0); }
   else if(vK<3.5){ c*=0.7+h(floor(vW*3.2))*0.55; }                                                        /* leaves */
   else if(vK<4.5){ o=vec4(c,uAlpha); return; }                                                            /* flat: glints, shadows, glowing things */
-  else if(vK>5.5){ float d3=length(vW-uEye); o=vec4(mix(c*1.08,uFog,clamp(1.0-exp(-pow(d3*uDen,1.6)),0.0,0.93)),uAlpha); return; }
+  else if(vK>5.5){ float d3=length(vW-uEye); o=vec4(mix(c*1.08,uFog,clamp(1.0-exp(-pow(d3*uDen,1.6)),0.0,0.93)),uAlpha*0.5); return; }
   else if(vK<5.5){ float d2=length(vW-uEye); o=vec4(mix(c,uFog,clamp(1.0-exp(-pow(d2*uDen*0.6,1.6)),0.0,0.8)),uAlpha); return; }   /* neon and lava: glows through the haze */
   float sun=dot(n,normalize(vec3(-0.45,0.75,0.35)));
   float light=sun>0.55?1.12:sun>0.05?0.9:0.66;
@@ -65,17 +65,17 @@ void main(){
   if(vK<0.5){ float rim=pow(1.0-abs(dot(n,normalize(uEye-vW))),3.0); c+=rim*mix(uFog,vec3(1.0,0.92,0.7),0.55)*0.42; }          /* a bright edge lifts them off the ground */
   c*=0.93+0.07*clamp(vW.y*0.25+0.4,0.0,1.0);
   float d=length(vW-uEye), f=1.0-exp(-pow(d*uDen,1.6));
-  o=vec4(mix(c,uFog,clamp(f,0.0,0.93)),uAlpha);
+  o=vec4(mix(c,uFog,clamp(f,0.0,0.93)),abs(vK-1.25)<0.1?uAlpha*0.5:uAlpha);          /* 1.25: the ground itself */
 }`);
 const fullVS = `out vec2 vUv; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUv=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`;
 const inkProg = program(fullVS, `
-in vec2 vUv; uniform sampler2D uTex; uniform sampler2D uDepth; uniform vec2 uPx; uniform float uInk, uSpeed, uTime; out vec4 o;
+in vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform vec2 uPx; uniform float uInk, uSpeed, uTime; out vec4 o;
 float z(vec2 p){ float d=texture(uDepth,p).r*2.0-1.0; return 2.0*0.06*400.0/(400.06-d*399.94); }
 void main(){
   vec3 c=texture(uTex,vUv).rgb; float m=z(vUv), e=0.0;
   for(int i=0;i<4;i++){ vec2 k=(i==0?vec2(1,0):i==1?vec2(0,1):i==2?vec2(1,1):vec2(1,-1))*uPx*uInk;
-    float a=z(vUv+k), b=z(vUv-k); e=max(e,(a+b-2.0*m)/m); }
-  float ink=smoothstep(0.045,0.09,e)*(1.0-smoothstep(24.0,75.0,m));
+    float a=z(vUv+k), b=z(vUv-k); e=max(e,(2.0/m-1.0/a-1.0/b)*m); }
+  float ink=smoothstep(0.045,0.09,e)*(1.0-smoothstep(24.0,75.0,m))*step(0.75,texture(uTex,vUv).a);
   c=mix(c,vec3(0.02,0.015,0.03),ink);
   /* bright things glow a little, and the colours get a lift */
   vec3 glow=vec3(0.0); for(int i=0;i<8;i++){ float a=float(i)*0.785; vec3 s2=texture(uTex,vUv+vec2(cos(a),sin(a))*uPx*(i%2==0?3.5:6.0)).rgb; glow+=max(s2-0.78,0.0); }
@@ -572,7 +572,7 @@ function buildWorld(L) {
     const x = -HALF + i * CELL, z = -HALF + j * CELL, a = [x, H(i, j), z], b = [x + CELL, H(i + 1, j), z], c = [x + CELL, H(i + 1, j + 1), z + CELL], d = [x, H(i, j + 1), z + CELL];
     for (const tri of [[a, d, b], [b, d, c]]) {
       const y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, k = th === 'city' ? 1 : nearTree((tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][2] + tri[1][2] + tri[2][2]) / 3);
-      let col = [0, 1, 2].map(n => lerp(T.low[n], T.high[n], clamp(y / 9, 0, 1)) * k), kind = 1;
+      let col = [0, 1, 2].map(n => lerp(T.low[n], T.high[n], clamp(y / 9, 0, 1)) * k), kind = 1.25;
       if (th === 'canyon' && Math.max(tri[0][1], tri[1][1], tri[2][1]) - Math.min(tri[0][1], tri[1][1], tri[2][1]) > 0.8) { col = T.stone; kind = 2; }          /* bare rock on the steep drops */
       if (th === 'candy') col = [[0.55, 0.88, 0.62], [0.98, 0.66, 0.78], [0.72, 0.68, 0.96], [0.99, 0.88, 0.55]][(Math.floor((x + 100) / 18) + Math.floor((z + 100) / 18) * 3) % 4].map(v => v * (0.9 + y * 0.015) * k);
       if (th === 'city') { const road = Math.abs(((x + 1) % 21 + 21) % 21 - 10.5) < 2.5 || Math.abs(((z + 1) % 21 + 21) % 21 - 10.5) < 2.5; col = road ? [0.07, 0.07, 0.1] : T.low; }
@@ -650,7 +650,7 @@ function buildWorld(L) {
     if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], T.rock, 0, 6, 3, 0.2, R);
     else if (th === 'space') { if (i % 23 === 1) s.limb([x, y - 0.1, z], [x + R() * 0.3, y + 0.5 + R() * 0.7, z + R() * 0.3], 0.16, 0.02, pick(T.leaf), 5, 5); }
     else if (th === 'city') { if (i % 15 === 1) s.box([x, y + 0.35, z], [0.7, 0.7, 0.7], [0.3, 0.22, 0.18], 2); }
-    else if (th === 'candy') { if (i % 4 === 1) s.box([x, y + 0.08, z], [0.1, 0.1, 0.42], pick([[0.98, 0.3, 0.45], [0.35, 0.6, 0.98], [0.98, 0.85, 0.2], [1, 1, 1]]), 0); }
+    else if (th === 'candy') { if (i % 4 === 1) s.box([x, y + 0.08, z], [0.1, 0.1, 0.42], pick([[0.98, 0.3, 0.45], [0.35, 0.6, 0.98], [0.98, 0.85, 0.2], [1, 1, 1]]), 1.25); }
     else if (th === 'haunted' && i % 37 === 1) s.box([x, y + 1 + R(), z], [0.12, 0.12, 0.12], [0.6, 1, 0.5], 4);
     else if (th === 'beach' && i % 41 === 1) s.blob([x, y + 0.08, z], [0.24, 0.1, 0.24], pick([[0.98, 0.5, 0.35], [0.98, 0.85, 0.75]]), 0, 5, 3);
     else if (i % 31 === 1 && (th === 'jungle' || th === 'beach')) { s.box([x, y + 0.34, z], [0.2, 0.12, 0.2], R() < 0.5 ? [1, 0.82, 0.15] : [1, 0.45, 0.55], 4); s.box([x, y + 0.16, z], [0.05, 0.3, 0.05], T.tuft); }

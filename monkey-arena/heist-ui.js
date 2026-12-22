@@ -278,7 +278,8 @@ window.HeistUI = (() => {
     const redRing = part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, y) => [Math.cos(q), y, Math.sin(q)]; s.quad(at(a, 0), at(b, 0), at(b, 0.09), at(a, 0.09), [1, 0.2, 0.08], 4); } });
     const rock = part(s => { const R = Arena.rng(4); s.blob([0, 0, 0], [1.3, 1.15, 1.25], [0.45, 0.42, 0.46], 0, 7, 5, 0.28, R); });
     wardrobe = makeWardrobe();
-    mesh = { rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
+    const circle = part(s => { for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283, b = (i + 0.7) / 48 * 6.283, at = (q, r) => [Math.cos(q) * r, 0, Math.sin(q) * r]; s.quad(at(a, 0.95), at(a, 1), at(b, 1), at(b, 0.95), [1, 0.86, 0.2], 4); } });
+    mesh = { circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
       ring: part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 0.09), at(a, 1, 0.09), [1, 0.9, 0.55], 4); s.quad(at(a, 0.93, 0), at(b, 0.93, 0), at(b, 1, 0), at(a, 1, 0), [1, 0.9, 0.55], 4); } }),
       beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
       flag: part(s => { s.limb([0, 0, 0], [0, 6, 0], 0.16, 0.12, [0.45, 0.3, 0.16], 0, 6); s.quad([0, 6, 0], [2.6, 5.6, 0], [2.6, 4.3, 0], [0, 4.5, 0], [0.15, 0.85, 0.35], 4); s.quad([0, 6, 0.01], [0, 4.5, 0.01], [2.6, 4.3, 0.01], [2.6, 5.6, 0.01], [0.15, 0.85, 0.35], 4); for (let i = 0; i < 7; i++) { const a = i * 0.9; s.box([Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2], [0.9, 0.6, 0.9], [0.5, 0.33, 0.16], 2); } }) };
@@ -376,6 +377,7 @@ window.HeistUI = (() => {
   function react2(e) {
     const g = H.gorilla, who = e.id !== undefined && e.id !== null ? H.chimps[e.id] : null, mineToo = who === me;
     if (e.k === 'windup') { const loud = 0.25 * near(e.pos) + 0.03; if (e.kind === 'roar') return; beep(e.kind === 'leap' ? 90 : 150, e.kind === 'slam' ? 340 : 70, 0.4, 'sawtooth', loud * 0.5); }
+    else if (e.k === 'launched') { beep(200, 900, 0.5, 'sawtooth', 0.2); boom(0.5); shake = Math.max(shake, 0.4 + near(e.pos)); rings.push({ pos: e.pos, r: Heist.RING.r, t: 0 }); burst(e.pos, 40, 'spark', 12, 12, 0.9); burst(e.pos, 30, 'dust', 16, 3, 0.8); show(tr(kong() ? 'LAUNCHED! STAY OUT OF THE CIRCLE' : 'THE GORILLA GOT LAUNCHED!')); }
     else if (e.k === 'roar') { reveal = clock + 5; const loud = 0.45 * near(e.pos) + 0.08; beep(130, 45, 1.3, 'sawtooth', loud); beep(97, 38, 1.4, 'square', loud * 0.6); shake = Math.max(shake, near(e.pos)); show(tr(kong() ? 'ROAR! YOU CAN SEE THEM' : 'ROAR! HE CAN SEE YOU')); }
     else if (e.k === 'slam') { const loud = near(e.pos); beep(90, 28, 0.6, 'sine', 0.6 * loud + 0.05); beep(160, 40, 0.3, 'square', 0.15 * loud); shake = Math.max(shake, 1.3 * loud); rings.push({ pos: e.pos, r: e.r, t: 0 }); burst(e.pos, 30, 'dust', e.r * 1.6, 2, 0.7); burst(e.pos, 14, 'stone', 9, 8, 0.8); }
     else if (e.k === 'swing') { beep(420, 90, 0.25, 'sawtooth', 0.14 * near(e.pos)); }
@@ -411,6 +413,7 @@ window.HeistUI = (() => {
     if (s === 'rock') { if (wind) { q.lean = 0.25; q.y = HIP + 0.1; q.a = [[3, 0.3], [3, 0.3]]; q.e = [0.7, 0.7]; } else { q.lean = -0.8; q.a = [[1.6, 0.15], [1.6, 0.15]]; q.e = [0.05, 0.05]; } }
     if (s === 'clap') { if (wind) { q.lean = -0.05; q.head = 0.2; q.a = [[1.6, 1.6], [1.6, 1.6]]; q.e = [0.15, 0.15]; } else { q.lean = -0.55; q.a = [[1.6, -0.28], [1.6, -0.28]]; q.e = [0.2, 0.2]; } }
     if (s === 'charge' && wind) { q.y = HIP - 0.22; q.lean = -1; q.head = 0.9; q.l = [1.3, 1.3]; q.k = [-1.8, -1.8]; q.a = [[-0.4, 0.5], [-0.4, 0.5]]; }
+    if (s === 'flung') { q.spin = k < Heist.RING.air ? -k * 11 : 0; if (k < Heist.RING.air) { q.a = [[2.4, 1.2], [2.4, 1.2]]; q.l = [1.2, 0.6]; q.k = [-1.2, -0.8]; } else { q.y = 0.34; q.lean = 0.3; q.head = -0.3; q.headY = Math.sin(t * 9) * 0.5; q.l = [1.55, 1.55]; q.k = [-0.5, -0.5]; } }
     if (s === 'sulk') { q.y = 0.34; q.lean = 0.12; q.head = -0.5; q.headY = Math.sin(t * 1.3) * 0.25; q.l = [1.55, 1.55]; q.k = [-0.5, -0.5]; q.a = [[0.5, 0.35], [0.5, 0.35]]; q.ls = [0.35, 0.35]; }
     return q;
   }
@@ -563,7 +566,7 @@ window.HeistUI = (() => {
     alpha(0.35); for (const o of others) if (o.c.state !== 'dead') under(o.c.G.p.pos, clamp(0.8 - (o.c.G.p.pos[1] - Arena.height(H.L, o.c.G.p.pos[0], o.c.G.p.pos[2])) * 0.03, 0.35, 0.8));
     under(gor.p.pos, 3.3); alpha(1);
     const flatAt = (m, x, z, r, face, y) => draw_(m, chain(trans(x, y === undefined ? ground(x, z) : y, z), ry(face || 0), scale(r, 1, r)));
-    const winding = g.state === 'leap' ? Heist.WIND.leap + 0.95 : g.state === 'rock' ? Heist.WIND.rock + Heist.FLIGHT : g.state === 'roar' ? 0 : Heist.WIND[g.state];
+    const winding = g.state === 'flung' ? 0 : g.state === 'leap' ? Heist.WIND.leap + 0.95 : g.state === 'rock' ? Heist.WIND.rock + Heist.FLIGHT : g.state === 'roar' ? 0 : Heist.WIND[g.state];
     if (g.state === 'rock' && g.mark && !g.hit) { const k = clamp((g.t - Heist.WIND.rock) / Heist.FLIGHT, 0, 1), x = lerp(g.mark.fx, g.mark.x, k), z = lerp(g.mark.fz, g.mark.z, k), y = lerp(g.pos[1] + 9, Arena.height(H.L, g.mark.x, g.mark.z) + 0.8, k) + Math.sin(k * Math.PI) * 7; alpha(1); draw_(mesh.rock, chain(trans(x, y, z), ry(T0 * 5), rz(T0 * 7))); }
     if (winding && !g.hit && H.phase === 'play') {
       const soon = clamp(g.t / winding, 0, 1), flash = 0.22 + soon * 0.3 + (soon > 0.7 ? Math.sin(T0 * 40) * 0.12 : 0);
@@ -572,6 +575,8 @@ window.HeistUI = (() => {
       else flatAt(g.state === 'grab' || g.state === 'charge' ? mesh.grab : g.state === 'clap' ? mesh.cone : mesh.swat, g.pos[0], g.pos[2], { grab: 10, clap: 14, charge: 18 }[g.state] || 11, g.face, g.pos[1] + 0.25);
     }
     for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; if (q.t > 0.45) { rings.splice(i, 1); continue; } const s = q.r * (0.25 + q.t / 0.45 * 0.85); alpha(1 - q.t / 0.45); draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2, q.pos[2]), scale(s, 6 * (1 - q.t / 0.45) + 1, s))); }
+    { const k = clamp(g.camp / Heist.RING.stay, 0, 1), hot = k > 0.7 && Math.sin(T0 * 18) > 0;
+      if (H.phase === 'play') { alpha(hot ? 0.95 : 0.6); flatAt(mesh.circle, H.pile[0], H.pile[2], Heist.RING.r); if (k > 0) { alpha(0.1 + k * 0.22); flatAt(mesh.disc, H.pile[0], H.pile[2], Heist.RING.r * k); } } }
     alpha(0.8); flatAt(mesh.rim, H.home[0], H.home[2], RULES.homeR, 0, H.home[1] + 0.12);
     alpha(me.carry ? 0.3 + Math.sin(T0 * 6) * 0.08 : 0.1); draw_(mesh.beam, chain(trans(H.home[0], H.home[1], H.home[2]), scale(1.4, 40, 1.4)));
     alpha(me.carry || H.phase !== 'play' ? 0.03 : 0.12); draw_(mesh.beam, chain(trans(H.pile[0], H.pile[1] + 13, H.pile[2]), scale(0.6, 30, 0.6)));
@@ -617,6 +622,7 @@ window.HeistUI = (() => {
     if (started && H.phase === 'play') {
       if (me.state === 'held') mid = tr(matchMedia('(pointer: coarse)').matches ? 'MASH JUMP!' : 'MASH SPACE!') + '<i><b style="width:' + Math.min(100, me.mash / 7 * 100) + '%"></b></i>';
       else if (me.state === 'dead') { const f = H.chimps[watch]; mid = (me.respawn === Infinity ? tr('YOU ARE OUT') : tr('BACK IN {0}', Math.ceil(me.respawn))) + (f && f.state !== 'dead' ? '<br><small style="color:' + f.col + '">' + tr('watching {0}', label(f.name)) + '</small>' : ''); }
+      else if (kong() && g.camp > 4 && g.state !== 'flung') mid = tr('LEAVE THE CIRCLE! {0}', Math.max(0, Math.ceil(Heist.RING.stay - g.camp)));
       else if (me.pry > 0) mid = '<i><b style="width:' + me.pry / RULES.pry * 100 + '%"></b></i>';
       else if (!me.carry && H.t < H.ready && Math.hypot(G.p.pos[0] - H.pile[0], G.p.pos[2] - H.pile[2]) < RULES.pileR) mid = tr('STUCK TIGHT… {0}', Math.ceil(H.ready - H.t));
     }

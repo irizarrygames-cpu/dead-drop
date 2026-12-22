@@ -4,6 +4,10 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+INSTALL APP|安装应用|ऐप इंस्टॉल करें|INSTALAR APP|INSTALLER L'APPLI|ثبّت التطبيق|অ্যাপ ইনস্টল করুন|INSTALAR APP
+LEAVE THE CIRCLE! {0}|快离开圆圈！{0}|घेरे से बाहर निकलो! {0}|¡SAL DEL CÍRCULO! {0}|SORTEZ DU CERCLE ! {0}|اخرج من الدائرة! {0}|বৃত্ত থেকে বেরোও! {0}|SAIA DO CÍRCULO! {0}
+THE GORILLA GOT LAUNCHED!|大猩猩被弹飞了！|गोरिल्ला उड़ा दिया गया!|¡EL GORILA SALIÓ VOLANDO!|LE GORILLE EST PROPULSÉ !|طار الغوريلا!|গরিলা ছিটকে গেল!|O GORILA FOI LANÇADO!
+LAUNCHED! STAY OUT OF THE CIRCLE|被弹飞了！别赖在圆圈里|उड़ा दिए गए! घेरे में मत रुको|¡SALISTE VOLANDO! NO TE QUEDES EN EL CÍRCULO|ÉJECTÉ ! NE CAMPEZ PAS DANS LE CERCLE|طِرت! لا تبقَ في الدائرة|ছিটকে গেলে! বৃত্তে থেকো না|FOI LANÇADO! NÃO FIQUE NO CÍRCULO
 {0} left the game|{0} 离开了游戏|{0} खेल छोड़ गया|{0} salió de la partida|{0} a quitté la partie|{0} غادر اللعبة|{0} খেলা ছেড়ে গেছে|{0} saiu da partida
 The gorilla, {0}, left the game|大猩猩 {0} 离开了游戏|गोरिल्ला {0} खेल छोड़ गया|El gorila, {0}, salió de la partida|Le gorille, {0}, a quitté la partie|الغوريلا {0} غادر اللعبة|গরিলা {0} খেলা ছেড়ে গেছে|O gorila, {0}, saiu da partida
 A computer player takes over|电脑玩家接手|कंप्यूटर खिलाड़ी ने जगह ली|Un jugador de la máquina toma su lugar|L'ordinateur prend sa place|يتولى الكمبيوتر مكانه|কম্পিউটার তার জায়গা নিল|O computador assume o lugar

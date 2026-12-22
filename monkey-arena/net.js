@@ -80,7 +80,7 @@ function createSession(link, hooks) {
     H.t = num(d.time); H.left = num(d.left); H.score = num(d.score); H.ready = num(d.ready); H.final = !!d.final;
     const gp = vec(G.p); if (gp) { g.goal = gp; if (Math.hypot(gp[0] - g.pos[0], gp[2] - g.pos[2]) > 8) g.pos = gp.slice(); }
     g.face = num(G.f); g.state = String(G.st); g.t = num(G.t); g.hit = !!G.h; g.target = G.tg; g.held = G.held; g.vel = vec(G.v) || [0, 0, 0]; g.stride = num(G.s); g.mark = G.m && Number.isFinite(G.m.x) ? G.m : null;
-    g.stam = Math.max(0, Math.min(100, num(G.br, 100))); if (Array.isArray(G.cd)) Object.keys(g.cds).forEach((k, i) => { g.cds[k] = num(G.cd[i]); });
+    g.stam = Math.max(0, Math.min(100, num(G.br, 100))); g.camp = Math.max(0, num(G.cp)); if (Array.isArray(G.cd)) Object.keys(g.cds).forEach((k, i) => { g.cds[k] = num(G.cd[i]); });
     (Array.isArray(d.c) ? d.c : []).forEach((q, i) => {
       const c = H.chimps[i]; if (!c || !q) return;
       const was = c.state;
@@ -113,7 +113,7 @@ function createSession(link, hooks) {
     if (link.members().length < 2) { S.events.length = 0; H.out.length = 0; return; }
     const g = H.gorilla, chat = H.chat.filter(m => m.at > S.chatAt); if (chat.length) S.chatAt = chat[chat.length - 1].at;
     link.send(pkt('snap', { time: r2(H.t), left: r2(H.left), score: H.score, ready: r2(H.ready), final: H.final, phase: H.phase,
-      g: { p: g.pos.map(r2), f: r2(g.face), st: g.state, t: r2(g.t), h: g.hit ? 1 : 0, tg: g.target, held: g.held, v: g.vel.map(r2), s: r2(g.stride), m: g.mark, br: r2(g.stam), cd: g.cds && Object.values(g.cds).map(r2) },
+      g: { p: g.pos.map(r2), f: r2(g.face), st: g.state, t: r2(g.t), h: g.hit ? 1 : 0, tg: g.target, held: g.held, v: g.vel.map(r2), s: r2(g.stride), m: g.mark, br: r2(g.stam), cp: r2(g.camp), cd: g.cds && Object.values(g.cds).map(r2) },
       c: H.chimps.map((c, i) => ({ st: c.state, ca: c.carry ? 1 : 0, pr: r2(c.pry), re: c.respawn === Infinity ? -1 : r2(c.respawn), sc: c.score, hi: c.hits, de: c.deaths, n: c.name, pl: c.player ? 1 : 0, ma: c.mash, em: i === S.seat ? mine.emote : c.emote, s: packP(c.G.p) })),
       loose: H.loose.slice(0, 12).map(b => b.pos.map(r2)), chat, ev: S.events.splice(0).slice(-40), out: H.out.splice(0) }));
   };
