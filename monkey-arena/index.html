@@ -106,6 +106,27 @@ body{-webkit-font-smoothing:none;font-smooth:never}
 .cine #screen .low{border-radius:0!important;background:var(--brickdark) top left/48px 48px!important;border:4px solid #0b0810;font-size:10px}
 .cine #screen .low p,.cine #screen .low table{font-size:10px!important}
 @media (max-height:430px){#score{font-size:18px!important;padding:14px 14px 4px!important}#team span{font-size:9px!important;padding:3px 6px!important}#screen .card{padding:22px 14px 8px!important}#screen h1{font-size:22px!important}#screen p{font-size:8px!important;margin:3px 0!important;line-height:1.7!important}#screen button{font-size:14px!important;padding:16px 30px 8px!important}.cine #screen h1{font-size:40px!important}.btn{font-size:9px!important}#chat div{font-size:9px!important}#mid{font-size:14px!important}}
+/* ===== smaller: the same look, taking up much less of the screen ===== */
+#score{font-size:clamp(15px,2.2vw,22px)!important;padding:11px 14px 5px!important;background-size:32px 12px,40px 40px!important;border-width:3px!important;box-shadow:0 3px 0 #0b0810!important;text-shadow:2px 2px 0 #0b0810!important}
+#team{margin-top:5px!important;gap:5px!important}#team span{font-size:clamp(8px,1.1vw,11px)!important;padding:3px 6px 2px!important;border-width:2px!important;box-shadow:0 2px 0 #0b0810;text-shadow:1px 1px 0 #0b0810}
+#chat{width:min(290px,40vw)!important;bottom:46px}#chat div{font-size:clamp(8px,1vw,10px)!important;padding:3px 6px!important;border-left-width:4px!important;margin-top:3px!important;text-shadow:1px 1px 0 #000}
+#say{width:min(270px,40vw)!important}#say.open{width:min(380px,70vw)!important}#say .row input{font-size:9px!important;padding:7px 8px!important;border-width:3px!important}
+#say .row button,#say .quick button,#chatbtn{font-size:9px!important;padding:6px 8px!important;border-width:3px!important;box-shadow:0 3px 0 #0b0810!important;text-shadow:1px 1px 0 #0b0810}
+#banner{font-size:clamp(13px,2.4vw,24px)!important;text-shadow:3px 3px 0 #0b0810,-2px 0 0 #0b0810,0 -2px 0 #0b0810!important}
+#mid{font-size:clamp(11px,1.8vw,18px)!important;text-shadow:2px 2px 0 #0b0810,-1px 0 0 #0b0810,0 -1px 0 #0b0810!important}#mid i{width:150px!important;height:11px!important;border-width:3px!important}#grip{width:110px!important;margin-left:-55px!important;height:8px!important;border-width:3px!important}
+#speed{font-size:clamp(13px,2.2vw,22px)!important;text-shadow:2px 2px 0 #0b0810!important}
+.tag{font-size:9px!important;text-shadow:1px 1px 0 #0b0810,-1px 0 0 #0b0810,0 -1px 0 #0b0810!important}.tag span{font-size:8px!important;padding:2px 5px!important;border-width:2px!important;box-shadow:0 2px 0 #0b0810;margin-bottom:3px!important}
+#screen .card{max-width:470px!important;padding:24px 20px 14px!important;background-size:32px 12px,44px 44px!important;border-width:3px!important}
+#screen h1{font-size:clamp(20px,3.6vw,32px)!important;text-shadow:3px 3px 0 #0b0810,-2px 0 0 #0b0810,0 -2px 0 #0b0810!important}
+#screen p{font-size:clamp(8px,1vw,10px)!important;line-height:1.8!important;margin:6px 0!important}
+#screen button{font-size:clamp(13px,1.8vw,17px)!important;padding:14px 28px 9px!important;border-width:3px!important;box-shadow:0 4px 0 #0b0810!important;text-shadow:2px 2px 0 #0b0810}
+.cine #screen .card{max-width:none!important;padding:8vh 10px!important}.cine #screen h1{font-size:clamp(28px,7vw,72px)!important;text-shadow:5px 5px 0 #0b0810,-3px 0 0 #0b0810,0 -3px 0 #0b0810!important}
+.cine #screen .low,.cine #screen .low p,.cine #screen .low table{font-size:8px!important}
+#wipe{font-size:clamp(13px,2.6vw,26px)!important}
+.btn{width:70px!important;height:70px!important;font-size:9px!important;border-width:3px!important;box-shadow:0 4px 0 #0b0810}
+#jump{width:84px!important;height:84px!important;right:18px!important;bottom:24px!important}#slide{right:112px!important;bottom:16px!important}#roll{width:66px!important;height:66px!important;right:26px!important;bottom:118px!important}#throw{width:66px!important;height:66px!important;right:106px!important;bottom:96px!important;font-size:8px!important}
+#stick{width:96px!important;height:96px!important;margin:-48px!important}#knob{width:42px!important;height:42px!important;margin:-21px!important}
+@media (max-height:430px){#score{font-size:13px!important;padding:8px 10px 3px!important}#team span{font-size:7px!important}#screen .card{padding:18px 12px 8px!important}#screen h1{font-size:18px!important}#screen p{font-size:7px!important;margin:2px 0!important}#screen button{font-size:11px!important;padding:11px 22px 6px!important}.cine #screen h1{font-size:30px!important}#chat div{font-size:7px!important}.tag{font-size:8px!important}}
 </style></head>
 <body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="wipe"></div>
 <div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="banner"></div><div id="grip"><div></div></div>

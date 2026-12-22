@@ -262,7 +262,7 @@ window.HeistUI = (() => {
   function tag(key, cls) { let t = tags.get(key); if (!t) { t = document.createElement('div'); t.className = 'tag'; el.tags.appendChild(t); tags.set(key, t); } return t; }
   function put(t, pos, up, html, edge) {
     const s = project(pos[0], pos[1] + up, pos[2]);
-    let x = s.x, y = s.y, top = innerHeight < 430 ? 70 : 190, off = !s.front || x < 30 || x > innerWidth - 30 || y < top || y > innerHeight - 50;
+    let x = s.x, y = s.y, top = innerHeight < 430 ? 56 : 100, off = !s.front || x < 30 || x > innerWidth - 30 || y < top || y > innerHeight - 50;
     if (off && !edge) { t.style.display = 'none'; return; }
     if (off) { let dx = x - innerWidth / 2, dy = y - innerHeight / 2; if (!s.front) { dx = -dx; dy = Math.abs(dy) + innerHeight; } const k = Math.min((innerWidth / 2 - 70) / (Math.abs(dx) || 1), (innerHeight / 2 - top) / (Math.abs(dy) || 1)); x = innerWidth / 2 + dx * k; y = innerHeight / 2 + dy * k; }
     t.style.display = 'block'; t.style.left = x + 'px'; t.style.top = y + 'px'; if (t._h !== html) { t._h = html; t.innerHTML = html; }
