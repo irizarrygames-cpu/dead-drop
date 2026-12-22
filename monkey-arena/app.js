@@ -291,25 +291,33 @@ function react(e) {
 }
 
 /* ---------- controls ---------- */
-const keys = {}, stick = { id: null, x: 0, y: 0, bx: 0, by: 0 }, held = { jump: false, slide: false }, looks = new Map(), stickEl = document.getElementById('stick');
-let tapped = {}, drag = null;
-const turn = (dx, dy) => { yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
+const keys = {}, stick = { id: null, x: 0, y: 0, bx: 0, by: 0 }, held = { jump: false, slide: false }, looks = new Map(), stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
+let tapped = {}, drag = null, looked = 9, touchPlay = false;
+const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
 addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code)) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(seed + 1); });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; stick.id = null; stick.x = stick.y = 0; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; looks.clear(); for (const el of document.querySelectorAll('.btn')) el.classList.remove('on'); });
 canvas.addEventListener('pointerdown', e => {
   wake(); e.preventDefault();
-  if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (e.clientX < innerWidth * 0.45 && stick.id === null) { stick.id = e.pointerId; stick.bx = e.clientX; stick.by = e.clientY; stickEl.style.display = 'block'; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; } else looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  if (e.pointerType === 'touch') { touchPlay = true; document.body.classList.add('touch'); if (e.clientX < innerWidth * 0.45 && stick.id === null) { stick.id = e.pointerId; stick.bx = e.clientX; stick.by = e.clientY; stickEl.style.display = 'block'; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; knob.style.transform = ''; } else looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
   drag = [e.clientX, e.clientY]; if (canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* drag to look instead */ } }
 });
 addEventListener('pointermove', e => {
-  if (e.pointerId === stick.id) { const dx = e.clientX - stick.bx, dy = e.clientY - stick.by, l = Math.max(46, Math.hypot(dx, dy)); stick.x = dx / l; stick.y = -dy / l; return; }
-  const l = looks.get(e.pointerId); if (l) { turn((e.clientX - l[0]) * 0.007, (e.clientY - l[1]) * 0.006); looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  if (e.pointerId === stick.id) {
+    let dx = e.clientX - stick.bx, dy = e.clientY - stick.by; const d = Math.hypot(dx, dy);
+    if (d > 60) { stick.bx += dx * (1 - 60 / d); stick.by += dy * (1 - 60 / d); dx *= 60 / d; dy *= 60 / d; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; }      /* the stick follows a wandering thumb */
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    const l = Math.hypot(dx, dy), k = l < 7 ? 0 : clamp((l - 7) / 37, 0, 1) / l; stick.x = dx * k; stick.y = -dy * k; return;
+  }
+  const l = looks.get(e.pointerId); if (l) { turn((e.clientX - l[0]) * 0.0075, (e.clientY - l[1]) * 0.0055); looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
   if (document.pointerLockElement === canvas) turn(e.movementX * 0.0024, e.movementY * 0.0024); else if (drag && e.pointerType !== 'touch') { turn((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.006); drag = [e.clientX, e.clientY]; }
 });
 const lift = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; } looks.delete(e.pointerId); drag = null; };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
-for (const id of ['jump', 'slide']) { const el = document.getElementById(id); el.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held[id] = true; tapped[id] = true; el.setPointerCapture(e.pointerId); }); for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, () => { held[id] = false; }); }
+const jumpEl = document.getElementById('jump'), slideEl = document.getElementById('slide');
+jumpEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.jump = true; tapped.jump = true; jumpEl.classList.add('on'); jumpEl.setPointerCapture(e.pointerId); });
+for (const ev of ['pointerup', 'pointercancel']) jumpEl.addEventListener(ev, () => { held.jump = false; jumpEl.classList.remove('on'); });
+slideEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.slide = !held.slide; slideEl.classList.toggle('on', held.slide); });      /* tap on, tap off: your thumb is then free to jump */
 document.getElementById('map').addEventListener('pointerdown', () => newMap(seed + 1));
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
@@ -380,6 +388,11 @@ function render(dt, p) {
 function tick(dt) {
   clock += dt; acc += dt;
   if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) turn(((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 2.6 * dt, ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 2 * dt);
+  looked += dt;
+  if (touchPlay && looked > 0.9 && !G.p.climbing && stick.y > -0.35) {
+    const v = G.p.vel, s = Math.hypot(v[0], v[2]);
+    if (s > 4) { const behind = Math.atan2(-v[0], -v[2]), gap = Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)); if (Math.abs(gap) < 2.4) yaw += gap * (1 - Math.exp(-(G.p.sliding ? 2.6 : 1.3) * dt)); pitch = lerp(pitch, G.p.sliding ? -0.34 : -0.24, 1 - Math.exp(-1.2 * dt)); }
+  }
   while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); Arena.step(G, input(), M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
   slideFx(dt);
   const s = Math.hypot(G.p.vel[0], G.p.vel[2]); speedEl.style.opacity = s > 15 ? 1 : 0; if (s > 15) speedEl.textContent = Math.round(s * 3.6) + ' KM/H';

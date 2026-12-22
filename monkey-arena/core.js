@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const HALF = 70, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, accel: 110, air: 40, friction: 90, jump: 12.5, gravity: 30, fall: 40, coyote: 0.11, buffer: 0.14, climb: 7.5, slip: 3, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideTurn: 3.2, tick: 1 / 120 };
+const M = { run: 11, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 7.5, slip: 3, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideTurn: 3.2, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
@@ -71,7 +71,7 @@ function pushOut(L, p) {
 /* ---------- the monkey ---------- */
 function createGame(seed) {
   const L = makeMap(seed || 1), y = height(L, 0, 0);
-  return { L, t: 0, events: [], p: { pos: [0, y, 0], vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, boostCool: 0, turn: 0, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false } };
+  return { L, t: 0, events: [], p: { pos: [0, y, 0], vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, boostCool: 0, turn: 0, lock: 0, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false } };
 }
 /* inp: mx mz (stick, forward is mz), yaw (camera), jump, slide */
 function step(G, inp, dt) {
@@ -81,7 +81,7 @@ function step(G, inp, dt) {
   const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0);
   let wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0); let wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; wl = 1; }
   p.buffer = jumpP ? M.buffer : Math.max(0, p.buffer - dt);
-  p.noGrab = Math.max(0, p.noGrab - dt); p.boostCool = Math.max(0, p.boostCool - dt); p.turn = 0; p.flip = Math.max(0, p.flip - dt);
+  p.noGrab = Math.max(0, p.noGrab - dt); p.lock = Math.max(0, p.lock - dt); p.boostCool = Math.max(0, p.boostCool - dt); p.turn = 0; p.flip = Math.max(0, p.flip - dt);
 
   /* sliding: hold it, and hills pull you */
   if (p.grounded && inp.slide) {
@@ -104,10 +104,15 @@ function step(G, inp, dt) {
       let dx = v[0] / s + wx * M.slideTurn * dt, dz = v[2] / s + wz * M.slideTurn * dt; const n = Math.hypot(dx, dz) || 1, next = clamp(s - M.slideDrag * dt, 0, M.slideMax);
       v[0] = dx / n * next; v[2] = dz / n * next; p.face = Math.atan2(-v[0], -v[2]);
     }
-  } else {
+  } else if (p.lock <= 0) {          /* just after a wall kick the stick waits, so the kick is never cancelled */
     const acc = (p.grounded ? (wl > 0.05 ? M.accel : M.friction) : M.air) * dt, speed = Math.hypot(v[0], v[2]);
     /* in the air you keep speed you earned from a slide; the stick only turns it */
     const top = p.grounded ? M.run : Math.max(M.run, speed);
+    if (wl > 0.05 && speed > 3) {
+      /* a gentle turn swings your speed round; a sharp about-face still skids and goes */
+      const have = Math.atan2(v[2], v[0]), gap = Math.atan2(Math.sin(Math.atan2(wz, wx) - have), Math.cos(Math.atan2(wz, wx) - have));
+      if (Math.abs(gap) < 2.2) { const a = have + gap * (1 - Math.exp(-(p.grounded ? M.turn : M.airTurn) * dt)); v[0] = Math.cos(a) * speed; v[2] = Math.sin(a) * speed; }
+    }
     if (p.grounded || wl > 0.05) { const dx = wx * top - v[0], dz = wz * top - v[2], d = Math.hypot(dx, dz); if (d <= acc) { v[0] = wx * top; v[2] = wz * top; } else { v[0] += dx / d * acc; v[2] += dz / d * acc; } }
     if (wl > 0.15) p.face = Math.atan2(-wx, -wz);
     if (p.grounded && speed > 1) p.stride += speed * dt * 1.15;
@@ -115,7 +120,7 @@ function step(G, inp, dt) {
 
   if (p.buffer > 0) {
     if (p.climbing) {          /* kick off the wall */
-      const n = p.wall.n; v[0] = n[0] * M.kickOut; v[2] = n[1] * M.kickOut; v[1] = M.kickUp; p.climbing = false; p.noGrab = 0.18; p.face = Math.atan2(-n[0], -n[1]); p.flip = 0.45; p.buffer = 0; say('kick');
+      const n = p.wall.n; v[0] = n[0] * M.kickOut; v[2] = n[1] * M.kickOut; v[1] = M.kickUp; p.climbing = false; p.noGrab = 0.18; p.lock = 0.22; p.face = Math.atan2(-n[0], -n[1]); p.flip = 0.45; p.buffer = 0; say('kick');
     } else if (p.grounded || p.coyote > 0) { v[1] = M.jump + (p.sliding ? 1.5 : 0); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; say('jump'); }
   }
 
