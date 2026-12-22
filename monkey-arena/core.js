@@ -126,6 +126,11 @@ function createGame(seed, theme) {
 /* inp: mx mz (stick, forward is mz), yaw (camera), jump, slide */
 function step(G, inp, dt) {
   const p = G.p, L = G.L, v = p.vel; G.t += dt;
+  if (p.boostT > 0) { p.boostT -= dt; if (p.boostT <= 0) p.boost = 1; }
+  if (p.jet > 0) p.jet = Math.max(0, p.jet - dt);
+  if (p.jumpT > 0) { p.jumpT -= dt; if (p.jumpT <= 0) p.jumpMul = 1; }
+  if (p.gravT > 0) { p.gravT -= dt; if (p.gravT <= 0) p.gravMul = 1; }
+  if (p.stuck > 0) { p.stuck = Math.max(0, p.stuck - dt); inp = { yaw: inp.yaw }; v[0] = v[2] = 0; }
   if (p.hurt > 0) { p.hurt = Math.max(0, p.hurt - dt); inp = { yaw: inp.yaw }; p.lock = Math.max(p.lock, 0.03); if (p.grounded) { const k = Math.exp(-4 * dt); v[0] *= k; v[2] *= k; } }
   const say = (k, more) => G.events.push(Object.assign({ k }, more));
   const jumpP = !!inp.jump && !p.jumpHeld, slideP = !!inp.slide && !p.slideHeld; p.jumpHeld = !!inp.jump; p.slideHeld = !!inp.slide;
@@ -196,7 +201,7 @@ function step(G, inp, dt) {
   } else if (p.lock <= 0) {          /* just after a wall kick the stick waits, so the kick is never cancelled */
     const acc = (p.grounded ? (wl > 0.05 ? M.accel : M.friction * L.drag * L.drag) : M.air) * dt, speed = Math.hypot(v[0], v[2]);
     /* in the air you keep speed you earned from a slide; the stick only turns it */
-    const pace = inp.sprint ? M.sprint : M.run, top = p.grounded ? pace : Math.max(pace, speed);
+    const pace = (inp.sprint ? M.sprint : M.run) * (p.boost || 1), top = p.grounded ? pace : Math.max(pace, speed);
     if (wl > 0.05 && speed > 3) {
       /* a gentle turn swings your speed round; a sharp about-face still skids and goes */
       const have = Math.atan2(v[2], v[0]), gap = Math.atan2(Math.sin(Math.atan2(wz, wx) - have), Math.cos(Math.atan2(wz, wx) - have));
@@ -210,10 +215,12 @@ function step(G, inp, dt) {
   if (p.buffer > 0) {
     if (p.climbing) {          /* kick off the wall */
       const n = p.wall.n; v[0] = n[0] * M.kickOut; v[2] = n[1] * M.kickOut; v[1] = M.kickUp; p.climbing = false; p.noGrab = 0.18; p.lock = 0.22; p.grip = Math.max(0, p.grip - M.kickCost); p.face = Math.atan2(-n[0], -n[1]); p.flip = 0.45; p.buffer = 0; say('kick');
-    } else if (p.grounded || p.coyote > 0) { v[1] = M.jump + (p.sliding ? 1.5 : 0); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; p.roll = 0; say('jump'); }
+    } else if (p.grounded || p.coyote > 0) { v[1] = (M.jump + (p.sliding ? 1.5 : 0)) * (p.jumpMul || 1); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; p.roll = 0; say('jump'); }
   }
 
-  if (!p.climbing && !p.grounded) { v[1] -= (v[1] > 0 && inp.jump ? M.gravity : M.fall) * L.grav * dt; v[1] = Math.max(v[1], -45); }
+  if (!p.climbing && !p.grounded) { v[1] -= (v[1] > 0 && inp.jump ? M.gravity : M.fall) * L.grav * (p.gravMul || 1) * dt; v[1] = Math.max(v[1], -45); }
+
+  if (p.jet > 0 && inp.jump && !p.climbing) { v[1] = Math.min(Math.max(v[1], -4) + 75 * dt, p.pos[1] - height(L, p.pos[0], p.pos[2]) < 17 ? 10 : 0); p.grounded = false; p.airRolled = false; }          /* hold jump to fly */
 
   const was = p.grounded, fell = -v[1];
   /* small steps so nothing is ever jumped through */

@@ -80,7 +80,7 @@ function createSession(link, hooks) {
     H.t = num(d.time); H.left = num(d.left); H.score = num(d.score); H.ready = num(d.ready); H.final = !!d.final;
     const gp = vec(G.p); if (gp) { g.goal = gp; if (Math.hypot(gp[0] - g.pos[0], gp[2] - g.pos[2]) > 8) g.pos = gp.slice(); }
     g.face = num(G.f); g.state = String(G.st); g.t = num(G.t); g.hit = !!G.h; g.target = G.tg; g.held = G.held; g.vel = vec(G.v) || [0, 0, 0]; g.stride = num(G.s); g.mark = G.m && Number.isFinite(G.m.x) ? G.m : null;
-    g.stam = Math.max(0, Math.min(100, num(G.br, 100))); g.camp = Math.max(0, num(G.cp)); if (Array.isArray(G.cd)) Object.keys(g.cds).forEach((k, i) => { g.cds[k] = num(G.cd[i]); });
+    g.stam = Math.max(0, Math.min(100, num(G.br, 100))); g.camp = Math.max(0, num(G.cp)); g.v = num(G.vr) | 0; if (Array.isArray(G.cd)) Object.keys(g.cds).forEach((k, i) => { g.cds[k] = num(G.cd[i]); });
     (Array.isArray(d.c) ? d.c : []).forEach((q, i) => {
       const c = H.chimps[i]; if (!c || !q) return;
       const was = c.state;
@@ -89,11 +89,19 @@ function createSession(link, hooks) {
       else if (c) { c.mash = num(q.ma); if (c.state === 'held') { const at = vec(q.s.p); if (at) { c.G.p.pos = at; c.G.p.vel = [0, 0, 0]; c.G.p.face = num(q.s.f); c.G.p.grounded = false; } } }
     });
     H.loose = (Array.isArray(d.loose) ? d.loose : []).slice(0, 12).map(p => ({ pos: vec(p) || [0, 0, 0], vel: [0, 0, 0], t: 1 }));
+    { const u = d.pu || {}, arr = v => (Array.isArray(v) ? v : []), held = (who, q) => { who.power = Array.isArray(q) && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < 200 ? q[0] : null; who.powerT = who.power === null ? 0 : num(q[1]); };
+      held(g, u.g); H.chimps.forEach((c, i) => held(c, arr(u.c)[i]));
+      H.crates = arr(u.cr).slice(0, 12).filter(q => Array.isArray(q) && vec(q[2])).map(q => ({ id: q[0] | 0, who: q[1] === 'g' ? 'g' : 'c', pos: vec(q[2]), age: num(q[3]), open: num(q[4]) }));
+      g.opening = num(arr(u.o)[0]); H.chimps.forEach((c, i) => { c.opening = num(arr(u.o)[i + 1]); });
+      H.litter = arr(u.li).slice(0, 24).filter(q => Array.isArray(q) && vec(q[1])).map(q => ({ kind: q[0] === 'trap' ? 'trap' : 'peel', pos: vec(q[1]) }));
+      H.decoys = arr(u.de).slice(0, 4).filter(q => Array.isArray(q) && vec(q[0])).map((q, i) => { const old = H.decoys[i]; return { pos: vec(q[0]), face: num(q[1]), by: q[2] | 0, stride: old ? old.stride + 0.75 : 0 }; });
+    }
     for (const m of Array.isArray(d.chat) ? d.chat : []) { if (link.random && typeof m.line !== 'string' && !QUICK.includes(m.text)) continue; H.chat.push({ who: nameOk(m.who), col: /^#[0-9a-f]{6}$/i.test(m.col) ? m.col : '#ffffff', text: String(m.text).slice(0, 70), line: typeof m.line === 'string' ? m.line.slice(0, 80) : undefined, id: m.id | 0, at: H.t }); if (H.chat.length > 40) H.chat.shift(); S.events.push({ k: 'chat', id: m.id | 0 }); }
     for (const e of Array.isArray(d.ev) ? d.ev : []) if (e && typeof e.k === 'string' && e.k !== 'chat') { if (e.pos && !vec(e.pos)) continue; S.events.push(e); }
     for (const o of Array.isArray(d.out) ? d.out : []) {
       if (!me || o.to !== S.seat) continue;
       if (o.k === 'fling' && vec(o.v)) A.fling(me.G, o.v[0], o.v[1], o.v[2], Math.min(2, num(o.time, 1)));
+      if (o.k === 'power' && o.set) { for (const k of ['jet', 'boost', 'boostT', 'jumpMul', 'jumpT', 'gravMul', 'gravT', 'stuck']) if (k in o.set) me.G.p[k] = Math.max(0, Math.min(20, num(o.set[k]))); if (vec(o.pos)) me.G.p.pos = vec(o.pos); if (vec(o.vel)) { me.G.p.vel = vec(o.vel); me.G.p.pos[1] += 0.3; me.G.p.grounded = false; } }
       if (o.k === 'revive') { me.G.p = A.newPlayer(me.spawn); hooks.revived(me); }
     }
     H.phase = ['play', 'won', 'lost'].includes(d.phase) ? d.phase : 'play';
@@ -113,9 +121,9 @@ function createSession(link, hooks) {
     if (link.members().length < 2) { S.events.length = 0; H.out.length = 0; return; }
     const g = H.gorilla, chat = H.chat.filter(m => m.at > S.chatAt); if (chat.length) S.chatAt = chat[chat.length - 1].at;
     link.send(pkt('snap', { time: r2(H.t), left: r2(H.left), score: H.score, ready: r2(H.ready), final: H.final, phase: H.phase,
-      g: { p: g.pos.map(r2), f: r2(g.face), st: g.state, t: r2(g.t), h: g.hit ? 1 : 0, tg: g.target, held: g.held, v: g.vel.map(r2), s: r2(g.stride), m: g.mark, br: r2(g.stam), cp: r2(g.camp), cd: g.cds && Object.values(g.cds).map(r2) },
+      g: { p: g.pos.map(r2), f: r2(g.face), st: g.state, t: r2(g.t), h: g.hit ? 1 : 0, tg: g.target, held: g.held, v: g.vel.map(r2), s: r2(g.stride), m: g.mark, br: r2(g.stam), cp: r2(g.camp), vr: g.v, cd: g.cds && Object.values(g.cds).map(r2) },
       c: H.chimps.map((c, i) => ({ st: c.state, ca: c.carry ? 1 : 0, pr: r2(c.pry), re: c.respawn === Infinity ? -1 : r2(c.respawn), sc: c.score, hi: c.hits, de: c.deaths, n: c.name, pl: c.player ? 1 : 0, ma: c.mash, em: i === S.seat ? mine.emote : c.emote, s: packP(c.G.p) })),
-      loose: H.loose.slice(0, 12).map(b => b.pos.map(r2)), chat, ev: S.events.splice(0).slice(-40), out: H.out.splice(0) }));
+      loose: H.loose.slice(0, 12).map(b => b.pos.map(r2)), pu: { g: g.power === null ? 0 : [g.power, r2(g.powerT)], c: H.chimps.map(c => (c.power === null || c.power === undefined ? 0 : [c.power, r2(c.powerT)])), cr: H.crates.map(b => [b.id, b.who, b.pos.map(r2), r2(b.age), r2(b.open || 0)]), o: [r2(g.opening || 0), ...H.chimps.map(c => r2(c.opening || 0))], li: H.litter.slice(-24).map(q => [q.kind, q.pos.map(r2)]), de: H.decoys.map(d => [d.pos.map(r2), r2(d.face), d.by]) }, chat, ev: S.events.splice(0).slice(-40), out: H.out.splice(0) }));
   };
   return S;
 }

@@ -4,6 +4,58 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+fly: hold jump|飞行：按住跳跃|उड़ान: कूद दबाएँ|vuela: mantén saltar|vol : maintenez saut|طيران: استمر بالقفز|ওড়া: লাফ চেপে রাখো|voa: segure pular
+faster|更快|तेज़|más rápido|plus rapide|أسرع|দ্রুততর|mais rápido
+jump higher|跳得更高|ऊँची कूद|salta más|saute plus haut|قفز أعلى|উঁচু লাফ|pula mais alto
+float|飘浮|तैरना|flotas|flottement|تطفو|ভাসা|flutua
+blocks hits|抵挡攻击|वार रोकता है|bloquea golpes|bloque les coups|يصد الضربات|আঘাত আটকায়|bloqueia golpes
+invisible|隐身|अदृश्य|invisible|invisible|مخفي|অদৃশ্য|invisível
+drops peels|丢香蕉皮|छिलके गिराता है|suelta pieles|sème des peaux|يرمي القشور|খোসা ফেলে|solta cascas
+sends a decoy|放出诱饵|नकली साथी भेजता है|suelta un señuelo|envoie un leurre|يرسل خدعة|ধোঁকা পাঠায়|solta uma isca
+grab faster|拿得更快|तेज़ पकड़|agarras antes|saisie rapide|إمساك أسرع|দ্রুত ধরা|pega mais rápido
+run with bananas|抱着香蕉全速跑|केले लेकर पूरी रफ़्तार|corre con plátanos|courez avec les bananes|اركض بالموز|কলা নিয়ে দৌড়|corra com bananas
+banana magnet|香蕉磁铁|केला चुंबक|imán de plátanos|aimant à bananes|مغناطيس موز|কলার চুম্বক|ímã de banana
+next banana counts double|下一根香蕉算两倍|अगला केला दोगुना|el próximo plátano vale doble|la prochaine banane compte double|الموزة التالية مضاعفة|পরের কলা দ্বিগুণ|a próxima banana vale o dobro
+teleport ahead|向前瞬移|आगे टेलीपोर्ट|teletransporte|téléportation|انتقال فوري|সামনে টেলিপোর্ট|teletransporte
+super launch|超级弹射|ज़बरदस्त उछाल|superlanzamiento|superpropulsion|قذف خارق|সুপার লাফ|superlançamento
+stuns the gorilla|震晕大猩猩|गोरिल्ला को सुन्न करे|aturde al gorila|étourdit le gorille|يصعق الغوريلا|গরিলাকে অবশ করে|atordoa o gorila
+blinds the gorilla|让大猩猩失明|गोरिल्ला को अंधा करे|ciega al gorila|aveugle le gorille|يعمي الغوريلا|গরিলাকে অন্ধ করে|cega o gorila
+slows the gorilla|减慢大猩猩|गोरिल्ला को धीमा करे|frena al gorila|ralentit le gorille|يبطئ الغوريلا|গরিলাকে ধীর করে|deixa o gorila lento
+hard to hit|很难打中|निशाना लगाना मुश्किल|difícil de golpear|dur à toucher|صعب الإصابة|আঘাত করা কঠিন|difícil de acertar
+no cooldowns|无冷却|बिना इंतज़ार|sin esperas|sans attente|بلا انتظار|অপেক্ষা নেই|sem espera
+sees every chimp|看见所有黑猩猩|हर चिंपांज़ी दिखे|ve a todos|voit tous les chimpanzés|يرى كل الشمبانزي|সব শিম্পাঞ্জি দেখা যায়|vê todos
+lays traps|布下陷阱|जाल बिछाता है|pone trampas|pose des pièges|ينصب الفخاخ|ফাঁদ পাতে|arma armadilhas
+endless breath|无限体力|असीम दम|aliento infinito|souffle infini|نَفَس بلا نهاية|অফুরন্ত দম|fôlego infinito
+longer reach|攻击更远|लंबी पहुँच|más alcance|plus de portée|مدى أطول|দূর পর্যন্ত আঘাত|mais alcance
+harder hits|打得更狠|ज़ोरदार वार|golpes más fuertes|coups plus forts|ضربات أقوى|জোরালো আঘাত|golpes mais fortes
+ground quake|大地震颤|धरती हिलाए|terremoto|séisme|زلزال|ভূমিকম্প|terremoto
+pulls chimps in|把黑猩猩吸过来|चिंपांज़ी खींचे|atrae a los chimpancés|aspire les chimpanzés|يسحب الشمبانزي|শিম্পাঞ্জি টানে|puxa os chimpanzés
+freezes chimps nearby|冻住附近的黑猩猩|पास के चिंपांज़ी जमाए|congela a los cercanos|gèle les chimpanzés proches|يجمّد القريبين|কাছের শিম্পাঞ্জি জমায়|congela quem está perto
+loose bananas go home|散落的香蕉回堆|गिरे केले वापस|los plátanos sueltos vuelven|les bananes perdues rentrent|الموز المتناثر يعود|পড়ে থাকা কলা ফেরে|bananas soltas voltam
+cannot be slipped or slowed|不会滑倒或减速|न फिसले न धीमा हो|ni resbala ni se frena|ni glissade ni ralentissement|لا ينزلق ولا يبطؤ|পিছলায় না, ধীর হয় না|não escorrega nem desacelera
+may stay in the circle|可以留在圈内|घेरे में रुक सकता है|puede quedarse en el círculo|peut rester dans le cercle|يمكنه البقاء في الدائرة|বৃত্তে থাকতে পারে|pode ficar no círculo
+slows all chimps|减慢所有黑猩猩|सब चिंपांज़ी धीमे|frena a todos los chimpancés|ralentit tous les chimpanzés|يبطئ كل الشمبانزي|সব শিম্পাঞ্জি ধীর|deixa todos lentos
+MISSED YOU!|没打中！|निशाना चूका!|¡FALLÓ!|RATÉ !|أخطأك!|লাগেনি!|ERROU!
+There are 200 different finds: 130 for chimps and 70 for the gorilla. They work at once and wear off after a few seconds.|共有 200 种道具：黑猩猩 130 种，大猩猩 70 种。拿到立即生效，几秒后消失。|200 अलग चीज़ें हैं: चिंपांज़ी के लिए 130, गोरिल्ला के लिए 70। तुरंत असर करती हैं और कुछ सेकंड में खत्म।|Hay 200 hallazgos: 130 para chimpancés y 70 para el gorila. Actúan al instante y duran unos segundos.|Il y a 200 trouvailles : 130 pour les chimpanzés et 70 pour le gorille. Effet immédiat, pendant quelques secondes.|هناك 200 غرض: 130 للشمبانزي و70 للغوريلا. تعمل فورًا وتزول بعد ثوانٍ.|২০০ রকম জিনিস: শিম্পাঞ্জির ১৩০, গরিলার ৭০। সঙ্গে সঙ্গে কাজ করে, কয়েক সেকেন্ডে শেষ।|São 200 achados: 130 para chimpanzés e 70 para o gorila. Agem na hora e duram poucos segundos.
+CLICK combo · RIGHT-CLICK throw combo · E grab · SPACE leap · Q spin · R roar · F rock · C clap · V charge|左键连招 · 右键投掷连招 · E 抓 · 空格跳扑 · Q 旋转 · R 怒吼 · F 石头 · C 拍掌 · V 冲撞|क्लिक कॉम्बो · राइट-क्लिक फेंक कॉम्बो · E पकड़ · SPACE छलाँग · Q घूम · R दहाड़ · F पत्थर · C ताली · V धावा|CLIC combo · CLIC DERECHO lanzamientos · E agarrar · ESPACIO salto · Q giro · R rugido · F roca · C palmada · V embestida|CLIC combo · CLIC DROIT lancers · E saisir · ESPACE bond · Q toupie · R rugir · F rocher · C clap · V charge|نقر: تسلسل · نقر أيمن: رميات · E إمساك · SPACE وثبة · Q دوران · R زئير · F صخرة · C تصفيق · V هجمة|ক্লিক কম্বো · রাইট-ক্লিক ছোড়ার কম্বো · E ধরা · SPACE ঝাঁপ · Q ঘূর্ণি · R গর্জন · F পাথর · C তালি · V ধাওয়া|CLIQUE combo · BOTÃO DIREITO arremessos · E agarrar · ESPAÇO salto · Q giro · R rugido · F pedra · C palmas · V investida
+As the gorilla, keep clicking for a three-hit combo. Right click cycles rock, triple rock and great slam. You can walk while you attack.|当大猩猩时，连续点击打出三连击。右键依次是扔石头、三连石和大重砸。攻击时可以走动。|गोरिल्ला बनकर लगातार क्लिक करें, तीन वार का कॉम्बो होगा। राइट-क्लिक से पत्थर, तीन पत्थर और बड़ी पटक बारी-बारी आते हैं। हमला करते हुए चल सकते हैं।|De gorila, sigue haciendo clic para un combo de tres golpes. El clic derecho alterna roca, triple roca y gran golpe. Puedes caminar mientras atacas.|En gorille, cliquez encore pour un combo de trois coups. Le clic droit enchaîne rocher, triple rocher et grand écrasement. Vous pouvez marcher en attaquant.|وأنت الغوريلا، واصل النقر لتسلسل من ثلاث ضربات. النقر الأيمن يبدّل بين الصخرة والصخور الثلاث والضربة الكبرى. يمكنك المشي أثناء الهجوم.|গরিলা হলে ক্লিক করতে থাকো, তিন আঘাতের কম্বো হবে। রাইট-ক্লিকে পাথর, তিন পাথর আর বড় আছাড় পালা করে আসে। আক্রমণের সময় হাঁটা যায়।|De gorila, continue clicando para um combo de três golpes. O botão direito alterna pedra, três pedras e grande pancada. Dá para andar enquanto ataca.
+SUPPLY DROP!|空投来了！|सप्लाई गिरी!|¡LLEGAN SUMINISTROS!|LARGAGE !|إمدادات!|সাপ্লাই নামল!|SUPRIMENTOS!
+JETPACK: HOLD JUMP|喷气背包：按住跳跃|जेटपैक: कूद दबाए रखें|MOCHILA COHETE: MANTÉN SALTAR|JETPACK : MAINTENEZ SAUT|نفاثة: استمر بالقفز|জেটপ্যাক: লাফ চেপে রাখো|JETPACK: SEGURE PULAR
+ROCKET SHOES|火箭鞋|रॉकेट जूते|BOTAS COHETE|CHAUSSURES FUSÉE|حذاء صاروخي|রকেট জুতো|BOTAS FOGUETE
+BUBBLE SHIELD|泡泡护盾|बुलबुला ढाल|ESCUDO BURBUJA|BOUCLIER BULLE|درع الفقاعة|বুদবুদ ঢাল|ESCUDO BOLHA
+INVISIBLE|隐身|अदृश्य|INVISIBLE|INVISIBLE|مخفي|অদৃশ্য|INVISÍVEL
+BANANA PEELS|香蕉皮|केले के छिलके|PIELES DE PLÁTANO|PEAUX DE BANANE|قشور الموز|কলার খোসা|CASCAS DE BANANA
+DECOY CHIMP|假猩猩诱饵|नकली चिंपांज़ी|CHIMPANCÉ SEÑUELO|LEURRE CHIMPANZÉ|شمبانزي خادع|নকল শিম্পাঞ্জি|CHIMPANZÉ ISCA
+TURBO|加速|टर्बो|TURBO|TURBO|توربو|টার্বো|TURBO
+RAGE: NO COOLDOWNS|狂暴：无冷却|गुस्सा: बिना रुके|FURIA: SIN ESPERAS|RAGE : SANS ATTENTE|غضب: بلا انتظار|রাগ: অপেক্ষা নেই|FÚRIA: SEM ESPERA
+X-RAY VISION|透视|एक्स-रे नज़र|VISIÓN DE RAYOS X|VISION RAYONS X|رؤية سينية|এক্স-রে দৃষ্টি|VISÃO DE RAIO X
+STICKY TRAPS|黏性陷阱|चिपचिपे जाल|TRAMPAS PEGAJOSAS|PIÈGES COLLANTS|فخاخ لاصقة|আঠালো ফাঁদ|ARMADILHAS GRUDENTAS
+HE SLIPPED!|他滑倒了！|वो फिसल गया!|¡SE HA RESBALADO!|IL A GLISSÉ !|انزلق!|সে পিছলে পড়ল!|ELE ESCORREGOU!
+SHIELD BLOCKED IT|护盾挡住了|ढाल ने रोक लिया|EL ESCUDO LO PARÓ|LE BOUCLIER A BLOQUÉ|الدرع صدّها|ঢাল আটকে দিল|O ESCUDO SEGUROU
+STUCK IN A TRAP!|被陷阱黏住了！|जाल में फँस गए!|¡ATRAPADO EN UNA TRAMPA!|COINCÉ DANS UN PIÈGE !|علقت في فخ!|ফাঁদে আটকে গেছ!|PRESO NA ARMADILHA!
+The gorilla may only stay 10 seconds inside the yellow circle. Then he is launched out, and it takes 3 seconds outside to reset.|大猩猩在黄圈里最多停留 10 秒，之后会被弹飞；在圈外待满 3 秒才重新计时。|गोरिल्ला पीले घेरे में सिर्फ 10 सेकंड रह सकता है। फिर वह उड़ा दिया जाता है, और गिनती रीसेट होने के लिए 3 सेकंड बाहर रहना पड़ता है।|El gorila solo puede estar 10 segundos en el círculo amarillo. Luego sale volando, y necesita 3 segundos fuera para reiniciar.|Le gorille ne peut rester que 10 secondes dans le cercle jaune. Ensuite il est propulsé dehors, et il faut 3 secondes dehors pour remettre à zéro.|لا يبقى الغوريلا في الدائرة الصفراء أكثر من 10 ثوانٍ، ثم يُقذف خارجها، ويحتاج 3 ثوانٍ خارجها ليبدأ العدّ من جديد.|গরিলা হলুদ বৃত্তে মাত্র ১০ সেকেন্ড থাকতে পারে। তারপর ছিটকে যায়, আর গণনা শূন্য হতে বাইরে ৩ সেকেন্ড লাগে।|O gorila só pode ficar 10 segundos no círculo amarelo. Depois é lançado para fora, e precisa de 3 segundos fora para zerar.
+Every 20 seconds crates drop near the players. Walk into one for its power. Chimps take the wooden ones, the gorilla takes the dark ones.|每 20 秒会在玩家附近空投箱子，走上去就能获得能力。黑猩猩拿木箱，大猩猩拿黑箱。|हर 20 सेकंड में खिलाड़ियों के पास बक्से गिरते हैं। शक्ति पाने के लिए उसमें जाएँ। चिंपांज़ी लकड़ी वाले लें, गोरिल्ला काले वाले।|Cada 20 segundos caen cajas cerca. Tócalas para ganar su poder. Los chimpancés cogen las de madera y el gorila las oscuras.|Toutes les 20 secondes, des caisses tombent près des joueurs. Touchez-en une pour son pouvoir. Les chimpanzés prennent les caisses en bois, le gorille les sombres.|كل 20 ثانية تسقط صناديق قرب اللاعبين. المسها لتنال قوتها. الخشبية للشمبانزي والداكنة للغوريلا.|প্রতি ২০ সেকেন্ডে খেলোয়াড়দের কাছে বাক্স পড়ে। শক্তি পেতে তাতে যাও। কাঠের বাক্স শিম্পাঞ্জির, কালো বাক্স গরিলার।|A cada 20 segundos caem caixas perto dos jogadores. Encoste para ganhar o poder. Chimpanzés pegam as de madeira, o gorila as escuras.
+Chimps: jetpack, rocket shoes, shield, invisibility, banana peels, decoy. Gorilla: turbo, rage, x-ray, sticky traps.|黑猩猩：喷气背包、火箭鞋、护盾、隐身、香蕉皮、诱饵。大猩猩：加速、狂暴、透视、黏性陷阱。|चिंपांज़ी: जेटपैक, रॉकेट जूते, ढाल, अदृश्यता, केले के छिलके, नकली साथी। गोरिल्ला: टर्बो, गुस्सा, एक्स-रे, चिपचिपे जाल।|Chimpancés: mochila cohete, botas, escudo, invisibilidad, pieles de plátano, señuelo. Gorila: turbo, furia, rayos X, trampas.|Chimpanzés : jetpack, chaussures fusée, bouclier, invisibilité, peaux de banane, leurre. Gorille : turbo, rage, rayons X, pièges collants.|الشمبانزي: نفاثة، حذاء صاروخي، درع، إخفاء، قشور موز، خدعة. الغوريلا: توربو، غضب، رؤية سينية، فخاخ لاصقة.|শিম্পাঞ্জি: জেটপ্যাক, রকেট জুতো, ঢাল, অদৃশ্যতা, কলার খোসা, ধোঁকা। গরিলা: টার্বো, রাগ, এক্স-রে, আঠালো ফাঁদ।|Chimpanzés: jetpack, botas foguete, escudo, invisibilidade, cascas de banana, isca. Gorila: turbo, fúria, raio X, armadilhas.
 INSTALL APP|安装应用|ऐप इंस्टॉल करें|INSTALAR APP|INSTALLER L'APPLI|ثبّت التطبيق|অ্যাপ ইনস্টল করুন|INSTALAR APP
 LEAVE THE CIRCLE! {0}|快离开圆圈！{0}|घेरे से बाहर निकलो! {0}|¡SAL DEL CÍRCULO! {0}|SORTEZ DU CERCLE ! {0}|اخرج من الدائرة! {0}|বৃত্ত থেকে বেরোও! {0}|SAIA DO CÍRCULO! {0}
 THE GORILLA GOT LAUNCHED!|大猩猩被弹飞了！|गोरिल्ला उड़ा दिया गया!|¡EL GORILA SALIÓ VOLANDO!|LE GORILLE EST PROPULSÉ !|طار الغوريلا!|গরিলা ছিটকে গেল!|O GORILA FOI LANÇADO!
@@ -117,7 +169,6 @@ MASH SPACE!|狂按空格！|SPACE बार-बार दबाओ!|¡PULSA ESPA
 YOU ARE OUT|你出局了|आप बाहर हैं|ESTÁS FUERA|VOUS ÊTES ÉLIMINÉ|لقد خرجت|আপনি আউট|VOCÊ ESTÁ FORA
 BACK IN {0}|{0} 秒后回来|{0} में वापसी|VUELVES EN {0}|RETOUR DANS {0}|تعود بعد {0}|{0} পরে ফিরবে|VOLTA EM {0}
 watching {0}|正在观看 {0}|{0} को देख रहे हैं|viendo a {0}|vous regardez {0}|تشاهد {0}|{0}-কে দেখছেন|assistindo {0}
-CLICK swat · RIGHT-CLICK slam · E grab · SPACE leap · Q spin · R roar · F rock · C clap · V charge|左键 拍打 · 右键 重砸 · E 抓 · 空格 跳扑 · Q 旋转 · R 怒吼 · F 扔石头 · C 拍掌 · V 冲撞|क्लिक थप्पड़ · राइट-क्लिक पटक · E पकड़ · SPACE छलाँग · Q घूम · R दहाड़ · F पत्थर · C ताली · V धावा|CLIC manotazo · CLIC DERECHO golpe · E agarrar · ESPACIO salto · Q giro · R rugido · F roca · C palmada · V embestida|CLIC baffe · CLIC DROIT écrasement · E saisir · ESPACE bond · Q toupie · R rugir · F rocher · C clap · V charge|نقر صفعة · نقر أيمن ضربة · E إمساك · SPACE وثبة · Q دوران · R زئير · F صخرة · C تصفيق · V هجمة|ক্লিক চড় · রাইট-ক্লিক আছাড় · E ধরা · SPACE ঝাঁপ · Q ঘূর্ণি · R গর্জন · F পাথর · C তালি · V ধাওয়া|CLIQUE tapa · BOTÃO DIREITO pancada · E agarrar · ESPAÇO salto · Q giro · R rugido · F pedra · C palmas · V investida
 YOU WIN|你赢了|आप जीते|GANASTE|GAGNÉ|فزت|আপনি জিতেছেন|VOCÊ VENCEU
 YOU LOSE|你输了|आप हारे|PERDISTE|PERDU|خسرت|আপনি হেরেছেন|VOCÊ PERDEU
 The bananas are yours.|香蕉归你们了。|केले आपके हुए।|Los plátanos son vuestros.|Les bananes sont à vous.|الموز لكم.|কলাগুলো তোমাদের।|As bananas são suas.
