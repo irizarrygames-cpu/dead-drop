@@ -15,6 +15,10 @@ const worldOf = id => String(id).split('~')[0], layoutOf = id => String(id).spli
 /* what each world builds with, and what its trees are like */
 const STONE = { jungle: 'tower', desert: 'pyramid', snow: 'ice', space: 'metal', volcano: 'basalt', candy: 'cake', beach: 'sand', haunted: 'crypt', canyon: 'mesa', city: 'building' };
 const TREE = { jungle: [6, 12, 0.7, 1.1, 2.8, 4, 2.2], desert: [3, 7, 0.55, 0.8, 0, 0, 0.3], snow: [5, 10, 0.6, 0.9, 1.3, 1.6, 6.5], space: [4, 14, 0.7, 1.4, 0, 0, 0.3], volcano: [3, 8, 0.5, 0.8, 0, 0, 0.3], candy: [5, 11, 0.45, 0.6, 2.4, 3.4, 4], beach: [6, 12, 0.5, 0.75, 2, 2.6, 1.6], haunted: [5, 11, 0.6, 1, 0, 0, 0.3], canyon: [3, 7, 0.5, 0.8, 1.6, 2.4, 1.4], city: [5, 7, 0.22, 0.28, 0, 0, 0.3] };
+/* every round is built afresh: its own lie of the land, three landmarks out of a dozen and three wonders to look at */
+const SHAPES = ['mountain', 'ridge', 'river', 'plateau', 'waves', 'bowl', 'twins', 'dells'];
+const MARKS = ['spiral', 'arch', 'ziggurat', 'monoliths', 'skyisles', 'greattree', 'mushrooms', 'serpent', 'colosseum', 'aqueduct', 'stilts', 'needle'];
+const WONDERS = ['banana', 'skull', 'head', 'floating', 'crystals', 'balloons', 'rainbow', 'ribs'];
 /* clear: circles kept flat and empty (for a match: the banana pile and the hideout) */
 function makeMap(seed, theme, clear) {
   const map = MAPS.includes(theme) ? theme : 'jungle', lay = layoutOf(map); theme = worldOf(map);
@@ -44,6 +48,21 @@ function makeMap(seed, theme, clear) {
   if (theme !== 'city' || lay) bumps.push({ x: rand(-12, 12), z: rand(-40, -32), r: 28, h: theme === 'snow' ? 14 : 11 });          /* there is always a great slide hill in front of you */
   const craters = []; if (theme === 'space' && !lay) for (let i = 0; i < 16; i++) craters.push({ x: rand(-85, 85), z: rand(-85, 85), r: rand(8, 17), h: rand(2.5, 4.5) });
   const turn = rand(0, 3.14), cs = Math.cos(turn), sn = Math.sin(turn);
+  /* this round's own features, from the seed alone so every screen builds the same place */
+  const Fx = rng(seed * 40503 + 9176 + MAPS.indexOf(map) * 7919), take = (list, n) => { const bag = list.slice(), out = []; while (out.length < n) out.push(bag.splice(Fx() * bag.length | 0, 1)[0]); return out; };
+  L.shape = take(SHAPES, 1)[0]; L.marks = take(MARKS, 3); L.wonders = take(WONDERS, 3);
+  const fa = Fx() * 6.283, fx0 = Math.cos(fa) * (45 + Fx() * 25), fz0 = Math.sin(fa) * (45 + Fx() * 25), big = 8 + Fx() * 6, wob = Fx() * 6.283;
+  const lie = (x, z) => {
+    const u = x * Math.cos(fa) + z * Math.sin(fa), v = z * Math.cos(fa) - x * Math.sin(fa), near = (px, pz, r) => { const q = Math.hypot(x - px, z - pz) / r; return q < 1 ? (1 - q * q) * (1 - q * q) : 0; };
+    if (L.shape === 'mountain') return near(fx0, fz0, 46) * (big + 6);
+    if (L.shape === 'twins') return (near(fx0, fz0, 32) + near(-fx0, -fz0, 32)) * big;
+    if (L.shape === 'ridge') return Math.max(0, 1 - Math.abs(u - 44 - Math.sin(v / 22 + wob) * 14) / 16) * big;
+    if (L.shape === 'river') return -Math.max(0, 1 - Math.abs(u - 34 - Math.sin(v / 19 + wob) * 17) / 9) * 4;
+    if (L.shape === 'plateau') return Math.min(1, Math.max(0, (u - 30) / 7)) * (4 + big * 0.35);
+    if (L.shape === 'waves') return Math.sin(u / 11 + wob) * Math.sin(v / 14) * 3.2;
+    if (L.shape === 'bowl') return Math.min(1, Math.max(0, (Math.hypot(x, z) - 55) / 30)) * big;
+    return -(near(fx0, fz0, 26) + near(-fz0, fx0, 24) + near(-fx0, -fz0, 22)) * 4;          /* dells */
+  };
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = -HALF + i * CELL, z = -HALF + j * CELL; let y = 0;
     for (const b of bumps) { const d = Math.hypot(x - b.x, z - b.z) / b.r; if (d < 1) { const k = 1 - d * d; y += b.h * k * k; } }
@@ -54,7 +73,9 @@ function makeMap(seed, theme, clear) {
     if ((theme === 'canyon' && !lay) || lay === 'terraces') { const step = 3.5, k = y / step, f = k - Math.floor(k); y = (Math.floor(k) + clamp((f - 0.35) / 0.3, 0, 1)) * step; }          /* flat shelves with short steep drops */
     const calm = clamp((Math.hypot(x, z) - 6) / 10, 0, 1);          /* you start on flat ground */
     for (const c of clear || []) y *= clamp((Math.hypot(x - c.x, z - c.z) - c.r) / 9, 0, 1);
-    L.hills[j * (N + 1) + i] = clamp(y, -5, 15) * calm * clamp((HALF - Math.max(Math.abs(x), Math.abs(z))) / 14, 0.25, 1);
+    y += lie(x, z);
+    for (const c of clear || []) y *= clamp((Math.hypot(x - c.x, z - c.z) - c.r) / 9, 0, 1);
+    L.hills[j * (N + 1) + i] = clamp(y, -6, 18) * calm * clamp((HALF - Math.max(Math.abs(x), Math.abs(z))) / 14, 0.25, 1);
   }
 
   /* the things on it */
@@ -70,6 +91,27 @@ function makeMap(seed, theme, clear) {
   /* anything tall and round to climb, with a flat top to stand on. depth: how far its crown hangs below that top */
   const poles = (n, hMin, hMax, rMin, rMax, topMin, topMax, depth, clear) => { for (let i = 0; i < n; i++) { const at = place(clear || 3); if (!at) continue; const y = low(at.x, at.z, 1, 1), h = rand(hMin, hMax), r = rand(rMin, rMax), top = topMin ? rand(topMin, topMax) : r; L.cyls.push({ x: at.x, z: at.z, r, y0: y - 1, y1: y + h }); L.discs.push({ x: at.x, z: at.z, r: top, y: y + h + 0.6, depth }); } };
 
+  /* the landmarks go up first, so nothing else crowds them */
+  {
+    const K = STONE[theme], ground = (x, z) => height(L, x, z), far = r => { for (let t = 0; t < 60; t++) { const a = Fx() * 6.283, q = 36 + Fx() * 46, x = clamp(Math.cos(a) * q, -HALF + r + 4, HALF - r - 4), z = clamp(Math.sin(a) * q, -HALF + r + 4, HALF - r - 4); if (spots.every(s => Math.hypot(x - s.x, z - s.z) > s.r + r + 1) && (clear || []).every(s => Math.hypot(x - s.x, z - s.z) > s.r + r * 0.5) && (L.lava === null || ground(x, z) > L.lava + 0.5)) { spots.push({ x, z, r }); return { x, z, y: ground(x, z) }; } } return null; };
+    const block = (x, z, w, dd, h, kind) => box(x, z, w, dd, low(x, z, w, dd) - 2, ground(x, z) + h, kind || K), disc = (x, z, r, y) => L.discs.push({ x, z, r, y, depth: 1.2 }), trunk = (x, z, r, h) => L.cyls.push({ x, z, r, y0: ground(x, z) - 1, y1: ground(x, z) + h });
+    const BUILD = {
+      spiral: () => { const at = far(11); if (!at) return; block(at.x, at.z, 2, 2, 24); for (let i = 0; i < 11; i++) { const a = i * 0.9, x = at.x + Math.cos(a) * 6, z = at.z + Math.sin(a) * 6, y = at.y + 2.4 + i * 2; box(x, z, 2, 2, y - 0.7, y, K); } },
+      arch: () => { const at = far(12); if (!at) return; const flat = Fx() < 0.5, dx = flat ? 9 : 0, dz = flat ? 0 : 9; for (const s of [-1, 1]) block(at.x + dx * s, at.z + dz * s, 2, 2, 14); box(at.x, at.z, flat ? 11 : 2.2, flat ? 2.2 : 11, at.y + 12.5, at.y + 15, K); },
+      ziggurat: () => { const at = far(15); if (!at) return; const base = low(at.x, at.z, 12, 12) - 2; for (let k = 0; k < 6; k++) { const w = 12 - k * 1.9; box(at.x, at.z, w, w, k ? at.y + k * 2.4 - 0.5 : base, at.y + (k + 1) * 2.4, K); } },
+      monoliths: () => { const at = far(14); if (!at) return; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; block(at.x + Math.cos(a) * 11, at.z + Math.sin(a) * 11, 1.2, 1.2, 8 + (i % 3) * 4); } },
+      skyisles: () => { const at = far(10); if (!at) return; let x = at.x, z = at.z, y = at.y + 3, a = Fx() * 6.283; for (let i = 0; i < 9; i++) { const w = 2.4 + Fx() * 2; box(x, z, w, w, y - 1, y, K); x = clamp(x + Math.cos(a) * 7.5, -HALF + 8, HALF - 8); z = clamp(z + Math.sin(a) * 7.5, -HALF + 8, HALF - 8); y += 1.6 + Fx() * 1.2; a += 0.55; } },
+      greattree: () => { const at = far(13); if (!at) return; trunk(at.x, at.z, 3, 22); disc(at.x, at.z, 12, at.y + 22.6); for (let i = 0; i < 5; i++) { const a = i * 1.26, x = at.x + Math.cos(a) * 7, z = at.z + Math.sin(a) * 7, y = at.y + 4 + i * 3.6; box(x, z, 2.2, 2.2, y - 0.7, y, 'hut'); } },
+      mushrooms: () => { for (let i = 0; i < 7; i++) { const at = far(5); if (!at) continue; const h = 3 + i * 2; trunk(at.x, at.z, 0.9, h); disc(at.x, at.z, 4, at.y + h + 0.6); } },
+      serpent: () => { const at = far(6); if (!at) return; let x = at.x, z = at.z, a = Fx() * 6.283; for (let i = 0; i < 11; i++) { if (Math.hypot(x, z) > 32) block(x, z, 1.8, 1.8, 4 + Math.sin(i * 0.8) * 2.5); x = clamp(x + Math.cos(a) * 3.6, -HALF + 6, HALF - 6); z = clamp(z + Math.sin(a) * 3.6, -HALF + 6, HALF - 6); a += Math.sin(i * 0.9) * 0.5; } },
+      colosseum: () => { const at = far(17); if (!at) return; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; if (i % 4 === 0) continue; block(at.x + Math.cos(a) * 15, at.z + Math.sin(a) * 15, 2.4, 2.4, i % 2 ? 9 : 6.5); } block(at.x, at.z, 2, 2, 3); },
+      aqueduct: () => { const at = far(8); if (!at) return; const flat = Math.abs(at.x) < Math.abs(at.z), y = at.y + 11; box(at.x, at.z, flat ? 24 : 1.8, flat ? 1.8 : 24, y - 1, y, K); for (let k = -22; k <= 22; k += 11) { const x = clamp(at.x + (flat ? k : 0), -HALF + 4, HALF - 4), z = clamp(at.z + (flat ? 0 : k), -HALF + 4, HALF - 4); box(x, z, 1.3, 1.3, low(x, z, 1.3, 1.3) - 2, y - 0.8, K); } },
+      stilts: () => { const at = far(13); if (!at) return; for (let i = 0; i < 4; i++) { const x = at.x + (i % 2 ? 7 : -7), z = at.z + (i > 1 ? 7 : -7), y = at.y + 5 + i * 1.6; box(x, z, 4, 4, y - 0.8, y, 'hut'); trunk(x, z, 0.5, 5 + i * 1.6 - 0.8); disc(x, z, 0.5, y - 0.8); } },
+      needle: () => { const at = far(9); if (!at) return; block(at.x, at.z, 1.6, 1.6, 34); for (let i = 0; i < 12; i++) { const a = i * 1.571, y = at.y + 2.6 + i * 2.5; box(at.x + Math.cos(a) * 3.2, at.z + Math.sin(a) * 3.2, 1.7, 1.7, y - 0.6, y, K); } }
+    };
+    for (const m of L.marks) BUILD[m]();
+    L.sights = L.wonders.map(kind => { const at = far(7); return at ? { kind, x: at.x, y: at.y, z: at.z, turn: Fx() * 6.283, size: 0.8 + Fx() * 0.6 } : null; }).filter(Boolean);
+  }
   if (lay) {
     const K = STONE[theme], trees = n => poles(n, ...TREE[theme]), ground = (x, z) => height(L, x, z);
     if (lay === 'maze') { for (let gx = -4; gx <= 4; gx++) for (let gz = -4; gz <= 4; gz++) { if (Rn() < 0.22) continue; const x = gx * 21 + rand(-3, 3), z = gz * 21 + rand(-3, 3), flat = Rn() < 0.5, w = flat ? rand(5, 7.5) : 0.9, dd = flat ? 0.9 : rand(5, 7.5); box(x, z, w, dd, low(x, z, w, dd) - 2, ground(x, z) + rand(4, 8), K); spots.push({ x, z, r: 6 }); } trees(14); }
@@ -283,6 +325,6 @@ function step(G, inp, dt) {
     else if (!wall) p.climbing = false;
   }
 }
-const API = { newPlayer, fling, makeMap, WORLDS, MAPS, LAYOUTS, worldOf, layoutOf, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
+const API = { newPlayer, fling, makeMap, SHAPES, MARKS, WONDERS, WORLDS, MAPS, LAYOUTS, worldOf, layoutOf, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
 if (typeof module !== 'undefined') module.exports = API; else root.Arena = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,6 +4,10 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+PICK 2 TOOLS|选 2 件工具|2 औज़ार चुनें|ELIGE 2 HERRAMIENTAS|CHOISISSEZ 2 OUTILS|اختر أداتين|২টি হাতিয়ার বাছো|ESCOLHA 2 FERRAMENTAS
+READY! WAITING FOR THE OTHERS|准备好了！等待其他人|तैयार! बाकियों का इंतज़ार|¡LISTO! ESPERANDO A LOS DEMÁS|PRÊT ! EN ATTENTE DES AUTRES|جاهز! بانتظار الآخرين|তৈরি! বাকিদের অপেক্ষা|PRONTO! ESPERANDO OS OUTROS
+GO!|开始！|चलो!|¡YA!|PARTEZ !|انطلق!|শুরু!|VAI!
+Before each round you pick 2 tools out of 30. Use them with Z and X or by tapping them. They recharge.|每回合开始前从 30 件工具中选 2 件。按 Z、X 或点击使用，用后会充能。|हर राउंड से पहले 30 में से 2 औज़ार चुनें। Z और X से या छूकर इस्तेमाल करें। वे फिर भर जाते हैं।|Antes de cada ronda eliges 2 herramientas de 30. Úsalas con Z y X o tocándolas. Se recargan.|Avant chaque manche, choisissez 2 outils parmi 30. Touches Z et X ou toucher. Ils se rechargent.|قبل كل جولة تختار أداتين من 30. استخدمهما بـ Z وX أو باللمس. تعيدان الشحن.|প্রতি রাউন্ডের আগে ৩০টি থেকে ২টি হাতিয়ার বাছো। Z আর X বা ছুঁয়ে ব্যবহার করো। আবার চার্জ হয়।|Antes de cada rodada você escolhe 2 de 30 ferramentas. Use com Z e X ou tocando. Elas recarregam.
 coconuts stun him|椰子打晕它|नारियल उसे सुन्न करे|cocos que lo aturden|noix de coco étourdissantes|جوز هند يصعقه|নারকেল অবশ করে|cocos que atordoam
 boomerang stuns from far|回旋镖远距离打晕|दूर से बूमरैंग|bumerán de largo alcance|boomerang longue portée|مرتدة بعيدة المدى|দূর থেকে বুমেরাং|bumerangue de longe
 slingshot slows him|弹弓减慢它|गुलेल धीमा करे|tirachinas que lo frena|lance-pierre ralentissant|مقلاع يبطئه|গুলতি ধীর করে|estilingue que freia

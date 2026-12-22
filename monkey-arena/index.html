@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Silverback Snatch</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612221722">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612221746">
 <meta property="og:title" content="Silverback Snatch"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://silverback-snatch.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -287,8 +287,29 @@ body.sys #inv b{font-family:'ArenaPixel',system-ui,sans-serif;font-size:8px}
 .touch #ring{top:56px;font-size:7px;padding:3px 7px}.touch #ring p{height:6px;min-width:150px;margin-top:3px}
 #power{top:132px!important}.touch #power{top:92px!important}
 body.sys #ring{font-family:'ArenaPixel',system-ui,sans-serif}body.rtl #ring{direction:rtl}
+/* the two belt tools, beside the four crate slots */
+#tools{display:none;position:fixed;right:calc(50% + 142px);bottom:8px;gap:5px;z-index:6}
+#tools button{position:relative;width:62px;height:62px;padding:2px;border-radius:0!important;border:3px solid #ff9a3a;background:var(--wood,#6a4320) top left/40px 40px;box-shadow:0 4px 0 #0b0810;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#fff;overflow:hidden;cursor:pointer}
+#tools u{position:absolute;left:3px;top:2px;text-decoration:none;font-size:9px;color:#ffe14a;text-shadow:1px 1px 0 #000}
+#tools i,#loadout i{width:22px;height:22px;flex:none;background:#fff;-webkit-mask:var(--ic-star) center/contain no-repeat;mask:var(--ic-star) center/contain no-repeat}
+#tools b{font-weight:400;font-size:6px;line-height:1.25;text-align:center;text-shadow:1px 1px 0 #000;max-height:2.6em;overflow:hidden}
+#tools s{position:absolute;left:0;right:0;bottom:0;background:#000c;pointer-events:none}
+.touch #tools{right:calc(50% + 108px);bottom:6px;gap:4px}.touch #tools button{width:46px;height:50px}.touch #tools i{width:17px;height:17px}.touch #tools b{font-size:5px}
+.menu #tools,.cine #tools,.menu #loadout,.cine #loadout{display:none!important}
+/* picking them */
+#loadout{display:none;position:fixed;inset:0;z-index:15;flex-direction:column;align-items:center;gap:8px;background:#0b0810f2;padding:10px 8px;overflow:auto;touch-action:pan-y}
+#loadout h2{margin:0;font-weight:400;color:#ffe14a;font-size:clamp(13px,2.6vw,24px);text-shadow:3px 3px 0 #000;flex:none}
+#loadout .tools{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:100%;max-width:860px}
+#loadout button{min-width:0;border-radius:0!important;border:3px solid #0b0810;background:var(--brickdark,#2a2740) top left/40px 40px;color:#fff;padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+#loadout button.mine{border-color:#ffe14a;box-shadow:0 0 14px #ffe14a;transform:scale(1.05);background-image:var(--wood)}
+#loadout b{font-weight:400;font-size:clamp(7px,1vw,10px);color:#ffe14a;text-shadow:1px 1px 0 #000;line-height:1.3;text-align:center}
+#loadout span{font-size:clamp(6px,0.85vw,9px);line-height:1.35;text-align:center;text-shadow:1px 1px 0 #000}
+@media (max-height:430px){#loadout{gap:4px;padding:5px}#loadout .tools{grid-template-columns:repeat(10,1fr);gap:3px;max-width:none}#loadout button{padding:3px 1px;gap:2px}#loadout i{width:16px;height:16px}#loadout b{font-size:6px}#loadout span{font-size:5.5px}}
+body.sys #loadout *{font-family:'ArenaPixel',system-ui,sans-serif!important}body.sys #loadout span{font-size:8px}body.rtl #loadout{direction:rtl}
+/* on a computer the chat sits above the tool belt */
+body.heist:not(.touch) #say{bottom:84px}
 </style></head>
-<body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
+<body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="tools"></div><div id="loadout"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
 <div id="breath"><b></b></div>
 <div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="banner"></div><div id="grip"><div></div></div>
 <div class="btn" id="jump">JUMP</div><div class="btn" id="slide">SLIDE</div><div class="btn" id="roll">ROLL</div><div class="btn" id="map">NEXT MAP</div>

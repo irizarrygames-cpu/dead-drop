@@ -27,6 +27,11 @@ const lookOf = id => {
   if (h.stars) out.stars = 1; if (h.moon) out.moon = 1; if (h.den) out.den = base.den * h.den;
   return out;
 };
+/* and no two rounds are lit quite the same */
+const shade = (look, seed) => {
+  const R = Arena.rng(seed * 131 + 7), k = [0.86 + R() * 0.28, 0.86 + R() * 0.28, 0.86 + R() * 0.28], mul = c => c.map((v, n) => Math.min(1, v * k[n]));
+  return Object.assign({}, look, { fog: mul(look.fog), sky: mul(look.sky), low: mul(look.low), high: mul(look.high), stone: mul(look.stone), cap: mul(look.cap), wall: mul(look.wall) });
+};
 const mapName = id => { const k = Arena.layoutOf(id), l = Arena.LAYOUTS.find(q => q[0] === k); return tr((LOOK[Arena.worldOf(id)] || LOOK.jungle).name) + (k && l ? ' · ' + tr(l[1]) : ''); };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
@@ -626,6 +631,18 @@ function buildWorld(L) {
     else { const h = 2 + R() * 4; s.box(at(1.4, WALL + h / 2), [2.6, h, 2.6], shade(T.stone, 1.1), 2); }
     if (R() < 0.7 && th !== 'city') { const p = at(-0.2, 0), soft = th === 'jungle' || th === 'haunted'; s.blob([p[0], 0.8, p[2]], [2 + R() * 2, 1.6 + R() * 2.5, 2 + R() * 2], soft ? T.leaf[0] : th === 'snow' ? [0.9, 0.94, 1] : th === 'candy' ? pick([[0.98, 0.5, 0.65], [0.55, 0.8, 0.98], [0.98, 0.95, 0.95]]) : T.rock, soft ? 3 : 0, 8, 5, 0.18, R); }
   }
+  for (const w of L.sights || []) {
+    const S = w.size, at = (x, y, z) => { const c = Math.cos(w.turn), n = Math.sin(w.turn); return [w.x + (x * c - z * n) * S, w.y + y * S, w.z + (x * n + z * c) * S]; }, rod = (a, b, r0, r1, col, k) => s.limb(at(...a), at(...b), r0 * S, r1 * S, col, k || 0, 7), ball = (p, r, col, k) => s.blob(at(...p), r.map(v => v * S), col, k || 0, 10, 7);
+    const GOLD = [1, 0.8, 0.12], BONE = [0.92, 0.89, 0.78], DARK = [0.08, 0.05, 0.1], ROCK = shade(T.stone, 1.15), GEM = [[0.3, 0.95, 1], [1, 0.4, 0.85], [0.55, 1, 0.45]];
+    if (w.kind === 'banana') { ball([0, 0.6, 0], [4, 1.2, 4], ROCK); const P = [[-4.5, 9], [-2.6, 5.4], [0, 4.2], [2.6, 5.4], [4.5, 9.4]]; [1.1, 2, 2.1, 1.7].forEach((r, i) => rod([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], r, [2, 2.1, 1.7, 0.7][i], GOLD, i % 2 ? 0 : 4)); rod([4.5, 9.4, 0], [5, 10.8, 0], 0.7, 0.5, [0.35, 0.22, 0.05]); }
+    else if (w.kind === 'skull') { ball([0, 4, 0], [5, 4.4, 4.6], BONE); ball([0, 1.4, -1], [3.2, 1.8, 3], BONE); for (const x of [-1.9, 1.9]) ball([x, 4.2, -4], [1.3, 1.5, 0.9], DARK, 4); ball([0, 2.6, -4.1], [0.6, 0.8, 0.5], DARK, 4); for (let i = -2; i <= 2; i++) rod([i * 0.9, 1.5, -3.7], [i * 0.9, 0.4, -3.8], 0.3, 0.2, BONE); }
+    else if (w.kind === 'head') { ball([0, 5, 0], [4.2, 6, 4], ROCK); ball([0, 8.2, -3], [4.4, 1, 1.6], shade(T.stone, 0.75)); for (const x of [-1.8, 1.8]) ball([x, 6.8, -3.6], [0.9, 0.6, 0.5], GEM[0], 4); rod([0, 7, -4], [0, 3.6, -4.8], 0.6, 1.2, ROCK); rod([-1.8, 2.2, -3.6], [1.8, 2.2, -3.6], 0.5, 0.5, shade(T.stone, 0.6)); }
+    else if (w.kind === 'floating') { for (let i = 0; i < 7; i++) { const p = [Math.cos(i * 2.4) * (3 + i), 13 + (i % 3) * 4, Math.sin(i * 2.4) * (3 + i)], r = 1 + (i % 3) * 0.8; ball(p, [r, r * 0.7, r], ROCK); rod([p[0], p[1] - r * 0.5, p[2]], [p[0], p[1] - r * 2.2, p[2]], r * 0.6, 0.05, shade(T.stone, 0.7)); ball([p[0], p[1] + r * 0.55, p[2]], [r * 0.8, r * 0.25, r * 0.8], T.cap, 1); } }
+    else if (w.kind === 'crystals') { for (let i = 0; i < 11; i++) { const a = i * 2.4, q = (i % 4) * 1.6, x = Math.cos(a) * q, z = Math.sin(a) * q, h = 4 + ((i * 7) % 6) * 1.4; rod([x, 0, z], [x * 1.6, h, z * 1.6], 0.9, 0.05, GEM[i % 3], 5); } }
+    else if (w.kind === 'balloons') { for (let i = 0; i < 4; i++) { const x = Math.cos(i * 1.7) * 6, z = Math.sin(i * 1.7) * 6, y = 17 + (i % 3) * 5, col = [[0.95, 0.2, 0.25], [0.2, 0.6, 0.95], [1, 0.8, 0.1], [0.55, 0.3, 0.9]][i]; ball([x, y, z], [2.6, 3.2, 2.6], col); ball([x, y, z], [2.66, 1, 2.66], BONE); s.box(at(x, y - 5, z), [1.3 * S, 1 * S, 1.3 * S], [0.5, 0.33, 0.16], 2); for (const dx of [-0.6, 0.6]) rod([x + dx, y - 4.5, z], [x + dx * 2, y - 2.6, z], 0.06, 0.06, DARK); } }
+    else if (w.kind === 'rainbow') { [[1, 0.2, 0.2], [1, 0.6, 0.1], [1, 0.9, 0.2], [0.3, 0.9, 0.3], [0.2, 0.6, 1], [0.6, 0.3, 0.9]].forEach((col, n) => { const R0 = 14 - n * 0.8; for (let i = 0; i < 12; i++) { const a = i / 12 * 3.1416, b = (i + 1) / 12 * 3.1416; rod([Math.cos(a) * R0, Math.sin(a) * R0, 0], [Math.cos(b) * R0, Math.sin(b) * R0, 0], 0.4, 0.4, col, 5); } }); }
+    else { for (let i = 0; i < 6; i++) for (const x of [-1, 1]) { const z = i * 2.4 - 6, h = 7 - Math.abs(i - 2.5); rod([x * 4, 0, z], [x * 3.4, h * 0.75, z], 0.6, 0.45, BONE); rod([x * 3.4, h * 0.75, z], [x * 0.6, h, z], 0.45, 0.15, BONE); } rod([0, 7, -7.5], [0, 7, 7.5], 0.7, 0.7, BONE); }
+  }
   const crowns = L.cyls.map((c, i) => { const crown = new Shape(); tree(s, c.x, c.y0 + 1, c.z, c.r, c.y1, L.discs[i].r, R, crown); return mesh(crown); });
 
   if (L.heist) {
@@ -701,7 +718,7 @@ if (HUI) HUI.init();
 function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (Arena.MAPS.includes(asked)) return asked; const rest = Arena.MAPS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
 const nextWorld = () => Arena.MAPS[(Arena.MAPS.indexOf(G.L.map) + 1) % Arena.MAPS.length];
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
-function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = lookOf(theme); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
+function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = shade(lookOf(theme), s); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
   banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
