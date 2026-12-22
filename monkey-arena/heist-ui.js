@@ -6,6 +6,12 @@ window.HeistUI = (() => {
   const GFUR = [0.085, 0.08, 0.1], GSKIN = [0.27, 0.25, 0.27], GPANT = [0.07, 0.065, 0.085];
   let cine = null, round = 1, wins = 0, losses = 0, H = null, started = false, mesh = null, me, others = [], gor, watch = 1, VP = null, thump = 0, chatShown = -1, overAt = 0, tags = new Map(), bubbles = new Map(), rings = [], stats = '';
   const el = {};
+  /* who is playing this round: pending is filled in for a room of friends */
+  let pending = null, online = false, latch = 0, inMenu = false, menuSet = null;
+  const guest = () => online && !Party.host;
+  const session = Net.createSession({ get me() { return Party.me; }, get host() { return Party.host; }, send: (o, to) => Party.send(o, to), members: () => Party.members() },
+    { begin: (seed, theme, humans, seat) => { pending = { humans, seat }; const next = () => { cine = null; inMenu = false; online = true; started = true; document.body.classList.remove('cine', 'menu'); newMap(seed, theme); el.screen.style.display = 'none'; Menu.close(); show('STEAL ' + RULES.goal + ' BANANAS!'); }; next(); return H; }, revived: () => { mine.q = null; } });
+  const sayIt = text => (online ? session.say(text) : Heist.say(H, text, me.id));
 
   function init() {
     document.body.classList.add('heist');
@@ -20,43 +26,43 @@ window.HeistUI = (() => {
       flag: part(s => { s.limb([0, 0, 0], [0, 6, 0], 0.16, 0.12, [0.45, 0.3, 0.16], 0, 6); s.quad([0, 6, 0], [2.6, 5.6, 0], [2.6, 4.3, 0], [0, 4.5, 0], [0.15, 0.85, 0.35], 4); s.quad([0, 6, 0.01], [0, 4.5, 0.01], [2.6, 4.3, 0.01], [2.6, 5.6, 0.01], [0.15, 0.85, 0.35], 4); for (let i = 0; i < 7; i++) { const a = i * 0.9; s.box([Math.cos(a) * 2.2, 0.3, Math.sin(a) * 2.2], [0.9, 0.6, 0.9], [0.5, 0.33, 0.16], 2); } }) };
     /* chat: enter to type, or the buttons */
     const input = el.say.querySelector('input'), quick = el.say.querySelector('.quick');
-    for (const q of ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol']) { const b = document.createElement('button'); b.textContent = q; b.addEventListener('pointerdown', e => { e.preventDefault(); Heist.say(H, q); closeSay(); }); quick.appendChild(b); }
-    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { Heist.say(H, input.value); closeSay(); } if (e.key === 'Escape') closeSay(); });
+    for (const q of ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol']) { const b = document.createElement('button'); b.textContent = q; b.addEventListener('pointerdown', e => { e.preventDefault(); sayIt(q); closeSay(); }); quick.appendChild(b); }
+    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { sayIt(input.value); closeSay(); } if (e.key === 'Escape') closeSay(); });
     el.chatbtn.addEventListener('click', () => (el.say.classList.contains('open') ? closeSay() : openSay(false)));
     input.addEventListener('focus', () => { el.say.classList.add('open'); for (const k in keys) keys[k] = false; });
     input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) el.say.classList.remove('open'); }, 150));
-    const send = document.createElement('button'); send.textContent = 'SEND'; send.addEventListener('pointerdown', e => { e.preventDefault(); Heist.say(H, input.value); closeSay(); }); el.say.querySelector('.row').appendChild(send);
+    const send = document.createElement('button'); send.textContent = 'SEND'; send.addEventListener('pointerdown', e => { e.preventDefault(); sayIt(input.value); closeSay(); }); el.say.querySelector('.row').appendChild(send);
     el.throw.addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.toss = true; if (!me.carry) doEmote(); });
   }
   function openSay(focus) { el.say.classList.add('open'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); if (focus) setTimeout(() => el.say.querySelector('input').focus(), 0); }
   function closeSay() { const i = el.say.querySelector('input'); i.value = ''; i.blur(); el.say.classList.remove('open'); }
   function key(e) {
     if (e.target && e.target.tagName === 'INPUT') return true;
-    if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (!started) { begin(); return true; } if (H.phase !== 'play' && el.screen.style.display !== 'none') { again(); return true; } openSay(true); return true; }
+    if (inMenu) return true;
+    if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (H.phase !== 'play' && el.screen.style.display !== 'none') { if (!guest()) again(); return true; } openSay(true); return true; }
     return false;
   }
 
   /* ---------- a match ---------- */
   function match(seed, theme) {
-    H = Heist.createMatch(seed, theme); me = H.chimps[0];
-    others = H.chimps.slice(1).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice() }));
+    H = Heist.createMatch(seed, theme, pending ? pending.humans : null); me = H.chimps[pending ? pending.seat : 0]; pending = null;
+    others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; chatShown = -1; el.chat.textContent = ''; watch = 1; overAt = 0;
-    camDist = 6; if (started) el.screen.style.display = 'none'; else title();
+    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % 4; overAt = 0; latch = 0;
+    camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
-  function begin() { wake(); started = true; el.screen.style.display = 'none'; show('STEAL ' + RULES.goal + ' BANANAS!'); }
-  function card(html, button, go) { el.screen.style.display = 'flex'; el.screen.innerHTML = '<div class="card">' + html + '<button>' + button + '</button></div>'; el.screen.querySelector('button').addEventListener('click', go); }
-  function title() {
-    const touch = matchMedia('(pointer: coarse)').matches;
-    card('<h1>BANANA HEIST</h1><p>You are a chimp. A <b>giant gorilla</b> is guarding his bananas in the middle of the map.<br>Get <b>' + RULES.goal + ' bananas</b> back to your flag with your three friends before time runs out.</p>'
-      + '<p>Red on the ground = get out of the way. <b>Roll</b> to dodge, <b>jump</b> a shockwave, <b>slide</b> between his legs.<br>A swat sends you flying. A slam on top of you knocks you out.</p>'
-      + '<p>' + (touch ? 'Left thumb moves, right thumb looks. CHAT to talk to your team.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL/C slide · Q or right-click roll · E throw, or emote when standing still · ENTER chat') + '</p>', 'PLAY', begin);
-  }
+  /* solo: you and three computer chimps */
+  function begin() { wake(); if (online) leaveRoom(); inMenu = false; started = true; cine = null; document.body.classList.remove('cine', 'menu'); newMap(1 + (Math.random() * 1e6 | 0)); show('STEAL ' + RULES.goal + ' BANANAS!'); }
+  /* the host of a room starts everyone off */
+  function beginRoom() { if (!Party.host) return; wake(); session.start(1 + (Math.random() * 1e6 | 0), freshWorld()); }
+  function leaveRoom() { online = false; session.stop(); Party.leave(); }
+  function toMenu() { if (online || Party.on) leaveRoom(); started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); closeSay(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); Menu.open(); }
+  function card(html, button, go) { el.screen.style.display = 'flex'; el.screen.innerHTML = '<div class="card">' + html + '<div class="row2"><button data-go>' + button + '</button><button data-menu>MENU</button></div></div>'; const b = el.screen.querySelector('[data-go]'); if (go) b.addEventListener('click', go); else b.disabled = true; el.screen.querySelector('[data-menu]').addEventListener('click', toMenu); }
   function results() {
     const won = H.phase === 'won';
     card('<h1 class="' + (won ? 'win' : 'lose') + '">' + (won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + (won ? 'The bananas are yours.' : 'He kept them: ' + H.score + ' of ' + RULES.goal + '.') + ' · Round ' + round + ' · wins ' + wins + ' · losses ' + losses + '</p><table><tr><th></th><th>bananas</th><th>smacked</th><th>knocked out</th></tr>'
-      + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + c.name + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table></div>', 'NEXT ROUND', again);
+      + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + c.name + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table></div>', guest() ? 'WAITING FOR HOST' : 'NEXT ROUND', guest() ? null : again);
     if (document.pointerLockElement) document.exitPointerLock();
   }
   /* panels painted from the world you are in: its stone for the bricks, its ground for the grass on top */
@@ -77,10 +83,26 @@ window.HeistUI = (() => {
   /* one tick of the match; false means nothing moved */
   function step(dt) {
     if (!started) return false;
+    if (!online && portrait()) return false;          /* phone held upright: the game waits */
     for (const o of others) o.prev = o.c.G.p.pos.slice(); gor.prev = H.gorilla.pos.slice();
-    Heist.step(H, input(), dt);
-    for (const e of H.events) react2(e);
-    H.events.length = 0;
+    const inp = input(); if (inp.toss) latch = 0.2; else latch = Math.max(0, latch - dt);
+    let events;
+    if (guest()) {
+      if (me.state === 'alive' && H.phase === 'play') {
+        if (inp.jump && !me.wasJump) { /* jumping is handled below */ }
+        Arena.step(me.G, inp, dt);
+        const p = me.G.p; if (me.carry && p.grounded && !p.sliding && p.roll <= 0) { const v = Math.hypot(p.vel[0], p.vel[2]); if (v > RULES.carry) { p.vel[0] *= RULES.carry / v; p.vel[2] *= RULES.carry / v; } }
+      } else if (me.state === 'held' && inp.jump && !me.wasJump) me.mash++;
+      me.wasJump = !!inp.jump;
+      events = session.take();
+    } else {
+      Heist.step(H, inp, dt); events = H.events.slice(); H.events.length = 0;
+      if (online) session.note(events);
+    }
+    if (online) { session.update(dt, { toss: latch > 0, yaw: inp.yaw, emote: emote ? emote.i : null }); if (guest() && H.phase !== 'play' && !overAt && !cine && !me.ended) { me.ended = true; if (!events.some(e => e.k === H.phase)) events.push({ k: H.phase }); } }
+    for (const e of events) { if (e.k === H.phase && guest()) me.ended = true; react2(e); }
+    for (const o of others) if (o.c.player && o.c.emote !== o.em) { o.em = o.c.emote; o.shown.emote = o.em === null || o.em === undefined ? null : { i: o.em, at: clock }; }
+    if (me.G.events.length && guest()) { /* the app reads and clears these */ }
     return true;
   }
   const near = pos => clamp(1 - Math.hypot(pos[0] - G.p.pos[0], pos[2] - G.p.pos[2]) / 70, 0, 1);
@@ -156,6 +178,21 @@ window.HeistUI = (() => {
       for (let i = 0; i < 26; i++) { const a = R() * 6.283, q = 3 + R() * 3.4; s.blob([Math.cos(a) * q, -0.4 - R() * 1.6, Math.sin(a) * q], [0.5 + R(), 0.4 + R() * 0.7, 0.5 + R()], [0.42, 0.36, 0.4], 0, 6, 3, 0.25, R); }
     });
   }
+  function makeMenuScene() {
+    const actors = [], x = H.pile[0], y = H.pile[1], z = H.pile[2], stand = q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] });
+    const add = (dx, dz, face, pants, hands, pose, size) => actors.push({ shown: newShown(), pants, p: { pos: [x + dx, Arena.height(H.L, x + dx, z + dz), z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size, hands, poseFn: q => Object.assign(stand(q), pose(clock)) } });
+    const pants = H.chimps.map(c => c.pants), front = Math.PI;
+    add(0, -2.6, front, GPANT, () => (clock % 6 < 2.4 ? { hands: beatHands((clock * 3.4) % 4), pole: s => [s, -0.5, 0.05] } : null), t => (t % 6 < 2.4 ? { y: HIP + 0.07, lean: 0.18, head: 0.5, twist: Math.sin(t * 10) * 0.1 } : { lean: -0.32 + Math.sin(t * 1.7) * 0.04, head: 0.3, headY: Math.sin(t * 0.7) * 0.5, a: [[0.45, 0.3], [0.45, 0.3]] }), RULES.size);
+    add(-3.6, 3, front - 0.5, pants[1], () => ({ hands: [-1, 1].map(s => [s * (0.76 - Math.max(0, Math.sin(clock * 6.5)) * 0.18), 1.1, -0.1]), pole: s => [s, -0.55, 0.1], smooth: true }), t => ({ lean: 0.1, twist: Math.sin(t * 3.2) * 0.3 }));
+    add(3.4, 3.4, front + 0.5, pants[0], () => ({ hands: Math.floor(clock * 2.6) % 2 ? [[-0.62, 0.05, -0.3], [1.05, 1.35, -0.25]] : [[-1.05, 1.35, -0.25], [0.62, 0.05, -0.3]], pole: s => [s, -0.4, 0.2], smooth: true }), t => ({ y: HIP + Math.abs(Math.sin(t * 6.5)) * 0.09, twist: Math.floor(t * 2.6) % 2 ? 0.4 : -0.4 }));
+    add(0.2, 4.6, front, pants[3], () => ({ hands: [[-0.42, 0.02, -0.34], [0.34, 0.95, -0.55]], pole: s => [s, -0.6, 0.15], smooth: true }), t => ({ lean: 0.05, headY: Math.sin(t) * 0.3 }));
+    return actors;
+  }
+  function drawMenuScene(dt) {
+    for (const a of menuSet) { shown = a.shown; eyes = 3; if (a.p.size) paint(GFUR, GSKIN, GPANT); else paint(null, null, a.pants); for (const [m, model] of monkeyParts(Object.assign({}, a.p, { pos: a.p.pos.slice() }), clock, dt)) draw_(m, model); }
+    shown = mine; eyes = view; paint();
+    for (let i = 0; i < 22; i++) { const layer = i < 10 ? 0 : i < 17 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
+  }
   function startCinema(won) {
     cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0 };
     const x = cine.at[0], z = cine.at[2], actor = (dx, dy, dz, face, pants, hands, pose, size) => cine.actors.push({ shown: newShown(), pants, p: { pos: [x + dx, PEAK + dy, z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: size || undefined, unclipped: true, hands, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] }, pose(clock)) } });
@@ -172,9 +209,14 @@ window.HeistUI = (() => {
     cine.gor = won ? actor(-6.2, -3.2, -1.5, face - 0.8, GPANT, null, () => ({ y: 0.34, lean: 0.12, head: -0.55, l: [1.55, 1.55], k: [-0.5, -0.5], a: [[0.5, 0.35], [0.5, 0.35]], ls: [0.35, 0.35] }), 2.3) : null;
     document.body.classList.add('cine'); el.screen.style.display = 'none'; if (document.pointerLockElement) document.exitPointerLock();
     if (won) wins++; else losses++;
+    Menu.record(won);
   }
   /* the camera: a slow circle, pushing in, looking up at them */
   function shot() {
+    if (inMenu) {          /* he stands to the right, leaving the left for the buttons */
+      const a = Math.sin(clock * 0.12) * 0.35, y = H.pile[1], narrow = innerWidth / innerHeight < 1.5 ? 1.5 : 0;
+      return { eye: [Math.sin(a) * (15 + narrow) - 2, y + 4.2, Math.cos(a) * (15 + narrow)], at: [-4.6, y + 3, -1] };
+    }
     if (!cine) return null;
     const t = cine.t, k = 1 - Math.pow(1 - Math.min(1, t / 2.6), 3), a = Math.sin(t * 0.28) * 0.55, r = lerp(cine.won ? 28 : 36, cine.won ? 14.5 : 22, k);
     return { eye: [cine.at[0] + Math.sin(a) * r, PEAK + lerp(9, cine.won ? 1.2 : 2.2, k), cine.at[2] + Math.cos(a) * r], at: [cine.at[0], PEAK + (cine.won ? 4.3 : 4.4), cine.at[2]] };
@@ -202,7 +244,7 @@ window.HeistUI = (() => {
   /* off to the next round: a banana-yellow wipe over the change of world */
   function again() {
     const w = el.wipe; w.textContent = 'ROUND ' + (round + 1); w.className = 'go'; el.screen.style.display = 'none';
-    setTimeout(() => { round++; cine = null; document.body.classList.remove('cine'); newMap(1 + (Math.random() * 1e6 | 0)); w.textContent = 'ROUND ' + round + '  ·  ' + banner.textContent; show('STEAL ' + RULES.goal + ' BANANAS!'); }, 550);
+    setTimeout(() => { round++; cine = null; document.body.classList.remove('cine'); if (online) beginRoom(); else newMap(1 + (Math.random() * 1e6 | 0)); w.textContent = 'ROUND ' + round + '  ·  ' + banner.textContent; show('STEAL ' + RULES.goal + ' BANANAS!'); }, 550);
     setTimeout(() => { w.className = ''; }, 1700);
   }
 
@@ -216,6 +258,7 @@ window.HeistUI = (() => {
     VP = vp;
     const k = clamp(acc / M.tick, 0, 1), g = H.gorilla, T0 = clock;
     if (cine) { drawCinema(dt); return; }
+    if (inMenu) { drawMenuScene(dt); return; }
     for (const o of others) {
       const c = o.c; if (c.state === 'dead') { o.shown.q = null; continue; }
       const p = dress(Object.assign({}, c.G.p, { pos: lerp3(o.prev, c.G.p.pos, k), held: c.state === 'held' }), c);
@@ -280,11 +323,11 @@ window.HeistUI = (() => {
     const team = H.chimps.map(c => '<span style="color:' + c.col + '">' + c.name + (c.state === 'dead' ? (c.respawn === Infinity ? ' 💀' : ' 💀' + Math.ceil(c.respawn)) : c.state === 'held' ? ' ✊' : c.carry ? ' 🍌' : '') + '</span>').join('');
     if (team !== stats) { stats = team; el.team.innerHTML = team; }
     while (bubbles.size) { const [id, b] = bubbles.entries().next().value; if (b.until < now) bubbles.delete(id); else break; }
-    if (VP && started && !cine) {
-      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead') { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id - 1) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + c.name + '</b>'); }
+    if (VP && started && !cine && !inMenu) {
+      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead') { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + c.name + '</b>'); }
       put(tag('pile'), H.pile, 3.5, '<b style="color:#ffe14a">🍌 BANANAS</b>', !me.carry && me.state === 'alive');
       put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ HIDEOUT ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
-      put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === 0 && g.state !== 'guard' ? '‼ GORILLA' : 'GORILLA') + '</b>', g.target === 0);
+      put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ GORILLA' : 'GORILLA') + '</b>', g.target === me.id);
     }
     let mid = '';
     if (cine) for (const t of tags.values()) t.style.display = 'none';
@@ -304,8 +347,8 @@ window.HeistUI = (() => {
   /* a ghost watches a friend */
   function camera(p) {
     if (me.state !== 'dead') return p;
-    if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n && c.state !== 'dead'); watch = i < 0 ? 1 : i; }
+    if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % 4 : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || me.state === 'dead', get H() { return H; }, begin, get started() { return started; } };
+  return { init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || me.state === 'dead', toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get H() { return H; }, begin, get started() { return started; } };
 })();

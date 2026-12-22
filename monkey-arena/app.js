@@ -644,7 +644,7 @@ function buildWorld(L) {
   }
 
   /* small things lying about */
-  for (let i = 0; i < 3200; i++) {
+  for (let i = 0; i < (PHONE ? 1500 : 3200); i++) {
     const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = Arena.height(L, x, z);
     if ((L.lava !== null && y < L.lava + 0.2) || (L.water !== null && y < L.water)) continue;
     if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], T.rock, 0, 6, 3, 0.2, R);
@@ -682,6 +682,8 @@ let low = 0, fovNow = 1.02, lastEye = [0, 0, 0], lastBody = [];
 let G, seed = 1 + (Math.random() * 1e6 | 0), yaw = 0, pitch = -0.22, view = 3, camDist = 6, camY = 0, clock = 0, acc = 0, last = 0, prev = null;
 const fx = [];
 const banner = document.getElementById('banner');
+const PHONE = matchMedia('(pointer: coarse)').matches;
+const portrait = () => PHONE && innerHeight > innerWidth;
 /* ?free=1 is the old empty playground */
 const HUI = window.HeistUI && !new URLSearchParams(location.search).has('free') ? window.HeistUI : null;
 if (HUI) HUI.init();
@@ -791,14 +793,14 @@ addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.del
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
   mx: clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y, -1, 1), yaw,
-  jump: down('Space') || held.jump || !!tapped.jump, sprint: !!(keys.ShiftLeft || keys.ShiftRight), toss: down('KeyE') || !!tapped.toss, roll: down('KeyQ') || !!tapped.roll, slide: down('ControlLeft') || down('ControlRight') || down('KeyC') || held.slide || !!tapped.slide
+  jump: down('Space') || held.jump || !!tapped.jump, sprint: !!(keys.ShiftLeft || keys.ShiftRight) || Math.hypot(stick.x, stick.y) > 0.96, toss: down('KeyE') || !!tapped.toss, roll: down('KeyQ') || !!tapped.roll, slide: down('ControlLeft') || down('ControlRight') || down('KeyC') || held.slide || !!tapped.slide
 });
 
 /* ---------- drawing ---------- */
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(400, Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(PHONE ? 340 : 400, Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
@@ -911,4 +913,6 @@ function tick(dt) {
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
 help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · E emotes · SCROLL zoom · F full screen · N next world';
 window.ARENA = { doEmote, get emote() { return emote; }, input, glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
+if (PHONE) { touchPlay = true; document.body.classList.add('touch'); }
+if (HUI) HUI.toMenu();
 requestAnimationFrame(frame);

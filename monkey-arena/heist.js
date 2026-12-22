@@ -49,25 +49,38 @@ const HEARD = [
   [/\b(bad|noob|trash|suck)\w*/i, 'rude'], [/\b(lol|lmao|haha)\w*/i, 'lol'], [/\b(where|how|what do)\b/i, 'where']
 ];
 
-function createMatch(seed, theme) {
+/* humans: the friends playing, [{ seat, name, local, remote }]; computer chimps fill the other seats */
+function createMatch(seed, theme, humans) {
+  humans = humans && humans.length ? humans : [{ seat: 0, name: 'you', local: true }];
   const R = A.rng(seed * 7919 + 13), ang = R() * TAU;
   const home = { x: Math.cos(ang) * 54, z: Math.sin(ang) * 54 };
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 10 }]);
   const gy = (x, z) => A.height(L, x, z);
   L.heist = [home.x, 0, home.z];
-  const H = { L, seed, t: 0, left: RULES.time, phase: 'play', score: 0, ready: 0, events: [], chat: [], queue: [], loose: [], final: false,
+  const H = { L, seed, t: 0, left: RULES.time, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
     home: [home.x, gy(home.x, home.z), home.z], pile: [0, gy(0, 0), 0], rand: R, chimps: [],
     gorilla: { pos: [0, gy(0, 6), 6], vel: [0, 0, 0], face: faceTo([0, 0, 6], [home.x, 0, home.z]), state: 'guard', t: 0, cool: 2.5, roarCool: 14, leapCool: 8, target: null, held: null, stride: 0, mark: null, patrol: 0, alert: 0, hit: false, mad: 0 } };
   const spawn = i => { const x = home.x + Math.cos(i * 1.7) * 3, z = home.z + Math.sin(i * 1.7) * 3; return [x, gy(x, z), z]; };
-  [{ name: 'you', col: '#ffe14a', pants: [0.11, 0.12, 0.19], player: true }, ...CREW].forEach((c, i) => {
-    const chimp = Object.assign({ id: i, G: { L, t: 0, events: [], p: A.newPlayer(spawn(i)) }, spawn: spawn(i), state: 'alive', carry: false, respawn: 0, mash: 0, pry: 0, score: 0, hits: 0, deaths: 0, grabHeld: false, tossHeld: false }, c);
+  const YOURS = ['#ffe14a', '#ff9ad5', '#c9a6ff', '#ffb04a'], PANTS = [[0.11, 0.12, 0.19], [0.52, 0.08, 0.4], [0.3, 0.14, 0.55], [0.6, 0.32, 0.03]];
+  let bots = 0;
+  for (let i = 0; i < 4; i++) {
+    const h = humans.find(q => q.seat === i), c = h ? { name: h.name, col: YOURS[i], pants: PANTS[i], player: true, remote: !h.local, chatty: 0 } : CREW[bots++];
+    const chimp = Object.assign({ id: i, G: { L, t: 0, events: [], p: A.newPlayer(spawn(i)) }, spawn: spawn(i), state: 'alive', carry: false, respawn: 0, mash: 0, pry: 0, score: 0, hits: 0, deaths: 0, immune: 0, grabHeld: false, tossHeld: false }, c);
     chimp.G.p.face = faceTo(chimp.spawn, H.pile);
-    chimp.bot = { think: R() * 0.2, input: { mx: 0, mz: 0, yaw: chimp.G.p.face }, order: null, orderT: 0, stuck: 0, side: R() < 0.5 ? -1 : 1, sideT: 0, seen: 0, dodged: false, mood: 'fetch', hop: 1 + R() * 4, orbit: R() * TAU, quiet: 0 };
+    brain(H, chimp);
     H.chimps.push(chimp);
-  });
-  talk(H, H.chimps[1], 'start', 1, 1.2); talk(H, H.chimps[3], 'start', 0.7, 3.4);
+  }
+  talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
 }
+
+function brain(H, chimp) { chimp.bot = { think: H.rand() * 0.2, input: { mx: 0, mz: 0, yaw: chimp.G.p.face }, order: null, orderT: 0, stuck: 0, side: H.rand() < 0.5 ? -1 : 1, sideT: 0, seen: 0, dodged: false, mood: 'fetch', hop: 1 + H.rand() * 4, orbit: H.rand() * TAU, quiet: 0 }; }
+/* one of the computer chimps, at random (nobody, when four friends are playing) */
+function bot(H) { const list = H.chimps.filter(c => !c.player); return list.length ? list[(H.rand() * list.length) | 0] : null; }
+/* a friend left: a computer takes over their chimp where it stands */
+function takeOver(H, seat) { const c = H.chimps[seat]; if (!c) return; Object.assign(c, { player: false, remote: false, style: 'helper', react: 0.35, dodge: 0.6, chatty: 0.6 }); brain(H, c); }
+/* throw a chimp about. A friend's screen moves their own monkey, so they are told as well */
+function launch(H, c, vx, vy, vz, time) { A.fling(c.G, vx, vy, vz, time); c.immune = time + 0.15; if (c.remote) H.out.push({ to: c.id, k: 'fling', v: [vx, vy, vz], time }); }
 
 /* ---------- chat ---------- */
 function talk(H, c, key, chance, delay) {
@@ -81,10 +94,11 @@ function talk(H, c, key, chance, delay) {
 }
 function post(H, who, col, text, id) { H.chat.push({ who, col, text, id, at: H.t }); if (H.chat.length > 40) H.chat.shift(); H.events.push({ k: 'chat', id }); }
 /* you say something: it shows up, and somebody answers (and may do what you asked) */
-function say(H, text) {
+function say(H, text, id) {
+  id = id || 0; const me = H.chimps[id];
   text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 70); if (!text) return;
-  post(H, 'you', '#ffe14a', text, 0);
-  const heard = (HEARD.find(([re]) => re.test(text)) || [0, 'what'])[1], alive = H.chimps.filter(c => !c.player && c.state === 'alive'), me = H.chimps[0];
+  post(H, me.name, me.col, text, id);
+  const heard = (HEARD.find(([re]) => re.test(text)) || [0, 'what'])[1], alive = H.chimps.filter(c => !c.player && c.state === 'alive');
   if (!alive.length) return;
   alive.sort((a, b) => dist(a.G.p.pos, me.G.p.pos) - dist(b.G.p.pos, me.G.p.pos));
   const order = c => { c.bot.order = heard === 'help' ? 'distract' : heard; c.bot.orderT = H.t + (heard === 'wait' ? 7 : 14); };
@@ -115,20 +129,20 @@ function stepLoose(H, dt) {
 }
 
 /* ---------- getting hurt ---------- */
-const hittable = c => c.state === 'alive' && c.G.p.hurt <= 0 && c.G.p.roll < 0.1 && !c.safe;
+const hittable = c => c.state === 'alive' && c.G.p.hurt <= 0 && !(c.immune > 0) && c.G.p.roll < 0.1 && !c.safe;
 function smack(H, c, dirx, dirz, force, up) {
-  drop(H, c); c.hits++; A.fling(c.G, dirx * force, up, dirz * force, 1.25);
+  drop(H, c); c.hits++; launch(H, c, dirx * force, up, dirz * force, 1.25);
   H.events.push({ k: 'smack', id: c.id, pos: c.G.p.pos.slice() });
-  if (c.player) talk(H, H.chimps[1 + ((H.rand() * 3) | 0)], 'yourDown', 0.6); else talk(H, c, 'swat', 0.85, 0.9);
+  if (c.player) talk(H, bot(H), 'yourDown', 0.6); else talk(H, c, 'swat', 0.85, 0.9);
 }
 function squash(H, c) {
   lose(H, c); c.deaths++; c.state = 'dead'; c.respawn = H.final ? Infinity : RULES.respawn;
   H.events.push({ k: 'squash', id: c.id, pos: c.G.p.pos.slice() });
-  if (c.player) talk(H, H.chimps[1 + ((H.rand() * 3) | 0)], 'yourDown', 1);
+  if (c.player) talk(H, bot(H), 'yourDown', 1);
   else { talk(H, c, 'squash', 0.9); talk(H, H.chimps.find(o => !o.player && o !== c && o.state === 'alive'), 'friendDown', 0.45, 2); }
 }
 function revive(H, c) {
-  const p = c.G.p = A.newPlayer(c.spawn); p.face = faceTo(c.spawn, H.pile); c.state = 'alive'; c.mash = 0;
+  const p = c.G.p = A.newPlayer(c.spawn); p.face = faceTo(c.spawn, H.pile); c.state = 'alive'; c.mash = 0; if (c.remote) H.out.push({ to: c.id, k: 'revive' });
   H.events.push({ k: 'revive', id: c.id }); talk(H, c, 'back', 0.6);
 }
 
@@ -233,8 +247,8 @@ function stepGorilla(H, dt) {
     const free = c.mash >= 7;
     if (free || g.t > 1.9) {
       c.state = 'alive'; const out = ahead(g.face + (H.rand() - 0.5) * 1.2, 1);
-      if (free) { A.fling(c.G, out[0] * 8, 9, out[1] * 8, 0.35); H.events.push({ k: 'wriggle', id: c.id }); }
-      else { c.hits++; A.fling(c.G, out[0] * 32, 17, out[1] * 32, 1.5); H.events.push({ k: 'thrown', id: c.id, pos: c.G.p.pos.slice() }); talk(H, c, 'swat', 0.7, 1); }
+      if (free) { launch(H, c, out[0] * 8, 9, out[1] * 8, 0.35); H.events.push({ k: 'wriggle', id: c.id }); }
+      else { c.hits++; launch(H, c, out[0] * 32, 17, out[1] * 32, 1.5); H.events.push({ k: 'thrown', id: c.id, pos: c.G.p.pos.slice() }); talk(H, c, 'swat', 0.7, 1); }
       g.held = null; setState(g, 'chase'); g.cool = 1 / rage;
     }
   } else if (g.state === 'spin') {
@@ -245,7 +259,7 @@ function stepGorilla(H, dt) {
     g.face = wrap(g.face + (g.t > WIND.spin - 0.15 && g.t < WIND.spin + 0.25 ? 15.7 * dt : 0));
     if (g.t > WIND.spin + 0.5) { g.mark = null; setState(g, 'chase'); g.cool = RULES.rest / rage; }
   } else if (g.state === 'roar') {
-    if (!g.hit && g.t > 0.4) { g.hit = true; g.mad = 5; H.events.push({ k: 'roar', pos: g.pos.slice() }); talk(H, H.chimps[1 + ((H.rand() * 3) | 0)], 'roar', 0.7); }
+    if (!g.hit && g.t > 0.4) { g.hit = true; g.mad = 5; H.events.push({ k: 'roar', pos: g.pos.slice() }); talk(H, bot(H), 'roar', 0.7); }
     if (g.t > WIND.roar) { setState(g, 'chase'); g.cool = 0.5; }
   }
   if (g.state !== 'leap') { g.pos[1] = gy(); const k = (RULES.leash + 2) / Math.max(RULES.leash + 2, Math.hypot(g.pos[0], g.pos[2])); g.pos[0] *= k; g.pos[2] *= k; }
@@ -311,14 +325,15 @@ function think(H, c, dt) {
 function step(H, pin, dt) {
   if (H.phase !== 'play') { for (const c of H.chimps) if (c.state === 'alive') A.step(c.G, { yaw: c.G.p.face }, dt); H.t += dt; flush(H); return; }
   H.t += dt; H.left = Math.max(0, H.left - dt);
-  if (!H.final && H.left <= RULES.final) { H.final = true; H.events.push({ k: 'final' }); talk(H, H.chimps[2], 'last', 3, 0.6); }
+  if (!H.final && H.left <= RULES.final) { H.final = true; H.events.push({ k: 'final' }); talk(H, bot(H), 'last', 3, 0.6); }
   for (const c of H.chimps) {
+    c.immune = Math.max(0, c.immune - dt);
     c.safe = dist(c.G.p.pos, H.home) < RULES.homeR && c.G.p.pos[1] - H.home[1] < 5;
     if (c.state === 'dead') { c.respawn -= dt; if (c.respawn <= 0) revive(H, c); continue; }
-    let inp = c.player ? pin : think(H, c, dt);
+    let inp = c.remote ? { jump: false, toss: c.wantToss, yaw: c.tossYaw || 0 } : c.player ? pin : think(H, c, dt);
     if (!c.player && c.bot.roll && H.t >= c.bot.roll.at) { const f = faceTo(H.gorilla.pos, c.G.p.pos) + c.bot.side * 0.7; inp = { mz: 1, yaw: f, roll: !c.bot.roll.jump, jump: c.bot.roll.jump, sprint: true }; if (H.t >= c.bot.roll.at + 0.35) c.bot.roll = null; }
     if (c.state === 'held') { const press = !!inp.jump && !c.grabHeld; c.grabHeld = !!inp.jump; if (c.player && press) c.mash++; continue; }
-    A.step(c.G, inp, dt);
+    if (!c.remote) A.step(c.G, inp, dt); else c.G.p.hurt = Math.max(0, c.G.p.hurt - dt);
     if (!c.player) c.G.events.length = 0;
     const p = c.G.p;
     /* throwing your banana to a friend */
@@ -333,16 +348,16 @@ function step(H, pin, dt) {
     } else c.pry = 0;
     if (c.carry && c.safe) {
       c.carry = false; c.party = H.t + 1.6; c.score++; H.score++; H.events.push({ k: 'score', id: c.id, pos: p.pos.slice() });
-      if (c.player) talk(H, H.chimps[1 + ((H.rand() * 3) | 0)], 'yourScore', 0.8); else talk(H, c, 'score', 0.6);
-      if (H.score === RULES.goal - 2) talk(H, H.chimps[3], 'close', 2, 1.5);
+      if (c.player) talk(H, bot(H), 'yourScore', 0.8); else talk(H, c, 'score', 0.6);
+      if (H.score === RULES.goal - 2) talk(H, bot(H), 'close', 2, 1.5);
     }
     /* carrying a banana slows you down a little */
-    if (c.carry && p.grounded && !p.sliding && p.roll <= 0) { const s = Math.hypot(p.vel[0], p.vel[2]); if (s > RULES.carry) { p.vel[0] *= RULES.carry / s; p.vel[2] *= RULES.carry / s; } }
+    if (c.carry && !c.remote && p.grounded && !p.sliding && p.roll <= 0) { const s = Math.hypot(p.vel[0], p.vel[2]); if (s > RULES.carry) { p.vel[0] *= RULES.carry / s; p.vel[2] *= RULES.carry / s; } }
   }
   /* chimps shoulder each other aside rather than standing inside one another */
   for (let i = 0; i < H.chimps.length; i++) for (let j = i + 1; j < H.chimps.length; j++) {
     const a = H.chimps[i], b = H.chimps[j]; if (a.state !== 'alive' || b.state !== 'alive') continue;
-    const p = a.G.p, q = b.G.p; if (p.climbing || q.climbing || p.mantle || q.mantle) continue;
+    const p = a.G.p, q = b.G.p; if (a.remote || b.remote || p.climbing || q.climbing || p.mantle || q.mantle) continue;
     let dx = q.pos[0] - p.pos[0], dz = q.pos[2] - p.pos[2]; const d = Math.hypot(dx, dz);
     if (d >= 1.25 || Math.abs(q.pos[1] - p.pos[1]) > 1.3) continue;
     if (d < 0.01) { dx = 1; dz = 0; } const push = (1.25 - d) * Math.min(1, dt * 14) / 2 / (d || 1);
@@ -361,6 +376,6 @@ function end(H, result) {
 }
 function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id); } }
 
-const API = { WIND, RULES, CREW, createMatch, step, say };
+const API = { WIND, RULES, CREW, createMatch, step, say, takeOver };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,107 @@
+/* Playing with friends. The host runs the match (gorilla, bananas, computer chimps) and sends everyone what is
+   happening. Each friend moves their own chimp on their own screen, so it feels instant, and tells the host where it is.
+   link: { me, host, send(obj, to), members() }. No DOM: the test runs this in Node with a pretend line. */
+(function (root) {
+'use strict';
+const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena, Heist = typeof module !== 'undefined' ? require('./heist.js') : root.Heist;
+const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d || 0), r2 = v => Math.round(v * 100) / 100;
+const vec = v => (Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 500) ? v.slice() : null);
+const nameOk = n => String(n || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16) || 'chimp';
+const FLAGS = ['grounded', 'sliding', 'climbing', 'braced'];
+const packP = p => ({ p: p.pos.map(r2), v: p.vel.map(r2), f: r2(p.face), x: (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.climbing ? 4 : 0), r: r2(p.roll), h: r2(p.hurt), s: r2(p.stride), a: r2(p.airT), pl: r2(p.pull), fl: r2(p.flip), w: p.wall && p.climbing ? [p.wall.n, p.wall.top] : 0 });
+function unpackP(p, d, jump) {
+  const pos = vec(d.p); if (!pos) return;
+  const far = jump || Math.hypot(pos[0] - p.pos[0], pos[1] - p.pos[1], pos[2] - p.pos[2]) > 6;
+  p.goal = pos; if (far) p.pos = pos.slice();
+  p.vel = vec(d.v) || [0, 0, 0]; p.face = num(d.f); p.grounded = !!(d.x & 1); p.sliding = !!(d.x & 2); p.climbing = !!(d.x & 4); p.roll = num(d.r); p.hurt = num(d.h); p.stride = num(d.s); p.airT = num(d.a); p.pull = num(d.pl); p.flip = num(d.fl);
+  if (p.climbing && Array.isArray(d.w) && Array.isArray(d.w[0])) p.wall = { n: [num(d.w[0][0]), num(d.w[0][1])], top: num(d.w[1], 10) }; else if (p.climbing) p.climbing = false;
+}
+/* between messages, carry each copied monkey on towards where it was heading */
+function glide(p, dt) { if (!p.goal) return; const k = Math.min(1, dt * 14); for (let i = 0; i < 3; i++) { p.goal[i] += p.vel[i] * dt * 0.7; p.pos[i] += (p.goal[i] - p.pos[i]) * k; } }
+
+function createSession(link, hooks) {
+  const S = { H: null, seat: 0, run: 0, seats: [], running: false, sendT: 0, events: [], chatAt: 0, early: [] };
+  const seatOf = id => { const s = S.seats.find(q => q.id === id); return s ? s.seat : -1; };
+  const pkt = (t, more) => Object.assign({ t, run: S.run }, more);
+  function begin(seed, theme, seats) {
+    S.seats = seats; const mine = seats.find(s => s.id === link.me); S.seat = mine.seat; S.running = true; S.sendT = 0; S.events = []; S.chatAt = 0;
+    S.H = hooks.begin(seed, theme, seats.map(s => ({ seat: s.seat, name: s.name, local: s.id === link.me })), mine.seat);
+  }
+  S.start = (seed, theme) => {
+    if (!link.host) return;
+    S.run = 1 + Math.floor(Math.random() * 1e9);
+    const seats = link.members().slice(0, 4).map((m, i) => ({ id: m.id, seat: i, name: nameOk(m.name) }));
+    link.send(pkt('start', { seed, theme, seats }));
+    begin(seed, theme, seats);
+  };
+  S.stop = () => { S.running = false; S.H = null; S.seats = []; };
+  S.left = id => { const n = seatOf(id); if (n < 0 || !link.host) return; S.seats = S.seats.filter(s => s.id !== id); if (S.H) Heist.takeOver(S.H, n); };
+  S.say = text => { if (link.host) Heist.say(S.H, text, S.seat); else link.send(pkt('say', { text: String(text).slice(0, 70) })); };
+  S.receive = (d, from) => {
+    if (!d || typeof d.t !== 'string') return;
+    if (d.t === 'start') {
+      if (link.host || !Array.isArray(d.seats) || !Number.isFinite(d.seed) || (S.running && S.run === d.run)) return;
+      const seats = d.seats.filter(s => s && Number.isInteger(s.seat) && s.seat >= 0 && s.seat < 4 && typeof s.id === 'string').slice(0, 4).map(s => ({ id: s.id, seat: s.seat, name: nameOk(s.name) }));
+      if (!seats.some(s => s.id === link.me)) return;
+      S.run = d.run; begin(d.seed, String(d.theme), seats); return;
+    }
+    if (!S.running || d.run !== S.run || !S.H) return;
+    const H = S.H;
+    if (link.host) {
+      const n = seatOf(from), c = H.chimps[n]; if (n < 0 || !c || !c.remote) return;
+      if (d.t === 'pos' && d.s) {
+        if (c.state === 'alive') unpackP(c.G.p, d.s);
+        c.wantToss = !!d.toss; c.tossYaw = num(d.yaw); c.emote = Number.isInteger(d.em) ? d.em : null;
+        c.mash = Math.max(c.mash, c.state === 'held' ? Math.min(20, num(d.mash)) : 0);
+      } else if (d.t === 'say') Heist.say(H, d.text, n);
+      return;
+    }
+    if (d.t === 'snap') apply(d);
+  };
+  /* a guest takes in the host's picture of the match */
+  function apply(d) {
+    const H = S.H, me = H.chimps[S.seat], g = H.gorilla, G = d.g || {};
+    H.t = num(d.time); H.left = num(d.left); H.score = num(d.score); H.ready = num(d.ready); H.final = !!d.final;
+    const gp = vec(G.p); if (gp) { g.goal = gp; if (Math.hypot(gp[0] - g.pos[0], gp[2] - g.pos[2]) > 8) g.pos = gp.slice(); }
+    g.face = num(G.f); g.state = String(G.st); g.t = num(G.t); g.hit = !!G.h; g.target = G.tg; g.held = G.held; g.vel = vec(G.v) || [0, 0, 0]; g.stride = num(G.s); g.mark = G.m && Number.isFinite(G.m.x) ? G.m : null;
+    (Array.isArray(d.c) ? d.c : []).forEach((q, i) => {
+      const c = H.chimps[i]; if (!c || !q) return;
+      const was = c.state;
+      Object.assign(c, { state: ['alive', 'dead', 'held'].includes(q.st) ? q.st : 'alive', carry: !!q.ca, pry: num(q.pr), respawn: q.re === -1 ? Infinity : num(q.re), score: num(q.sc), hits: num(q.hi), deaths: num(q.de), name: nameOk(q.n), player: !!q.pl, emote: Number.isInteger(q.em) ? q.em : null });
+      if (i !== S.seat) unpackP(c.G.p, q.s, was !== c.state);
+      else { c.mash = num(q.ma); if (c.state === 'held') { const at = vec(q.s.p); if (at) { c.G.p.pos = at; c.G.p.vel = [0, 0, 0]; c.G.p.face = num(q.s.f); c.G.p.grounded = false; } } }
+    });
+    H.loose = (Array.isArray(d.loose) ? d.loose : []).slice(0, 12).map(p => ({ pos: vec(p) || [0, 0, 0], vel: [0, 0, 0], t: 1 }));
+    for (const m of Array.isArray(d.chat) ? d.chat : []) { H.chat.push({ who: nameOk(m.who), col: /^#[0-9a-f]{6}$/i.test(m.col) ? m.col : '#ffffff', text: String(m.text).slice(0, 70), id: m.id | 0, at: H.t }); if (H.chat.length > 40) H.chat.shift(); S.events.push({ k: 'chat', id: m.id | 0 }); }
+    for (const e of Array.isArray(d.ev) ? d.ev : []) if (e && typeof e.k === 'string' && e.k !== 'chat') { if (e.pos && !vec(e.pos)) continue; S.events.push(e); }
+    for (const o of Array.isArray(d.out) ? d.out : []) {
+      if (o.to !== S.seat) continue;
+      if (o.k === 'fling' && vec(o.v)) A.fling(me.G, o.v[0], o.v[1], o.v[2], Math.min(2, num(o.time, 1)));
+      if (o.k === 'revive') { me.G.p = A.newPlayer(me.spawn); hooks.revived(me); }
+    }
+    H.phase = ['play', 'won', 'lost'].includes(d.phase) ? d.phase : 'play';
+  }
+  /* host: note what happened this tick, so it can be told */
+  S.note = events => { if (S.running && link.host) for (const e of events) if (e.k !== 'chat') S.events.push(e); };
+  /* guest: what has happened since last asked */
+  S.take = () => S.events.splice(0);
+  S.update = (dt, mine) => {
+    if (!S.running || !S.H) return;
+    const H = S.H;
+    if (link.host) { for (const c of H.chimps) if (c.remote && c.state === 'alive') glide(c.G.p, dt); }
+    else { for (const c of H.chimps) if (c.id !== S.seat && c.state === 'alive') glide(c.G.p, dt); const g = H.gorilla; if (g.goal) for (let i = 0; i < 3; i++) g.pos[i] += (g.goal[i] - g.pos[i]) * Math.min(1, dt * 12); g.t += dt; }
+    S.sendT -= dt; if (S.sendT > 0) return;
+    if (!link.host) { S.sendT = 1 / 15; link.send(pkt('pos', { s: packP(H.chimps[S.seat].G.p), toss: mine.toss ? 1 : 0, yaw: r2(mine.yaw), mash: H.chimps[S.seat].mash, em: mine.emote })); return; }
+    S.sendT = 1 / 12;
+    if (S.seats.length < 2) { S.events.length = 0; H.out.length = 0; return; }
+    const g = H.gorilla, chat = H.chat.filter(m => m.at > S.chatAt); if (chat.length) S.chatAt = chat[chat.length - 1].at;
+    link.send(pkt('snap', { time: r2(H.t), left: r2(H.left), score: H.score, ready: r2(H.ready), final: H.final, phase: H.phase,
+      g: { p: g.pos.map(r2), f: r2(g.face), st: g.state, t: r2(g.t), h: g.hit ? 1 : 0, tg: g.target, held: g.held, v: g.vel.map(r2), s: r2(g.stride), m: g.mark },
+      c: H.chimps.map((c, i) => ({ st: c.state, ca: c.carry ? 1 : 0, pr: r2(c.pry), re: c.respawn === Infinity ? -1 : r2(c.respawn), sc: c.score, hi: c.hits, de: c.deaths, n: c.name, pl: c.player ? 1 : 0, ma: c.mash, em: i === S.seat ? mine.emote : c.emote, s: packP(c.G.p) })),
+      loose: H.loose.slice(0, 12).map(b => b.pos.map(r2)), chat, ev: S.events.splice(0).slice(-40), out: H.out.splice(0) }));
+  };
+  return S;
+}
+const API = { createSession };
+if (typeof module !== 'undefined') module.exports = API; else root.Net = API;
+})(typeof window !== 'undefined' ? window : globalThis);
