@@ -409,6 +409,7 @@ function monkeyParts(p, t, dt) {
   if (shown === mine && emote) { if (!p.grounded || Math.hypot(p.vel[0], p.vel[2]) > 0.6 || p.roll > 0 || p.climbing || p.sliding || p.held || p.hurt > 0) emote = null; else { placed = emotePose(want, emote.i, t - emote.at); shown.beat = null; shown.moved = t - 1; } }
   else if (shown.beat !== null) placed = { hands: beatHands(shown.beat), pole: s2 => [s2, -0.5, 0.05] };
   if (p.size && H_roaring()) placed = { hands: beatHands((t * 6) % 4), pole: s2 => [s2, -0.5, 0.05] };
+  if (p.hands) placed = p.hands(t) || placed;
   if (eyes === 1 && !p.climbing && !p.mantle) want.a = want.a.map(([a, spread]) => [a + 0.85, spread * 0.4]);          /* first person: arms held out where you can see them */
   const k = 1 - Math.exp(-(p.climbing || p.mantle ? 14 : 26) * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
@@ -452,7 +453,7 @@ function monkeyParts(p, t, dt) {
   shown.grip = null;
   if (!placed) shown.hands = null;
   [-1, 1].forEach((s, i) => {
-    if (placed) {
+    if (placed && placed.hands[i]) {          /* (a null hand keeps swinging as usual) */
       const was = shown.hands || (shown.hands = [[-0.6, 0, -0.3], [0.6, 0, -0.3]]), k2 = placed.smooth || (emote && shown === mine) ? 1 - Math.exp(-20 * dt) : 1 - Math.exp(-60 * dt);
       const hand = was[i] = lerp3(was[i], placed.hands[i], k2), from = [s * 0.56, 0.6, -0.04], elbow = reach(from, hand, ARM, placed.pole(s)), fore2 = chain(chest, segment(elbow, hand, ARM[1], [0, 0, 1]));
       out.push([MONKEY.upper, chain(chest, segment(from, elbow, ARM[0], [0, 0, 1]))], [MONKEY.fore, fore2], [MONKEY.hand, chain(fore2, trans(0, -0.38, 0))]);
@@ -760,6 +761,8 @@ function render(dt, p) {
     const n = p.climbing && p.wall ? p.wall.n : [0, 0]; fpBack = lerp(fpBack, p.climbing ? 0.55 : 0, 1 - Math.exp(-10 * dt));
     if (p.climbing) lastN = n; const bx = eye[0] + lastN[0] * fpBack, bz = eye[2] + lastN[1] * fpBack; if (!inSolid(bx, eye[1], bz, 0.15)) { eye[0] = bx; eye[2] = bz; }
   }
+  const shot = HUI && HUI.shot();
+  if (shot) { eye = shot.eye; const d = norm(sub(shot.at, eye)); dir[0] = d[0]; dir[1] = d[1]; dir[2] = d[2]; camDist = 9; }
   const asp = target.w / target.h; fovNow = lerp(fovNow, clamp(1.02 + (speed - 11) * 0.02, 1.02, 1.45), 1 - Math.exp(-7 * dt));
   shake *= Math.exp(-9 * dt); roll = lerp(roll, p.sliding ? -clamp(p.turn, -1, 1) * 0.06 : 0, 1 - Math.exp(-6 * dt));
   const jit = view === 1 || camDist < 1 ? 0 : shake * 0.12 + rush * 0.012; eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
@@ -786,9 +789,9 @@ function render(dt, p) {
   draw(shadowDisc, chain(trans(p.pos[0], floor.y + 0.07, p.pos[2]), new Float32Array([1, sl[0], 0, 0, 0, 1, 0, 0, 0, sl[1], 1, 0, 0, 0, 0, 1]), scale(s, 1, s)));
   for (const q of trail) { gl.uniform1f(worldProg.u('uAlpha'), 0.45 * clamp((2.2 - q.t) / 1.2, 0, 1)); draw(skid, chain(trans(q.x, q.y + 0.05, q.z), ry(q.a), scale(0.3, 1, 0.62))); }
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1);
-  shown = mine; eyes = view; const body = monkeyParts(p, clock, dt); lastBody = body;
+  shown = mine; eyes = view; if (HUI) p = HUI.dress(p); const body = monkeyParts(p, clock, dt); lastBody = body;
   if ((view === 3 ? camDist > 0.9 : p.roll <= 0) && !(HUI && HUI.hidden())) for (const [m, model] of body) draw(m, model);      /* squeezed right up to him: look past, not through */
-  if (HUI) HUI.draw(dt, eye, VP);
+  if (HUI) HUI.draw(dt, eye, VP, body);
   for (const soft of [false, true]) {
   if (soft) { gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.6); }
   for (const q of fx) { if ((q.kind === 'dust') !== soft) continue; const k = Math.max(0.05, 1 - q.t / q.life), g = soft ? (1.9 - k) * Math.min(1, k * 2.5) : k; draw(BITS[q.kind], chain(trans(q.p[0], q.p[1], q.p[2]), ry(q.kind === 'spark' || q.kind === 'white' ? Math.atan2(q.v[0], q.v[2]) : q.spin + q.t * 11), rx(q.kind === 'grass' ? q.t * 13 : 0), scale(g, g, g))); }

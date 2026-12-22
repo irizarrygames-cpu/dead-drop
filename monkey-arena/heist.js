@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena;
-const RULES = { goal: 10, time: 240, final: 60, respawn: 9, homeR: 7, pileR: 3.2, leash: 46, size: 4.3, walk: 10, run: 15, turn: 4.6, pry: 2.8, rest: 0.42, carry: 11, again: 5.5 };
+const RULES = { goal: 10, time: 240, final: 60, respawn: 6, homeR: 7, pileR: 3.2, leash: 46, size: 4.3, walk: 9.7, run: 14.2, turn: 4.2, pry: 2.3, rest: 0.72, carry: 11.6, again: 7 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -116,7 +116,7 @@ function stepLoose(H, dt) {
 /* ---------- getting hurt ---------- */
 const hittable = c => c.state === 'alive' && c.G.p.hurt <= 0 && c.G.p.roll < 0.1 && !c.safe;
 function smack(H, c, dirx, dirz, force, up) {
-  lose(H, c); c.hits++; A.fling(c.G, dirx * force, up, dirz * force, 1.25);
+  drop(H, c); c.hits++; A.fling(c.G, dirx * force, up, dirz * force, 1.25);
   H.events.push({ k: 'smack', id: c.id, pos: c.G.p.pos.slice() });
   if (c.player) talk(H, H.chimps[1 + ((H.rand() * 3) | 0)], 'yourDown', 0.6); else talk(H, c, 'swat', 0.85, 0.9);
 }
@@ -132,7 +132,7 @@ function revive(H, c) {
 }
 
 /* ---------- the gorilla ---------- */
-const WIND = { swat: 0.45, slam: 0.75, grab: 0.36, spin: 0.55, leap: 0.45, roar: 1.3 };
+const WIND = { swat: 0.56, slam: 0.92, grab: 0.47, spin: 0.65, leap: 0.55, roar: 1.3 };
 function setState(g, s) { g.state = s; g.t = 0; g.hit = false; }
 function sees(H, c) {
   const g = H.gorilla, p = c.G.p.pos, d = dist(g.pos, p); if (c.state !== 'alive' || c.safe) return 0;
@@ -182,7 +182,7 @@ function stepGorilla(H, dt) {
       const close = H.chimps.filter(c => hittable(c) && dist(g.pos, c.G.p.pos) < 7).length;
       if (g.cool <= 0 && (close >= 2 || (d < 7 && front > 1.3)) && high < 6) attack(H, 'spin', best);          /* something is crawling round his ankles */
       else if (g.cool <= 0 && d < 10 && front < 1.25 && high < 8) attack(H, high > 2.5 || H.rand() < 0.25 ? 'grab' : H.rand() < 0.55 ? 'swat' : 'slam', best);
-      else if (g.cool <= 0 && g.leapCool <= 0 && d > 12 && d < 44) { g.leapCool = 5.5 + H.rand() * 4; attack(H, 'leap', best); }
+      else if (g.cool <= 0 && g.leapCool <= 0 && d > 12 && d < 44) { g.leapCool = 7.5 + H.rand() * 5; attack(H, 'leap', best); }
       else {
         let tx = p[0], tz = p[2]; const k = RULES.leash / Math.max(RULES.leash, Math.hypot(tx, tz)); tx *= k; tz *= k;
         if (d > 4.5) move(H, [tx, 0, tz], RULES.run * rage, dt); else move(H, p, 0.01, dt);
@@ -359,6 +359,6 @@ function end(H, result) {
 }
 function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id); } }
 
-const API = { RULES, CREW, createMatch, step, say };
+const API = { WIND, RULES, CREW, createMatch, step, say };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);
