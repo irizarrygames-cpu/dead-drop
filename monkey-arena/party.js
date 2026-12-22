@@ -209,7 +209,7 @@ const Match = {
     this.h.count(Math.min(5, others.length + 1));
     /* both sides compare the same two numbers, so exactly one of any two thinks it has waited longer */
     const eldest = others.every(o => this.since < o.since || (this.since === o.since && this.id < o.id));
-    if (others.length && eldest && (others.length >= 4 || age >= this.wait)) this.pick(others);          /* a full game starts at once */
+    if (others.length && eldest && ((others.length >= 4 && age >= 3000) || age >= this.wait)) this.pick(others);          /* a full game starts soon, but only after listening long enough to know who has waited longer */
     else if (!others.length && age >= this.wait) { const h = this.h; this.stop(); h.alone(); }
   },
   /* closest first: the quickest answer, and a little extra for every hour of time zones between us */
@@ -225,6 +225,7 @@ const Match = {
     else if (d.t === 'ping' && d.to === this.id) this.post({ t: 'pong', to: d.from, sent: d.sent });
     else if (d.t === 'pong' && d.to === this.id && o) { const ms = Date.now() - d.sent; if (ms >= 0 && (o.ping === undefined || ms < o.ping)) o.ping = ms; }
     else if (d.t === 'go' && Array.isArray(d.to) && d.to.includes(this.id) && /^[A-Z0-9]{5}$/.test(d.code)) { const h = this.h; this.stop(); h.found(d.code, false, d.to.length); }
+    else if (d.t === 'go' && Array.isArray(d.to)) { this.seen.delete(d.from); for (const id of d.to.slice(0, 4)) this.seen.delete(id); }          /* they are taken: stop counting them */
   },
   stop() { this.on = false; clearInterval(this.timer); this.seen.clear(); const b = this.board; this.board = null; if (b) setTimeout(() => b.close(), 600); }
 };
