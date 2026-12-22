@@ -3,7 +3,21 @@
 const canvas = document.getElementById('c'), gl = canvas.getContext('webgl2', { antialias: false });
 const help = document.getElementById('help');
 if (!gl) { help.textContent = 'This game needs WebGL 2.'; throw new Error('no webgl2'); }
-const { M, HALF, CELL, N, WALL } = Arena;
+const { M, HALF, CELL, N, WALL, WORLDS } = Arena;
+/* the look of each world. ground: low and high colours; fog is also the horizon */
+const LOOK = {
+  jungle: { name: 'JUNGLE RUINS', fog: [0.085, 0.43, 0.56], sky: [0.15, 0.66, 0.82], cloud: [0.03, 0.33, 0.47], den: 0.0105, low: [0.17, 0.3, 0.08], high: [0.36, 0.45, 0.12], stone: [0.3, 0.38, 0.42], cap: [0.22, 0.37, 0.09], wall: [0.25, 0.37, 0.45], leaf: [[0.09, 0.22, 0.1], [0.15, 0.31, 0.09]], trunk: [0.3, 0.17, 0.15], tree: 'round', tuft: [0.27, 0.44, 0.1], rock: [0.36, 0.42, 0.42], bit: [0.4, 0.66, 0.14] },
+  desert: { name: 'SUNSET DUNES', fog: [0.86, 0.55, 0.36], sky: [0.35, 0.5, 0.78], cloud: [0.95, 0.72, 0.5], den: 0.0075, low: [0.72, 0.48, 0.2], high: [0.92, 0.7, 0.33], stone: [0.66, 0.46, 0.25], cap: [0.8, 0.6, 0.32], wall: [0.62, 0.34, 0.2], leaf: [[0.2, 0.42, 0.2], [0.27, 0.52, 0.22]], trunk: [0.2, 0.42, 0.2], tree: 'cactus', tuft: [0.6, 0.5, 0.2], rock: [0.6, 0.38, 0.22], bit: [0.9, 0.66, 0.3] },
+  snow: { name: 'FROZEN PEAKS', fog: [0.6, 0.74, 0.86], sky: [0.3, 0.5, 0.8], cloud: [0.85, 0.9, 0.96], den: 0.0085, low: [0.66, 0.75, 0.85], high: [0.93, 0.96, 1], stone: [0.42, 0.66, 0.82], cap: [0.95, 0.97, 1], wall: [0.45, 0.56, 0.7], leaf: [[0.08, 0.25, 0.22], [0.13, 0.34, 0.3]], trunk: [0.26, 0.17, 0.14], tree: 'pine', tuft: [0.75, 0.85, 0.95], rock: [0.5, 0.58, 0.68], bit: [0.95, 0.98, 1] },
+  space: { name: 'MOON BASE', fog: [0.06, 0.04, 0.14], sky: [0.0, 0.0, 0.02], cloud: [0.2, 0.08, 0.34], den: 0.006, stars: 1, planet: 1, low: [0.3, 0.3, 0.36], high: [0.55, 0.55, 0.62], stone: [0.45, 0.48, 0.58], cap: [0.62, 0.66, 0.76], wall: [0.24, 0.2, 0.36], leaf: [[0.2, 0.95, 0.9], [0.75, 0.35, 1]], trunk: [0.36, 0.38, 0.48], tree: 'crystal', tuft: [0.3, 0.9, 0.85], rock: [0.42, 0.42, 0.5], bit: [0.7, 0.7, 0.8] },
+  volcano: { name: 'LAVA CAVERNS', fog: [0.3, 0.07, 0.04], sky: [0.08, 0.02, 0.04], cloud: [0.55, 0.16, 0.05], den: 0.0095, low: [0.15, 0.09, 0.09], high: [0.33, 0.2, 0.17], stone: [0.22, 0.17, 0.2], cap: [0.34, 0.22, 0.2], wall: [0.2, 0.11, 0.11], leaf: [[1, 0.45, 0.05], [1, 0.75, 0.1]], trunk: [0.17, 0.12, 0.13], tree: 'spike', tuft: [0.3, 0.14, 0.1], rock: [0.2, 0.15, 0.17], bit: [1, 0.5, 0.1], lava: [1, 0.38, 0.04] },
+  candy: { name: 'CANDY HILLS', fog: [0.93, 0.66, 0.82], sky: [0.5, 0.74, 0.98], cloud: [1, 0.92, 0.96], den: 0.007, low: [0.45, 0.82, 0.55], high: [0.98, 0.6, 0.74], stone: [0.9, 0.62, 0.42], cap: [0.99, 0.55, 0.72], wall: [0.62, 0.36, 0.24], leaf: [[0.98, 0.25, 0.42], [0.98, 0.95, 0.95]], trunk: [0.96, 0.94, 0.92], tree: 'lolly', tuft: [0.98, 0.9, 0.3], rock: [0.4, 0.75, 0.95], bit: [1, 0.85, 0.9] },
+  beach: { name: 'COCONUT ISLES', fog: [0.55, 0.82, 0.9], sky: [0.16, 0.56, 0.94], cloud: [0.95, 0.98, 1], den: 0.006, low: [0.9, 0.78, 0.45], high: [0.36, 0.62, 0.2], stone: [0.66, 0.46, 0.26], cap: [0.9, 0.72, 0.34], wall: [0.55, 0.42, 0.3], leaf: [[0.13, 0.5, 0.2], [0.27, 0.66, 0.2]], trunk: [0.55, 0.38, 0.2], tree: 'palm', tuft: [0.35, 0.6, 0.18], rock: [0.62, 0.6, 0.55], bit: [0.95, 0.85, 0.55], water: [0.08, 0.55, 0.75] },
+  haunted: { name: 'HAUNTED GRAVEYARD', fog: [0.13, 0.11, 0.24], sky: [0.04, 0.03, 0.1], cloud: [0.25, 0.2, 0.38], den: 0.01, stars: 1, moon: 1, low: [0.17, 0.27, 0.22], high: [0.3, 0.4, 0.3], stone: [0.32, 0.33, 0.42], cap: [0.2, 0.3, 0.24], wall: [0.18, 0.17, 0.27], leaf: [[0.25, 0.18, 0.3], [0.3, 0.22, 0.34]], trunk: [0.17, 0.12, 0.17], tree: 'dead', tuft: [0.28, 0.36, 0.24], rock: [0.3, 0.3, 0.38], bit: [0.35, 0.5, 0.35] },
+  canyon: { name: 'RED CANYON', fog: [0.78, 0.5, 0.42], sky: [0.25, 0.55, 0.88], cloud: [0.98, 0.86, 0.76], den: 0.0065, low: [0.62, 0.28, 0.13], high: [0.88, 0.52, 0.22], stone: [0.66, 0.27, 0.14], cap: [0.86, 0.5, 0.24], wall: [0.55, 0.2, 0.12], leaf: [[0.36, 0.46, 0.18], [0.46, 0.55, 0.2]], trunk: [0.35, 0.2, 0.12], tree: 'round', tuft: [0.7, 0.55, 0.22], rock: [0.6, 0.3, 0.18], bit: [0.85, 0.45, 0.2] },
+  city: { name: 'NEON ROOFTOPS', fog: [0.1, 0.06, 0.22], sky: [0.02, 0.01, 0.07], cloud: [0.35, 0.1, 0.42], den: 0.007, stars: 1, moon: 1, low: [0.1, 0.1, 0.15], high: [0.14, 0.14, 0.2], stone: [0.16, 0.15, 0.26], cap: [0.28, 0.27, 0.4], wall: [0.13, 0.09, 0.22], leaf: [[1, 0.2, 0.75], [0.15, 0.95, 1]], trunk: [0.3, 0.3, 0.4], tree: 'lamp', tuft: [0.3, 0.3, 0.4], rock: [0.24, 0.24, 0.32], bit: [0.6, 0.6, 0.75] }
+};
+let T = LOOK.jungle;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 /* ---------- small maths ---------- */
@@ -26,12 +40,11 @@ function program(vs, fs) {
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
   const cache = {}; return { p, u: n => (n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(p, n))) };
 }
-const FOG = 'vec3(0.085,0.43,0.56)';
 const worldProg = program(`
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in float aK;
 uniform mat4 uVP, uModel; out vec3 vN, vC, vL, vW; flat out float vK;
 void main(){ vec4 w=uModel*vec4(aP,1.0); vW=w.xyz; vL=aP; vN=mat3(uModel)*aN; vC=aC; vK=aK; gl_Position=uVP*w; }`, `
-in vec3 vN, vC, vL, vW; flat in float vK; uniform vec3 uEye; uniform float uAlpha; out vec4 o;
+in vec3 vN, vC, vL, vW; flat in float vK; uniform vec3 uEye, uFog; uniform float uAlpha, uDen; out vec4 o;
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
 void main(){
   vec3 n=normalize(vN), c=vC;
@@ -40,12 +53,13 @@ void main(){
   else if(vK<2.5){ float u=abs(n.x)>abs(n.z)?vW.z:vW.x, row=floor(vW.y/0.9), s=u/1.8+mod(row,2.0)*0.5;     /* stone blocks */
     float line=step(fract(s),0.05)+step(fract(vW.y/0.9),0.09); c*=(0.82+h(vec3(floor(s),row,1.0))*0.28+h(floor(vW*5.0))*0.14)*(line>0.0?0.66:1.0); }
   else if(vK<3.5){ c*=0.7+h(floor(vW*3.2))*0.55; }                                                        /* leaves */
-  else if(vK<4.5){ o=vec4(c,uAlpha); return; }                                                            /* flat: glints, shadows */
+  else if(vK<4.5){ o=vec4(c,uAlpha); return; }                                                            /* flat: glints, shadows, glowing things */
+  else if(vK<5.5){ float d2=length(vW-uEye); o=vec4(mix(c,uFog,clamp(1.0-exp(-pow(d2*uDen*0.6,1.6)),0.0,0.8)),uAlpha); return; }   /* neon and lava: glows through the haze */
   float sun=dot(n,normalize(vec3(-0.45,0.75,0.35)));
   float light=sun>0.55?1.12:sun>0.05?0.9:0.66;
   c*=light*mix(vec3(0.8,0.93,1.12),vec3(1.14,1.05,0.9),clamp(sun,0.0,1.0));
-  float d=length(vW-uEye), f=1.0-exp(-pow(d*0.0125,1.6));
-  o=vec4(mix(c,${FOG},clamp(f,0.0,0.93)),uAlpha);
+  float d=length(vW-uEye), f=1.0-exp(-pow(d*uDen,1.6));
+  o=vec4(mix(c,uFog,clamp(f,0.0,0.93)),uAlpha);
 }`);
 const fullVS = `out vec2 vUv; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUv=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`;
 const inkProg = program(fullVS, `
@@ -64,15 +78,18 @@ void main(){
   o=vec4(pow(c,vec3(0.93)),1.0);
 }`);
 const skyProg = program(fullVS, `
-in vec2 vUv; uniform vec3 uF, uR, uU; out vec4 o;
+in vec2 vUv; uniform vec3 uF, uR, uU, uFog, uTop, uCloud; uniform float uStars, uMoon, uPlanet; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 void main(){
   vec3 d=normalize(uF+uR*(vUv.x*2.0-1.0)+uU*(vUv.y*2.0-1.0));
-  vec3 c=mix(${FOG},vec3(0.15,0.66,0.82),smoothstep(0.02,0.7,d.y));
+  vec3 c=mix(uFog,uTop,smoothstep(0.02,0.7,d.y));
   vec2 p=floor(vec2(atan(d.x,d.z)*26.0,d.y*60.0));
+  if(uStars>0.5){ vec2 q=floor(vec2(atan(d.x,d.z)*110.0,d.y*190.0)); if(d.y>0.04&&h(q)>0.992) c=vec3(0.6+h(q.yx)*0.4); }
   float cl=noise(p/vec2(14.0,7.0))*0.7+noise(p/vec2(5.0,3.0))*0.3;
-  if(d.y>0.06&&cl>0.62) c=mix(c,vec3(0.03,0.33,0.47),0.75);
+  if(d.y>0.06&&cl>0.62) c=mix(c,uCloud,0.75);
+  if(uMoon>0.5){ float m=distance(floor(d*130.0)/130.0,normalize(vec3(-0.4,0.42,-0.82))); if(m<0.075) c=vec3(0.92,0.93,0.82)*(h(floor(d.xy*60.0))>0.8?0.85:1.0); else c+=vec3(0.25,0.25,0.3)*max(0.0,1.0-(m-0.075)*9.0); }
+  if(uPlanet>0.5){ vec3 pd=normalize(vec3(0.5,0.36,-0.79)), q=floor(d*120.0)/120.0; float m=distance(q,pd); if(m<0.16){ float lit=clamp(0.5+dot(q-pd,vec3(-4.0,3.0,0.0)),0.2,1.0); c=(noise(q.xy*26.0)>0.56?vec3(0.2,0.6,0.25):vec3(0.12,0.35,0.85))*lit; } }
   o=vec4(c,1.0);
 }`);
 
@@ -162,7 +179,7 @@ function segment(a, b, len, back) {
 }
 /* two bones from a root to a target, the joint bending towards `pole` */
 function reach(root, target, [l1, l2], pole) {
-  const d = sub(target, root), dist = Math.hypot(...d) || 1e-4, dir = times(d, 1 / dist), stretch = clamp(dist / ((l1 + l2) * 0.98), 1, 1.75), a = l1 * stretch, b = l2 * stretch, far = Math.min(dist, (a + b) * 0.999);
+  const d = sub(target, root), dist = Math.hypot(...d) || 1e-4, dir = times(d, 1 / dist), stretch = clamp(dist / ((l1 + l2) * 0.98), 1, l1 < 0.3 ? 1.3 : 1.7), a = l1 * stretch, b = l2 * stretch, far = Math.min(dist, (a + b) * 0.999);
   const along = (a * a - b * b + far * far) / (2 * far), off = Math.sqrt(Math.max(0, a * a - along * along));
   const side = norm(sub(pole, times(dir, pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2])));
   return add(add(root, times(dir, along)), times(side, off));
@@ -190,14 +207,26 @@ function gripWall(out, p, chest, root) {
   const cyc = Math.floor(p.pull), k = p.pull % 1;
   if (!g) g = shown.grip = { cyc, hands: [-1, 1].map((s, i) => ({ cur: spot(s, y + 1.85 - i * 0.45, 0.17), from: null })), feet: [-1, 1].map((s, i) => ({ cur: spot(s * 0.8, y + 0.1 + i * 0.25, 0.1), from: null })) };
   if (cyc !== g.cyc) { g.cyc = cyc; const h = cyc % 2; g.hands[h].from = g.hands[h].cur.slice(); g.feet[1 - h].from = g.feet[1 - h].cur.slice(); }
+  /* going sideways: each limb reaches ahead in the way he is going, and none ever crosses to the other side */
+  const lv = p.mantle ? 0 : p.vel[0] * tan[0] + p.vel[2] * tan[2], flat = Math.abs(lv) > 0.3 && Math.abs(p.vel[1]) < 0.3;
+  /* shimmying: opposite hand and foot move together. A limb is still on the wall for most of each step
+     (sliding back under him exactly as fast as he goes) and only then lifts and reaches ahead */
+  const STEP = 0.4, dir = lv < 0 ? -1 : 1, travelled = (p.pos[0] * tan[0] + p.pos[2] * tan[2]) * dir / (STEP / 0.62);
+  const shimmy = (limb, s, goalY, proud, width, off) => {
+    const u = (((travelled + off) % 1) + 1) % 1, swing = u < 0.62 ? 0 : (u - 0.62) / 0.38, along = u < 0.62 ? STEP / 2 - STEP * u / 0.62 : -STEP / 2 + STEP * swing * swing * (3 - 2 * swing), lift = Math.sin(swing * Math.PI);
+    const to = wallSpot(p, n, top, -s * width + dir * along, goalY + lift * 0.1, proud + lift * 0.14);
+    limb.cur = limb.cur.map((v, j) => lerp(v, to[j], 0.45)); limb.from = null;
+    return limb.cur;
+  };
   const move = (limb, s, goalY, proud, lo, hi, width) => {
+    const own = o => -s * clamp(-s * o, 0.18, width + 0.5);
     if (limb.from) {          /* letting go, swinging up off the wall, and taking hold again */
       const u = clamp(k / 0.4, 0, 1), e = u * u * (3 - 2 * u), to = wallSpot(p, n, top, -s * width, goalY, proud), lift = Math.sin(u * Math.PI) * 0.16;
       limb.cur = [lerp(limb.from[0], to[0], e) + n[0] * lift, lerp(limb.from[1], to[1], e), lerp(limb.from[2], to[2], e) + n[1] * lift];
       if (u >= 1) limb.from = null;
     } else {          /* holding: it stays put while the body moves past it, until it is out of reach */
-      const want = wallSpot(p, n, top, -s * width, clamp(limb.cur[1], y + lo, y + hi), proud);
-      if (Math.hypot(limb.cur[0] - want[0], limb.cur[2] - want[2]) > 0.55 || limb.cur[1] < y + lo || limb.cur[1] > y + hi) limb.cur = want;
+      const off = (limb.cur[0] - p.pos[0]) * tan[0] + (limb.cur[2] - p.pos[2]) * tan[2], want = wallSpot(p, n, top, own(off), clamp(limb.cur[1], y + lo, y + hi), proud);
+      limb.cur = limb.cur.map((v, j) => lerp(v, want[j], 0.3));          /* out of reach: the grip slides, it never jumps */
     }
     return limb.cur;
   };
@@ -208,12 +237,14 @@ function gripWall(out, p, chest, root) {
     if (p.mantle) {          /* both hands on the lip, pushing down as he comes up over it */
       const lip = wallSpot({ pos: [p.mantle.x0, p.mantle.y0, p.mantle.z0] }, n, top, -s * 0.42, top + 0.04, -0.06), down = [sh[0] - n[0] * 0.2, Math.max(top + 0.12, sh[1] - 0.85), sh[2] - n[1] * 0.2], let_go = clamp((p.mantle.t - 0.72) / 0.28, 0, 1);
       hand = lip.map((v, j) => lerp(v, down[j], let_go));
-    } else hand = move(g.hands[i], s, y + 2.15, 0.17, 0.85, 2.3, 0.66);
+    } else if (flat) hand = shimmy(g.hands[i], s, y + 1.8, 0.17, 0.54, i ? 0.5 : 0);
+    else hand = move(g.hands[i], s, y + 2.15, 0.17, 0.85, 2.3, 0.66);
     const elbow = reach(sh, hand, ARM, add(add(times(tan, -s), [0, -0.7, 0]), times(away, 0.6)));
     limbs.push([MONKEY.upper, segment(sh, elbow, ARM[0], away)], [MONKEY.fore, segment(elbow, hand, ARM[1], away)]);
     const hip = point(root, s * 0.21, -0.04, 0.05);
     let foot;
     if (p.mantle) { const knee = Math.sin(clamp((p.mantle.t - 0.35) / 0.65, 0, 1) * Math.PI); foot = [hip[0] - n[0] * (0.1 + knee * 0.3), hip[1] - 0.46 + knee * 0.35 * (i ? 1 : 0.2), hip[2] - n[1] * (0.1 + knee * 0.3)]; }
+    else if (flat) foot = shimmy(g.feet[i], s, y + 0.2, 0.1, 0.34, i ? 0 : 0.5);
     else foot = move(g.feet[i], s, y + 0.42, 0.1, -0.08, 0.5, 0.34);
     const knee = reach(hip, foot, LEG, add(add(times(tan, -s), [0, 0.25, 0]), times(away, 0.5)));
     limbs.push([MONKEY.thigh, segment(hip, knee, LEG[0], away)], [MONKEY.shin, segment(knee, foot, LEG[1], away)]);
@@ -323,52 +354,117 @@ function monkeyParts(p, t, dt) {
 let world = null, shadowDisc = null, dust = null;
 shadowDisc = part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; s.tri([0, 0, 0], [Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [0, 0.02, 0.01], 4); } });
 dust = part(s => s.blob([0, 0, 0], [0.16, 0.14, 0.16], [0.66, 0.68, 0.42], 4, 5, 3));
-const BITS = { dust, grass: part(s => s.box([0, 0, 0], [0.12, 0.05, 0.2], [0.4, 0.66, 0.14], 4)), stone: part(s => s.box([0, 0, 0], [0.1, 0.1, 0.1], [0.62, 0.7, 0.74], 4)), spark: part(s => s.box([0, 0, 0], [0.06, 0.06, 0.34], [1, 0.86, 0.25], 4)), white: part(s => s.box([0, 0, 0], [0.05, 0.05, 0.6], [0.95, 0.98, 1], 4)) };
+const BITS = { of: {}, dust, grass: part(s => s.box([0, 0, 0], [0.12, 0.05, 0.2], [0.4, 0.66, 0.14], 4)), stone: part(s => s.box([0, 0, 0], [0.1, 0.1, 0.1], [0.62, 0.7, 0.74], 4)), spark: part(s => s.box([0, 0, 0], [0.06, 0.06, 0.34], [1, 0.86, 0.25], 4)), white: part(s => s.box([0, 0, 0], [0.05, 0.05, 0.6], [0.95, 0.98, 1], 4)) };
 const skid = part(s => s.quad([-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [0.05, 0.1, 0.03], 4));
 const trail = [];
 let rush = 0, shake = 0, roll = 0;
-function tree(s, x, y, z, r, top, leaf, R, crown) {
-  const trunk = [0.3, 0.17, 0.15];
-  s.limb([x, y - 0.5, z], [x, top, z], r * 1.12, r * 0.82, trunk, 0, 7);
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + R(); s.limb([x, y + 0.7, z], [x + Math.cos(a) * r * 1.9, y - 0.2, z + Math.sin(a) * r * 1.9], r * 0.4, r * 0.15, trunk, 0, 5); }
-  const G1 = [0.09, 0.22, 0.1], G2 = [0.15, 0.31, 0.09]; s = crown || s;
-  s.blob([x, top - 0.45, z], [leaf, 1.05, leaf], G1, 3, 10, 5, 0.1, R);
-  for (let i = 0; i < 5; i++) { const a = i * 1.26 + R(); s.blob([x + Math.cos(a) * leaf * 0.68, top - 0.55 - R() * 0.4, z + Math.sin(a) * leaf * 0.68], [leaf * 0.5, Math.min(0.75, leaf * 0.3), leaf * 0.5], i % 2 ? G1 : G2, 3, 7, 4, 0.16, R); }
-  s.blob([x, top - 0.1, z], [leaf * 0.62, 0.6, leaf * 0.62], G2, 3, 8, 4, 0.12, R);
+function tree(s, x, y, z, r, top, leaf, R, crown, kind) {
+  const trunk = T.trunk, [G1, G2] = T.leaf; kind = kind || T.tree; const c = crown || s;
+  const stem = (ax, ay, az, bx, by, bz, r0, r1, col, k) => s.limb([ax, ay, az], [bx, by, bz], r0, r1, col || trunk, k || 0, 7);
+  if (kind === 'round') {
+    stem(x, y - 0.5, z, x, top, z, r * 1.12, r * 0.82);
+    for (let i = 0; i < 4; i++) { const a = i * 1.57 + R(); stem(x, y + 0.7, z, x + Math.cos(a) * r * 1.9, y - 0.2, z + Math.sin(a) * r * 1.9, r * 0.4, r * 0.15); }
+    c.blob([x, top - 0.45, z], [leaf, 1.05, leaf], G1, 3, 10, 5, 0.1, R);
+    for (let i = 0; i < 5; i++) { const a = i * 1.26 + R(); c.blob([x + Math.cos(a) * leaf * 0.68, top - 0.55 - R() * 0.4, z + Math.sin(a) * leaf * 0.68], [leaf * 0.5, Math.min(0.75, leaf * 0.3), leaf * 0.5], i % 2 ? G1 : G2, 3, 7, 4, 0.16, R); }
+    c.blob([x, top - 0.1, z], [leaf * 0.62, 0.6, leaf * 0.62], G2, 3, 8, 4, 0.12, R);
+  } else if (kind === 'pine') {
+    stem(x, y - 0.5, z, x, top, z, r, r * 0.7);
+    for (let i = 0; i < 4; i++) { const w = leaf * 2.1 - i * leaf * 0.36, b = top - 5.6 + i * 1.45, tip = [x, b + 2.1, z]; for (let k = 0; k < 9; k++) { const a = k * 0.698 + i, a2 = a + 0.698, p1 = [x + Math.cos(a) * w, b, z + Math.sin(a) * w], p2 = [x + Math.cos(a2) * w, b, z + Math.sin(a2) * w]; c.tri(p1, p2, tip, k % 2 ? G1 : G2, 3, [x, b + 0.5, z]); c.tri(p1, p2, [x, b + 0.3, z], G1, 3, [x, b + 1, z]); } }
+    c.blob([x, top + 0.35, z], [leaf * 0.85, 0.3, leaf * 0.85], [0.94, 0.97, 1], 0, 8, 4);
+  } else if (kind === 'cactus') {
+    stem(x, y - 0.5, z, x, top + 0.2, z, r, r * 0.95, G1);
+    for (let i = 0; i < 2; i++) { const a = R() * 6.28, h = y + (top - y) * (0.3 + R() * 0.35), ex = x + Math.cos(a) * (r + 0.7), ez = z + Math.sin(a) * (r + 0.7); stem(x, h, z, ex, h + 0.2, ez, r * 0.5, r * 0.5, G2); stem(ex, h + 0.1, ez, ex, h + 1.6 + R(), ez, r * 0.5, r * 0.4, G2); }
+    s.blob([x, top + 0.55, z], [0.3, 0.18, 0.3], [0.98, 0.3, 0.55], 4, 6, 3);
+  } else if (kind === 'palm') {
+    const lean = R() * 6.28; stem(x, y - 0.5, z, x + Math.cos(lean) * 0.25, (y + top) / 2, z + Math.sin(lean) * 0.25, r * 1.1, r * 0.9); stem(x + Math.cos(lean) * 0.25, (y + top) / 2, z + Math.sin(lean) * 0.25, x, top, z, r * 0.9, r * 0.75);
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + R(), w = leaf * 1.7, mid = [x + Math.cos(a) * w * 0.55, top + 0.7, z + Math.sin(a) * w * 0.55], end = [x + Math.cos(a) * w, top - 0.6, z + Math.sin(a) * w], sx = -Math.sin(a) * 0.55, sz = Math.cos(a) * 0.55; c.tri([x, top + 0.4, z], [mid[0] + sx, mid[1], mid[2] + sz], [mid[0] - sx, mid[1], mid[2] - sz], G2, 3, [x, top - 3, z]); c.tri([mid[0] + sx, mid[1], mid[2] + sz], end, [mid[0] - sx, mid[1], mid[2] - sz], G1, 3, [x, top - 3, z]); }
+    for (let i = 0; i < 3; i++) c.blob([x + Math.cos(i * 2.1) * 0.35, top - 0.05, z + Math.sin(i * 2.1) * 0.35], [0.26, 0.3, 0.26], [0.35, 0.2, 0.08], 0, 6, 4);
+  } else if (kind === 'lolly') {
+    stem(x, y - 0.5, z, x, top - leaf, z, r, r, G2);
+    for (let i = 0; i < 6; i++) s.limb([x, y + i * (top - y - leaf * 2) / 6, z], [x, y + i * (top - y - leaf * 2) / 6 + 0.5, z], r * 1.06, r * 1.06, G1, 0, 7);
+    const col = [[0.98, 0.25, 0.42], [0.35, 0.7, 0.98], [0.98, 0.75, 0.15], [0.6, 0.35, 0.95]][(R() * 4) | 0];
+    c.blob([x, top - leaf * 0.75, z], [leaf, leaf * 0.75, leaf], col, 0, 10, 6); c.blob([x, top - leaf * 0.75, z], [leaf * 1.03, leaf * 0.2, leaf * 1.03], [0.98, 0.95, 0.95], 0, 10, 4);
+  } else if (kind === 'dead') {
+    stem(x, y - 0.5, z, x, top + 0.3, z, r * 1.15, r * 0.6);
+    for (let i = 0; i < 5; i++) { const a = R() * 6.28, h = y + (top - y) * (0.4 + i * 0.13), l = 1.4 + R() * 1.8, ex = x + Math.cos(a) * l, ez = z + Math.sin(a) * l; stem(x, h, z, ex, h + 0.6 + R(), ez, r * 0.36, r * 0.14); stem(ex, h + 0.9, ez, ex + Math.cos(a + 1) * 0.8, h + 1.9, ez + Math.sin(a + 1) * 0.8, r * 0.14, r * 0.04); }
+  } else if (kind === 'crystal') {
+    stem(x, y - 0.5, z, x, top, z, r, r * 0.8);
+    const col = R() < 0.5 ? G1 : G2; for (let i = 0; i < 4; i++) { const a = i * 1.57 + R(), h = y + R() * (top - y) * 0.6; s.limb([x + Math.cos(a) * r * 0.8, h, z + Math.sin(a) * r * 0.8], [x + Math.cos(a) * (r + 0.9), h + 1.3, z + Math.sin(a) * (r + 0.9)], 0.3, 0.03, col, 5, 5); }
+    s.blob([x, top + 0.3, z], [r * 0.9, 0.35, r * 0.9], col, 5, 6, 3);
+  } else if (kind === 'spike') {
+    stem(x, y - 0.5, z, x, top + 0.4, z, r * 1.3, r * 0.75);
+    for (let i = 0; i < 3; i++) s.limb([x, y + (top - y) * (0.25 + i * 0.25), z], [x, y + (top - y) * (0.25 + i * 0.25) + 0.16, z], r * 1.16, r * 1.14, G1, 5, 7);
+  } else {          /* a street lamp */
+    stem(x, y - 0.5, z, x, top, z, r, r); s.box([x, top + 0.3, z], [0.9, 0.5, 0.9], R() < 0.5 ? G1 : G2, 5);
+  }
 }
+/* what sits on top of the walls and bushes along their feet, one kind per world */
 function buildWorld(L) {
-  const s = new Shape(), R = Arena.rng(L.seed + 77), H = (i, j) => L.hills[j * (N + 1) + i];
+  const s = new Shape(), R = Arena.rng(L.seed + 77), H = (i, j) => L.hills[j * (N + 1) + i], th = L.theme;
+  const shade = (col, k) => col.map(v => Math.min(1, v * k)), pick = a => a[(R() * a.length) | 0];
   const nearTree = (x, z) => L.discs.reduce((k, d) => Math.min(k, 0.55 + 0.45 * clamp(Math.hypot(x - d.x, z - d.z) / (d.r + 1), 0, 1)), 1);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = -HALF + i * CELL, z = -HALF + j * CELL, a = [x, H(i, j), z], b = [x + CELL, H(i + 1, j), z], c = [x + CELL, H(i + 1, j + 1), z + CELL], d = [x, H(i, j + 1), z + CELL];
     for (const tri of [[a, d, b], [b, d, c]]) {
-      const y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, k = nearTree((tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][2] + tri[1][2] + tri[2][2]) / 3), t = clamp(y / 9, 0, 1);
-      s.tri(tri[0], tri[1], tri[2], [lerp(0.17, 0.36, t) * k, lerp(0.3, 0.45, t) * k, lerp(0.08, 0.12, t) * k], 1, [x, -99, z]);
+      const y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, k = th === 'city' ? 1 : nearTree((tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][2] + tri[1][2] + tri[2][2]) / 3);
+      let col = [0, 1, 2].map(n => lerp(T.low[n], T.high[n], clamp(y / 9, 0, 1)) * k), kind = 1;
+      if (th === 'canyon' && Math.max(tri[0][1], tri[1][1], tri[2][1]) - Math.min(tri[0][1], tri[1][1], tri[2][1]) > 0.8) { col = T.stone; kind = 2; }          /* bare rock on the steep drops */
+      if (th === 'candy') col = [[0.55, 0.88, 0.62], [0.98, 0.66, 0.78], [0.72, 0.68, 0.96], [0.99, 0.88, 0.55]][(Math.floor((x + 100) / 18) + Math.floor((z + 100) / 18) * 3) % 4].map(v => v * (0.9 + y * 0.015) * k);
+      if (th === 'city') { const road = Math.abs(((x + 1) % 21 + 21) % 21 - 10.5) < 2.5 || Math.abs(((z + 1) % 21 + 21) % 21 - 10.5) < 2.5; col = road ? [0.07, 0.07, 0.1] : T.low; }
+      s.tri(tri[0], tri[1], tri[2], col, kind, [x, -99, z]);
     }
   }
-  const STONE = [0.3, 0.38, 0.42], GRASS = [0.22, 0.37, 0.09];
-  for (const b of L.boxes) {
-    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0;
-    s.box([cx, (b.y0 + b.y1 - 0.35) / 2, cz], [w, b.y1 - 0.35 - b.y0, d], STONE, 2);
-    s.box([cx, b.y1 - 0.18, cz], [w + 0.3, 0.36, d + 0.3], GRASS, 1);
-    for (let i = 0; i < (w + d) * 1.2; i++) { const side = R() < 0.5, e = R() < 0.5; s.box([side ? (e ? b.x0 : b.x1) : b.x0 + R() * w, b.y1 - 0.45 - R() * 0.5, side ? b.z0 + R() * d : (e ? b.z0 : b.z1)], [0.5, 0.3 + R() * 0.7, 0.5], [0.13, 0.27, 0.1], 3); }
-  }
-  /* the walls all round, with stone teeth and jungle on top */
-  const E = HALF, wall = [0.25, 0.37, 0.45];
-  for (const [x, z, w, d] of [[0, -E - 2, E * 2 + 8, 4], [0, E + 2, E * 2 + 8, 4], [-E - 2, 0, 4, E * 2], [E + 2, 0, 4, E * 2]]) { s.box([x, WALL / 2 - 3, z], [w, WALL + 6, d], wall, 2); s.box([x, WALL + 0.1, z], [w + 0.5, 0.6, d + 0.5], GRASS, 1); }
+  const flat = (y, col) => s.quad([-HALF, y, -HALF], [HALF, y, -HALF], [HALF, y, HALF], [-HALF, y, HALF], col, 5, [0, -99, 0]);
+  if (L.lava !== null) { flat(L.lava, T.lava); for (let i = 0; i < 500; i++) { const x = (R() - 0.5) * HALF * 2, z = (R() - 0.5) * HALF * 2; if (Arena.height(L, x, z) < L.lava - 0.3) s.box([x, L.lava, z], [0.6 + R() * 2, 0.06, 0.6 + R() * 2], pick([[1, 0.62, 0.08], [1, 0.8, 0.2], [0.75, 0.2, 0.03]]), 5); } }
+  if (L.water !== null) { flat(L.water, T.water); for (let i = 0; i < 900; i++) { const x = (R() - 0.5) * HALF * 2, z = (R() - 0.5) * HALF * 2; if (Arena.height(L, x, z) < L.water - 0.2) s.box([x, L.water + 0.01, z], [0.5 + R() * 2.2, 0.02, 0.14], [0.6, 0.88, 0.94], 4); } }
+
+  /* the things to climb */
+  L.boxes.forEach((b, n) => {
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, k = b.kind;
+    const body = (col, mat, lid) => { s.box([cx, (b.y0 + b.y1 - lid) / 2, cz], [w, b.y1 - lid - b.y0, d], col, mat); };
+    const cap = (col, mat, thick, lip) => s.box([cx, b.y1 - thick / 2, cz], [w + lip, thick, d + lip], col, mat);
+    if (k === 'grave') { body(T.stone, 2, 0.15); cap(shade(T.stone, 1.25), 2, 0.16, 0.12); if (n % 3 === 0) { s.box([cx, b.y1 + 0.35, cz], [0.14, 0.7, 0.14], T.stone, 0); s.box([cx, b.y1 + 0.45, cz], [0.6, 0.14, 0.14], T.stone, 0); } }
+    else if (k === 'building') {
+      body(shade(T.stone, 0.8 + R() * 0.5), 0, 0.3); cap(T.cap, 1, 0.3, 0.3);
+      const neon = pick([[1, 0.2, 0.75], [0.15, 0.95, 1], [1, 0.85, 0.2], [0.5, 0.35, 1]]);
+      for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const along = dx ? d : w; for (let y = 2; y < b.y1 - 1.2; y += 2.3) for (let t = -along / 2 + 1.2; t < along / 2 - 0.6; t += 1.9) if (R() < 0.55) s.box([cx + (dx ? dx * (w / 2 + 0.02) : t), y, cz + (dz ? dz * (d / 2 + 0.02) : t)], [dx ? 0.05 : 0.8, 1, dz ? 0.05 : 0.8], R() < 0.7 ? [1, 0.86, 0.45] : neon, 5); }
+      for (const side of [-1, 1]) { s.box([cx, b.y1 + 0.03, cz + side * d / 2], [w + 0.4, 0.14, 0.16], neon, 5); s.box([cx + side * w / 2, b.y1 + 0.03, cz], [0.16, 0.14, d + 0.4], neon, 5); }
+    } else if (k === 'ice') { body(T.stone, 2, 0.4); cap([0.95, 0.97, 1], 1, 0.4, 0.3); for (let i = 0; i < (w + d) * 0.8; i++) { const side = R() < 0.5, e = R() < 0.5, x = side ? (e ? b.x0 - 0.12 : b.x1 + 0.12) : b.x0 + R() * w, z = side ? b.z0 + R() * d : (e ? b.z0 - 0.12 : b.z1 + 0.12); s.limb([x, b.y1 - 0.4, z], [x, b.y1 - 0.8 - R(), z], 0.13, 0.01, [0.75, 0.9, 1], 0, 4); } }
+    else if (k === 'metal') { body(shade(T.stone, 0.85 + (n % 3) * 0.12), 2, 0.2); cap(T.cap, 0, 0.2, 0.2); for (const side of [-1, 1]) { s.box([cx, b.y1 - 0.45, cz + side * (d / 2 + 0.02)], [w * 0.7, 0.14, 0.05], [0.2, 0.95, 0.9], 5); s.box([cx + side * (w / 2 + 0.02), b.y1 - 0.45, cz], [0.05, 0.14, d * 0.7], [0.2, 0.95, 0.9], 5); } if (b.y0 > Arena.height(L, cx, cz) + 1) s.box([cx, b.y0 - 0.1, cz], [w * 0.4, 0.2, d * 0.4], [1, 0.45, 0.9], 5); }
+    else if (k === 'basalt') { body(T.stone, 2, 0.3); cap(T.cap, 0, 0.3, 0.2); if (R() < 0.6) for (const side of [-1, 1]) s.box([cx + side * (w / 2 + 0.02), b.y0 + (b.y1 - b.y0) * (0.3 + R() * 0.4), cz + (R() - 0.5) * d * 0.5], [0.05, 1 + R() * 2.5, 0.18], [1, 0.45, 0.05], 5); }
+    else if (k === 'cake') { const icing = pick([[0.99, 0.55, 0.72], [0.98, 0.95, 0.92], [0.45, 0.26, 0.16], [0.6, 0.85, 0.98]]); body(pick([[0.93, 0.74, 0.45], [0.95, 0.6, 0.62], [0.55, 0.33, 0.2]]), 0, 0.45); cap(icing, 0, 0.45, 0.35); for (let i = 0; i < (w + d) * 1.4; i++) { const side = R() < 0.5, e = R() < 0.5; s.box([side ? (e ? b.x0 - 0.1 : b.x1 + 0.1) : b.x0 + R() * w, b.y1 - 0.6, side ? b.z0 + R() * d : (e ? b.z0 - 0.1 : b.z1 + 0.1)], [0.32, 0.3 + R() * 0.7, 0.32], icing, 0); } for (let i = 0; i < 6; i++) s.blob([b.x0 + R() * w, b.y1 + 0.14, b.z0 + R() * d], [0.2, 0.2, 0.2], [0.95, 0.12, 0.2], 0, 6, 4); }
+    else if (k === 'wafer') { body([0.93, 0.72, 0.4], 2, 0.2); cap([0.45, 0.26, 0.16], 0, 0.2, 0.2); }
+    else if (k === 'hut') { body([0.62, 0.42, 0.22], 2, 0.3); cap([0.93, 0.75, 0.34], 0, 0.35, 0.9); s.box([cx, Arena.height(L, cx, b.z1) + 0.9, b.z1 + 0.03], [1.1, 1.8, 0.05], [0.2, 0.12, 0.07], 0); }
+    else if (k === 'sand' || k === 'pyramid') { body(T.stone, 2, 0.25); cap(T.cap, 0, 0.25, 0.25); }
+    else if (k === 'crypt') { body(T.stone, 2, 0.35); cap(T.cap, 1, 0.35, 0.5); s.box([cx, Arena.height(L, cx, b.z1) + 1.1, b.z1 + 0.03], [1.3, 2.2, 0.05], [0.03, 0.02, 0.06], 4); for (const side of [-1, 1]) s.box([cx + side * 1.1, Arena.height(L, cx, b.z1) + 1.9, b.z1 + 0.12], [0.22, 0.3, 0.22], [0.5, 1, 0.55], 5); }
+    else if (k === 'mesa') { body(T.stone, 2, 0.35); cap(T.cap, 1, 0.35, 0.35); for (let y = b.y0 + 2.5; y < b.y1 - 1; y += 2.6) s.box([cx, y, cz], [w + 0.08, 0.35, d + 0.08], [0.9, 0.62, 0.36], 2); }
+    else { body(T.stone, 2, 0.35); s.box([cx, b.y1 - 0.18, cz], [w + 0.3, 0.36, d + 0.3], T.cap, 1); for (let i = 0; i < (w + d) * 1.2; i++) { const side = R() < 0.5, e = R() < 0.5; s.box([side ? (e ? b.x0 : b.x1) : b.x0 + R() * w, b.y1 - 0.45 - R() * 0.5, side ? b.z0 + R() * d : (e ? b.z0 : b.z1)], [0.5, 0.3 + R() * 0.7, 0.5], T.leaf[1], 3); } }
+  });
+
+  /* the walls all round, and what stands on them */
+  const E = HALF;
+  for (const [x, z, w, d] of [[0, -E - 2, E * 2 + 8, 4], [0, E + 2, E * 2 + 8, 4], [-E - 2, 0, 4, E * 2], [E + 2, 0, 4, E * 2]]) { s.box([x, WALL / 2 - 3, z], [w, WALL + 6, d], T.wall, 2); s.box([x, WALL + 0.1, z], [w + 0.5, 0.6, d + 0.5], th === 'city' ? [1, 0.2, 0.75] : T.cap, th === 'city' ? 5 : 1); }
   for (let i = 0; i < 4; i++) for (let t = -E; t <= E; t += 7 + R() * 7) {
     const at = (o, y) => i === 0 ? [t, y, -E - o] : i === 1 ? [t, y, E + o] : i === 2 ? [-E - o, y, t] : [E + o, y, t];
-    if (R() < 0.62) { const p = at(1 + R() * 2.5, WALL); tree(s, p[0], WALL, p[2], 0.5, WALL + 4 + R() * 6, 2.4 + R() * 2, R); }
-    else { const h = 2 + R() * 4; s.box(at(1.4, WALL + h / 2), [2.6, h, 2.6], [0.45, 0.5, 0.48], 2); }
-    if (R() < 0.7) { const p = at(-0.2, 0); s.blob([p[0], 0.8, p[2]], [2 + R() * 2, 1.6 + R() * 2.5, 2 + R() * 2], [0.11, 0.26, 0.13], 3, 8, 5, 0.18, R); }
+    if (th === 'city') { const h = 6 + R() * 22; s.box(at(3, WALL + h / 2), [5, h, 5], shade(T.stone, 0.7 + R() * 0.5), 0); for (let k = 0; k < 12; k++) { const p = at(0.4, WALL + 1 + R() * (h - 1.5)); if (i < 2) p[0] += (R() - 0.5) * 4; else p[2] += (R() - 0.5) * 4; s.box(p, [0.6, 0.8, 0.6], pick([[1, 0.86, 0.45], [1, 0.2, 0.75], [0.15, 0.95, 1]]), 5); } }
+    else if (R() < 0.62) { const p = at(1 + R() * 2.5, WALL); tree(s, p[0], WALL, p[2], 0.5, WALL + 4 + R() * 6, 2 + R() * 1.8, R); }
+    else { const h = 2 + R() * 4; s.box(at(1.4, WALL + h / 2), [2.6, h, 2.6], shade(T.stone, 1.1), 2); }
+    if (R() < 0.7 && th !== 'city') { const p = at(-0.2, 0), soft = th === 'jungle' || th === 'haunted'; s.blob([p[0], 0.8, p[2]], [2 + R() * 2, 1.6 + R() * 2.5, 2 + R() * 2], soft ? T.leaf[0] : th === 'snow' ? [0.9, 0.94, 1] : th === 'candy' ? pick([[0.98, 0.5, 0.65], [0.55, 0.8, 0.98], [0.98, 0.95, 0.95]]) : T.rock, soft ? 3 : 0, 8, 5, 0.18, R); }
   }
   const crowns = L.cyls.map((c, i) => { const crown = new Shape(); tree(s, c.x, c.y0 + 1, c.z, c.r, c.y1, L.discs[i].r, R, crown); return mesh(crown); });
-  /* tufts and pebbles */
-  for (let i = 0; i < 900; i++) {
+
+  /* small things lying about */
+  for (let i = 0; i < 1800; i++) {
     const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = Arena.height(L, x, z);
-    if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], [0.36, 0.42, 0.42], 0, 6, 3, 0.2, R);
-    else if (i % 31 === 1) { const col = R() < 0.5 ? [1, 0.82, 0.15] : [1, 0.45, 0.55]; s.box([x, y + 0.34, z], [0.2, 0.12, 0.2], col, 4); s.box([x, y + 0.16, z], [0.05, 0.3, 0.05], [0.2, 0.35, 0.1]); }
-    else for (let k = 0; k < 5; k++) { const a = k * 1.3 + R(), bx = x + Math.cos(a) * 0.14, bz = z + Math.sin(a) * 0.14; s.tri([bx - 0.06, y, bz], [bx + 0.06, y, bz], [bx + Math.cos(a) * 0.18, y + 0.25 + R() * 0.3, bz + Math.sin(a) * 0.18], [0.27, 0.44, 0.1], 4); }
+    if ((L.lava !== null && y < L.lava + 0.2) || (L.water !== null && y < L.water)) continue;
+    if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], T.rock, 0, 6, 3, 0.2, R);
+    else if (th === 'space') { if (i % 23 === 1) s.limb([x, y - 0.1, z], [x + R() * 0.3, y + 0.5 + R() * 0.7, z + R() * 0.3], 0.16, 0.02, pick(T.leaf), 5, 5); }
+    else if (th === 'city') { if (i % 15 === 1) s.box([x, y + 0.35, z], [0.7, 0.7, 0.7], [0.3, 0.22, 0.18], 2); }
+    else if (th === 'candy') { if (i % 4 === 1) s.box([x, y + 0.08, z], [0.1, 0.1, 0.42], pick([[0.98, 0.3, 0.45], [0.35, 0.6, 0.98], [0.98, 0.85, 0.2], [1, 1, 1]]), 0); }
+    else if (th === 'haunted' && i % 37 === 1) s.box([x, y + 1 + R(), z], [0.12, 0.12, 0.12], [0.6, 1, 0.5], 4);
+    else if (th === 'beach' && i % 41 === 1) s.blob([x, y + 0.08, z], [0.24, 0.1, 0.24], pick([[0.98, 0.5, 0.35], [0.98, 0.85, 0.75]]), 0, 5, 3);
+    else if (i % 31 === 1 && (th === 'jungle' || th === 'beach')) { s.box([x, y + 0.34, z], [0.2, 0.12, 0.2], R() < 0.5 ? [1, 0.82, 0.15] : [1, 0.45, 0.55], 4); s.box([x, y + 0.16, z], [0.05, 0.3, 0.05], T.tuft); }
+    else for (let k = 0; k < (th === 'desert' || th === 'canyon' ? 2 : 5); k++) { const a = k * 1.3 + R(), bx = x + Math.cos(a) * 0.14, bz = z + Math.sin(a) * 0.14; s.tri([bx - 0.06, y, bz], [bx + 0.06, y, bz], [bx + Math.cos(a) * 0.18, y + 0.25 + R() * 0.3, bz + Math.sin(a) * 0.18], T.tuft, 4); }
   }
   return { ground: mesh(s), crowns };
 }
@@ -380,7 +476,13 @@ let fpBack = 0, lastN = [0, 0];
 let low = 0, fovNow = 1.02, lastEye = [0, 0, 0], lastBody = [];
 let G, seed = 1 + (Math.random() * 1e6 | 0), yaw = 0, pitch = -0.22, view = 3, camDist = 6, camY = 0, clock = 0, acc = 0, last = 0, prev = null;
 const fx = [];
-function newMap(s) { seed = s; G = Arena.createGame(seed); if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; shown.q = null; glide.fill(0); }
+const banner = document.getElementById('banner');
+/* each time you join: a different kind of world from last time, laid out afresh */
+function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (WORLDS.includes(asked)) return asked; const rest = WORLDS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
+const nextWorld = () => WORLDS[(WORLDS.indexOf(G.L.theme) + 1) % WORLDS.length];
+function newMap(s, theme) { seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = Arena.createGame(seed, theme); T = LOOK[theme]; try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
+  BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
+  banner.textContent = T.name; banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; shown.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null;
 function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur); }
@@ -414,6 +516,7 @@ function react(e) {
   if (e.k === 'slide') { beep(520, 160, 0.25, 'sawtooth', 0.04); puff(14, 'dust', 5); puff(8, 'grass', 6, 4); }
   if (e.k === 'roll') { beep(420, 110, 0.22, 'sawtooth', 0.05); puff(12, 'dust', 5, 1); puff(5, 'grass', 4, 3); }
   if (e.k === 'slideEnd') { held.slide = false; document.getElementById('slide').classList.remove('on'); puff(5); }
+  if (e.k === 'lava') { beep(120, 700, 0.35, 'sawtooth', 0.12); puff(16, 'spark', 6, 7, 0.6); puff(10, 'dust', 4, 3); shake = Math.max(shake, 0.6); }
   if (e.k === 'boost') { beep(200, 900, 0.22, 'square', 0.05); shake = Math.max(shake, 0.25); }
   if (e.k === 'air') { puff(10, 'grass', 4, 3); puff(6, 'white', 2, 1, 0.3); }
   if (e.k === 'grab') { beep(120, 60, 0.1, 'sine', 0.22); puff(6, 'stone', 2, 1, 0.5); }
@@ -429,7 +532,7 @@ let tapped = {}, drag = null, looked = 9, touchPlay = false;
 const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
 /* Shift sprints, Ctrl or C slides. F is full screen, where Ctrl+W can be kept from closing the tab */
 function fullscreen() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'ControlLeft', 'ControlRight']).catch(() => {}); }).catch(() => {}); }
-addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(seed + 1); if (e.code === 'KeyF') fullscreen(); });
+addEventListener('keydown', e => { if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN') newMap(1 + (Math.random() * 1e6 | 0)); if (e.code === 'KeyF') fullscreen(); });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keyup', e => { keys[e.code] = false; });
 /* Ctrl+W closes a browser tab and no page can stop that, so at least ask first */
@@ -465,7 +568,7 @@ const jumpEl = document.getElementById('jump'), slideEl = document.getElementByI
 jumpEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.jump = true; tapped.jump = true; jumpEl.classList.add('on'); jumpEl.setPointerCapture(e.pointerId); });
 for (const ev of ['pointerup', 'pointercancel']) jumpEl.addEventListener(ev, () => { held.jump = false; jumpEl.classList.remove('on'); });
 slideEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.slide = !held.slide; slideEl.classList.toggle('on', held.slide); });      /* tap on, tap off: your thumb is then free to jump */
-document.getElementById('map').addEventListener('pointerdown', () => newMap(seed + 1));
+document.getElementById('map').addEventListener('pointerdown', () => newMap(1 + (Math.random() * 1e6 | 0)));
 /* zoom: wheel or pinch. All the way in becomes first person */
 let zoom = 5.4;
 function zoomBy(k) {
@@ -527,12 +630,12 @@ function render(dt, p) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb); gl.viewport(0, 0, target.w, target.h);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
   const th = Math.tan(fov / 2);
-  gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uFog'), T.fog); gl.uniform3fv(skyProg.u('uTop'), T.sky); gl.uniform3fv(skyProg.u('uCloud'), T.cloud); gl.uniform1f(skyProg.u('uStars'), T.stars || 0); gl.uniform1f(skyProg.u('uMoon'), T.moon || 0); gl.uniform1f(skyProg.u('uPlanet'), T.planet || 0); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
-  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform1f(worldProg.u('uAlpha'), 1);
+  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den); gl.uniform1f(worldProg.u('uAlpha'), 1);
   draw(world.ground);
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
-  const within = (q, d) => q[1] > d.y - 2.4 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
+  const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
   world.crowns.forEach((m, i) => { if (!clear[i]) draw(m); });
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.2);
   world.crowns.forEach((m, i) => { if (clear[i]) draw(m); });
@@ -578,6 +681,6 @@ function tick(dt) {
   render(dt, p);
 }
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
-help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · SCROLL zoom · F full screen · N new map';
+help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · SCROLL zoom · F full screen · N next world';
 window.ARENA = { glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 requestAnimationFrame(frame);

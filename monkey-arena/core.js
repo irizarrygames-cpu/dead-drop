@@ -1,36 +1,71 @@
 /* Monkey arena: the random map and how the monkey moves. No DOM, the test runs it in Node. */
 (function (root) {
 'use strict';
-const HALF = 70, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 2.4, reach: 1.35, pulls: 2.3, grip: 100, drain: 13, hang: 6, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.56, rollV: 18, rollCool: 0.22, slideTurn: 3.2, tick: 1 / 120 };
+const HALF = 100, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
+const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 2.4, reach: 1.35, pulls: 2.3, grip: 100, drain: 5.5, hang: 3, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.56, rollV: 18, rollCool: 0.22, slideTurn: 3.2, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
-/* ---------- a new arena every seed ---------- */
-function makeMap(seed) {
-  const Rn = rng(seed * 2654435761), rand = (a, b) => a + Rn() * (b - a), L = { seed, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [] };
-  const bumps = [];
-  for (let i = 0; i < 26; i++) bumps.push({ x: rand(-62, 62), z: rand(-62, 62), r: rand(9, 22), h: Rn() < 0.2 ? rand(-3, -1.5) : rand(2, 8.5) });
-  bumps.push({ x: rand(-12, 12), z: rand(-38, -30), r: 26, h: 11 });          /* there is always a great slide hill in front of you */
+/* ---------- ten worlds. Each has its own shape of land, its own things to climb and its own feel ---------- */
+const WORLDS = ['jungle', 'desert', 'snow', 'space', 'volcano', 'candy', 'beach', 'haunted', 'canyon', 'city'];
+function makeMap(seed, theme) {
+  theme = WORLDS.includes(theme) ? theme : 'jungle';
+  const Rn = rng(seed * 2654435761 + WORLDS.indexOf(theme) * 977), rand = (a, b) => a + Rn() * (b - a);
+  const L = { seed, theme, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null };
+  if (theme === 'space') L.grav = 0.5;
+  if (theme === 'snow') L.drag = 0.45;
+  if (theme === 'volcano') L.lava = -1.4;
+  if (theme === 'beach') L.water = -0.55;
+
+  /* the land */
+  const bumps = [], bump = (n, rMin, rMax, hMin, hMax) => { for (let i = 0; i < n; i++) bumps.push({ x: rand(-92, 92), z: rand(-92, 92), r: rand(rMin, rMax), h: rand(hMin, hMax) }); };
+  const shape = { jungle: () => { bump(48, 9, 22, 2, 8.5); bump(12, 8, 14, -3, -1.5); },
+    desert: () => { bump(10, 14, 26, 1, 4); },
+    snow: () => { bump(22, 20, 36, 7, 14); bump(20, 8, 14, 2, 4); },
+    space: () => { bump(16, 14, 24, 1, 4); },
+    volcano: () => { bump(26, 10, 22, 2, 7); bump(30, 9, 17, -6, -3.5); },
+    candy: () => { bump(60, 9, 15, 3, 7.5); },
+    beach: () => { bump(34, 12, 24, 1.5, 6); bump(30, 14, 24, -3, -1.6); },
+    haunted: () => { bump(34, 10, 24, 1, 6); bump(14, 8, 12, -2.5, -1); },
+    canyon: () => { bump(30, 16, 30, 3, 12); },
+    city: () => { } };
+  shape[theme]();
+  if (theme !== 'city') bumps.push({ x: rand(-12, 12), z: rand(-40, -32), r: 28, h: theme === 'snow' ? 14 : 11 });          /* there is always a great slide hill in front of you */
+  const craters = []; if (theme === 'space') for (let i = 0; i < 16; i++) craters.push({ x: rand(-85, 85), z: rand(-85, 85), r: rand(8, 17), h: rand(2.5, 4.5) });
+  const turn = rand(0, 3.14), cs = Math.cos(turn), sn = Math.sin(turn);
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = -HALF + i * CELL, z = -HALF + j * CELL; let y = 0;
     for (const b of bumps) { const d = Math.hypot(x - b.x, z - b.z) / b.r; if (d < 1) { const k = 1 - d * d; y += b.h * k * k; } }
+    if (theme === 'desert') { const u = x * cs + z * sn, v = z * cs - x * sn, w = u / 17 + Math.sin(v / 23) * 1.3, f = w - Math.floor(w); y += (f < 0.72 ? f / 0.72 : (1 - f) / 0.28) * (3.6 + Math.sin(v / 31) * 1.6); }          /* long dunes: gentle up one side, steep down the other */
+    for (const c of craters) { const d = Math.hypot(x - c.x, z - c.z) / c.r; if (d < 1.5) y += d < 1 ? -c.h * (1 - d * d) + c.h * 0.55 * d * d * d : c.h * 0.55 * (1.5 - d) * 2; }
+    if (theme === 'canyon') { const step = 3.5, k = y / step, f = k - Math.floor(k); y = (Math.floor(k) + clamp((f - 0.35) / 0.3, 0, 1)) * step; }          /* flat shelves with short steep drops */
     const calm = clamp((Math.hypot(x, z) - 6) / 10, 0, 1);          /* you start on flat ground */
-    L.hills[j * (N + 1) + i] = clamp(y, -4, 13) * calm * clamp((HALF - Math.max(Math.abs(x), Math.abs(z))) / 14, 0.25, 1);
+    L.hills[j * (N + 1) + i] = clamp(y, -5, 15) * calm * clamp((HALF - Math.max(Math.abs(x), Math.abs(z))) / 14, 0.25, 1);
   }
+
+  /* the things on it */
   const spots = [{ x: 0, z: 0, r: 8 }];
-  const place = r => { for (let t = 0; t < 40; t++) { const x = rand(-HALF + r + 3, HALF - r - 3), z = rand(-HALF + r + 3, HALF - r - 3); if (spots.every(s => Math.hypot(x - s.x, z - s.z) > s.r + r + 1.5)) { spots.push({ x, z, r }); return { x, z }; } } return null; };
-  const low = (x, z, r) => Math.min(height(L, x - r, z - r), height(L, x + r, z - r), height(L, x - r, z + r), height(L, x + r, z + r), height(L, x, z));
-  for (let i = 0; i < 12; i++) {          /* rock towers to climb */
-    const w = rand(2.5, 6), d = rand(2.5, 6), at = place(Math.hypot(w, d)); if (!at) continue;
-    const base = low(at.x, at.z, Math.max(w, d)), top = height(L, at.x, at.z) + rand(4, 13);
-    L.boxes.push({ x0: at.x - w, x1: at.x + w, z0: at.z - d, z1: at.z + d, y0: base - 2, y1: top });
-  }
-  for (let i = 0; i < 34; i++) {          /* trees: climb the trunk, stand on the leaves */
-    const at = place(3); if (!at) continue;
-    const y = low(at.x, at.z, 1), h = rand(6, 12), r = rand(0.7, 1.1), leaf = rand(2.8, 4);
-    L.cyls.push({ x: at.x, z: at.z, r, y0: y - 1, y1: y + h }); L.discs.push({ x: at.x, z: at.z, r: leaf, y: y + h + 0.6 });
-  }
+  const place = r => { for (let t = 0; t < 40; t++) { const x = rand(-HALF + r + 3, HALF - r - 3), z = rand(-HALF + r + 3, HALF - r - 3); if (spots.every(q => Math.hypot(x - q.x, z - q.z) > q.r + r + 1.5) && (L.lava === null || height(L, x, z) > L.lava + 0.6)) { spots.push({ x, z, r }); return { x, z }; } } return null; };
+  const low = (x, z, w, d) => Math.min(height(L, x - w, z - d), height(L, x + w, z - d), height(L, x - w, z + d), height(L, x + w, z + d), height(L, x, z));
+  const box = (x, z, w, d, y0, y1, kind) => L.boxes.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, y0, y1, kind });
+  const towers = (n, wMin, wMax, hMin, hMax, kind) => { for (let i = 0; i < n; i++) { const w = rand(wMin, wMax), d = rand(wMin, wMax), at = place(Math.hypot(w, d)); if (at) box(at.x, at.z, w, d, low(at.x, at.z, w, d) - 2, height(L, at.x, at.z) + rand(hMin, hMax), kind || 'tower'); } };
+  /* stepped pyramids and layer cakes: each tier a climb */
+  const stacks = (n, size, tiers, step, kind) => { for (let i = 0; i < n; i++) { const at = place(size * 1.42); if (!at) continue; const base = low(at.x, at.z, size, size), top = height(L, at.x, at.z); for (let k = 0; k < tiers; k++) { const w = size * (1 - k / (tiers + 0.4)); box(at.x, at.z, w, w, k ? top + step * k - 0.5 : base - 2, top + step * (k + 1), kind); } } };
+  /* slabs hanging in the air, in little staircases */
+  const floats = (n, kind) => { for (let i = 0; i < n; i++) { const at = place(7); if (!at) continue; let y = height(L, at.x, at.z) + rand(2.6, 3.4), a = rand(0, 6.28), x = at.x, z = at.z; for (let k = 0; k < 3; k++) { const w = rand(1.8, 3); y = Math.max(y, height(L, x, z) + 2.6); box(x, z, w, w, y - 0.8, y, kind); x = clamp(x + Math.cos(a) * 6, -HALF + 5, HALF - 5); z = clamp(z + Math.sin(a) * 6, -HALF + 5, HALF - 5); y += rand(2.4, 3.6); a += rand(-0.7, 0.7); } } };
+  /* anything tall and round to climb, with a flat top to stand on. depth: how far its crown hangs below that top */
+  const poles = (n, hMin, hMax, rMin, rMax, topMin, topMax, depth, clear) => { for (let i = 0; i < n; i++) { const at = place(clear || 3); if (!at) continue; const y = low(at.x, at.z, 1, 1), h = rand(hMin, hMax), r = rand(rMin, rMax), top = topMin ? rand(topMin, topMax) : r; L.cyls.push({ x: at.x, z: at.z, r, y0: y - 1, y1: y + h }); L.discs.push({ x: at.x, z: at.z, r: top, y: y + h + 0.6, depth }); } };
+
+  if (theme === 'jungle') { towers(24, 2.5, 6, 4, 13); poles(80, 6, 12, 0.7, 1.1, 2.8, 4, 2.2); }
+  if (theme === 'desert') { stacks(7, 9, 4, 2.6, 'pyramid'); towers(14, 2, 5, 3, 9); poles(40, 3, 7, 0.55, 0.8, 0, 0, 0.3); }
+  if (theme === 'snow') { towers(14, 2, 4, 3, 10, 'ice'); poles(80, 5, 10, 0.6, 0.9, 1.3, 1.6, 6.5); stacks(5, 4, 3, 2.6, 'ice'); }
+  if (theme === 'space') { floats(22, 'metal'); towers(10, 3, 6, 4, 10, 'metal'); poles(34, 4, 14, 0.7, 1.4, 0, 0, 0.3); }
+  if (theme === 'volcano') { towers(34, 1.6, 4, 3, 14, 'basalt'); floats(8, 'basalt'); poles(20, 3, 8, 0.5, 0.8, 0, 0, 0.3); }
+  if (theme === 'candy') { stacks(12, 4.5, 3, 2.6, 'cake'); poles(60, 5, 11, 0.45, 0.6, 2.4, 3.4, 4); floats(8, 'wafer'); }
+  if (theme === 'beach') { towers(10, 2.5, 4.5, 2.6, 6, 'hut'); poles(60, 6, 12, 0.5, 0.75, 2, 2.6, 1.6); stacks(3, 6, 3, 2.4, 'sand'); }
+  if (theme === 'haunted') { for (let i = 0; i < 90; i++) { const at = place(1.2); if (at) box(at.x, at.z, 0.6, 0.25, low(at.x, at.z, 1, 1) - 0.5, height(L, at.x, at.z) + rand(0.9, 1.6), 'grave'); } towers(12, 3, 6, 5, 11, 'crypt'); poles(55, 5, 11, 0.6, 1, 0, 0, 0.3); }
+  if (theme === 'canyon') { towers(30, 3, 8, 5, 15, 'mesa'); floats(6, 'mesa'); poles(24, 3, 7, 0.5, 0.8, 1.6, 2.4, 1.4); }
+  if (theme === 'city') { for (let gx = -4; gx <= 4; gx++) for (let gz = -4; gz <= 4; gz++) { if (Math.abs(gx) + Math.abs(gz) < 1 || Rn() < 0.14) continue; const x = gx * 21 + rand(-2, 2), z = gz * 21 + rand(-2, 2), w = rand(3.5, 6.5), d = rand(3.5, 6.5), h = Math.abs(gx) + Math.abs(gz) < 3 ? rand(4, 8) : rand(6, 20); spots.push({ x, z, r: Math.hypot(w, d) }); box(x, z, w, d, -2, h, 'building'); } poles(30, 5, 7, 0.22, 0.28, 0, 0, 0.3, 2); }
   return L;
 }
 /* the ground under a point (the same two triangles per square that get drawn) */
@@ -48,16 +83,18 @@ function floorAt(L, x, z, y) {
 }
 /* push out of everything solid sideways; remembers the wall touched: normal and how high it goes */
 function pushOut(L, p) {
-  let wall = null; const [x, y, z] = p, hit = (nx, nz, top) => { if (!wall || top > wall.top) wall = { n: [nx, nz], top }; };
+  let wall = null; const [x, y, z] = p, hit = (nx, nz, top, arena) => { if (!wall || top > wall.top) wall = { n: [nx, nz], top, arena: !!arena }; };
   const lim = HALF - R;
-  if (p[0] > lim) { p[0] = lim; hit(-1, 0, WALL); } if (p[0] < -lim) { p[0] = -lim; hit(1, 0, WALL); }
-  if (p[2] > lim) { p[2] = lim; hit(0, -1, WALL); } if (p[2] < -lim) { p[2] = -lim; hit(0, 1, WALL); }
+  if (p[0] > lim) { p[0] = lim; hit(-1, 0, WALL, true); } if (p[0] < -lim) { p[0] = -lim; hit(1, 0, WALL, true); }
+  if (p[2] > lim) { p[2] = lim; hit(0, -1, WALL, true); } if (p[2] < -lim) { p[2] = -lim; hit(0, 1, WALL, true); }
   for (const b of L.boxes) {
     if (y >= b.y1 - 0.05 || y + H <= b.y0) continue;
     /* dipping a little into the top you are landing on: that is a landing, not a reason to be thrown off the side */
     if (y >= b.y1 - 0.45 && p[0] > b.x0 && p[0] < b.x1 && p[2] > b.z0 && p[2] < b.z1) continue;
     const dx0 = p[0] - (b.x0 - R), dx1 = (b.x1 + R) - p[0], dz0 = p[2] - (b.z0 - R), dz1 = (b.z1 + R) - p[2];
     if (dx0 <= 0 || dx1 <= 0 || dz0 <= 0 || dz1 <= 0) continue;
+    /* coming up into the underside of a floating slab: you bump your head */
+    if (b.y0 > y && y + H - b.y0 < 0.6 && b.y0 - H >= height(L, p[0], p[2])) { p[1] = b.y0 - H; pushOut.bonk = true; continue; }
     const m = Math.min(dx0, dx1, dz0, dz1);
     if (m === dx0) { p[0] = b.x0 - R; hit(-1, 0, b.y1); } else if (m === dx1) { p[0] = b.x1 + R; hit(1, 0, b.y1); } else if (m === dz0) { p[2] = b.z0 - R; hit(0, -1, b.y1); } else { p[2] = b.z1 + R; hit(0, 1, b.y1); }
   }
@@ -71,8 +108,8 @@ function pushOut(L, p) {
 }
 
 /* ---------- the monkey ---------- */
-function createGame(seed) {
-  const L = makeMap(seed || 1), y = height(L, 0, 0);
+function createGame(seed, theme) {
+  const L = makeMap(seed || 1, theme), y = height(L, 0, 0);
   return { L, t: 0, events: [], p: { pos: [0, y, 0], vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, roll: 0, rollCool: 0, rollV: 0, rollDir: [0, -1], airRolled: false, rollHeld: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false } };
 }
 /* inp: mx mz (stick, forward is mz), yaw (camera), jump, slide */
@@ -140,11 +177,11 @@ function step(G, inp, dt) {
     const s = Math.hypot(v[0], v[2]);
     if (s > 0.01) {          /* steer without losing speed, and slowly run out of it on the flat */
       p.turn = wl > 0.1 ? (v[2] * wx - v[0] * wz) / s : 0;       /* how hard you are carving, for the lean */
-      let dx = v[0] / s + wx * M.slideTurn * dt, dz = v[2] / s + wz * M.slideTurn * dt; const n = Math.hypot(dx, dz) || 1, next = clamp(s - M.slideDrag * dt, 0, M.slideMax);
+      let dx = v[0] / s + wx * M.slideTurn * dt, dz = v[2] / s + wz * M.slideTurn * dt; const n = Math.hypot(dx, dz) || 1, next = clamp(s - M.slideDrag * L.drag * dt, 0, M.slideMax);
       v[0] = dx / n * next; v[2] = dz / n * next; p.face = Math.atan2(-v[0], -v[2]);
     }
   } else if (p.lock <= 0) {          /* just after a wall kick the stick waits, so the kick is never cancelled */
-    const acc = (p.grounded ? (wl > 0.05 ? M.accel : M.friction) : M.air) * dt, speed = Math.hypot(v[0], v[2]);
+    const acc = (p.grounded ? (wl > 0.05 ? M.accel : M.friction * L.drag * L.drag) : M.air) * dt, speed = Math.hypot(v[0], v[2]);
     /* in the air you keep speed you earned from a slide; the stick only turns it */
     const pace = inp.sprint ? M.sprint : M.run, top = p.grounded ? pace : Math.max(pace, speed);
     if (wl > 0.05 && speed > 3) {
@@ -163,12 +200,12 @@ function step(G, inp, dt) {
     } else if (p.grounded || p.coyote > 0) { v[1] = M.jump + (p.sliding ? 1.5 : 0); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; p.roll = 0; say('jump'); }
   }
 
-  if (!p.climbing && !p.grounded) { v[1] -= (v[1] > 0 && inp.jump ? M.gravity : M.fall) * dt; v[1] = Math.max(v[1], -45); }
+  if (!p.climbing && !p.grounded) { v[1] -= (v[1] > 0 && inp.jump ? M.gravity : M.fall) * L.grav * dt; v[1] = Math.max(v[1], -45); }
 
   const was = p.grounded, fell = -v[1];
   /* small steps so nothing is ever jumped through */
   const steps = Math.max(1, Math.ceil(Math.hypot(v[0], v[1], v[2]) * dt / 0.25)); let wall = null;
-  for (let i = 0; i < steps; i++) { p.pos[0] += v[0] * dt / steps; p.pos[2] += v[2] * dt / steps; p.pos[1] += v[1] * dt / steps; const w = pushOut(L, p.pos); if (w) wall = w; }
+  for (let i = 0; i < steps; i++) { p.pos[0] += v[0] * dt / steps; p.pos[2] += v[2] * dt / steps; p.pos[1] += v[1] * dt / steps; pushOut.bonk = false; const w = pushOut(L, p.pos); if (w) wall = w; if (pushOut.bonk && v[1] > 0) v[1] = 0; }
 
   const f = floorAt(L, p.pos[0], p.pos[2], p.pos[1] + (was ? 0.3 : Math.max(0, fell * dt)));
   const stick = was && v[1] <= 0.01 ? (p.sliding && Math.hypot(v[0], v[2]) > 25 ? 0.2 : 0.6) : 0;       /* fast slides fly off crests */
@@ -176,6 +213,8 @@ function step(G, inp, dt) {
   else if (v[1] <= 0.01 && p.pos[1] <= f.y + stick) { p.pos[1] = f.y; p.grounded = true; v[1] = 0; }
   else if (p.pos[1] < f.y) { p.pos[1] = f.y; p.grounded = true; v[1] = 0; }
   else { if (was && p.sliding && v[1] <= 0) { const [gx, gz] = slopeAt(L, p.pos[0] - v[0] * 0.08, p.pos[2] - v[2] * 0.08); v[1] = Math.max(0, gx * v[0] + gz * v[2]) * 0.8; if (v[1] > 2) say('air'); } p.grounded = false; }
+
+  if (L.lava !== null && p.pos[1] <= L.lava + 0.02 && height(L, p.pos[0], p.pos[2]) < L.lava) { p.pos[1] = L.lava + 0.02; v[1] = 19; p.grounded = false; p.climbing = false; p.sliding = false; p.airRolled = false; say('lava'); }          /* lava flings you back out */
 
   if (p.grounded) { p.grip = Math.min(M.grip, p.grip + 90 * dt); p.spent = false; p.airRolled = false; if (!was && p.airT > 0.2) say('land', { v: fell }); p.climbing = false; p.coyote = M.coyote; p.airT = 0; }
   else { p.coyote = Math.max(0, p.coyote - dt); p.airT += dt; if (was) p.coyote = M.coyote; }
@@ -189,11 +228,11 @@ function step(G, inp, dt) {
   } else p.stick = 0;
   if (p.climbing) {
     /* near the top: haul yourself over. The arena walls have no top you can get onto */
-    if (p.pos[1] > p.wall.top - M.reach && p.wall.top < WALL) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: M.mantle + 0.22 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
-    else if (p.wall.top >= WALL && p.pos[1] > WALL - 1.4) { p.pos[1] = WALL - 1.4; v[1] = 0; }
+    if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: M.mantle + 0.22 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
+    else if (p.wall.arena && p.pos[1] > WALL - 1.4) { p.pos[1] = WALL - 1.4; v[1] = 0; }
     else if (!wall) p.climbing = false;
   }
 }
-const API = { HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
+const API = { WORLDS, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
 if (typeof module !== 'undefined') module.exports = API; else root.Arena = API;
 })(typeof window !== 'undefined' ? window : globalThis);
