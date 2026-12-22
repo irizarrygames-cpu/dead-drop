@@ -92,6 +92,9 @@ window.HeistUI = (() => {
     rock: '.........|...###...|..##.##..|.#####.#.|##.######|#########|###.###.#|.#######.|..#####..',
     clap: '#...#...#|.#..#..#.|.........|..##.##..|#.##.##.#|..##.##..|.........|.#..#..#.|#...#...#',
     dash: '.........|#...#....|##..##...|.##..##..|..##..##.|.##..##..|##..##...|#...#....|.........',
+    shield: '#########|#...#...#|#...#...#|#########|#...#...#|.#..#..#.|.#..#..#.|..#.#.#..|...###...',
+    ghost: '..#####..|.#######.|##..#..##|##..#..##|#########|#########|#########|#########|#.#.#.#.#',
+    star: '....#....|...###...|...###...|#########|.#######.|..#####..|..##.##..|.##...##.|.#.....#.',
     chat: '#########|#.......#|#.#.#.#.#|#.......#|#########|..##.....|..#......'
   };
   function icons() {
@@ -281,10 +284,32 @@ window.HeistUI = (() => {
       grab: !!(tapped.g_grab || down('KeyE')), spin: !!(tapped.g_spin || down('KeyQ')), roar: !!(tapped.g_roar || down('KeyR')), rock: !!(tapped.g_rock || down('KeyF')), clap: !!(tapped.g_clap || down('KeyC')), charge: !!(tapped.g_charge || down('KeyV')), leap: !!(tapped.g_leap || tapped.jump || down('Space')) };
   }
 
+  /* which little picture stands for each effect */
+  const PICTURE = { jet: 'leap', speed: 'dash', jump: 'jump', float: 'roll', shield: 'shield', ghost: 'ghost', peel: 'slide', decoy: 'emote', pull: 'grab', haul: 'throw', magnet: 'grab', double: 'star', blink: 'dash', launch: 'leap', daze: 'roar', blind: 'clap', mud: 'slam', tiny: 'star',
+    turbo: 'dash', rage: 'swat', xray: 'star', traps: 'slam', breath: 'roar', reach: 'swat', force: 'slam', quake: 'slam', suck: 'spin', freeze: 'star', recall: 'throw', steady: 'shield', throne: 'star', chill: 'spin' };
+  let slotsShown = '';
+  const useSlot = i => { if (!H || H.phase !== 'play' || !me) return; const bag = kong() ? H.gorilla.inv : me.inv; if (!bag || i >= bag.length) return; wake(); if (online) session.use(i); else Heist.use(H, me.id, i); };
+  /* the gorilla's time at the bananas, in words, with a bar: filling red inside, emptying green while he stays out */
+  function ringBar() {
+    const box = $('ring'), g = H.gorilla, on = started && !inMenu && !cine && H.phase === 'play' && g.camp > 0.05 && g.state !== 'flung';
+    box.style.display = on ? 'block' : 'none'; if (!on) return;
+    const inside = Math.hypot(g.pos[0], g.pos[2]) < Heist.RING.r, left = Math.max(0, Math.ceil(Heist.RING.stay - g.camp)), away = Math.max(0, Math.ceil(Heist.RING.away - g.outside));
+    const text = inside ? tr(kong() ? 'GET OUT OF THE YELLOW CIRCLE! LAUNCH IN {0}' : 'GORILLA GETS LAUNCHED IN {0}', left) : tr(kong() ? 'STAY OUT {0} MORE SECONDS TO RESET' : 'GORILLA MUST STAY OUT {0} MORE SECONDS', away);
+    if (box.firstChild.textContent !== text) box.firstChild.textContent = text;
+    box.lastChild.firstChild.style.width = Math.round((inside ? g.camp / Heist.RING.stay : 1 - g.outside / Heist.RING.away) * 100) + '%';
+    box.className = inside ? (left <= 3 ? 'in hot' : 'in') : 'out';
+  }
+  function slots() {
+    const show = started && !inMenu && !cine && H && H.phase === 'play' && (kong() || me.state === 'alive'), box = $('inv'); box.style.display = show ? 'flex' : 'none'; if (!show) return;
+    const bag = (kong() ? H.gorilla.inv : me.inv) || [], key = bag.join() + '|' + I18N.lang; if (key === slotsShown) return; slotsShown = key;
+    box.innerHTML = [0, 1, 2, 3].map(i => { const it = Items.ITEMS[bag[i]]; return it ? '<button class="t' + it.tier + '" data-s="' + i + '" title="' + esc(it.name) + '"><u>' + (i + 1) + '</u><i style="-webkit-mask-image:var(--ic-' + PICTURE[it.fx[0][0]] + ');mask-image:var(--ic-' + PICTURE[it.fx[0][0]] + ')"></i><b>' + esc(itemDoes(bag[i])) + '</b></button>' : '<button class="empty" data-s="' + i + '"><u>' + (i + 1) + '</u></button>'; }).join('');
+  }
+
   function init() {
     document.body.classList.add('heist');
     for (const id of ['score', 'team', 'tags', 'mid', 'chat', 'say', 'screen', 'chatbtn', 'throw', 'banner', 'wipe']) el[id] = $(id);
     el.roll = $('rolldraw'); el.vote = $('votemap');
+    $('inv').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); useSlot(+b.dataset.s); } });
     icons(); queueMicrotask(relabel); el.breath = $('breath');
     for (const [id, key] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (kong()) tapped['g_' + key] = true; });
     const banana = part(s => { const P = [[-0.34, 0.14], [-0.2, 0], [0, -0.05], [0.2, 0], [0.34, 0.16]]; for (let i = 0; i < 4; i++) s.limb([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], [0.05, 0.1, 0.11, 0.09][i], [0.1, 0.11, 0.09, 0.04][i], [1, 0.82, 0.08], 5, 6); s.box([0.37, 0.19, 0], [0.08, 0.09, 0.07], [0.35, 0.22, 0.05], 0); });
@@ -320,6 +345,7 @@ window.HeistUI = (() => {
   function key(e) {
     if (e.target && e.target.tagName === 'INPUT') return true;
     if (inMenu) return true;
+    const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (n) { e.preventDefault(); useSlot(+n[1] - 1); return true; }
     if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (H.phase !== 'play' && el.screen.style.display !== 'none') { if (!guest()) again(); return true; } openSay(true); return true; }
     return false;
   }
@@ -400,6 +426,7 @@ window.HeistUI = (() => {
     const g = H.gorilla, who = e.id !== undefined && e.id !== null ? H.chimps[e.id] : null, mineToo = who === me;
     if (e.k === 'windup') { const loud = 0.25 * near(e.pos) + 0.03; if (e.kind === 'roar') return; beep(e.kind === 'leap' ? 90 : 150, e.kind === 'slam' ? 340 : 70, 0.4, 'sawtooth', loud * 0.5); }
     else if (e.k === 'supply') { beep(600, 1200, 0.25, 'triangle', 0.09); setTimeout(() => beep(900, 1500, 0.2, 'triangle', 0.08), 130); show(tr('SUPPLY DROP!')); }
+    else if (e.k === 'got') { if (e.id === -1 ? kong() : mineToo) { const coarse = matchMedia('(pointer: coarse)').matches; show(itemName(e.item) + ' · ' + (coarse ? tr('TAP IT TO USE') : tr('PRESS {0} TO USE', e.slot))); beep(700, 1100, 0.15, 'square', 0.1); } }
     else if (e.k === 'prying') { const loud = near(e.pos); if (loud > 0.5) { beep(180, 120, 0.12, 'square', 0.07 * loud); setTimeout(() => beep(240, 140, 0.12, 'square', 0.07 * loud), 260); setTimeout(() => beep(320, 160, 0.14, 'square', 0.08 * loud), 520); } }
     else if (e.k === 'opened') {
       const tier = (Items.ITEMS[e.item] || {}).tier || 0, got = e.who === 'g' ? kong() : mineToo, loud = near(e.pos), top = [e.pos[0], e.pos[1] + 1.5, e.pos[2]];
@@ -685,10 +712,11 @@ window.HeistUI = (() => {
     while (bubbles.size) { const [id, b] = bubbles.entries().next().value; if (b.until < now) bubbles.delete(id); else break; }
     if (VP && started && !cine && !inMenu) {
       for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (kong() && Heist.has(c, 'ghost')) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
-      put(tag('pile'), H.pile, 3.5, '<b style="color:#ffe14a">🍌 ' + tr('BANANAS') + '</b>', !me.carry && me.state === 'alive');
+      put(tag('pile'), H.pile, 3.5, '<b style="color:#ffe14a">🍌 ' + tr('BANANAS') + (g.camp > 0.05 && H.phase === 'play' ? ' · <em style="color:#ff6a4a;font-style:normal">⏱' + Math.max(0, Math.ceil(Heist.RING.stay - g.camp)) + '</em>' : '') + '</b>', !me.carry && me.state === 'alive');
       put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
       if (kong()) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
     }
+    slots(); ringBar();
     { let chip = '';
       if (started && H.phase === 'play' && !cine && !inMenu) {
         const who = kong() ? g : me;
@@ -701,7 +729,6 @@ window.HeistUI = (() => {
     if (started && H.phase === 'play') {
       if (me.state === 'held') mid = tr(matchMedia('(pointer: coarse)').matches ? 'MASH JUMP!' : 'MASH SPACE!') + '<i><b style="width:' + Math.min(100, me.mash / 7 * 100) + '%"></b></i>';
       else if (me.state === 'dead') { const f = H.chimps[watch]; mid = (me.respawn === Infinity ? tr('YOU ARE OUT') : tr('BACK IN {0}', Math.ceil(me.respawn))) + (f && f.state !== 'dead' ? '<br><small style="color:' + f.col + '">' + tr('watching {0}', label(f.name)) + '</small>' : ''); }
-      else if (kong() && g.camp > 4 && g.state !== 'flung') mid = tr('LEAVE THE CIRCLE! {0}', Math.max(0, Math.ceil(Heist.RING.stay - g.camp)));
       else if (!kong() && me.opening > 0) mid = '<i><b style="width:' + me.opening * 100 + '%"></b></i>';
       else if (kong() && g.opening > 0) mid = '<i><b style="width:' + g.opening * 100 + '%"></b></i>';
       else if (me.pry > 0) mid = '<i><b style="width:' + me.pry / RULES.pry * 100 + '%"></b></i>';

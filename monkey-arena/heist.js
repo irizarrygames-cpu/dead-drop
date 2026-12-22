@@ -14,6 +14,7 @@ const GKEYS = { cd: { swat: 0.3, slam: 1, grab: 3.2, spin: 4.5, leap: 4, roar: 1
 const RING = { r: 13, stay: 10, away: 3, air: 1.1, land: 31, daze: 0.9 };
 /* supply drops: every so often crates fall near the players. Walk into one and its power is yours at once */
 const DROP = { first: 10, every: 20, fall: 1.6, life: 38, near: 9, far: 22, pry: 0.9, smash: 0.7 };          /* pry, smash: how long it takes to get one open */
+const SLOTS = 4;
 const POOL = { c: ITEMS.map((it, i) => (it.side === 'c' ? i : -1)).filter(i => i >= 0), g: ITEMS.map((it, i) => (it.side === 'g' ? i : -1)).filter(i => i >= 0) };
 /* what someone (chimp or gorilla) has of an effect right now: its strength, or `none` */
 const val = (who, key, none) => { if (who.power === null || who.power === undefined) return none; const it = ITEMS[who.power]; if (!it) return none; for (const f of it.fx) if (f[0] === key) return f[1]; return none; };
@@ -102,12 +103,12 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   const places = set.fill ? 4 : Math.max(1, Math.min(4, humans.length));
   for (let i = 0; i < places; i++) {
     const h = humans.find(q => q.seat === i), c = h ? { name: h.name, col: YOURS[i], pants: PANTS[i], player: true, remote: !h.local, chatty: 0 } : crew[bots++];
-    const chimp = Object.assign({ id: i, G: { L, t: 0, events: [], p: A.newPlayer(spawn(i)) }, spawn: spawn(i), state: 'alive', carry: false, respawn: 0, mash: 0, pry: 0, score: 0, hits: 0, deaths: 0, immune: 0, grabHeld: false, tossHeld: false }, c);
+    const chimp = Object.assign({ id: i, G: { L, t: 0, events: [], p: A.newPlayer(spawn(i)) }, spawn: spawn(i), state: 'alive', carry: false, respawn: 0, mash: 0, pry: 0, score: 0, hits: 0, deaths: 0, immune: 0, inv: [], useT: 0, power: null, powerT: 0, grabHeld: false, tossHeld: false }, c);
     chimp.G.p.face = faceTo(chimp.spawn, H.pile);
     brain(H, chimp);
     H.chimps.push(chimp);
   }
-  H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0, rock: 0, clap: 0, charge: 0 }, walked: 99, denied: 0, special: 15, camp: 0, outside: 0, leaving: false, power: null, powerT: 0, blind: 0, mud: 1, mudT: 0, v: 0, combo: 0, comboT: 0, heavy: 0, queued: null, queuedT: 0, turbo: 0, rage: 0, xray: 0 });
+  H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0, rock: 0, clap: 0, charge: 0 }, walked: 99, denied: 0, special: 15, camp: 0, outside: 0, leaving: false, inv: [], useT: 0, power: null, powerT: 0, blind: 0, mud: 1, mudT: 0, v: 0, combo: 0, comboT: 0, heavy: 0, queued: null, queuedT: 0, turbo: 0, rage: 0, xray: 0 });
   talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
 }
@@ -224,7 +225,20 @@ function empower(H, kind) {
   }
   H.events.push({ k: 'power', id: -1, kind: id, pos: g.pos.slice() });
 }
+function stow(H, who, id, item) { who.inv.push(item); who.useT = 0.8 + H.rand() * 2.5; H.events.push({ k: 'got', id, item, slot: who.inv.length }); }
+/* use what is in one of your four slots. who: a chimp's seat, or -1 for the gorilla */
+function use(H, who, slot) {
+  const g = H.gorilla, holder = who === -1 ? g : H.chimps[who];
+  if (H.phase !== 'play' || !holder || !Number.isInteger(slot) || slot < 0 || slot >= holder.inv.length) return false;
+  if (who === -1 ? g.state === 'flung' || g.state === 'slip' : holder.state !== 'alive') return false;
+  const item = holder.inv.splice(slot, 1)[0];
+  if (who === -1) empower(H, item); else give(H, holder, item);
+  return true;
+}
 function stepSupply(H, dt) {
+  /* the computer uses what it finds after a moment, like anyone would */
+  for (const c of H.chimps) if (!c.player && c.inv.length && c.power === null && (c.useT -= dt) <= 0) use(H, c.id, 0);
+  if (!H.gorilla.player && H.gorilla.inv.length && H.gorilla.power === null && (H.gorilla.useT -= dt) <= 0) use(H, -1, 0);
   const g = H.gorilla;
   H.dropT -= dt; if (H.dropT <= 0) { H.dropT += DROP.every; supply(H); }
   /* a crate has to be pried open: stay by it until it gives. Walk off (or get hit) and you start again */
@@ -233,17 +247,17 @@ function stepSupply(H, dt) {
     const b = H.crates[i]; b.age += dt; if (b.age > DROP.life) { H.crates.splice(i, 1); continue; }
     if (b.age < DROP.fall) continue;
     if (b.who === 'c') {
-      const at = c => c.state === 'alive' && c.G.p.hurt <= 0 && !c.opening && Math.hypot(c.G.p.pos[0] - b.pos[0], c.G.p.pos[2] - b.pos[2]) < 2.5 && Math.abs(c.G.p.pos[1] - b.pos[1]) < 3;
+      const at = c => c.state === 'alive' && c.inv.length < SLOTS && c.G.p.hurt <= 0 && !c.opening && Math.hypot(c.G.p.pos[0] - b.pos[0], c.G.p.pos[2] - b.pos[2]) < 2.5 && Math.abs(c.G.p.pos[1] - b.pos[1]) < 3;
       const c = b.by != null && at(H.chimps[b.by]) ? H.chimps[b.by] : H.chimps.find(at);
       if (!c) { b.open = 0; b.by = null; continue; }
       if (b.by !== c.id) { b.by = c.id; b.open = 0; H.events.push({ k: 'prying', pos: b.pos.slice() }); }
       b.open = (b.open || 0) + dt; c.opening = Math.min(1, b.open / DROP.pry);
-      if (b.open >= DROP.pry) { H.crates.splice(i, 1); c.opening = 0; const id = POOL.c[H.rand() * POOL.c.length | 0]; H.events.push({ k: 'opened', pos: b.pos.slice(), id: c.id, who: 'c', item: id }); give(H, c, id); }
+      if (b.open >= DROP.pry) { H.crates.splice(i, 1); c.opening = 0; const id = POOL.c[H.rand() * POOL.c.length | 0]; H.events.push({ k: 'opened', pos: b.pos.slice(), id: c.id, who: 'c', item: id }); stow(H, c, c.id, id); }
     } else {
-      if (!((g.state === 'guard' || g.state === 'chase') && Math.hypot(g.pos[0] - b.pos[0], g.pos[2] - b.pos[2]) < 5)) { b.open = 0; continue; }
+      if (!((g.state === 'guard' || g.state === 'chase') && g.inv.length < SLOTS && Math.hypot(g.pos[0] - b.pos[0], g.pos[2] - b.pos[2]) < 5)) { b.open = 0; continue; }
       if (!b.open) H.events.push({ k: 'prying', pos: b.pos.slice() });
       b.open = (b.open || 0) + dt; g.opening = Math.min(1, b.open / DROP.smash);
-      if (b.open >= DROP.smash) { H.crates.splice(i, 1); g.opening = 0; const id = POOL.g[H.rand() * POOL.g.length | 0]; H.events.push({ k: 'opened', pos: b.pos.slice(), id: -1, who: 'g', item: id }); empower(H, id); }
+      if (b.open >= DROP.smash) { H.crates.splice(i, 1); g.opening = 0; const id = POOL.g[H.rand() * POOL.g.length | 0]; H.events.push({ k: 'opened', pos: b.pos.slice(), id: -1, who: 'g', item: id }); stow(H, g, -1, id); }
     }
   }
   for (const c of H.chimps) {
@@ -636,6 +650,6 @@ function end(H, result) {
 function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <= H.t) { const m = H.queue.splice(i--, 1)[0]; post(H, m.who, m.col, m.text, m.id, m.line); } }
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
-const API = { CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { SLOTS, use, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);
