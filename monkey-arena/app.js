@@ -153,10 +153,15 @@ const MONKEY = {
 const HIP = 0.6;
 /* where every joint is. a: arm swing and spread, e: elbow, l: leg, k: knee */
 function pose(p, t) {
-  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0 };
+  const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0 };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
   if (p.flip > 0) { q.spin = -(1 - p.flip / 0.45) * 6.283; q.a = [[1.4, 0.3], [1.4, 0.3]]; q.e = [1.6, 1.6]; q.l = [1.9, 1.9]; q.k = [-2.2, -2.2]; }
-  else if (p.climbing) { q.lean = -0.12; q.head = 0.3; for (const i of [0, 1]) { const g = 0.5 + 0.5 * Math.sin(p.stride * 3 + i * Math.PI); q.a[i] = [1.9 + g * 1, 0.4]; q.e[i] = 1.1 - g * 0.9; q.l[i] = 0.7 + (1 - g) * 0.8; q.k[i] = -1.1 - (1 - g) * 0.8; } }
+  else if (p.mantle) { const m = p.mantle.t, push = clamp(m / 0.65, 0, 1), knee = Math.sin(clamp((m - 0.4) / 0.6, 0, 1) * Math.PI); q.lean = -0.2 - Math.sin(m * Math.PI) * 0.9; q.head = 0.5 * (1 - m); q.a = [[2.9 - push * 2.3, 0.35], [2.9 - push * 2.3, 0.35]]; q.e = [Math.sin(push * Math.PI) * 1.8, Math.sin(push * Math.PI) * 1.8]; q.l = [0.45 + knee * 1.7, 0.3]; q.k = [-0.7 - knee * 1.5, -0.6]; }
+  else if (p.climbing) {
+    const k = p.pull % 1, hand = Math.floor(p.pull) % 2, ease = x => x * x * (3 - 2 * x), r = k < 0.35 ? ease(k / 0.35) : 1 - ease((k - 0.35) / 0.65), shake = p.grip < 28 ? Math.sin(t * 47) * 0.09 : 0;
+    q.lean = -0.05 - (1 - r) * 0.22 + shake; q.head = 0.55 * r - 0.1 + shake; q.y = HIP - 0.13 * r; q.roll = (hand ? -1 : 1) * r * 0.2 + shake * 0.6;
+    for (const i of [0, 1]) { const me = i === hand, u = me ? r : 0; q.a[i] = [1.75 + u * 1.35, 0.42 - u * 0.2]; q.e[i] = 1.75 - u * 1.65 + (me ? 0 : shake); const step = me ? 0 : r; q.l[i] = 0.55 + step * 1.2; q.k[i] = -0.9 - step * 1.1; }
+  }
   else if (p.sliding) { q.y = 0.32; q.lean = 0.55; q.head = -0.45; q.a = [[-0.8, 0.5], [1.5 + Math.sin(t * 9) * 0.15, 0.7]]; q.e = [0.3, 0.3]; q.l = [1.55, 1.25]; q.k = [-0.15, -1.5]; }
   else if (!p.grounded && p.airT > 0.1) {
     if (p.vel[1] > 0) { q.lean = -0.4; q.a = [[2.6, 0.5], [2.6, 0.5]]; q.e = [0.4, 0.4]; q.l = [1.3, 0.4]; q.k = [-1.7, -1]; }
@@ -174,14 +179,14 @@ function monkeyParts(p, t, dt) {
   const want = pose(p, t), k = 1 - Math.exp(-26 * dt);          /* snaps into each pose, with no mush */
   if (!shown.q) shown.q = want;
   const mix = (a, b) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i])) : lerp(a, b, k);
-  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin };
-  shown.stretch = lerp(shown.stretch, p.grounded || p.climbing ? 1 : clamp(1 + Math.abs(p.vel[1]) * 0.008, 1, 1.18), 1 - Math.exp(-14 * dt));
+  const q = shown.q = { y: mix(shown.q.y, want.y), lean: mix(shown.q.lean, want.lean), head: mix(shown.q.head, want.head), a: mix(shown.q.a, want.a), e: mix(shown.q.e, want.e), l: mix(shown.q.l, want.l), k: mix(shown.q.k, want.k), spin: want.spin, roll: mix(shown.q.roll, want.roll) };
+  shown.stretch = lerp(shown.stretch, p.grounded || p.climbing || p.mantle ? 1 : clamp(1 + Math.abs(p.vel[1]) * 0.008, 1, 1.18), 1 - Math.exp(-14 * dt));
   shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-28 * dt));
   const st = shown.stretch, wide = 1 / Math.sqrt(st), out = [];
   let root = chain(trans(p.pos[0], p.pos[1], p.pos[2]), ry(shown.face), scale(wide, st, wide), trans(0, q.y, 0));
   if (q.spin) root = chain(root, trans(0, 0.3, 0), rx(q.spin), trans(0, -0.3, 0));
   shown.bank = lerp(shown.bank || 0, p.sliding ? clamp(p.turn, -1, 1) * 0.5 : 0, 1 - Math.exp(-12 * dt));
-  root = chain(root, trans(0, -q.y, 0), rz(shown.bank), trans(0, q.y, 0));
+  root = chain(root, trans(0, -q.y, 0), rz(shown.bank + q.roll), trans(0, q.y, 0));
   const chest = chain(root, rx(q.lean));
   out.push([MONKEY.hips, chain(root, rx(q.lean * 0.4))], [MONKEY.torso, chest], [MONKEY.head, chain(chest, trans(0, 0.72, -0.22), rx(q.head))]);
   [-1, 1].forEach((s, i) => {
@@ -248,7 +253,7 @@ function buildWorld(L) {
 }
 
 /* ---------- a run ---------- */
-const speedEl = document.getElementById('speed');
+const speedEl = document.getElementById('speed'), gripEl = document.getElementById('grip'), gripFill = gripEl.firstElementChild;
 let low = 0, fovNow = 1.02;
 let G, seed = 1 + (Math.random() * 1e6 | 0), yaw = 0, pitch = -0.22, view = 3, camDist = 6, camY = 0, clock = 0, acc = 0, last = 0, prev = null;
 const fx = [];
@@ -286,7 +291,10 @@ function react(e) {
   if (e.k === 'slide') { beep(520, 160, 0.25, 'sawtooth', 0.04); puff(14, 'dust', 5); puff(8, 'grass', 6, 4); }
   if (e.k === 'boost') { beep(200, 900, 0.22, 'square', 0.05); shake = Math.max(shake, 0.25); }
   if (e.k === 'air') { puff(10, 'grass', 4, 3); puff(6, 'white', 2, 1, 0.3); }
-  if (e.k === 'grab') beep(180, 260, 0.07, 'triangle', 0.12);
+  if (e.k === 'grab') { beep(120, 60, 0.1, 'sine', 0.22); puff(6, 'stone', 2, 1, 0.5); }
+  if (e.k === 'pull') { beep(e.tired ? 130 : 160, e.tired ? 80 : 105, e.tired ? 0.22 : 0.11, 'sawtooth', 0.035); puff(3, 'stone', 1.5, 0.5, 0.7); shake = Math.max(shake, e.tired ? 0.14 : 0.07); }
+  if (e.k === 'tired') beep(420, 300, 0.25, 'square', 0.05);
+  if (e.k === 'slip') { beep(500, 90, 0.5, 'sawtooth', 0.07); puff(12, 'stone', 3, 1, 0.8); }
   if (e.k === 'over' || e.k === 'air') beep(400, 800, 0.16, 'triangle', 0.08);
 }
 
@@ -399,6 +407,7 @@ function tick(dt) {
   }
   while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); Arena.step(G, input(), M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
   slideFx(dt);
+  const g = G.p.grip / M.grip; gripEl.style.opacity = g < 0.995 ? 1 : 0; gripFill.style.width = g * 100 + '%'; gripFill.style.background = g < 0.28 ? '#ff4a3a' : '#8ff05a';
   if (G.p.grounded && !G.p.sliding && Math.hypot(G.p.vel[0], G.p.vel[2]) > 13 && Math.random() < dt * 22) puff(1, 'dust', 1.5, 1, 0.4);
   const s = Math.hypot(G.p.vel[0], G.p.vel[2]); speedEl.style.opacity = s > 18 ? 1 : 0; if (s > 18) speedEl.textContent = Math.round(s * 3.6) + ' KM/H';
   for (let i = trail.length - 1; i >= 0; i--) if ((trail[i].t += dt) > 2.2) trail.splice(i, 1);
