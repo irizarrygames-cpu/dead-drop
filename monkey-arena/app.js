@@ -314,7 +314,9 @@ addEventListener('beforeunload', e => { if (keys.ControlLeft || keys.ControlRigh
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; sprintOn = false; stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; looks.clear(); for (const el of document.querySelectorAll('.btn')) el.classList.remove('on'); });
 canvas.addEventListener('pointerdown', e => {
   wake(); e.preventDefault();
-  if (e.pointerType === 'touch') { touchPlay = true; document.body.classList.add('touch'); if (e.clientX < innerWidth * 0.45 && stick.id === null) { stick.id = e.pointerId; stick.bx = e.clientX; stick.by = e.clientY; stickEl.style.display = 'block'; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; knob.style.transform = ''; } else looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  if (e.pointerType === 'touch') { touchPlay = true; document.body.classList.add('touch'); /* two fingers put down together are a pinch, wherever they land */
+    if (stick.id !== null && !stick.x && !stick.y && performance.now() - stick.at < 250) { looks.set(stick.id, [stick.bx, stick.by]); stick.id = null; stickEl.style.display = 'none'; looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
+    if (e.clientX < innerWidth * 0.45 && stick.id === null && !looks.size) { stick.at = performance.now(); stick.id = e.pointerId; stick.bx = e.clientX; stick.by = e.clientY; stickEl.style.display = 'block'; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; knob.style.transform = ''; } else looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
   drag = [e.clientX, e.clientY]; if (canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* drag to look instead */ } }
 });
 addEventListener('pointermove', e => {
@@ -324,7 +326,12 @@ addEventListener('pointermove', e => {
     knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
     const l = Math.hypot(dx, dy), k = l < 7 ? 0 : clamp((l - 7) / 37, 0, 1) / l; stick.x = dx * k; stick.y = -dy * k; return;
   }
-  const l = looks.get(e.pointerId); if (l) { turn((e.clientX - l[0]) * 0.0075, (e.clientY - l[1]) * 0.0055); looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  const l = looks.get(e.pointerId);
+  if (l && looks.size === 2) {
+    const other = [...looks].find(q => q[0] !== e.pointerId)[1], was = Math.hypot(l[0] - other[0], l[1] - other[1]), now = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
+    if (was > 20 && now > 20) zoomBy(was / now); looks.set(e.pointerId, [e.clientX, e.clientY]); return;
+  }
+  if (l) { turn((e.clientX - l[0]) * 0.0075, (e.clientY - l[1]) * 0.0055); looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
   if (document.pointerLockElement === canvas) turn(e.movementX * 0.0024, e.movementY * 0.0024); else if (drag && e.pointerType !== 'touch') { turn((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.006); drag = [e.clientX, e.clientY]; }
 });
 const lift = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; } looks.delete(e.pointerId); drag = null; };
@@ -334,6 +341,13 @@ jumpEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.j
 for (const ev of ['pointerup', 'pointercancel']) jumpEl.addEventListener(ev, () => { held.jump = false; jumpEl.classList.remove('on'); });
 slideEl.addEventListener('pointerdown', e => { e.preventDefault(); wake(); held.slide = !held.slide; slideEl.classList.toggle('on', held.slide); });      /* tap on, tap off: your thumb is then free to jump */
 document.getElementById('map').addEventListener('pointerdown', () => newMap(seed + 1));
+/* zoom: wheel or pinch. All the way in becomes first person */
+let zoom = 5.4;
+function zoomBy(k) {
+  if (view === 1) { if (k > 1) { view = 3; zoom = camDist = 2.6; } return; }
+  if (k < 1 && zoom <= 2.61) view = 1; else zoom = clamp(zoom * k, 2.6, 13);
+}
+addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY, -240, 240) * 0.0017)); }, { passive: false });
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
   mx: clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y, -1, 1), yaw,
@@ -368,7 +382,7 @@ function render(dt, p) {
   const speed = Math.hypot(p.vel[0], p.vel[2]), dir = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
   camY = lerp(camY, p.pos[1], 1 - Math.exp(-(p.grounded ? 18 : 10) * dt));
   let eye;
-  if (view === 3) { low = lerp(low, p.sliding ? 0.55 : 0, 1 - Math.exp(-7 * dt)); const head = [p.pos[0], camY + 1.75 - low, p.pos[2]], want = clearDist(head, times(dir, -1), 5.4 + clamp((speed - 11) * 0.12, 0, 2.2)); camDist = want < camDist ? want : lerp(camDist, want, 1 - Math.exp(-6 * dt)); eye = add(head, times(dir, -camDist)); }
+  if (view === 3) { low = lerp(low, p.sliding ? 0.55 : 0, 1 - Math.exp(-7 * dt)); const head = [p.pos[0], camY + 1.75 - low, p.pos[2]], want = clearDist(head, times(dir, -1), zoom + clamp((speed - 11) * 0.12, 0, 2.2)); camDist = want < camDist ? want : lerp(camDist, want, 1 - Math.exp(-6 * dt)); eye = add(head, times(dir, -camDist)); }
   else eye = [p.pos[0] + dir[0] * 0.3, p.pos[1] + (p.sliding ? 0.9 : 1.55), p.pos[2] + dir[2] * 0.3];
   const asp = target.w / target.h; fovNow = lerp(fovNow, clamp(1.02 + (speed - 11) * 0.02, 1.02, 1.45), 1 - Math.exp(-7 * dt));
   shake *= Math.exp(-9 * dt); roll = lerp(roll, p.sliding ? -clamp(p.turn, -1, 1) * 0.06 : 0, 1 - Math.exp(-6 * dt));
@@ -419,6 +433,6 @@ function tick(dt) {
   render(dt, p);
 }
 function frame(now) { const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
-help.textContent = 'WASD run · SPACE jump · CTRL sprint (tap or hold) · run into a wall or tree to climb · SPACE on a wall to kick off · SHIFT slide · V camera · N new map';
-window.ARENA = { get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
+help.textContent = 'WASD run · SPACE jump · CTRL sprint (tap or hold) · run into a wall or tree to climb · SPACE on a wall to kick off · SHIFT slide · V camera · SCROLL zoom · N new map';
+window.ARENA = { zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 requestAnimationFrame(frame);
