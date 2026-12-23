@@ -86,11 +86,15 @@ window.Menu = (() => {
       h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + found + '/5</div><p>' + T('A match needs at least 2 players.') + '</p><p>' + T('The closest players with the best connection are picked first.') + '</p><div class="line"><button data-a="stopfind">' + T('CANCEL') + '</button><button data-a="solo">' + T('PLAY OFFLINE') + '</button></div>';
     } else if (page === 'rules') {
       h += rulesPage();
+    } else if (page === 'book') {
+      let mine = []; const v = store.get('bh_book'); if (Array.isArray(v)) mine = v.filter(id => Items.ITEMS[id]);
+      const total = Items.ITEMS.filter(it => !it.tool).length, list = mine.filter(id => !Items.ITEMS[id].tool).sort((a, b) => Items.ITEMS[b].tier - Items.ITEMS[a].tier || a - b);
+      h += '<p>' + T('ITEM BOOK') + ' · ' + list.length + '/' + total + '</p>' + (list.length ? '<div class="book">' + list.map(id => { const it = Items.ITEMS[id]; return '<span class="t' + it.tier + '">' + esc(it.name) + ' <small>' + it.tags.map(t => T(t)).join(' + ') + '</small></span>'; }).join('') + '</div>' : '<p>' + T('Open crates to fill it.') + '</p>') + '<button data-a="locker">' + T('BACK') + '</button>';
     } else if (page === 'modes') {
       h += '<p>' + T('MODES') + '</p><div class="modes">' + Modes.LIST.map(m => '<button data-a="m:' + m.id + '">' + T(m.name) + '<small>' + T(m.about) + (best(m.id) ? ' · ' + T('BEST {0}', best(m.id)) : '') + '</small></button>').join('') + '<button data-a="build">' + T('LEVEL BUILDER') + '<small>' + T('Make your own map and play it.') + '</small></button></div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'locker') {
       const chimp = who === 'chimp', look = chimp ? myChimp() : myLook();
-      h += '<p>' + T('LOCKER ROOM') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + (chimp ? ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK', 'KNACK'] : ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK']).map((n, i) => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + HeistUI.swatch(i, look[i], chimp) + T(n) + ' <small>' + (i === 5 ? T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) : (look[i] + 1) + '/' + LOOK_N[i]) + '</small></span><button data-a="k:' + i + ':1">▶</button></div>').join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
+      h += '<p>' + T('LOCKER ROOM') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + (chimp ? ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK', 'KNACK'] : ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK']).map((n, i) => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + HeistUI.swatch(i, look[i], chimp) + T(n) + ' <small>' + (i === 5 ? T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) : (look[i] + 1) + '/' + LOOK_N[i]) + '</small></span><button data-a="k:' + i + ':1">▶</button></div>').join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="book">' + T('ITEM BOOK') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
     } else if (page === 'friends') {
       if (busy) h += '<p>' + T('Looking for the room…') + '</p><button data-a="leave">' + T('CANCEL') + '</button>';
       else if (!Party.on) h += '<button class="big" data-a="create">' + T('CREATE ROOM') + '</button><p>' + T("or type a friend's room code") + '</p><div class="line"><input id="code" maxlength="5" placeholder="' + T('CODE') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">' + T('JOIN') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
@@ -144,6 +148,7 @@ window.Menu = (() => {
     if (a === 'random') { fill(); return find(); }
     if (a === 'music') { Music.toggle(); return render(); }
     if (a === 'modes') { page = 'modes'; return render(); }
+    if (a === 'book') { page = 'book'; return render(); }
     if (a === 'build') return Builder.open();
     if (a.startsWith('m:')) { fill(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginMode(a.slice(2)); return; }
     if (a === 'level') { store.set('bh_level', (level() + 1) % 3); return render(); }

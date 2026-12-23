@@ -294,6 +294,11 @@ WORLD|世界|दुनिया|MUNDO|MONDE|العالم|দুনিয়া|M
 PLAY IT|开始游玩|खेलो|JUGARLO|JOUER|العبها|খেলো|JOGAR
 CLEAR ALL|全部清除|सब साफ़ करो|BORRAR TODO|TOUT EFFACER|مسح الكل|সব মুছো|LIMPAR TUDO
 TAP AGAIN TO CLEAR|再点一次清除|साफ़ करने के लिए फिर दबाओ|TOCA OTRA VEZ PARA BORRAR|TOUCHE ENCORE POUR EFFACER|المس مجددًا للمسح|মুছতে আবার চাপো|TOQUE DE NOVO PARA LIMPAR
+COMBINED INTO {0}|合成了 {0}|मिलकर बना {0}|COMBINADO EN {0}|COMBINÉ EN {0}|اندمجت في {0}|মিলে হলো {0}|COMBINADO EM {0}
+LEGENDARY CRATE!|传说宝箱！|महान क्रेट!|¡CAJA LEGENDARIA!|CAISSE LÉGENDAIRE !|صندوق أسطوري!|কিংবদন্তি বাক্স!|CAIXA LENDÁRIA!
+SAME AS LAST TIME|和上次一样|पिछली बार वाले|IGUAL QUE ANTES|COMME LA DERNIÈRE FOIS|كالمرة السابقة|আগেরবারের মতো|IGUAL À ÚLTIMA VEZ
+ITEM BOOK|道具图鉴|आइटम बुक|LIBRO DE OBJETOS|LIVRE DES OBJETS|كتاب الأدوات|আইটেম বই|LIVRO DE ITENS
+Open crates to fill it.|打开箱子来收集。|क्रेट खोलकर इसे भरो।|Abre cajas para llenarlo.|Ouvre des caisses pour le remplir.|افتح الصناديق لملئه.|বাক্স খুলে এটা ভরো।|Abra caixas para preenchê-lo.
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}

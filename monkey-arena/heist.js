@@ -197,7 +197,7 @@ function spot(H, from) {          /* open ground a little way off somebody */
   return [from[0], A.height(H.L, from[0], from[2]), from[2]];
 }
 function supply(H) {
-  const alive = H.chimps.filter(c => c.state === 'alive'), add = (who, pos) => H.crates.push({ id: ++H.crateId, who, pos, age: 0, open: 0, by: null });
+  const alive = H.chimps.filter(c => c.state === 'alive'), add = (who, pos) => H.crates.push({ id: ++H.crateId, who, pos, age: 0, open: 0, by: null, gold: who === 'c' && H.rand() < 0.1 });
   for (let i = alive.length - 1; i > 0; i--) { const j = H.rand() * (i + 1) | 0; [alive[i], alive[j]] = [alive[j], alive[i]]; }
   alive.slice(0, 2).forEach(c => add('c', spot(H, c.G.p.pos))); add('g', spot(H, H.gorilla.pos));
   H.events.push({ k: 'supply' });
@@ -256,7 +256,17 @@ function empower(H, kind) {
   }
   H.events.push({ k: 'power', id: -1, kind: id, pos: g.pos.slice() });
 }
-function stow(H, who, id, item) { who.inv.push(item); if (ITEMS[item].ammo) (who.ammo = who.ammo || {})[item] = ((who.ammo || {})[item] || 0) + ITEMS[item].ammo; who.useT = 0.8 + H.rand() * 2.5; H.events.push({ k: 'got', id, item, slot: who.inv.length }); }
+/* two finds that do the same thing melt into the Mega one */
+function combine(H, who, id, item) {
+  const it = ITEMS[item]; if (it.fx.length !== 1 || it.ammo) return false;
+  const key = it.fx[0][0], mega = ITEMS.findIndex(o => o.side === it.side && !o.tool && !o.ammo && o.fx.length === 1 && o.fx[0][0] === key && o.name.startsWith('Mega ')); if (mega < 0) return false;
+  const at = who.inv.findIndex(j => j !== mega && ITEMS[j].fx.length === 1 && ITEMS[j].fx[0][0] === key && !ITEMS[j].ammo); if (at < 0) return false;
+  who.inv[at] = mega; H.events.push({ k: 'combined', id, item: mega, slot: at + 1 }); return true;
+}
+/* what a golden crate holds: two of the great ones */
+const GREATS = { c: [], g: [] };
+ITEMS.forEach((it, i) => { if (it.tier === 2 && !it.tool) GREATS[it.side].push(i); });
+function stow(H, who, id, item) { if (combine(H, who, id, item)) return; who.inv.push(item); if (ITEMS[item].ammo) (who.ammo = who.ammo || {})[item] = ((who.ammo || {})[item] || 0) + ITEMS[item].ammo; who.useT = 0.8 + H.rand() * 2.5; H.events.push({ k: 'got', id, item, slot: who.inv.length }); }
 /* use what is in one of your four slots. who: a chimp's seat, or -1 for the gorilla */
 /* with more than one gorilla about, a chimp's things work on the nearest */
 function use(H, who, slot) { return atNearest(H, who, () => use1(H, who, slot)); }
@@ -416,7 +426,7 @@ function stepSupply(H, dt) {
       if (!c) { b.open = 0; b.by = null; continue; }
       if (b.by !== c.id) { b.by = c.id; b.open = 0; H.events.push({ k: 'prying', pos: b.pos.slice() }); }
       b.open = (b.open || 0) + dt; c.opening = Math.min(1, b.open * val(c, 'open', 1) / DROP.pry);
-      if (b.open * val(c, 'open', 1) >= DROP.pry) { H.crates.splice(i, 1); c.opening = 0; const id = POOL.c[H.rand() * POOL.c.length | 0]; H.events.push({ k: 'opened', pos: b.pos.slice(), id: c.id, who: 'c', item: id }); stow(H, c, c.id, id); }
+      if (b.open * val(c, 'open', 1) >= DROP.pry) { H.crates.splice(i, 1); c.opening = 0; const from = b.gold ? GREATS.c : POOL.c, id = from[H.rand() * from.length | 0]; H.events.push({ k: 'opened', pos: b.pos.slice(), id: c.id, who: 'c', item: id }); stow(H, c, c.id, id); if (b.gold) { H.events.push({ k: 'legend', id: c.id, pos: b.pos.slice() }); if (c.inv.length < SLOTS) stow(H, c, c.id, from[H.rand() * from.length | 0]); } }
     } else {
       if (!((g.state === 'guard' || g.state === 'chase') && g.inv.length < SLOTS && Math.hypot(g.pos[0] - b.pos[0], g.pos[2] - b.pos[2]) < 5)) { b.open = 0; continue; }
       if (!b.open) H.events.push({ k: 'prying', pos: b.pos.slice() });

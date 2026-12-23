@@ -409,10 +409,12 @@ window.HeistUI = (() => {
   /* ---------- choosing two tools before the round ---------- */
   let chosen = [], pickShown = '';
   const toolFace = id => { const it = Items.ITEMS[id]; return '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i>'; };
+  const lastPick = side => { try { const v = JSON.parse(localStorage.getItem('bh_tools_' + side)); return Array.isArray(v) && v.length === 2 && v.every(id => Heist.TOOLS[side].includes(id)) ? v : null; } catch (e) { return null; } };
   function pickTool(id) {
     if (!(H && H.hold > 0)) return; const at = chosen.indexOf(id);
     if (at >= 0) chosen.splice(at, 1); else { chosen.push(id); if (chosen.length > 2) chosen.shift(); }
     wake(); beep(500 + chosen.length * 220, 800 + chosen.length * 220, 0.08, 'square', 0.08);
+    if (chosen.length === 2) try { localStorage.setItem('bh_tools_' + (kong() ? 'g' : 'c'), JSON.stringify(chosen)); } catch (e) { /* storage blocked */ }
     if (online) session.pick(chosen.slice()); else Heist.choose(H, me.id, chosen.slice());
     for (const b of $('loadout').querySelectorAll('button[data-id]')) { const n = chosen.indexOf(+b.dataset.id); b.classList.toggle('mine', n >= 0); b.querySelector('em').textContent = n >= 0 ? n + 1 : ''; }
     showPicked();
@@ -422,19 +424,39 @@ window.HeistUI = (() => {
     const box = $('loadout').querySelector('.picked'); if (!box) return;
     box.innerHTML = [0, 1].map(n => { const it = Items.ITEMS[chosen[n]]; return it ? '<div style="--k:' + kindOf(it.fx[0][0]).css + '"><u>' + (n + 1) + '</u>' + toolFace(chosen[n]) + '<b>' + esc(it.name) + '</b></div>' : '<div class="none"><u>' + (n + 1) + '</u><b>?</b></div>'; }).join('');
   }
+  /* every find you have ever held, kept on this device */
+  const bookGet = () => { try { const v = JSON.parse(localStorage.getItem('bh_book')); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  function found(id) { const list = bookGet(); if (!Items.ITEMS[id] || list.includes(id)) return; list.push(id); try { localStorage.setItem('bh_book', JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
+  /* a little moving picture of what the tool under your finger does */
+  let looked_ = null;
+  function preview(c) {
+    const id = looked_, it = Items.ITEMS[id]; const g = c.getContext('2d'), W = c.width, T = performance.now() / 1000 % 2, k = T / 2; g.clearRect(0, 0, W, c.height); if (!it) return;
+    const kind = Object.keys(KINDS).find(n => KINDS[n] === kindOf(it.fx[0][0])), box = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), w, h); };
+    const chimp = (x, y, col) => { box(col || '#a86a28', x, y, 12, 12); box('#d9a25a', x + 3, y + 3, 7, 6); box('#111', x + 3, y + 4, 7, 2); box(col || '#a86a28', x + 1, y + 12, 3, 5); box(col || '#a86a28', x + 8, y + 12, 3, 5); };
+    const ape = (x, y) => { box('#2a2630', x, y, 26, 24); box('#4a4650', x + 6, y + 4, 14, 10); box('#ff3b20', x + 8, y + 7, 3, 2); box('#ff3b20', x + 15, y + 7, 3, 2); box('#2a2630', x + 2, y + 24, 7, 8); box('#2a2630', x + 17, y + 24, 7, 8); };
+    box('#1b1630', 0, 0, W, c.height); box('#3d6b2a', 0, 48, W, 16); const col = kindOf(it.fx[0][0]).css, mine = kong() ? ape : chimp, other = kong() ? chimp : ape, foot = kong() ? 16 : 31;
+    if (kind === 'move') { const x = 8 + k * 120; for (let i = 1; i < 4; i++) box(col, x - i * 9, foot + 8, 6 - i, 2); mine(x, foot - (k > 0.3 && k < 0.8 ? Math.sin((k - 0.3) * 6.28) * 16 : 0)); }
+    else if (kind === 'guard') { mine(60, foot); g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(70, 36, 20 + Math.sin(T * 8) * 2, 0, 7); g.stroke(); const x = 140 - k * 90; if (x > 90) box('#c9c2d8', x, 34, 8, 8); else box('#fff', 92, 20 + T * 9 % 30, 4, 4); }
+    else if (kind === 'attack') { mine(10, foot); other(110, kong() ? 31 : 16); const x = 30 + Math.min(1, k * 1.6) * 80; if (k < 0.62) box(col, x, 34 - Math.sin(k * 5) * 10, 7, 7); else for (let i = 0; i < 6; i++) box(col, 115 + Math.cos(i + T * 6) * 16 * (k - 0.5), 28 + Math.sin(i + T * 6) * 16 * (k - 0.5) * 2, 4, 4); }
+    else if (kind === 'build') { mine(14, foot); const h = Math.min(1, k * 1.8) * 30; box(col, 70, 48 - h, 34, Math.round(h)); box('#00000055', 70, 48 - h, 34, 3); if (k < 0.55) for (let i = 0; i < 5; i++) box('#d8c8a0', 66 + i * 9, 46 - (i % 2) * 5 * k, 3, 3); }
+    else { mine(20, foot); other(104, kong() ? 31 : 16); for (let i = 0; i < 9; i++) { const a = T * 4 + i * 0.7; box(col, 117 + Math.cos(a) * 24, 28 + Math.sin(a) * 18, 3, 3); } }
+  }
   function loadout() {
     const box = $('loadout'), on = started && !inMenu && !cine && H && H.phase === 'play' && H.hold > 0;
     if (!on) { if (box.style.display !== 'none') { box.style.display = 'none'; pickShown = ''; } return; }
     const side = kong() ? 'g' : 'c', key = side + H.seed + I18N.lang;
     if (pickShown !== key) {
       pickShown = key; chosen = []; box.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock();
-      box.innerHTML = '<h2></h2><p class="drain"><i></i></p><div class="tools">' + Heist.TOOLS[side].map((id, i) => { const it = Items.ITEMS[id], k = kindOf(it.fx[0][0]); return '<button data-id="' + id + '" style="--k:' + k.css + ';animation-delay:' + i * 12 + 'ms"><em></em><small>' + tr(k.word) + '</small>' + toolFace(id) + '<b>' + esc(it.name) + '</b><span>' + esc(itemDoes(id)) + '</span></button>'; }).join('') + '</div><div class="picked"></div>';
+      box.innerHTML = '<h2></h2><p class="drain"><i></i></p><div class="tools">' + Heist.TOOLS[side].map((id, i) => { const it = Items.ITEMS[id], k = kindOf(it.fx[0][0]); return '<button data-id="' + id + '" style="--k:' + k.css + ';animation-delay:' + i * 12 + 'ms"><em></em><small>' + tr(k.word) + '</small>' + toolFace(id) + '<b>' + esc(it.name) + '</b><span>' + esc(itemDoes(id)) + '</span></button>'; }).join('') + '</div><div class="under"><canvas width="150" height="64"></canvas><div class="picked"></div></div>';
+      const last = lastPick(side); if (last) { const q = document.createElement('button'); q.className = 'same'; q.textContent = tr('SAME AS LAST TIME'); box.querySelector('.under').appendChild(q); q.addEventListener('click', () => { chosen = []; last.forEach(pickTool); }); }
+      looked_ = last ? last[0] : Heist.TOOLS[side][0];
+      box.querySelector('.tools').addEventListener('pointerover', e => { const b = e.target.closest('button[data-id]'); if (b) looked_ = +b.dataset.id; });
       showPicked();
-      for (const b of box.querySelectorAll('button')) b.addEventListener('click', () => pickTool(+b.dataset.id));
+      for (const b of box.querySelectorAll('button[data-id]')) b.addEventListener('click', () => { looked_ = +b.dataset.id; pickTool(+b.dataset.id); });
     }
     const title = chosen.length === 2 && H.hold < 9 && online ? tr('READY! WAITING FOR THE OTHERS') : tr('PICK 2 TOOLS') + ' · ' + Math.ceil(H.hold), h = box.querySelector('h2');
     if (h.textContent !== title) h.textContent = title;
-    box.querySelector('.drain i').style.width = Math.max(0, H.hold * 10) + '%';
+    box.querySelector('.drain i').style.width = Math.max(0, H.hold * 10) + '%'; preview(box.querySelector('canvas'));
   }
   const useTool = n => { if (!H || H.phase !== 'play' || !me || H.hold > 0) return; wake(); if (online) session.tool(n); else Heist.useTool(H, me.id, n); };
   let beltShown = '';
@@ -462,7 +484,7 @@ window.HeistUI = (() => {
     wardrobe = makeWardrobe();
     const circle = part(s => { for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283, b = (i + 0.7) / 48 * 6.283, at = (q, r) => [Math.cos(q) * r, 0, Math.sin(q) * r]; s.quad(at(a, 0.95), at(a, 1), at(b, 1), at(b, 0.95), [1, 0.86, 0.2], 4); } });
     const crateOf = (wood, band, mark) => part(s => { s.box([0, 0.8, 0], [1.6, 1.6, 1.6], wood, 2); for (const y of [0.12, 1.48]) s.box([0, y, 0], [1.72, 0.22, 1.72], band, 0); for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const at = (a, y) => [x * 0.82 + (x ? 0 : a), y, z * 0.82 + (z ? 0 : a)], box = (a, y, w, h) => s.box(at(a, y), [x ? 0.05 : w, h, z ? 0.05 : w], mark, 4); box(0, 1.18, 0.6, 0.16); box(0.24, 1.0, 0.16, 0.2); box(0, 0.82, 0.34, 0.16); box(0, 0.66, 0.16, 0.18); box(0, 0.38, 0.18, 0.18); } });
-    const crateC = crateOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1], [1, 0.9, 0.2]), crateG = crateOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04], [1, 0.3, 0.2]);
+    const crateL = crateOf([1, 0.78, 0.12], [1, 0.95, 0.5], [1, 1, 0.8]), crateC = crateOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1], [1, 0.9, 0.2]), crateG = crateOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04], [1, 0.3, 0.2]);
     const chute = part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r], col = i % 2 ? [1, 0.95, 0.85] : [0.95, 0.25, 0.2]; s.quad(at(a, 2, 3.4), at(b, 2, 3.4), at(b, 0.3, 4.4), at(a, 0.3, 4.4), col, 0, [0, 2, 0]); s.limb(at(a, 1.9, 3.4), at(a, 0.6, 1.6), 0.03, 0.03, [0.2, 0.15, 0.1], 0, 4); } });
     const peel = part(s => { for (let i = 0; i < 4; i++) { const a = i * 1.571; s.limb([0, 0.12, 0], [Math.cos(a) * 0.75, 0.05, Math.sin(a) * 0.75], 0.2, 0.05, [1, 0.84, 0.1], 0, 5); } s.blob([0, 0.18, 0], [0.22, 0.2, 0.22], [1, 0.92, 0.35], 0, 6, 4); });
     const trap = part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, at = q => [Math.cos(q) * 1.05, 0.1, Math.sin(q) * 1.05]; s.limb(at(a), at(a + 0.52), 0.1, 0.1, [0.35, 0.35, 0.4], 0, 5); s.limb(at(a), [Math.cos(a) * 0.8, 0.55, Math.sin(a) * 0.8], 0.09, 0.01, [0.8, 0.82, 0.88], 0, 4); } s.blob([0, 0.06, 0], [0.7, 0.08, 0.7], [0.45, 0.9, 0.2], 4, 8, 3); });
@@ -492,7 +514,7 @@ window.HeistUI = (() => {
       fire: part(s => { spread(7, (x, z, i) => s.blob([x * 0.4, 0.2 + (i % 3) * 0.14, z * 0.4], [0.1, 0.24, 0.1], i % 2 ? [1, 0.55, 0.08] : [1, 0.86, 0.3], 4, 6, 4)); s.box([0, 0.08, 0], [0.9, 0.12, 0.18], [0.35, 0.2, 0.1], 2); s.box([0, 0.1, 0], [0.18, 0.12, 0.9], [0.35, 0.2, 0.1], 2); })
     };
     const slab = part(s => { s.box([0, 0.5, 0], [2, 1, 2], [0.55, 0.45, 0.35], 2); s.box([0, 1.02, 0], [2.1, 0.08, 2.1], [0.85, 0.7, 0.2], 0); }), stone = part(s => { s.box([0, 0.5, 0], [2, 1, 2], [0.34, 0.31, 0.36], 2); s.box([0, 1.02, 0], [2.1, 0.08, 2.1], [0.7, 0.1, 0.06], 0); });
-    mesh = { THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
+    mesh = { THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateL, crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
       ring: part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 0.09), at(a, 1, 0.09), [1, 0.9, 0.55], 4); s.quad(at(a, 0.93, 0), at(b, 0.93, 0), at(b, 1, 0), at(a, 1, 0), [1, 0.9, 0.55], 4); } }),
       beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
       barrel: part(s => { s.limb([0, 0, 0], [0, 0.55, 0], 0.72, 0.86, [0.5, 0.3, 0.13], 2, 10); s.limb([0, 0.55, 0], [0, 1.1, 0], 0.86, 0.72, [0.55, 0.34, 0.15], 2, 10); for (const y of [0.18, 0.92]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.83, 0.83, [0.25, 0.25, 0.3], 0, 10); }),
@@ -631,7 +653,7 @@ window.HeistUI = (() => {
     const g = H.gorilla, who = e.id !== undefined && e.id !== null ? H.chimps[e.id] : null, mineToo = who === me;
     if (e.k === 'windup') { const loud = 0.25 * near(e.pos) + 0.03; if (e.kind === 'roar') return; if (e.kind === 'slam' || e.kind === 'leap' || e.kind === 'charge' || Math.random() < 0.3) Music.roar(0.5 * near(e.pos) + (kong() ? 0.1 : 0), 0.1); beep(e.kind === 'leap' ? 90 : 150, e.kind === 'slam' ? 340 : 70, 0.4, 'sawtooth', loud * 0.5); }
     else if (e.k === 'supply') { beep(600, 1200, 0.25, 'triangle', 0.09); setTimeout(() => beep(900, 1500, 0.2, 'triangle', 0.08), 130); show(tr('SUPPLY DROP!')); }
-    else if (e.k === 'got') { if (e.id === -1 ? kong() : mineToo) { const coarse = matchMedia('(pointer: coarse)').matches; show(itemName(e.item) + ' · ' + (coarse ? tr('TAP IT TO USE') : tr('PRESS {0} TO USE', e.slot + 2))); beep(700, 1100, 0.15, 'square', 0.1); } }
+    else if (e.k === 'got') { if (e.id === -1 ? kong() : mineToo) { found(e.item); const coarse = matchMedia('(pointer: coarse)').matches; show(itemName(e.item) + ' · ' + (coarse ? tr('TAP IT TO USE') : tr('PRESS {0} TO USE', e.slot + 2))); beep(700, 1100, 0.15, 'square', 0.1); } }
     else if (e.k === 'prying') { const loud = near(e.pos); if (loud > 0.5) { beep(180, 120, 0.12, 'square', 0.07 * loud); setTimeout(() => beep(240, 140, 0.12, 'square', 0.07 * loud), 260); setTimeout(() => beep(320, 160, 0.14, 'square', 0.08 * loud), 520); } }
     else if (e.k === 'opened') {
       const tier = (Items.ITEMS[e.item] || {}).tier || 0, got = e.who === 'g' ? kong() : mineToo, loud = near(e.pos), top = [e.pos[0], e.pos[1] + 1.5, e.pos[2]];
@@ -655,6 +677,8 @@ window.HeistUI = (() => {
     else if (e.k === 'weather') { show(tr(e.say)); beep(300, 700, 0.5, 'sawtooth', 0.12); setTimeout(() => beep(300, 700, 0.5, 'sawtooth', 0.12), 550); }
     else if (e.k === 'impact') { const l = near(e.pos); boom(0.3 * l); shake = Math.max(shake, 0.6 * l); burst(e.pos, 16, 'stone', 8, 8, 0.8); burst(e.pos, 10, 'dust', 6, 2, 0.6); }
     else if (e.k === 'plank') { beep(200, 60, 0.25, 'square', 0.12 * near(e.pos) + 0.02); burst(e.pos, 14, 'stone', 4, 2, 0.8); }
+    else if (e.k === 'combined') { if (e.id === -1 ? kong() : mineToo) { show(tr('COMBINED INTO {0}', itemName(e.item))); beep(600, 1400, 0.3, 'triangle', 0.12); found(e.item); } }
+    else if (e.k === 'legend') { if (mineToo) { show(tr('LEGENDARY CRATE!')); [0, 120, 240, 360].forEach((ms, i) => setTimeout(() => beep(520 + i * 220, 560 + i * 220, 0.25, 'square', 0.1), ms)); } burst(e.pos, 50, 'spark', 14, 14, 1.2); }
     else if (e.k === 'peel') { beep(500, 200, 0.14, 'triangle', 0.08 * near(e.pos) + 0.02); }
     else if (e.k === 'ping') { marks.push({ pos: e.pos.slice(), n: e.n, id: e.id, until: performance.now() + 4000 }); if (marks.length > 6) marks.shift(); if (!kong()) { beep(e.n ? 700 : 500, e.n ? 1000 : 800, 0.12, 'square', 0.09); setTimeout(() => beep(e.n ? 1000 : 500, e.n ? 1300 : 800, 0.12, 'square', 0.09), 130); } }
     else if (e.k === 'golden') { show(mineToo ? tr('GOLDEN BANANA! WORTH 3') : tr('{0} HAS THE GOLDEN BANANA', who.name)); beep(880, 1760, 0.3, 'triangle', 0.12); }
@@ -894,7 +918,7 @@ window.HeistUI = (() => {
     }
     draw_(mesh.flag, chain(trans(H.home[0], H.home[1], H.home[2])));
     /* supply drops: crates on parachutes, peels and traps, decoys that look like the real thing */
-    for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : mesh.crateC, at); if (k < 1) draw_(mesh.chute, at); }
+    for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : b.gold ? mesh.crateL : mesh.crateC, at); if (b.gold && Math.random() < dt * 12) burst([b.pos[0], b.pos[1] + 1.2, b.pos[2]], 2, 'spark', 2, 5, 0.6); if (k < 1) draw_(mesh.chute, at); }
     for (const t of H.things) {
       const grow = Math.min(1, t.age * 3.5), [x, y, z] = t.pos;
       if (t.k === 'wall' || t.k === 'tower' || t.k === 'rampart') draw_(t.k === 'rampart' ? mesh.stone : mesh.slab, chain(trans(x, y - 0.1, z), scale(t.w, t.h * grow + 0.1, t.d)));

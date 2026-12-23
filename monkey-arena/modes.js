@@ -68,7 +68,7 @@ function step(H, dt, events, A) {
       if (e.id === 0 && !H.chimps[0].remote) { n.player = true; n.name = c.name; H.turned = true; H.gorillas.splice(H.gorillas.indexOf(n), 1); H.gorillas.unshift(n); H.gorilla = n; H.events.push({ k: 'turned', pos: n.pos.slice() }); }
       else H.events.push({ k: 'tagged', id: e.id, pos: n.pos.slice() });
     }
-    H.score = H.chimps.filter(c => !c.gone).length;
+    H.score = H.chimps.filter(c => !c.gone).length; H.left = Math.max(0, 120 - H.modeT);          /* a clock no find can add to */
   }
   if (m === 'boss') {
     for (const e of events) { if (e.k === 'hat') hurt(H, 12, e.pos); if (e.k === 'slipped') hurt(H, 5, e.pos); if (e.k === 'score') hurt(H, 4, H.gorilla.pos); }
@@ -85,7 +85,7 @@ function hurt(H, n, pos) { H.score = Math.min(H.goal, H.score + n); H.events.pus
 function result(H) {
   const m = H.mode, allOut = H.chimps.every(c => c.state === 'dead');
   if (m === 'practice' || m === 'tutorial') return null;
-  if (m === 'tag') return H.chimps.every(c => c.gone) ? 'lost' : H.left <= 0 ? 'won' : null;
+  if (m === 'tag') return H.chimps.every(c => c.gone) ? 'lost' : H.modeT >= 120 ? 'won' : null;
   if (m === 'king') { if (H.chimps[0].score >= KING) return 'won'; return H.chimps.some(c => c.score >= KING) || H.left <= 0 ? 'lost' : null; }
   if (m === 'survival') return H.chimps[0].state === 'dead' ? 'lost' : null;
   if (H.score >= H.goal) return 'won';
