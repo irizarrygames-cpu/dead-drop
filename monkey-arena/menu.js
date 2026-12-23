@@ -252,7 +252,12 @@ window.Menu = (() => {
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.a) { wake(); beep(520, 700, 0.07, 'square', 0.04); click(b.dataset.a); } });
     el.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.s) Settings.set(e.target.dataset.s, +e.target.value); if (e.target.id === 'pal') palName = e.target.value; if (e.target.id === 'dm') draft = e.target.value; if (e.target.id === 'code') code = e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (e.target.id === 'name') typed.name = e.target.value; if (e.target.id === 'pass') typed.pass = e.target.value; });
     el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'code') click('join'); if (e.key === 'Enter' && e.target.id === 'dm') click('dmsend'); if (e.key === 'Enter' && e.target.id === 'pass') click('in'); });
-    document.getElementById('home').addEventListener('click', () => { stopFinding(); page = 'main'; HeistUI.toMenu(); });
+    const leave = () => { sure.style.display = 'none'; stopFinding(); page = 'main'; HeistUI.toMenu(); }, sure = document.getElementById('sure');
+    /* one stray click must not throw a match away: in the middle of one, it asks first */
+    document.getElementById('home').addEventListener('click', e => { e.currentTarget.blur(); if (!HeistUI.busy) return leave(); sure.querySelector('p').textContent = T('Leave the match?'); sure.querySelector('.yes').textContent = T('YES, LEAVE'); sure.querySelector('.no').textContent = T('KEEP PLAYING'); sure.style.display = 'flex'; });
+    sure.querySelector('.yes').addEventListener('click', leave);
+    sure.querySelector('.no').addEventListener('click', () => { sure.style.display = 'none'; });
+    addEventListener('keydown', e => { if (e.code === 'Escape') sure.style.display = 'none'; });
     Party.onChange = () => { if (HeistUI.inMenu) render(); };
     Social.onChange = from => { if (from && HeistUI.inMenu) { if (page === 'talk' && from.toLowerCase() === talkWith.toLowerCase()) { Social.markRead(talkWith); beep(900, 1200, 0.08, 'square', 0.06); render(); } else if (page === 'pals' || page === 'main') { beep(700, 1100, 0.15, 'square', 0.08); render(); } return; } if (HeistUI.inMenu && (page === 'main' || page === 'rooms')) { render(); if (Social.invite) beep(700, 1200, 0.3, 'triangle', 0.12); } };
     Party.onMessage = (d, from) => {

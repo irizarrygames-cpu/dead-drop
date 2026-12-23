@@ -438,6 +438,9 @@ MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروف�
 Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
 Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
+KEEP PLAYING|继续玩|खेलते रहो|SEGUIR JUGANDO|CONTINUER|واصل اللعب|খেলতে থাকো|CONTINUAR
+YES, LEAVE|是的，离开|हाँ, छोड़ो|SÍ, SALIR|OUI, QUITTER|نعم، غادر|হ্যাঁ, ছাড়ো|SIM, SAIR
+Leave the match?|要离开比赛吗？|मैच छोड़ दें?|¿Salir de la partida?|Quitter la partie ?|هل تريد مغادرة المباراة؟|ম্যাচ ছেড়ে যাবে?|Sair da partida?
 HOST|房主|होस्ट|ANFITRIÓN|HÔTE|المضيف|হোস্ট|ANFITRIÃO
 Press N to turn your mic on|按 N 打开麦克风|माइक चालू करने के लिए N दबाओ|Pulsa N para encender el micro|Appuie sur N pour activer ton micro|اضغط N لتشغيل الميكروفون|মাইক চালু করতে N চাপো|Aperte N para ligar o microfone
 Tap MIC OFF to turn your mic on|点“麦克风关”打开麦克风|माइक चालू करने के लिए माइक बंद पर टैप करो|Toca MICRO APAGADO para encenderlo|Touche MICRO COUPÉ pour l’activer|اضغط على الميكروفون لتشغيله|মাইক চালু করতে মাইক বন্ধ বোতামে চাপো|Toque em MIC DESLIGADO para ligar

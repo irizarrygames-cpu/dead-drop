@@ -20,6 +20,17 @@ const SHAPES = ['mountain', 'ridge', 'river', 'plateau', 'waves', 'bowl', 'twins
 const MARKS = ['spiral', 'arch', 'ziggurat', 'monoliths', 'skyisles', 'greattree', 'mushrooms', 'serpent', 'colosseum', 'aqueduct', 'stilts', 'needle'];
 const WONDERS = ['banana', 'skull', 'head', 'floating', 'crystals', 'balloons', 'rainbow', 'ribs'];
 /* clear: circles kept flat and empty (for a match: the banana pile and the hideout) */
+/* no ground so steep that walking up it looks like flying, or that a body cannot stand against it without going in:
+   wherever two neighbouring corners differ too much, the high one comes down and the low one comes up */
+const STEEP = 0.95;          /* most rise over run, along either direction: about 44 degrees */
+function ease(h) {
+  const most = STEEP * CELL, W = N + 1;
+  const level = (a, b) => { const d = h[a] - h[b], over = Math.abs(d) - most; if (over <= 0.001) return false; const s = (d > 0 ? over : -over) / 2; h[a] -= s; h[b] += s; return true; };
+  for (let pass = 0, more = true; more && pass < 80; pass++) {
+    more = false;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (i < N && level(k, k + 1)) more = true; if (j < N && level(k, k + W)) more = true; }
+  }
+}
 function makeMap(seed, theme, clear) {
   const map = MAPS.includes(theme) ? theme : 'jungle', lay = layoutOf(map); theme = worldOf(map);
   const Rn = rng(seed * 2654435761 + WORLDS.indexOf(theme) * 977 + LAYOUTS.findIndex(q => q[0] === lay) * 7717), rand = (a, b) => a + Rn() * (b - a);
@@ -77,6 +88,7 @@ function makeMap(seed, theme, clear) {
     for (const c of clear || []) y *= clamp((Math.hypot(x - c.x, z - c.z) - c.r) / 9, 0, 1);
     L.hills[j * (N + 1) + i] = clamp(y, -6, 18) * calm * clamp((HALF - Math.max(Math.abs(x), Math.abs(z))) / 14, 0.25, 1);
   }
+  ease(L.hills);
 
   /* the things on it */
   const spots = [{ x: 0, z: 0, r: 8 }];
@@ -235,7 +247,7 @@ function step(G, inp, dt) {
     const up = clamp(m.t / 0.7, 0, 1), over = clamp((m.t - 0.4) / 0.6, 0, 1), ease = k => k * k * (3 - 2 * k);
     p.pos[1] = m.y0 + (m.top + 0.02 - m.y0) * ease(up); p.pos[0] = m.x0 - m.n[0] * 1.15 * ease(over); p.pos[2] = m.z0 - m.n[1] * 1.15 * ease(over);
     p.pos[1] = Math.max(p.pos[1], height(L, p.pos[0], p.pos[2])); v[0] = v[1] = v[2] = 0; p.airT = 0;          /* (a hillside can be higher than the ledge) */
-    if (m.t >= 1) { p.mantle = null; p.grounded = true; p.coyote = M.coyote; }
+    if (m.t >= 1) { p.mantle = null; p.grounded = true; p.coyote = M.coyote; if (inp.hands) p.perch = { y: m.top, x: -m.n[0], z: -m.n[1] }; }
     return;
   }
 
@@ -316,8 +328,18 @@ function step(G, inp, dt) {
   const was = p.grounded, fell = -v[1];
   /* small steps so nothing is ever jumped through */
   const steps = Math.max(1, Math.ceil(Math.hypot(v[0], v[1], v[2]) * dt / 0.25)); let wall = null;
+  /* just climbed up, and still holding the way you climbed: you stop at the far edge instead of running straight off.
+     Let go, turn, jump or slide and you are free */
+  if (p.perch && !(p.grounded && !inp.jump && !inp.slide && !inp.roll && wx * p.perch.x + wz * p.perch.z > 0.5 && Math.abs(p.pos[1] - p.perch.y) < 0.15)) p.perch = null;
+  const fromX = p.pos[0], fromZ = p.pos[2];
+
   for (let i = 0; i < steps; i++) { p.pos[0] += v[0] * dt / steps; p.pos[2] += v[2] * dt / steps; p.pos[1] += v[1] * dt / steps; pushOut.bonk = false; const w = pushOut(L, p.pos); if (w) wall = w; if (pushOut.bonk && v[1] > 0) v[1] = 0; }
 
+  if (p.perch) {          /* each way on its own, so you can still walk along a wall */
+    const holds = (x, z) => floorAt(L, x + p.perch.x * 0.45, z + p.perch.z * 0.45, p.pos[1] + 0.3).y > p.perch.y - 0.5;          /* toes short of the edge */
+    if (!holds(p.pos[0], fromZ)) { p.pos[0] = fromX; v[0] = 0; }
+    if (!holds(p.pos[0], p.pos[2])) { p.pos[2] = fromZ; v[2] = 0; }
+  }
   const f = floorAt(L, p.pos[0], p.pos[2], p.pos[1] + (was ? 0.3 : Math.max(0, fell * dt)));
   const stick = was && v[1] <= 0.01 ? (p.sliding && Math.hypot(v[0], v[2]) > 25 ? 0.2 : 0.6) : 0;       /* fast slides fly off crests */
   if (p.climbing && v[1] >= 0 && p.pos[1] >= f.y) p.grounded = false;          /* holding the wall between heaves is not standing */

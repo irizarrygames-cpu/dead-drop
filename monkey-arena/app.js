@@ -857,6 +857,7 @@ addEventListener('wheel', e => {
 }, { passive: false });
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
+  hands: true,          /* a person at the keys, not a computer player */
   mx: clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y, -1, 1), yaw,
   jump: down('Space') || held.jump || !!tapped.jump, sprint: !!(keys.ShiftLeft || keys.ShiftRight) || Math.hypot(stick.x, stick.y) > 0.96, toss: down('KeyE') || !!tapped.toss, roll: down('KeyQ') || !!tapped.roll, slide: down('ControlLeft') || down('ControlRight') || down('KeyC') || held.slide || !!tapped.slide
 });

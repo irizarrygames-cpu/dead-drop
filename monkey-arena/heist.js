@@ -192,10 +192,10 @@ function stepLoose(H, dt) {
 
 /* ---------- supply drops ---------- */
 function spot(H, from) {          /* open ground a little way off somebody */
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 40; i++) {
     const a = H.rand() * TAU, d = DROP.near + H.rand() * (DROP.far - DROP.near); let x = from[0] + Math.cos(a) * d, z = from[2] + Math.sin(a) * d;
     x = clamp(x, -A.HALF + 6, A.HALF - 6); z = clamp(z, -A.HALF + 6, A.HALF - 6); const y = A.height(H.L, x, z);
-    if (A.floorAt(H.L, x, z, 40).y - y > 0.3 || (H.L.lava !== null && y < H.L.lava + 0.3) || (H.L.water !== null && y < H.L.water)) continue;
+    if (A.floorAt(H.L, x, z, 40).y - y > 0.1 || (H.L.lava !== null && y < H.L.lava + 0.3) || (H.L.water !== null && y < H.L.water) || H.L.cyls.some(c => !c.gone && y < c.y1 && Math.hypot(x - c.x, z - c.z) < c.r + 0.6)) continue;          /* nor inside a trunk */
     return [x, y, z];
   }
   return [from[0], A.height(H.L, from[0], from[2]), from[2]];

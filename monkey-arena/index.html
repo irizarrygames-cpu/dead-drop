@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612231110">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612231125">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -369,6 +369,10 @@ body:has(#votemap[style*="flex"]) :is(#menu,#home,#bunting),body:has(#rolldraw[s
 body:has(#votemap[style*="flex"]) #mini,body:has(#rolldraw[style*="flex"]) #mini,body:has(#loadout[style*="flex"]) #mini{visibility:hidden}
 #menu .slots b.host{display:block;width:max-content;margin:0 auto 5px;font-weight:400;font-size:8px;line-height:1.4;color:#14101f;background:#ffe14a;padding:2px 6px;text-shadow:none}
 #net{display:none;position:fixed;left:max(8px,env(safe-area-inset-left));top:8px;z-index:5;pointer-events:none;font:400 8px 'ArenaPixel',monospace;color:#fff;background:#0b0810a0;padding:4px 6px}.menu #net,.cine #net{display:none!important}
+#sure{display:none;position:fixed;inset:0;z-index:30;align-items:center;justify-content:center;background:#0b0810b8;font-family:'ArenaPixel',monospace;color:#fff;text-align:center}
+#sure>div{background:#1b1530;border:4px solid #0b0810;box-shadow:0 0 0 3px #ffe14a;padding:20px 24px;max-width:86vw}#sure p{margin:0 0 16px;font-size:16px;color:#ffe14a;line-height:1.5}
+#sure button{font:400 12px 'ArenaPixel',monospace;color:#fff;border:3px solid #0b0810;padding:12px 16px;margin:4px;cursor:pointer;background:#1f7a3f}#sure button.yes{background:#8a2a2a}
+body.sys #sure,body.sys #sure button{font-family:'ArenaPixel',system-ui,sans-serif}body.rtl #sure{direction:rtl}
 #votemap .again{flex:none;align-self:center;margin-top:8px;padding:9px 18px;font:400 11px 'ArenaPixel',monospace;color:#fff;background:#3a2b63;border:3px solid #0b0810;cursor:pointer}body.sys #votemap .again{font-family:'ArenaPixel',system-ui,sans-serif}
 /* the level builder */
 #builder{display:none;position:fixed;inset:0;z-index:20;background:#141022;color:#fff;font:400 10px 'ArenaPixel',monospace;gap:10px;padding:10px;box-sizing:border-box;align-items:stretch;justify-content:center}
@@ -411,13 +415,20 @@ body.replaying #top,body.replaying #tags,body.replaying #mid,body.replaying #cha
 #loadout .tools button{padding:3px 1px;gap:1px}#loadout .tools i{width:18px;height:18px}#loadout .tools b{font-size:clamp(6px,.72vw,8px)}#loadout .tools span{font-size:clamp(5px,.62vw,7px);line-height:1.25}
 @media (max-width:900px){#loadout .tools span{display:none}}
 @media (max-height:430px){#loadout .tools{grid-template-columns:repeat(13,1fr);gap:2px}#loadout .tools i{width:12px;height:12px}#loadout .tools b{font-size:5px;line-height:1.2}#loadout .tools small{display:none}#loadout .tools button{padding:2px 0}}
+/* and on a phone held sideways */
+@media (max-height:430px){#loadout .tools{width:100%;grid-auto-rows:calc((100vh - 116px) / 4)}#loadout .tools button{justify-content:center;gap:2px}#loadout .tools i{width:clamp(14px,5vh,24px);height:clamp(14px,5vh,24px)}#loadout .tools b{font-size:6.5px;line-height:1.25}}
+/* on a big screen the tools fill it */
+@media (min-width:901px) and (min-height:561px){#loadout{justify-content:center;gap:1.4vh}#loadout h2{font-size:clamp(24px,4.4vh,46px)}#loadout .drain{width:min(760px,60vw);height:1.6vh}
+#loadout .tools{width:97vw;max-width:none;grid-auto-rows:calc((100vh - 198px) / 5);gap:.4vw}#loadout .tools button{justify-content:center;gap:.35vh;padding:4px 3px 2px}#loadout .tools i{width:clamp(22px,3.4vh,44px);height:clamp(22px,3.4vh,44px)}
+#loadout .tools b{font-size:clamp(9px,min(.74vw,1.45vh),18px);line-height:1.25}#loadout .tools span{font-size:clamp(8px,min(.64vw,1.2vh),14px);line-height:1.25}#loadout .tools small{font-size:clamp(7px,.95vh,11px);line-height:1}#loadout em{font-size:20px}
+#loadout .picked div{min-width:300px;padding:.6vh 18px}#loadout .picked b{font-size:14px}#loadout .picked u{font-size:24px}#loadout .same{font-size:13px;padding:10px 16px}#loadout{gap:1vh;padding:6px 8px}}
 /* long pages scroll as one: no little boxes to catch the scrollbar of */
 #menu{overscroll-behavior:contain}#menu>*{flex-shrink:0}#menu .book,#menu .pals{max-height:none!important;overflow:visible!important}
 </style></head>
 <body><svg width="0" height="0" style="position:absolute"><filter id="cb" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.25 0.75 0 0 0  0.25 0.75 0 0 0  0.75 -0.5 0.75 0 0  0 0 0 1 0"/></filter></svg><div id="boot"><b>BANANA<br>BANDITS</b><i></i></div><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="tools"></div><div id="loadout"></div><div id="used"></div><div id="edge"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="bunting"></div><button id="mic">MIC OFF</button><canvas id="mini" width="132" height="132"></canvas><div id="builder"></div><div id="lesson"></div><div class="btn" id="peel">PEEL</div><div class="btn" id="ping">SHOUT</div><div class="btn" id="splash">SNOWBALL</div>
 <div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
 <div id="breath"><b></b></div>
-<div id="net"></div><div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="banner"></div><div id="grip"><div></div></div>
+<div id="net"></div><div id="sure"><div><p></p><button class="no"></button><button class="yes"></button></div></div><div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="banner"></div><div id="grip"><div></div></div>
 <div class="btn" id="jump">JUMP</div><div class="btn" id="slide">SLIDE</div><div class="btn" id="roll">ROLL</div><div class="btn" id="map">NEXT MAP</div>
 <script src="i18n.js"></script>
 <script src="settings.js"></script>
