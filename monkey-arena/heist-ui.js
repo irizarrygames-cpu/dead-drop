@@ -148,7 +148,7 @@ window.HeistUI = (() => {
   }
   /* work out who is in, draw the gorilla, then start. Solo: you and four computer players, all here already */
   function startRound() {
-    wake(); if (voting || rolling) return;
+    wake(); mode = null; if (voting || rolling) return;
     if ((online || Party.on) && !Party.host) return;
     if (Party.on) online = true;
     /* the owner of a room may have picked the map: then there is nothing to vote on */
@@ -159,6 +159,55 @@ window.HeistUI = (() => {
   /* the room owner's choices, only in your own room (or your own custom game) */
   let own = false;
   const custom = () => (!randoms && ((Party.on && Party.host) || own) ? Menu.rules() : null);
+  /* one of the other modes: no vote and no draw, straight in */
+  let mode = null, lesson = null;
+  function beginMode(id) {
+    wake(); own = false; if (online || Party.on) leaveRoom(); randoms = false; document.body.classList.remove('randoms'); stopVote(); if (rolling) return; mode = id;
+    const seed = id === 'daily' ? Modes.today() : 1 + (Math.random() * 1e6 | 0), theme = id === 'daily' ? Arena.MAPS[seed % Arena.MAPS.length] : id === 'tutorial' ? 'jungle' : Arena.MAPS[Math.random() * Arena.MAPS.length | 0];
+    const rules = { mode: id, level: id === 'daily' || id === 'boss' ? 2 : id === 'tutorial' ? 0 : Menu.level(), pick: id === 'tutorial' || id === 'practice' ? 0 : 1, crates: id === 'tutorial' ? 0 : 1 };
+    pending = id === 'practice' ? { humans: [], seat: -1, gorilla: { name: 'you', local: true, look: myLook() }, rules } : { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: 'GORILLA', bot: true }, rules };
+    el.screen.style.display = 'none'; go(seed, theme);
+    show(tr(Modes.LIST.find(m => m.id === id).name)); lesson = id === 'tutorial' ? { step: 0, from: null, t: 0 } : null;
+  }
+  const clockText = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  /* the score at the top says whatever this mode is about */
+  function scoreLine() {
+    if (H.mode === 'survival') return '⏱ ' + clockText(H.modeT);
+    if (H.mode === 'king') return '👑 ' + H.score + '/' + H.goal + '   ⏱ ' + clock2(H.left);
+    if (H.mode === 'tag') return '🐒 ' + H.chimps.filter(c => !c.gone).length + '   ⏱ ' + clock2(H.left);
+    if (H.mode === 'boss') return '❤ ' + (H.goal - H.score) + '   ⏱ ' + clock2(H.left);
+    if (H.mode === 'practice' || H.mode === 'tutorial') return '🍌 ' + H.score;
+    return '🍌 ' + H.score + '/' + H.goal + '   ⏱ ' + clock2(H.left);
+  }
+  const TOUCHY = () => matchMedia('(pointer: coarse)').matches;
+  /* the tutorial: one thing at a time, each done when you have done it */
+  const LESSONS = [
+    { say: ['Move with W A S D', 'Push the left stick to move'], done: l => Math.hypot(G.p.pos[0] - l.from[0], G.p.pos[2] - l.from[2]) > 9 },
+    { say: ['Press SPACE to jump', 'Tap JUMP'], done: () => !G.p.grounded && G.p.vel[1] > 3 },
+    { say: ['Go to the banana pile and grab one', 'Go to the banana pile and grab one'], done: () => me.carry },
+    { say: ['Carry it to the green flag. E throws it', 'Carry it to the green flag. THROW throws it'], done: () => me.score >= 1 },
+    { say: ['Press G to throw a banana peel', 'Tap PEEL to throw a banana peel'], done: () => me.peelCd > 0 },
+    { say: ['He is awake! When the ground turns red, get out or roll with Q', 'He is awake! When the ground turns red, get out or tap ROLL'], wake: true, done: l => l.t > 14 },
+    { say: ['Well done. You are ready. Press MENU', 'Well done. You are ready. Tap MENU'], done: () => false }
+  ];
+  function teach(dt) {
+    const box = $('lesson'); let html = '';
+    if (started && !inMenu && !cine && H.phase === 'play') {
+      if (H.mode === 'tutorial' && lesson && me.id === 0) {
+        const s = LESSONS[lesson.step]; lesson.from = lesson.from || G.p.pos.slice(); lesson.t += dt;
+        if (s.wake && H.frozen) { H.frozen = false; H.gorilla.pos = [0, 0, 14]; H.gorilla.cool = 2; }
+        if (s.done(lesson)) { lesson.step++; lesson.from = null; lesson.t = 0; beep(700, 1200, 0.2, 'triangle', 0.12); if (lesson.step === LESSONS.length - 1) Music.jingle(true); }
+        html = '<b>' + (Math.min(lesson.step + 1, LESSONS.length - 1)) + '/' + (LESSONS.length - 1) + '</b>' + esc(tr(LESSONS[lesson.step].say[TOUCHY() ? 1 : 0]));
+      } else if (H.mode === 'boss') html = '<b>' + tr('BOSS GORILLA') + '</b>' + tr('Throw bananas at him (E)') + '<i><s style="width:' + Math.round((1 - H.score / H.goal) * 100) + '%"></s></i>';
+      else if (H.mode && H.modeT < 7) html = '<b>' + tr(Modes.LIST.find(m => m.id === H.mode).name) + '</b>' + tr(H.mode === 'daily' ? H.twist : Modes.LIST.find(m => m.id === H.mode).about);
+    }
+    if (box._h !== html) { box._h = html; box.innerHTML = html; box.style.display = html ? 'block' : 'none'; }
+  }
+  /* what was your best */
+  function keepBest() {
+    const key = H.mode === 'survival' ? 'bh_best_survival' : H.mode === 'daily' && H.phase === 'won' ? 'bh_best_daily_' + Modes.today() : null; if (!key) return;
+    const v = H.mode === 'survival' ? H.modeT : H.t; let old = 0; try { old = +localStorage.getItem(key) || 0; if (!old || (H.mode === 'survival' ? v > old : v < old)) localStorage.setItem(key, JSON.stringify(Math.round(v))); } catch (e) { /* storage blocked */ }
+  }
   function beginCustom() { wake(); if (online || Party.on) leaveRoom(); randoms = false; own = true; document.body.classList.remove('randoms'); startRound(); }
   /* everybody else has gone: strangers go back to searching, a room back to its waiting screen */
   function tooFew() {
@@ -494,7 +543,11 @@ window.HeistUI = (() => {
   function toMenu() { stopVote(); own = false; randoms = false; cast = null; document.body.classList.remove('randoms'); if (rolling) { clearInterval(rolling); clearTimeout(rolling); rolling = null; } if (el.roll) el.roll.style.display = 'none'; if (online || Party.on) leaveRoom(); document.body.classList.remove('gor'); started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); closeSay(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); Menu.open(); }
   function card(html, button, go) { el.screen.style.display = 'flex'; el.screen.innerHTML = '<div class="card">' + html + '<div class="row2"><button data-go>' + button + '</button><button data-menu>' + tr('MENU') + '</button></div></div>'; const b = el.screen.querySelector('[data-go]'); if (go) b.addEventListener('click', go); else b.disabled = true; el.screen.querySelector('[data-menu]').addEventListener('click', toMenu); }
   function results() {
-    const won = (H.phase === 'won') !== kong();
+    const won = (H.phase === 'won') !== kong(); keepBest();
+    if (H.mode && H.mode !== 'double') {
+      const line = H.mode === 'survival' ? tr('You lasted {0}.', clockText(H.modeT)) : H.mode === 'king' ? tr('You held the pile for {0} seconds.', H.score) : H.mode === 'boss' ? tr(won ? 'The boss is beaten.' : 'He had {0} health left.', H.goal - H.score) : H.mode === 'daily' ? (won ? tr('Done in {0}.', clockText(H.t)) : tr('He kept them: {0} of {1}.', H.score, H.goal)) : H.mode === 'tag' ? tr(won ? (kong() ? 'You caught every chimp.' : 'You got away.') : kong() ? 'Somebody got away.' : 'Everyone was caught.') : '';
+      card('<h1 class="' + (H.mode === 'survival' ? 'win' : won ? 'win' : 'lose') + '">' + tr(H.mode === 'survival' ? 'TIME' : won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + line + '</p></div>', tr('AGAIN'), again); if (document.pointerLockElement) document.exitPointerLock(); return;
+    }
     card('<h1 class="' + (won ? 'win' : 'lose') + '">' + tr(won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + (kong() ? (won ? tr('You kept your bananas. They got {0}.', H.score) : tr('They took all your bananas.')) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal)) + ' · ' + tr('Round {0} · wins {1} · losses {2}', round, wins, losses) + '</p><table><tr><th></th><th>' + tr('bananas') + '</th><th>' + tr('smacked') + '</th><th>' + tr('knocked out') + '</th></tr>'
       + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + esc(label(c.name)) + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table></div>', tr(guest() ? 'WAITING FOR HOST' : 'NEXT ROUND'), guest() ? null : again);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -580,6 +633,9 @@ window.HeistUI = (() => {
     else if (e.k === 'lift') { beep(90, 220, 0.3, 'square', 0.14 * near(e.pos) + 0.02); Music.roar(0.4 * near(e.pos), 0.2); burst(e.pos, 14, 'dust', 5, 3, 0.6); }
     else if (e.k === 'smashed') { const l = near(e.pos); boom(0.35 * l); shake = Math.max(shake, 0.8 * l); burst([e.pos[0], e.pos[1] + 2, e.pos[2]], 26, 'stone', 9, 8, 0.9); burst(e.pos, 14, 'dust', 8, 3, 0.8); if (e.tree) burst([e.pos[0], e.pos[1] + 5, e.pos[2]], 30, 'grass', 8, 6, 1); }
     else if (e.k === 'rage') { show(tr(kong() ? 'SECOND WIND! FULL BREATH, FASTER FEET' : 'HE IS FURIOUS! RUN')); Music.roar(1, 1); shake = Math.max(shake, 0.8); }
+    else if (e.k === 'turned') { me = { id: -1, name: H.gorilla.name, col: '#ff6a4a', state: 'alive', carry: false, pry: 0, mash: 0, G: { L: H.L, t: 0, events: [], p: Arena.newPlayer(H.gorilla.pos) } }; others = H.chimps.map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null })); document.body.classList.add('gor'); relabel(); yaw = H.gorilla.face; pitch = -0.28; show(tr('CAUGHT! NOW YOU ARE A GORILLA')); Music.roar(1, 1); }
+    else if (e.k === 'tagged') { show(tr('{0} IS A GORILLA NOW', H.chimps[e.id].name.toUpperCase())); Music.roar(0.7 * near(e.pos) + 0.2, 0.7); burst(e.pos, 30, 'dust', 9, 5, 0.8); }
+    else if (e.k === 'ouch') { show('-' + e.n); Music.roar(0.6, 0.4); burst(e.pos, 30, 'spark', 9, 8, 0.8); shake = Math.max(shake, 0.4); }
     else if (e.k === 'peel') { beep(500, 200, 0.14, 'triangle', 0.08 * near(e.pos) + 0.02); }
     else if (e.k === 'ping') { marks.push({ pos: e.pos.slice(), n: e.n, id: e.id, until: performance.now() + 4000 }); if (marks.length > 6) marks.shift(); if (!kong()) { beep(e.n ? 700 : 500, e.n ? 1000 : 800, 0.12, 'square', 0.09); setTimeout(() => beep(e.n ? 1000 : 500, e.n ? 1300 : 800, 0.12, 'square', 0.09), 130); } }
     else if (e.k === 'golden') { show(mineToo ? tr('GOLDEN BANANA! WORTH 3') : tr('{0} HAS THE GOLDEN BANANA', who.name)); beep(880, 1760, 0.3, 'triangle', 0.12); }
@@ -707,7 +763,7 @@ window.HeistUI = (() => {
     cine.gor = won ? actor(-6.2, -3.2, -1.5, face - 0.8, GPANT, null, () => ({ y: 0.34, lean: 0.12, head: -0.55, l: [1.55, 1.55], k: [-0.5, -0.5], a: [[0.5, 0.35], [0.5, 0.35]], ls: [0.35, 0.35] }), 2.3) : null;
     document.body.classList.add('cine'); el.screen.style.display = 'none'; if (document.pointerLockElement) document.exitPointerLock();
     if (won !== kong()) wins++; else losses++;
-    Menu.record(won !== kong());
+    if (H.mode !== 'practice' && H.mode !== 'tutorial') Menu.record(won !== kong());
   }
   /* the camera: a slow circle, pushing in, looking up at them */
   function shot() {
@@ -750,7 +806,7 @@ window.HeistUI = (() => {
   /* next round: back to the draw */
   function again() {
     if (voting || rolling) return;
-    round++; el.screen.style.display = 'none'; startRound(); }
+    round++; el.screen.style.display = 'none'; if (mode) beginMode(mode); else startRound(); }
 
   /* ---------- drawing ---------- */
   const lerp3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
@@ -758,7 +814,7 @@ window.HeistUI = (() => {
     const m = VP, w = m[3] * x + m[7] * y + m[11] * z + m[15];
     return { x: ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * innerWidth, y: (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * innerHeight, front: w > 0.1, w };
   }
-  const ghosts = [], lids = [], blasts = [], prints = [];
+  const ghosts = [], lids = [], blasts = [], prints = [], extras = [];
   let camEye = [0, 0, 0];
   function blocked(pos, up, gorillaToo) {
     const q = [pos[0], pos[1] + up, pos[2]], d = [q[0] - camEye[0], q[1] - camEye[1], q[2] - camEye[2]], len = Math.hypot(...d), g = H.gorilla.pos;
@@ -775,7 +831,7 @@ window.HeistUI = (() => {
     if (cine) { drawCinema(dt); return; }
     if (inMenu) { drawMenuScene(dt); return; }
     for (const o of others) {
-      const c = o.c; if (c.state === 'dead' || (kong() && (c.hidden || Heist.has(c, 'ghost') || c.veil))) { o.shown.q = null; continue; }          /* the gorilla cannot see an invisible chimp at all */
+      const c = o.c; if (c.gone || c.state === 'dead' || (kong() && (c.hidden || Heist.has(c, 'ghost') || c.veil))) { o.shown.q = null; continue; }          /* the gorilla cannot see an invisible chimp at all */
       const p = dress(Object.assign({}, c.G.p, { pos: lerp3(o.prev, c.G.p.pos, k), held: c.state === 'held' }), c);
       shown = o.shown; eyes = 3; paintChimp(c.look, c.pants);
       if (Heist.has(c, 'ghost')) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.3); }
@@ -789,6 +845,11 @@ window.HeistUI = (() => {
     for (const [m, model] of bulk) draw_(m, model);
     if (!inside) wear(bulk);
     if (inside) { gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1); }
+    for (let i = 1; i < H.gorillas.length; i++) {
+      const q = H.gorillas[i]; let x = extras[i]; if (!x || x.of !== q) x = extras[i] = { of: q, p: Object.assign({}, gor.p, { pos: q.pos.slice() }), shown: newShown() };
+      H.gorilla = q; Object.assign(x.p, { pos: q.pos.slice(), vel: q.vel, face: q.face, stride: q.stride }); shown = x.shown; eyes = 3; paintGor();
+      const parts = monkeyParts(x.p, T0, dt); for (const [m, model] of parts) draw_(m, model); wear(parts); H.gorilla = H.gorillas[0];
+    }
     shown = mine; eyes = view; paint();
     if (me.state === 'alive') bananaIn(body, dress(G.p), me);
     /* the pile, loose ones and the hideout */
@@ -827,7 +888,8 @@ window.HeistUI = (() => {
     const alpha = a => gl.uniform1f(worldProg.u('uAlpha'), a), ground = (x, z) => Arena.height(H.L, x, z) + 0.14;
     const under = (pos, r) => { const f = Arena.floorAt(H.L, pos[0], pos[2], pos[1] + 0.2); draw_(shadowDisc, chain(trans(pos[0], f.y + 0.09, pos[2]), scale(r, 1, r))); };
     alpha(0.35); for (const o of others) if (o.c.state !== 'dead') under(o.c.G.p.pos, clamp(0.8 - (o.c.G.p.pos[1] - Arena.height(H.L, o.c.G.p.pos[0], o.c.G.p.pos[2])) * 0.03, 0.35, 0.8));
-    under(gor.p.pos, 3.3); alpha(1);
+    under(gor.p.pos, 3.3); for (let i = 1; i < H.gorillas.length; i++) under(H.gorillas[i].pos, 3.3); alpha(1);
+    if (H.mode === 'king') { alpha(0.55); draw_(mesh.rim, chain(trans(H.pile[0], H.pile[1] + 0.2, H.pile[2]), scale(Modes.KING_R, 1, Modes.KING_R))); alpha(1); }
     const flatAt = (m, x, z, r, face, y) => draw_(m, chain(trans(x, y === undefined ? ground(x, z) : y, z), ry(face || 0), scale(r, 1, r)));
     const winding = g.state === 'flung' || g.state === 'slip' ? 0 : g.state === 'leap' ? Heist.windOf(g) + 0.95 : g.state === 'rock' ? Heist.windOf(g) + Heist.FLIGHT : g.state === 'roar' ? 0 : Heist.windOf(g);
     if (g.state === 'rock' && g.mark && !g.hit) { const k = clamp((g.t - Heist.windOf(g)) / Heist.FLIGHT, 0, 1); alpha(1); for (const [mx, mz] of [[g.mark.x, g.mark.z], ...(g.mark.more || [])]) { const x = lerp(g.mark.fx, mx, k), z = lerp(g.mark.fz, mz, k), y = lerp(g.pos[1] + 9, Arena.height(H.L, mx, mz) + 0.8, k) + Math.sin(k * Math.PI) * 7; draw_(mesh[g.mark.prop] || mesh.rock, chain(trans(x, y, z), ry(T0 * 5), rz(T0 * 7), scale(g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1))); } }
@@ -838,6 +900,7 @@ window.HeistUI = (() => {
       if (g.mark) { flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.r * (0.35 + soon * 0.65)); alpha(0.95); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r * (1.03 + Math.sin(T0 * 16) * 0.04)); if (g.mark.core) { alpha(0.4); flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.core, 0, ground(g.mark.x, g.mark.z) + 0.05); } }
       else flatAt(g.state === 'grab' || g.state === 'charge' ? mesh.grab : g.state === 'clap' ? mesh.cone : mesh.swat, g.pos[0], g.pos[2], { grab: 10, clap: 14, charge: 18 }[g.state] || 11, g.face, g.pos[1] + 0.25);
     }
+    for (let i = 1; i < H.gorillas.length; i++) { const q = H.gorillas[i]; if (q.hit || !['swat', 'slam', 'grab', 'leap', 'spin', 'rock', 'clap', 'charge'].includes(q.state)) continue; alpha(0.45); if (q.mark) { flatAt(mesh.disc, q.mark.x, q.mark.z, q.mark.r); alpha(0.95); flatAt(mesh.rim, q.mark.x, q.mark.z, q.mark.r); } else flatAt(q.state === 'grab' || q.state === 'charge' ? mesh.grab : q.state === 'clap' ? mesh.cone : mesh.swat, q.pos[0], q.pos[2], { grab: 10, clap: 14, charge: 18 }[q.state] || 11, q.face, q.pos[1] + 0.25); }
     for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; if (q.t > 0.45) { rings.splice(i, 1); continue; } const s = q.r * (0.25 + q.t / 0.45 * 0.85); alpha(1 - q.t / 0.45); draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2, q.pos[2]), scale(s, 6 * (1 - q.t / 0.45) + 1, s))); }
     for (const b of H.crates) { alpha(b.who === 'g' ? (kong() ? 0.3 : 0.1) : (kong() ? 0.1 : 0.28)); draw_(b.who === 'g' ? mesh.redBeam : mesh.beam, chain(trans(b.pos[0], b.pos[1], b.pos[2]), scale(0.45, 26, 0.45))); }
     for (let i = bursts.length - 1; i >= 0; i--) {
@@ -917,7 +980,7 @@ window.HeistUI = (() => {
     /* his footsteps shake the ground when he is close */
     const gs = Math.hypot(g.vel[0], g.vel[2]); thump -= dt * gs;
     if (started && gs > 1 && thump <= 0) { thump = 4.2; const n = near(g.pos); beep(70, 30, 0.18, 'sine', 0.35 * n * n); shake = Math.max(shake, 0.35 * n * n * n); }
-    const s = '🍌 ' + H.score + '/' + H.goal + '   ⏱ ' + clock2(H.left); if (el.score.textContent !== s) el.score.textContent = s;
+    const s = scoreLine(); if (el.score.textContent !== s) el.score.textContent = s;
     el.score.style.color = H.final ? '#ff6a4a' : '#ffe14a';
     const team = H.chimps.map(c => '<span style="color:' + c.col + '">' + label(c.name) + (c.state === 'dead' ? (c.respawn === Infinity ? ' 💀' : ' 💀' + Math.ceil(c.respawn)) : c.state === 'held' ? ' ✊' : c.carry ? ' 🍌' : '') + '</span>').join('');
     if (team !== stats) { stats = team; el.team.innerHTML = team; }
@@ -928,7 +991,7 @@ window.HeistUI = (() => {
       put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
       if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
     }
-    trickTags(now); unstack();
+    teach(dt); trickTags(now); unstack();
     slots(); ringBar(); loadout(); belt();
     { let chip = '';
       if (started && H.phase === 'play' && !cine && !inMenu) {
@@ -961,5 +1024,5 @@ window.HeistUI = (() => {
     if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % H.chimps.length : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get H() { return H; }, begin, get started() { return started; } };
+  return { beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get H() { return H; }, begin, get started() { return started; } };
 })();

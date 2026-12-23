@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612222156">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612222201">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -356,8 +356,15 @@ body:has(#votemap[style*="flex"]) :is(#menu,#home,#bunting),body:has(#rolldraw[s
 #peel.off,#ping.off,.gor #peel,.gor #ping,.menu #peel,.menu #ping,.cine #peel,.cine #ping{display:none!important}
 #peel{background-image:linear-gradient(to top,#000a calc(var(--cd,0)*100%),#0000 0)}
 #mid u.move{text-decoration:none;color:#ff5a3a;animation:move .3s steps(2) infinite}@keyframes move{50%{color:#ffe14a}}
+/* what a mode or a lesson asks of you */
+#lesson{display:none;position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:5;pointer-events:none;max-width:min(520px,80vw);text-align:center;padding:9px 14px;background:#0b0810e8;border:3px solid #ffe14a;font:400 11px/1.6 'ArenaPixel',monospace;color:#fff}
+#lesson b{display:block;color:#ffe14a;font-weight:400;margin-bottom:2px}#lesson i{display:block;font-style:normal;height:8px;margin-top:6px;background:#000a;border:2px solid #000}#lesson i s{display:block;height:100%;background:#ff5a3a}
+.touch #lesson{top:66px;font-size:8px;padding:5px 9px;max-width:56vw}.menu #lesson,.cine #lesson{display:none!important}body.sys #lesson{font-family:'ArenaPixel',system-ui,sans-serif}body.rtl #lesson{direction:rtl}
+#menu .modes button{text-align:left;line-height:1.5}#menu .modes small{display:block;font-size:.72em;opacity:.8;margin-top:2px}
+#menu .modes{display:flex;flex-direction:column;gap:8px}
+@media (max-height:430px){#menu:has(.modes){width:min(520px,66vw)}#menu .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}#menu .modes button{padding:5px 7px;font-size:8px}}
 </style></head>
-<body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="tools"></div><div id="loadout"></div><div id="used"></div><div id="edge"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="bunting"></div><div class="btn" id="peel">PEEL</div><div class="btn" id="ping">SHOUT</div>
+<body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="tools"></div><div id="loadout"></div><div id="used"></div><div id="edge"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="bunting"></div><div id="lesson"></div><div class="btn" id="peel">PEEL</div><div class="btn" id="ping">SHOUT</div>
 <div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
 <div id="breath"><b></b></div>
 <div id="stick"><div id="knob"></div></div><div id="speed"></div><div id="banner"></div><div id="grip"><div></div></div>
@@ -366,6 +373,7 @@ body:has(#votemap[style*="flex"]) :is(#menu,#home,#bunting),body:has(#rolldraw[s
 <script src="core.js"></script>
 <script src="season.js"></script>
 <script src="items.js"></script>
+<script src="modes.js"></script>
 <script src="heist.js"></script>
 <script src="party.js"></script>
 <script src="net.js"></script>
