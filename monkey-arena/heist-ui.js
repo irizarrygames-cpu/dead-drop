@@ -464,6 +464,10 @@ window.HeistUI = (() => {
     $('chat').addEventListener('pointerdown', e => { const d = e.target.closest('div[data-who]'); if (!d || !online) return; e.preventDefault(); e.stopPropagation(); if (Social.mute(d.dataset.who)) notice(tr('{0} is muted', d.dataset.who), true); chatShown = -1; });
     for (const id of ['score', 'team', 'tags', 'mid', 'chat', 'say', 'screen', 'chatbtn', 'throw', 'banner', 'wipe']) el[id] = $(id);
     el.roll = $('rolldraw'); el.vote = $('votemap');
+    /* which full-screen card is up, as a class on the page. (Asking the style sheet to work it out, with :has, made an old
+       phone redo its styles on every small change) */
+    const watching = new MutationObserver(() => { const up = id => { const e = $(id); return !!e && e.style.display === 'flex'; }; const c = document.body.classList; c.toggle('ov-vote', up('votemap')); c.toggle('ov-roll', up('rolldraw')); c.toggle('ov-tools', up('loadout')); c.toggle('stick-on', $('stick').style.display === 'block'); });
+    for (const id of ['votemap', 'rolldraw', 'loadout', 'stick']) watching.observe($(id), { attributes: true, attributeFilter: ['style'] });
     $('tools').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); useTool(+b.dataset.n); } });
     $('inv').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); useSlot(+b.dataset.s); } });
     icons(); queueMicrotask(relabel); el.breath = $('breath');
@@ -1089,7 +1093,8 @@ window.HeistUI = (() => {
     if (!Features.foggy(H)) for (const q of H.gorillas) if (!(kong() && q === H.gorilla)) dot(q.pos, '#ff4a36', 5);
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(W / 2, W / 2 - 6); g.lineTo(W / 2 + 4.5, W / 2 + 5); g.lineTo(W / 2 - 4.5, W / 2 + 5); g.fill();
   }
-  const miniOn = () => Settings.get('mini');
+  const miniOn = () => Settings.get('mini') && !Settings.get('lite');
+  let slow3 = 0;
   function unstack() {
     const placed = [];
     const shown = [];
@@ -1114,7 +1119,7 @@ window.HeistUI = (() => {
     el.breath.style.display = kong() && started && H.phase === 'play' && !cine && !inMenu ? 'block' : 'none';
     if (kong()) {
       el.breath.firstChild.style.width = Math.round(g.stam) + '%'; el.breath.classList.toggle('low', g.stam < 32 || g.denied > 0);
-      for (const [id, k] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) { const b = $(id); b.style.setProperty('--cd', (g.cds[k] / Heist.GKEYS.cd[k]).toFixed(3)); b.classList.toggle('tired', g.stam < Heist.GKEYS.cost[k]); }
+      for (const [id, k] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) { const b = $(id), cd = (g.cds[k] / Heist.GKEYS.cd[k]).toFixed(2); if (b._cd !== cd) b.style.setProperty('--cd', b._cd = cd); b.classList.toggle('tired', g.stam < Heist.GKEYS.cost[k]); }
     }
     if (overAt && now > overAt) { overAt = 0; startCinema(H.phase === 'won'); }
     /* his footsteps shake the ground when he is close */
@@ -1132,7 +1137,8 @@ window.HeistUI = (() => {
       if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
     }
     teach(dt); trickTags(now); unstack(); mini(); micButton();
-    slots(); ringBar(); loadout(); belt();
+    if (!Settings.get('lite') || !(slow3++ % 3)) { slots(); belt(); }
+    ringBar(); loadout();
     { let chip = '';
       if (started && H.phase === 'play' && !cine && !inMenu) {
         const who = kong() ? g : me;

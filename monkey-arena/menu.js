@@ -97,7 +97,7 @@ window.Menu = (() => {
       h += rulesPage();
     } else if (page === 'settings') {
       h += '<p>' + T('SETTINGS') + '</p><div class="sets">' + slider('music', 'MUSIC', 0, 1) + slider('sfx', 'SOUNDS', 0, 1) + slider('sens', 'CAMERA SPEED', 0.5, 2.5) + (PHONE ? slider('size', 'BUTTON SIZE', 0.5, 1.4) : '') + '</div>'
-        + '<div class="line">' + toggle('low', 'LOW GRAPHICS') + toggle('blind', 'COLOUR-BLIND') + '</div>' + toggle('mini', 'MINI-MAP') + '<div class="line">' + (PHONE ? '<button data-a="layout">' + T('MOVE BUTTONS') + '</button>' : '<button data-a="keys">' + T('CHANGE KEYS') + '</button>') + '<button data-a="main">' + T('BACK') + '</button></div>';
+        + '<div class="line">' + toggle('low', 'LOW GRAPHICS') + toggle('blind', 'COLOUR-BLIND') + '</div>' + toggle('mini', 'MINI-MAP') + (PHONE ? toggle('lite', 'OLD PHONE MODE') : '') + '<div class="line">' + (PHONE ? '<button data-a="layout">' + T('MOVE BUTTONS') + '</button>' : '<button data-a="keys">' + T('CHANGE KEYS') + '</button>') + '<button data-a="main">' + T('BACK') + '</button></div>';
     } else if (page === 'keys') {
       h += '<p>' + T(waiting ? 'Press the new key (ESC cancels)' : 'CHANGE KEYS') + '</p><div class="pals">' + Settings.ACTIONS.map(([n, d]) => '<div><b>' + T(n) + '</b><button data-a="k_:' + d + '"' + (waiting === d ? ' class="big"' : '') + '>' + esc(Settings.keyName(d)) + '</button></div>').join('') + '</div><div class="line"><button data-a="kreset">' + T('RESET') + '</button><button data-a="settings">' + T('BACK') + '</button></div>';
     } else if (page === 'pals') {

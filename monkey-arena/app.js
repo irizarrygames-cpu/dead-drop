@@ -691,7 +691,7 @@ function buildWorld(L) {
   }
 
   /* small things lying about */
-  for (let i = 0; i < (Settings.get('low') ? 600 : PHONE ? 1500 : 3200); i++) {
+  for (let i = 0; i < (LITE() ? 0 : Settings.get('low') ? 600 : PHONE ? 1500 : 3200); i++) {
     const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = Arena.height(L, x, z);
     if ((L.lava !== null && y < L.lava + 0.2) || (L.water !== null && y < L.water)) continue;
     if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], T.rock, 0, 6, 3, 0.2, R);
@@ -754,6 +754,8 @@ let G, seed = 1 + (Math.random() * 1e6 | 0), yaw = 0, pitch = -0.22, view = 3, c
 const fx = [];
 const banner = document.getElementById('banner');
 const PHONE = matchMedia('(pointer: coarse)').matches;
+/* old-phone mode: the plainest picture at a steady thirty a second, which feels far better than a jerky forty and keeps the phone cool */
+const LITE = () => !!(window.Settings && Settings.get('lite'));
 const portrait = () => PHONE && innerHeight > innerWidth;
 /* ?free=1 is the old empty playground */
 const HUI = window.HeistUI && !new URLSearchParams(location.search).has('free') ? window.HeistUI : null;
@@ -890,7 +892,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(Math.round((Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
@@ -974,7 +976,7 @@ function render(dt, p) {
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); if (HUI && HUI.dark) gl.uniform3fv(worldProg.u('uFog'), [0.01, 0.01, 0.03]); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
   drawTiles(world.ground);
-  drawMotes(eye); drawSeason(eye); drawRain(eye); drawTiles(world.deco[0]); drawTiles(world.deco[1 + (Math.floor(clock * 2.5) & 1)]);
+  if (!LITE()) { drawMotes(eye); drawSeason(eye); drawRain(eye); drawTiles(world.deco[0]); drawTiles(world.deco[1 + (Math.floor(clock * 2.5) & 1)]); }
   emoteFloor();
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
   const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
@@ -1051,14 +1053,14 @@ function tick(dt, quiet) {
   if (HUI && !HUI.aiming && document.pointerLockElement === canvas) document.exitPointerLock();          /* menus and results need the mouse back */
   render(dt, HUI ? HUI.camera(p) : p);
 }
-function frame(now) { if (PHONE && HUI && HUI.inMenu && now - last < 31) { requestAnimationFrame(frame); return; }          /* the menu runs at half rate and a smaller picture on a phone */
+function frame(now) { if (((PHONE && HUI && HUI.inMenu) || LITE()) && now - last < 31) { requestAnimationFrame(frame); return; }          /* the menu runs at half rate and a smaller picture on a phone */
   advance(now); pace(now); requestAnimationFrame(frame); }
 /* a device that cannot keep up in a match draws a smaller picture until it can, and sharpens again when there is room */
 let ease = 1, paced = 0, paceAt = 0, spare = 0;
 function pace(now) {
   if (!paceAt || (HUI && HUI.inMenu) || document.hidden || now - paceAt > 6000) { paceAt = now; paced = 0; return; }
   paced++; if (now - paceAt < 2000) return;
-  const fps = paced * 1000 / (now - paceAt); paceAt = now; paced = 0;
+  const fps = paced * 1000 / (now - paceAt) * (LITE() ? 2 : 1); paceAt = now; paced = 0;          /* (old-phone mode aims at thirty) */
   if (fps < 48) { ease = Math.max(0.55, ease - (fps < 30 ? 0.25 : 0.12)); spare = 0; } else if (fps > 56 && ease < 1) { if (++spare >= 6) { ease = Math.min(1, ease + 0.12); spare = 0; } } else spare = 0;
 }
 /* Alone, a slow device just plays a little slower. Online everyone goes by the host's clock, so it keeps real time:
