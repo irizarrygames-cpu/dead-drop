@@ -172,8 +172,16 @@ function floorAt(L, x, z, y) {
   for (const d of L.discs) if (d.y <= y + 0.45 && d.y > f && Math.hypot(x - d.x, z - d.z) < d.r) { f = d.y; flat = true; }
   return { y: f, flat };
 }
+const headIn = (L, x, y, z) => L.boxes.some(b => x > b.x0 - R + 0.01 && x < b.x1 + R - 0.01 && z > b.z0 - R + 0.01 && z < b.z1 + R - 0.01 && y < b.y0 - 0.01 && y + H > b.y0 + 0.03);
+/* keep whichever half of a step does not climb, so you slide along the edge instead of sticking to it */
+function noHigher(L, p, x, z) {
+  const h = height(L, x, z) + 1e-4;
+  if (height(L, p[0], z) <= h) p[2] = z; else if (height(L, x, p[2]) <= h) p[0] = x; else { p[0] = x; p[2] = z; }
+}
+/* is there room to stand with your feet at this height */
+const roomAbove = (L, x, top, z) => !L.boxes.some(b => x > b.x0 - R + 0.05 && x < b.x1 + R - 0.05 && z > b.z0 - R + 0.05 && z < b.z1 + R - 0.05 && b.y0 < top + H && b.y1 > top + 0.45);
 /* push out of everything solid sideways; remembers the wall touched: normal and how high it goes */
-function pushOut(L, p) {
+function pushOut(L, p, was) {          /* was: where he was an instant ago */
   let wall = null; const [x, y, z] = p, hit = (nx, nz, top, arena) => { if (!wall || top > wall.top) wall = { n: [nx, nz], top, arena: !!arena }; };
   const lim = HALF - R;
   if (p[0] > lim) { p[0] = lim; hit(-1, 0, WALL, true); } if (p[0] < -lim) { p[0] = -lim; hit(1, 0, WALL, true); }
@@ -184,8 +192,21 @@ function pushOut(L, p) {
     if (y >= b.y1 - 0.45 && p[0] > b.x0 && p[0] < b.x1 && p[2] > b.z0 && p[2] < b.z1) continue;
     const dx0 = p[0] - (b.x0 - R), dx1 = (b.x1 + R) - p[0], dz0 = p[2] - (b.z0 - R), dz1 = (b.z1 + R) - p[2];
     if (dx0 <= 0 || dx1 <= 0 || dz0 <= 0 || dz1 <= 0) continue;
-    /* coming up into the underside of a floating slab: you bump your head */
-    if (b.y0 > y && y + H - b.y0 < 0.6 && b.y0 - H >= height(L, p[0], p[2])) { p[1] = b.y0 - H; pushOut.bonk = true; continue; }
+    if (was) {
+      const over = was[0] > b.x0 - R + 1e-6 && was[0] < b.x1 + R - 1e-6 && was[2] > b.z0 - R + 1e-6 && was[2] < b.z1 + R - 1e-6, clear = !over || was[1] >= b.y1 - 0.45 || was[1] + H <= b.y0 + 0.02;
+      /* rising into something: you stop there, rather than being snapped down below it */
+      if (over && was[1] + H <= b.y0 + 0.02 && p[1] > was[1]) { p[1] = was[1]; pushOut.bonk = true; continue; }
+      /* suddenly deep inside something you were clear of (your head under a low ledge): stay where you were. Never
+         throw him out of the far side */
+      if (clear && Math.min(dx0, dx1, dz0, dz1) > 0.3) { const mx = was[0] - p[0], mz = was[2] - p[2]; p[0] = was[0]; p[2] = was[2]; if (mx || mz) { if (Math.abs(mx) > Math.abs(mz)) hit(Math.sign(mx), 0, b.y1); else hit(0, Math.sign(mz), b.y1); } continue; }
+    }
+    /* coming up into the underside of a floating slab: you bump your head (the computer players still use the old rule) */
+    if (!was && b.y0 > y && y + H - b.y0 < 0.6 && b.y0 - H >= height(L, p[0], p[2])) { p[1] = b.y0 - H; pushOut.bonk = true; continue; }
+    if (was && b.y0 > y && was[0] > b.x0 - R && was[0] < b.x1 + R && was[2] > b.z0 - R && was[2] < b.z1 + R) {          /* under it already: it is a ceiling, never a wall */
+      if (b.y0 - H >= height(L, p[0], p[2])) p[1] = b.y0 - H;
+      else if (height(L, p[0], p[2]) > height(L, was[0], was[2]) + 1e-4) noHigher(L, p, was[0], was[2]);          /* no room to duck: no further uphill, though you can always go back */
+      pushOut.bonk = true; continue;
+    }
     const m = Math.min(dx0, dx1, dz0, dz1);
     if (m === dx0) { p[0] = b.x0 - R; hit(-1, 0, b.y1); } else if (m === dx1) { p[0] = b.x1 + R; hit(1, 0, b.y1); } else if (m === dz0) { p[2] = b.z0 - R; hit(0, -1, b.y1); } else { p[2] = b.z1 + R; hit(0, 1, b.y1); }
   }
@@ -331,9 +352,9 @@ function step(G, inp, dt) {
   /* just climbed up, and still holding the way you climbed: you stop at the far edge instead of running straight off.
      Let go, turn, jump or slide and you are free */
   if (p.perch && !(p.grounded && !inp.jump && !inp.slide && !inp.roll && wx * p.perch.x + wz * p.perch.z > 0.5 && Math.abs(p.pos[1] - p.perch.y) < 0.15)) p.perch = null;
-  const fromX = p.pos[0], fromZ = p.pos[2];
+  const fromX = p.pos[0], fromY = p.pos[1], fromZ = p.pos[2];
 
-  for (let i = 0; i < steps; i++) { p.pos[0] += v[0] * dt / steps; p.pos[2] += v[2] * dt / steps; p.pos[1] += v[1] * dt / steps; pushOut.bonk = false; const w = pushOut(L, p.pos); if (w) wall = w; if (pushOut.bonk && v[1] > 0) v[1] = 0; }
+  for (let i = 0; i < steps; i++) { p.pos[0] += v[0] * dt / steps; p.pos[2] += v[2] * dt / steps; p.pos[1] += v[1] * dt / steps; pushOut.bonk = false; const at = p.pos.slice(); at[0] -= v[0] * dt / steps; at[1] -= v[1] * dt / steps; at[2] -= v[2] * dt / steps; const w = pushOut(L, p.pos, inp.hands ? at : null); if (w) wall = w; if (pushOut.bonk && v[1] > 0) v[1] = 0; }
 
   if (p.perch) {          /* each way on its own, so you can still walk along a wall */
     const holds = (x, z) => floorAt(L, x + p.perch.x * 0.45, z + p.perch.z * 0.45, p.pos[1] + 0.3).y > p.perch.y - 0.5;          /* toes short of the edge */
@@ -361,10 +382,13 @@ function step(G, inp, dt) {
   } else p.stick = 0;
   if (p.climbing) {
     /* near the top: haul yourself over. The arena walls have no top you can get onto */
-    if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: M.mantle + 0.22 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
-    else if (p.wall.arena && p.pos[1] > WALL - 1.4) { p.pos[1] = WALL - 1.4; v[1] = 0; }
+    if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena && inp.hands && !roomAbove(L, p.pos[0] - p.wall.n[0] * 1.15, p.wall.top, p.pos[2] - p.wall.n[1] * 1.15)) v[1] = 0;          /* something hangs over the top: no way up here */
+    else if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: M.mantle + 0.22 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
+    else if (p.wall.arena && p.pos[1] > WALL - 1.4) { p.pos[1] = Math.max(WALL - 1.4, p.pos[1] - 5 * dt); v[1] = 0; }          /* eased down, not snapped */
     else if (!wall) p.climbing = false;
   }
+  /* rising ground or a fresh hand-hold must not put your head up inside a ledge: you stop short of it instead */
+  if (inp.hands && headIn(L, p.pos[0], p.pos[1], p.pos[2]) && !headIn(L, fromX, fromY, fromZ) && height(L, p.pos[0], p.pos[2]) >= height(L, fromX, fromZ)) {          /* downhill is always open: it is the way out */ noHigher(L, p.pos, fromX, fromZ); p.pos[1] = Math.max(fromY, height(L, p.pos[0], p.pos[2])); if (v[1] > 0) v[1] = 0; if (floorAt(L, fromX, fromZ, fromY).y > fromY - 0.05) p.grounded = true; }
 }
 const API = { newPlayer, fling, makeMap, SHAPES, MARKS, WONDERS, WORLDS, MAPS, LAYOUTS, worldOf, layoutOf, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
 if (typeof module !== 'undefined') module.exports = API; else root.Arena = API;

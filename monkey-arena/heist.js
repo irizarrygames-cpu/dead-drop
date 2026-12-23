@@ -1048,7 +1048,7 @@ function step(H, pin, dt) {
     const p = a.G.p, q = b.G.p; if (a.remote || b.remote || p.climbing || q.climbing || p.mantle || q.mantle) continue;
     let dx = q.pos[0] - p.pos[0], dz = q.pos[2] - p.pos[2]; const d = Math.hypot(dx, dz);
     if (d >= 1.25 || Math.abs(q.pos[1] - p.pos[1]) > 1.3) continue;
-    if (d < 0.01) { dx = 1; dz = 0; } const push = (1.25 - d) * Math.min(1, dt * 14) / 2 / (d || 1);
+    if (d < 0.01) { dx = 1; dz = 0; } const push = (1.25 - d) * Math.min(1, dt * 14) / 2 / (d < 0.01 ? 1 : d);          /* never divide by next to nothing: it flung them out of the world */
     p.pos[0] -= dx * push; p.pos[2] -= dz * push; q.pos[0] += dx * push; q.pos[2] += dz * push;
   }
   H.gorilla = H.gorillas[(H.beat = (H.beat || 0) + 1) % H.gorillas.length]; stepSupply(H, dt); H.gorilla = H.gorillas[0];          /* traps work on whichever of them walks in */
