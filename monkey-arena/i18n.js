@@ -406,6 +406,12 @@ BACK UP|后退|पीछे|RETROCEDER|RECULER|للخلف|পেছনে|RECUAR
 LEFT|左|बाएँ|IZQUIERDA|GAUCHE|يسار|বামে|ESQUERDA
 RIGHT|右|दाएँ|DERECHA|DROITE|يمين|ডানে|DIREITA
 SPRINT|冲刺|तेज़ दौड़|CORRER|SPRINT|ركض سريع|দৌড়|CORRER
+In winter and summer, press B to throw snowballs or water balloons. In spring, find the hidden eggs for coins.|冬天和夏天按 B 扔雪球或水球。春天寻找藏起来的彩蛋赚金币。|सर्दी और गर्मी में B दबाकर बर्फ़ के गोले या पानी के गुब्बारे फेंको। वसंत में छुपे अंडे ढूँढकर सिक्के पाओ।|En invierno y verano, pulsa B para lanzar bolas de nieve o globos de agua. En primavera, busca los huevos escondidos para ganar monedas.|En hiver et en été, appuie sur B pour lancer boules de neige ou bombes à eau. Au printemps, trouve les oeufs cachés pour des pièces.|في الشتاء والصيف اضغط B لرمي كرات الثلج أو بالونات الماء. في الربيع ابحث عن البيض المخفي لكسب العملات.|শীতে আর গ্রীষ্মে B চেপে বরফের গোলা বা জলের বেলুন ছোঁড়ো। বসন্তে লুকানো ডিম খুঁজে কয়েন জেতো।|No inverno e no verão, aperte B para jogar bolas de neve ou balões de água. Na primavera, ache os ovos escondidos para ganhar moedas.
+SNOWBALL|雪球|बर्फ़ गोला|BOLA DE NIEVE|BOULE DE NEIGE|كرة ثلج|বরফ গোলা|BOLA DE NEVE
+BALLOON|水球|गुब्बारा|GLOBO|BOMBE À EAU|بالون|বেলুন|BALÃO
+EGG FOUND|找到彩蛋|अंडा मिला|HUEVO ENCONTRADO|OEUF TROUVÉ|وجدت بيضة|ডিম পাওয়া গেছে|OVO ENCONTRADO
+EVERY EGG FOUND!|彩蛋全部找到！|सारे अंडे मिल गए!|¡TODOS LOS HUEVOS!|TOUS LES OEUFS !|وجدت كل البيض!|সব ডিম পাওয়া গেছে!|TODOS OS OVOS!
+SPLASH|投掷|फेंको|LANZAR BOLA|LANCER BOULE|رمي الكرة|ছোঁড়া|ARREMESSAR
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}

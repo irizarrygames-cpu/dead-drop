@@ -3,7 +3,7 @@
 (function (root) {
 const DEFAULTS = { music: 0.8, sfx: 1, sens: 1, size: 1, low: false, blind: false, mini: true, keys: {}, pos: {} };
 /* what can be moved to another key, and where it is to begin with */
-const ACTIONS = [['FORWARD', 'KeyW'], ['BACK UP', 'KeyS'], ['LEFT', 'KeyA'], ['RIGHT', 'KeyD'], ['JUMP', 'Space'], ['SPRINT', 'ShiftLeft'], ['SLIDE', 'KeyC'], ['ROLL', 'KeyQ'], ['EMOTE', 'KeyE'], ['PEEL', 'KeyG'], ['GORILLA HERE!', 'KeyZ'], ['HELP!', 'KeyX']];
+const ACTIONS = [['FORWARD', 'KeyW'], ['BACK UP', 'KeyS'], ['LEFT', 'KeyA'], ['RIGHT', 'KeyD'], ['JUMP', 'Space'], ['SPRINT', 'ShiftLeft'], ['SLIDE', 'KeyC'], ['ROLL', 'KeyQ'], ['EMOTE', 'KeyE'], ['PEEL', 'KeyG'], ['GORILLA HERE!', 'KeyZ'], ['HELP!', 'KeyX'], ['SPLASH', 'KeyB']];
 let data = null;
 function load() {
   if (data) return data;

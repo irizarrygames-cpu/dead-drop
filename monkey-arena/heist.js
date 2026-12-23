@@ -32,7 +32,7 @@ const PACE = { swat: 0.85, slam: 0.45, grab: 0.55, spin: 0.85, rock: 0.7, clap: 
 const windOf = g => (g.player ? (g.state === 'slam' && g.v === 2 ? PWIND.pound : PWIND[g.state]) : WIND[g.state]) || 0;
 /* what the owner of a room can change. Anything odd falls back to the usual game */
 const CHOICES = { goal: [5, 10, 15, 20], time: [120, 240, 360, 480], crates: [1, 0] };
-const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, lively: o && o.lively ? 1 : 0, build: o && o.build ? o.build : null, mode: o && Modes.LIST.some(m => m.id === o.mode) ? o.mode : null, level: o && (o.level === 0 || o.level === 2) ? o.level : 1, pick: o && o.pick ? 1 : 0, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1 });          /* fill 0: online, only the people who are there */
+const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, season: o && ['winter', 'spring', 'summer', 'autumn'].includes(o.season) ? o.season : null, lively: o && o.lively ? 1 : 0, build: o && o.build ? o.build : null, mode: o && Modes.LIST.some(m => m.id === o.mode) ? o.mode : null, level: o && (o.level === 0 || o.level === 2) ? o.level : 1, pick: o && o.pick ? 1 : 0, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1 });          /* fill 0: online, only the people who are there */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -117,10 +117,11 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   }
   H.hides = hidingPlaces(L, seed, home); H.goldT = 20; H.props = boulders(L, seed, home); H.felled = []; H.gorilla.prop = null; H.gorilla.rageT = 0;
   H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0, rock: 0, clap: 0, charge: 0 }, walked: 99, denied: 0, special: 15, camp: 0, outside: 0, leaving: false, tools: [], toolCd: [0, 0], inv: [], useT: 0, power: null, powerT: 0, blind: 0, mud: 1, mudT: 0, v: 0, combo: 0, comboT: 0, heavy: 0, queued: null, queuedT: 0, turbo: 0, rage: 0, xray: 0 });
-  H.gorillas = [H.gorilla]; Modes.setup(H, A);
+  H.gorillas = [H.gorilla]; H.season = set.season; H.balls = []; Modes.setup(H, A);
   if (set.build) Features.custom(H, set.build);
   else if (set.lively) Features.build(H);
   else { L.pads = []; L.zips = []; L.vines = []; H.tunnels = []; H.bridges = []; H.event = null; }
+  H.eggs = set.season === 'spring' && !set.mode ? eggs(H.L, seed, home) : [];
   talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
 }
@@ -578,6 +579,46 @@ function stepTricks(H, dt) {
     }
   }
 }
+/* ---------- the season's games: snowballs or water balloons to throw, eggs to find ---------- */
+const BALL = 5;          /* seconds between throws */
+function eggs(L, seed, home) {
+  const R = A.rng(seed * 89 + 3), out = [];
+  for (let i = 0; i < 300 && out.length < 10; i++) {
+    const a = R() * TAU, d = 14 + R() * 56, x = Math.cos(a) * d, z = Math.sin(a) * d, y = A.height(L, x, z);
+    if (A.floorAt(L, x, z, 40).y - y > 0.2 || (L.lava !== null && y < L.lava + 0.4) || (L.water !== null && y < L.water) || Math.hypot(x - home.x, z - home.z) < 9 || out.some(o => Math.hypot(o.x - x, o.z - z) < 8)) continue;
+    out.push({ x, y, z, got: false });
+  }
+  return out;
+}
+function splash(H, id, yaw) {
+  const c = H.chimps[id]; if (!c || !['winter', 'summer'].includes(H.season) || c.state !== 'alive' || H.phase !== 'play' || H.hold > 0 || c.ballCd > 0) return false;
+  const p = c.G.p.pos, f = ahead(Number.isFinite(yaw) ? yaw : c.G.p.face, 1);
+  let vel = [f[0] * 22, 6, f[1] * 22];
+  /* it curves to whoever you are looking at, gorilla first */
+  for (const q of [...H.gorillas.map(g => [g.pos[0], g.pos[1] + 4, g.pos[2]]), ...H.chimps.filter(o => o !== c && o.state === 'alive').map(o => [o.G.p.pos[0], o.G.p.pos[1] + 0.8, o.G.p.pos[2]])]) {
+    const d = dist(p, q); if (d > 2 && d < 28 && Math.abs(wrap(faceTo(p, q) - (Number.isFinite(yaw) ? yaw : c.G.p.face))) < 0.3) { const t = clamp(d / 24, 0.25, 1.1); vel = [(q[0] - p[0]) / t, (q[1] - p[1] - 1.2) / t + 9 * t, (q[2] - p[2]) / t]; break; }
+  }
+  c.ballCd = BALL; H.balls.push({ pos: [p[0], p[1] + 1.2, p[2]], vel, by: id, t: 0 }); H.events.push({ k: 'splash', id, pos: p.slice() }); return true;
+}
+function stepSeason(H, dt) {
+  for (const c of H.chimps) c.ballCd = Math.max(0, (c.ballCd || 0) - dt);
+  for (let i = H.balls.length - 1; i >= 0; i--) {
+    const b = H.balls[i]; b.t += dt; b.vel[1] -= 18 * dt; for (let k = 0; k < 3; k++) b.pos[k] += b.vel[k] * dt;
+    let hit = b.pos[1] <= A.floorAt(H.L, b.pos[0], b.pos[2], b.pos[1] + 0.5).y || b.t > 3 || Math.abs(b.pos[0]) > A.HALF || Math.abs(b.pos[2]) > A.HALF;
+    for (const g of H.gorillas) if (!hit && Math.hypot(b.pos[0] - g.pos[0], b.pos[2] - g.pos[2]) < 2.3 && b.pos[1] - g.pos[1] > 0 && b.pos[1] - g.pos[1] < 8) {          /* a face full: he flinches and drags his feet, not too often */
+      hit = true; if (!(g.wet > H.t) && ['guard', 'chase'].includes(g.state)) { g.wet = H.t + 6; setState(g, 'slip'); g.daze = 0.45; g.vel = [0, 0, 0]; g.mud = 0.7; g.mudT = 2; }
+    }
+    if (!hit) for (const c of H.chimps) if (c.id !== b.by && c.state === 'alive' && Math.hypot(b.pos[0] - c.G.p.pos[0], b.pos[2] - c.G.p.pos[2]) < 1 && Math.abs(b.pos[1] - c.G.p.pos[1] - 0.8) < 1.1) { hit = true; launch(H, c, b.vel[0] * 0.2, 4, b.vel[2] * 0.2, 0.2); if (!c.player) splash(H, c.id, faceTo(c.G.p.pos, H.chimps[b.by].G.p.pos)); break; }          /* and they throw one back */
+    if (hit) { H.events.push({ k: 'splat', pos: b.pos.slice() }); H.balls.splice(i, 1); }
+  }
+  /* now and then a computer chimp cannot resist */
+  if (H.season === 'winter' || H.season === 'summer') for (const c of H.chimps) if (!c.player && c.state === 'alive' && !c.carry && H.rand() < dt * 0.05) splash(H, c.id, faceTo(c.G.p.pos, H.gorilla.pos));
+  H.eggs.forEach((e, i) => {
+    if (e.got) return;
+    const c = H.chimps.find(c => c.state === 'alive' && c.player && Math.hypot(c.G.p.pos[0] - e.x, c.G.p.pos[2] - e.z) < 1.7 && Math.abs(c.G.p.pos[1] - e.y) < 2.5);
+    if (c) { e.got = true; H.events.push({ k: 'egg', id: c.id, n: H.eggs.filter(q => q.got).length, pos: [e.x, e.y, e.z] }); }
+  });
+}
 function revive(H, c, at) {
   const where = at || c.spawn, p = c.G.p = A.newPlayer(where); p.face = faceTo(where, H.pile); c.state = 'alive'; c.mash = 0; c.fell = null; c.help = 0; if (at) c.immune = 2; if (c.remote) H.out.push({ to: c.id, k: 'revive', pos: at ? at.slice() : null });
   H.events.push({ k: 'revive', id: c.id, saved: !!at }); talk(H, c, 'back', 0.6);
@@ -980,7 +1021,7 @@ function step(H, pin, dt) {
     for (const g of H.gorillas) { H.gorilla = g; stepTricks(H, dt / (g === H.gorillas[0] ? 1 : 1e9)); stepStrength(H, dt); if (!H.frozen) stepGorilla(H, dt); }
     H.gorilla = H.gorillas[0];
   } else { stepTricks(H, dt); stepStrength(H, dt); if (!H.frozen) stepGorilla(H, dt); }
-  stepLoose(H, dt);
+  stepLoose(H, dt); stepSeason(H, dt);
   Features.stepBridges(H, dt);
   Features.stepEvent(H, dt, (c, dx, dz) => smack(H, c, dx, dz, 17, 11), (g, secs) => { if (['guard', 'chase'].includes(g.state)) { setState(g, 'slip'); g.daze = secs; g.vel = [0, 0, 0]; g.mark = null; } });
   Modes.step(H, dt, H.events.slice(before), A);
@@ -999,6 +1040,6 @@ function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 /* how good the computer gorilla is, by the difficulty you pick: easy, normal, hard. None of it touches a person playing him */
 const SMART = [{ run: 1, leap: 4.5, back: false, respawn: 1, goal: 10, time: 240 }, { run: 1.13, leap: 3.8, back: true, respawn: 1, goal: 10, time: 105 }, { run: 1.24, leap: 2.8, back: true, respawn: 1.6, goal: 12, time: 115 }];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
-const API = { smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);
