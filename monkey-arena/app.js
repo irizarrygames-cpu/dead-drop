@@ -600,6 +600,7 @@ function buildWorld(L) {
 
   /* the things to climb */
   L.boxes.forEach((b, n) => {
+    if (b.plank || b.made) return;          /* these come and go: drawn as they are, each frame */
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, k = b.kind;
     const body = (col, mat, lid) => { s.box([cx, (b.y0 + b.y1 - lid) / 2, cz], [w, b.y1 - lid - b.y0, d], col, mat); };
     const cap = (col, mat, thick, lip) => s.box([cx, b.y1 - thick / 2, cz], [w + lip, thick, d + lip], col, mat);
@@ -768,6 +769,9 @@ function react(e) {
   if (e.k === 'roll') { beep(420, 110, 0.22, 'sawtooth', 0.05); puff(12, 'dust', 5, 1); puff(5, 'grass', 4, 3); }
   if (e.k === 'slideEnd') { held.slide = false; document.getElementById('slide').classList.remove('on'); puff(5); }
   if (e.k === 'lava') { beep(120, 700, 0.35, 'sawtooth', 0.12); puff(16, 'spark', 6, 7, 0.6); puff(10, 'dust', 4, 3); shake = Math.max(shake, 0.6); }
+  if (e.k === 'pad') { beep(200, 1100, 0.3, 'triangle', 0.14); puff(14, 'spark', 4, 9, 0.6); shake = Math.max(shake, 0.3); }
+  if (e.k === 'zip') { beep(300, 900, 0.5, 'sawtooth', 0.07); }
+  if (e.k === 'vine') { beep(260, 640, 0.25, 'triangle', 0.1); puff(10, 'grass', 4, 4); }
   if (e.k === 'boost') { beep(200, 900, 0.22, 'square', 0.05); shake = Math.max(shake, 0.25); }
   if (e.k === 'air') { puff(10, 'grass', 4, 3); puff(6, 'white', 2, 1, 0.3); }
   if (e.k === 'grab') { beep(120, 60, 0.1, 'sine', 0.22); puff(6, 'stone', 2, 1, 0.5); }
@@ -891,7 +895,7 @@ function render(dt, p) {
   const th = Math.tan(fov / 2);
   gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uFog'), T.fog); gl.uniform3fv(skyProg.u('uTop'), T.sky); gl.uniform3fv(skyProg.u('uCloud'), T.cloud); gl.uniform1f(skyProg.u('uStars'), T.stars || 0); gl.uniform1f(skyProg.u('uMoon'), T.moon || 0); gl.uniform1f(skyProg.u('uPlanet'), T.planet || 0); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
-  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
+  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
   draw(world.ground);
   drawMotes(eye); drawSeason(eye); draw(world.deco[0]); draw(world.deco[1 + (Math.floor(clock * 2.5) & 1)]);
   emoteFloor();

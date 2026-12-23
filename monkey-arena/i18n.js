@@ -264,6 +264,36 @@ He is awake! When the ground turns red, get out or roll with Q|他醒了！地�
 He is awake! When the ground turns red, get out or tap ROLL|他醒了！地面变红时快躲开，或点翻滚|वो जाग गया! ज़मीन लाल हो तो हटो या ROLL दबाओ|¡Despertó! Si el suelo se pone rojo, sal o toca RODAR|Il est réveillé ! Sol rouge : sors ou touche ROULADE|لقد استيقظ! إذا احمرّت الأرض فاخرج أو المس التدحرج|সে জেগেছে! মাটি লাল হলে সরো বা ROLL চাপো|Ele acordou! Chão vermelho: saia ou toque em ROLAR
 Well done. You are ready. Press MENU|做得好。你准备好了。按菜单|शाबाश। तुम तैयार हो। MENU दबाओ|Bien hecho. Estás listo. Pulsa MENÚ|Bravo. Tu es prêt. Appuie sur MENU|أحسنت. أنت جاهز. اضغط القائمة|দারুণ। তুমি তৈরি। MENU চাপো|Muito bem. Você está pronto. Aperte MENU
 Well done. You are ready. Tap MENU|做得好。你准备好了。点菜单|शाबाश। तुम तैयार हो। MENU दबाओ|Bien hecho. Estás listo. Toca MENÚ|Bravo. Tu es prêt. Touche MENU|أحسنت. أنت جاهز. المس القائمة|দারুণ। তুমি তৈরি। MENU চাপো|Muito bem. Você está pronto. Toque em MENU
+COCONUTS ARE FALLING!|椰子掉下来了！|नारियल गिर रहे हैं!|¡CAEN COCOS!|DES NOIX DE COCO TOMBENT !|جوز الهند يتساقط!|নারকেল পড়ছে!|COCOS CAINDO!
+THE VOLCANO IS ERUPTING!|火山喷发了！|ज्वालामुखी फट रहा है!|¡EL VOLCÁN ENTRA EN ERUPCIÓN!|LE VOLCAN ENTRE EN ÉRUPTION !|البركان يثور!|আগ্নেয়গিরি জেগেছে!|O VULCÃO ENTROU EM ERUPÇÃO!
+METEOR SHOWER!|流星雨！|उल्का वर्षा!|¡LLUVIA DE METEOROS!|PLUIE DE MÉTÉORES !|وابل نيازك!|উল্কাবৃষ্টি!|CHUVA DE METEOROS!
+GUMBALL STORM!|口香糖球风暴！|गमबॉल तूफ़ान!|¡TORMENTA DE CHICLES!|TEMPÊTE DE BONBONS !|عاصفة علكة!|গামবল ঝড়!|TEMPESTADE DE CHICLETES!
+ROCKSLIDE!|山崩！|चट्टानें गिर रही हैं!|¡DERRUMBE!|ÉBOULEMENT !|انهيار صخري!|পাথর ধস!|DESLIZAMENTO!
+AVALANCHE!|雪崩！|हिमस्खलन!|¡AVALANCHA!|AVALANCHE !|انهيار ثلجي!|তুষারধস!|AVALANCHE!
+TRAFFIC!|车流来了！|ट्रैफ़िक!|¡TRÁFICO!|CIRCULATION !|زحمة سير!|গাড়ি আসছে!|TRÂNSITO!
+TUMBLEWEEDS!|风滚草！|लुढ़कती झाड़ियाँ!|¡PLANTAS RODADORAS!|BUISSONS ROULANTS !|أعشاب متدحرجة!|গড়ানো ঝোপ!|BOLAS DE FENO!
+A GHOSTLY FOG ROLLS IN|幽灵般的雾气袭来|भूतिया कोहरा छा रहा है|LLEGA UNA NIEBLA FANTASMAL|UN BROUILLARD FANTÔME ARRIVE|ضباب شبحي يقترب|ভুতুড়ে কুয়াশা নামছে|UMA NÉVOA FANTASMA CHEGA
+SEA MIST!|海雾！|समुद्री धुंध!|¡BRUMA MARINA!|BRUME DE MER !|ضباب البحر!|সাগরের কুয়াশা!|NÉVOA DO MAR!
+NEW MAPS|换一批地图|नए नक्शे|OTROS MAPAS|AUTRES CARTES|خرائط أخرى|নতুন ম্যাপ|OUTROS MAPAS
+LEVEL BUILDER|关卡编辑器|लेवल बिल्डर|CREADOR DE NIVELES|ÉDITEUR DE NIVEAUX|صانع المراحل|লেভেল বিল্ডার|CRIADOR DE FASES
+Make your own map and play it.|制作自己的地图并游玩。|अपना नक्शा बनाओ और खेलो।|Crea tu propio mapa y juégalo.|Crée ta carte et joue-la.|اصنع خريطتك والعبها.|নিজের ম্যাপ বানিয়ে খেলো।|Crie seu mapa e jogue.
+WIDE WALL|横墙|चौड़ी दीवार|MURO ANCHO|MUR LARGE|جدار عرضي|আড়াআড়ি দেয়াল|MURO LARGO
+DEEP WALL|竖墙|गहरी दीवार|MURO LARGO|MUR PROFOND|جدار طولي|লম্বালম্বি দেয়াল|MURO FUNDO
+TOWER|高塔|मीनार|TORRE|TOUR|برج|টাওয়ার|TORRE
+PLATFORM|平台|चबूतरा|PLATAFORMA|PLATEFORME|منصة|মঞ্চ|PLATAFORMA
+TREE|树|पेड़|ÁRBOL|ARBRE|شجرة|গাছ|ÁRVORE
+BARREL|木桶|ड्रम|BARRIL|TONNEAU|برميل|পিপে|BARRIL
+BUSH|灌木|झाड़ी|ARBUSTO|BUISSON|شجيرة|ঝোপ|ARBUSTO
+BOULDER|巨石|चट्टान|ROCA|ROCHER|صخرة|পাথর|PEDRA
+LOG|木头|लट्ठा|TRONCO|TRONC|جذع|কাঠের গুঁড়ি|TRONCO
+JUMP PAD|弹跳垫|उछाल पैड|TRAMPOLÍN|TREMPLIN|منصة قفز|লাফানোর প্যাড|TRAMPOLIM
+VINE|藤蔓|बेल|LIANA|LIANE|كرمة|লতা|CIPÓ
+ZIPLINE|滑索|ज़िपलाइन|TIROLESA|TYROLIENNE|حبل انزلاق|জিপলাইন|TIROLESA
+ERASE|擦除|मिटाओ|BORRAR|GOMME|ممحاة|মুছো|APAGAR
+WORLD|世界|दुनिया|MUNDO|MONDE|العالم|দুনিয়া|MUNDO
+PLAY IT|开始游玩|खेलो|JUGARLO|JOUER|العبها|খেলো|JOGAR
+CLEAR ALL|全部清除|सब साफ़ करो|BORRAR TODO|TOUT EFFACER|مسح الكل|সব মুছো|LIMPAR TUDO
+TAP AGAIN TO CLEAR|再点一次清除|साफ़ करने के लिए फिर दबाओ|TOCA OTRA VEZ PARA BORRAR|TOUCHE ENCORE POUR EFFACER|المس مجددًا للمسح|মুছতে আবার চাপো|TOQUE DE NOVO PARA LIMPAR
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}

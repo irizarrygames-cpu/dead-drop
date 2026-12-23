@@ -207,6 +207,22 @@ function step(G, inp, dt) {
   if (p.stuck > 0) { p.stuck = Math.max(0, p.stuck - dt); inp = { yaw: inp.yaw }; v[0] = v[2] = 0; }
   if (p.hurt > 0) { p.hurt = Math.max(0, p.hurt - dt); inp = { yaw: inp.yaw }; p.lock = Math.max(p.lock, 0.03); if (p.grounded) { const k = Math.exp(-4 * dt); v[0] *= k; v[2] *= k; } }
   const say = (k, more) => G.events.push(Object.assign({ k }, more));
+  /* riding a zipline: hang on until the far end, or jump off */
+  if (p.zip) {
+    const z = p.zip; z.t += dt * 24 / z.len; const k = Math.min(1, z.t);
+    for (let i = 0; i < 3; i++) p.pos[i] = z.a[i] + (z.b[i] - z.a[i]) * k - (i === 1 ? 1.9 : 0);
+    p.pos[1] = Math.max(p.pos[1], height(L, p.pos[0], p.pos[2])); p.vel = [(z.b[0] - z.a[0]) / z.len * 24, 0, (z.b[2] - z.a[2]) / z.len * 24]; p.face = Math.atan2(-p.vel[0], -p.vel[2]); p.grounded = false; p.airT = 0;
+    const off = !!inp.jump && !p.jumpHeld; p.jumpHeld = !!inp.jump;
+    if (k >= 1 || off) { p.zip = null; p.zipCool = 1.2; p.vel = [p.vel[0] * 0.6, off ? 9 : 3, p.vel[2] * 0.6]; }
+    return;
+  }
+  p.zipCool = Math.max(0, (p.zipCool || 0) - dt); p.padCool = Math.max(0, (p.padCool || 0) - dt); p.vineCool = Math.max(0, (p.vineCool || 0) - dt);
+  if (p.hurt <= 0 && !p.climbing && !p.mantle) {
+    if (p.padCool <= 0) for (const q of L.pads || []) if (Math.hypot(p.pos[0] - q.x, p.pos[2] - q.z) < 1.7 && p.pos[1] - q.y < 0.9 && p.pos[1] - q.y > -0.5) { p.padCool = 0.7; v[1] = 22; p.grounded = false; p.coyote = 0; p.sliding = false; p.airRolled = false; say('pad', { pos: [q.x, q.y, q.z] }); break; }
+    if (p.zipCool <= 0) for (const z of L.zips || []) for (const [a, b] of [[z.a, z.b], [z.b, z.a]]) if (!p.zip && Math.hypot(p.pos[0] - a[0], p.pos[2] - a[2]) < 1.6 && Math.abs(p.pos[1] - (a[1] - 2.2)) < 2) { p.zip = { a, b, t: 0, len: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1 }; say('zip'); }
+    if (p.vineCool <= 0 && !p.grounded) for (const q of L.vines || []) if (Math.hypot(p.pos[0] - q.x, p.pos[2] - q.z) < 1.7 && p.pos[1] < q.y && p.pos[1] > q.y - 3.4) { p.vineCool = 1; const fx = -Math.sin(p.face), fz = -Math.cos(p.face); v[0] = fx * 20; v[2] = fz * 20; v[1] = 13; p.airRolled = false; p.flip = 0.45; say('vine'); break; }
+    if (p.zip) return;
+  }
   const jumpP = !!inp.jump && !p.jumpHeld, slideP = !!inp.slide && !p.slideHeld; p.jumpHeld = !!inp.jump; p.slideHeld = !!inp.slide;
   const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0);
   let wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0); let wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; wl = 1; }

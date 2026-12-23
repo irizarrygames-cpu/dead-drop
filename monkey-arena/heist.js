@@ -6,6 +6,7 @@
 const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena;
 const { ITEMS, TOOLS } = typeof module !== 'undefined' ? require('./items.js') : root.Items;
 const Modes = typeof module !== 'undefined' ? require('./modes.js') : root.Modes;
+const Features = typeof module !== 'undefined' ? require('./features.js') : root.Features;
 const RULES = { goal: 10, time: 240, final: 60, respawn: 6, homeR: 7, pileR: 3.2, leash: 46, size: 4.3, walk: 9.7, run: 14.2, turn: 4.2, pry: 1.625, rest: 0.95, carry: 11.9, again: 4 };
 /* a person's gorilla: every attack has its own recovery and costs breath. Breath comes back fast on the move and
    slowly standing still, and swinging again without having moved costs much more. */
@@ -31,7 +32,7 @@ const PACE = { swat: 0.85, slam: 0.45, grab: 0.55, spin: 0.85, rock: 0.7, clap: 
 const windOf = g => (g.player ? (g.state === 'slam' && g.v === 2 ? PWIND.pound : PWIND[g.state]) : WIND[g.state]) || 0;
 /* what the owner of a room can change. Anything odd falls back to the usual game */
 const CHOICES = { goal: [5, 10, 15, 20], time: [120, 240, 360, 480], crates: [1, 0] };
-const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, mode: o && Modes.LIST.some(m => m.id === o.mode) ? o.mode : null, level: o && (o.level === 0 || o.level === 2) ? o.level : 1, pick: o && o.pick ? 1 : 0, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1 });          /* fill 0: online, only the people who are there */
+const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, lively: o && o.lively ? 1 : 0, build: o && o.build ? o.build : null, mode: o && Modes.LIST.some(m => m.id === o.mode) ? o.mode : null, level: o && (o.level === 0 || o.level === 2) ? o.level : 1, pick: o && o.pick ? 1 : 0, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1 });          /* fill 0: online, only the people who are there */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -117,6 +118,9 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   H.hides = hidingPlaces(L, seed, home); H.goldT = 20; H.props = boulders(L, seed, home); H.felled = []; H.gorilla.prop = null; H.gorilla.rageT = 0;
   H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0, rock: 0, clap: 0, charge: 0 }, walked: 99, denied: 0, special: 15, camp: 0, outside: 0, leaving: false, tools: [], toolCd: [0, 0], inv: [], useT: 0, power: null, powerT: 0, blind: 0, mud: 1, mudT: 0, v: 0, combo: 0, comboT: 0, heavy: 0, queued: null, queuedT: 0, turbo: 0, rage: 0, xray: 0 });
   H.gorillas = [H.gorilla]; Modes.setup(H, A);
+  if (set.build) Features.custom(H, set.build);
+  else if (set.lively) Features.build(H);
+  else { L.pads = []; L.zips = []; L.vines = []; H.tunnels = []; H.bridges = []; H.event = null; }
   talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
 }
@@ -579,7 +583,7 @@ function sees(H, c) {
   if ((has(g, 'xray') || c.lit) && d < 70) return 90 - d + (c.carry ? 45 : 0);
   if (!g.player && c.carry && d < 60) return 120 - d;          /* a computer gorilla hears his bananas going */
   const front = Math.abs(wrap(faceTo(g.pos, p) - g.face)), loud = Math.hypot(c.G.p.vel[0], c.G.p.vel[2]) > 12.5 || (c.G.p.sliding);
-  const eyes = typeOf(c) === 3 ? 0.68 : 1;
+  const eyes = (typeOf(c) === 3 ? 0.68 : 1) * (Features.foggy(H) ? 0.45 : 1);
   if (!(d < 9 * eyes || (d < 38 * eyes && front < 1.35) || (loud && d < 24 * eyes) || g.mad > 0 && d < 55)) return 0;
   return 60 - d + (c.carry ? 45 : 0) + (dist(p, H.pile) < 9 ? 22 : 0) + (c.player ? 2 : 0) + (g.target === c.id ? 9 : 0);
 }
@@ -967,6 +971,8 @@ function step(H, pin, dt) {
     H.gorilla = H.gorillas[0];
   } else { stepTricks(H, dt); stepStrength(H, dt); if (!H.frozen) stepGorilla(H, dt); }
   stepLoose(H, dt);
+  Features.stepBridges(H, dt);
+  Features.stepEvent(H, dt, (c, dx, dz) => smack(H, c, dx, dz, 17, 11), (g, secs) => { if (['guard', 'chase'].includes(g.state)) { setState(g, 'slip'); g.daze = secs; g.vel = [0, 0, 0]; g.mark = null; } });
   Modes.step(H, dt, H.events.slice(before), A);
   const over = Modes.result(H); if (over) end(H, over);
   flush(H);

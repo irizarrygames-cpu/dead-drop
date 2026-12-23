@@ -87,7 +87,7 @@ window.Menu = (() => {
     } else if (page === 'rules') {
       h += rulesPage();
     } else if (page === 'modes') {
-      h += '<p>' + T('MODES') + '</p><div class="modes">' + Modes.LIST.map(m => '<button data-a="m:' + m.id + '">' + T(m.name) + '<small>' + T(m.about) + (best(m.id) ? ' · ' + T('BEST {0}', best(m.id)) : '') + '</small></button>').join('') + '</div><button data-a="main">' + T('BACK') + '</button>';
+      h += '<p>' + T('MODES') + '</p><div class="modes">' + Modes.LIST.map(m => '<button data-a="m:' + m.id + '">' + T(m.name) + '<small>' + T(m.about) + (best(m.id) ? ' · ' + T('BEST {0}', best(m.id)) : '') + '</small></button>').join('') + '<button data-a="build">' + T('LEVEL BUILDER') + '<small>' + T('Make your own map and play it.') + '</small></button></div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'locker') {
       const chimp = who === 'chimp', look = chimp ? myChimp() : myLook();
       h += '<p>' + T('LOCKER ROOM') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + (chimp ? ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK', 'KNACK'] : ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK']).map((n, i) => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + HeistUI.swatch(i, look[i], chimp) + T(n) + ' <small>' + (i === 5 ? T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) : (look[i] + 1) + '/' + LOOK_N[i]) + '</small></span><button data-a="k:' + i + ':1">▶</button></div>').join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
@@ -144,6 +144,7 @@ window.Menu = (() => {
     if (a === 'random') { fill(); return find(); }
     if (a === 'music') { Music.toggle(); return render(); }
     if (a === 'modes') { page = 'modes'; return render(); }
+    if (a === 'build') return Builder.open();
     if (a.startsWith('m:')) { fill(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginMode(a.slice(2)); return; }
     if (a === 'level') { store.set('bh_level', (level() + 1) % 3); return render(); }
     if (a === 'stopfind') { stopFinding(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; return render(); }
