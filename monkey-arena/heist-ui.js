@@ -324,7 +324,7 @@ window.HeistUI = (() => {
   /* ---------- choosing two tools before the round ---------- */
   let chosen = [], pickShown = '';
   const toolFace = id => { const it = Items.ITEMS[id]; return '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i>'; };
-  function choose(id) {
+  function pickTool(id) {
     if (!(H && H.hold > 0)) return; const at = chosen.indexOf(id);
     if (at >= 0) chosen.splice(at, 1); else { chosen.push(id); if (chosen.length > 2) chosen.shift(); }
     wake(); beep(500 + chosen.length * 220, 800 + chosen.length * 220, 0.08, 'square', 0.08);
@@ -338,7 +338,7 @@ window.HeistUI = (() => {
     if (pickShown !== key) {
       pickShown = key; chosen = []; box.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock();
       box.innerHTML = '<h2></h2><div class="tools">' + Heist.TOOLS[side].map(id => '<button data-id="' + id + '" title="' + esc(Items.ITEMS[id].name) + '">' + toolFace(id) + '<b>' + esc(Items.ITEMS[id].name) + '</b><span>' + esc(itemDoes(id)) + '</span></button>').join('') + '</div>';
-      for (const b of box.querySelectorAll('button')) b.addEventListener('click', () => choose(+b.dataset.id));
+      for (const b of box.querySelectorAll('button')) b.addEventListener('click', () => pickTool(+b.dataset.id));
     }
     const title = chosen.length === 2 && H.hold < 9 && online ? tr('READY! WAITING FOR THE OTHERS') : tr('PICK 2 TOOLS') + ' · ' + Math.ceil(H.hold), h = box.querySelector('h2');
     if (h.textContent !== title) h.textContent = title;
