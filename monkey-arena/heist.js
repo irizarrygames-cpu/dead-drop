@@ -221,7 +221,7 @@ function give(H, c, kind) {
     if (key === 'decoy') for (let i = 0; i < v; i++) H.decoys.push({ by: c.id, pos: p.pos.slice(), face: H.rand() * TAU, t: it.t || 8, stride: 0 });
     if (key === 'blink') { const f = ahead(p.face, v); const x = clamp(p.pos[0] + f[0], -A.HALF + 3, A.HALF - 3), z = clamp(p.pos[2] + f[1], -A.HALF + 3, A.HALF - 3), pos = [x, Math.max(A.floorAt(H.L, x, z, 40).y, p.pos[1]) + 0.3, z]; p.pos = pos.slice(); tell(H, c, {}, pos); }
     if (key === 'launch') { const f = ahead(p.face, 9), vel = [f[0], v, f[1]]; p.vel = vel.slice(); p.pos[1] += 0.3; p.grounded = false; tell(H, c, {}, null, vel); }
-    if (key === 'daze' && dist(g.pos, p.pos) < 45 && !has(g, 'steady') && ['guard', 'chase', 'charge'].includes(g.state)) { setState(g, 'slip'); g.vel = [0, 0, 0]; g.mark = null; g.daze = v; }
+    if (key === 'daze' && dist(g.pos, p.pos) < 45 && !has(g, 'steady') && !(g.sureT > 0) && ['guard', 'chase', 'charge'].includes(g.state)) { setState(g, 'slip'); g.vel = [0, 0, 0]; g.mark = null; g.daze = v; }
     if (key === 'blind' && !has(g, 'steady')) g.blind = it.t;
     if (key === 'mud' && !has(g, 'steady')) { g.mud = v; g.mudT = it.t; }
     if (key === 'climb') tell(H, c, { climbMul: v, climbT: it.t });
@@ -342,7 +342,7 @@ function fire(H, who, kind) {
     c.G.p.face = faceTo(from, g.pos);
     if (has(g, 'steady')) return true;          /* it bounces off */
     const stun = { coconut: 0.7, boomerang: 0.5, hammer: 1.6, rocket: 1.3 }[kind];
-    if (stun && !(g.dizzyT > H.t) && ['guard', 'chase', 'charge', 'swat', 'slam', 'grab', 'spin', 'rock', 'clap'].includes(g.state)) { g.dizzyT = H.t + stun + 2.5; setState(g, 'slip'); g.daze = stun; g.vel = [0, 0, 0]; g.mark = null; H.events.push({ k: 'slipped', pos: g.pos.slice() }); }
+    if (stun && !(g.dizzyT > H.t) && !(g.sureT > 0) && ['guard', 'chase', 'charge', 'swat', 'slam', 'grab', 'spin', 'rock', 'clap'].includes(g.state)) { g.dizzyT = H.t + stun + 2.5; setState(g, 'slip'); g.daze = stun; g.vel = [0, 0, 0]; g.mark = null; H.events.push({ k: 'slipped', pos: g.pos.slice() }); }
     if (kind === 'rocket' && g.state === 'slip') { const q = d || 1; g.pos[0] += (g.pos[0] - from[0]) / q * 7; g.pos[2] += (g.pos[2] - from[2]) / q * 7; around(H); }
     const slow = { sling: [0.6, 2.5], ray: [0.35, 3], mudgun: [0.5, 4] }[kind]; if (slow) { g.mud = slow[0]; g.mudT = slow[1]; }
     if (kind === 'pie') g.blind = Math.max(g.blind, 2.5);
@@ -386,7 +386,7 @@ function raise(H, side, k, size, from, face, by) {
   H.things.push(t); if (H.things.length > 18) H.things.shift(); H.events.push({ k: 'built', pos: pos.slice(), thing: k });
 }
 function stepThings(H, dt) {
-  const g = H.gorilla, awake = () => ['guard', 'chase', 'charge'].includes(g.state) && !has(g, 'steady'), dizzy = (secs, pos) => { setState(g, 'slip'); g.daze = secs; g.vel = [0, 0, 0]; g.mark = null; H.events.push({ k: 'slipped', pos: pos.slice() }); };
+  const g = H.gorilla, awake = () => ['guard', 'chase', 'charge'].includes(g.state) && !has(g, 'steady') && !(g.sureT > 0), dizzy = (secs, pos) => { setState(g, 'slip'); g.daze = secs; g.vel = [0, 0, 0]; g.mark = null; H.events.push({ k: 'slipped', pos: pos.slice() }); };
   for (const c of H.chimps) { c.veil = false; c.lit = false; if (c.bounceCd > 0) c.bounceCd -= dt; if (c.snagCd > 0) c.snagCd -= dt; }
   g.fireT = 0;
   for (let i = H.things.length - 1; i >= 0; i--) {
@@ -458,7 +458,7 @@ function stepSupply(H, dt) {
   for (let i = H.litter.length - 1; i >= 0; i--) {
     const q = H.litter[i]; q.t -= dt; if (q.t <= 0) { H.litter.splice(i, 1); continue; }
     if (q.kind === 'peel') {
-      if (!has(g, 'steady') && ['guard', 'chase', 'charge'].includes(g.state) && Math.hypot(g.pos[0] - q.pos[0], g.pos[2] - q.pos[2]) < 3 && Math.abs(g.pos[1] - q.pos[1]) < 2) { H.litter.splice(i, 1); setState(g, 'slip'); g.daze = 1.5; g.vel = [0, 0, 0]; g.mark = null; H.events.push({ k: 'slipped', pos: q.pos.slice() }); talk(H, bot(H), 'lol', 0.8); }
+      if (!has(g, 'steady') && !(g.sureT > 0) && ['guard', 'chase', 'charge'].includes(g.state) && Math.hypot(g.pos[0] - q.pos[0], g.pos[2] - q.pos[2]) < 3 && Math.abs(g.pos[1] - q.pos[1]) < 2) { H.litter.splice(i, 1); setState(g, 'slip'); g.daze = 1.5; g.vel = [0, 0, 0]; g.mark = null; H.events.push({ k: 'slipped', pos: q.pos.slice() }); talk(H, bot(H), 'lol', 0.8); }
     } else {
       const c = H.chimps.find(c => hittable(c) && c.G.p.grounded && Math.hypot(c.G.p.pos[0] - q.pos[0], c.G.p.pos[2] - q.pos[2]) < 1.6 && Math.abs(c.G.p.pos[1] - q.pos[1]) < 1.5);
       if (c) { H.litter.splice(i, 1); if (!shielded(H, c)) { drop(H, c); c.immune = 0; tell(H, c, { stuck: 1.8 }); H.events.push({ k: 'trapped', id: c.id, pos: q.pos.slice() }); } }
@@ -587,7 +587,7 @@ function stepTricks(H, dt) {
       if (c.help >= HELP) revive(H, c, c.fell);
     }
     /* jump on his back from behind and you come away with his hat: he stops to look for it */
-    if (c.state === 'alive' && H.hatT <= 0 && !p.grounded && ['guard', 'chase', 'swat', 'slam', 'grab', 'roar'].includes(g.state)) {
+    if (c.state === 'alive' && H.hatT <= 0 && !(g.sureT > 0) && !p.grounded && ['guard', 'chase', 'swat', 'slam', 'grab', 'roar'].includes(g.state)) {
       const up = p.pos[1] - g.pos[1];
       if (up > 1.6 && up < 10 && dist(p.pos, g.pos) < 2.7 && Math.abs(wrap(faceTo(g.pos, p.pos) - g.face)) > 1.7) {
         H.hatT = 35; c.hat = true; g.daze = 1.5; g.mark = null; g.vel = [0, 0, 0]; setState(g, 'slip');
@@ -623,7 +623,7 @@ function stepSeason(H, dt) {
     const b = H.balls[i]; b.t += dt; b.vel[1] -= 18 * dt; for (let k = 0; k < 3; k++) b.pos[k] += b.vel[k] * dt;
     let hit = b.pos[1] <= A.floorAt(H.L, b.pos[0], b.pos[2], b.pos[1] + 0.5).y || b.t > 3 || Math.abs(b.pos[0]) > A.HALF || Math.abs(b.pos[2]) > A.HALF;
     for (const g of H.gorillas) if (!hit && Math.hypot(b.pos[0] - g.pos[0], b.pos[2] - g.pos[2]) < 2.3 && b.pos[1] - g.pos[1] > 0 && b.pos[1] - g.pos[1] < 8) {          /* a face full: he flinches and drags his feet, not too often */
-      hit = true; if (!(g.wet > H.t) && ['guard', 'chase'].includes(g.state)) { g.wet = H.t + 6; setState(g, 'slip'); g.daze = 0.45; g.vel = [0, 0, 0]; g.mud = 0.7; g.mudT = 2; }
+      hit = true; if (!(g.wet > H.t) && !(g.sureT > 0) && ['guard', 'chase'].includes(g.state)) { g.wet = H.t + 6; setState(g, 'slip'); g.daze = 0.45; g.vel = [0, 0, 0]; g.mud = 0.7; g.mudT = 2; }
     }
     if (!hit) for (const c of H.chimps) if (c.id !== b.by && c.state === 'alive' && Math.hypot(b.pos[0] - c.G.p.pos[0], b.pos[2] - c.G.p.pos[2]) < 1 && Math.abs(b.pos[1] - c.G.p.pos[1] - 0.8) < 1.1) { hit = true; launch(H, c, b.vel[0] * 0.2, 4, b.vel[2] * 0.2, 0.2); if (!c.player) splash(H, c.id, faceTo(c.G.p.pos, H.chimps[b.by].G.p.pos)); break; }          /* and they throw one back */
     if (hit) { H.events.push({ k: 'splat', pos: b.pos.slice() }); H.balls.splice(i, 1); }
@@ -764,8 +764,13 @@ function launchGorilla(H) {
   setState(g, 'flung'); g.from = g.pos.slice(); g.mark = { x: Math.cos(a) * RING.land, z: Math.sin(a) * RING.land, r: 0, core: 0 }; g.vel = [0, 0, 0]; g.camp = 0; g.outside = 0; g.leaving = false; g.target = null;
   H.events.push({ k: 'launched', pos: g.from.slice() }); talk(H, bot(H), 'score', 0.6);
 }
+const SURE = 18;          /* seconds after a slip in which he cannot be tripped again */
 function stepGorilla(H, dt) {
   const g = H.gorilla, gy = () => A.height(H.L, g.pos[0], g.pos[2]);
+  /* a person playing him gets back up quickly and then keeps his feet for a while: four chimps' worth of peels, ice and
+     traps one after another left no way to walk at all */
+  g.sureT = Math.max(0, (g.sureT || 0) - dt);
+  if (g.state !== 'slip') g.down = false; else if (g.player && !g.down) { g.down = true; g.daze = Math.min(g.daze || 1, 1); g.sureT = g.daze + SURE; }
   g.t += dt * (smart(H) && BLOWS.includes(g.state) ? smart(H).quick : 1); g.special = Math.max(0, g.special - dt * (smart(H) ? smart(H).quick : 1)); for (const k in g.cds) g.cds[k] = Math.max(0, g.cds[k] - dt); g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
   const rage = 1 + (H.score / H.goal) * 0.16 + (H.final ? 0.08 : 0);          /* the more you take, the angrier he gets */
   let best = null, bs = 0; for (const c of H.chimps) { const s = sees(H, c); if (s > bs) { bs = s; best = c; } }
@@ -969,7 +974,7 @@ function think(H, c, dt) {
   if (down) { goal = down.fell; sprint = true; mood = 'rescue'; }
   if (b.call && H.t < b.call.t && !c.carry && !hunted && dist(p.pos, b.call.pos) > 3) goal = b.call.pos;
   if (mood === 'flee' && dg > 8) { const h = H.hides.find(h => Math.hypot(h.x - p.pos[0], h.z - p.pos[2]) < 11 && Math.hypot(h.x - g.pos[0], h.z - g.pos[2]) > 12); if (h) goal = [h.x, 0, h.z]; }
-  if (dg < 20 && dg > 6 && (hunted || c.carry) && H.rand() < 0.02) peel(H, c.id, faceTo(p.pos, g.pos));
+  if (dg < 20 && dg > 6 && (hunted || c.carry) && H.rand() < (g.player ? 0.005 : 0.02)) peel(H, c.id, faceTo(p.pos, g.pos));
   b.mood = mood;
   const out = { mx: 0, mz: 0, yaw: inp.yaw };
   if (goal && !p.climbing && p.grounded) goal = detour(H.L, p.pos, goal, 0.7, p.pos[1] + 1.2, p.pos[1] + 1.4);
@@ -1058,7 +1063,7 @@ function step(H, pin, dt) {
   } else { stepTricks(H, dt); stepStrength(H, dt); if (!H.frozen) stepGorilla(H, dt); }
   stepLoose(H, dt); stepSeason(H, dt);
   Features.stepBridges(H, dt);
-  Features.stepEvent(H, dt, (c, dx, dz) => smack(H, c, dx, dz, 17, 11), (g, secs) => { if (['guard', 'chase'].includes(g.state)) { setState(g, 'slip'); g.daze = secs; g.vel = [0, 0, 0]; g.mark = null; } });
+  Features.stepEvent(H, dt, (c, dx, dz) => smack(H, c, dx, dz, 17, 11), (g, secs) => { if (!(g.sureT > 0) && ['guard', 'chase'].includes(g.state)) { setState(g, 'slip'); g.daze = secs; g.vel = [0, 0, 0]; g.mark = null; } });
   Modes.step(H, dt, H.events.slice(before), A);
   const over = Modes.result(H); if (over) end(H, over);
   flush(H);
