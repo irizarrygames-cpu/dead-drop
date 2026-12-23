@@ -1003,6 +1003,16 @@ function think(H, c, dt) {
   b.input = out; return out;
 }
 
+/* a person's gorilla never falls over: whatever would have tripped him only slows him for a moment. (With four chimps
+   throwing peels and setting traps he spent the match on the floor) */
+function keepFeet(H) {
+  let tripped = false;
+  for (const g of H.gorillas || [H.gorilla]) {
+    if (!g.player || g.state !== 'slip') continue;
+    setState(g, 'chase'); g.daze = 0; g.mud = Math.min(g.mud || 1, 0.65); g.mudT = Math.max(g.mudT || 0, 1.2); tripped = true;
+  }
+  if (tripped) for (const e of H.events) if (e.k === 'slipped') e.k = 'stumbled';          /* nobody is told he fell */
+}
 /* ---------- one step of the match. pin: your buttons (mx mz yaw sprint jump slide roll toss) ---------- */
 /* pin: your buttons. As a chimp they drive your chimp; as the gorilla they drive him */
 function step(H, pin, dt) {
@@ -1065,6 +1075,7 @@ function step(H, pin, dt) {
   Features.stepBridges(H, dt);
   Features.stepEvent(H, dt, (c, dx, dz) => smack(H, c, dx, dz, 17, 11), (g, secs) => { if (!(g.sureT > 0) && ['guard', 'chase'].includes(g.state)) { setState(g, 'slip'); g.daze = secs; g.vel = [0, 0, 0]; g.mark = null; } });
   Modes.step(H, dt, H.events.slice(before), A);
+  keepFeet(H);
   const over = Modes.result(H); if (over) end(H, over);
   flush(H);
 }
