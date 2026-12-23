@@ -176,7 +176,7 @@ PANTS|裤子|पैंट|PANTALÓN|PANTALON|البنطال|প্যান্�
 FACE|眼镜|चेहरा|CARA|VISAGE|الوجه|মুখ|ROSTO
 HAT|帽子|टोपी|GORRO|CHAPEAU|القبعة|টুপি|CHAPÉU
 NECK|项链|गला|CUELLO|COU|الرقبة|গলা|PESCOÇO
-SURPRISE ME|随机搭配|कुछ भी चुनो|SORPRÉNDEME|SURPRENDS-MOI|فاجئني|চমক দাও|ME SURPREENDA
+SURPRISE ME|随机搭配|कुछ भी चुनो|AL AZAR|SURPRENDS-MOI|فاجئني|চমক দাও|ME SURPREENDA
 PLAY WITH RANDOMS|和陌生人匹配|अनजान खिलाड़ियों के साथ खेलें|JUGAR CON DESCONOCIDOS|JOUER AVEC DES INCONNUS|العب مع غرباء|অচেনাদের সাথে খেলুন|JOGAR COM DESCONHECIDOS
 Finding players…|正在寻找玩家…|खिलाड़ी ढूँढे जा रहे हैं…|Buscando jugadores…|Recherche de joueurs…|جارٍ البحث عن لاعبين…|খেলোয়াড় খোঁজা হচ্ছে…|Procurando jogadores…
 ROCK|石头|पत्थर|ROCA|ROCHER|صخرة|পাথর|PEDRA
