@@ -161,8 +161,8 @@ function createSession(link, hooks) {
     else { if (H.phase === 'play') H.t += dt;          /* countdowns run smoothly between the host's messages */
       for (const c of H.chimps) if (c.id !== S.seat && c.state === 'alive') glide(c.G.p, dt); const g = H.gorilla; if (g.goal) { if (S.seat < 0 && (g.state === 'guard' || g.state === 'chase')) steer(g, mine.keys, dt); else { S.own = false; for (let i = 0; i < 3; i++) g.pos[i] += (g.goal[i] - g.pos[i]) * Math.min(1, dt * 12); } } g.t += dt; }
     S.sendT -= dt; if (S.sendT > 0) return;
-    if (!link.host) { S.sendT = 1 / 15; if (S.seat < 0) link.send(pkt('pos', { k: mine.keys })); else link.send(pkt('pos', { s: packP(H.chimps[S.seat].G.p), toss: mine.toss ? 1 : 0, yaw: r2(mine.yaw), mash: H.chimps[S.seat].mash, em: mine.emote })); return; }
-    S.sendT = 1 / 12;
+    if (!link.host) { S.sendT = link.fast ? 1 / 20 : 1 / 15; if (S.seat < 0) link.send(pkt('pos', { k: mine.keys })); else link.send(pkt('pos', { s: packP(H.chimps[S.seat].G.p), toss: mine.toss ? 1 : 0, yaw: r2(mine.yaw), mash: H.chimps[S.seat].mash, em: mine.emote })); return; }
+    S.sendT = link.fast ? 1 / 20 : 1 / 12;          /* a straight line between you can carry more, so there is less to guess at */
     if (link.members().length < 2) { S.events.length = 0; H.out.length = 0; return; }
     const g = H.gorilla, chat = H.chat.filter(m => m.at > S.chatAt); if (chat.length) S.chatAt = chat[chat.length - 1].at;
     link.send(pkt('snap', { time: r2(H.t), left: r2(H.left), score: H.score, ready: r2(H.ready), final: H.final, phase: H.phase,

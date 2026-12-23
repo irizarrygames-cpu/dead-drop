@@ -123,7 +123,7 @@ window.HeistUI = (() => {
   const itemName = id => (Items.ITEMS[id] ? Items.ITEMS[id].name : ''), itemDoes = id => (Items.ITEMS[id] ? Items.ITEMS[id].tags.map(t => tr(t)).join(' + ') : '');
   const pity = () => { try { return JSON.parse(localStorage.getItem('bh_pity')) || {}; } catch (e) { return {}; } };
   const keepPity = v => { try { localStorage.setItem('bh_pity', JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
-  const session = Net.createSession({ get me() { return Party.me; }, get host() { return Party.host; }, get random() { return Party.random; }, send: (o, to) => Party.send(o, to), members: () => Party.members() },
+  const session = Net.createSession({ get me() { return Party.me; }, get host() { return Party.host; }, get random() { return Party.random; }, get fast() { return Party.allDirect; }, send: (o, to) => Party.send(o, to), members: () => Party.members() },
     { begin: (seed, theme, humans, seat, gorilla, cast, rules) => { pending = { humans, seat, gorilla, cast, rules }; online = true; randoms = !!Party.random; go(seed, theme); return H; }, revived: () => { mine.q = null; } });
   const sayIt = text => { if (text && text.trim() && !Clean.clean(text).ok) { notice(tr('That message cannot be sent'), true); return; } return online ? session.say(text) : Heist.say(H, text, me.id); };
 
@@ -1059,7 +1059,8 @@ window.HeistUI = (() => {
     let x = s.x, y = s.y, top = innerHeight < 430 ? 56 : 100, off = !s.front || x < 30 || x > innerWidth - 30 || y < top || y > innerHeight - 50;
     if (off && !edge) { t.style.display = 'none'; return; }
     if (off) { let dx = x - innerWidth / 2, dy = y - innerHeight / 2; if (!s.front) { dx = -dx; dy = Math.abs(dy) + innerHeight; } const k = Math.min((innerWidth / 2 - 70) / (Math.abs(dx) || 1), (innerHeight / 2 - top) / (Math.abs(dy) || 1)); x = innerWidth / 2 + dx * k; y = innerHeight / 2 + dy * k; }
-    t.style.display = 'block'; t.style.left = x + 'px'; t.style.top = y + 'px'; if (t._h !== html) { t._h = html; t.innerHTML = html; }
+    x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; if (t.style.display !== 'block') { t.style.display = 'block'; t._w = 0; }
+    t._x = x; t._y = y; const l = x + 'px', u = y + 'px'; if (t._l !== l) t.style.left = t._l = l; if (t.style.top !== u) t.style.top = u; if (t._h !== html) { t._h = html; t.innerHTML = html; t._w = 0; }
   }
   const marks = [];
   function trickTags(now) {
@@ -1091,10 +1092,12 @@ window.HeistUI = (() => {
   const miniOn = () => Settings.get('mini');
   function unstack() {
     const placed = [];
-    const shown = [...tags.values()].filter(t => t.style.display === 'block').map(t => ({ t, x: parseFloat(t.style.left), y: parseFloat(t.style.top), w: t.offsetWidth, h: t.offsetHeight })).sort((a, b) => b.y - a.y);
+    const shown = [];
+    for (const t of tags.values()) if (t.style.display === 'block') { if (!t._w) { t._w = t.offsetWidth; t._tall = t.offsetHeight; } shown.push({ t, x: t._x || 0, y: t._y || 0, w: t._w, h: t._tall }); }          /* measuring makes the browser lay the page out, so it is done once */
+    shown.sort((a, b) => b.y - a.y);
     for (const a of shown) {
       for (let again = true; again;) { again = false; for (const b of placed) if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && a.y > b.y - b.h - 2 && a.y - a.h < b.y) { a.y = b.y - b.h - 3; again = true; } }
-      placed.push(a); a.t.style.top = a.y + 'px';
+      placed.push(a); if (a.y !== a.t._y) a.t.style.top = a.y + 'px';
     }
   }
   function inDanger() {
@@ -1152,11 +1155,13 @@ window.HeistUI = (() => {
     stack();
     /* the chat keeps the last few lines, and old ones fade away */
     /* the messages sit on top of the chat box, however tall it is just now */
-    const sayBox = el.say.getBoundingClientRect(), under = matchMedia('(pointer: coarse)').matches || !sayBox.width ? '' : Math.round(innerHeight - sayBox.top + 6) + 'px'; if (el.chat._b !== under) { el.chat._b = under; el.chat.style.bottom = under; }
+    if (!(sayTick++ % 12) || !sayBox) sayBox = el.say.getBoundingClientRect();
+    const under = matchMedia('(pointer: coarse)').matches || !sayBox.width ? '' : Math.round(innerHeight - sayBox.top + 6) + 'px'; if (el.chat._b !== under) { el.chat._b = under; el.chat.style.bottom = under; }
     const lines = H.chat.filter(m => !Social.isMuted(m.who)).slice(-6), id = lines.length + ':' + (H.chat.length ? H.chat[H.chat.length - 1].at : 0);
     if (chatShown !== id) { chatShown = id; el.chat.innerHTML = lines.map(m => '<div data-who="' + esc(m.who) + '"><b style="color:' + m.col + '">' + esc(label(m.who)) + '</b> <bdi>' + esc(said(m)) + '</bdi></div>').join(''); }
   }
-  let slowT = 0;
+  let slowT = 0, sayBox = null, sayTick = 0;
+  addEventListener('resize', () => { sayBox = null; for (const t of tags.values()) t._w = 0; });
   const slow = dt => { if (slowT <= 0 || online) return 1; slowT -= dt; return 0.4; };
   let watchHeld = false;
   function nextWatch() { for (let i = 1; i <= H.chimps.length; i++) { const n = (watch + i) % H.chimps.length; if (n !== me.id && H.chimps[n].state !== 'dead') { watch = n; break; } } }

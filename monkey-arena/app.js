@@ -36,7 +36,14 @@ const mapName = id => { const k = Arena.layoutOf(id), l = Arena.LAYOUTS.find(q =
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 /* ---------- small maths ---------- */
-const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
+const mul = (a, b) => {          /* written out: it runs thousands of times a frame */
+  const o = new Float32Array(16);
+  o[0] = a[0] * b[0] + a[4] * b[1] + a[8] * b[2] + a[12] * b[3]; o[1] = a[1] * b[0] + a[5] * b[1] + a[9] * b[2] + a[13] * b[3]; o[2] = a[2] * b[0] + a[6] * b[1] + a[10] * b[2] + a[14] * b[3]; o[3] = a[3] * b[0] + a[7] * b[1] + a[11] * b[2] + a[15] * b[3];
+  o[4] = a[0] * b[4] + a[4] * b[5] + a[8] * b[6] + a[12] * b[7]; o[5] = a[1] * b[4] + a[5] * b[5] + a[9] * b[6] + a[13] * b[7]; o[6] = a[2] * b[4] + a[6] * b[5] + a[10] * b[6] + a[14] * b[7]; o[7] = a[3] * b[4] + a[7] * b[5] + a[11] * b[6] + a[15] * b[7];
+  o[8] = a[0] * b[8] + a[4] * b[9] + a[8] * b[10] + a[12] * b[11]; o[9] = a[1] * b[8] + a[5] * b[9] + a[9] * b[10] + a[13] * b[11]; o[10] = a[2] * b[8] + a[6] * b[9] + a[10] * b[10] + a[14] * b[11]; o[11] = a[3] * b[8] + a[7] * b[9] + a[11] * b[10] + a[15] * b[11];
+  o[12] = a[0] * b[12] + a[4] * b[13] + a[8] * b[14] + a[12] * b[15]; o[13] = a[1] * b[12] + a[5] * b[13] + a[9] * b[14] + a[13] * b[15]; o[14] = a[2] * b[12] + a[6] * b[13] + a[10] * b[14] + a[14] * b[15]; o[15] = a[3] * b[12] + a[7] * b[13] + a[11] * b[14] + a[15] * b[15];
+  return o;
+};
 const chain = (...m) => m.reduce(mul);
 const ident = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const trans = (x, y, z) => { const m = ident(); m[12] = x; m[13] = y; m[14] = z; return m; };
@@ -150,10 +157,27 @@ Shape.prototype.box = function (c, s, col, k) {
 function mesh(shape) {
   const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shape.v), gl.STATIC_DRAW);
   [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 1, 9]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o * 4); });
-  gl.bindVertexArray(null); return { vao, buf, count: shape.v.length / 10 };
+  gl.bindVertexArray(null);
+  let r = 0; for (let i = 0; i < shape.v.length; i += 10) r = Math.max(r, shape.v[i] * shape.v[i] + shape.v[i + 1] * shape.v[i + 1] + shape.v[i + 2] * shape.v[i + 2]);
+  return { vao, buf, count: shape.v.length / 10, r: Math.sqrt(r) };          /* r: how far the shape reaches from its own middle */
 }
 const drop = m => { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); };
 const part = build => { const s = new Shape(); build(s); return mesh(s); };
+/* a big standing shape cut into squares of land, so that only the squares in view are drawn. Each keeps the middle and
+   reach of what is really in it, so a wide wall or a long triangle is never cut off */
+const TILE = 40;
+function tiles(shape) {
+  const v = shape.v, cells = new Map();
+  for (let i = 0; i < v.length; i += 30) {
+    const key = Math.floor((v[i] + v[i + 10] + v[i + 20]) / 3 / TILE) + ',' + Math.floor((v[i + 2] + v[i + 12] + v[i + 22]) / 3 / TILE);
+    let list = cells.get(key); if (!list) cells.set(key, list = []); for (let j = 0; j < 30; j++) list.push(v[i + j]);
+  }
+  return [...cells.values()].map(list => {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < list.length; i += 10) for (let k = 0; k < 3; k++) { if (list[i + k] < lo[k]) lo[k] = list[i + k]; if (list[i + k] > hi[k]) hi[k] = list[i + k]; }
+    const m = mesh({ v: list }); m.mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]; m.span = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 1.5; delete m.r; return m;
+  });
+}
 
 /* ---------- the monkey: brown, black shades, dark trousers, great big tan fists ---------- */
 const FUR = [0.34, 0.17, 0.055], FURD = [0.24, 0.115, 0.04], TAN = [0.77, 0.52, 0.22], TAND = [0.55, 0.34, 0.14], PANT = [0.11, 0.12, 0.19], BLACK = [0.015, 0.015, 0.02], WHITE = [0.9, 0.93, 0.95];
@@ -679,7 +703,7 @@ function buildWorld(L) {
     else if (i % 31 === 1 && (th === 'jungle' || th === 'beach')) { s.box([x, y + 0.34, z], [0.2, 0.12, 0.2], R() < 0.5 ? [1, 0.82, 0.15] : [1, 0.45, 0.55], 4); s.box([x, y + 0.16, z], [0.05, 0.3, 0.05], T.tuft); }
     else for (let k = 0; k < (th === 'desert' || th === 'canyon' ? 2 : 5); k++) { const a = k * 1.3 + R(), bx = x + Math.cos(a) * 0.14, bz = z + Math.sin(a) * 0.14; s.blade([bx - 0.06, y, bz], [bx + 0.06, y, bz], [bx + Math.cos(a) * 0.18, y + 0.3 + R() * 0.4, bz + Math.sin(a) * 0.18], T.tuft); }
   }
-  return { ground: mesh(s), crowns };
+  return { ground: tiles(s), crowns };
 }
 
 /* leaves, snow, embers, fireflies... drifting round the camera */
@@ -688,7 +712,7 @@ const motes = {};
 /* the season's decorations, built once for each map */
 function seasonMeshes() {
   const still = new Shape(), a = new Shape(), b = new Shape(); Season.decorate(still, a, b, (x, z) => Arena.height(G.L, x, z), HUI && HUI.H && HUI.H.home);
-  return [mesh(still), mesh(a), mesh(b)];
+  return [tiles(still), tiles(a), tiles(b)];
 }
 /* snow, petals, fireflies or falling leaves, all round the camera */
 let drifting = null;
@@ -740,7 +764,7 @@ const nextWorld = () => Arena.MAPS[(Arena.MAPS.indexOf(G.L.map) + 1) % Arena.MAP
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
 function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.sky(Season.dress(shade(lookOf(theme), s), G.L.theme), HUI && HUI.inMenu ? 0 : s); Season.visit(); if (window.Rewards && HUI && !HUI.inMenu) Rewards.count('seasons', Season.seen().length, 'max'); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
-  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); world.deco.forEach(drop); } world = buildWorld(G.L); world.deco = seasonMeshes(); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
+  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { world.ground.forEach(drop); world.crowns.forEach(drop); world.deco.forEach(t => t.forEach(drop)); } world = buildWorld(G.L); world.deco = seasonMeshes(); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null, bus = null;
 const sfxOut = () => { if (!bus) { bus = AC.createGain(); bus.gain.value = Settings.get('sfx'); bus.connect(AC.destination); } return bus; };
@@ -878,7 +902,26 @@ function resize() {
 const identity = ident();
 window.drawMesh = (m, model) => draw(m, model);
 function paint(fur, tan, pant) { gl.uniform3fv(worldProg.u('uFur'), fur || FUR); gl.uniform3fv(worldProg.u('uTan'), tan || TAN); gl.uniform3fv(worldProg.u('uPant'), pant || PANT); }
-function draw(m, model) { gl.uniformMatrix4fv(worldProg.u('uModel'), false, model || identity); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
+/* what the camera cannot see is not drawn: each placed shape is checked against the five sides of the view */
+const sides = new Float32Array(20);
+function lookingAt(v) {
+  [[3, 0, 1], [3, 0, -1], [3, 1, 1], [3, 1, -1], [3, 2, 1]].forEach(([a, b, sign], n) => {
+    const x = v[a] + sign * v[b], y = v[a + 4] + sign * v[b + 4], z = v[a + 8] + sign * v[b + 8], w = v[a + 12] + sign * v[b + 12], l = Math.hypot(x, y, z) || 1;
+    sides[n * 4] = x / l; sides[n * 4 + 1] = y / l; sides[n * 4 + 2] = z / l; sides[n * 4 + 3] = w / l;
+  });
+}
+function unseen(m, t) {
+  const reach = m.r * Math.sqrt(Math.max(t[0] * t[0] + t[1] * t[1] + t[2] * t[2], t[4] * t[4] + t[5] * t[5] + t[6] * t[6], t[8] * t[8] + t[9] * t[9] + t[10] * t[10])) * 1.3 + 1.5;          /* generous: a skewed or swaying shape reaches a little further */
+  for (let n = 0; n < 20; n += 4) if (sides[n] * t[12] + sides[n + 1] * t[13] + sides[n + 2] * t[14] + sides[n + 3] < -reach) return true;
+  return false;
+}
+function drawTiles(list) {
+  next: for (const m of list) {
+    for (let n = 0; n < 20; n += 4) if (sides[n] * m.mid[0] + sides[n + 1] * m.mid[1] + sides[n + 2] * m.mid[2] + sides[n + 3] < -m.span) continue next;
+    draw(m);
+  }
+}
+function draw(m, model) { if (model && m.r !== undefined && unseen(m, model)) return; gl.uniformMatrix4fv(worldProg.u('uModel'), false, model || identity); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
 /* is this spot inside something you could see the inside of? */
 function inSolid(x, y, z, m) {
   const L = G.L;
@@ -923,15 +966,15 @@ function render(dt, p) {
   const fov = fovNow * (asp < 1 ? 1.3 : 1), flatR = norm(cross(dir, [0, 1, 0])), flatU = cross(flatR, dir), right = add(times(flatR, Math.cos(roll)), times(flatU, Math.sin(roll))), up = cross(right, dir);
   const look = new Float32Array([right[0], up[0], -dir[0], 0, right[1], up[1], -dir[1], 0, right[2], up[2], -dir[2], 0, -(right[0] * eye[0] + right[1] * eye[1] + right[2] * eye[2]), -(up[0] * eye[0] + up[1] * eye[1] + up[2] * eye[2]), dir[0] * eye[0] + dir[1] * eye[1] + dir[2] * eye[2], 1]);
   const VP = mul(persp(fov, asp, 0.06, 400), look);
-  lastEye = eye;
+  lastEye = eye; lookingAt(VP);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb); gl.viewport(0, 0, target.w, target.h);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
   const th = Math.tan(fov / 2);
   gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uFog'), T.fog); gl.uniform3fv(skyProg.u('uTop'), T.sky); gl.uniform3fv(skyProg.u('uCloud'), T.cloud); gl.uniform1f(skyProg.u('uStars'), T.stars || 0); gl.uniform1f(skyProg.u('uMoon'), T.moon || 0); gl.uniform1f(skyProg.u('uPlanet'), T.planet || 0); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); if (HUI && HUI.dark) gl.uniform3fv(worldProg.u('uFog'), [0.01, 0.01, 0.03]); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
-  draw(world.ground);
-  drawMotes(eye); drawSeason(eye); drawRain(eye); draw(world.deco[0]); draw(world.deco[1 + (Math.floor(clock * 2.5) & 1)]);
+  drawTiles(world.ground);
+  drawMotes(eye); drawSeason(eye); drawRain(eye); drawTiles(world.deco[0]); drawTiles(world.deco[1 + (Math.floor(clock * 2.5) & 1)]);
   emoteFloor();
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
   const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));

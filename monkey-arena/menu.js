@@ -147,7 +147,8 @@ window.Menu = (() => {
     }
     const asked = window.Social && Social.invite;
     const typing = document.activeElement && document.activeElement.id === 'dm';
-    const at = shownPage === page ? el.scrollTop : 0; shownPage = page;
+    const at = shownPage === page ? el.scrollTop : 0; if (shownPage !== page) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }          /* a new page eases in; the same page redrawn stays still */
+    shownPage = page;
     el.innerHTML = (asked && !Party.on ? '<div class="invite"><b>' + T('{0} INVITED YOU', asked.from) + '</b><div class="line"><button data-a="yes">' + T('JOIN') + '</button><button data-a="no">' + T('DECLINE') + '</button></div></div>' : '') + h + (msg ? '<p class="warn">' + T(msg) + '</p>' : '');
     el.scrollTop = at; const box_ = el.querySelector('.talk'); if (box_) box_.scrollTop = box_.scrollHeight; if (typing) { const i = el.querySelector('#dm'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   }
