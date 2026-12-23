@@ -275,7 +275,7 @@ function step(G, inp, dt) {
   } else if (p.lock <= 0) {          /* just after a wall kick the stick waits, so the kick is never cancelled */
     const acc = (p.grounded ? (wl > 0.05 ? M.accel : M.friction * L.drag * L.drag) : M.air) * dt, speed = Math.hypot(v[0], v[2]);
     /* in the air you keep speed you earned from a slide; the stick only turns it */
-    const pace = (inp.sprint ? M.sprint : M.run) * (p.boost || 1), top = p.grounded ? pace : Math.max(pace, speed);
+    const pace = (inp.sprint ? M.sprint : M.run) * (p.boost || 1) * (p.quick || 1), top = p.grounded ? pace : Math.max(pace, speed);
     if (wl > 0.05 && speed > 3) {
       /* a gentle turn swings your speed round; a sharp about-face still skids and goes */
       const have = Math.atan2(v[2], v[0]), gap = Math.atan2(Math.sin(Math.atan2(wz, wx) - have), Math.cos(Math.atan2(wz, wx) - have));

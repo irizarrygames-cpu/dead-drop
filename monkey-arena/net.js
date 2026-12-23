@@ -9,7 +9,7 @@ const vec = v => (Array.isArray(v) && v.length === 3 && v.every(x => typeof x ==
 const nameOk = n => String(n || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16) || 'chimp';
 /* all that strangers can say to each other */
 const QUICK = ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol'];
-const lookOk = a => (Array.isArray(a) ? a.slice(0, 5).map(v => v & 15) : null);
+const lookOk = a => (Array.isArray(a) ? a.slice(0, 6).map(v => v & 15) : null);
 const FLAGS = ['grounded', 'sliding', 'climbing', 'braced'];
 const packP = p => ({ p: p.pos.map(r2), v: p.vel.map(r2), f: r2(p.face), x: (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.climbing ? 4 : 0), r: r2(p.roll), h: r2(p.hurt), s: r2(p.stride), a: r2(p.airT), pl: r2(p.pull), fl: r2(p.flip), w: p.wall && p.climbing ? [p.wall.n, p.wall.top] : 0 });
 function unpackP(p, d, jump) {
@@ -47,6 +47,8 @@ function createSession(link, hooks) {
   S.pick = ids => { if (link.host) Heist.choose(S.H, S.seat < 0 ? -1 : S.seat, ids); else link.send(pkt('tools', { ids })); };
   S.tool = n => { if (link.host) Heist.useTool(S.H, S.seat < 0 ? -1 : S.seat, n); else link.send(pkt('tool', { n: n | 0 })); };
   S.use = slot => { if (link.host) Heist.use(S.H, S.seat < 0 ? -1 : S.seat, slot); else link.send(pkt('use', { slot: slot | 0 })); };
+  S.peel = yaw => { if (link.host) Heist.peel(S.H, S.seat, yaw); else link.send(pkt('peel', { yaw: r2(yaw) })); };
+  S.ping = n => { if (link.host) Heist.ping(S.H, S.seat, n); else link.send(pkt('ping', { n: n | 0 })); };
   S.say = text => { if (link.host) Heist.say(S.H, text, S.seat < 0 ? -1 : S.seat); else link.send(pkt('say', { text: String(text).slice(0, 70) })); };
   S.receive = (d, from) => {
     if (!d || typeof d.t !== 'string') return;
@@ -76,6 +78,8 @@ function createSession(link, hooks) {
         c.wantToss = !!d.toss; c.tossYaw = num(d.yaw); c.emote = Number.isInteger(d.em) ? d.em : null;
         c.mash = Math.max(c.mash, c.state === 'held' ? Math.min(20, num(d.mash)) : 0);
       } else if (d.t === 'say') Heist.say(H, d.text, n);
+      else if (d.t === 'peel') Heist.peel(H, n, num(d.yaw));
+      else if (d.t === 'ping') Heist.ping(H, n, d.n === 1 ? 1 : 0);
       else if (d.t === 'use') Heist.use(H, n, d.slot);
       else if (d.t === 'tools') Heist.choose(H, n, d.ids);
       else if (d.t === 'tool' && (d.n === 0 || d.n === 1)) Heist.useTool(H, n, d.n);
@@ -94,10 +98,11 @@ function createSession(link, hooks) {
       const c = H.chimps[i]; if (!c || !q) return;
       const was = c.state;
       Object.assign(c, { state: ['alive', 'dead', 'held'].includes(q.st) ? q.st : 'alive', carry: !!q.ca, pry: num(q.pr), respawn: q.re === -1 ? Infinity : num(q.re), score: num(q.sc), hits: num(q.hi), deaths: num(q.de), name: nameOk(q.n), player: !!q.pl, emote: Number.isInteger(q.em) ? q.em : null });
+      c.gold = !!q.gd; c.hat = !!q.ht; c.hidden = !!q.hd; c.fell = c.state === 'dead' && vec(q.fe) ? vec(q.fe) : null; c.help = num(q.hp); c.peelCd = num(q.pc);
       if (i !== S.seat) unpackP(c.G.p, q.s, was !== c.state);
       else if (c) { c.mash = num(q.ma); if (c.state === 'held') { const at = vec(q.s.p); if (at) { c.G.p.pos = at; c.G.p.vel = [0, 0, 0]; c.G.p.face = num(q.s.f); c.G.p.grounded = false; } } }
     });
-    H.loose = (Array.isArray(d.loose) ? d.loose : []).slice(0, 12).map(p => ({ pos: vec(p) || [0, 0, 0], vel: [0, 0, 0], t: 1 }));
+    H.loose = (Array.isArray(d.loose) ? d.loose : []).slice(0, 12).map(p => ({ pos: vec(p) || [0, 0, 0], vel: [0, 0, 0], t: 1 })); (Array.isArray(d.lg) ? d.lg : []).forEach(i => { if (H.loose[i | 0]) H.loose[i | 0].gold = true; });
     { const u = d.pu || {}, arr = v => (Array.isArray(v) ? v : []), held = (who, q) => { who.power = Array.isArray(q) && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < 600 ? q[0] : null; who.powerT = who.power === null ? 0 : num(q[1]); };
       held(g, u.g); H.chimps.forEach((c, i) => held(c, arr(u.c)[i]));
       H.things = arr(u.th).slice(0, 18).filter(q => Array.isArray(q) && vec(q[3])).map(q => ({ id: q[0] | 0, k: String(q[1]).slice(0, 10), side: q[2] === 'g' ? 'g' : 'c', pos: vec(q[3]), r: num(q[4]), age: num(q[5]), life: num(q[6], 9), w: Math.min(8, num(q[7])), d: Math.min(8, num(q[8])), h: Math.min(16, num(q[9])) })); Heist.syncBoxes(H);
@@ -116,7 +121,7 @@ function createSession(link, hooks) {
       if (!me || o.to !== S.seat) continue;
       if (o.k === 'fling' && vec(o.v)) A.fling(me.G, o.v[0], o.v[1], o.v[2], Math.min(2, num(o.time, 1)));
       if (o.k === 'power' && o.set) { for (const k of ['jet', 'boost', 'boostT', 'jumpMul', 'jumpT', 'gravMul', 'gravT', 'stuck', 'climbMul', 'climbT', 'slideMul', 'slideT', 'airT2']) if (k in o.set) me.G.p[k] = Math.max(0, Math.min(25, num(o.set[k]))); if (vec(o.pos)) me.G.p.pos = vec(o.pos); if (vec(o.vel)) { me.G.p.vel = vec(o.vel); me.G.p.pos[1] += 0.3; me.G.p.grounded = false; } }
-      if (o.k === 'revive') { me.G.p = A.newPlayer(me.spawn); hooks.revived(me); }
+      if (o.k === 'revive') { me.G.p = A.newPlayer(vec(o.pos) || me.spawn); hooks.revived(me); }
     }
     H.hold = Math.max(0, Math.min(10, num(d.hold)));
     [g, ...H.chimps].forEach((q, i) => { const t = Array.isArray(d.tl) && d.tl[i]; if (!Array.isArray(t)) return; const ids = (Array.isArray(t[0]) ? t[0] : []).filter(v => Number.isInteger(v) && v >= 400 && v < 600).slice(0, 2); if (H.hold <= 0 || ids.length >= q.tools.length) q.tools = ids; q.toolCd = [num(t[1] && t[1][0]), num(t[1] && t[1][1])]; });
@@ -138,8 +143,8 @@ function createSession(link, hooks) {
     const g = H.gorilla, chat = H.chat.filter(m => m.at > S.chatAt); if (chat.length) S.chatAt = chat[chat.length - 1].at;
     link.send(pkt('snap', { time: r2(H.t), left: r2(H.left), score: H.score, ready: r2(H.ready), final: H.final, phase: H.phase,
       g: { p: g.pos.map(r2), f: r2(g.face), st: g.state, t: r2(g.t), h: g.hit ? 1 : 0, tg: g.target, held: g.held, v: g.vel.map(r2), s: r2(g.stride), m: g.mark, br: r2(g.stam), cp: r2(g.camp), co: r2(g.outside), vr: g.v, cd: g.cds && Object.values(g.cds).map(r2) },
-      c: H.chimps.map((c, i) => ({ st: c.state, ca: c.carry ? 1 : 0, pr: r2(c.pry), re: c.respawn === Infinity ? -1 : r2(c.respawn), sc: c.score, hi: c.hits, de: c.deaths, n: c.name, pl: c.player ? 1 : 0, ma: c.mash, em: i === S.seat ? mine.emote : c.emote, s: packP(c.G.p) })),
-      loose: H.loose.slice(0, 12).map(b => b.pos.map(r2)), hold: r2(H.hold || 0), tl: [g, ...H.chimps].map(q => [q.tools, q.toolCd.map(r2)]), pu: { am: [g.ammo || {}, ...H.chimps.map(c => c.ammo || {})], th: H.things.map(t => [t.id, t.k, t.side, t.pos.map(r2), r2(t.r), r2(t.age), r2(t.life), r2(t.w), r2(t.d), r2(t.h)]), v: H.chimps.map(c => (c.veil ? 1 : 0)), bag: [g.inv, ...H.chimps.map(c => c.inv)], g: g.power === null ? 0 : [g.power, r2(g.powerT)], c: H.chimps.map(c => (c.power === null || c.power === undefined ? 0 : [c.power, r2(c.powerT)])), cr: H.crates.map(b => [b.id, b.who, b.pos.map(r2), r2(b.age), r2(b.open || 0)]), o: [r2(g.opening || 0), ...H.chimps.map(c => r2(c.opening || 0))], li: H.litter.slice(-24).map(q => [q.kind, q.pos.map(r2)]), de: H.decoys.map(d => [d.pos.map(r2), r2(d.face), d.by]) }, chat, ev: S.events.splice(0).slice(-40), out: H.out.splice(0) }));
+      c: H.chimps.map((c, i) => ({ st: c.state, ca: c.carry ? 1 : 0, pr: r2(c.pry), re: c.respawn === Infinity ? -1 : r2(c.respawn), sc: c.score, hi: c.hits, de: c.deaths, n: c.name, pl: c.player ? 1 : 0, ma: c.mash, em: i === S.seat ? mine.emote : c.emote, s: packP(c.G.p), gd: c.gold ? 1 : 0, ht: c.hat ? 1 : 0, hd: c.hidden ? 1 : 0, fe: c.fell ? c.fell.map(r2) : 0, hp: r2(c.help || 0), pc: r2(c.peelCd || 0) })),
+      loose: H.loose.slice(0, 12).map(b => b.pos.map(r2)), lg: H.loose.slice(0, 12).map((b, i) => (b.gold ? i : -1)).filter(i => i >= 0), hold: r2(H.hold || 0), tl: [g, ...H.chimps].map(q => [q.tools, q.toolCd.map(r2)]), pu: { am: [g.ammo || {}, ...H.chimps.map(c => c.ammo || {})], th: H.things.map(t => [t.id, t.k, t.side, t.pos.map(r2), r2(t.r), r2(t.age), r2(t.life), r2(t.w), r2(t.d), r2(t.h)]), v: H.chimps.map(c => (c.veil ? 1 : 0)), bag: [g.inv, ...H.chimps.map(c => c.inv)], g: g.power === null ? 0 : [g.power, r2(g.powerT)], c: H.chimps.map(c => (c.power === null || c.power === undefined ? 0 : [c.power, r2(c.powerT)])), cr: H.crates.map(b => [b.id, b.who, b.pos.map(r2), r2(b.age), r2(b.open || 0)]), o: [r2(g.opening || 0), ...H.chimps.map(c => r2(c.opening || 0))], li: H.litter.slice(-24).map(q => [q.kind, q.pos.map(r2)]), de: H.decoys.map(d => [d.pos.map(r2), r2(d.face), d.by]) }, chat, ev: S.events.splice(0).slice(-40), out: H.out.splice(0) }));
   };
   return S;
 }

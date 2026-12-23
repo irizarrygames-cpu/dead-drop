@@ -60,7 +60,7 @@ async function channel(name, onMessage, onClose) {
 }
 
 /* ---------- how your gorilla looks: fur, pants, face, hat, neck ---------- */
-const LOOK_N = [8, 6, 4, 6, 3];
+const LOOK_N = [8, 6, 4, 6, 3, 4];          /* the last one is a chimp's knack: all-rounder, fast, strong, sneaky */
 const cleanLook = a => LOOK_N.map((n, i) => { const v = Array.isArray(a) ? a[i] | 0 : 0; return v >= 0 && v < n ? v : 0; });
 const savedLook = key => { try { return cleanLook(JSON.parse(localStorage.getItem(key))); } catch (e) { return cleanLook(); } };
 const myLook = () => savedLook('bh_look'), myChimp = () => savedLook('bh_chimp');          /* your gorilla, your chimp */

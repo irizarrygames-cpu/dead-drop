@@ -196,6 +196,21 @@ GORILLA: EASY|大猩猩：简单|गोरिल्ला: आसान|GORILA: 
 GORILLA: NORMAL|大猩猩：普通|गोरिल्ला: सामान्य|GORILA: NORMAL|GORILLE : NORMAL|الغوريلا: عادي|গরিলা: সাধারণ|GORILA: NORMAL
 GORILLA: HARD|大猩猩：困难|गोरिल्ला: कठिन|GORILA: DIFÍCIL|GORILLE : DIFFICILE|الغوريلا: صعب|গরিলা: কঠিন|GORILA: DIFÍCIL
 NO MORE RESPAWNS|不能再复活了|अब वापसी नहीं|YA NO REAPARECES|PLUS DE RÉAPPARITION|لا عودة بعد الآن|আর ফেরা যাবে না|SEM MAIS RETORNOS
+KNACK|特长|खासियत|HABILIDAD|TALENT|المهارة|দক্ষতা|TALENTO
+ALL-ROUNDER|全能|हरफ़नमौला|COMPLETO|POLYVALENT|متكامل|সব্যসাচী|COMPLETO
+FAST|快速|तेज़|RÁPIDO|RAPIDE|سريع|দ্রুত|RÁPIDO
+STRONG|强壮|ताक़तवर|FUERTE|FORT|قوي|শক্তিশালী|FORTE
+SNEAKY|潜行|चालाक|SIGILOSO|DISCRET|متسلل|চতুর|SORRATEIRO
+GOLDEN BANANA! WORTH 3|金香蕉！值 3 个|सुनहरा केला! 3 के बराबर|¡BANANA DE ORO! VALE 3|BANANE EN OR ! VAUT 3|موزة ذهبية! تساوي 3|সোনার কলা! ৩টির সমান|BANANA DOURADA! VALE 3
+{0} HAS THE GOLDEN BANANA|{0} 拿到了金香蕉|{0} के पास सुनहरा केला है|{0} TIENE LA BANANA DE ORO|{0} A LA BANANE EN OR|{0} لديه الموزة الذهبية|{0} সোনার কলা পেয়েছে|{0} ESTÁ COM A BANANA DOURADA
+YOU STOLE HIS HAT!|你偷了他的帽子！|तुमने उसकी टोपी चुरा ली!|¡LE ROBASTE EL SOMBRERO!|TU AS VOLÉ SON CHAPEAU !|سرقت قبعته!|তুমি তার টুপি চুরি করেছ!|VOCÊ ROUBOU O CHAPÉU DELE!
+THEY STOLE YOUR HAT!|他们偷了你的帽子！|उन्होंने तुम्हारी टोपी चुरा ली!|¡TE ROBARON EL SOMBRERO!|ON T’A VOLÉ TON CHAPEAU !|سرقوا قبعتك!|ওরা তোমার টুপি চুরি করেছে!|ROUBARAM SEU CHAPÉU!
+{0} STOLE HIS HAT|{0} 偷了他的帽子|{0} ने उसकी टोपी चुरा ली|{0} LE ROBÓ EL SOMBRERO|{0} LUI A VOLÉ SON CHAPEAU|{0} سرق قبعته|{0} তার টুপি চুরি করেছে|{0} ROUBOU O CHAPÉU DELE
+A FRIEND SAVED YOU!|队友救了你！|दोस्त ने तुम्हें बचाया!|¡UN AMIGO TE SALVÓ!|UN AMI T’A SAUVÉ !|صديق أنقذك!|এক বন্ধু তোমাকে বাঁচাল!|UM AMIGO SALVOU VOCÊ!
+HELP!|救命！|मदद!|¡AYUDA!|À L’AIDE !|النجدة!|বাঁচাও!|SOCORRO!
+GORILLA HERE!|大猩猩在这！|गोरिल्ला यहाँ है!|¡EL GORILA AQUÍ!|LE GORILLE EST LÀ !|الغوريلا هنا!|গরিলা এখানে!|GORILA AQUI!
+PEEL|香蕉皮|छिलका|CÁSCARA|PEAU|قشرة|খোসা|CASCA
+SHOUT|呼叫|आवाज़|GRITAR|CRIER|نادِ|ডাকো|GRITAR
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}
