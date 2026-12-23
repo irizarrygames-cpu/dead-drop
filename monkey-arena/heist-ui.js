@@ -5,12 +5,12 @@ window.HeistUI = (() => {
   const $ = id => document.getElementById(id), RULES = Heist.RULES;
   const GPANT = [0.07, 0.065, 0.085];
   /* the gorilla's wardrobe: [fur, skin], pants; faces, hats and neckwear are little models stuck on him */
-  const FURS = [[[0.085, 0.08, 0.1], [0.27, 0.25, 0.27]], [[0.42, 0.44, 0.5], [0.19, 0.18, 0.22]], [[0.82, 0.84, 0.9], [0.66, 0.46, 0.42]], [[0.2, 0.095, 0.035], [0.55, 0.36, 0.2]], [[0.45, 0.035, 0.03], [0.2, 0.07, 0.07]], [[0.035, 0.15, 0.48], [0.32, 0.56, 0.76]], [[0.09, 0.34, 0.05], [0.48, 0.62, 0.2]], [[0.23, 0.045, 0.38], [0.58, 0.36, 0.68]]];
+  const FURS = [[[0.085, 0.08, 0.1], [0.27, 0.25, 0.27]], [[0.42, 0.44, 0.5], [0.19, 0.18, 0.22]], [[0.82, 0.84, 0.9], [0.66, 0.46, 0.42]], [[0.2, 0.095, 0.035], [0.55, 0.36, 0.2]], [[0.45, 0.035, 0.03], [0.2, 0.07, 0.07]], [[0.035, 0.15, 0.48], [0.32, 0.56, 0.76]], [[0.09, 0.34, 0.05], [0.48, 0.62, 0.2]], [[0.23, 0.045, 0.38], [0.58, 0.36, 0.68]], [[0.55, 0.75, 0.95], [0.92, 0.96, 1]], [[0.95, 0.45, 0.65], [0.6, 0.85, 0.45]], [[0.95, 0.66, 0.02], [1, 0.88, 0.45]], [[0.32, 0.08, 0.42], [0.98, 0.45, 0.05]]];
   const PANTSES = [GPANT, [0.55, 0.05, 0.04], [0.05, 0.2, 0.6], [0.08, 0.38, 0.1], [0.8, 0.55, 0.03], [0.85, 0.2, 0.5]];
   /* who the computer players are when the draw picks them */
   const BOT_LOOKS = { mikey: [4, 0, 1, 2, 1], sofia: [5, 5, 1, 3, 0], jj: [6, 3, 0, 4, 0], tbone: [3, 4, 2, 1, 1] };
   /* chimps: their own brown first, and their team's trousers unless they pick others */
-  const CHIMP_FURS = [[[0.34, 0.17, 0.055], [0.77, 0.52, 0.22]], [[0.78, 0.47, 0.04], [0.92, 0.72, 0.42]], FURS[0], FURS[2], FURS[1], FURS[4], FURS[5], [[0.85, 0.24, 0.45], [0.95, 0.66, 0.66]]];
+  const CHIMP_FURS = [[[0.34, 0.17, 0.055], [0.77, 0.52, 0.22]], [[0.78, 0.47, 0.04], [0.92, 0.72, 0.42]], FURS[0], FURS[2], FURS[1], FURS[4], FURS[5], [[0.85, 0.24, 0.45], [0.95, 0.66, 0.66]], FURS[8], FURS[9], FURS[10], FURS[11]];
   const BOT_CHIMPS = { mikey: [0, 0, 0, 2, 0], sofia: [0, 0, 0, 3, 0], jj: [0, 0, 0, 5, 0], tbone: [0, 0, 0, 0, 1] };
   function paintChimp(l, team) { l = l || [0, 0, 0, 0, 0]; const f = CHIMP_FURS[l[0]]; paint(f[0], f[1], l[1] ? PANTSES[l[1]] : team); }
   /* put a chimp's parts on: other eyes mean their own shades come off first */
@@ -128,7 +128,7 @@ window.HeistUI = (() => {
 
   /* the round begins: everyone to their places */
   function go(seed, theme) {
-    halt = false;
+    halt = false; paid = null; tally.gold = tally.golden = false;
     if (rolling) { clearInterval(rolling); rolling = null; } el.roll.style.display = 'none';
     cine = null; inMenu = false; started = true; document.body.classList.remove('cine', 'menu'); newMap(seed, theme); relabel(); el.screen.style.display = 'none'; Menu.close(); document.body.classList.toggle('randoms', randoms);
     show(kong() ? tr('YOU ARE THE GORILLA') : H.gorilla.name === 'GORILLA' ? tr('STEAL {0} BANANAS!', H.goal) : tr('{0} IS THE GORILLA', H.gorilla.name.toUpperCase()));
@@ -196,7 +196,7 @@ window.HeistUI = (() => {
       if (H.mode === 'tutorial' && lesson && me.id === 0) {
         const s = LESSONS[lesson.step]; lesson.from = lesson.from || G.p.pos.slice(); lesson.t += dt;
         if (s.wake && H.frozen) { H.frozen = false; H.gorilla.pos = [0, 0, 14]; H.gorilla.cool = 2; }
-        if (s.done(lesson)) { lesson.step++; lesson.from = null; lesson.t = 0; beep(700, 1200, 0.2, 'triangle', 0.12); if (lesson.step === LESSONS.length - 1) Music.jingle(true); }
+        if (s.done(lesson)) { lesson.step++; lesson.from = null; lesson.t = 0; beep(700, 1200, 0.2, 'triangle', 0.12); if (lesson.step === LESSONS.length - 1) { Music.jingle(true); awardNow('school'); } }
         html = '<b>' + (Math.min(lesson.step + 1, LESSONS.length - 1)) + '/' + (LESSONS.length - 1) + '</b>' + esc(tr(LESSONS[lesson.step].say[TOUCHY() ? 1 : 0]));
       } else if (H.mode === 'boss') html = '<b>' + tr('BOSS GORILLA') + '</b>' + tr('Throw bananas at him (E)') + '<i><s style="width:' + Math.round((1 - H.score / H.goal) * 100) + '%"></s></i>';
       else if (H.mode && H.modeT < 7) html = '<b>' + tr(Modes.LIST.find(m => m.id === H.mode).name) + '</b>' + tr(H.mode === 'daily' ? H.twist : Modes.LIST.find(m => m.id === H.mode).about);
@@ -424,6 +424,7 @@ window.HeistUI = (() => {
     const box = $('loadout').querySelector('.picked'); if (!box) return;
     box.innerHTML = [0, 1].map(n => { const it = Items.ITEMS[chosen[n]]; return it ? '<div style="--k:' + kindOf(it.fx[0][0]).css + '"><u>' + (n + 1) + '</u>' + toolFace(chosen[n]) + '<b>' + esc(it.name) + '</b></div>' : '<div class="none"><u>' + (n + 1) + '</u><b>?</b></div>'; }).join('');
   }
+  function awardNow(id) { const a = Rewards.award(id); if (a) notice(tr('AWARD: {0}', tr(a.name)) + '  +' + Rewards.PRIZE, true); }
   /* every find you have ever held, kept on this device */
   const bookGet = () => { try { const v = JSON.parse(localStorage.getItem('bh_book')); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   function found(id) { const list = bookGet(); if (!Items.ITEMS[id] || list.includes(id)) return; list.push(id); try { localStorage.setItem('bh_book', JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
@@ -584,10 +585,10 @@ window.HeistUI = (() => {
     const won = (H.phase === 'won') !== kong(); keepBest();
     if (H.mode && H.mode !== 'double') {
       const line = H.mode === 'survival' ? tr('You lasted {0}.', clockText(H.modeT)) : H.mode === 'king' ? tr('You held the pile for {0} seconds.', H.score) : H.mode === 'boss' ? tr(won ? 'The boss is beaten.' : 'He had {0} health left.', H.goal - H.score) : H.mode === 'daily' ? (won ? tr('Done in {0}.', clockText(H.t)) : tr('He kept them: {0} of {1}.', H.score, H.goal)) : H.mode === 'tag' ? tr(won ? (kong() ? 'You caught every chimp.' : 'You got away.') : kong() ? 'Somebody got away.' : 'Everyone was caught.') : '';
-      card('<h1 class="' + (H.mode === 'survival' ? 'win' : won ? 'win' : 'lose') + '">' + tr(H.mode === 'survival' ? 'TIME' : won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + line + '</p></div>', tr('AGAIN'), again); if (document.pointerLockElement) document.exitPointerLock(); return;
+      card('<h1 class="' + (H.mode === 'survival' ? 'win' : won ? 'win' : 'lose') + '">' + tr(H.mode === 'survival' ? 'TIME' : won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + line + '</p>' + earned() + '</div>', tr('AGAIN'), again); if (document.pointerLockElement) document.exitPointerLock(); return;
     }
     card('<h1 class="' + (won ? 'win' : 'lose') + '">' + tr(won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + (kong() ? (won ? tr('You kept your bananas. They got {0}.', H.score) : tr('They took all your bananas.')) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal)) + ' · ' + tr('Round {0} · wins {1} · losses {2}', round, wins, losses) + '</p><table><tr><th></th><th>' + tr('bananas') + '</th><th>' + tr('smacked') + '</th><th>' + tr('knocked out') + '</th></tr>'
-      + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + esc(label(c.name)) + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table></div>', tr(guest() ? 'WAITING FOR HOST' : 'NEXT ROUND'), guest() ? null : again);
+      + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + esc(label(c.name)) + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table>' + earned() + '</div>', tr(guest() ? 'WAITING FOR HOST' : 'NEXT ROUND'), guest() ? null : again);
     if (document.pointerLockElement) document.exitPointerLock();
     if (randoms && !guest()) { const r = round; setTimeout(() => { if (randoms && !inMenu && round === r) again(); }, 12000); }          /* strangers do not wait on anyone's button */
   }
@@ -681,8 +682,8 @@ window.HeistUI = (() => {
     else if (e.k === 'legend') { if (mineToo) { show(tr('LEGENDARY CRATE!')); [0, 120, 240, 360].forEach((ms, i) => setTimeout(() => beep(520 + i * 220, 560 + i * 220, 0.25, 'square', 0.1), ms)); } burst(e.pos, 50, 'spark', 14, 14, 1.2); }
     else if (e.k === 'peel') { beep(500, 200, 0.14, 'triangle', 0.08 * near(e.pos) + 0.02); }
     else if (e.k === 'ping') { marks.push({ pos: e.pos.slice(), n: e.n, id: e.id, until: performance.now() + 4000 }); if (marks.length > 6) marks.shift(); if (!kong()) { beep(e.n ? 700 : 500, e.n ? 1000 : 800, 0.12, 'square', 0.09); setTimeout(() => beep(e.n ? 1000 : 500, e.n ? 1300 : 800, 0.12, 'square', 0.09), 130); } }
-    else if (e.k === 'golden') { show(mineToo ? tr('GOLDEN BANANA! WORTH 3') : tr('{0} HAS THE GOLDEN BANANA', who.name)); beep(880, 1760, 0.3, 'triangle', 0.12); }
-    else if (e.k === 'hat') { show(mineToo ? tr('YOU STOLE HIS HAT!') : kong() ? tr('THEY STOLE YOUR HAT!') : tr('{0} STOLE HIS HAT', who.name)); Music.roar(0.7, 0.7); Music.screech(0.5, 4); burst(e.pos, 24, 'spark', 7, 7, 0.7); }
+    else if (e.k === 'golden') { if (mineToo) tally.gold = true; show(mineToo ? tr('GOLDEN BANANA! WORTH 3') : tr('{0} HAS THE GOLDEN BANANA', who.name)); beep(880, 1760, 0.3, 'triangle', 0.12); }
+    else if (e.k === 'hat') { if (mineToo) awardNow('hat'); show(mineToo ? tr('YOU STOLE HIS HAT!') : kong() ? tr('THEY STOLE YOUR HAT!') : tr('{0} STOLE HIS HAT', who.name)); Music.roar(0.7, 0.7); Music.screech(0.5, 4); burst(e.pos, 24, 'spark', 7, 7, 0.7); }
     else if (e.k === 'go') { Music.roar(0.75, 1); show(tr('GO!')); beep(660, 990, 0.25, 'square', 0.12); }
     else if (e.k === 'far') { if (e.id === -1 ? kong() : mineToo) show(tr('TOO FAR AWAY')); }
     else if (e.k === 'missed') { if (mineToo) show(tr('MISSED YOU!')); beep(900, 600, 0.12, 'triangle', 0.08); }
@@ -701,8 +702,9 @@ window.HeistUI = (() => {
     else if (e.k === 'grabbed' && mineToo) { show(tr('HE GOT YOU!')); Music.roar(0.7, 0.55); Music.screech(0.5, 3); }
     else if (e.k === 'wriggle') { beep(300, 900, 0.2, 'triangle', 0.1); if (mineToo) show(tr('SLIPPED FREE!')); }
     else if (e.k === 'pick' && mineToo) { beep(500, 900, 0.12, 'square', 0.1); show(tr('GOT ONE! RUN TO THE FLAG')); Music.screech(0.35, 2); }
-    else if (e.k === 'score') { Music.screech(0.45, 4); Music.roar(0.3, 0.45); const o = others.find(o => o.c === who); if (o) o.shown.emote = { i: [0, 3, 4, 1][(H.score + e.id) % 4], at: clock }; beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? tr('YOU BANKED ONE!') : tr('{0} BANKED ONE', who.name)) + '  ' + H.score + '/' + H.goal); }
+    else if (e.k === 'score') { if (mineToo && tally.gold) tally.golden = true; Music.screech(0.45, 4); Music.roar(0.3, 0.45); const o = others.find(o => o.c === who); if (o) o.shown.emote = { i: [0, 3, 4, 1][(H.score + e.id) % 4], at: clock }; beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? tr('YOU BANKED ONE!') : tr('{0} BANKED ONE', who.name)) + '  ' + H.score + '/' + H.goal); }
     else if (e.k === 'returned' && mineToo) show(tr('HE TOOK IT BACK'));
+    else if (e.k === 'revive' && !mineToo && e.saved && me.id >= 0 && who && Math.hypot(who.G.p.pos[0] - G.p.pos[0], who.G.p.pos[2] - G.p.pos[2]) < 4) awardNow('saver');
     else if (e.k === 'revive' && mineToo) { show(tr(e.saved ? 'A FRIEND SAVED YOU!' : 'BACK IN!')); mine.q = null; }
     else if (e.k === 'final') { show(tr('NO MORE RESPAWNS')); beep(200, 800, 0.6, 'sawtooth', 0.1); }
     else if (e.k === 'won' || e.k === 'lost') { overAt = performance.now() + 1700; show(tr(e.k === 'won' ? 'HEIST COMPLETE!' : 'THE GORILLA WINS')); Music.jingle((e.k === 'won') !== kong()); if ((e.k === 'won') !== kong()) { [0, 700, 1500, 2400].forEach((ms, i) => setTimeout(() => Music.screech(0.45, 3 + i % 3), ms)); if (kong()) { Music.roar(0.9, 1); Music.drum(0.5, 10); } } else { Music.roar(0.9, 1); setTimeout(() => Music.drum(0.5, 10), 700); } }
@@ -790,6 +792,9 @@ window.HeistUI = (() => {
     shown = mine; eyes = view; paint();
     for (let i = 0; i < (Menu.page === 'locker' ? 0 : 22); i++) { const layer = i < 10 ? 0 : i < 17 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
   }
+  let paid = null; const tally = { golden: false };
+  /* one line under the result: what you earned */
+  const earned = () => (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + tr(a.name) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
   function startCinema(won) {
     cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0 };
     const x = cine.at[0], z = cine.at[2], actor = (dx, dy, dz, face, pants, hands, pose, size) => cine.actors.push({ shown: newShown(), pants, p: { pos: [x + dx, PEAK + dy, z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: size || undefined, unclipped: true, hands, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] }, pose(clock)) } });
@@ -803,10 +808,13 @@ window.HeistUI = (() => {
       actor(0, 0, -1.2, face, GPANT, () => ({ hands: beatHands((clock * 4.2) % 4), pole: s => [s, -0.5, 0.05] }), t => ({ y: HIP + 0.08, lean: 0.2, head: 0.55, twist: Math.sin(t * 13) * 0.12, ls: [0.3, 0.3] }), RULES.size);
       [[-2.3, 0, 2.6, 1], [2.3, 0, 2.5, 2], [0.2, 0, 3.4, 3], [-0.9, 0.1, 2.9, 0]].forEach(([dx, dy, dz, i], n) => actor(dx, dy, dz, face + (n - 1.5) * 0.7, pants[i], null, t => ({ y: 0.3, lean: 0.5, head: -0.55 + Math.sin(t * 2 + n) * 0.15, headY: Math.sin(t * 1.4 + n * 2) * 0.4, l: [1.5, 1.4], k: [-0.4, -0.6], a: [[-0.3, 0.7], [-0.3, 0.7]] })));
     }
+    { const d = myChimp()[6] | 0; if (won && !kong() && d && cine.actors[3]) cine.actors[3].dance = d - 1; }
     cine.gor = won ? actor(-6.2, -3.2, -1.5, face - 0.8, GPANT, null, () => ({ y: 0.34, lean: 0.12, head: -0.55, l: [1.55, 1.55], k: [-0.5, -0.5], a: [[0.5, 0.35], [0.5, 0.35]], ls: [0.35, 0.35] }), 2.3) : null;
     document.body.classList.add('cine'); el.screen.style.display = 'none'; if (document.pointerLockElement) document.exitPointerLock();
     if (won !== kong()) wins++; else losses++;
     if (H.mode !== 'practice' && H.mode !== 'tutorial') Menu.record(won !== kong());
+    paid = Rewards.match({ won: won !== kong(), mode: H.mode, gorilla: kong(), bananas: kong() ? 0 : me.score | 0, hits: kong() ? 0 : me.hits, hard: H.level === 2, golden: !!tally.golden, seconds: H.modeT || 0, season: Season.id });
+    Menu.upload();
   }
   /* the camera: a slow circle, pushing in, looking up at them */
   function shot() {
@@ -831,7 +839,7 @@ window.HeistUI = (() => {
     draw_(cine.mesh, trans(cine.at[0], PEAK, cine.at[2]));
     for (const a of cine.actors) {
       shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants);
-      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }), parts = monkeyParts(p, clock, dt); for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, null);
+      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }); if (a.dance !== undefined) { delete p.poseFn; delete p.hands; a.shown.emote = a.shown.emote || { i: a.dance, at: clock }; if (clock - a.shown.emote.at > 3.5) a.shown.emote = { i: a.dance, at: clock }; } const parts = monkeyParts(p, clock, dt); for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, null);
     }
     shown = mine; eyes = view; paint();
     const x = cine.at[0], z = cine.at[2];

@@ -54,7 +54,11 @@ window.Menu = (() => {
   const LEVELS = ['GORILLA: EASY', 'GORILLA: NORMAL', 'GORILLA: HARD'];
   const level = () => { const v = store.get('bh_level'); return v === 0 || v === 2 ? v : 1; };          /* how good the computer gorilla is */
   const best = id => { const v = store.get('bh_best_' + id + (id === 'daily' ? '_' + Modes.today() : '')); return v ? Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0') : ''; };          /* survival: longest; daily: quickest today */
-  let shown = null;          /* in someone else's room: what they have chosen */
+  const SEASON_NAMES = { winter: 'WINTER HOLIDAYS', spring: 'SPRING BLOOM', summer: 'SUMMER PARTY', autumn: 'SPOOKY HARVEST' };
+  let shown = null, board = null;
+  /* the leaderboard: only for people who are signed in, and only once the server has been set up */
+  async function upload() { if (!Acc.session) return; const d = Rewards.load(); try { await Acc.api('/rest/v1/rpc/bh_submit', { method: 'POST', token: Acc.session.access_token, body: { p_wins: Acc.stats.wins, p_xp: d.xp, p_streak: d.best, p_survival: Math.round(store.get('bh_best_survival') || 0) } }); } catch (e) { /* not set up, or offline */ } }
+  async function ranks() { board = null; render(); try { board = await Acc.api('/rest/v1/rpc/bh_top', { method: 'POST', body: {} }); if (!Array.isArray(board)) board = []; } catch (e) { board = 'off'; } if (page === 'ranks') render(); }          /* in someone else's room: what they have chosen */
   const mapLabel = m => (m === 'vote' || !Arena.MAPS.includes(m) ? T('MAP VOTE') : esc(mapName(m)));
   const summary = r => '🍌 ' + r.goal + ' · ' + Math.round(r.time / 60) + ':00 · ' + mapLabel(r.map) + ' · ' + T('CRATES') + ' ' + T(r.crates ? 'ON' : 'OFF');
   const tell = () => { if (Party.on && Party.host) Party.send({ t: 'rules', r: rules() }); };
@@ -76,7 +80,7 @@ window.Menu = (() => {
     if (page === 'main') {
       const two = (a, b) => (a && b ? '<div class="line">' + a + b + '</div>' : a + b), btn = (a, text) => '<button data-a="' + a + '">' + text + '</button>', file = window.SS_FILE;
       h += '<p class="season">' + T(Season.title) + '</p><button class="big" data-a="solo">' + T('PLAY') + '</button>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + btn('locker', T('LOCKER ROOM')) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS'))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
-        + '<p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p>'
+        + '<button class="level" data-a="awards">' + T('LEVEL {0}', Rewards.level()) + ' · ' + T(Rewards.rank()) + ' · ' + Rewards.load().coins + ' ' + T('COINS') + '<small>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</small></button>'
         + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
       h = '<img class="cover" src="cover.png" alt="Banana Bandits"><p>' + T(apple() ? 'On iPhone: open this page in Safari, tap Share, then Add to Home Screen.' : 'In your browser menu, choose Install app or Add to Home screen.') + '</p><button data-a="main">' + T('BACK') + '</button>';
@@ -86,6 +90,11 @@ window.Menu = (() => {
       h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + found + '/5</div><p>' + T('A match needs at least 2 players.') + '</p><p>' + T('The closest players with the best connection are picked first.') + '</p><div class="line"><button data-a="stopfind">' + T('CANCEL') + '</button><button data-a="solo">' + T('PLAY OFFLINE') + '</button></div>';
     } else if (page === 'rules') {
       h += rulesPage();
+    } else if (page === 'awards') {
+      const d = Rewards.load();
+      h += '<p>' + T('AWARDS') + ' · ' + d.awards.length + '/' + Rewards.AWARDS.length + '</p><div class="book">' + Rewards.AWARDS.map(a => '<span class="' + (d.awards.includes(a.id) ? 't2' : 'no') + '">' + (d.awards.includes(a.id) ? '★ ' : '') + T(a.name) + ' <small>' + T(a.about) + '</small></span>').join('') + '</div><div class="line"><button data-a="ranks">' + T('LEADERBOARD') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
+    } else if (page === 'ranks') {
+      h += '<p>' + T('LEADERBOARD') + '</p>' + (board === null ? '<p>…</p>' : board === 'off' ? '<p>' + T('The leaderboard is not switched on yet.') + '</p>' : board.length ? '<div class="book">' + board.slice(0, 20).map((r, i) => '<span>' + (i + 1) + '. ' + esc(String(r.name).slice(0, 16)) + ' <small>' + T('Wins {0} · Losses {1}', r.wins | 0, 0).split('·')[0] + '</small></span>').join('') + '</div>' : '<p>' + T('Nobody is on it yet. Sign in and play.') + '</p>') + '<button data-a="awards">' + T('BACK') + '</button>';
     } else if (page === 'book') {
       let mine = []; const v = store.get('bh_book'); if (Array.isArray(v)) mine = v.filter(id => Items.ITEMS[id]);
       const total = Items.ITEMS.filter(it => !it.tool).length, list = mine.filter(id => !Items.ITEMS[id].tool).sort((a, b) => Items.ITEMS[b].tier - Items.ITEMS[a].tier || a - b);
@@ -94,7 +103,7 @@ window.Menu = (() => {
       h += '<p>' + T('MODES') + '</p><div class="modes">' + Modes.LIST.map(m => '<button data-a="m:' + m.id + '">' + T(m.name) + '<small>' + T(m.about) + (best(m.id) ? ' · ' + T('BEST {0}', best(m.id)) : '') + '</small></button>').join('') + '<button data-a="build">' + T('LEVEL BUILDER') + '<small>' + T('Make your own map and play it.') + '</small></button></div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'locker') {
       const chimp = who === 'chimp', look = chimp ? myChimp() : myLook();
-      h += '<p>' + T('LOCKER ROOM') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + (chimp ? ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK', 'KNACK'] : ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK']).map((n, i) => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + HeistUI.swatch(i, look[i], chimp) + T(n) + ' <small>' + (i === 5 ? T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) : (look[i] + 1) + '/' + LOOK_N[i]) + '</small></span><button data-a="k:' + i + ':1">▶</button></div>').join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="book">' + T('ITEM BOOK') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
+      h += '<p>' + T('LOCKER ROOM') + ' · ' + Rewards.load().coins + ' ' + T('COINS') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + (chimp ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4]).map(i => { const n = ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK', 'KNACK', 'DANCE'][i], side = chimp ? 'c' : 'g'; return '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + HeistUI.swatch(i, look[i], chimp) + T(n) + ' <small>' + (i === 5 ? T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) : i === 6 ? T(['CHEER', 'FLEX', 'HANDSTAND', 'SHADES', 'DISCO'][look[6]]) : (look[i] + 1) + '/' + LOOK_N[i]) + '</small></span><button data-a="k:' + i + ':1">▶</button></div>' + (Rewards.owns(side, i, look[i]) ? '' : Rewards.seasonFur(i, look[i]) ? '<p class="lock">' + T('Win 3 matches in {0} to earn it', T(SEASON_NAMES[Rewards.seasonFur(i, look[i])])) + '</p>' : '<button class="buy" data-a="buy:' + i + '">' + T('BUY') + ' · ' + Rewards.price(side, i, look[i]) + '</button>'); }).join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="book">' + T('ITEM BOOK') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
     } else if (page === 'friends') {
       if (busy) h += '<p>' + T('Looking for the room…') + '</p><button data-a="leave">' + T('CANCEL') + '</button>';
       else if (!Party.on) h += '<button class="big" data-a="create">' + T('CREATE ROOM') + '</button><p>' + T("or type a friend's room code") + '</p><div class="line"><input id="code" maxlength="5" placeholder="' + T('CODE') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">' + T('JOIN') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
@@ -149,6 +158,9 @@ window.Menu = (() => {
     if (a === 'music') { Music.toggle(); return render(); }
     if (a === 'modes') { page = 'modes'; return render(); }
     if (a === 'book') { page = 'book'; return render(); }
+    if (a === 'awards') { page = 'awards'; return render(); }
+    if (a === 'ranks') { page = 'ranks'; return ranks(); }
+    if (a.startsWith('buy:')) { const chimp = who === 'chimp', i = +a.slice(4), look = chimp ? myChimp() : myLook(); if (!Rewards.buy(chimp ? 'c' : 'g', i, look[i])) msg = 'Not enough coins yet. Play to earn more.'; else { beep(700, 1400, 0.3, 'triangle', 0.1); } return render(); }
     if (a === 'build') return Builder.open();
     if (a.startsWith('m:')) { fill(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginMode(a.slice(2)); return; }
     if (a === 'level') { store.set('bh_level', (level() + 1) % 3); return render(); }
@@ -212,5 +224,5 @@ window.Menu = (() => {
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
   });
-  return { level, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
+  return { upload, level, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
 })();

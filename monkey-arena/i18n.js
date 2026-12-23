@@ -299,6 +299,53 @@ LEGENDARY CRATE!|传说宝箱！|महान क्रेट!|¡CAJA LEGENDARIA
 SAME AS LAST TIME|和上次一样|पिछली बार वाले|IGUAL QUE ANTES|COMME LA DERNIÈRE FOIS|كالمرة السابقة|আগেরবারের মতো|IGUAL À ÚLTIMA VEZ
 ITEM BOOK|道具图鉴|आइटम बुक|LIBRO DE OBJETOS|LIVRE DES OBJETS|كتاب الأدوات|আইটেম বই|LIVRO DE ITENS
 Open crates to fill it.|打开箱子来收集。|क्रेट खोलकर इसे भरो।|Abre cajas para llenarlo.|Ouvre des caisses pour le remplir.|افتح الصناديق لملئه.|বাক্স খুলে এটা ভরো।|Abra caixas para preenchê-lo.
+COINS|金币|सिक्के|MONEDAS|PIÈCES|عملات|কয়েন|MOEDAS
+{0} WINS IN A ROW|连胜 {0} 场|लगातार {0} जीत|{0} VICTORIAS SEGUIDAS|{0} VICTOIRES D'AFFILÉE|{0} انتصارات متتالية|টানা {0} জয়|{0} VITÓRIAS SEGUIDAS
+NEW SEASON FUR IN THE LOCKER|更衣室有新的节日毛色|लॉकर में नया मौसमी फर|NUEVO PELAJE DE TEMPORADA EN EL VESTUARIO|NOUVEAU PELAGE DE SAISON AU VESTIAIRE|فرو موسمي جديد في الغرفة|সাজঘরে নতুন মৌসুমি পশম|NOVA PELAGEM DA ESTAÇÃO NO VESTIÁRIO
+AWARD: {0}|获得成就：{0}|इनाम: {0}|LOGRO: {0}|SUCCÈS : {0}|إنجاز: {0}|পুরস্কার: {0}|CONQUISTA: {0}
+Win 3 matches in {0} to earn it|在{0}赢3场即可获得|{0} में 3 मैच जीतकर पाओ|Gana 3 partidas en {0} para conseguirlo|Gagne 3 matchs pendant {0} pour l'obtenir|اربح 3 مباريات في {0} للحصول عليه|{0}-এ ৩টি ম্যাচ জিতলে পাবে|Vença 3 partidas em {0} para ganhar
+BUY|购买|ख़रीदो|COMPRAR|ACHETER|شراء|কেনো|COMPRAR
+DANCE|舞蹈|नाच|BAILE|DANSE|رقصة|নাচ|DANÇA
+CHEER|欢呼|जयकार|VITOREAR|ACCLAMER|هتاف|উল্লাস|COMEMORAR
+AWARDS|成就|इनाम|LOGROS|SUCCÈS|الإنجازات|পুরস্কার|CONQUISTAS
+LEADERBOARD|排行榜|लीडरबोर्ड|CLASIFICACIÓN|CLASSEMENT|المتصدرون|সেরাদের তালিকা|PLACAR
+The leaderboard is not switched on yet.|排行榜尚未开启。|लीडरबोर्ड अभी चालू नहीं हुआ है।|La clasificación aún no está activada.|Le classement n'est pas encore activé.|لم يتم تفعيل قائمة المتصدرين بعد.|সেরাদের তালিকা এখনো চালু হয়নি।|O placar ainda não foi ativado.
+Nobody is on it yet. Sign in and play.|榜上还没人。登录后开玩吧。|अभी कोई नहीं है। साइन इन करके खेलो।|Aún no hay nadie. Inicia sesión y juega.|Personne pour l'instant. Connecte-toi et joue.|لا أحد بعد. سجّل الدخول والعب.|এখনো কেউ নেই। সাইন ইন করে খেলো।|Ainda não há ninguém. Entre e jogue.
+Not enough coins yet. Play to earn more.|金币不够。去玩游戏赚更多。|सिक्के कम हैं। खेलकर और कमाओ।|Faltan monedas. Juega para ganar más.|Pas assez de pièces. Joue pour en gagner.|العملات لا تكفي. العب لتكسب المزيد.|কয়েন কম। আরও পেতে খেলো।|Moedas insuficientes. Jogue para ganhar mais.
+LEVEL {0}|等级 {0}|स्तर {0}|NIVEL {0}|NIVEAU {0}|المستوى {0}|স্তর {0}|NÍVEL {0}
+ROOKIE|新手|नौसिखिया|NOVATO|DÉBUTANT|مبتدئ|নবীন|NOVATO
+SNEAK|小贼|छुपा रुस्तम|SIGILOSO|FURTIF|متسلل|চুপিসারে|SORRATEIRO
+BANDIT|大盗|डाकू|BANDIDO|BANDIT|لص|ডাকাত|BANDIDO
+MASTER THIEF|神偷|महाचोर|LADRÓN MAESTRO|MAÎTRE VOLEUR|لص محترف|ওস্তাদ চোর|MESTRE LADRÃO
+LEGEND|传奇|दिग्गज|LEYENDA|LÉGENDE|أسطورة|কিংবদন্তি|LENDA
+FIRST HEIST|首次得手|पहली चोरी|PRIMER GOLPE|PREMIER CASSE|أول سرقة|প্রথম চুরি|PRIMEIRO GOLPE
+Win a match.|赢一场比赛。|एक मैच जीतो।|Gana una partida.|Gagne un match.|اربح مباراة.|একটি ম্যাচ জেতো।|Vença uma partida.
+BUSY HANDS|忙碌双手|फुर्तीले हाथ|MANOS OCUPADAS|MAINS ACTIVES|أيدٍ نشيطة|ব্যস্ত হাত|MÃOS OCUPADAS
+Bank 5 bananas in one match.|一场运回5根香蕉。|एक मैच में 5 केले जमा करो।|Guarda 5 bananas en una partida.|Rapporte 5 bananes en un match.|أودع 5 موزات في مباراة.|এক ম্যাচে ৫টি কলা জমা দাও।|Guarde 5 bananas numa partida.
+KING KONG|金刚|किंग कॉन्ग|KING KONG|KING KONG|كينغ كونغ|কিং কং|KING KONG
+Win as the gorilla.|扮演大猩猩获胜。|गोरिल्ला बनकर जीतो।|Gana siendo el gorila.|Gagne en gorille.|اربح وأنت الغوريلا.|গরিলা হয়ে জেতো।|Vença como gorila.
+TOUGH NUT|硬骨头|सख़्त जान|DURO DE ROER|CORIACE|صلب العود|শক্ত বাদাম|OSSO DURO
+Win with the gorilla on Hard.|困难模式下获胜。|कठिन पर जीतो।|Gana con el gorila en difícil.|Gagne avec le gorille en difficile.|اربح والغوريلا على الصعب.|কঠিন মোডে জেতো।|Vença com o gorila no difícil.
+HAT TRICK|帽子戏法|टोपी का कमाल|TRUCO DEL SOMBRERO|TOUR DU CHAPEAU|خدعة القبعة|টুপির কেরামতি|TRUQUE DO CHAPÉU
+Steal the gorilla’s hat.|偷走大猩猩的帽子。|गोरिल्ला की टोपी चुराओ।|Roba el sombrero del gorila.|Vole le chapeau du gorille.|اسرق قبعة الغوريلا.|গরিলার টুপি চুরি করো।|Roube o chapéu do gorila.
+SOLID GOLD|纯金|खरा सोना|ORO PURO|OR MASSIF|ذهب خالص|খাঁটি সোনা|OURO PURO
+Bank a golden banana.|运回一根金香蕉。|सुनहरा केला जमा करो।|Guarda una banana de oro.|Rapporte une banane en or.|أودع موزة ذهبية.|একটি সোনার কলা জমা দাও।|Guarde uma banana dourada.
+GOOD FRIEND|好伙伴|अच्छा दोस्त|BUEN AMIGO|BON AMI|صديق وفيّ|ভালো বন্ধু|BOM AMIGO
+Get a knocked-out friend up.|扶起倒下的队友。|गिरे दोस्त को उठाओ।|Levanta a un amigo caído.|Relève un ami KO.|أنهض صديقًا مطروحًا.|পড়ে যাওয়া বন্ধুকে তোলো।|Levante um amigo caído.
+UNTOUCHABLE|毫发无伤|अछूत|INTOCABLE|INTOUCHABLE|لا يُمس|অধরা|INTOCÁVEL
+Win without being hit once.|一次都没被打中就获胜。|बिना एक भी चोट जीतो।|Gana sin que te golpeen.|Gagne sans être touché.|اربح دون أن تُضرب.|একবারও মার না খেয়ে জেতো।|Vença sem levar um golpe.
+ON FIRE|势不可挡|धमाकेदार|EN RACHA|EN FEU|مشتعل|দুর্দান্ত ফর্মে|PEGANDO FOGO
+Win 3 matches in a row.|连赢3场。|लगातार 3 मैच जीतो।|Gana 3 partidas seguidas.|Gagne 3 matchs de suite.|اربح 3 مباريات متتالية.|টানা ৩টি ম্যাচ জেতো।|Vença 3 partidas seguidas.
+REGULAR|常客|नियमित खिलाड़ी|HABITUAL|HABITUÉ|زبون دائم|নিয়মিত|FREGUÊS
+Play 10 matches.|玩10场。|10 मैच खेलो।|Juega 10 partidas.|Joue 10 matchs.|العب 10 مباريات.|১০টি ম্যাচ খেলো।|Jogue 10 partidas.
+SURVIVOR|幸存者|बचने वाला|SUPERVIVIENTE|SURVIVANT|ناجٍ|টিকে থাকা যোদ্ধা|SOBREVIVENTE
+Last 3 minutes in Survival.|在生存模式坚持3分钟。|सर्वाइवल में 3 मिनट टिको।|Aguanta 3 minutos en Supervivencia.|Tiens 3 minutes en Survie.|اصمد 3 دقائق في البقاء.|সারভাইভালে ৩ মিনিট টেকো।|Aguente 3 minutos na Sobrevivência.
+DAILY BREAD|每日功课|रोज़ की रोटी|PAN DE CADA DÍA|PAIN QUOTIDIEN|خبز اليوم|রোজকার রুটি|PÃO DE CADA DIA
+Beat a Daily Challenge.|完成一次每日挑战。|एक रोज़ की चुनौती जीतो।|Supera un reto diario.|Réussis un défi du jour.|اهزم تحدي اليوم.|একটি দৈনিক চ্যালেঞ্জ জেতো।|Vença um desafio do dia.
+GIANT SLAYER|屠巨者|दानव-संहारक|MATAGIGANTES|TUEUR DE GÉANTS|قاهر العمالقة|দৈত্য বধকারী|MATADOR DE GIGANTES
+Beat the Boss Gorilla.|击败大猩猩头目。|बॉस गोरिल्ला को हराओ।|Vence al Gorila Jefe.|Bats le Gorille Boss.|اهزم الغوريلا الزعيم.|বস গরিলাকে হারাও।|Derrote o Gorila Chefe.
+GRADUATE|毕业生|स्नातक|GRADUADO|DIPLÔMÉ|خريج|স্নাতক|FORMADO
+Finish the tutorial.|完成教程。|ट्यूटोरियल पूरा करो।|Termina el tutorial.|Termine le tutoriel.|أنهِ الدرس التعليمي.|টিউটোরিয়াল শেষ করো।|Termine o tutorial.
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}

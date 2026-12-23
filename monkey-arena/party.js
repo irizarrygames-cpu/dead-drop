@@ -60,10 +60,13 @@ async function channel(name, onMessage, onClose) {
 }
 
 /* ---------- how your gorilla looks: fur, pants, face, hat, neck ---------- */
-const LOOK_N = [8, 6, 4, 6, 3, 4];          /* the last one is a chimp's knack: all-rounder, fast, strong, sneaky */
+const LOOK_N = [12, 6, 4, 6, 3, 4, 5];          /* the last one is a chimp's knack: all-rounder, fast, strong, sneaky */
 const cleanLook = a => LOOK_N.map((n, i) => { const v = Array.isArray(a) ? a[i] | 0 : 0; return v >= 0 && v < n ? v : 0; });
 const savedLook = key => { try { return cleanLook(JSON.parse(localStorage.getItem(key))); } catch (e) { return cleanLook(); } };
-const myLook = () => savedLook('bh_look'), myChimp = () => savedLook('bh_chimp');          /* your gorilla, your chimp */
+/* what you actually have on: in the locker you may try anything, in a match only what is yours */
+const trying = () => typeof Menu !== 'undefined' && Menu.page === 'locker' && typeof HeistUI !== 'undefined' && HeistUI.inMenu;
+const dressed = (key, side) => { const l = savedLook(key); return typeof Rewards === 'undefined' || trying() ? l : Rewards.wearable(l, side); };
+const myLook = () => dressed('bh_look', 'g'), myChimp = () => dressed('bh_chimp', 'c');          /* your gorilla, your chimp */
 
 /* nicknames for matches with strangers: made from a player's id, so nobody types anything personal */
 const NICKS = ['jayden', 'kai', 'nova', 'mango', 'zed', 'luca', 'mira', 'ghost', 'pixel', 'toasty', 'reese', 'noodle', 'dex', 'ivy', 'blaze', 'koko', 'rex', 'finn', 'ari', 'milo', 'skye', 'beans', 'tako', 'juno', 'remy', 'ozzy', 'nico', 'pip', 'ash', 'leo'];
