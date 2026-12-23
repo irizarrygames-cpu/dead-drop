@@ -211,6 +211,9 @@ HELP!|救命！|मदद!|¡AYUDA!|À L’AIDE !|النجدة!|বাঁচা�
 GORILLA HERE!|大猩猩在这！|गोरिल्ला यहाँ है!|¡EL GORILA AQUÍ!|LE GORILLE EST LÀ !|الغوريلا هنا!|গরিলা এখানে!|GORILA AQUI!
 PEEL|香蕉皮|छिलका|CÁSCARA|PEAU|قشرة|খোসা|CASCA
 SHOUT|呼叫|आवाज़|GRITAR|CRIER|نادِ|ডাকো|GRITAR
+SECOND WIND! FULL BREATH, FASTER FEET|爆发！体力全满，跑得更快|नया जोश! पूरा दम, तेज़ कदम|¡SEGUNDO AIRE! ALIENTO LLENO Y MÁS VELOZ|SECOND SOUFFLE ! SOUFFLE PLEIN, PLUS RAPIDE|طاقة جديدة! نَفَس كامل وسرعة أكبر|নতুন দম! পুরো শ্বাস, দ্রুত পা|NOVO FÔLEGO! FÔLEGO CHEIO E MAIS RÁPIDO
+HE IS FURIOUS! RUN|他暴怒了！快跑|वो आग-बबूला है! भागो|¡ESTÁ FURIOSO! CORRE|IL EST FURIEUX ! COURS|إنه غاضب جدًا! اهرب|সে ভীষণ রেগে গেছে! দৌড়াও|ELE ESTÁ FURIOSO! CORRA
+MOVE!|快躲开！|हटो!|¡MUÉVETE!|BOUGE !|تحرّك!|সরো!|SAIA DAÍ!
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612222142">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612222156">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -355,6 +355,7 @@ body:has(#votemap[style*="flex"]) :is(#menu,#home,#bunting),body:has(#rolldraw[s
 .touch #ping{--c:#4ad0ff;--ic:var(--ic-chat);right:calc(max(14px,env(safe-area-inset-right)) + 140px)!important;bottom:132px!important}
 #peel.off,#ping.off,.gor #peel,.gor #ping,.menu #peel,.menu #ping,.cine #peel,.cine #ping{display:none!important}
 #peel{background-image:linear-gradient(to top,#000a calc(var(--cd,0)*100%),#0000 0)}
+#mid u.move{text-decoration:none;color:#ff5a3a;animation:move .3s steps(2) infinite}@keyframes move{50%{color:#ffe14a}}
 </style></head>
 <body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="tools"></div><div id="loadout"></div><div id="used"></div><div id="edge"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="bunting"></div><div class="btn" id="peel">PEEL</div><div class="btn" id="ping">SHOUT</div>
 <div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>

@@ -440,6 +440,9 @@ window.HeistUI = (() => {
       beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
       barrel: part(s => { s.limb([0, 0, 0], [0, 0.55, 0], 0.72, 0.86, [0.5, 0.3, 0.13], 2, 10); s.limb([0, 0.55, 0], [0, 1.1, 0], 0.86, 0.72, [0.55, 0.34, 0.15], 2, 10); for (const y of [0.18, 0.92]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.83, 0.83, [0.25, 0.25, 0.3], 0, 10); }),
       bush: part(s => { for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 0.75 : 0; s.blob([Math.cos(a) * r, 0.55 + (i % 3) * 0.25, Math.sin(a) * r], [0.72, 0.62, 0.72], i % 2 ? [0.1, 0.36, 0.1] : [0.17, 0.46, 0.12], 3, 8, 5); } }),
+      boulder: part(s => { const R = Arena.rng(9); s.blob([0, 0.9, 0], [1.25, 1, 1.2], [0.5, 0.47, 0.5], 2, 8, 6, 0.22, R); }),
+      log: part(s => { s.limb([-1.7, 0.5, 0], [1.7, 0.5, 0], 0.5, 0.45, [0.42, 0.26, 0.12], 2, 9); for (const x of [-1.72, 1.72]) s.blob([x, 0.5, 0], [0.06, 0.4, 0.4], [0.82, 0.62, 0.34], 0, 8, 4); }),
+      print: part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; s.tri([0, 0, 0], [Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34], [Math.cos(b) * 0.34, 0, Math.sin(b) * 0.34], [1, 0.75, 0.15], 4, [0, -5, 0]); } }),
       flag: part(s => { s.limb([0, 0, 0], [0, 6, 0], 0.16, 0.12, [0.45, 0.3, 0.16], 0, 6); s.quad([0, 6, 0], [2.6, 5.6, 0], [2.6, 4.3, 0], [0, 4.5, 0], [0.15, 0.85, 0.35], 4); s.quad([0, 6, 0.01], [0, 4.5, 0.01], [2.6, 4.3, 0.01], [2.6, 5.6, 0.01], [0.15, 0.85, 0.35], 4); }) };
     /* chat: enter to type, or the buttons */
     const input = el.say.querySelector('input'), quick = el.say.querySelector('.quick');
@@ -574,6 +577,9 @@ window.HeistUI = (() => {
     else if (e.k === 'boing') { beep(220, 900, 0.22, 'triangle', 0.12 * near(e.pos) + 0.02); burst(e.pos, 10, 'spark', 3, 10, 0.5); }
     else if (e.k === 'shot' && e.to) { beep(500, 90, 0.2, 'square', 0.1 * near(e.pos) + 0.02); for (let i = 1; i < 8; i++) burst([0, 1, 2].map(n => e.pos[n] + (e.to[n] - e.pos[n]) * i / 8), 2, 'stone', 1, 1, 0.3); }
     else if (e.k === 'tool') toolUsed(e);
+    else if (e.k === 'lift') { beep(90, 220, 0.3, 'square', 0.14 * near(e.pos) + 0.02); Music.roar(0.4 * near(e.pos), 0.2); burst(e.pos, 14, 'dust', 5, 3, 0.6); }
+    else if (e.k === 'smashed') { const l = near(e.pos); boom(0.35 * l); shake = Math.max(shake, 0.8 * l); burst([e.pos[0], e.pos[1] + 2, e.pos[2]], 26, 'stone', 9, 8, 0.9); burst(e.pos, 14, 'dust', 8, 3, 0.8); if (e.tree) burst([e.pos[0], e.pos[1] + 5, e.pos[2]], 30, 'grass', 8, 6, 1); }
+    else if (e.k === 'rage') { show(tr(kong() ? 'SECOND WIND! FULL BREATH, FASTER FEET' : 'HE IS FURIOUS! RUN')); Music.roar(1, 1); shake = Math.max(shake, 0.8); }
     else if (e.k === 'peel') { beep(500, 200, 0.14, 'triangle', 0.08 * near(e.pos) + 0.02); }
     else if (e.k === 'ping') { marks.push({ pos: e.pos.slice(), n: e.n, id: e.id, until: performance.now() + 4000 }); if (marks.length > 6) marks.shift(); if (!kong()) { beep(e.n ? 700 : 500, e.n ? 1000 : 800, 0.12, 'square', 0.09); setTimeout(() => beep(e.n ? 1000 : 500, e.n ? 1300 : 800, 0.12, 'square', 0.09), 130); } }
     else if (e.k === 'golden') { show(mineToo ? tr('GOLDEN BANANA! WORTH 3') : tr('{0} HAS THE GOLDEN BANANA', who.name)); beep(880, 1760, 0.3, 'triangle', 0.12); }
@@ -752,7 +758,7 @@ window.HeistUI = (() => {
     const m = VP, w = m[3] * x + m[7] * y + m[11] * z + m[15];
     return { x: ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * innerWidth, y: (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * innerHeight, front: w > 0.1, w };
   }
-  const ghosts = [], lids = [], blasts = [];
+  const ghosts = [], lids = [], blasts = [], prints = [];
   let camEye = [0, 0, 0];
   function blocked(pos, up, gorillaToo) {
     const q = [pos[0], pos[1] + up, pos[2]], d = [q[0] - camEye[0], q[1] - camEye[1], q[2] - camEye[2]], len = Math.hypot(...d), g = H.gorilla.pos;
@@ -791,6 +797,14 @@ window.HeistUI = (() => {
     for (const b of H.loose) { const big = b.gold ? 2.2 : 1.4; draw_(mesh.banana, chain(trans(b.pos[0], b.pos[1] + 0.25 + Math.sin(T0 * 5) * 0.1, b.pos[2]), ry(T0 * 4), scale(big, big, big))); if (b.gold && Math.random() < dt * 14) burst(b.pos, 2, 'spark', 2, 4, 0.5); }
     for (const c of H.chimps) if (c.gold && c.state === 'alive' && Math.random() < dt * 24) burst([c.G.p.pos[0], c.G.p.pos[1] + 1, c.G.p.pos[2]], 2, 'spark', 2, 4, 0.5);
     for (const h of H.hides) draw_(mesh[h.kind], trans(h.x, h.y, h.z));
+    for (const o of H.props) if (o.away <= 0) draw_(mesh[o.kind], trans(o.x, o.y, o.z));
+    if (g.prop !== null && H.props[g.prop]) draw_(mesh[H.props[g.prop].kind], chain(trans(g.pos[0], g.pos[1] + 8.2 + Math.sin(T0 * 7) * 0.1, g.pos[2]), ry(g.face), scale(1.15, 1.15, 1.15)));
+    if (g.rageT > 0 && Math.random() < dt * 40) burst([g.pos[0] + (Math.random() - 0.5) * 4, g.pos[1] + 1 + Math.random() * 5, g.pos[2] + (Math.random() - 0.5) * 4], 1, 'spark', 1, 6, 0.5);
+    /* as the gorilla you can see which way they ran */
+    if (kong()) {
+      for (const c of H.chimps) { const p = c.G.p; if (c.state === 'alive' && p.grounded && c.type !== 3 && !c.hidden && Math.hypot(p.vel[0], p.vel[2]) > 4 && T0 - (c.printAt || 0) > 0.28) { c.printAt = T0; prints.push({ pos: p.pos.slice(), t: T0 }); if (prints.length > 120) prints.shift(); } }
+      for (const q of prints) if (T0 - q.t < 6) draw_(mesh.print, chain(trans(q.pos[0], q.pos[1] + 0.12, q.pos[2]), scale(1 - (T0 - q.t) / 8, 1, 1 - (T0 - q.t) / 8)));
+    }
     draw_(mesh.flag, chain(trans(H.home[0], H.home[1], H.home[2])));
     /* supply drops: crates on parachutes, peels and traps, decoys that look like the real thing */
     for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : mesh.crateC, at); if (k < 1) draw_(mesh.chute, at); }
@@ -816,12 +830,12 @@ window.HeistUI = (() => {
     under(gor.p.pos, 3.3); alpha(1);
     const flatAt = (m, x, z, r, face, y) => draw_(m, chain(trans(x, y === undefined ? ground(x, z) : y, z), ry(face || 0), scale(r, 1, r)));
     const winding = g.state === 'flung' || g.state === 'slip' ? 0 : g.state === 'leap' ? Heist.windOf(g) + 0.95 : g.state === 'rock' ? Heist.windOf(g) + Heist.FLIGHT : g.state === 'roar' ? 0 : Heist.windOf(g);
-    if (g.state === 'rock' && g.mark && !g.hit) { const k = clamp((g.t - Heist.windOf(g)) / Heist.FLIGHT, 0, 1); alpha(1); for (const [mx, mz] of [[g.mark.x, g.mark.z], ...(g.mark.more || [])]) { const x = lerp(g.mark.fx, mx, k), z = lerp(g.mark.fz, mz, k), y = lerp(g.pos[1] + 9, Arena.height(H.L, mx, mz) + 0.8, k) + Math.sin(k * Math.PI) * 7; draw_(mesh.rock, chain(trans(x, y, z), ry(T0 * 5), rz(T0 * 7), scale(g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1))); } }
+    if (g.state === 'rock' && g.mark && !g.hit) { const k = clamp((g.t - Heist.windOf(g)) / Heist.FLIGHT, 0, 1); alpha(1); for (const [mx, mz] of [[g.mark.x, g.mark.z], ...(g.mark.more || [])]) { const x = lerp(g.mark.fx, mx, k), z = lerp(g.mark.fz, mz, k), y = lerp(g.pos[1] + 9, Arena.height(H.L, mx, mz) + 0.8, k) + Math.sin(k * Math.PI) * 7; draw_(mesh[g.mark.prop] || mesh.rock, chain(trans(x, y, z), ry(T0 * 5), rz(T0 * 7), scale(g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1))); } }
     if (winding && !g.hit && H.phase === 'play') {
       const soon = clamp(g.t / winding, 0, 1), flash = 0.22 + soon * 0.3 + (soon > 0.7 ? Math.sin(T0 * 40) * 0.12 : 0);
       alpha(flash);
       if (g.mark && g.mark.more) for (const [mx, mz] of g.mark.more) { flatAt(mesh.disc, mx, mz, g.mark.r * (0.35 + soon * 0.65)); flatAt(mesh.rim, mx, mz, g.mark.r); }
-      if (g.mark) { flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.r * (0.35 + soon * 0.65)); alpha(0.85); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r); if (g.mark.core) { alpha(0.4); flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.core, 0, ground(g.mark.x, g.mark.z) + 0.05); } }
+      if (g.mark) { flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.r * (0.35 + soon * 0.65)); alpha(0.95); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r * (1.03 + Math.sin(T0 * 16) * 0.04)); if (g.mark.core) { alpha(0.4); flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.core, 0, ground(g.mark.x, g.mark.z) + 0.05); } }
       else flatAt(g.state === 'grab' || g.state === 'charge' ? mesh.grab : g.state === 'clap' ? mesh.cone : mesh.swat, g.pos[0], g.pos[2], { grab: 10, clap: 14, charge: 18 }[g.state] || 11, g.face, g.pos[1] + 0.25);
     }
     for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; if (q.t > 0.45) { rings.splice(i, 1); continue; } const s = q.r * (0.25 + q.t / 0.45 * 0.85); alpha(1 - q.t / 0.45); draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2, q.pos[2]), scale(s, 6 * (1 - q.t / 0.45) + 1, s))); }
@@ -883,6 +897,14 @@ window.HeistUI = (() => {
       placed.push(a); a.t.style.top = a.y + 'px';
     }
   }
+  function inDanger() {
+    const g = H.gorilla, p = G.p.pos; if (g.hit) return false;
+    const d = Math.hypot(p[0] - g.pos[0], p[2] - g.pos[2]), ahead_ = Math.abs(Math.atan2(Math.sin(Math.atan2(-(p[0] - g.pos[0]), -(p[2] - g.pos[2])) - g.face), Math.cos(Math.atan2(-(p[0] - g.pos[0]), -(p[2] - g.pos[2])) - g.face)));
+    if (['slam', 'leap', 'rock', 'spin'].includes(g.state) && g.mark) return [[g.mark.x, g.mark.z], ...(g.mark.more || [])].some(([x, z]) => Math.hypot(p[0] - x, p[2] - z) < g.mark.r);
+    if (g.state === 'clap') return d < 14 && ahead_ < 0.55;
+    if (g.state === 'charge') return d < 22 && ahead_ < 0.25;
+    return (g.state === 'swat' && d < 11 && ahead_ < 1.8) || (g.state === 'grab' && d < 10 && ahead_ < 1.25);
+  }
   function frame(dt) {
     const g = H.gorilla, now = performance.now(); skin(); score(dt);
     { const label = tr(kong() ? 'GRAB' : me.carry ? 'THROW' : 'EMOTE'); if (el.throw.textContent !== label) el.throw.textContent = label; el.throw.classList.toggle('carry', me.carry && !kong()); }
@@ -925,6 +947,7 @@ window.HeistUI = (() => {
       else if (me.pry > 0) mid = '<i><b style="width:' + me.pry / RULES.pry * 100 + '%"></b></i>';
       else if (!me.carry && H.t < H.ready && Math.hypot(G.p.pos[0] - H.pile[0], G.p.pos[2] - H.pile[2]) < RULES.pileR) mid = tr('STUCK TIGHT… {0}', Math.ceil(H.ready - H.t));
     }
+    if (!kong() && started && !inMenu && !cine && H.phase === 'play' && me.state === 'alive' && !mid && inDanger()) mid = '<u class="move">' + tr('MOVE!') + '</u>';
     if (el.mid._h !== mid) { el.mid._h = mid; el.mid.innerHTML = mid; }
     /* the chat keeps the last few lines, and old ones fade away */
     /* the messages sit on top of the chat box, however tall it is just now */

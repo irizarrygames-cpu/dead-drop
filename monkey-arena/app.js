@@ -643,7 +643,7 @@ function buildWorld(L) {
     else if (w.kind === 'rainbow') { [[1, 0.2, 0.2], [1, 0.6, 0.1], [1, 0.9, 0.2], [0.3, 0.9, 0.3], [0.2, 0.6, 1], [0.6, 0.3, 0.9]].forEach((col, n) => { const R0 = 14 - n * 0.8; for (let i = 0; i < 12; i++) { const a = i / 12 * 3.1416, b = (i + 1) / 12 * 3.1416; rod([Math.cos(a) * R0, Math.sin(a) * R0, 0], [Math.cos(b) * R0, Math.sin(b) * R0, 0], 0.4, 0.4, col, 5); } }); }
     else { for (let i = 0; i < 6; i++) for (const x of [-1, 1]) { const z = i * 2.4 - 6, h = 7 - Math.abs(i - 2.5); rod([x * 4, 0, z], [x * 3.4, h * 0.75, z], 0.6, 0.45, BONE); rod([x * 3.4, h * 0.75, z], [x * 0.6, h, z], 0.45, 0.15, BONE); } rod([0, 7, -7.5], [0, 7, 7.5], 0.7, 0.7, BONE); }
   }
-  const crowns = L.cyls.map((c, i) => { const crown = new Shape(); tree(s, c.x, c.y0 + 1, c.z, c.r, c.y1, L.discs[i].r, R, crown); return mesh(crown); });
+  const crowns = L.cyls.map((c, i) => { const crown = new Shape(); tree(c.r < 0.95 && L.heist ? crown : s, c.x, c.y0 + 1, c.z, c.r, c.y1, L.discs[i].r, R, crown); return mesh(crown); });
 
   if (L.heist) {
     const at = (x, z) => Arena.height(L, x, z), STONE = shade(T.stone, 1.1), WOOD = [0.5, 0.32, 0.15], FIRE = [1, 0.55, 0.08], GOLD = [1, 0.8, 0.15];
@@ -897,9 +897,9 @@ function render(dt, p) {
   emoteFloor();
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
   const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
-  world.crowns.forEach((m, i) => { if (!clear[i]) draw(m); });
+  world.crowns.forEach((m, i) => { if (!clear[i] && !G.L.cyls[i].gone) draw(m); });          /* a felled tree is not there any more */
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.2);
-  world.crowns.forEach((m, i) => { if (clear[i]) draw(m); });
+  world.crowns.forEach((m, i) => { if (clear[i] && !G.L.cyls[i].gone) draw(m); });
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1);
   /* a soft shadow where you will land */
   const floor = Arena.floorAt(G.L, p.pos[0], p.pos[2], p.pos[1] + 0.1), off = p.pos[1] - floor.y, s = clamp(0.8 - off * 0.03, 0.3, 0.8), sl = floor.flat ? [0, 0] : [(Arena.height(G.L, p.pos[0] + 0.5, p.pos[2]) - Arena.height(G.L, p.pos[0] - 0.5, p.pos[2])), (Arena.height(G.L, p.pos[0], p.pos[2] + 0.5) - Arena.height(G.L, p.pos[0], p.pos[2] - 0.5))];
