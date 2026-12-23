@@ -811,12 +811,13 @@ addEventListener('beforeunload', e => { if (keys.ControlLeft || keys.ControlRigh
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; looks.clear(); for (const el of document.querySelectorAll('.btn')) el.classList.remove('on'); });
 canvas.addEventListener('pointerdown', e => {
   wake(); e.preventDefault();
+  if (HUI && HUI.inMenu) return;          /* a click on the menu's scenery does nothing */
   if (e.pointerType === 'touch') { touchPlay = true; document.body.classList.add('touch'); /* two fingers put down together are a pinch, wherever they land */
     if (stick.id !== null && !stick.x && !stick.y && performance.now() - stick.at < 250) { looks.set(stick.id, [stick.bx, stick.by]); stick.id = null; stickEl.style.display = 'none'; looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
     if (e.clientX < innerWidth * 0.45 && stick.id === null && !looks.size) { stick.at = performance.now(); stick.id = e.pointerId; stick.bx = e.clientX; stick.by = e.clientY; stickEl.style.display = 'block'; stickEl.style.left = stick.bx + 'px'; stickEl.style.top = stick.by + 'px'; knob.style.transform = ''; } else looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
   if (e.button === 2) { tapped.roll = true; return; }
   if (e.button === 0 && document.pointerLockElement === canvas) tapped.toss = true;
-  drag = [e.clientX, e.clientY]; if (canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* drag to look instead */ } }
+  drag = [e.clientX, e.clientY]; if ((!HUI || HUI.aiming) && canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* drag to look instead */ } }
 });
 addEventListener('pointermove', e => {
   if (e.pointerId === stick.id) {
@@ -914,7 +915,7 @@ function render(dt, p) {
   const th = Math.tan(fov / 2);
   gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uFog'), T.fog); gl.uniform3fv(skyProg.u('uTop'), T.sky); gl.uniform3fv(skyProg.u('uCloud'), T.cloud); gl.uniform1f(skyProg.u('uStars'), T.stars || 0); gl.uniform1f(skyProg.u('uMoon'), T.moon || 0); gl.uniform1f(skyProg.u('uPlanet'), T.planet || 0); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
-  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
+  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); if (HUI && HUI.dark) gl.uniform3fv(worldProg.u('uFog'), [0.01, 0.01, 0.03]); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
   draw(world.ground);
   drawMotes(eye); drawSeason(eye); drawRain(eye); draw(world.deco[0]); draw(world.deco[1 + (Math.floor(clock * 2.5) & 1)]);
   emoteFloor();
@@ -988,6 +989,7 @@ function tick(dt) {
   for (let i = fx.length - 1; i >= 0; i--) { const q = fx[i]; q.t += dt; if (q.t > q.life) { fx.splice(i, 1); continue; } q.v[1] -= (q.kind === 'dust' ? 2 : 14) * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; }
   const a = acc / M.tick, p = prev ? Object.assign({}, G.p, { pos: G.p.pos.map((v, i) => lerp(prev[i], v, a) + glide[i]) }) : G.p;
   if (HUI) HUI.frame(dt);
+  if (HUI && !HUI.aiming && document.pointerLockElement === canvas) document.exitPointerLock();          /* menus and results need the mouse back */
   render(dt, HUI ? HUI.camera(p) : p);
 }
 function frame(now) { if (PHONE && HUI && HUI.inMenu && now - last < 31) { requestAnimationFrame(frame); return; }          /* the menu runs at half rate and a smaller picture on a phone */

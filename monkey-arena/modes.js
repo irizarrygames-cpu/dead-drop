@@ -10,7 +10,13 @@ const LIST = [
   { id: 'tag', name: 'GORILLA TAG', about: 'Get caught and you turn into a gorilla. Last two minutes.' },
   { id: 'king', name: 'KING OF THE PILE', about: 'Stand on the bananas. First to 40 seconds wins.' },
   { id: 'survival', name: 'SURVIVAL', about: 'One life. He only gets faster.' },
-  { id: 'boss', name: 'BOSS GORILLA', about: 'Throw bananas at him (10 damage). Banking one only does 4.' }
+  { id: 'boss', name: 'BOSS GORILLA', about: 'Throw bananas at him (10 damage). Banking one only does 4.' },
+  { id: 'rush', name: 'BANANA RUSH', about: 'Ninety seconds. Bank ten or more to win.' },
+  { id: 'giant', name: 'GIANT GORILLA', about: 'He reaches further and hits much harder.' },
+  { id: 'gold', name: 'ALL GOLD', about: 'Every banana is golden and worth three. Get to 30.' },
+  { id: 'blackout', name: 'BLACKOUT', about: 'Pitch dark. He cannot see far, and neither can you.' },
+  { id: 'onelife', name: 'ONE LIFE', about: 'No coming back. Eight bananas.' },
+  { id: 'chaos', name: 'CRATE CHAOS', about: 'Crates everywhere, every few seconds.' }
 ];
 const TWISTS = ['LOW GRAVITY', 'GOLDEN RUSH', 'FURIOUS GORILLA', 'BIG HAUL'];
 const KING = 40, KING_R = 7;
@@ -36,6 +42,12 @@ function setup(H, A) {
   if (m === 'king') { H.goal = KING; H.left = 240; H.lastAt = 0; H.ready = 1e9; }
   if (m === 'survival') { H.goal = 99; H.left = 5999; H.lastAt = 0; H.ready = 1e9; }
   if (m === 'boss') { H.goal = 100; H.left = 240; H.lastAt = 0; }
+  if (m === 'rush') { H.goal = 999; H.left = 90; H.lastAt = 0; }
+  if (m === 'giant') H.gorilla.big = 1.4;
+  if (m === 'gold') { H.goal = 30; H.left = 150; H.lastAt = 40; }
+  if (m === 'blackout') { H.left = 165; H.lastAt = 45; }
+  if (m === 'onelife') { H.goal = 8; H.left = 180; H.lastAt = 0; }
+  if (m === 'chaos') { H.goal = 12; H.left = 180; H.lastAt = 40; H.dropT = 3; }
   if (m === 'daily') {
     H.twist = twistOf(H.seed);
     if (H.twist === 'LOW GRAVITY') H.L.grav *= 0.55;
@@ -48,6 +60,9 @@ function step(H, dt, events, A) {
   const m = H.mode; if (!m || H.phase !== 'play') return;
   H.modeT += dt;
   if (m === 'practice') { H.gorilla.stam = 100; H.left = 5999; }
+  if (m === 'gold') for (const c of H.chimps) if (c.carry) c.gold = true;
+  if (m === 'onelife') for (const c of H.chimps) if (c.state === 'dead') { c.respawn = Infinity; c.fell = null; }
+  if (m === 'chaos') H.dropT = Math.min(H.dropT, 6);
   if (m === 'tutorial') H.left = 5999;
   if (m === 'daily') { if (H.twist === 'GOLDEN RUSH') H.goldT = Math.min(H.goldT, 8); if (H.twist === 'FURIOUS GORILLA') H.gorilla.rageT = 1; }
   if (m === 'survival') { H.left = 5999; H.gorilla.rageT = H.modeT > 90 ? 1 : 0; for (const c of H.chimps) if (c.state === 'dead') { c.respawn = Infinity; c.fell = null; } }
@@ -88,6 +103,8 @@ function result(H) {
   if (m === 'tag') return H.chimps.every(c => c.gone) ? 'lost' : H.modeT >= 120 ? 'won' : null;
   if (m === 'king') { if (H.chimps[0].score >= KING) return 'won'; return H.chimps.some(c => c.score >= KING) || H.left <= 0 ? 'lost' : null; }
   if (m === 'survival') return H.chimps[0].state === 'dead' ? 'lost' : null;
+  if (m === 'rush') return H.left <= 0 ? (H.score >= 10 ? 'won' : 'lost') : null;
+  if (m === 'onelife') return H.score >= H.goal ? 'won' : allOut || H.left <= 0 ? 'lost' : null;
   if (H.score >= H.goal) return 'won';
   return H.left <= 0 || (H.final && allOut) ? 'lost' : null;
 }

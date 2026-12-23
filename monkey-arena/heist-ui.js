@@ -179,6 +179,7 @@ window.HeistUI = (() => {
     if (H.mode === 'tag') return '🐒 ' + H.chimps.filter(c => !c.gone).length + '   ⏱ ' + clock2(H.left);
     if (H.mode === 'boss') return '❤ ' + (H.goal - H.score) + '   ⏱ ' + clock2(H.left);
     if (H.mode === 'practice' || H.mode === 'tutorial') return '🍌 ' + H.score;
+    if (H.mode === 'rush') return '🍌 ' + H.score + '   ⏱ ' + clock2(H.left);
     return '🍌 ' + H.score + '/' + H.goal + '   ⏱ ' + clock2(H.left);
   }
   const TOUCHY = () => matchMedia('(pointer: coarse)').matches;
@@ -592,7 +593,7 @@ window.HeistUI = (() => {
   function results() {
     const won = (H.phase === 'won') !== kong(); keepBest();
     if (H.mode && H.mode !== 'double') {
-      const line = H.mode === 'survival' ? tr('You lasted {0}.', clockText(H.modeT)) : H.mode === 'king' ? tr('You held the pile for {0} seconds.', H.score) : H.mode === 'boss' ? tr(won ? 'The boss is beaten.' : 'He had {0} health left.', H.goal - H.score) : H.mode === 'daily' ? (won ? tr('Done in {0}.', clockText(H.t)) : tr('He kept them: {0} of {1}.', H.score, H.goal)) : H.mode === 'tag' ? tr(won ? (kong() ? 'You caught every chimp.' : 'You got away.') : kong() ? 'Somebody got away.' : 'Everyone was caught.') : '';
+      const line = H.mode === 'survival' ? tr('You lasted {0}.', clockText(H.modeT)) : H.mode === 'king' ? tr('You held the pile for {0} seconds.', H.score) : H.mode === 'boss' ? tr(won ? 'The boss is beaten.' : 'He had {0} health left.', H.goal - H.score) : H.mode === 'daily' ? (won ? tr('Done in {0}.', clockText(H.t)) : tr('He kept them: {0} of {1}.', H.score, H.goal)) : H.mode === 'tag' ? tr(won ? (kong() ? 'You caught every chimp.' : 'You got away.') : kong() ? 'Somebody got away.' : 'Everyone was caught.') : H.mode === 'rush' ? tr('You banked {0}.', H.score) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal);
       card('<h1 class="' + (H.mode === 'survival' ? 'win' : won ? 'win' : 'lose') + '">' + tr(H.mode === 'survival' ? 'TIME' : won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + line + '</p>' + earned() + '</div>', tr('AGAIN'), again); if (document.pointerLockElement) document.exitPointerLock(); return;
     }
     card('<h1 class="' + (won ? 'win' : 'lose') + '">' + tr(won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + (kong() ? (won ? tr('You kept your bananas. They got {0}.', H.score) : tr('They took all your bananas.')) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal)) + ' · ' + tr('Round {0} · wins {1} · losses {2}', round, wins, losses) + '</p><table><tr><th></th><th>' + tr('bananas') + '</th><th>' + tr('smacked') + '</th><th>' + tr('knocked out') + '</th></tr>'
@@ -1143,5 +1144,5 @@ window.HeistUI = (() => {
     if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % H.chimps.length : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get foggy() { return !!H && !inMenu && Features.foggy(H); }, get H() { return H; }, begin, get started() { return started; } };
+  return { slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get aiming() { return started && !inMenu && !cine && !voting && !!H && H.phase === 'play' && !(H.hold > 0); }, get foggy() { return !!H && !inMenu && (H.mode === 'blackout' || Features.foggy(H)); }, get dark() { return !!H && !inMenu && H.mode === 'blackout'; }, get H() { return H; }, begin, get started() { return started; } };
 })();

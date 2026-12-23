@@ -15,7 +15,7 @@ const GAP = 0.8;          /* after any blow, at least this long before the next 
 const GKEYS = { cd: { swat: 0.8, slam: 1, grab: 3.2, spin: 4.5, leap: 4, roar: 14, rock: 11, clap: 12, charge: 13 }, cost: { swat: 9, slam: 16, grab: 24, spin: 34, leap: 22, roar: 0, rock: 40, clap: 42, charge: 44 }, rest: 5, move: 16, planted: 1.6, walk: 3.5 };
 /* he may not camp the bananas: after `stay` seconds in the circle he is blown out of it. The count only starts again
    once he has been outside for `away` seconds. */
-const RING = { r: 13, stay: 10, away: 3, air: 1.1, land: 31, daze: 0.9 };
+const RING = { r: 13, stay: 15, away: 3, air: 1.1, land: 31, daze: 0.9 };
 /* supply drops: every so often crates fall near the players. Walk into one and its power is yours at once */
 const DROP = { first: 10, every: 20, fall: 1.6, life: 38, near: 9, far: 22, pry: 0.9, smash: 0.7 };          /* pry, smash: how long it takes to get one open */
 const SLOTS = 4, PICK = 15;          /* seconds to choose your two tools */
@@ -24,7 +24,7 @@ const FIRST = ITEMS.map((it, i) => (i < 200 && it.side === 'c' && !it.fx.some(f 
 /* what someone (chimp or gorilla) has of an effect right now: its strength, or `none` */
 const val = (who, key, none) => { if (who.power === null || who.power === undefined) return none; const it = ITEMS[who.power]; if (!it) return none; for (const f of it.fx) if (f[0] === key) return f[1]; return none; };
 const has = (who, key) => val(who, key, 0) !== 0;
-const big = (g, key) => Math.max(val(g, key, 1), val(g, 'giant', 1));
+const big = (g, key) => Math.max(val(g, key, 1), val(g, 'giant', 1), g.big || 1);
 /* an item by number, or the plain middle one of an effect by name */
 const itemOf = (side, kind) => (typeof kind === 'number' ? kind : ITEMS.findIndex((it, i) => it.side === side && it.fx.length === 1 && it.fx[0][0] === kind && i % 3 === 1));
 /* a person's gorilla swings faster than the computer's and keeps walking while he does it.
@@ -650,7 +650,7 @@ function sees(H, c) {
   if ((has(g, 'xray') || c.lit) && d < 70) return 90 - d + (c.carry ? 45 : 0);
   if (!g.player && c.carry && d < 60) return 120 - d;          /* a computer gorilla hears his bananas going */
   const front = Math.abs(wrap(faceTo(g.pos, p) - g.face)), loud = Math.hypot(c.G.p.vel[0], c.G.p.vel[2]) > 12.5 || (c.G.p.sliding);
-  const eyes = (typeOf(c) === 3 ? 0.68 : 1) * (Features.foggy(H) ? 0.45 : 1);
+  const eyes = (typeOf(c) === 3 ? 0.68 : 1) * (Features.foggy(H) || H.mode === 'blackout' ? 0.45 : 1);
   if (!(d < 9 * eyes || (d < 38 * eyes && front < 1.35) || (loud && d < 24 * eyes) || g.mad > 0 && d < 55)) return 0;
   return 60 - d + (c.carry ? 45 : 0) + (dist(p, H.pile) < 9 ? 22 : 0) + (c.player ? 2 : 0) + (g.target === c.id ? 9 : 0);
 }
