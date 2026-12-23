@@ -249,7 +249,7 @@ window.HeistUI = (() => {
     /* three maps from three different worlds */
     const last = H && H.L.theme, worlds = Arena.WORLDS.filter(w => w !== last), options = [];
     while (options.length < 3) { const w = worlds.splice(Math.random() * worlds.length | 0, 1)[0], l = Arena.LAYOUTS[Math.random() * Arena.LAYOUTS.length | 0][0]; options.push(l ? w + '~' + l : w); }
-    const humans = online ? Math.min(5, Party.members().length) : 1, others = online ? 0 : 4;          /* only real people vote online */
+    const humans = online ? Math.min(5, Party.members().length) : 1, others = 0;          /* only real people vote: playing alone, your pick is the map */
     const v = voting = { host: true, options, picks: new Map(), t0: performance.now(), done: false, timer: 0, after: 0 };
     /* the computer players make up their minds one at a time */
     const when = Array.from({ length: others }, () => ({ at: 900 + Math.random() * 5200, i: Math.random() * 3 | 0 }));
