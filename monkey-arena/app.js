@@ -847,7 +847,13 @@ function zoomBy(k) {
   if (view === 1) { if (k > 1) { view = 3; zoom = camDist = 2.6; } return; }
   if (k < 1 && zoom <= 2.61) view = 1; else zoom = clamp(zoom * k, 2.6, 13);
 }
-addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY, -240, 240) * 0.0017)); }, { passive: false });
+/* the wheel zooms the camera while you play. On a menu or a list it scrolls, wherever the pointer is */
+addEventListener('wheel', e => {
+  for (let el = e.target; el && el !== document.body && el !== canvas; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return;          /* the list under the pointer scrolls itself */
+  e.preventDefault();
+  if (HUI && HUI.inMenu) { document.getElementById('menu').scrollTop += e.deltaY * (e.deltaMode === 1 ? 30 : 1); return; }
+  zoomBy(Math.exp(clamp(e.deltaY, -240, 240) * 0.0017));
+}, { passive: false });
 const down = k => !!(keys[k] || tapped[k]);
 const input = () => ({
   mx: clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + stick.y, -1, 1), yaw,

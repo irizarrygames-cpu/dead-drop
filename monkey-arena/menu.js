@@ -79,6 +79,7 @@ window.Menu = (() => {
     store.set('bh_room', r); tell();
   }
 
+  let shownPage = '';
   function render() {
     const el = box(); let h = '<h1>BANANA<br>BANDITS</h1>';
     if (page === 'main') {
@@ -146,8 +147,9 @@ window.Menu = (() => {
     }
     const asked = window.Social && Social.invite;
     const typing = document.activeElement && document.activeElement.id === 'dm';
+    const at = shownPage === page ? el.scrollTop : 0; shownPage = page;
     el.innerHTML = (asked && !Party.on ? '<div class="invite"><b>' + T('{0} INVITED YOU', asked.from) + '</b><div class="line"><button data-a="yes">' + T('JOIN') + '</button><button data-a="no">' + T('DECLINE') + '</button></div></div>' : '') + h + (msg ? '<p class="warn">' + T(msg) + '</p>' : '');
-    const box_ = el.querySelector('.talk'); if (box_) box_.scrollTop = box_.scrollHeight; if (typing) { const i = el.querySelector('#dm'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    el.scrollTop = at; const box_ = el.querySelector('.talk'); if (box_) box_.scrollTop = box_.scrollHeight; if (typing) { const i = el.querySelector('#dm'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   }
   /* on a phone: go full screen and stay sideways, where the phone allows it (iPhones do not) */
   function fill() { if (!PHONE) return; try { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) { /* not allowed here */ } }

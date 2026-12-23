@@ -433,36 +433,20 @@ window.HeistUI = (() => {
   /* every find you have ever held, kept on this device */
   const bookGet = () => { try { const v = JSON.parse(localStorage.getItem('bh_book')); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   function found(id) { const list = bookGet(); if (!Items.ITEMS[id] || list.includes(id)) return; list.push(id); try { localStorage.setItem('bh_book', JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
-  /* a little moving picture of what the tool under your finger does */
-  let looked_ = null;
-  function preview(c) {
-    const id = looked_, it = Items.ITEMS[id]; const g = c.getContext('2d'), W = c.width, T = performance.now() / 1000 % 2, k = T / 2; g.clearRect(0, 0, W, c.height); if (!it) return;
-    const kind = Object.keys(KINDS).find(n => KINDS[n] === kindOf(it.fx[0][0])), box = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), w, h); };
-    const chimp = (x, y, col) => { box(col || '#a86a28', x, y, 12, 12); box('#d9a25a', x + 3, y + 3, 7, 6); box('#111', x + 3, y + 4, 7, 2); box(col || '#a86a28', x + 1, y + 12, 3, 5); box(col || '#a86a28', x + 8, y + 12, 3, 5); };
-    const ape = (x, y) => { box('#2a2630', x, y, 26, 24); box('#4a4650', x + 6, y + 4, 14, 10); box('#ff3b20', x + 8, y + 7, 3, 2); box('#ff3b20', x + 15, y + 7, 3, 2); box('#2a2630', x + 2, y + 24, 7, 8); box('#2a2630', x + 17, y + 24, 7, 8); };
-    box('#1b1630', 0, 0, W, c.height); box('#3d6b2a', 0, 48, W, 16); const col = kindOf(it.fx[0][0]).css, mine = kong() ? ape : chimp, other = kong() ? chimp : ape, foot = kong() ? 16 : 31;
-    if (kind === 'move') { const x = 8 + k * 120; for (let i = 1; i < 4; i++) box(col, x - i * 9, foot + 8, 6 - i, 2); mine(x, foot - (k > 0.3 && k < 0.8 ? Math.sin((k - 0.3) * 6.28) * 16 : 0)); }
-    else if (kind === 'guard') { mine(60, foot); g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(70, 36, 20 + Math.sin(T * 8) * 2, 0, 7); g.stroke(); const x = 140 - k * 90; if (x > 90) box('#c9c2d8', x, 34, 8, 8); else box('#fff', 92, 20 + T * 9 % 30, 4, 4); }
-    else if (kind === 'attack') { mine(10, foot); other(110, kong() ? 31 : 16); const x = 30 + Math.min(1, k * 1.6) * 80; if (k < 0.62) box(col, x, 34 - Math.sin(k * 5) * 10, 7, 7); else for (let i = 0; i < 6; i++) box(col, 115 + Math.cos(i + T * 6) * 16 * (k - 0.5), 28 + Math.sin(i + T * 6) * 16 * (k - 0.5) * 2, 4, 4); }
-    else if (kind === 'build') { mine(14, foot); const h = Math.min(1, k * 1.8) * 30; box(col, 70, 48 - h, 34, Math.round(h)); box('#00000055', 70, 48 - h, 34, 3); if (k < 0.55) for (let i = 0; i < 5; i++) box('#d8c8a0', 66 + i * 9, 46 - (i % 2) * 5 * k, 3, 3); }
-    else { mine(20, foot); other(104, kong() ? 31 : 16); for (let i = 0; i < 9; i++) { const a = T * 4 + i * 0.7; box(col, 117 + Math.cos(a) * 24, 28 + Math.sin(a) * 18, 3, 3); } }
-  }
   function loadout() {
     const box = $('loadout'), on = started && !inMenu && !cine && H && H.phase === 'play' && H.hold > 0;
     if (!on) { if (box.style.display !== 'none') { box.style.display = 'none'; pickShown = ''; } return; }
     const side = kong() ? 'g' : 'c', key = side + H.seed + I18N.lang;
     if (pickShown !== key) {
       pickShown = key; chosen = []; box.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock();
-      box.innerHTML = '<h2></h2><p class="drain"><i></i></p><div class="tools">' + Heist.TOOLS[side].map((id, i) => { const it = Items.ITEMS[id], k = kindOf(it.fx[0][0]); return '<button data-id="' + id + '" style="--k:' + k.css + ';animation-delay:' + i * 12 + 'ms"><em></em><small>' + tr(k.word) + '</small>' + toolFace(id) + '<b>' + esc(it.name) + '</b><span>' + esc(itemDoes(id)) + '</span></button>'; }).join('') + '</div><div class="under"><canvas width="150" height="64"></canvas><div class="picked"></div></div>';
+      box.innerHTML = '<h2></h2><p class="drain"><i></i></p><div class="tools">' + Heist.TOOLS[side].map((id, i) => { const it = Items.ITEMS[id], k = kindOf(it.fx[0][0]); return '<button data-id="' + id + '" style="--k:' + k.css + ';animation-delay:' + i * 12 + 'ms"><em></em><small>' + tr(k.word) + '</small>' + toolFace(id) + '<b>' + esc(it.name) + '</b><span>' + esc(itemDoes(id)) + '</span></button>'; }).join('') + '</div><div class="under"><div class="picked"></div></div>';
       const last = lastPick(side); if (last) { const q = document.createElement('button'); q.className = 'same'; q.textContent = tr('SAME AS LAST TIME'); box.querySelector('.under').appendChild(q); q.addEventListener('click', () => { chosen = []; last.forEach(pickTool); }); }
-      looked_ = last ? last[0] : Heist.TOOLS[side][0];
-      box.querySelector('.tools').addEventListener('pointerover', e => { const b = e.target.closest('button[data-id]'); if (b) looked_ = +b.dataset.id; });
       showPicked();
-      for (const b of box.querySelectorAll('button[data-id]')) b.addEventListener('click', () => { looked_ = +b.dataset.id; pickTool(+b.dataset.id); });
+      for (const b of box.querySelectorAll('button[data-id]')) b.addEventListener('click', () => { pickTool(+b.dataset.id); });
     }
     const title = chosen.length === 2 && H.hold < Heist.PICK - 1 && online ? tr('READY! WAITING FOR THE OTHERS') : tr('PICK 2 TOOLS') + ' · ' + Math.ceil(H.hold), h = box.querySelector('h2');
     if (h.textContent !== title) h.textContent = title;
-    box.querySelector('.drain i').style.width = Math.max(0, H.hold / Heist.PICK * 100) + '%'; preview(box.querySelector('canvas'));
+    box.querySelector('.drain i').style.width = Math.max(0, H.hold / Heist.PICK * 100) + '%';
   }
   const useTool = n => { if (!H || H.phase !== 'play' || !me || H.hold > 0) return; wake(); if (online) session.tool(n); else Heist.useTool(H, me.id, n); };
   let beltShown = '';
