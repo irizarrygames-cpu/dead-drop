@@ -286,7 +286,7 @@ function useTool(H, who, n) {
     if (who === -1) empower(H, id); else give(H, holder, id);
     if (!it.lasts && before !== null) { holder.power = before; holder.powerT = left; }          /* a quick tool does not throw away what you were already holding */
   }
-  holder.toolCd[n] = it.cd; return true;
+  holder.toolCd[n] = it.cd; const at = who === -1 ? g.pos : holder.G.p.pos; H.events.push({ k: 'tool', id: who, item: id, n, pos: at.slice() }); return true;
 }
 const REACH = { coconut: 26, boomerang: 38, sling: 30, hammer: 8, rocket: 46, ray: 24, mudgun: 22, pie: 18, cannon: 42, club: 10, lasso: 30, bees: 28, zap: 46 };
 /* false when nobody is in reach: then nothing is used up */

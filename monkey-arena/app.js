@@ -689,6 +689,23 @@ function buildWorld(L) {
 /* leaves, snow, embers, fireflies... drifting round the camera */
 const MOTES = { jungle: [[0.55, 0.85, 0.2], -0.5, 0.11], desert: [[0.98, 0.8, 0.5], -0.15, 0.06], snow: [[1, 1, 1], -1.3, 0.07], space: [[0.6, 0.9, 1], 0.15, 0.05], volcano: [[1, 0.5, 0.1], 1.4, 0.08], candy: [[1, 0.6, 0.85], -0.7, 0.1], beach: [[1, 1, 1], 0.1, 0.045], haunted: [[0.7, 1, 0.4], 0.12, 0.07], canyon: [[0.98, 0.65, 0.35], -0.2, 0.06], city: [[0.3, 0.95, 1], 0.5, 0.06] };
 const motes = {};
+/* the season's decorations, built once for each map */
+function seasonMeshes() {
+  const still = new Shape(), a = new Shape(), b = new Shape(); Season.decorate(still, a, b, (x, z) => Arena.height(G.L, x, z), HUI && HUI.H && HUI.H.home);
+  return [mesh(still), mesh(a), mesh(b)];
+}
+/* snow, petals, fireflies or falling leaves, all round the camera */
+let drifting = null;
+function drawSeason(eye) {
+  const q = Season.air, R = 30; drifting = drifting || q.col.map(c => part(s => s.box([0, 0, 0], [1, 0.4, 1], c, q.kind)));
+  const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
+  for (let i = 0; i < (PHONE ? q.n >> 1 : q.n); i++) {
+    const x = wrap(i * 5.19 + Math.sin(clock * 0.9 + i) * 1.1, eye[0]), z = wrap(i * 13.43 + Math.cos(clock * 0.8 + i * 3) * 1.1, eye[2]), y = wrap(i * 2.33 + clock * q.fall * (0.8 + (i % 5) * 0.1), eye[1]);
+    if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) < 2) continue;
+    const k = q.size * (0.7 + (i % 4) * 0.2);
+    draw(drifting[i % 2], chain(trans(x, y, z), ry(clock * 2 + i), rz(Season.id === 'winter' ? 0 : clock * 2.3 + i), scale(k, k, k)));
+  }
+}
 function drawMotes(eye) {
   const th = G.L.theme, [col, fall, size] = MOTES[th], m = motes[th] || (motes[th] = part(s => s.box([0, 0, 0], [1, 0.35, 0.8], col, 4))), R = 26;
   const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
@@ -718,13 +735,13 @@ if (HUI) HUI.init();
 function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (Arena.MAPS.includes(asked)) return asked; const rest = Arena.MAPS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
 const nextWorld = () => Arena.MAPS[(Arena.MAPS.indexOf(G.L.map) + 1) % Arena.MAPS.length];
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
-function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = shade(lookOf(theme), s); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
+function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.dress(shade(lookOf(theme), s), G.L.theme); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
-  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); } world = buildWorld(G.L); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
+  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); world.deco.forEach(drop); } world = buildWorld(G.L); world.deco = seasonMeshes(); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null;
 function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur); }
-const wake = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { /* no sound */ } };
+const wake = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); if (window.Music) Music.use(AC); } catch (e) { /* no sound */ } };
 function puff(n, kind, spread, up, life) {
   const v = G.p.vel;
   for (let i = 0; i < n && fx.length < 220; i++) { const a = Math.random() * 6.283, s = (spread || 3) * Math.random(); fx.push({ kind: kind || 'dust', p: [G.p.pos[0] + Math.cos(a) * 0.35, G.p.pos[1] + 0.12, G.p.pos[2] + Math.sin(a) * 0.35], v: [Math.cos(a) * s + v[0] * 0.25, (up || 1.5) * (0.3 + Math.random()), Math.sin(a) * s + v[2] * 0.25], t: 0, life: (life || 0.45) * (0.6 + Math.random() * 0.8), spin: a }); }
@@ -774,6 +791,9 @@ const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.2
 function fullscreen() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'ControlLeft', 'ControlRight']).catch(() => {}); }).catch(() => {}); }
 addEventListener('keydown', e => { if (HUI && HUI.key(e)) return; if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN' && !HUI) newMap(1 + (Math.random() * 1e6 | 0)); if (e.code === 'KeyF') fullscreen(); if (e.code === 'KeyE') doEmote(); });
 addEventListener('contextmenu', e => e.preventDefault());
+/* the first touch or click anywhere lets the music start; M turns it off and on */
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(ev, wake, { capture: true });
+addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && window.Music && !/INPUT|TEXTAREA/.test(e.target.tagName)) Music.toggle(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 /* Ctrl+W closes a browser tab and no page can stop that, so at least ask first */
 addEventListener('beforeunload', e => { if (keys.ControlLeft || keys.ControlRight) { e.preventDefault(); e.returnValue = ''; } });
@@ -879,7 +899,7 @@ function render(dt, p) {
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
   draw(world.ground);
-  drawMotes(eye);
+  drawMotes(eye); drawSeason(eye); draw(world.deco[0]); draw(world.deco[1 + (Math.floor(clock * 2.5) & 1)]);
   emoteFloor();
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
   const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));

@@ -4,10 +4,16 @@
 'use strict';
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const ROWS = String.raw`
+YOU USED|你使用了|आपने इस्तेमाल किया|HAS USADO|VOUS UTILISEZ|استخدمت|তুমি ব্যবহার করলে|VOCÊ USOU
+MOVE|移动|चाल|MOVER|MOUVEMENT|حركة|চলন|MOVER
+GUARD|防御|बचाव|DEFENSA|DÉFENSE|دفاع|রক্ষা|DEFESA
+ATTACK|攻击|हमला|ATAQUE|ATTAQUE|هجوم|আক্রমণ|ATAQUE
+BUILD|建造|निर्माण|CONSTRUIR|CONSTRUIRE|بناء|নির্মাণ|CONSTRUIR
+TRICK|花招|चाल-बाज़ी|TRUCO|RUSE|خدعة|কৌশল|TRUQUE
 PICK 2 TOOLS|选 2 件工具|2 औज़ार चुनें|ELIGE 2 HERRAMIENTAS|CHOISISSEZ 2 OUTILS|اختر أداتين|২টি হাতিয়ার বাছো|ESCOLHA 2 FERRAMENTAS
 READY! WAITING FOR THE OTHERS|准备好了！等待其他人|तैयार! बाकियों का इंतज़ार|¡LISTO! ESPERANDO A LOS DEMÁS|PRÊT ! EN ATTENTE DES AUTRES|جاهز! بانتظار الآخرين|তৈরি! বাকিদের অপেক্ষা|PRONTO! ESPERANDO OS OUTROS
 GO!|开始！|चलो!|¡YA!|PARTEZ !|انطلق!|শুরু!|VAI!
-Before each round you pick 2 tools out of 30. Use them with Z and X or by tapping them. They recharge.|每回合开始前从 30 件工具中选 2 件。按 Z、X 或点击使用，用后会充能。|हर राउंड से पहले 30 में से 2 औज़ार चुनें। Z और X से या छूकर इस्तेमाल करें। वे फिर भर जाते हैं।|Antes de cada ronda eliges 2 herramientas de 30. Úsalas con Z y X o tocándolas. Se recargan.|Avant chaque manche, choisissez 2 outils parmi 30. Touches Z et X ou toucher. Ils se rechargent.|قبل كل جولة تختار أداتين من 30. استخدمهما بـ Z وX أو باللمس. تعيدان الشحن.|প্রতি রাউন্ডের আগে ৩০টি থেকে ২টি হাতিয়ার বাছো। Z আর X বা ছুঁয়ে ব্যবহার করো। আবার চার্জ হয়।|Antes de cada rodada você escolhe 2 de 30 ferramentas. Use com Z e X ou tocando. Elas recarregam.
+Before each round you pick 2 tools out of 30. Use them with keys 1 and 2 or by tapping them. They recharge.|每回合开始前从 30 件工具中选 2 件。按 1、2 或点击使用，用后会充能。|हर राउंड से पहले 30 में से 2 औज़ार चुनें। 1 और 2 से या छूकर इस्तेमाल करें। वे फिर भर जाते हैं।|Antes de cada ronda eliges 2 herramientas de 30. Úsalas con 1 y 2 o tocándolas. Se recargan.|Avant chaque manche, choisissez 2 outils parmi 30. Touches 1 et 2 ou toucher. Ils se rechargent.|قبل كل جولة تختار أداتين من 30. استخدمهما بـ 1 و2 أو باللمس. تعيدان الشحن.|প্রতি রাউন্ডের আগে ৩০টি থেকে ২টি হাতিয়ার বাছো। ১ আর ২ বা ছুঁয়ে ব্যবহার করো। আবার চার্জ হয়।|Antes de cada rodada você escolhe 2 de 30 ferramentas. Use com 1 e 2 ou tocando. Elas recarregam.
 coconuts stun him|椰子打晕它|नारियल उसे सुन्न करे|cocos que lo aturden|noix de coco étourdissantes|جوز هند يصعقه|নারকেল অবশ করে|cocos que atordoam
 boomerang stuns from far|回旋镖远距离打晕|दूर से बूमरैंग|bumerán de largo alcance|boomerang longue portée|مرتدة بعيدة المدى|দূর থেকে বুমেরাং|bumerangue de longe
 slingshot slows him|弹弓减慢它|गुलेल धीमा करे|tirachinas que lo frena|lance-pierre ralentissant|مقلاع يبطئه|গুলতি ধীর করে|estilingue que freia
@@ -66,7 +72,7 @@ sets a cage|放置笼子|पिंजरा लगाए|coloca una jaula|pose u
 drops a timed boulder|扔定时巨石|समय वाला पत्थर गिराए|suelta una roca con mecha|lâche un rocher à retardement|يُسقط صخرة موقوتة|সময়-বাঁধা পাথর ফেলে|solta uma pedra com pavio
 grows grabbing vines|长出缠人藤蔓|पकड़ने वाली बेलें|hace crecer lianas|fait pousser des lianes|ينبت كرومًا ممسكة|জড়ানো লতা|faz crescer cipós
 lights a fire that speeds him|点火让它加速|उसे तेज़ करने वाली आग|enciende un fuego que lo acelera|allume un feu qui l'accélère|يشعل نارًا تسرّعه|গতি বাড়ানো আগুন|acende um fogo que o acelera
-There are 400 different finds: 250 for chimps and 150 for the gorilla. Some give you a power, others are weapons or build things like walls, bounce pads and traps. They go into your 4 slots. Use one with keys 1-4 or by tapping it.|共有 400 种道具：黑猩猩 250 种，大猩猩 150 种。有的给能力，有的是武器，有的建造墙、弹跳垫和陷阱。它们进入 4 个格子，按 1-4 或点击使用。|400 अलग चीज़ें हैं: चिंपांज़ी की 250, गोरिल्ला की 150। कुछ शक्ति देती हैं, कुछ हथियार हैं, कुछ दीवार, गद्दी और जाल बनाती हैं। ये 4 खानों में जाती हैं; 1-4 या छूकर इस्तेमाल करें।|Hay 400 hallazgos: 250 para chimpancés y 150 para el gorila. Unos dan poderes, otros son armas y otros construyen muros, trampolines y trampas. Van a tus 4 huecos; usa 1-4 o tócalos.|Il y a 400 trouvailles : 250 pour les chimpanzés, 150 pour le gorille. Certaines donnent un pouvoir, d'autres sont des armes ou construisent murs, trampolines et pièges. Touches 1-4 ou toucher.|هناك 400 غرض: 250 للشمبانزي و150 للغوريلا. بعضها يمنح قوة، وبعضها أسلحة، وبعضها يبني جدرانًا ومنصات قفز وفخاخًا. تذهب إلى 4 خانات؛ استخدم 1-4 أو المس.|৪০০ রকম জিনিস: শিম্পাঞ্জির ২৫০, গরিলার ১৫০। কিছু শক্তি দেয়, কিছু অস্ত্র, কিছু দেয়াল, গদি আর ফাঁদ বানায়। ৪টি ঘরে জমা হয়; ১-৪ বা ছুঁয়ে ব্যবহার করো।|São 400 achados: 250 para chimpanzés e 150 para o gorila. Uns dão poderes, outros são armas e outros constroem muros, trampolins e armadilhas. Vão para 4 espaços; use 1-4 ou toque.
+There are 400 different finds: 250 for chimps and 150 for the gorilla. Some give you a power, others are weapons or build things like walls, bounce pads and traps. They go into your 4 slots. Use one with keys 3-6 or by tapping it.|共有 400 种道具：黑猩猩 250 种，大猩猩 150 种。有的给能力，有的是武器，有的建造墙、弹跳垫和陷阱。它们进入 4 个格子，按 3-6 或点击使用。|400 अलग चीज़ें हैं: चिंपांज़ी की 250, गोरिल्ला की 150। कुछ शक्ति देती हैं, कुछ हथियार हैं, कुछ दीवार, गद्दी और जाल बनाती हैं। ये 4 खानों में जाती हैं; 3-6 या छूकर इस्तेमाल करें।|Hay 400 hallazgos: 250 para chimpancés y 150 para el gorila. Unos dan poderes, otros son armas y otros construyen muros, trampolines y trampas. Van a tus 4 huecos; usa 3-6 o tócalos.|Il y a 400 trouvailles : 250 pour les chimpanzés, 150 pour le gorille. Certaines donnent un pouvoir, d'autres sont des armes ou construisent murs, trampolines et pièges. Touches 3-6 ou toucher.|هناك 400 غرض: 250 للشمبانزي و150 للغوريلا. بعضها يمنح قوة، وبعضها أسلحة، وبعضها يبني جدرانًا ومنصات قفز وفخاخًا. تذهب إلى 4 خانات؛ استخدم 3-6 أو المس.|৪০০ রকম জিনিস: শিম্পাঞ্জির ২৫০, গরিলার ১৫০। কিছু শক্তি দেয়, কিছু অস্ত্র, কিছু দেয়াল, গদি আর ফাঁদ বানায়। ৪টি ঘরে জমা হয়; ৩-৬ বা ছুঁয়ে ব্যবহার করো।|São 400 achados: 250 para chimpanzés e 150 para o gorila. Uns dão poderes, outros são armas e outros constroem muros, trampolins e armadilhas. Vão para 4 espaços; use 3-6 ou toque.
 LAYOUT|布局|बनावट|DISEÑO|AGENCEMENT|التصميم|বিন্যাস|FORMATO
 CLASSIC|经典|क्लासिक|CLÁSICO|CLASSIQUE|كلاسيكي|ক্লাসিক|CLÁSSICO
 MAZE|迷宫|भूलभुलैया|LABERINTO|LABYRINTHE|المتاهة|গোলকধাঁধা|LABIRINTO
@@ -180,6 +186,12 @@ PLAY|开始游戏|खेलें|JUGAR|JOUER|العب|খেলুন|JOGAR
 PLAY WITH FRIENDS|和朋友一起玩|दोस्तों के साथ खेलें|JUGAR CON AMIGOS|JOUER ENTRE AMIS|العب مع الأصدقاء|বন্ধুদের সাথে খেলুন|JOGAR COM AMIGOS
 ACCOUNT: {0}|账号：{0}|खाता: {0}|CUENTA: {0}|COMPTE : {0}|الحساب: {0}|অ্যাকাউন্ট: {0}|CONTA: {0}
 SIGN UP / SIGN IN|注册 / 登录|साइन अप / साइन इन|CREAR CUENTA / ENTRAR|S'INSCRIRE / SE CONNECTER|إنشاء حساب / دخول|সাইন আপ / সাইন ইন|CRIAR CONTA / ENTRAR
+MUSIC ON|音乐：开|संगीत चालू|MÚSICA: SÍ|MUSIQUE : OUI|الموسيقى: تعمل|সঙ্গীত চালু|MÚSICA: SIM
+MUSIC OFF|音乐：关|संगीत बंद|MÚSICA: NO|MUSIQUE : NON|الموسيقى: متوقفة|সঙ্গীত বন্ধ|MÚSICA: NÃO
+WINTER HOLIDAYS|冬日佳节|सर्दियों का त्योहार|FIESTAS DE INVIERNO|FÊTES D’HIVER|أعياد الشتاء|শীতের উৎসব|FESTAS DE INVERNO
+SPRING BLOOM|春暖花开|वसंत बहार|FLORES DE PRIMAVERA|FLEURS DU PRINTEMPS|أزهار الربيع|বসন্তের ফুল|FLORES DA PRIMAVERA
+SUMMER PARTY|夏日派对|गर्मी की पार्टी|FIESTA DE VERANO|FÊTE D’ÉTÉ|حفلة الصيف|গ্রীষ্মের পার্টি|FESTA DE VERÃO
+SPOOKY HARVEST|惊魂丰收|डरावनी फ़सल|COSECHA ESPELUZNANTE|MOISSON FRISSON|حصاد مرعب|ভূতুড়ে ফসল|COLHEITA ASSOMBRADA
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}
