@@ -354,7 +354,8 @@ function unclip(parts, p) {
         if (y <= c.y0 || y >= c.y1 || Math.hypot(x - c.x, z - c.z) >= c.r + gap) continue;
         const nx = p.pos[0] - c.x, nz = p.pos[2] - c.z, n = Math.hypot(nx, nz) || 1, need = c.r + gap - ((x - c.x) * nx + (z - c.z) * nz) / n; move(nx / n * need, nz / n * need);
       }
-      if (p.sliding) up = Math.max(up, Math.min(0.5, Arena.height(L, x, z) - y));
+      /* out of the hill too: all the way when sliding, and on a slope too steep for his body to miss */
+      up = Math.max(up, Math.min(p.sliding ? 0.5 : 0.8, Arena.height(L, x, z) - y - (p.sliding ? 0 : 0.3)));
     }
     const dx = xa + xb, dz = za + zb; if (Math.abs(dx) + Math.abs(dz) + up < 0.005) break;
     for (const [, m] of parts) { m[12] += dx; m[13] += up; m[14] += dz; }
@@ -890,12 +891,25 @@ function clearDist(from, dir, far) {
   for (let t = 0.1; t <= far; t += 0.12) if (inSolid(from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t, 0.38)) return Math.max(0, t - 0.15);
   return far;
 }
+/* where the camera looks from. With a hill or a ledge right behind him it swings up over it instead of going inside */
+let tilt = 0;
+const lookAlong = t => { const a = clamp(pitch - t, -1.4, 1.1); return [-Math.sin(yaw) * Math.cos(a), Math.sin(a), -Math.cos(yaw) * Math.cos(a)]; };
+function chaseCam(dt, p, dir, far) {
+  const y = Math.max(camY + 1.75 - low, p.pos[1] + 0.9), n = p.wall && (p.climbing || p.mantle) ? (p.mantle ? p.mantle.n : p.wall.n) : [0, 0];
+  const heads = [[p.pos[0], y, p.pos[2]], [p.pos[0], p.pos[1] + 1, p.pos[2]], [p.pos[0] + n[0] * 0.6, y, p.pos[2] + n[1] * 0.6], [p.pos[0], p.pos[1] + 2.4, p.pos[2]], [p.pos[0], p.pos[1] + 3.6, p.pos[2]]];
+  const head = heads.find(h => !inSolid(h[0], h[1], h[2], 0.38)) || heads[0], enough = Math.min(far, 3);
+  let best = 0, most = -1;
+  for (const t of [0, 0.25, 0.5, 0.75, 1, 1.3]) { const room = clearDist(head, times(lookAlong(t), -1), far); if (room > most) { most = room; best = t; } if (room >= enough) { best = t; break; } }
+  tilt = lerp(tilt, best, 1 - Math.exp(-(best > tilt ? 12 : 3) * dt));
+  const d = lookAlong(tilt); dir[0] = d[0]; dir[1] = d[1]; dir[2] = d[2];
+  return { head, want: clearDist(head, times(d, -1), far) };
+}
 function render(dt, p) {
   resize();
   const speed = Math.hypot(p.vel[0], p.vel[2]), dir = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
   camY = lerp(camY, p.pos[1], 1 - Math.exp(-(p.grounded ? 18 : p.climbing || p.mantle ? 6 : 10) * dt));
   let eye;
-  if (view === 3) { low = lerp(low, p.sliding ? 0.55 : 0, 1 - Math.exp(-7 * dt)); const head = [p.pos[0], Math.max(camY + 1.75 - low, p.pos[1] + 0.9), p.pos[2]]; if (inSolid(head[0], head[1], head[2], 0.38)) head[1] = p.pos[1] + 1; const want = clearDist(head, times(dir, -1), zoom + clamp((speed - 11) * 0.12, 0, 2.2)); camDist = want < camDist ? want : lerp(camDist, want, 1 - Math.exp(-6 * dt)); eye = add(head, times(dir, -camDist)); }
+  if (view === 3) { low = lerp(low, p.sliding ? 0.55 : 0, 1 - Math.exp(-7 * dt)); const chase = chaseCam(dt, p, dir, zoom + clamp((speed - 11) * 0.12, 0, 2.2)); camDist = chase.want < camDist ? chase.want : lerp(camDist, chase.want, 1 - Math.exp(-6 * dt)); eye = add(chase.head, times(dir, -camDist)); }
   else {
     camDist = 0; eye = [p.pos[0], p.pos[1] + (p.sliding ? 1.3 : 1.75), p.pos[2]];
     const n = p.climbing && p.wall ? p.wall.n : [0, 0]; fpBack = lerp(fpBack, p.climbing ? 0.55 : 0, 1 - Math.exp(-10 * dt));
@@ -958,7 +972,7 @@ function pad(dt) {
     if (is) { if (HUI && HUI.key({ code, preventDefault() {}, repeat: false, target: null }, code)) continue; keys[code] = tapped[code] = true; if (code === 'KeyE') doEmote(); } else keys[code] = false;
   }
 }
-function tick(dt) {
+function tick(dt, quiet) {
   pad(dt); if (HUI) dt *= HUI.slow(dt);
   { const boot = document.getElementById('boot'); if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 500); } }
   clock += dt; acc += dt;
@@ -973,6 +987,7 @@ function tick(dt) {
     { const d = G.p.pos.map((v, i) => v - prev[i] - G.p.vel[i] * M.tick);
       if (Math.hypot(d[0], d[2]) > 0.18 || d[1] > 0.18) { for (let i = 0; i < 3; i++) glide[i] = clamp(glide[i] - (i === 1 ? Math.max(0, d[i]) : d[i]), -1.2, 1.2); prev = G.p.pos.slice(); } }
     for (let i = 0; i < 3; i++) glide[i] *= Math.exp(-14 * M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
+  if (quiet) return;          /* catching up: the match moves on, nothing is drawn */
   slideFx(dt);
   emoteFx();
   /* the camera comes round to the front to watch, unless you are steering it */
@@ -993,7 +1008,17 @@ function tick(dt) {
   render(dt, HUI ? HUI.camera(p) : p);
 }
 function frame(now) { if (PHONE && HUI && HUI.inMenu && now - last < 31) { requestAnimationFrame(frame); return; }          /* the menu runs at half rate and a smaller picture on a phone */
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) || 0.016; last = now; tick(dt); requestAnimationFrame(frame); }
+  advance(now); requestAnimationFrame(frame); }
+/* Alone, a slow device just plays a little slower. Online everyone goes by the host's clock, so it keeps real time:
+   missed time is made up in small steps */
+function advance(now, quiet) {
+  let gap = (now - last) / 1000; if (!(gap > 0)) gap = last ? 0 : 0.016; last = Math.max(last, now);
+  gap = Math.min(gap, HUI && HUI.online ? 1.2 : 0.05); if (!gap) return;
+  for (; gap > 0.051; gap -= 0.05) tick(0.05, true);
+  tick(gap, quiet);
+}
+/* a window that is hidden or covered stops drawing. A helper keeps an online match running behind it */
+try { const beat = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},50)'], { type: 'text/javascript' }))); beat.onmessage = () => { if (HUI && HUI.online && performance.now() - last > 150) advance(performance.now(), true); }; } catch (e) { /* no helper here */ }
 help.textContent = 'WASD run · SPACE jump · SHIFT sprint · run into a wall or tree to climb · SPACE on a wall to kick off · CTRL or C slide · Q or right-click roll · V camera · E emotes · SCROLL zoom · F full screen · N next world';
 window.ARENA = { doEmote, get emote() { return emote; }, input, glide, inSolid, tips: () => tipPoints(lastBody), get eye() { return lastEye; }, zoomBy, get zoom() { return zoom; }, get view() { return view; }, get G() { return G; }, frame: tick, newMap, look: (y, p) => { yaw = y; pitch = p; }, keys };
 if (PHONE) { touchPlay = true; document.body.classList.add('touch'); }

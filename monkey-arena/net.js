@@ -137,7 +137,8 @@ function createSession(link, hooks) {
     if (!S.running || !S.H) return;
     const H = S.H;
     if (link.host) { for (const c of H.chimps) if (c.remote && c.state === 'alive') glide(c.G.p, dt); }
-    else { for (const c of H.chimps) if (c.id !== S.seat && c.state === 'alive') glide(c.G.p, dt); const g = H.gorilla; if (g.goal) for (let i = 0; i < 3; i++) g.pos[i] += (g.goal[i] - g.pos[i]) * Math.min(1, dt * 12); g.t += dt; }
+    else { if (H.phase === 'play') H.t += dt;          /* countdowns run smoothly between the host's messages */
+      for (const c of H.chimps) if (c.id !== S.seat && c.state === 'alive') glide(c.G.p, dt); const g = H.gorilla; if (g.goal) for (let i = 0; i < 3; i++) g.pos[i] += (g.goal[i] - g.pos[i]) * Math.min(1, dt * 12); g.t += dt; }
     S.sendT -= dt; if (S.sendT > 0) return;
     if (!link.host) { S.sendT = 1 / 15; if (S.seat < 0) link.send(pkt('pos', { k: mine.keys })); else link.send(pkt('pos', { s: packP(H.chimps[S.seat].G.p), toss: mine.toss ? 1 : 0, yaw: r2(mine.yaw), mash: H.chimps[S.seat].mash, em: mine.emote })); return; }
     S.sendT = 1 / 12;

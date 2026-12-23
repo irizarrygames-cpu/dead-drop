@@ -76,6 +76,14 @@ function nickFor(id) { let h = 7; for (const c of String(id)) h = (h * 31 + c.ch
 /* Guests talk only to the host: directly (WebRTC) when the networks allow it, through the noticeboard when not. */
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PARTY_MAX = 5;
 const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
+/* a newer message, keeping what only the skipped one had: events, chat, orders, and buttons pressed */
+function merge(old, now) {
+  const out = Object.assign({}, now);
+  for (const k of ['ev', 'chat', 'out']) if (old[k] && old[k].length) out[k] = old[k].concat(now[k] || []).slice(-60);
+  if (old.toss) out.toss = old.toss;
+  if (old.k && now.k) { out.k = Object.assign({}, now.k); for (const i in old.k) if (old.k[i] === true) out.k[i] = true; }
+  return out;
+}
 const Party = {
   on: false, host: false, code: '', me: '', name: '', links: new Map(), room: null, timer: 0, hostId: '', level: null, onChange: null, onMessage: null, onEnd: null,
   wanted: '', random: false, nick: '', gone: null, myName() { return this.random ? this.nick || nickFor(this.me) : this.wanted || 'chimp' + this.me.slice(0, 3); },          /* strangers see a made-up name */
@@ -160,10 +168,12 @@ const Party = {
     let slow = false;
     for (const l of this.links.values()) {
       if ((to && l.id !== to) || l.id === not) continue;
-      if (l.direct && l.ch && l.ch.readyState === 'open') { if ((obj.t === 'pos' || obj.t === 'snap') && l.ch.bufferedAmount > 100000) continue; try { l.ch.send(JSON.stringify(obj)); continue; } catch (e) { /* fall through */ } }
+      /* the fast changing things may be skipped, but what happened in a skipped one rides along with the next */
+      const fast = obj.t === 'pos' || obj.t === 'snap', key = obj.t + (obj.who || ''), held = l.held || (l.held = {}), msg = fast && held[key] ? merge(held[key], obj) : obj;
+      if (l.direct && l.ch && l.ch.readyState === 'open') { if (fast && l.ch.bufferedAmount > 100000) { held[key] = msg; continue; } try { l.ch.send(JSON.stringify(msg)); delete held[key]; continue; } catch (e) { /* fall through */ } }
       /* public servers: send the fast changing things less often */
-      if (obj.t === 'pos' || obj.t === 'snap') { l.last = l.last || {}; if (Date.now() - (l.last[obj.t + (obj.who || '')] || 0) < 160) continue; l.last[obj.t + (obj.who || '')] = Date.now(); slow = true; }
-      if (this.room) this.room.send({ t: 'm', from: this.me, to: l.id, d: obj });
+      if (fast) { l.last = l.last || {}; if (Date.now() - (l.last[key] || 0) < 150) { held[key] = msg; continue; } l.last[key] = Date.now(); delete held[key]; slow = true; }
+      if (this.room) this.room.send({ t: 'm', from: this.me, to: l.id, d: msg });
     }
     return slow;
   },

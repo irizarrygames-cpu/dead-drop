@@ -438,6 +438,11 @@ MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروف�
 Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
 Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
+HOST|房主|होस्ट|ANFITRIÓN|HÔTE|المضيف|হোস্ট|ANFITRIÃO
+Press N to turn your mic on|按 N 打开麦克风|माइक चालू करने के लिए N दबाओ|Pulsa N para encender el micro|Appuie sur N pour activer ton micro|اضغط N لتشغيل الميكروفون|মাইক চালু করতে N চাপো|Aperte N para ligar o microfone
+Tap MIC OFF to turn your mic on|点“麦克风关”打开麦克风|माइक चालू करने के लिए माइक बंद पर टैप करो|Toca MICRO APAGADO para encenderlo|Touche MICRO COUPÉ pour l’activer|اضغط على الميكروفون لتشغيله|মাইক চালু করতে মাইক বন্ধ বোতামে চাপো|Toque em MIC DESLIGADO para ligar
+Voice connected with {0}|已与 {0} 接通语音|{0} से आवाज़ जुड़ गई|Voz conectada con {0}|Voix connectée avec {0}|تم توصيل الصوت مع {0}|{0}-এর সাথে ভয়েস যুক্ত হয়েছে|Voz conectada com {0}
+Voice could not connect with {0}|无法与 {0} 接通语音|{0} से आवाज़ नहीं जुड़ सकी|No se pudo conectar la voz con {0}|La voix n’a pas pu se connecter avec {0}|تعذر توصيل الصوت مع {0}|{0}-এর সাথে ভয়েস যুক্ত করা যায়নি|Não foi possível conectar a voz com {0}
 The microphone is not allowed|麦克风未获允许|माइक की अनुमति नहीं है|No se permite el micrófono|Micro non autorisé|الميكروفون غير مسموح|মাইকের অনুমতি নেই|Microfone não permitido
 Please pick a different name|请换一个名字|कोई और नाम चुनो|Elige otro nombre|Choisis un autre nom|اختر اسمًا آخر|অন্য নাম বেছে নাও|Escolha outro nome
 CHAMPION|冠军|चैंपियन|CAMPEÓN|CHAMPION|البطل|চ্যাম্পিয়ন|CAMPEÃO

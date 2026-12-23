@@ -390,7 +390,8 @@ function stepThings(H, dt) {
   for (const c of H.chimps) { c.veil = false; c.lit = false; if (c.bounceCd > 0) c.bounceCd -= dt; if (c.snagCd > 0) c.snagCd -= dt; }
   g.fireT = 0;
   for (let i = H.things.length - 1; i >= 0; i--) {
-    const t = H.things[i]; t.age += dt; t.cd -= dt;
+    const t = H.things[i]; if (!t) continue;          /* a blow this very step may have brought several down */
+    t.age += dt; t.cd -= dt;
     if (t.age >= t.life) { H.things.splice(i, 1); if (t.k === 'bomb') shockwave(H, t.pos[0], t.pos[2], t.r * 0.35, t.r); continue; }
     if (t.age < 0.4 || SOLID[t.k]) continue;
     const gd = Math.hypot(g.pos[0] - t.pos[0], g.pos[2] - t.pos[2]), here = H.chimps.filter(c => c.state === 'alive' && Math.hypot(c.G.p.pos[0] - t.pos[0], c.G.p.pos[2] - t.pos[2]) < t.r && Math.abs(c.G.p.pos[1] - t.pos[1]) < 3.5);
@@ -727,12 +728,23 @@ function attack(H, kind, c, v) {
     const p = c ? c.G.p : null, f = ahead(g.face, 22); let x = p ? p.pos[0] + p.vel[0] * 0.6 : g.pos[0] + f[0], z = p ? p.pos[2] + p.vel[2] * 0.6 : g.pos[2] + f[1];
     const far = dist(g.pos, [x, 0, z]), k = far > 42 ? 42 / far : 1; x = g.pos[0] + (x - g.pos[0]) * k; z = g.pos[2] + (z - g.pos[2]) * k; g.face = faceTo(g.pos, [x, 0, z]);
     g.mark = { x, z, r: 4.8, core: 1.7, fx: g.pos[0], fz: g.pos[2] };
+    if (!g.player && p && p.pos[1] - g.pos[1] > PERCH) g.mark.up = p.pos[1];          /* you are up on something: he throws it up at you */
     if (g.v === 1) { const side = ahead(g.face + Math.PI / 2, 7); g.mark.r = 3.8; g.mark.core = 1.4; g.mark.more = [[x + side[0], z + side[1]], [x - side[0], z - side[1]]]; }
   }
   if (kind === 'charge') { g.hitList = []; if (c) g.face = faceTo(g.pos, c.G.p.pos); }
   if (kind === 'clap' && c) g.face = faceTo(g.pos, c.G.p.pos);
   if (kind === 'spin') g.mark = { x: g.pos[0], z: g.pos[2], r: 8, core: 0 };
   H.events.push({ k: 'windup', kind, id: g.target, pos: g.pos.slice() });
+}
+/* a throw at somebody on a perch: it bursts at their height and smacks them off it */
+const PERCH = 4;
+function knockDown(H, m) {
+  H.events.push({ k: 'slam', pos: [m.x, m.up, m.z], r: m.r });
+  for (const c of H.chimps) {
+    if (!hittable(c)) continue;
+    const p = c.G.p.pos, d = Math.hypot(p[0] - m.x, p[2] - m.z);
+    if (d < m.r && Math.abs(p[1] - m.up) < 3) { const n = d || 1, a = H.rand() * TAU; smack(H, c, d > 0.3 ? (p[0] - m.x) / n : Math.cos(a), d > 0.3 ? (p[2] - m.z) / n : Math.sin(a), 24, 9); }
+  }
 }
 function shockwave(H, x, z, core, r) {
   const wide = big(H.gorilla, 'reach'); r *= wide; core *= wide;
@@ -754,7 +766,7 @@ function launchGorilla(H) {
 }
 function stepGorilla(H, dt) {
   const g = H.gorilla, gy = () => A.height(H.L, g.pos[0], g.pos[2]);
-  g.t += dt; g.special = Math.max(0, g.special - dt); for (const k in g.cds) g.cds[k] = Math.max(0, g.cds[k] - dt); g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
+  g.t += dt * (smart(H) && BLOWS.includes(g.state) ? smart(H).quick : 1); g.special = Math.max(0, g.special - dt * (smart(H) ? smart(H).quick : 1)); for (const k in g.cds) g.cds[k] = Math.max(0, g.cds[k] - dt); g.cool = Math.max(0, g.cool - dt); g.roarCool -= dt; g.leapCool -= dt; g.mad = Math.max(0, g.mad - dt);
   const rage = 1 + (H.score / H.goal) * 0.16 + (H.final ? 0.08 : 0);          /* the more you take, the angrier he gets */
   let best = null, bs = 0; for (const c of H.chimps) { const s = sees(H, c); if (s > bs) { bs = s; best = c; } }
   const wind = windOf(g);
@@ -819,7 +831,8 @@ function stepGorilla(H, dt) {
       g.state = 'chase';
       const p = best.G.p.pos, d = dist(g.pos, p), high = p[1] - g.pos[1], front = Math.abs(wrap(faceTo(g.pos, p) - g.face));
       const close = H.chimps.filter(c => hittable(c) && dist(g.pos, c.G.p.pos) < 7).length;
-      if (g.cool <= 0 && (close >= 2 || (d < 7 && front > 1.3)) && high < 6) attack(H, 'spin', best);          /* something is crawling round his ankles */
+      if (g.cool <= 0 && high > PERCH && d < 36 && (best.G.p.grounded || best.G.p.climbing)) attack(H, 'rock', best);          /* no standing about underneath them */
+      else if (g.cool <= 0 && (close >= 2 || (d < 7 && front > 1.3)) && high < 6) attack(H, 'spin', best);          /* something is crawling round his ankles */
       else if (g.cool <= 0 && d < 10 && front < 1.25 && high < 8) attack(H, high > 2.5 || H.rand() < (best.carry ? 0.45 : 0.25) ? 'grab' : H.rand() < 0.55 ? 'swat' : 'slam', best);
       else if (g.cool <= 0 && g.special <= 0 && d > 10 && d < 40 && front < 1 && high < 6) { g.special = 18 + H.rand() * 10; attack(H, d < 13 ? 'clap' : d < 26 && H.rand() < 0.5 ? 'charge' : 'rock', best); }
       else if (g.cool <= 0 && g.leapCool <= 0 && d > (best.carry ? 10 : 12) && d < 44) { g.leapCool = best.carry ? smart(H).leap + H.rand() * 2 : smart(H).leap + 3 + H.rand() * 5; attack(H, 'leap', best); }
@@ -886,6 +899,7 @@ function stepGorilla(H, dt) {
     g.face = wrap(g.face + (g.t > wind - 0.15 && g.t < wind + 0.25 ? 15.7 * dt : 0));
     if (g.t > wind + (g.player ? 0.25 : 0.5)) { g.mark = null; setState(g, 'chase'); g.cool = g.player ? GAP : Math.max(GAP, RULES.rest / rage); }
   } else if (g.state === 'rock') {
+    if (!g.hit && g.t >= wind + FLIGHT && g.mark.up !== undefined) { g.hit = true; knockDown(H, g.mark); }
     if (!g.hit && g.t >= wind + FLIGHT) { g.hit = true; shockwave(H, g.mark.x, g.mark.z, g.mark.core, g.mark.r); for (const [x, z] of g.mark.more || []) shockwave(H, x, z, g.mark.core, g.mark.r); }
     if (g.t > wind + FLIGHT + (g.player ? 0.05 : 0.3)) { g.mark = null; setState(g, 'chase'); g.cool = g.player ? GAP : Math.max(GAP, RULES.rest / rage); }
   } else if (g.state === 'clap') {          /* a blast of air in front: get out of the way or behind him */
@@ -971,7 +985,12 @@ function think(H, c, dt) {
     if (H.t - b.since > 2.5 && !(c.pry > 0) && d > 2.5) { b.strayT = H.t + 1.4; b.stray = H.rand() * TAU; b.since = H.t; }
     if (H.t < b.strayT) { out.yaw = b.stray; out.mz = 1; out.jump = (H.t * 3 | 0) % 2 === 0; }
     /* showing off like everybody does */
-    b.hop -= 0.14; if (b.hop <= 0 && d > 14 && mood !== 'sneak') { b.hop = 2.5 + H.rand() * 5; if (H.rand() < 0.5) out.jump = true; else b.slideFor = H.t + 0.9; }
+    b.hop -= 0.14; if (b.hop <= 0 && d > 8 && mood !== 'sneak') { b.hop = 1.2 + H.rand() * 2.3; if (H.rand() < 0.2) out.jump = true; else b.slideFor = H.t + 0.8 + H.rand() * 0.6; }
+    /* they slide the way a player does: down every slope, and under his arm when he swings */
+    if (p.grounded && mood !== 'sneak' && Math.hypot(p.vel[0], p.vel[2]) > 9) {
+      const downhill = A.height(H.L, p.pos[0] + p.vel[0] * 0.15, p.pos[2] + p.vel[2] * 0.15) < p.pos[1] - 0.4;
+      if (downhill) b.slideFor = Math.max(b.slideFor || 0, H.t + 0.35); else if (g.state === 'swat' && dg < 12 && H.rand() < 0.3) b.slideFor = H.t + 0.8;
+    }
     if (H.t < (b.slideFor || 0) && !out.jump) out.slide = true;
   } else out.yaw = faceTo(p.pos, g.pos);
   if (p.climbing && (mood === 'flee' || mood === 'carry') && p.grip < 25) out.jump = true;
@@ -1054,8 +1073,9 @@ function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 /* how good the computer gorilla is, by the difficulty you pick: easy, normal, hard. None of it touches a person playing him */
-const SMART = [{ run: 1, leap: 4.5, back: false, respawn: 1, goal: 10, time: 240 }, { run: 1.13, leap: 3.8, back: true, respawn: 1, goal: 10, time: 105 }, { run: 1.24, leap: 2.8, back: true, respawn: 1.6, goal: 12, time: 115 }];
+const SMART = [{ run: 1.25, quick: 1, leap: 3, back: true, respawn: 1.3, goal: 21, time: 150 }, { run: 1.4, quick: 1.1, leap: 2.4, back: true, respawn: 1.5, goal: 20, time: 140 }, { run: 1.55, quick: 1.2, leap: 1.8, back: true, respawn: 1.9, goal: 21, time: 145 }];
+const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
-const API = { splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);

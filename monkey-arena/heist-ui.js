@@ -546,12 +546,15 @@ window.HeistUI = (() => {
   const ballTime = () => !!H && H.game === 'ball';
   const doSplash = () => { if (!canTrick() || me.state !== 'alive' || !ballTime()) return; wake(); if (online) session.splash(yaw); else Heist.splash(H, me.id, yaw); };
   const doPing = n => { if (!canTrick()) return; wake(); if (online) session.ping(n); else Heist.ping(H, me.id, n); };
+  let micHint = '';
   async function toggleMic() { wake(); const why = await Voice.toggle(); if (why) notice(tr(why), true); }
   let micAt = 0;
   function micButton() {
     if (performance.now() < micAt) return; micAt = performance.now() + 300; Voice.check();
-    const b = $('mic'), show_ = started && !inMenu && online && Party.on && !Party.random && (Voice.available || Voice.mic); b.style.display = show_ ? 'block' : 'none';
-    const word = tr(Voice.mic ? 'MIC ON' : 'MIC OFF'); if (show_ && b.textContent !== word) b.textContent = word; b.classList.toggle('on', Voice.mic);
+    const b = $('mic'), show_ = started && !inMenu && online && Party.on && !Party.random;
+    if (show_ && H.phase === 'play' && micHint !== Party.code) { micHint = Party.code; if (Menu.Acc.name) Social.friends().catch(() => {}); notice(tr(matchMedia('(pointer: coarse)').matches ? 'Tap MIC OFF to turn your mic on' : 'Press N to turn your mic on')); }
+    const heard = show_ ? Voice.news() : ''; if (heard) notice(tr(heard.text, heard.name), heard.bad); b.style.display = show_ ? 'block' : 'none';
+    const word = tr(Voice.mic ? 'MIC ON' : 'MIC OFF') + (matchMedia('(pointer: coarse)').matches ? '' : ' [N]'); if (show_ && b.textContent !== word) b.textContent = word; b.classList.toggle('on', Voice.mic);
   }
   function key(e, code) {
     code = code || e.code;
@@ -614,6 +617,15 @@ window.HeistUI = (() => {
     document.body.style.setProperty('--trim', 'rgb(' + T.cap.map(v => Math.round(Math.min(1, v * 1.5) * 255)).join() + ')');
   }
   const clock2 = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  /* the messages at the top of the screen go one under another, never on top of each other */
+  function stack() {
+    let y = 0; const top = $('top').getBoundingClientRect(); if (top.height) y = top.bottom + 6;
+    for (const id of ['ring', 'lesson', 'power', 'banner', 'used']) {
+      const e = $(id); if (!e) continue; if (e.style.top) e.style.removeProperty('top');
+      const c = getComputedStyle(e); if (c.display === 'none' || (+c.opacity < 0.05 && !e.getAnimations().some(a => a.playState === 'running'))) continue;
+      const at = e.offsetTop, to = Math.max(at, y); if (to > at) e.style.setProperty('top', to + 'px', 'important'); y = to + e.offsetHeight + 8;
+    }
+  }
   function show(text) { el.banner.textContent = text; el.banner.style.animation = 'none'; void el.banner.offsetWidth; el.banner.style.animation = ''; }
 
   /* which song fits this very moment */
@@ -990,12 +1002,12 @@ window.HeistUI = (() => {
     if (H.mode === 'king') { alpha(0.55); draw_(mesh.rim, chain(trans(H.pile[0], H.pile[1] + 0.2, H.pile[2]), scale(Modes.KING_R, 1, Modes.KING_R))); alpha(1); }
     const flatAt = (m, x, z, r, face, y) => draw_(m, chain(trans(x, y === undefined ? ground(x, z) : y, z), ry(face || 0), scale(r, 1, r)));
     const winding = g.state === 'flung' || g.state === 'slip' ? 0 : g.state === 'leap' ? Heist.windOf(g) + 0.95 : g.state === 'rock' ? Heist.windOf(g) + Heist.FLIGHT : g.state === 'roar' ? 0 : Heist.windOf(g);
-    if (g.state === 'rock' && g.mark && !g.hit) { const k = clamp((g.t - Heist.windOf(g)) / Heist.FLIGHT, 0, 1); alpha(1); for (const [mx, mz] of [[g.mark.x, g.mark.z], ...(g.mark.more || [])]) { const x = lerp(g.mark.fx, mx, k), z = lerp(g.mark.fz, mz, k), y = lerp(g.pos[1] + 9, Arena.height(H.L, mx, mz) + 0.8, k) + Math.sin(k * Math.PI) * 7; draw_(mesh[g.mark.prop] || mesh.rock, chain(trans(x, y, z), ry(T0 * 5), rz(T0 * 7), scale(g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1))); } }
+    if (g.state === 'rock' && g.mark && !g.hit) { const k = clamp((g.t - Heist.windOf(g)) / Heist.FLIGHT, 0, 1); alpha(1); for (const [mx, mz] of [[g.mark.x, g.mark.z], ...(g.mark.more || [])]) { const x = lerp(g.mark.fx, mx, k), z = lerp(g.mark.fz, mz, k), y = lerp(g.pos[1] + 9, g.mark.up !== undefined ? g.mark.up + 1 : Arena.height(H.L, mx, mz) + 0.8, k) + Math.sin(k * Math.PI) * 7; draw_(mesh[g.mark.prop] || mesh.rock, chain(trans(x, y, z), ry(T0 * 5), rz(T0 * 7), scale(g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1))); } }
     if (winding && !g.hit && H.phase === 'play') {
       const soon = clamp(g.t / winding, 0, 1), flash = 0.22 + soon * 0.3 + (soon > 0.7 ? Math.sin(T0 * 40) * 0.12 : 0);
       alpha(flash);
       if (g.mark && g.mark.more) for (const [mx, mz] of g.mark.more) { flatAt(mesh.disc, mx, mz, g.mark.r * (0.35 + soon * 0.65)); flatAt(mesh.rim, mx, mz, g.mark.r); }
-      if (g.mark) { flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.r * (0.35 + soon * 0.65)); alpha(0.95); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r * (1.03 + Math.sin(T0 * 16) * 0.04)); if (g.mark.core) { alpha(0.4); flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.core, 0, ground(g.mark.x, g.mark.z) + 0.05); } }
+      if (g.mark) { const at = g.mark.up === undefined ? undefined : g.mark.up + 0.1; flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.r * (0.35 + soon * 0.65), 0, at); alpha(0.95); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r, 0, at); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r * (1.03 + Math.sin(T0 * 16) * 0.04), 0, at); if (g.mark.core) { alpha(0.4); flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.core, 0, ground(g.mark.x, g.mark.z) + 0.05); } }
       else flatAt(g.state === 'grab' || g.state === 'charge' ? mesh.grab : g.state === 'clap' ? mesh.cone : mesh.swat, g.pos[0], g.pos[2], { grab: 10, clap: 14, charge: 18 }[g.state] || 11, g.face, g.pos[1] + 0.25);
     }
     { const e = H.event; if (e && e.t > 0) for (const d of e.drops) { if (d.done) continue; if (e.kind === 'rain' && d.at < 1.6) { alpha(0.35); flatAt(mesh.disc, d.x, d.z, 3.4); alpha(0.9); flatAt(mesh.rim, d.x, d.z, 3.4); }
@@ -1128,6 +1140,7 @@ window.HeistUI = (() => {
     }
     if (!kong() && started && !inMenu && !cine && H.phase === 'play' && me.state === 'alive' && !mid && inDanger()) mid = '<u class="move">' + tr('MOVE!') + '</u>';
     if (el.mid._h !== mid) { el.mid._h = mid; el.mid.innerHTML = mid; }
+    stack();
     /* the chat keeps the last few lines, and old ones fade away */
     /* the messages sit on top of the chat box, however tall it is just now */
     const sayBox = el.say.getBoundingClientRect(), under = matchMedia('(pointer: coarse)').matches || !sayBox.width ? '' : Math.round(innerHeight - sayBox.top + 6) + 'px'; if (el.chat._b !== under) { el.chat._b = under; el.chat.style.bottom = under; }
@@ -1144,5 +1157,5 @@ window.HeistUI = (() => {
     if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % H.chimps.length : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get aiming() { return started && !inMenu && !cine && !voting && !!H && H.phase === 'play' && !(H.hold > 0); }, get foggy() { return !!H && !inMenu && (H.mode === 'blackout' || Features.foggy(H)); }, get dark() { return !!H && !inMenu && H.mode === 'blackout'; }, get H() { return H; }, begin, get started() { return started; } };
+  return { slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get online() { return online && !inMenu; }, get aiming() { return started && !inMenu && !cine && !voting && !!H && H.phase === 'play' && !(H.hold > 0); }, get foggy() { return !!H && !inMenu && (H.mode === 'blackout' || Features.foggy(H)); }, get dark() { return !!H && !inMenu && H.mode === 'blackout'; }, get H() { return H; }, begin, get started() { return started; } };
 })();
