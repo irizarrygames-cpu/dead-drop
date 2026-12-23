@@ -5,14 +5,14 @@ window.Music = (() => {
   let ac = null, out = null, music = null, echo = null, noise = null, crunch = null, timer = 0;
   let want = 'menu', now = '', step = 0, at = 0, loops = 0, on = true;
   try { on = localStorage.getItem('bh_music') !== 'off'; } catch (e) { /* storage blocked */ }
-  const LEVEL = 0.5, hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  const LEVEL = 0.4, hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
   function use(context) {
     if (ac || !context) return; ac = context;
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ac.destination);
     out = ac.createGain(); out.gain.value = 1; out.connect(comp);          /* roars and screeches */
     music = ac.createGain(); music.gain.value = on ? LEVEL : 0; music.connect(comp);
-    echo = ac.createDelay(1); echo.delayTime.value = 0.23; const back = ac.createGain(), tone = ac.createBiquadFilter(); back.gain.value = 0.32; tone.type = 'lowpass'; tone.frequency.value = 2600; echo.connect(tone); tone.connect(back); back.connect(echo); tone.connect(music);
+    echo = ac.createDelay(1); echo.delayTime.value = 0.23; const back = ac.createGain(), tone = ac.createBiquadFilter(); back.gain.value = 0.2; tone.type = 'lowpass'; tone.frequency.value = 2600; echo.connect(tone); tone.connect(back); back.connect(echo); tone.connect(music);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     crunch = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 256 - 1; crunch[i] = Math.tanh(x * 3.2); }
     timer = setInterval(schedule, 30);
@@ -45,31 +45,24 @@ window.Music = (() => {
   function playStep(t, i) {
     const bar = i >> 4 & 3, s = i & 15, song = SONGS[now], [root, chord] = CHORDS[bar], up = song.up, sec = loops % 4, spb = 60 / song.bpm / 4;
     const tune = sec % 2 ? TUNE_B : TUNE_A, note = tune[bar][s];
-    if (s === 0 && bar === 0) crash(t, now === 'menu' ? 0.05 : 0.11);
-    const time = window.Season && window.Season.id;
-    if (time === 'winter' && s % 2 === 0) { hiss(t, 0.09, 'bandpass', 8200, 9, s % 4 ? 0.12 : 0.22); if (s % 8 === 0) for (const n of chord) osc('sine', hz(n + 24), t, spb * 5, env(t, 0.022, 0.004, spb * 5)); }          /* sleigh bells and chimes */
-    if (time === 'autumn' && s === 0 && bar % 2) { const o = osc('sine', hz(76 + up), t, spb * 14, env(t, 0.045, 0.2, spb * 14)); const w = osc('sine', 6, t, spb * 14, ac.createGain()), d = ac.createGain(); w.disconnect(); d.gain.value = 14; w.connect(d); d.connect(o.frequency); o.frequency.linearRampToValueAtTime(hz(70 + up), t + spb * 14); }          /* a ghost going by */
-    if (now === 'menu') {          /* bouncy: bongos, a walking bass, the tune played softly */
-      if (s === 0 || s === 8 || s === 11) kick(t, 0.42); if (s === 4 || s === 12) snare(t, 0.13);
-      if (s % 2 === 0) hat(t, s % 4 === 2 ? 0.09 : 0.04);
-      if ([3, 6, 10, 14, 15].includes(s)) bongo(t, 0.2, s > 8 ? 330 : 250);
-      const walk = [0, _, _, 0, _, _, 7, _, 12, _, _, 10, _, 7, _, _]; if (walk[s] || s === 0) bass(t, root + walk[s], spb * 2.6, 0.16);
-      if (s === 4 || s === 10) stab(t, chord, spb * 1.6, 0.035);
-      if (note && sec) lead(t, note - 12, spb * 2.4, 0.05);
+    /* the echo answers in time with the song, never against it */
+    echo.delayTime.setValueAtTime(spb * 3, t);
+    if (s === 0 && bar === 0) crash(t, 0.05);
+    if (window.Season && window.Season.id === 'winter' && (s === 4 || s === 12)) hiss(t, 0.12, 'bandpass', 8200, 9, 0.11);          /* sleigh bells, together with the backbeat */
+    if (now === 'menu') {
+      if (s === 0 || s === 8) kick(t, 0.36); if (s === 4 || s === 12) snare(t, 0.09); if (s % 4 === 2) hat(t, 0.05);
+      if (s === 0 || s === 6 || s === 8) bass(t, root + (s === 6 ? 7 : 0), spb * 3, 0.15);
+      if (s === 0) stab(t, chord, spb * 8, 0.022);
+      if (note && sec % 2) lead(t, note - 12, spb * 2.4, 0.045);
       return;
     }
     const hot = now !== 'play';
-    if (s % 4 === 0 || (hot && (s === 7 || s === 14)) || (!hot && s === 10)) kick(t, 0.55);
-    if (s === 4 || s === 12) snare(t, 0.3); if (bar === 3 && s > 11 && sec % 2) snare(t, 0.1 + (s - 11) * 0.05);          /* the fill into the next round */
-    if (hot || s % 2 === 0) hat(t, s % 4 === 2 ? 0.13 : 0.06, s === 14);
-    if ([3, 6, 9, 11, 14].includes(s)) bongo(t, 0.16, [3, 9].includes(s) ? 300 : 215);
-    const line = hot ? [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 10, 0, 7, 12] : [0, _, 0, 12, _, 0, _, 7, 0, _, 0, 12, _, 10, 7, _];
-    if (hot ? true : line[s] || s === 0 || s === 2 || s === 8 || s === 10) bass(t, root + up + line[s], spb * 1.5, 0.17);
-    if (s === 2 || s === 6 || s === 11) stab(t, chord.map(n => n + up), spb * 1.3, 0.045);
-    if (sec === 3 && !hot) { if (s % 2 === 0) lead(t, chord[(s >> 1) % 3] + 12 + up, spb * 1.2, 0.05); }          /* a breather: just the chords running */
-    else if (note) lead(t, note + up, spb * (tune[bar][s + 1] ? 1.1 : 2.6), 0.085);
-    if (now === 'final' && s % 2) lead(t, chord[s % 3] + 24 + up, spb * 0.8, 0.028);
-    if (hot && s % 8 === 0) stab(t, [root + 12 + up, root + 19 + up], spb * 6, 0.04);
+    if (s % 4 === 0) kick(t, 0.46);
+    if (s === 4 || s === 12) snare(t, 0.2);
+    if (s % 4 === 2 || (hot && s % 2 === 0) || (now === 'final' && s % 2)) hat(t, s % 4 === 2 ? 0.1 : 0.045);
+    if (s % 4 === 2) bass(t, root + up + (s === 14 ? 7 : 0), spb * 1.8, 0.17);          /* between the kicks, never on top of them */
+    if (s === 0) stab(t, chord.map(n => n + up), spb * (hot ? 4 : 6), 0.025);
+    if (note) lead(t, note + up, spb * (tune[bar][s + 1] ? 1.1 : 2.4), 0.07);
   }
   function schedule() {
     if (!ac || ac.state !== 'running') return;
@@ -81,12 +74,32 @@ window.Music = (() => {
       playStep(at, step); at += 60 / SONGS[now].bpm / 4; step = (step + 1) % 64; if (!step) loops++;
     }
   }
-  /* a short tune for the end of a round; the song rests while it plays */
+  /* the end of a round; the song rests while it plays. A win is one of three fanfares, with a drum roll, fireworks and clapping */
+  const FANFARES = [
+    { tune: [[72, 0], [76, 0.14], [79, 0.28], [84, 0.42], [79, 0.66], [84, 0.82], [88, 1.5], [84, 1.68], [91, 1.86]], end: [60, 64, 67, 72] },
+    { tune: [[67, 0], [67, 0.12], [67, 0.24], [72, 0.38], [76, 0.66], [74, 0.82], [76, 0.96], [79, 1.14], [84, 1.5], [84, 1.86]], end: [60, 67, 72, 76] },
+    { tune: [[84, 0], [83, 0.1], [79, 0.2], [76, 0.3], [79, 0.42], [83, 0.54], [84, 0.66], [86, 0.96], [88, 1.14], [86, 1.32], [91, 1.56]], end: [62, 67, 71, 79] }
+  ];
+  let last = -1;
   function jingle(won) {
     want = ''; now = ''; if (!ac || !on) return; const t = ac.currentTime + 0.05;
-    const notes = won ? [[72, 0], [76, 0.14], [79, 0.28], [84, 0.42], [79, 0.66], [84, 0.82]] : [[64, 0], [63, 0.3], [62, 0.6], [57, 0.95]];
-    for (const [n, d] of notes) { lead(t + d, n, won ? 0.34 : 0.45, 0.14); bass(t + d, n - 24, 0.3, 0.16); if (won) bongo(t + d, 0.3, 320); }
-    stab(t + (won ? 0.82 : 0.95), won ? [60, 64, 67, 72] : [45, 48, 52], 1.6, 0.09); if (won) crash(t + 0.82, 0.16); else kick(t + 0.95, 0.6);
+    if (!won) { for (const [n, d] of [[64, 0], [63, 0.3], [62, 0.6], [57, 0.95]]) { lead(t + d, n, 0.45, 0.14); bass(t + d, n - 24, 0.3, 0.16); } stab(t + 0.95, [45, 48, 52], 1.6, 0.09); kick(t + 0.95, 0.6); return; }
+    last = (last + 1 + (Math.random() * (FANFARES.length - 1) | 0)) % FANFARES.length;          /* never the same one twice running */
+    const f = FANFARES[last];
+    for (let i = 0; i < 9; i++) snare(t + i * 0.045, 0.05 + i * 0.025);
+    const go = t + 0.42; crash(go, 0.2); kick(go, 0.7);
+    for (const [n, d] of f.tune) { lead(go + d, n, d > 1.4 ? 0.55 : 0.3, 0.14); bass(go + d, n - 36, 0.26, 0.15); bongo(go + d, 0.25, 320); }
+    stab(go + 0.82, f.end, 0.8, 0.08); stab(go + 1.86, f.end.map(n => n + 2), 2.2, 0.1); crash(go + 1.86, 0.2); kick(go + 1.86, 0.7);
+    for (let i = 0; i < 14; i++) chime(go + 1.9 + i * 0.07, 84 + [0, 4, 7, 12][i % 4] + (i / 4 | 0) * 2);
+    for (let i = 0; i < 6; i++) firework(go + 0.5 + i * 0.42 + Math.random() * 0.2);
+    for (let i = 0; i < 90; i++) { const d = 0.4 + Math.random() * 3; hiss(go + d, 0.03, 'bandpass', 1300 + Math.random() * 1600, 1.2, 0.09 * Math.sin(Math.min(1, d / 3.4) * Math.PI), out); }          /* clapping */
+  }
+  function chime(t, n) { osc('triangle', hz(n), t, 0.3, env(t, 0.06, 0.003, 0.3)); }
+  /* a whistle going up, a bang, and crackle coming down */
+  function firework(t) {
+    osc('sine', 500, t, 0.3, env(t, 0.04, 0.05, 0.3, out)).frequency.exponentialRampToValueAtTime(1700, t + 0.28);
+    hiss(t + 0.3, 0.5, 'lowpass', 900, 0.7, 0.3, out);
+    for (let i = 0; i < 12; i++) hiss(t + 0.38 + Math.random() * 0.45, 0.02, 'highpass', 3500, 0.8, 0.1, out);
   }
 
   /* ---------- animals ---------- */

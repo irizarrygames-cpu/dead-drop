@@ -81,7 +81,8 @@ function makeMap(seed, theme, clear) {
   /* the things on it */
   const spots = [{ x: 0, z: 0, r: 8 }];
   const place = r => { for (let t = 0; t < 40; t++) { const x = rand(-HALF + r + 3, HALF - r - 3), z = rand(-HALF + r + 3, HALF - r - 3); if (spots.every(q => Math.hypot(x - q.x, z - q.z) > q.r + r + 1.5) && (L.lava === null || height(L, x, z) > L.lava + 0.6)) { spots.push({ x, z, r }); return { x, z }; } } return null; };
-  const low = (x, z, w, d) => Math.min(height(L, x - w, z - d), height(L, x + w, z - d), height(L, x - w, z + d), height(L, x + w, z + d), height(L, x, z));
+  /* the lowest ground anywhere under a footprint, not just at its corners: what stands on it reaches right down, nothing hangs in the air */
+  const low = (x, z, w, d) => { let m = Infinity; const nx = Math.max(2, Math.ceil(w)), nz = Math.max(2, Math.ceil(d)); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) m = Math.min(m, height(L, x - w + 2 * w * i / nx, z - d + 2 * d * j / nz)); return m; };
   const box = (x, z, w, d, y0, y1, kind) => L.boxes.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, y0, y1, kind });
   const towers = (n, wMin, wMax, hMin, hMax, kind) => { for (let i = 0; i < n; i++) { const w = rand(wMin, wMax), d = rand(wMin, wMax), at = place(Math.hypot(w, d)); if (at) box(at.x, at.z, w, d, low(at.x, at.z, w, d) - 2, height(L, at.x, at.z) + rand(hMin, hMax), kind || 'tower'); } };
   /* stepped pyramids and layer cakes: each tier a climb */
@@ -94,7 +95,7 @@ function makeMap(seed, theme, clear) {
   /* the landmarks go up first, so nothing else crowds them */
   {
     const K = STONE[theme], ground = (x, z) => height(L, x, z), far = r => { for (let t = 0; t < 60; t++) { const a = Fx() * 6.283, q = 36 + Fx() * 46, x = clamp(Math.cos(a) * q, -HALF + r + 4, HALF - r - 4), z = clamp(Math.sin(a) * q, -HALF + r + 4, HALF - r - 4); if (spots.every(s => Math.hypot(x - s.x, z - s.z) > s.r + r + 1) && (clear || []).every(s => Math.hypot(x - s.x, z - s.z) > s.r + r * 0.5) && (L.lava === null || ground(x, z) > L.lava + 0.5)) { spots.push({ x, z, r }); return { x, z, y: ground(x, z) }; } } return null; };
-    const block = (x, z, w, dd, h, kind) => box(x, z, w, dd, low(x, z, w, dd) - 2, ground(x, z) + h, kind || K), disc = (x, z, r, y) => L.discs.push({ x, z, r, y, depth: 1.2 }), trunk = (x, z, r, h) => L.cyls.push({ x, z, r, y0: ground(x, z) - 1, y1: ground(x, z) + h });
+    const block = (x, z, w, dd, h, kind) => box(x, z, w, dd, low(x, z, w, dd) - 2, ground(x, z) + h, kind || K), disc = (x, z, r, y) => L.discs.push({ x, z, r, y, depth: 1.2 }), trunk = (x, z, r, h) => L.cyls.push({ x, z, r, y0: low(x, z, r, r) - 1, y1: ground(x, z) + h });
     const BUILD = {
       spiral: () => { const at = far(11); if (!at) return; block(at.x, at.z, 2, 2, 24); for (let i = 0; i < 11; i++) { const a = i * 0.9, x = at.x + Math.cos(a) * 6, z = at.z + Math.sin(a) * 6, y = at.y + 2.4 + i * 2; box(x, z, 2, 2, y - 0.7, y, K); } },
       arch: () => { const at = far(12); if (!at) return; const flat = Fx() < 0.5, dx = flat ? 9 : 0, dz = flat ? 0 : 9; for (const s of [-1, 1]) block(at.x + dx * s, at.z + dz * s, 2, 2, 14); box(at.x, at.z, flat ? 11 : 2.2, flat ? 2.2 : 11, at.y + 12.5, at.y + 15, K); },
@@ -110,7 +111,9 @@ function makeMap(seed, theme, clear) {
       needle: () => { const at = far(9); if (!at) return; block(at.x, at.z, 1.6, 1.6, 34); for (let i = 0; i < 12; i++) { const a = i * 1.571, y = at.y + 2.6 + i * 2.5; box(at.x + Math.cos(a) * 3.2, at.z + Math.sin(a) * 3.2, 1.7, 1.7, y - 0.6, y, K); } }
     };
     for (const m of L.marks) BUILD[m]();
-    L.sights = L.wonders.map(kind => { const at = far(7); return at ? { kind, x: at.x, y: at.y, z: at.z, turn: Fx() * 6.283, size: 0.8 + Fx() * 0.6 } : null; }).filter(Boolean);
+    /* a wonder settles as low as the ground under its feet goes (how far its feet reach, at size 1) */
+    const FEET = { banana: 3.5, skull: 4, head: 3.5, crystals: 5, ribs: 7.5, rainbow: 14 };
+    L.sights = L.wonders.map(kind => { const at = far(7); if (!at) return null; const s = { kind, x: at.x, y: at.y, z: at.z, turn: Fx() * 6.283, size: 0.8 + Fx() * 0.6 }, r = (FEET[kind] || 0) * s.size; if (r) s.y = low(s.x, s.z, r, r); return s; }).filter(Boolean);
   }
   if (lay) {
     const K = STONE[theme], trees = n => poles(n, ...TREE[theme]), ground = (x, z) => height(L, x, z);
@@ -134,7 +137,7 @@ function makeMap(seed, theme, clear) {
   if (theme === 'beach') { towers(10, 2.5, 4.5, 2.6, 6, 'hut'); poles(60, 6, 12, 0.5, 0.75, 2, 2.6, 1.6); stacks(3, 6, 3, 2.4, 'sand'); }
   if (theme === 'haunted') { for (let i = 0; i < 90; i++) { const at = place(1.2); if (at) box(at.x, at.z, 0.6, 0.25, low(at.x, at.z, 1, 1) - 0.5, height(L, at.x, at.z) + rand(0.9, 1.6), 'grave'); } towers(12, 3, 6, 5, 11, 'crypt'); poles(55, 5, 11, 0.6, 1, 0, 0, 0.3); }
   if (theme === 'canyon') { towers(30, 3, 8, 5, 15, 'mesa'); floats(6, 'mesa'); poles(24, 3, 7, 0.5, 0.8, 1.6, 2.4, 1.4); }
-  if (theme === 'city') { for (let gx = -4; gx <= 4; gx++) for (let gz = -4; gz <= 4; gz++) { if (Math.abs(gx) + Math.abs(gz) < 1 || Rn() < 0.14) continue; const x = gx * 21 + rand(-2, 2), z = gz * 21 + rand(-2, 2), w = rand(3.5, 6.5), d = rand(3.5, 6.5), h = Math.abs(gx) + Math.abs(gz) < 3 ? rand(4, 8) : rand(6, 20); spots.push({ x, z, r: Math.hypot(w, d) }); box(x, z, w, d, -2, h, 'building'); } poles(30, 5, 7, 0.22, 0.28, 0, 0, 0.3, 2); }
+  if (theme === 'city') { for (let gx = -4; gx <= 4; gx++) for (let gz = -4; gz <= 4; gz++) { if (Math.abs(gx) + Math.abs(gz) < 1 || Rn() < 0.14) continue; const x = gx * 21 + rand(-2, 2), z = gz * 21 + rand(-2, 2), w = rand(3.5, 6.5), d = rand(3.5, 6.5), h = Math.abs(gx) + Math.abs(gz) < 3 ? rand(4, 8) : rand(6, 20); spots.push({ x, z, r: Math.hypot(w, d) }); box(x, z, w, d, Math.min(-2, low(x, z, w, d) - 2), h, 'building'); } poles(30, 5, 7, 0.22, 0.28, 0, 0, 0.3, 2); }
   }
   if (clear) {
     const hit = (x0, x1, z0, z1) => clear.some(c => Math.hypot(clamp(c.x, x0, x1) - c.x, clamp(c.z, z0, z1) - c.z) < c.r);

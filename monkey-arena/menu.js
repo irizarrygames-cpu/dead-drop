@@ -82,6 +82,9 @@ window.Menu = (() => {
       h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + found + '/5</div><p>' + T('A match needs at least 2 players.') + '</p><p>' + T('The closest players with the best connection are picked first.') + '</p><div class="line"><button data-a="stopfind">' + T('CANCEL') + '</button><button data-a="solo">' + T('PLAY OFFLINE') + '</button></div>';
     } else if (page === 'rules') {
       h += rulesPage();
+    } else if (page === 'locker') {
+      const chimp = who === 'chimp', look = chimp ? myChimp() : myLook();
+      h += '<p>' + T('LOCKER ROOM') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK'].map((n, i) => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + HeistUI.swatch(i, look[i], chimp) + T(n) + ' <small>' + (look[i] + 1) + '/' + LOOK_N[i] + '</small></span><button data-a="k:' + i + ':1">▶</button></div>').join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
     } else if (page === 'friends') {
       if (busy) h += '<p>' + T('Looking for the room…') + '</p><button data-a="leave">' + T('CANCEL') + '</button>';
       else if (!Party.on) h += '<button class="big" data-a="create">' + T('CREATE ROOM') + '</button><p>' + T("or type a friend's room code") + '</p><div class="line"><input id="code" maxlength="5" placeholder="' + T('CODE') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">' + T('JOIN') + '</button></div><button data-a="main">' + T('BACK') + '</button>';

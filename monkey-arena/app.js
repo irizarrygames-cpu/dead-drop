@@ -655,12 +655,6 @@ function buildWorld(L) {
     const [hx, , hz] = L.heist, d = Math.hypot(hx, hz), ux = hx / d, uz = hz / d;
     for (let q = 7; q < d - 8; q += 2.1) { const side = Math.sin(q * 1.3) * 0.8, x = ux * q - uz * side, z = uz * q + ux * side; s.blob([x, at(x, z) + 0.02, z], [0.75, 0.12, 0.6], shade(STONE, 0.85 + R() * 0.3), 0, 7, 3, 0.18, R); }
     for (const q of [14, 28, 40]) for (const side of [-2.6, 2.6]) torch(ux * q - uz * side, uz * q + ux * side, 1.6);
-    /* the hideout: a deck, a roof of leaves, crates and lamps behind the flag */
-    const bx = ux * (d + 8.5), bz = uz * (d + 8.5), by = at(bx, bz);
-    for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) s.box([bx - uz * i * 1.3 + ux * j * 1.3, by + 0.12, bz + ux * i * 1.3 + uz * j * 1.3], [1.28, 0.24, 1.28], (i + j) % 2 ? WOOD : shade(WOOD, 0.8), 2);
-    for (const side of [-3, 3]) { const x = bx - uz * side, z = bz + ux * side; s.limb([x, by, z], [x, by + 3.6, z], 0.22, 0.18, WOOD, 0, 6); torch(bx - uz * side * 1.7, bz + ux * side * 1.7, 2); }
-    for (let i = -3; i <= 3; i++) s.blob([bx - uz * i * 1.05, by + 3.9 - Math.abs(i) * 0.12, bz + ux * i * 1.05], [1.1, 0.45, 1.5], T.leaf[i & 1], 3, 8, 4, 0.15, R);
-    for (const [i, j, h] of [[-2, 0.9, 0.9], [-1.2, 1.1, 0.6], [2, 0.8, 0.8], [2.2, 0.8, 1.7]]) s.box([bx - uz * i + ux * j, by + h * 0.55, bz + ux * i + uz * j], [0.8, 0.8, 0.8], WOOD, 2);
   }
   /* bushes and toadstools */
   for (let i = 0; i < 260; i++) {
