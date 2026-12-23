@@ -412,6 +412,17 @@ BALLOON|水球|गुब्बारा|GLOBO|BOMBE À EAU|بالون|বেল�
 EGG FOUND|找到彩蛋|अंडा मिला|HUEVO ENCONTRADO|OEUF TROUVÉ|وجدت بيضة|ডিম পাওয়া গেছে|OVO ENCONTRADO
 EVERY EGG FOUND!|彩蛋全部找到！|सारे अंडे मिल गए!|¡TODOS LOS HUEVOS!|TOUS LES OEUFS !|وجدت كل البيض!|সব ডিম পাওয়া গেছে!|TODOS OS OVOS!
 SPLASH|投掷|फेंको|LANZAR BOLA|LANCER BOULE|رمي الكرة|ছোঁড়া|ARREMESSAR
+SEASONS|赛季|सीज़न|TEMPORADAS|SAISONS|المواسم|মৌসুম|TEMPORADAS
+{0} OF {1} SEEN|已见过 {0}/{1}|{1} में से {0} देखे|{0} DE {1} VISTAS|{0} SUR {1} VUES|شوهد {0} من {1}|{1}টির মধ্যে {0}টি দেখা|{0} DE {1} VISTAS
+NOW: {0}. A new one in {1} days.|现在：{0}。{1} 天后换新。|अभी: {0}। {1} दिन में नया।|AHORA: {0}. Otra en {1} días.|EN CE MOMENT : {0}. Une autre dans {1} jours.|الآن: {0}. موسم جديد بعد {1} يوم.|এখন: {0}। {1} দিন পর নতুন।|AGORA: {0}. Outra em {1} dias.
+WINTER|冬季|सर्दी|INVIERNO|HIVER|الشتاء|শীত|INVERNO
+SPRING|春季|वसंत|PRIMAVERA|PRINTEMPS|الربيع|বসন্ত|PRIMAVERA
+SUMMER|夏季|गर्मी|VERANO|ÉTÉ|الصيف|গ্রীষ্ম|VERÃO
+AUTUMN|秋季|पतझड़|OTOÑO|AUTOMNE|الخريف|শরৎ|OUTONO
+HUNT|寻宝|खोजो|BUSCAR|CHASSE|بحث|খোঁজা|CAÇAR
+FOUND ONE|找到一个|एक मिला|HALLAZGO|TROUVÉ|وجدت واحدة|একটা পেলে|ACHOU UM
+FOUND THEM ALL!|全部找到！|सब मिल गए!|¡TODOS ENCONTRADOS!|TOUT TROUVÉ !|وجدت الكل!|সব পেয়ে গেছ!|ACHOU TODOS!
+There are 60 seasons, a new one every week. Each has its own game: throw things with B, or find ten hidden treats for coins.|共有60个赛季，每周换一个。每个都有自己的玩法：按 B 投掷，或寻找十个隐藏宝物赚金币。|60 सीज़न हैं, हर हफ़्ते नया। हर एक का अपना खेल: B से चीज़ें फेंको, या दस छुपी चीज़ें ढूँढकर सिक्के पाओ।|Hay 60 temporadas, una nueva cada semana. Cada una tiene su juego: lanza cosas con B o busca diez premios escondidos para ganar monedas.|Il y a 60 saisons, une nouvelle chaque semaine. Chacune a son jeu : lance des objets avec B, ou trouve dix trésors cachés pour des pièces.|هناك 60 موسمًا، موسم جديد كل أسبوع. لكل منها لعبته: ارمِ الأشياء بـ B أو ابحث عن عشرة كنوز مخفية لكسب العملات.|৬০টি মৌসুম আছে, প্রতি সপ্তাহে নতুন। প্রতিটির নিজস্ব খেলা: B দিয়ে জিনিস ছোঁড়ো, বা দশটি লুকানো জিনিস খুঁজে কয়েন পাও।|São 60 temporadas, uma nova por semana. Cada uma tem seu jogo: jogue coisas com B ou ache dez prêmios escondidos para ganhar moedas.
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}

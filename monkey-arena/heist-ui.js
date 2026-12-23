@@ -166,7 +166,7 @@ window.HeistUI = (() => {
   function beginMode(id) {
     wake(); own = false; if (online || Party.on) leaveRoom(); randoms = false; document.body.classList.remove('randoms'); stopVote(); if (rolling) return; mode = id;
     const seed = id === 'daily' ? Modes.today() : 1 + (Math.random() * 1e6 | 0), theme = id === 'daily' ? Arena.MAPS[seed % Arena.MAPS.length] : id === 'tutorial' ? 'jungle' : Arena.MAPS[Math.random() * Arena.MAPS.length | 0];
-    const rules = { season: id === 'tutorial' ? null : Season.id, lively: id === 'tutorial' ? 0 : 1, mode: id, level: id === 'daily' || id === 'boss' ? 2 : id === 'tutorial' ? 0 : Menu.level(), pick: id === 'tutorial' || id === 'practice' ? 0 : 1, crates: id === 'tutorial' ? 0 : 1 };
+    const rules = { season: id === 'tutorial' ? null : Season.id, game: Season.game, lively: id === 'tutorial' ? 0 : 1, mode: id, level: id === 'daily' || id === 'boss' ? 2 : id === 'tutorial' ? 0 : Menu.level(), pick: id === 'tutorial' || id === 'practice' ? 0 : 1, crates: id === 'tutorial' ? 0 : 1 };
     pending = id === 'practice' ? { humans: [], seat: -1, gorilla: { name: 'you', local: true, look: myLook() }, rules } : { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: 'GORILLA', bot: true }, rules };
     el.screen.style.display = 'none'; go(seed, theme);
     show(tr(Modes.LIST.find(m => m.id === id).name)); lesson = id === 'tutorial' ? { step: 0, from: null, t: 0 } : null;
@@ -213,7 +213,7 @@ window.HeistUI = (() => {
   /* play what was made in the builder */
   function beginBuild(data) {
     wake(); own = false; if (online || Party.on) leaveRoom(); randoms = false; document.body.classList.remove('randoms', 'menu'); stopVote(); if (rolling) return; mode = null; built = Features.tidy(data);
-    pending = { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: 'GORILLA', bot: true }, rules: { level: Menu.level(), pick: 1, build: built, season: Season.id } };
+    pending = { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: 'GORILLA', bot: true }, rules: { level: Menu.level(), pick: 1, build: built, season: Season.id, game: Season.game } };
     el.screen.style.display = 'none'; go(1, built.theme);
   }
   let built = null;
@@ -235,7 +235,7 @@ window.HeistUI = (() => {
       /* online there are only real people: at least two, one of them the gorilla */
       const members = Party.members().slice(0, 5), list = members.map(m => ({ name: m.name, id: m.id, look: m.look, since: saved[m.name] || 0 }));
       if (members.length < 2) { tooFew(); return; }
-      const rules = Object.assign({}, custom() || (randoms ? { goal: members.length === 2 ? 5 : 10 } : {}), { fill: 0, pick: 1, lively: 1, season: Season.id });
+      const rules = Object.assign({}, custom() || (randoms ? { goal: members.length === 2 ? 5 : 10 } : {}), { fill: 0, pick: 1, lively: 1, season: Season.id, game: Season.game });
       const o = Heist.odds(list), w = Heist.pickGorilla(list); list.forEach((e, i) => { e.odds = o[i]; if (e.id) saved[e.name] = i === w ? 0 : (e.since || 0) + 1; }); keepPity(saved);
       const shown = list.map(e => ({ name: e.name, odds: e.odds, look: e.look }));
       Party.send({ t: 'roll', list: shown, winner: w });
@@ -247,7 +247,7 @@ window.HeistUI = (() => {
     showRoll(list, w, () => {
       pending = w === 0 ? { humans: [], seat: -1, gorilla: { name: list[0].name, local: true, look: list[0].look }, cast: names(list) }
         : { humans: [{ seat: 0, name: list[0].name, local: true }], seat: 0, gorilla: { name: list[w].name, bot: computer(list[w]), look: list[w].look }, cast: names(list) };
-      pending.rules = Object.assign({ level: Menu.level() }, custom() || {}, { pick: 1, lively: 1, season: Season.id }); go(seed, theme);
+      pending.rules = Object.assign({ level: Menu.level() }, custom() || {}, { pick: 1, lively: 1, season: Season.id, game: Season.game }); go(seed, theme);
     });
   }
   /* four players to fill a match with strangers: they stay the same people from round to round */
@@ -534,9 +534,7 @@ window.HeistUI = (() => {
       car: part(s => { s.box([0, 0.75, 0], [2.2, 0.8, 4], [0.9, 0.15, 0.1], 0); s.box([0, 1.4, 0.2], [1.9, 0.65, 2], [0.5, 0.85, 1], 0); for (const x of [-1.1, 1.1]) for (const z of [-1.3, 1.3]) s.blob([x, 0.45, z], [0.2, 0.45, 0.45], [0.05, 0.05, 0.06], 0, 8, 5); for (const x of [-0.7, 0.7]) s.blob([x, 0.8, -2.02], [0.22, 0.18, 0.06], [1, 0.95, 0.5], 5, 6, 4); }),
       tumble: part(s => { const R = Arena.rng(5); for (let i = 0; i < 26; i++) { const a = R() * 6.28, b = R() * 3.14, p = [Math.cos(a) * Math.sin(b) * 1.3, Math.cos(b) * 1.3, Math.sin(a) * Math.sin(b) * 1.3]; s.limb([-p[0], -p[1], -p[2]], p, 0.05, 0.05, [0.62, 0.45, 0.2], 0, 4); } }),
       snowball: part(s => { const R = Arena.rng(6); s.blob([0, 0, 0], [1.6, 1.5, 1.6], [0.94, 0.96, 1], 0, 10, 7, 0.14, R); }),
-      snow_: part(s => s.blob([0, 0, 0], [0.3, 0.3, 0.3], [0.96, 0.98, 1], 4, 8, 6)),
-      water_: part(s => { s.blob([0, 0, 0], [0.32, 0.36, 0.32], [1, 0.3, 0.4], 4, 8, 6); s.blob([0, 0.4, 0], [0.09, 0.09, 0.09], [0.7, 0.1, 0.2], 0, 5, 3); }),
-      egg_: part(s => { s.blob([0, 0.45, 0], [0.34, 0.46, 0.34], [0.45, 0.8, 1], 4, 10, 7); s.box([0, 0.45, 0], [0.7, 0.1, 0.7], [1, 0.55, 0.75], 4); s.box([0, 0.66, 0], [0.58, 0.07, 0.58], [1, 0.9, 0.2], 4); }),
+      prize: part(s => Season.prize(s)),
       flag: part(s => { s.limb([0, 0, 0], [0, 6, 0], 0.16, 0.12, [0.45, 0.3, 0.16], 0, 6); s.quad([0, 6, 0], [2.6, 5.6, 0], [2.6, 4.3, 0], [0, 4.5, 0], [0.15, 0.85, 0.35], 4); s.quad([0, 6, 0.01], [0, 4.5, 0.01], [2.6, 4.3, 0.01], [2.6, 5.6, 0.01], [0.15, 0.85, 0.35], 4); }) };
     /* chat: enter to type, or the buttons */
     const input = el.say.querySelector('input'), quick = el.say.querySelector('.quick');
@@ -556,7 +554,7 @@ window.HeistUI = (() => {
   /* the chimp's tricks: throw a peel, shout */
   const canTrick = () => H && H.phase === 'play' && me && me.id >= 0 && !inMenu && !cine;
   const doPeel = () => { if (!canTrick() || me.state !== 'alive') return; wake(); if (online) session.peel(yaw); else Heist.peel(H, me.id, yaw); };
-  const ballTime = () => !!H && (H.season === 'winter' || H.season === 'summer');
+  const ballTime = () => !!H && H.game === 'ball';
   const doSplash = () => { if (!canTrick() || me.state !== 'alive' || !ballTime()) return; wake(); if (online) session.splash(yaw); else Heist.splash(H, me.id, yaw); };
   const doPing = n => { if (!canTrick()) return; wake(); if (online) session.ping(n); else Heist.ping(H, me.id, n); };
   function key(e, code) {
@@ -699,7 +697,7 @@ window.HeistUI = (() => {
     else if (e.k === 'legend') { if (mineToo) { show(tr('LEGENDARY CRATE!')); [0, 120, 240, 360].forEach((ms, i) => setTimeout(() => beep(520 + i * 220, 560 + i * 220, 0.25, 'square', 0.1), ms)); } burst(e.pos, 50, 'spark', 14, 14, 1.2); }
     else if (e.k === 'splash') { beep(700, 300, 0.12, 'triangle', 0.08 * near(e.pos) + 0.01); }
     else if (e.k === 'splat') { beep(160, 60, 0.12, 'square', 0.08 * near(e.pos)); burst(e.pos, 14, 'spark', 5, 5, 0.5); burst(e.pos, 8, 'dust', 4, 2, 0.5); }
-    else if (e.k === 'egg') { if (mineToo) { const d = Rewards.load(), prize = e.n >= 10 ? 58 : 8; d.coins += prize; Rewards.save(); show(tr(e.n >= 10 ? 'EVERY EGG FOUND!' : 'EGG FOUND') + ' ' + e.n + '/10 · +' + prize); beep(800, 1600, 0.25, 'triangle', 0.12); } burst(e.pos, 20, 'spark', 5, 8, 0.7); }
+    else if (e.k === 'egg') { if (mineToo) { const d = Rewards.load(), prize = e.n >= 10 ? 58 : 8; d.coins += prize; Rewards.save(); show(tr(e.n >= 10 ? 'FOUND THEM ALL!' : 'FOUND ONE') + ' ' + e.n + '/10 · +' + prize); beep(800, 1600, 0.25, 'triangle', 0.12); } burst(e.pos, 20, 'spark', 5, 8, 0.7); }
     else if (e.k === 'peel') { beep(500, 200, 0.14, 'triangle', 0.08 * near(e.pos) + 0.02); }
     else if (e.k === 'ping') { marks.push({ pos: e.pos.slice(), n: e.n, id: e.id, until: performance.now() + 4000 }); if (marks.length > 6) marks.shift(); if (!kong()) { beep(e.n ? 700 : 500, e.n ? 1000 : 800, 0.12, 'square', 0.09); setTimeout(() => beep(e.n ? 1000 : 500, e.n ? 1300 : 800, 0.12, 'square', 0.09), 130); } }
     else if (e.k === 'golden') { if (mineToo) tally.gold = true; show(mineToo ? tr('GOLDEN BANANA! WORTH 3') : tr('{0} HAS THE GOLDEN BANANA', who.name)); beep(880, 1760, 0.3, 'triangle', 0.12); }
@@ -952,8 +950,8 @@ window.HeistUI = (() => {
     for (const b of H.loose) { const big = b.gold ? 2.2 : 1.4; draw_(mesh.banana, chain(trans(b.pos[0], b.pos[1] + 0.25 + Math.sin(T0 * 5) * 0.1, b.pos[2]), ry(T0 * 4), scale(big, big, big))); if (b.gold && Math.random() < dt * 14) burst(b.pos, 2, 'spark', 2, 4, 0.5); }
     for (const c of H.chimps) if (c.gold && c.state === 'alive' && Math.random() < dt * 24) burst([c.G.p.pos[0], c.G.p.pos[1] + 1, c.G.p.pos[2]], 2, 'spark', 2, 4, 0.5);
     for (const h of H.hides) draw_(mesh[h.kind], trans(h.x, h.y, h.z));
-    for (const b of H.balls) draw_(H.season === 'summer' ? mesh.water_ : mesh.snow_, chain(trans(b.pos[0], b.pos[1], b.pos[2]), ry(T0 * 9)));
-    for (const e of H.eggs) if (!e.got) draw_(mesh.egg_, chain(trans(e.x, e.y + Math.abs(Math.sin(T0 * 3 + e.x)) * 0.12, e.z), ry(T0)));
+    for (const b of H.balls) draw_(mesh.prize, chain(trans(b.pos[0], b.pos[1], b.pos[2]), ry(T0 * 9)));
+    for (const e of H.eggs) if (!e.got) draw_(mesh.prize, chain(trans(e.x, e.y + Math.abs(Math.sin(T0 * 3 + e.x)) * 0.12, e.z), ry(T0)));
     for (const q of H.L.pads) draw_(mesh.pad, chain(trans(q.x, q.y, q.z), scale(1, 1 + Math.max(0, Math.sin(T0 * 5)) * 0.25, 1)));
     for (const z of H.L.zips) { draw_(mesh.post, trans(z.a[0], z.a[1] - 2.2, z.a[2])); draw_(mesh.post, trans(z.b[0], z.b[1] - 2.2, z.b[2])); const d = [z.b[0] - z.a[0], z.b[1] - z.a[1], z.b[2] - z.a[2]], flat_ = Math.hypot(d[0], d[2]); draw_(mesh.rope, chain(trans(z.a[0], z.a[1] + 0.3, z.a[2]), ry(Math.atan2(d[0], d[2])), rx(-Math.atan2(d[1], flat_)), scale(1, 1, Math.hypot(flat_, d[1])))); }
     for (const q of H.L.vines) draw_(mesh.vine, chain(trans(q.x, q.y, q.z), rz(Math.sin(T0 * 1.6 + q.x) * 0.1)));
@@ -1054,7 +1052,7 @@ window.HeistUI = (() => {
     }
     for (const [k, t] of tags) if (typeof k === 'string' && /^(mark|fell)/.test(k) && !seen.has(k)) t.style.display = 'none';
     const chimp = started && !inMenu && !cine && H.phase === 'play' && !kong();
-    const peelB = $('peel'), pingB = $('ping'), ballB = $('splash'); peelB.classList.toggle('off', !chimp); pingB.classList.toggle('off', !chimp); ballB.classList.toggle('off', !chimp || !ballTime()); if (chimp && ballTime()) { const word = tr(H.season === 'winter' ? 'SNOWBALL' : 'BALLOON'); if (ballB.textContent !== word) ballB.textContent = word; ballB.style.setProperty('--cd', ((me.ballCd || 0) / Heist.BALL).toFixed(3)); }
+    const peelB = $('peel'), pingB = $('ping'), ballB = $('splash'); peelB.classList.toggle('off', !chimp); pingB.classList.toggle('off', !chimp); ballB.classList.toggle('off', !chimp || !ballTime()); if (chimp && ballTime()) { const word = tr(Season.item === 'snow' ? 'SNOWBALL' : Season.item === 'water' ? 'BALLOON' : 'SPLASH'); if (ballB.textContent !== word) ballB.textContent = word; ballB.style.setProperty('--cd', ((me.ballCd || 0) / Heist.BALL).toFixed(3)); }
     if (chimp) peelB.style.setProperty('--cd', ((me.peelCd || 0) / Heist.PEEL).toFixed(3));
   }
   let miniAt = 0;

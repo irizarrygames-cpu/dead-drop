@@ -32,7 +32,7 @@ const PACE = { swat: 0.85, slam: 0.45, grab: 0.55, spin: 0.85, rock: 0.7, clap: 
 const windOf = g => (g.player ? (g.state === 'slam' && g.v === 2 ? PWIND.pound : PWIND[g.state]) : WIND[g.state]) || 0;
 /* what the owner of a room can change. Anything odd falls back to the usual game */
 const CHOICES = { goal: [5, 10, 15, 20], time: [120, 240, 360, 480], crates: [1, 0] };
-const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, season: o && ['winter', 'spring', 'summer', 'autumn'].includes(o.season) ? o.season : null, lively: o && o.lively ? 1 : 0, build: o && o.build ? o.build : null, mode: o && Modes.LIST.some(m => m.id === o.mode) ? o.mode : null, level: o && (o.level === 0 || o.level === 2) ? o.level : 1, pick: o && o.pick ? 1 : 0, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1 });          /* fill 0: online, only the people who are there */
+const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, season: o && ['winter', 'spring', 'summer', 'autumn'].includes(o.season) ? o.season : null, game: o && ['ball', 'hunt'].includes(o.game) ? o.game : null, lively: o && o.lively ? 1 : 0, build: o && o.build ? o.build : null, mode: o && Modes.LIST.some(m => m.id === o.mode) ? o.mode : null, level: o && (o.level === 0 || o.level === 2) ? o.level : 1, pick: o && o.pick ? 1 : 0, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1 });          /* fill 0: online, only the people who are there */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -117,11 +117,11 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   }
   H.hides = hidingPlaces(L, seed, home); H.goldT = 20; H.props = boulders(L, seed, home); H.felled = []; H.gorilla.prop = null; H.gorilla.rageT = 0;
   H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0, rock: 0, clap: 0, charge: 0 }, walked: 99, denied: 0, special: 15, camp: 0, outside: 0, leaving: false, tools: [], toolCd: [0, 0], inv: [], useT: 0, power: null, powerT: 0, blind: 0, mud: 1, mudT: 0, v: 0, combo: 0, comboT: 0, heavy: 0, queued: null, queuedT: 0, turbo: 0, rage: 0, xray: 0 });
-  H.gorillas = [H.gorilla]; H.season = set.season; H.balls = []; Modes.setup(H, A);
+  H.gorillas = [H.gorilla]; H.season = set.season; H.game = set.game || (set.season === 'winter' || set.season === 'summer' ? 'ball' : set.season === 'spring' ? 'hunt' : null); H.balls = []; Modes.setup(H, A);
   if (set.build) Features.custom(H, set.build);
   else if (set.lively) Features.build(H);
   else { L.pads = []; L.zips = []; L.vines = []; H.tunnels = []; H.bridges = []; H.event = null; }
-  H.eggs = set.season === 'spring' && !set.mode ? eggs(H.L, seed, home) : [];
+  H.eggs = H.game === 'hunt' && !set.mode ? eggs(H.L, seed, home) : [];
   talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
 }
@@ -591,7 +591,7 @@ function eggs(L, seed, home) {
   return out;
 }
 function splash(H, id, yaw) {
-  const c = H.chimps[id]; if (!c || !['winter', 'summer'].includes(H.season) || c.state !== 'alive' || H.phase !== 'play' || H.hold > 0 || c.ballCd > 0) return false;
+  const c = H.chimps[id]; if (!c || H.game !== 'ball' || c.state !== 'alive' || H.phase !== 'play' || H.hold > 0 || c.ballCd > 0) return false;
   const p = c.G.p.pos, f = ahead(Number.isFinite(yaw) ? yaw : c.G.p.face, 1);
   let vel = [f[0] * 22, 6, f[1] * 22];
   /* it curves to whoever you are looking at, gorilla first */
@@ -612,7 +612,7 @@ function stepSeason(H, dt) {
     if (hit) { H.events.push({ k: 'splat', pos: b.pos.slice() }); H.balls.splice(i, 1); }
   }
   /* now and then a computer chimp cannot resist */
-  if (H.season === 'winter' || H.season === 'summer') for (const c of H.chimps) if (!c.player && c.state === 'alive' && !c.carry && H.rand() < dt * 0.05) splash(H, c.id, faceTo(c.G.p.pos, H.gorilla.pos));
+  if (H.game === 'ball') for (const c of H.chimps) if (!c.player && c.state === 'alive' && !c.carry && H.rand() < dt * 0.05) splash(H, c.id, faceTo(c.G.p.pos, H.gorilla.pos));
   H.eggs.forEach((e, i) => {
     if (e.got) return;
     const c = H.chimps.find(c => c.state === 'alive' && c.player && Math.hypot(c.G.p.pos[0] - e.x, c.G.p.pos[2] - e.z) < 1.7 && Math.abs(c.G.p.pos[1] - e.y) < 2.5);

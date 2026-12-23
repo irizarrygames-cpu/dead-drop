@@ -693,19 +693,19 @@ function seasonMeshes() {
 /* snow, petals, fireflies or falling leaves, all round the camera */
 let drifting = null;
 function drawSeason(eye) {
-  const q = Season.air, R = 30; drifting = drifting || q.col.map(c => part(s => s.box([0, 0, 0], [1, 0.4, 1], c, 6)));
+  const q = Season.air, R = 30; drifting = drifting || q.col.map(c => part(s => Season.mote(s, c)));
   const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
   for (let i = 0; i < (Settings.get('low') ? 0 : PHONE ? q.n >> 1 : q.n); i++) {
     const x = wrap(i * 5.19 + Math.sin(clock * 0.9 + i) * 1.1, eye[0]), z = wrap(i * 13.43 + Math.cos(clock * 0.8 + i * 3) * 1.1, eye[2]), y = wrap(i * 2.33 + clock * q.fall * (0.8 + (i % 5) * 0.1), eye[1]);
     if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) < 2) continue;
     const k = q.size * (0.7 + (i % 4) * 0.2);
-    draw(drifting[i % 2], chain(trans(x, y, z), ry(clock * 2 + i), rz(Season.id === 'winter' ? 0 : clock * 2.3 + i), scale(k, k, k)));
+    draw(drifting[i % 2], chain(trans(x, y, z), ry(clock * 2 + i), rz(q.spin ? clock * 2.3 + i : Math.sin(clock * 6 + i) * 0.15), scale(k, k, k)));
   }
 }
 /* rain: thin streaks falling fast */
 let drops = null;
 function drawRain(eye) {
-  if (T.time !== 'rain' || Season.id === 'winter') return; const R = 24; drops = drops || part(s => s.box([0, 0, 0], [0.025, 0.7, 0.025], [0.65, 0.78, 0.95], 6));
+  if (T.time !== 'rain' || Season.id === 'winter' || Season.air.shape === 'drop') return; const R = 24; drops = drops || part(s => s.box([0, 0, 0], [0.025, 0.7, 0.025], [0.65, 0.78, 0.95], 6));
   const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
   for (let i = 0; i < (Settings.get('low') ? 60 : PHONE ? 150 : 320); i++) { const x = wrap(i * 3.97, eye[0]), z = wrap(i * 9.61, eye[2]), y = wrap(i * 1.71 - clock * 22 * (0.85 + (i % 4) * 0.1), eye[1]); if (Math.hypot(x - eye[0], z - eye[2]) > 1.2) draw(drops, trans(x, y, z)); }
 }
@@ -738,7 +738,7 @@ if (HUI) HUI.init();
 function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (Arena.MAPS.includes(asked)) return asked; const rest = Arena.MAPS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
 const nextWorld = () => Arena.MAPS[(Arena.MAPS.indexOf(G.L.map) + 1) % Arena.MAPS.length];
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
-function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.sky(Season.dress(shade(lookOf(theme), s), G.L.theme), HUI && HUI.inMenu ? 0 : s); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
+function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.sky(Season.dress(shade(lookOf(theme), s), G.L.theme), HUI && HUI.inMenu ? 0 : s); Season.visit(); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
   banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); world.deco.forEach(drop); } world = buildWorld(G.L); world.deco = seasonMeshes(); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);

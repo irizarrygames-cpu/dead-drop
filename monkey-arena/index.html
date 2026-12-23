@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612222227">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612230908">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -343,7 +343,7 @@ body.sys #used *{font-family:'ArenaPixel',system-ui,sans-serif!important}body.rt
 /* the season: a string of lights along the top of the menu, and its name under the title */
 #bunting{display:none;position:fixed;left:0;right:0;top:0;height:20px;z-index:7;pointer-events:none;background:radial-gradient(ellipse 5px 7px at 12px 11px,var(--b1) 95%,#0000) 0 0/72px 20px,radial-gradient(ellipse 5px 7px at 36px 14px,var(--b2) 95%,#0000) 0 0/72px 20px,radial-gradient(ellipse 5px 7px at 60px 11px,var(--b3) 95%,#0000) 0 0/72px 20px,linear-gradient(#0b0810,#0b0810) 0 3px/100% 3px no-repeat;animation:twinkle 1.2s steps(2,end) infinite}
 .menu #bunting{display:block}@keyframes twinkle{50%{filter:brightness(1.6) drop-shadow(0 0 4px #fff8)}}
-body{--b1:#ff4a3a;--b2:#3fe05a;--b3:#ffd21a}body.season-spring{--b1:#ff8ac4;--b2:#fff27a;--b3:#8ad8ff}body.season-summer{--b1:#ffb31a;--b2:#19d6d6;--b3:#ff5a2a}body.season-autumn{--b1:#ff7a0a;--b2:#a84bff;--b3:#86e02a}
+body{--b1:#ff4a3a;--b2:#3fe05a;--b3:#ffd21a}
 #menu p.season{color:var(--b3)!important;margin:2px 0!important}
 /* polish: the key list wraps in the middle instead of running under everything; nothing shows through the vote, the draw or the tool pick */
 .gor #mid small{display:inline-block;max-width:min(480px,40vw);line-height:1.7;padding:5px 10px;background:#0b0810b0}
@@ -397,6 +397,8 @@ body.blind #c{filter:url(#cb)}body.blind #mid u.move{color:#3aa0ff}
 body.replaying #top,body.replaying #tags,body.replaying #mid,body.replaying #chat,body.replaying #say,body.replaying #chatbtn,body.replaying .btn,body.replaying #inv,body.replaying #tools,body.replaying #mini,body.replaying #ring,body.replaying #home{display:none!important}
 .touch #splash{--c:#eef6ff;--ic:var(--ic-rock);width:42px!important;height:42px!important;font-size:5px!important;justify-content:center;right:calc(max(14px,env(safe-area-inset-right)) + 186px)!important;bottom:16px!important;background-image:linear-gradient(to top,#000a calc(var(--cd,0)*100%),#0000 0)}
 #splash.off,.gor #splash,.menu #splash,.cine #splash,body.replaying #splash{display:none!important}
+#menu button.season{background:#0b0810cc!important;color:#ffe14a!important;border:3px solid var(--b1)!important;padding:5px 8px!important;font-size:10px!important;box-shadow:none!important;align-self:flex-start}
+#menu .book span.head{width:100%;background:none;border:0;color:#ffe14a;padding:6px 0 0}
 </style></head>
 <body><svg width="0" height="0" style="position:absolute"><filter id="cb" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.25 0.75 0 0 0  0.25 0.75 0 0 0  0.75 -0.5 0.75 0 0  0 0 0 1 0"/></filter></svg><div id="boot"><b>BANANA<br>BANDITS</b><i></i></div><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="tools"></div><div id="loadout"></div><div id="used"></div><div id="edge"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="bunting"></div><canvas id="mini" width="132" height="132"></canvas><div id="builder"></div><div id="lesson"></div><div class="btn" id="peel">PEEL</div><div class="btn" id="ping">SHOUT</div><div class="btn" id="splash">SNOWBALL</div>
 <div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
