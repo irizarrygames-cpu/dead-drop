@@ -697,6 +697,8 @@ window.HeistUI = (() => {
     }
     if (!cine && kong() && started) {
       const g = H.gorilla, d = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], head = [g.pos[0], g.pos[1] + 8.6, g.pos[2]], eye = [head[0] - d[0] * 17, head[1] - d[1] * 17, head[2] - d[2] * 17];
+      let reach = 1; for (let k = 0.2; k <= 1; k += 0.05) if (inSolid(head[0] + (eye[0] - head[0]) * k, head[1] + (eye[1] - head[1]) * k, head[2] + (eye[2] - head[2]) * k, 0.4)) { reach = Math.max(0.2, k - 0.08); break; }          /* a wall behind him brings the camera in */
+      for (let i = 0; i < 3; i++) eye[i] = head[i] + (eye[i] - head[i]) * reach;
       eye[1] = Math.max(eye[1], Arena.height(H.L, eye[0], eye[2]) + 1); return { eye, at: head };
     }
     if (!cine) return null;
@@ -735,7 +737,17 @@ window.HeistUI = (() => {
     return { x: ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * innerWidth, y: (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * innerHeight, front: w > 0.1, w };
   }
   const ghosts = [], lids = [], blasts = [];
+  let camEye = [0, 0, 0];
+  function blocked(pos, up, gorillaToo) {
+    const q = [pos[0], pos[1] + up, pos[2]], d = [q[0] - camEye[0], q[1] - camEye[1], q[2] - camEye[2]], len = Math.hypot(...d), g = H.gorilla.pos;
+    for (let t = 0.6; t < len - 0.8; t += 0.7) {
+      const x = camEye[0] + d[0] * t / len, y = camEye[1] + d[1] * t / len, z = camEye[2] + d[2] * t / len;
+      if (inSolid(x, y, z, 0) || (gorillaToo && y > g[1] && y < g[1] + 7 && Math.hypot(x - g[0], z - g[2]) < 2.3)) return true;
+    }
+    return false;
+  }
   function draw(dt, eye, vp, body) {
+    camEye = eye.slice();
     VP = vp;
     const k = clamp(acc / M.tick, 0, 1), g = H.gorilla, T0 = clock;
     if (cine) { drawCinema(dt); return; }
@@ -859,10 +871,10 @@ window.HeistUI = (() => {
     if (team !== stats) { stats = team; el.team.innerHTML = team; }
     while (bubbles.size) { const [id, b] = bubbles.entries().next().value; if (b.until < now) bubbles.delete(id); else break; }
     if (VP && started && !cine && !inMenu) {
-      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (kong() && (Heist.has(c, 'ghost') || c.veil)) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
+      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (kong() && (Heist.has(c, 'ghost') || c.veil)) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } if (!(kong() && (clock < reveal || Heist.has(g, 'xray'))) && blocked(c.G.p.pos, 1.8, true)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
       put(tag('pile'), H.pile, 3.5, '<b style="color:#ffe14a">🍌 ' + tr('BANANAS') + (g.camp > 0.05 && H.phase === 'play' ? ' · <em style="color:#ff6a4a;font-style:normal">⏱' + Math.max(0, Math.ceil(Heist.RING.stay - g.camp)) + '</em>' : '') + '</b>', !me.carry && me.state === 'alive');
       put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
-      if (kong()) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
+      if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
     }
     unstack();
     slots(); ringBar(); loadout(); belt();

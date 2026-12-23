@@ -510,6 +510,7 @@ function detour(L, from, to, r, low, high) {
 function move(H, to, speed, dt) {
   speed *= H.gorilla.mud;
   const g = H.gorilla;
+  if (!g.player && speed > 1) { const k = RULES.leash / Math.max(RULES.leash, Math.hypot(to[0], to[2])); to = [to[0] * k, 0, to[2] * k]; }          /* never after something beyond where he may go */
   if (!g.player && speed > 1) to = detour(H.L, g.pos, to, 2.1, g.pos[1] + 1.5, g.pos[1] + 5);          /* a person steers for themselves */
   const want = faceTo(g.pos, to), d = dist(g.pos, to);
   g.face = wrap(g.face + clamp(wrap(want - g.face), -RULES.turn * dt, RULES.turn * dt));
@@ -627,7 +628,7 @@ function stepGorilla(H, dt) {
     if (g.leaving) { const a = Math.atan2(g.pos[2], g.pos[0]), out = RING.r + 5; g.state = 'chase'; if (Math.hypot(g.pos[0], g.pos[2]) < out - 1) move(H, [Math.cos(a) * out, 0, Math.sin(a) * out], RULES.run * rage, dt); else g.vel = [0, 0, 0]; }
     else if (g.cool <= 0 && H.decoys.some(d => dist(g.pos, d.pos) < 9)) { const i = H.decoys.findIndex(d => dist(g.pos, d.pos) < 9); g.face = faceTo(g.pos, H.decoys[i].pos); H.events.push({ k: 'popped', pos: H.decoys[i].pos.slice() }); H.decoys.splice(i, 1); attack(H, 'swat', null); }
     else if (H.decoys.some(d => dist(g.pos, d.pos) < 35)) { const d = H.decoys.find(d => dist(g.pos, d.pos) < 35); g.state = 'chase'; move(H, d.pos, RULES.run * rage, dt); }
-    else if ((!best || dist(g.pos, best.G.p.pos) > 16) && H.crates.some(b => b.who === 'g' && b.age > DROP.fall && dist(g.pos, b.pos) < 30)) { const b = H.crates.find(b => b.who === 'g' && b.age > DROP.fall && dist(g.pos, b.pos) < 30); g.state = 'chase'; move(H, b.pos, RULES.run * rage, dt); }
+    else if ((!best || dist(g.pos, best.G.p.pos) > 16) && H.crates.some(b => b.who === 'g' && b.age > DROP.fall && dist(g.pos, b.pos) < 30 && Math.hypot(b.pos[0], b.pos[2]) < RULES.leash)) { const b = H.crates.find(b => b.who === 'g' && b.age > DROP.fall && dist(g.pos, b.pos) < 30 && Math.hypot(b.pos[0], b.pos[2]) < RULES.leash); g.state = 'chase'; move(H, b.pos, RULES.run * rage, dt); }
     else if (g.roarCool <= 0 && !g.held) { g.roarCool = 26 + H.rand() * 10; attack(H, 'roar'); }
     else if (best && (Math.hypot(best.G.p.pos[0], best.G.p.pos[2]) < RULES.leash + 6)) {
       if (g.target !== best.id) { g.target = best.id; if (!best.player) talk(H, best, 'chased', 0.6, 0.8); H.events.push({ k: 'spotted', id: best.id }); }
@@ -776,6 +777,10 @@ function think(H, c, dt) {
     if (out.mz && Math.hypot(p.vel[0], p.vel[2]) < 3 && !p.climbing) b.stuck += 0.15; else b.stuck = Math.max(0, b.stuck - 0.1);
     if (b.stuck > 0.55) { b.stuck = 0; b.sideT = H.t + 0.8; b.side = -b.side; out.jump = true; }
     if (H.t < b.sideT) out.yaw += b.side * 1.3;
+    /* still wedged after hopping about: give up on the straight way and strike off somewhere else for a moment */
+    if (!b.mark || dist(p.pos, b.mark) > 2.5 || !out.mz) { b.mark = p.pos.slice(); b.since = H.t; }
+    if (H.t - b.since > 2.5 && !(c.pry > 0) && d > 2.5) { b.strayT = H.t + 1.4; b.stray = H.rand() * TAU; b.since = H.t; }
+    if (H.t < b.strayT) { out.yaw = b.stray; out.mz = 1; out.jump = (H.t * 3 | 0) % 2 === 0; }
     /* showing off like everybody does */
     b.hop -= 0.14; if (b.hop <= 0 && d > 14 && mood !== 'sneak') { b.hop = 2.5 + H.rand() * 5; if (H.rand() < 0.5) out.jump = true; else b.slideFor = H.t + 0.9; }
     if (H.t < (b.slideFor || 0) && !out.jump) out.slide = true;
