@@ -52,7 +52,7 @@ window.Menu = (() => {
   /* ---------- your own room's rules ---------- */
   const MAPS = () => ['vote', ...Arena.MAPS];
   const rules = () => { const r = store.get('bh_room') || {}; return Object.assign(Heist.rulesOf(r), { map: MAPS().includes(r.map) ? r.map : 'vote' }); };
-  const LEVELS = ['GORILLA: EASY', 'GORILLA: NORMAL', 'GORILLA: HARD'];
+  const LEVELS = ['EASY', 'MEDIUM', 'HARD'];
   const level = () => { const v = store.get('bh_level'); return v === 0 || v === 2 ? v : 1; };          /* how good the computer gorilla is */
   const best = id => { const v = store.get('bh_best_' + id + (id === 'daily' ? '_' + Modes.today() : '')); return v ? Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0') : ''; };          /* survival: longest; daily: quickest today */
   const SEASON_NAMES = { winter: 'WINTER', spring: 'SPRING', summer: 'SUMMER', autumn: 'AUTUMN' };

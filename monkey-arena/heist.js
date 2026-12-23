@@ -34,7 +34,7 @@ const PACE = { swat: 0.85, slam: 0.45, grab: 0.55, spin: 0.85, rock: 0.7, clap: 
 const windOf = g => (g.player ? (g.state === 'slam' && g.v === 2 ? PWIND.pound : PWIND[g.state]) : WIND[g.state]) || 0;
 /* what the owner of a room can change. Anything odd falls back to the usual game */
 const CHOICES = { goal: [5, 10, 15, 20], time: [120, 240, 360, 480], crates: [1, 0] };
-const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, season: o && ['winter', 'spring', 'summer', 'autumn'].includes(o.season) ? o.season : null, game: o && ['ball', 'hunt'].includes(o.game) ? o.game : null, lively: o && o.lively ? 1 : 0, build: o && o.build ? o.build : null, mode: o && Modes.LIST.some(m => m.id === o.mode) ? o.mode : null, level: o && (o.level === 0 || o.level === 2) ? o.level : 1, pick: o && o.pick ? 1 : 0, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1 });          /* fill 0: online, only the people who are there */
+const rulesOf = o => ({ goal: o && CHOICES.goal.includes(o.goal) ? o.goal : RULES.goal, time: o && CHOICES.time.includes(o.time) ? o.time : RULES.time, season: o && ['winter', 'spring', 'summer', 'autumn'].includes(o.season) ? o.season : null, game: o && ['ball', 'hunt'].includes(o.game) ? o.game : null, lively: o && o.lively ? 1 : 0, build: o && o.build ? o.build : null, mode: o && Modes.LIST.some(m => m.id === o.mode) ? o.mode : null, level: o && (o.level === 0 || o.level === 2) ? o.level : 1, pick: o && o.pick ? 1 : 0, crates: o && o.crates === 0 ? 0 : 1, fill: o && o.fill === 0 ? 0 : 1, power: o && o.power === 2 ? 2 : 1 });          /* fill 0: online, only the people who are there */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -103,7 +103,7 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 10 }]);
   const gy = (x, z) => A.height(L, x, z);
   L.heist = [home.x, 0, home.z];
-  const H = { mode: set.mode, L, seed, lastAt: Math.min(RULES.final, Math.round(set.time * 0.3)), level: set.level, quick: !!cast, crates: [], litter: [], decoys: [], things: [], thingId: 0, hushT: 0, butterT: 0, butter: 1, sleepT: 0, sleep: 0, chillT: 0, dropT: set.crates ? DROP.first : Infinity, crateId: 0, t: 0, left: set.time, goal: set.goal, hold: set.pick ? PICK : 0, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
+  const H = { mode: set.mode, power: set.power, L, seed, lastAt: Math.min(RULES.final, Math.round(set.time * 0.3)), level: set.level, quick: !!cast, crates: [], litter: [], decoys: [], things: [], thingId: 0, hushT: 0, butterT: 0, butter: 1, sleepT: 0, sleep: 0, chillT: 0, dropT: set.crates ? DROP.first : Infinity, crateId: 0, t: 0, left: set.time, goal: set.goal, hold: set.pick ? PICK : 0, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
     home: [home.x, gy(home.x, home.z), home.z], pile: [0, gy(0, 0), 0], rand: R, chimps: [],
     gorilla: { pos: [0, gy(0, 6), 6], vel: [0, 0, 0], face: faceTo([0, 0, 6], [home.x, 0, home.z]), state: 'guard', t: 0, cool: 2.5, roarCool: 14, leapCool: 8, target: null, held: null, stride: 0, mark: null, patrol: 0, alert: 0, hit: false, mad: 0 } };
   const spawn = i => { const x = home.x + Math.cos(i * 1.7) * 3, z = home.z + Math.sin(i * 1.7) * 3; return [x, gy(x, z), z]; };
@@ -491,9 +491,10 @@ function shielded(H, c) {
 
 /* ---------- getting hurt ---------- */
 const hittable = c => c.state === 'alive' && c.G.p.hurt <= 0 && !(c.immune > 0) && c.G.p.roll < 0.1 && !c.safe;
+const STRONG = 1.7;          /* against strangers the gorilla is twice the gorilla: this much more force sends you twice as far */
 function smack(H, c, dirx, dirz, force, up) {
   if (shielded(H, c)) return;
-  const hard = big(H.gorilla, 'force'); force *= hard; up *= Math.sqrt(hard);
+  const hard = big(H.gorilla, 'force') * (H.power === 2 ? STRONG : 1); force *= hard; up *= Math.sqrt(hard);
   drop(H, c); c.hits++; launch(H, c, dirx * force, up, dirz * force, 1.25);
   H.events.push({ k: 'smack', id: c.id, pos: c.G.p.pos.slice() });
   if (c.player) talk(H, bot(H), 'yourDown', 0.6); else talk(H, c, 'swat', 0.85, 0.9);
@@ -501,7 +502,7 @@ function smack(H, c, dirx, dirz, force, up) {
 function squash(H, c) {
   if (shielded(H, c)) return;
   if (has(c, 'second')) { c.power = null; c.powerT = 0; c.immune = 2; H.events.push({ k: 'blocked', id: c.id, pos: c.G.p.pos.slice() }); return; }
-  lose(H, c); c.deaths++; c.state = 'dead'; c.help = 0; { const p = c.G.p.pos, f = A.floorAt(H.L, p[0], p[2], p[1] + 1).y; c.fell = [p[0], Math.max(f, H.L.lava === null ? f : H.L.lava), p[2]]; } c.respawn = H.final ? Infinity : RULES.respawn * (smart(H) ? smart(H).respawn : 1) + (H.sleepT > 0 ? H.sleep : 0);
+  lose(H, c); c.deaths++; c.state = 'dead'; c.help = 0; { const p = c.G.p.pos, f = A.floorAt(H.L, p[0], p[2], p[1] + 1).y; c.fell = [p[0], Math.max(f, H.L.lava === null ? f : H.L.lava), p[2]]; } c.respawn = H.final ? Infinity : RULES.respawn * (H.power === 2 ? 1.5 : 1) * (smart(H) ? smart(H).respawn : 1) + (H.sleepT > 0 ? H.sleep : 0);
   H.events.push({ k: 'squash', id: c.id, pos: c.G.p.pos.slice() });
   if (c.player) talk(H, bot(H), 'yourDown', 1);
   else { talk(H, c, 'squash', 0.9); talk(H, H.chimps.find(o => !o.player && o !== c && o.state === 'alive'), 'friendDown', 0.45, 2); }
@@ -1089,7 +1090,7 @@ function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 /* how good the computer gorilla is, by the difficulty you pick: easy, normal, hard. None of it touches a person playing him */
-const SMART = [{ run: 1.25, quick: 1, leap: 3, back: true, respawn: 1.3, goal: 21, time: 150 }, { run: 1.4, quick: 1.1, leap: 2.4, back: true, respawn: 1.5, goal: 20, time: 140 }, { run: 1.55, quick: 1.2, leap: 1.8, back: true, respawn: 1.9, goal: 21, time: 145 }];
+const SMART = [{ run: 1.25, quick: 1, leap: 3, back: true, respawn: 1.3, goal: 10, time: 150 }, { run: 1.4, quick: 1.1, leap: 2.4, back: true, respawn: 1.5, goal: 15, time: 115 }, { run: 1.55, quick: 1.2, leap: 1.8, back: true, respawn: 1.9, goal: 25, time: 180 }];
 const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
 const API = { SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };

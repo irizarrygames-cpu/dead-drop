@@ -192,9 +192,9 @@ WINTER HOLIDAYS|冬日佳节|सर्दियों का त्योहा�
 SPRING BLOOM|春暖花开|वसंत बहार|FLORES DE PRIMAVERA|FLEURS DU PRINTEMPS|أزهار الربيع|বসন্তের ফুল|FLORES DA PRIMAVERA
 SUMMER PARTY|夏日派对|गर्मी की पार्टी|FIESTA DE VERANO|FÊTE D’ÉTÉ|حفلة الصيف|গ্রীষ্মের পার্টি|FESTA DE VERÃO
 SPOOKY HARVEST|惊魂丰收|डरावनी फ़सल|COSECHA ESPELUZNANTE|MOISSON FRISSON|حصاد مرعب|ভূতুড়ে ফসল|COLHEITA ASSOMBRADA
-GORILLA: EASY|大猩猩：简单|गोरिल्ला: आसान|GORILA: FÁCIL|GORILLE : FACILE|الغوريلا: سهل|গরিলা: সহজ|GORILA: FÁCIL
-GORILLA: NORMAL|大猩猩：普通|गोरिल्ला: सामान्य|GORILA: NORMAL|GORILLE : NORMAL|الغوريلا: عادي|গরিলা: সাধারণ|GORILA: NORMAL
-GORILLA: HARD|大猩猩：困难|गोरिल्ला: कठिन|GORILA: DIFÍCIL|GORILLE : DIFFICILE|الغوريلا: صعب|গরিলা: কঠিন|GORILA: DIFÍCIL
+EASY|简单|आसान|FÁCIL|FACILE|سهل|সহজ|FÁCIL
+MEDIUM|中等|मध्यम|MEDIO|MOYEN|متوسط|মাঝারি|MÉDIO
+HARD|困难|कठिन|DIFÍCIL|DIFFICILE|صعب|কঠিন|DIFÍCIL
 NO MORE RESPAWNS|不能再复活了|अब वापसी नहीं|YA NO REAPARECES|PLUS DE RÉAPPARITION|لا عودة بعد الآن|আর ফেরা যাবে না|SEM MAIS RETORNOS
 KNACK|特长|खासियत|HABILIDAD|TALENT|المهارة|দক্ষতা|TALENTO
 ALL-ROUNDER|全能|हरफ़नमौला|COMPLETO|POLYVALENT|متكامل|সব্যসাচী|COMPLETO

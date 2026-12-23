@@ -236,7 +236,7 @@ window.HeistUI = (() => {
       /* online there are only real people: at least two, one of them the gorilla */
       const members = Party.members().slice(0, 5), list = members.map(m => ({ name: m.name, id: m.id, look: m.look, since: saved[m.name] || 0 }));
       if (members.length < 2) { tooFew(); return; }
-      const rules = Object.assign({}, custom() || (randoms ? { goal: members.length === 2 ? 5 : 10 } : {}), { fill: 0, pick: 1, lively: 1, season: Season.id, game: Season.game });
+      const rules = Object.assign({}, custom() || (randoms ? { goal: 15, power: 2 } : {}), { fill: 0, pick: 1, lively: 1, season: Season.id, game: Season.game });
       const o = Heist.odds(list), w = Heist.pickGorilla(list); list.forEach((e, i) => { e.odds = o[i]; if (e.id) saved[e.name] = i === w ? 0 : (e.since || 0) + 1; }); keepPity(saved);
       const shown = list.map(e => ({ name: e.name, odds: e.odds, look: e.look }));
       Party.send({ t: 'roll', list: shown, winner: w });
@@ -1067,6 +1067,9 @@ window.HeistUI = (() => {
     t._x = x; t._y = y; const l = x + 'px', u = y + 'px'; if (t._l !== l) t.style.left = t._l = l; if (t.style.top !== u) t.style.top = u; if (t._h !== html) { t._h = html; t.innerHTML = html; t._w = 0; }
   }
   const marks = [];
+  /* what the gorilla wants to know at a glance: red is after a banana or has one, black is just running about */
+  const busy = c => c.carry || c.pry > 0;
+  const dotFor = c => '<i class="dot' + (busy(c) ? ' red' : '') + '"></i>';
   function trickTags(now) {
     const seen = new Set();
     if (started && !cine && !inMenu && H.phase === 'play' && !kong()) {
@@ -1089,7 +1092,7 @@ window.HeistUI = (() => {
     const pile = at(H.pile); g.strokeStyle = '#ffd21a'; g.lineWidth = 1.5; g.beginPath(); g.arc(pile[0], pile[1], Heist.RING.r * k, 0, 7); g.stroke();
     dot(H.pile, '#ffd21a', 4); dot(H.home, '#5dff7a', 4);
     for (const q of H.crates) if (q.who === (kong() ? 'g' : 'c')) dot(q.pos, '#c98a40', 2.5);
-    for (const q of H.chimps) { if (q.state !== 'alive' || q === me || (kong() && (q.hidden || q.veil || Heist.has(q, 'ghost') || Math.hypot(q.G.p.pos[0] - mine[0], q.G.p.pos[2] - mine[2]) > 45))) continue; dot(q.G.p.pos, q.col, 3); }
+    for (const q of H.chimps) { if (q.state !== 'alive' || q === me || (kong() && (q.hidden || q.veil || Heist.has(q, 'ghost') || Math.hypot(q.G.p.pos[0] - mine[0], q.G.p.pos[2] - mine[2]) > 45))) continue; if (kong()) { dot(q.G.p.pos, '#fff', 4); dot(q.G.p.pos, busy(q) ? '#ff2b1a' : '#000', 3); } else dot(q.G.p.pos, q.col, 3); }
     if (!Features.foggy(H)) for (const q of H.gorillas) if (!(kong() && q === H.gorilla)) dot(q.pos, '#ff4a36', 5);
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(W / 2, W / 2 - 6); g.lineTo(W / 2 + 4.5, W / 2 + 5); g.lineTo(W / 2 - 4.5, W / 2 + 5); g.fill();
   }
@@ -1131,7 +1134,7 @@ window.HeistUI = (() => {
     if (team !== stats) { stats = team; el.team.innerHTML = team; }
     while (bubbles.size) { const [id, b] = bubbles.entries().next().value; if (b.until < now) bubbles.delete(id); else break; }
     if (VP && started && !cine && !inMenu) {
-      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (kong() && (Heist.has(c, 'ghost') || c.veil)) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } if (!(kong() && (clock < reveal || Heist.has(g, 'xray'))) && blocked(c.G.p.pos, 1.8, true)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
+      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (kong() && (Heist.has(c, 'ghost') || c.veil)) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } if (!(kong() && (clock < reveal || Heist.has(g, 'xray'))) && blocked(c.G.p.pos, 1.8, true)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + (kong() ? dotFor(c) : '') + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
       put(tag('pile'), H.pile, 3.5, '<b style="color:#ffe14a">🍌 ' + tr('BANANAS') + (g.camp > 0.05 && H.phase === 'play' ? ' · <em style="color:#ff6a4a;font-style:normal">⏱' + Math.max(0, Math.ceil(Heist.RING.stay - g.camp)) + '</em>' : '') + '</b>', !me.carry && me.state === 'alive');
       put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
       if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
