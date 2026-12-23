@@ -192,6 +192,10 @@ WINTER HOLIDAYS|冬日佳节|सर्दियों का त्योहा�
 SPRING BLOOM|春暖花开|वसंत बहार|FLORES DE PRIMAVERA|FLEURS DU PRINTEMPS|أزهار الربيع|বসন্তের ফুল|FLORES DA PRIMAVERA
 SUMMER PARTY|夏日派对|गर्मी की पार्टी|FIESTA DE VERANO|FÊTE D’ÉTÉ|حفلة الصيف|গ্রীষ্মের পার্টি|FESTA DE VERÃO
 SPOOKY HARVEST|惊魂丰收|डरावनी फ़सल|COSECHA ESPELUZNANTE|MOISSON FRISSON|حصاد مرعب|ভূতুড়ে ফসল|COLHEITA ASSOMBRADA
+GORILLA: EASY|大猩猩：简单|गोरिल्ला: आसान|GORILA: FÁCIL|GORILLE : FACILE|الغوريلا: سهل|গরিলা: সহজ|GORILA: FÁCIL
+GORILLA: NORMAL|大猩猩：普通|गोरिल्ला: सामान्य|GORILA: NORMAL|GORILLE : NORMAL|الغوريلا: عادي|গরিলা: সাধারণ|GORILA: NORMAL
+GORILLA: HARD|大猩猩：困难|गोरिल्ला: कठिन|GORILA: DIFÍCIL|GORILLE : DIFFICILE|الغوريلا: صعب|গরিলা: কঠিন|GORILA: DIFÍCIL
+NO MORE RESPAWNS|不能再复活了|अब वापसी नहीं|YA NO REAPARECES|PLUS DE RÉAPPARITION|لا عودة بعد الآن|আর ফেরা যাবে না|SEM MAIS RETORNOS
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}
@@ -261,7 +265,6 @@ YOU BANKED ONE!|你存入了一根！|आपने एक जमा किया
 {0} BANKED ONE|{0} 存入了一根|{0} ने एक जमा किया|{0} GUARDÓ UNO|{0} EN A MIS UNE À L'ABRI|{0} أوصل واحدة|{0} একটা জমা দিল|{0} GUARDOU UMA
 HE TOOK IT BACK|他抢回去了|उसने वापस ले लिया|TE LO HA QUITADO|IL L'A REPRISE|استعادها|সে ফিরিয়ে নিল|ELE PEGOU DE VOLTA
 BACK IN!|回来了！|वापस!|¡DE VUELTA!|DE RETOUR !|عدت!|ফিরে এলে!|DE VOLTA!
-LAST MINUTE: NO RESPAWNS|最后一分钟：不能复活|आखिरी मिनट: दोबारा नहीं आ सकते|ÚLTIMO MINUTO: SIN REAPARECER|DERNIÈRE MINUTE : PAS DE RETOUR|الدقيقة الأخيرة: لا عودة|শেষ মিনিট: আর ফেরা নেই|ÚLTIMO MINUTO: SEM VOLTA
 HEIST COMPLETE!|偷窃成功！|चोरी कामयाब!|¡ROBO COMPLETADO!|CASSE RÉUSSI !|تمت السرقة!|চুরি সফল!|ROUBO COMPLETO!
 THE GORILLA WINS|大猩猩赢了|गोरिल्ला जीता|GANA EL GORILA|LE GORILLE GAGNE|فازت الغوريلا|গরিলা জিতল|O GORILA VENCE
 BANANAS|香蕉|केले|PLÁTANOS|BANANES|الموز|কলা|BANANAS

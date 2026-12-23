@@ -51,6 +51,8 @@ window.Menu = (() => {
   /* ---------- your own room's rules ---------- */
   const MAPS = () => ['vote', ...Arena.MAPS];
   const rules = () => { const r = store.get('bh_room') || {}; return Object.assign(Heist.rulesOf(r), { map: MAPS().includes(r.map) ? r.map : 'vote' }); };
+  const LEVELS = ['GORILLA: EASY', 'GORILLA: NORMAL', 'GORILLA: HARD'];
+  const level = () => { const v = store.get('bh_level'); return v === 0 || v === 2 ? v : 1; };          /* how good the computer gorilla is */
   let shown = null;          /* in someone else's room: what they have chosen */
   const mapLabel = m => (m === 'vote' || !Arena.MAPS.includes(m) ? T('MAP VOTE') : esc(mapName(m)));
   const summary = r => '🍌 ' + r.goal + ' · ' + Math.round(r.time / 60) + ':00 · ' + mapLabel(r.map) + ' · ' + T('CRATES') + ' ' + T(r.crates ? 'ON' : 'OFF');
@@ -71,7 +73,7 @@ window.Menu = (() => {
   function render() {
     const el = box(); let h = '<h1>BANANA<br>BANDITS</h1>';
     if (page === 'main') {
-      h += '<p class="season">' + T(Season.title) + '</p><button class="big" data-a="solo">' + T('PLAY') + '</button>' + (window.SS_FILE ? '' : '<button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button>') + '<button data-a="locker">' + T('LOCKER ROOM') + '</button>' + (window.SS_FILE ? '<button data-a="rules">' + T('CUSTOM GAME') + '</button>' : '') + (window.SS_FILE ? '' : '<button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button>') + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
+      h += '<p class="season">' + T(Season.title) + '</p><button class="big" data-a="solo">' + T('PLAY') + '</button>' + '<button data-a="level">' + T(LEVELS[level()]) + '</button>' + (window.SS_FILE ? '' : '<button data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="friends">' + T('PLAY WITH FRIENDS') + '</button>') + '<button data-a="locker">' + T('LOCKER ROOM') + '</button>' + (window.SS_FILE ? '<button data-a="rules">' + T('CUSTOM GAME') + '</button>' : '') + (window.SS_FILE ? '' : '<button data-a="account">' + (Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN')) + '</button>') + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
         + '<p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p>'
         + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
@@ -137,6 +139,7 @@ window.Menu = (() => {
     msg = '';
     if (a === 'random') { fill(); return find(); }
     if (a === 'music') { Music.toggle(); return render(); }
+    if (a === 'level') { store.set('bh_level', (level() + 1) % 3); return render(); }
     if (a === 'stopfind') { stopFinding(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; return render(); }
     if (a === 'solo') { if (Party.on) HeistUI.leaveRoom(); fill(); close(); document.body.classList.remove('menu'); HeistUI.begin(); return; }
     if (a === 'install') { if (offer) { const o = offer; offer = null; o.prompt(); return; } page = 'install'; return render(); }
@@ -197,5 +200,5 @@ window.Menu = (() => {
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
   });
-  return { open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
+  return { level, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
 })();
