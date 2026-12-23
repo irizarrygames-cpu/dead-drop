@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612221940">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612221945">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -284,7 +284,7 @@ body.sys #inv b{font-family:'ArenaPixel',system-ui,sans-serif;font-size:8px}
 #ring p{margin:5px 0 0;height:9px;border:2px solid #000;background:#000a;min-width:220px}#ring p b{display:block;height:100%;background:#ff5a3a}
 #ring.out{border-color:#63d15a}#ring.out p b{background:#63d15a}
 #ring.hot{animation:pulse .35s steps(2) infinite}@keyframes pulse{50%{background:#a01810}}
-.touch #ring{top:56px;font-size:7px;padding:3px 7px}.touch #ring p{height:6px;min-width:150px;margin-top:3px}
+.touch #ring{top:68px;font-size:7px;padding:3px 7px}.touch #ring p{height:6px;min-width:150px;margin-top:3px}
 #power{top:132px!important}.touch #power{top:92px!important}
 body.sys #ring{font-family:'ArenaPixel',system-ui,sans-serif}body.rtl #ring{direction:rtl}
 /* the two belt tools, beside the four crate slots */
@@ -345,6 +345,10 @@ body.sys #used *{font-family:'ArenaPixel',system-ui,sans-serif!important}body.rt
 .menu #bunting{display:block}@keyframes twinkle{50%{filter:brightness(1.6) drop-shadow(0 0 4px #fff8)}}
 body{--b1:#ff4a3a;--b2:#3fe05a;--b3:#ffd21a}body.season-spring{--b1:#ff8ac4;--b2:#fff27a;--b3:#8ad8ff}body.season-summer{--b1:#ffb31a;--b2:#19d6d6;--b3:#ff5a2a}body.season-autumn{--b1:#ff7a0a;--b2:#a84bff;--b3:#86e02a}
 #menu p.season{color:var(--b3)!important;margin:2px 0!important}
+/* polish: the key list wraps in the middle instead of running under everything; nothing shows through the vote, the draw or the tool pick */
+.gor #mid small{display:inline-block;max-width:min(480px,40vw);line-height:1.7;padding:5px 10px;background:#0b0810b0}
+body:has(#votemap[style*="flex"]) :is(#menu,#home,#bunting),body:has(#rolldraw[style*="flex"]) :is(#menu,#home,#bunting),body:has(#loadout[style*="flex"]) :is(#home,#say,#chat,#mid,#breath){visibility:hidden}
+#menu .pick i{box-shadow:0 0 0 2px #fffc}
 </style></head>
 <body><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="tools"></div><div id="loadout"></div><div id="used"></div><div id="edge"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="bunting"></div>
 <div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>

@@ -691,7 +691,7 @@ function seasonMeshes() {
 /* snow, petals, fireflies or falling leaves, all round the camera */
 let drifting = null;
 function drawSeason(eye) {
-  const q = Season.air, R = 30; drifting = drifting || q.col.map(c => part(s => s.box([0, 0, 0], [1, 0.4, 1], c, q.kind)));
+  const q = Season.air, R = 30; drifting = drifting || q.col.map(c => part(s => s.box([0, 0, 0], [1, 0.4, 1], c, 6)));
   const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
   for (let i = 0; i < (PHONE ? q.n >> 1 : q.n); i++) {
     const x = wrap(i * 5.19 + Math.sin(clock * 0.9 + i) * 1.1, eye[0]), z = wrap(i * 13.43 + Math.cos(clock * 0.8 + i * 3) * 1.1, eye[2]), y = wrap(i * 2.33 + clock * q.fall * (0.8 + (i % 5) * 0.1), eye[1]);

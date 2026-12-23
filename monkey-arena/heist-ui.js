@@ -696,7 +696,7 @@ window.HeistUI = (() => {
       return { eye: [Math.sin(a) * (15 + narrow) - 2, y + 4.2, Math.cos(a) * (15 + narrow)], at: [-4.6, y + 3, -1] };
     }
     if (!cine && kong() && started) {
-      const g = H.gorilla, d = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], head = [g.pos[0], g.pos[1] + 6.2, g.pos[2]], eye = [head[0] - d[0] * 15, head[1] - d[1] * 15, head[2] - d[2] * 15];
+      const g = H.gorilla, d = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], head = [g.pos[0], g.pos[1] + 8.6, g.pos[2]], eye = [head[0] - d[0] * 17, head[1] - d[1] * 17, head[2] - d[2] * 17];
       eye[1] = Math.max(eye[1], Arena.height(H.L, eye[0], eye[2]) + 1); return { eye, at: head };
     }
     if (!cine) return null;
@@ -833,6 +833,14 @@ window.HeistUI = (() => {
     if (off) { let dx = x - innerWidth / 2, dy = y - innerHeight / 2; if (!s.front) { dx = -dx; dy = Math.abs(dy) + innerHeight; } const k = Math.min((innerWidth / 2 - 70) / (Math.abs(dx) || 1), (innerHeight / 2 - top) / (Math.abs(dy) || 1)); x = innerWidth / 2 + dx * k; y = innerHeight / 2 + dy * k; }
     t.style.display = 'block'; t.style.left = x + 'px'; t.style.top = y + 'px'; if (t._h !== html) { t._h = html; t.innerHTML = html; }
   }
+  function unstack() {
+    const placed = [];
+    const shown = [...tags.values()].filter(t => t.style.display === 'block').map(t => ({ t, x: parseFloat(t.style.left), y: parseFloat(t.style.top), w: t.offsetWidth, h: t.offsetHeight })).sort((a, b) => b.y - a.y);
+    for (const a of shown) {
+      for (let again = true; again;) { again = false; for (const b of placed) if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && a.y > b.y - b.h - 2 && a.y - a.h < b.y) { a.y = b.y - b.h - 3; again = true; } }
+      placed.push(a); a.t.style.top = a.y + 'px';
+    }
+  }
   function frame(dt) {
     const g = H.gorilla, now = performance.now(); skin(); score(dt);
     { const label = tr(kong() ? 'GRAB' : me.carry ? 'THROW' : 'EMOTE'); if (el.throw.textContent !== label) el.throw.textContent = label; el.throw.classList.toggle('carry', me.carry && !kong()); }
@@ -856,6 +864,7 @@ window.HeistUI = (() => {
       put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
       if (kong()) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
     }
+    unstack();
     slots(); ringBar(); loadout(); belt();
     { let chip = '';
       if (started && H.phase === 'play' && !cine && !inMenu) {
@@ -864,7 +873,7 @@ window.HeistUI = (() => {
       }
       const box = $('power'); if (box.textContent !== chip) box.textContent = chip; box.style.display = chip ? 'block' : 'none'; }
     let mid = '';
-    if (kong() && started && H.phase === 'play' && !cine && !matchMedia('(pointer: coarse)').matches) mid = '<small>' + tr('CLICK combo · RIGHT-CLICK throw combo · E grab · SPACE leap · Q spin · R roar · F rock · C clap · V charge') + '</small>';
+    if (kong() && started && H.phase === 'play' && H.t < 14 && !cine && !matchMedia('(pointer: coarse)').matches) mid = '<small>' + tr('CLICK combo · RIGHT-CLICK throw combo · E grab · SPACE leap · Q spin · R roar · F rock · C clap · V charge') + '</small>';
     if (cine) for (const t of tags.values()) t.style.display = 'none';
     if (started && H.phase === 'play') {
       if (me.state === 'held') mid = tr(matchMedia('(pointer: coarse)').matches ? 'MASH JUMP!' : 'MASH SPACE!') + '<i><b style="width:' + Math.min(100, me.mash / 7 * 100) + '%"></b></i>';

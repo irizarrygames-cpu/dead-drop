@@ -13,7 +13,7 @@ window.Season = (() => {
   function dress(look, theme) {
     const t = Object.assign({}, look), hot = theme === 'volcano' || theme === 'space';          /* snow barely settles there */
     const turn = (keys, to, k) => { for (const q of keys) if (t[q]) t[q] = mix(t[q], to, k); };
-    if (id === 'winter') { turn(['low', 'high', 'cap', 'tuft'], [0.93, 0.96, 1], hot ? 0.5 : 0.72); turn(['stone', 'wall', 'rock'], [0.7, 0.8, 0.95], 0.25); turn(['fog', 'cloud'], [0.72, 0.82, 0.95], hot ? 0.08 : 0.22); turn(['bit'], [1, 1, 1], 0.85); t.leaf = look.leaf.map(c => (hot ? c : mix(c, [0.9, 0.95, 1], 0.4))); }
+    if (id === 'winter') { turn(['low', 'high', 'cap', 'tuft'], [0.82, 0.87, 0.96], hot ? 0.45 : 0.6); turn(['stone', 'wall', 'rock'], [0.7, 0.8, 0.95], 0.25); turn(['fog', 'cloud'], [0.72, 0.82, 0.95], hot ? 0.08 : 0.22); turn(['bit'], [1, 1, 1], 0.85); t.leaf = look.leaf.map(c => (hot ? c : mix(c, [0.9, 0.95, 1], 0.4))); }
     if (id === 'autumn') { turn(['low', 'high', 'cap', 'tuft', 'bit'], [0.66, 0.34, 0.06], 0.42); turn(['fog', 'cloud'], [0.5, 0.24, 0.3], 0.25); turn(['sky'], [0.22, 0.1, 0.32], 0.3); if (!hot) t.leaf = [[0.88, 0.38, 0.04], [0.7, 0.14, 0.05]]; }
     if (id === 'spring') { turn(['low', 'high', 'cap', 'tuft'], [0.42, 0.72, 0.2], hot ? 0.12 : 0.3); turn(['fog'], [0.8, 0.86, 0.96], hot ? 0.04 : 0.12); if (!hot) t.leaf = [mix(look.leaf[0], [0.3, 0.66, 0.2], 0.3), [0.98, 0.62, 0.78]]; }
     if (id === 'summer') { turn(['sky'], [0.05, 0.55, 1], hot ? 0 : 0.3); turn(['fog'], [0.95, 0.82, 0.55], hot ? 0.04 : 0.12); turn(['low', 'high', 'cap'], [0.75, 0.7, 0.15], 0.1); }
@@ -62,7 +62,12 @@ window.Season = (() => {
     s.blob([x + 1.3, y + 0.45, z + 0.6], [0.45, 0.45, 0.45], [0.15, 0.6, 1], 0, 9, 6); s.box([x + 1.3, y + 0.46, z + 0.6], [0.93, 0.14, 0.93], WHITE, 0);
     s.box([x - 1.2, y + 0.06, z - 0.4], [1.1, 0.08, 1.9], [1, 0.75, 0.15], 0);
   }
-  const piece = (s, i, x, y, z) => { if (id === 'winter') (i % 2 ? snowman : pine)(s, x, y, z); else if (id === 'autumn') { pumpkin(s, x, y, z, i % 2 ? 0.9 : 0.6); if (!(i % 2)) pumpkin(s, x + 1.1, y, z + 0.3, 0.42); } else if (id === 'spring') flowers(s, x, y, z); else umbrella(s, x, y, z); };
+  /* the big pieces are drawn at two thirds size, so they never tower over a chimp */
+  function shrunk(s, x, y, z) {
+    const k = 0.66, at = p => [x + (p[0] - x) * k, y + (p[1] - y) * k, z + (p[2] - z) * k], by = v => v * k;
+    return { box: (c, d, ...rest) => s.box(at(c), d.map(by), ...rest), blob: (c, r, ...rest) => s.blob(at(c), r.map(by), ...rest), limb: (a, b, r0, r1, ...rest) => s.limb(at(a), at(b), r0 * k, r1 * k, ...rest), tri: (a, b, c, col, kind, mid) => s.tri(at(a), at(b), at(c), col, kind, at(mid)) };
+  }
+  const piece = (still, i, x, y, z) => { const s = shrunk(still, x, y, z); if (id === 'winter') (i % 2 ? snowman : pine)(s, x, y, z); else if (id === 'autumn') { pumpkin(s, x, y, z, i % 2 ? 0.9 : 0.6); if (!(i % 2)) pumpkin(s, x + 1.1, y, z + 0.3, 0.42); } else if (id === 'spring') flowers(s, x, y, z); else umbrella(s, x, y, z); };
 
   /* s: the still things. a and b: two sets of bulbs that take turns to shine. at(x, z): how high the ground is */
   function decorate(still, a, b, at, home) {

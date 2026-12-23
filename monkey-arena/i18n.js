@@ -121,7 +121,7 @@ stuns the gorilla|震晕大猩猩|गोरिल्ला को सुन्�
 blinds the gorilla|让大猩猩失明|गोरिल्ला को अंधा करे|ciega al gorila|aveugle le gorille|يعمي الغوريلا|গরিলাকে অন্ধ করে|cega o gorila
 slows the gorilla|减慢大猩猩|गोरिल्ला को धीमा करे|frena al gorila|ralentit le gorille|يبطئ الغوريلا|গরিলাকে ধীর করে|deixa o gorila lento
 hard to hit|很难打中|निशाना लगाना मुश्किल|difícil de golpear|dur à toucher|صعب الإصابة|আঘাত করা কঠিন|difícil de acertar
-no cooldowns|无冷却|बिना इंतज़ार|sin esperas|sans attente|بلا انتظار|অপেক্ষা নেই|sem espera
+quick attacks|快速攻击|तेज़ हमले|ataques rápidos|attaques rapides|هجمات سريعة|দ্রুত আক্রমণ|ataques rápidos
 sees every chimp|看见所有黑猩猩|हर चिंपांज़ी दिखे|ve a todos|voit tous les chimpanzés|يرى كل الشمبانزي|সব শিম্পাঞ্জি দেখা যায়|vê todos
 lays traps|布下陷阱|जाल बिछाता है|pone trampas|pose des pièges|ينصب الفخاخ|ফাঁদ পাতে|arma armadilhas
 endless breath|无限体力|असीम दम|aliento infinito|souffle infini|نَفَس بلا نهاية|অফুরন্ত দম|fôlego infinito
@@ -146,7 +146,7 @@ INVISIBLE|隐身|अदृश्य|INVISIBLE|INVISIBLE|مخفي|অদৃশ্
 BANANA PEELS|香蕉皮|केले के छिलके|PIELES DE PLÁTANO|PEAUX DE BANANE|قشور الموز|কলার খোসা|CASCAS DE BANANA
 DECOY CHIMP|假猩猩诱饵|नकली चिंपांज़ी|CHIMPANCÉ SEÑUELO|LEURRE CHIMPANZÉ|شمبانزي خادع|নকল শিম্পাঞ্জি|CHIMPANZÉ ISCA
 TURBO|加速|टर्बो|TURBO|TURBO|توربو|টার্বো|TURBO
-RAGE: NO COOLDOWNS|狂暴：无冷却|गुस्सा: बिना रुके|FURIA: SIN ESPERAS|RAGE : SANS ATTENTE|غضب: بلا انتظار|রাগ: অপেক্ষা নেই|FÚRIA: SEM ESPERA
+RAGE: QUICK ATTACKS|狂暴：快速攻击|गुस्सा: तेज़ हमले|FURIA: ATAQUES RÁPIDOS|RAGE : ATTAQUES RAPIDES|غضب: هجمات سريعة|রাগ: দ্রুত আক্রমণ|FÚRIA: ATAQUES RÁPIDOS
 X-RAY VISION|透视|एक्स-रे नज़र|VISIÓN DE RAYOS X|VISION RAYONS X|رؤية سينية|এক্স-রে দৃষ্টি|VISÃO DE RAIO X
 STICKY TRAPS|黏性陷阱|चिपचिपे जाल|TRAMPAS PEGAJOSAS|PIÈGES COLLANTS|فخاخ لاصقة|আঠালো ফাঁদ|ARMADILHAS GRUDENTAS
 HE SLIPPED!|他滑倒了！|वो फिसल गया!|¡SE HA RESBALADO!|IL A GLISSÉ !|انزلق!|সে পিছলে পড়ল!|ELE ESCORREGOU!

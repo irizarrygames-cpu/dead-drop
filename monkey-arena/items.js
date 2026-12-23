@@ -24,7 +24,7 @@ const CHIMP = {
 };
 const GORILLA = {
   turbo: ['faster', 'Raging', 'Boots', [1.22, 1.35, 1.5], [7, 9, 10]],
-  rage: ['no cooldowns', 'Furious', 'War Paint', [1, 1, 1], [5, 7, 9]],
+  rage: ['quick attacks', 'Furious', 'War Paint', [1, 1, 1], [5, 7, 9]],
   xray: ['sees every chimp', 'Eagle', 'Goggles', [1, 1, 1], [6, 8, 11]],
   traps: ['lays traps', 'Sticky', 'Trap Sack', [3, 5, 8], [0, 0, 0]],
   breath: ['endless breath', 'Deep', 'Lungs', [1, 1, 1], [7, 10, 13]],
