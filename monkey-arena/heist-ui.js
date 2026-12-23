@@ -1044,7 +1044,7 @@ window.HeistUI = (() => {
       if (H.phase === 'play') { alpha(hot ? 0.95 : 0.6); flatAt(mesh.circle, H.pile[0], H.pile[2], Heist.RING.r); if (k > 0) { alpha(0.1 + k * 0.22); flatAt(mesh.disc, H.pile[0], H.pile[2], Heist.RING.r * k); } } }
     alpha(0.8); flatAt(mesh.rim, H.home[0], H.home[2], RULES.homeR, 0, H.home[1] + 0.12);
     alpha(me.carry ? 0.3 + Math.sin(T0 * 6) * 0.08 : 0.1); draw_(mesh.beam, chain(trans(H.home[0], H.home[1], H.home[2]), scale(1.4, 40, 1.4)));
-    alpha(me.carry || H.phase !== 'play' ? 0.03 : 0.12); draw_(mesh.beam, chain(trans(H.pile[0], H.pile[1] + 13, H.pile[2]), scale(0.6, 30, 0.6)));
+    alpha(me.carry || H.phase !== 'play' ? 0.03 : 0.12); draw_(mesh.beam, chain(trans(H.pile[0], H.pile[1] + 0.3, H.pile[2]), scale(0.6, 43, 0.6)));
     alpha(1); gl.disable(gl.BLEND); gl.depthMask(true);
   }
   const draw_ = (m, model) => window.drawMesh(m, model);
