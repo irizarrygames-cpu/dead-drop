@@ -214,7 +214,7 @@ window.HeistUI = (() => {
   function beginBuild(data) {
     wake(); own = false; if (online || Party.on) leaveRoom(); randoms = false; document.body.classList.remove('randoms', 'menu'); stopVote(); if (rolling) return; mode = null; built = Features.tidy(data);
     pending = { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: 'GORILLA', bot: true }, rules: { level: Menu.level(), pick: 1, build: built, season: Season.id, game: Season.game } };
-    el.screen.style.display = 'none'; go(1, built.theme);
+    el.screen.style.display = 'none'; go(1, built.theme); counted('builds', 1);
   }
   let built = null;
   function beginCustom() { wake(); if (online || Party.on) leaveRoom(); randoms = false; own = true; document.body.classList.remove('randoms'); startRound(); }
@@ -363,7 +363,7 @@ window.HeistUI = (() => {
   /* which little picture stands for each effect */
   const PICTURE = { jet: 'leap', speed: 'dash', jump: 'jump', float: 'roll', shield: 'shield', ghost: 'ghost', peel: 'slide', decoy: 'emote', pull: 'grab', haul: 'throw', magnet: 'grab', double: 'star', blink: 'dash', launch: 'leap', daze: 'roar', blind: 'clap', mud: 'slam', tiny: 'star',
     turbo: 'dash', rage: 'swat', xray: 'star', traps: 'slam', breath: 'roar', reach: 'swat', force: 'slam', quake: 'slam', suck: 'spin', freeze: 'star', recall: 'throw', steady: 'shield', throne: 'star', chill: 'spin',
-    climb: 'grab', air: 'jump', slide: 'slide', arms: 'grab', open: 'throw', lucky: 'star', escape: 'spin', second: 'shield', rally: 'dash', time: 'star', share: 'shield', den: 'shield', lock: 'shield', drop: 'roar', pocket: 'grab', hush: 'chat', butter: 'slam', sleep: 'ghost', clock: 'star', stomp: 'slam', spring: 'leap', reclaim: 'throw' };
+    climb: 'grab', air: 'jump', slide: 'slide', arms: 'grab', open: 'throw', lucky: 'star', escape: 'spin', second: 'shield', rally: 'dash', time: 'star', share: 'shield', den: 'shield', lock: 'shield', drop: 'roar', pocket: 'grab', gale: 'blind', rush: 'leap', pounce: 'swat', heavy: 'slam', drift: 'roll', sticky: 'slide', calm: 'roar', trail: 'slam', giant: 'swat', rattle: 'chat', claw: 'grab', hush: 'chat', butter: 'slam', sleep: 'ghost', clock: 'star', stomp: 'slam', spring: 'leap', reclaim: 'throw' };
   const pic = key => PICTURE[key] || (key.startsWith('make_') ? 'rock' : key.startsWith('gun_') ? 'gun' : 'star');
   let slotsShown = '';
   const useSlot = i => { if (!H || H.phase !== 'play' || !me) return; const bag = kong() ? H.gorilla.inv : me.inv; if (!bag || i >= bag.length) return; wake(); if (online) session.use(i); else Heist.use(H, me.id, i); };
@@ -388,7 +388,7 @@ window.HeistUI = (() => {
     move: { word: 'MOVE', css: '#2fd8ff', rgb: [0.2, 0.85, 1] }, guard: { word: 'GUARD', css: '#7dff9a', rgb: [0.45, 1, 0.6] }, attack: { word: 'ATTACK', css: '#ff5a3a', rgb: [1, 0.32, 0.18] },
     build: { word: 'BUILD', css: '#ffc61a', rgb: [1, 0.76, 0.1] }, trick: { word: 'TRICK', css: '#c77dff', rgb: [0.78, 0.45, 1] }
   };
-  const GROUP = { move: 'jet speed jump float blink launch climb air slide turbo spring breath', guard: 'shield ghost escape steady', attack: 'daze blind quake suck freeze drop rage reach force stomp' };
+  const GROUP = { move: 'rush pounce jet speed jump float blink launch climb air slide turbo spring breath', guard: 'second share den calm shield ghost escape steady', attack: 'gale claw giant daze blind quake suck freeze drop rage reach force stomp' };
   const kindOf = key => KINDS[key.startsWith('gun_') ? 'attack' : key.startsWith('make_') ? 'build' : Object.keys(GROUP).find(k => GROUP[k].split(' ').includes(key)) || 'trick'];
   const bursts = [];          /* rings and pillars in the world where a tool went off */
   function toolUsed(e) {
@@ -426,7 +426,10 @@ window.HeistUI = (() => {
     const box = $('loadout').querySelector('.picked'); if (!box) return;
     box.innerHTML = [0, 1].map(n => { const it = Items.ITEMS[chosen[n]]; return it ? '<div style="--k:' + kindOf(it.fx[0][0]).css + '"><u>' + (n + 1) + '</u>' + toolFace(chosen[n]) + '<b>' + esc(it.name) + '</b></div>' : '<div class="none"><u>' + (n + 1) + '</u><b>?</b></div>'; }).join('');
   }
-  function awardNow(id) { const a = Rewards.award(id); if (a) notice(tr('AWARD: {0}', tr(a.name)) + '  +' + Rewards.PRIZE, true); }
+  const awardName = a => tr(a.name) + (a.tier ? ' ' + a.tier : '');
+  const awardSay = a => notice(tr('AWARD: {0}', awardName(a)) + '  +' + Rewards.PRIZE, true);
+  function awardNow(id) { const a = Rewards.award(id); if (a) awardSay(a); }
+  const counted = (key, n, how) => { for (const a of Rewards.count(key, n, how)) awardSay(a); };
   /* every find you have ever held, kept on this device */
   const bookGet = () => { try { const v = JSON.parse(localStorage.getItem('bh_book')); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   function found(id) { const list = bookGet(); if (!Items.ITEMS[id] || list.includes(id)) return; list.push(id); try { localStorage.setItem('bh_book', JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
@@ -457,9 +460,9 @@ window.HeistUI = (() => {
       showPicked();
       for (const b of box.querySelectorAll('button[data-id]')) b.addEventListener('click', () => { looked_ = +b.dataset.id; pickTool(+b.dataset.id); });
     }
-    const title = chosen.length === 2 && H.hold < 9 && online ? tr('READY! WAITING FOR THE OTHERS') : tr('PICK 2 TOOLS') + ' · ' + Math.ceil(H.hold), h = box.querySelector('h2');
+    const title = chosen.length === 2 && H.hold < Heist.PICK - 1 && online ? tr('READY! WAITING FOR THE OTHERS') : tr('PICK 2 TOOLS') + ' · ' + Math.ceil(H.hold), h = box.querySelector('h2');
     if (h.textContent !== title) h.textContent = title;
-    box.querySelector('.drain i').style.width = Math.max(0, H.hold * 10) + '%'; preview(box.querySelector('canvas'));
+    box.querySelector('.drain i').style.width = Math.max(0, H.hold / Heist.PICK * 100) + '%'; preview(box.querySelector('canvas'));
   }
   const useTool = n => { if (!H || H.phase !== 'play' || !me || H.hold > 0) return; wake(); if (online) session.tool(n); else Heist.useTool(H, me.id, n); };
   let beltShown = '';
@@ -681,7 +684,7 @@ window.HeistUI = (() => {
     else if (e.k === 'got') { if (e.id === -1 ? kong() : mineToo) { found(e.item); const coarse = matchMedia('(pointer: coarse)').matches; show(itemName(e.item) + ' · ' + (coarse ? tr('TAP IT TO USE') : tr('PRESS {0} TO USE', e.slot + 2))); beep(700, 1100, 0.15, 'square', 0.1); } }
     else if (e.k === 'prying') { const loud = near(e.pos); if (loud > 0.5) { beep(180, 120, 0.12, 'square', 0.07 * loud); setTimeout(() => beep(240, 140, 0.12, 'square', 0.07 * loud), 260); setTimeout(() => beep(320, 160, 0.14, 'square', 0.08 * loud), 520); } }
     else if (e.k === 'opened') {
-      const tier = (Items.ITEMS[e.item] || {}).tier || 0, got = e.who === 'g' ? kong() : mineToo, loud = near(e.pos), top = [e.pos[0], e.pos[1] + 1.5, e.pos[2]];
+      const tier = (Items.ITEMS[e.item] || {}).tier || 0, got = e.who === 'g' ? kong() : mineToo, _n = got && counted('crates', 1), loud = near(e.pos), top = [e.pos[0], e.pos[1] + 1.5, e.pos[2]];
       lids.push({ mesh: e.who === 'g' ? mesh.lidG : mesh.lidC, pos: top.slice(), vx: (Math.random() - 0.5) * 9, vy: tier === 2 ? 14 : 8, vz: (Math.random() - 0.5) * 9, t: 0 });
       beep(220, 90, 0.16, 'square', 0.1 * loud + 0.02);
       if (tier >= 1) { burst(top, tier === 2 ? 46 : 12, 'spark', tier === 2 ? 12 : 4, tier === 2 ? 12 : 6, tier === 2 ? 1.1 : 0.6); }
@@ -703,14 +706,14 @@ window.HeistUI = (() => {
     else if (e.k === 'impact') { const l = near(e.pos); boom(0.3 * l); shake = Math.max(shake, 0.6 * l); burst(e.pos, 16, 'stone', 8, 8, 0.8); burst(e.pos, 10, 'dust', 6, 2, 0.6); }
     else if (e.k === 'plank') { beep(200, 60, 0.25, 'square', 0.12 * near(e.pos) + 0.02); burst(e.pos, 14, 'stone', 4, 2, 0.8); }
     else if (e.k === 'combined') { if (e.id === -1 ? kong() : mineToo) { show(tr('COMBINED INTO {0}', itemName(e.item))); beep(600, 1400, 0.3, 'triangle', 0.12); found(e.item); } }
-    else if (e.k === 'legend') { if (mineToo) { show(tr('LEGENDARY CRATE!')); [0, 120, 240, 360].forEach((ms, i) => setTimeout(() => beep(520 + i * 220, 560 + i * 220, 0.25, 'square', 0.1), ms)); } burst(e.pos, 50, 'spark', 14, 14, 1.2); }
+    else if (e.k === 'legend') { if (mineToo) { counted('legends', 1); show(tr('LEGENDARY CRATE!')); [0, 120, 240, 360].forEach((ms, i) => setTimeout(() => beep(520 + i * 220, 560 + i * 220, 0.25, 'square', 0.1), ms)); } burst(e.pos, 50, 'spark', 14, 14, 1.2); }
     else if (e.k === 'splash') { beep(700, 300, 0.12, 'triangle', 0.08 * near(e.pos) + 0.01); }
     else if (e.k === 'splat') { beep(160, 60, 0.12, 'square', 0.08 * near(e.pos)); burst(e.pos, 14, 'spark', 5, 5, 0.5); burst(e.pos, 8, 'dust', 4, 2, 0.5); }
-    else if (e.k === 'egg') { if (mineToo) { const d = Rewards.load(), prize = e.n >= 10 ? 58 : 8; d.coins += prize; Rewards.save(); show(tr(e.n >= 10 ? 'FOUND THEM ALL!' : 'FOUND ONE') + ' ' + e.n + '/10 · +' + prize); beep(800, 1600, 0.25, 'triangle', 0.12); } burst(e.pos, 20, 'spark', 5, 8, 0.7); }
-    else if (e.k === 'peel') { beep(500, 200, 0.14, 'triangle', 0.08 * near(e.pos) + 0.02); }
+    else if (e.k === 'egg') { if (mineToo) { counted('treats', 1); const d = Rewards.load(), prize = e.n >= 10 ? 58 : 8; d.coins += prize; Rewards.save(); show(tr(e.n >= 10 ? 'FOUND THEM ALL!' : 'FOUND ONE') + ' ' + e.n + '/10 · +' + prize); beep(800, 1600, 0.25, 'triangle', 0.12); } burst(e.pos, 20, 'spark', 5, 8, 0.7); }
+    else if (e.k === 'peel') { if (mineToo) counted('peels', 1); beep(500, 200, 0.14, 'triangle', 0.08 * near(e.pos) + 0.02); }
     else if (e.k === 'ping') { marks.push({ pos: e.pos.slice(), n: e.n, id: e.id, until: performance.now() + 4000 }); if (marks.length > 6) marks.shift(); if (!kong()) { beep(e.n ? 700 : 500, e.n ? 1000 : 800, 0.12, 'square', 0.09); setTimeout(() => beep(e.n ? 1000 : 500, e.n ? 1300 : 800, 0.12, 'square', 0.09), 130); } }
     else if (e.k === 'golden') { if (mineToo) tally.gold = true; show(mineToo ? tr('GOLDEN BANANA! WORTH 3') : tr('{0} HAS THE GOLDEN BANANA', who.name)); beep(880, 1760, 0.3, 'triangle', 0.12); }
-    else if (e.k === 'hat') { if (mineToo) awardNow('hat'); show(mineToo ? tr('YOU STOLE HIS HAT!') : kong() ? tr('THEY STOLE YOUR HAT!') : tr('{0} STOLE HIS HAT', who.name)); Music.roar(0.7, 0.7); Music.screech(0.5, 4); burst(e.pos, 24, 'spark', 7, 7, 0.7); }
+    else if (e.k === 'hat') { if (mineToo) { awardNow('hat'); counted('hats', 1); } show(mineToo ? tr('YOU STOLE HIS HAT!') : kong() ? tr('THEY STOLE YOUR HAT!') : tr('{0} STOLE HIS HAT', who.name)); Music.roar(0.7, 0.7); Music.screech(0.5, 4); burst(e.pos, 24, 'spark', 7, 7, 0.7); }
     else if (e.k === 'go') { Music.roar(0.75, 1); show(tr('GO!')); beep(660, 990, 0.25, 'square', 0.12); }
     else if (e.k === 'far') { if (e.id === -1 ? kong() : mineToo) show(tr('TOO FAR AWAY')); }
     else if (e.k === 'missed') { if (mineToo) show(tr('MISSED YOU!')); beep(900, 600, 0.12, 'triangle', 0.08); }
@@ -729,9 +732,9 @@ window.HeistUI = (() => {
     else if (e.k === 'grabbed' && mineToo) { show(tr('HE GOT YOU!')); Music.roar(0.7, 0.55); Music.screech(0.5, 3); }
     else if (e.k === 'wriggle') { beep(300, 900, 0.2, 'triangle', 0.1); if (mineToo) show(tr('SLIPPED FREE!')); }
     else if (e.k === 'pick' && mineToo) { beep(500, 900, 0.12, 'square', 0.1); show(tr('GOT ONE! RUN TO THE FLAG')); Music.screech(0.35, 2); }
-    else if (e.k === 'score') { if (mineToo && tally.gold) tally.golden = true; Music.screech(0.45, 4); Music.roar(0.3, 0.45); const o = others.find(o => o.c === who); if (o) o.shown.emote = { i: [0, 3, 4, 1][(H.score + e.id) % 4], at: clock }; beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? tr('YOU BANKED ONE!') : tr('{0} BANKED ONE', who.name)) + '  ' + H.score + '/' + H.goal); }
+    else if (e.k === 'score') { if (mineToo && tally.gold) { tally.golden = true; tally.gold = false; counted('golden', 1); } Music.screech(0.45, 4); Music.roar(0.3, 0.45); const o = others.find(o => o.c === who); if (o) o.shown.emote = { i: [0, 3, 4, 1][(H.score + e.id) % 4], at: clock }; beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? tr('YOU BANKED ONE!') : tr('{0} BANKED ONE', who.name)) + '  ' + H.score + '/' + H.goal); }
     else if (e.k === 'returned' && mineToo) show(tr('HE TOOK IT BACK'));
-    else if (e.k === 'revive' && !mineToo && e.saved && me.id >= 0 && who && Math.hypot(who.G.p.pos[0] - G.p.pos[0], who.G.p.pos[2] - G.p.pos[2]) < 4) awardNow('saver');
+    else if (e.k === 'revive' && !mineToo && e.saved && me.id >= 0 && who && Math.hypot(who.G.p.pos[0] - G.p.pos[0], who.G.p.pos[2] - G.p.pos[2]) < 4) { awardNow('saver'); counted('saves', 1); }
     else if (e.k === 'revive' && mineToo) { show(tr(e.saved ? 'A FRIEND SAVED YOU!' : 'BACK IN!')); mine.q = null; }
     else if (e.k === 'final') { show(tr('NO MORE RESPAWNS')); beep(200, 800, 0.6, 'sawtooth', 0.1); }
     else if (e.k === 'won' || e.k === 'lost') { overAt = performance.now() + 1700; show(tr(e.k === 'won' ? 'HEIST COMPLETE!' : 'THE GORILLA WINS')); Music.jingle((e.k === 'won') !== kong()); if ((e.k === 'won') !== kong()) { [0, 700, 1500, 2400].forEach((ms, i) => setTimeout(() => Music.screech(0.45, 3 + i % 3), ms)); if (kong()) { Music.roar(0.9, 1); Music.drum(0.5, 10); } } else { Music.roar(0.9, 1); setTimeout(() => Music.drum(0.5, 10), 700); } }
@@ -843,7 +846,7 @@ window.HeistUI = (() => {
     for (const o of others) o.prev = o.c.G.p.pos.slice();
   }
   /* one line under the result: what you earned */
-  const earned = () => (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + tr(a.name) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
+  const earned = () => (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + awardName(a) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
   function startCinema(won) {
     cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0 };
     const x = cine.at[0], z = cine.at[2], actor = (dx, dy, dz, face, pants, hands, pose, size) => cine.actors.push({ shown: newShown(), pants, p: { pos: [x + dx, PEAK + dy, z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: size || undefined, unclipped: true, hands, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] }, pose(clock)) } });
@@ -862,7 +865,7 @@ window.HeistUI = (() => {
     document.body.classList.add('cine'); el.screen.style.display = 'none'; if (document.pointerLockElement) document.exitPointerLock();
     if (won !== kong()) wins++; else losses++;
     if (H.mode !== 'practice' && H.mode !== 'tutorial') Menu.record(won !== kong());
-    paid = Rewards.match({ won: won !== kong(), mode: H.mode, gorilla: kong(), bananas: kong() ? 0 : me.score | 0, hits: kong() ? 0 : me.hits, hard: H.level === 2, golden: !!tally.golden, seconds: H.modeT || 0, season: Season.id });
+    paid = Rewards.match({ won: won !== kong(), mode: H.mode, gorilla: kong(), bananas: kong() ? 0 : me.score | 0, hits: kong() ? 0 : me.hits, hard: H.level === 2, golden: !!tally.golden, seconds: H.modeT || 0, season: Season.id, day: Modes.today() });
     Menu.upload();
   }
   /* the camera: a slow circle, pushing in, looking up at them */

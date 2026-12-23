@@ -113,14 +113,21 @@ const used = new Set();
 for (const it of ITEMS) { let name = it.name, n = 2; while (used.has(name)) name = it.name + ' ' + n++; it.name = name; used.add(name); }
 /* THE TOOL BELT: before a round everyone picks two of these (thirty each side). They recharge instead of running out. */
 const BELT = {
-  c: 'jet speed jump float shield ghost peel decoy magnet double blink launch daze blind mud climb air slide escape rally make_bounce make_wall make_tower make_tar make_turret make_dome gun_coconut gun_boomerang gun_hammer gun_ray',
-  g: 'turbo rage xray traps breath reach force quake suck freeze recall steady chill drop hush butter stomp spring make_spikes make_rampart make_swamp make_eye make_geyser make_magnet make_cage make_bomb make_vines gun_cannon gun_lasso gun_zap'
+  c: 'jet speed jump float shield ghost peel decoy magnet double blink launch daze blind mud climb air slide escape rally make_bounce make_wall make_tower make_tar make_turret make_dome gun_coconut gun_boomerang gun_hammer gun_ray pull haul tiny arms open lucky second time share den make_pad make_ice make_net make_smoke make_mine make_crow gun_sling gun_rocket gun_mudgun gun_pie',
+  g: 'turbo rage xray traps breath reach force quake suck freeze recall steady chill drop hush butter stomp spring make_spikes make_rampart make_swamp make_eye make_geyser make_magnet make_cage make_bomb make_vines gun_cannon gun_lasso gun_zap throne lock pocket sleep clock reclaim make_fire gun_club gun_bees gale rush pounce heavy drift sticky calm trail giant rattle claw'
 };
-const RECHARGE = { jet: 20, shield: 22, ghost: 22, double: 30, blink: 12, launch: 10, daze: 24, blind: 24, escape: 24, rally: 26, make_tower: 20, make_turret: 22, make_dome: 22, rage: 24, xray: 18, quake: 16, suck: 20, freeze: 24, drop: 26, hush: 28, traps: 20, make_cage: 22, gun_coconut: 7, gun_boomerang: 7, gun_hammer: 9, gun_ray: 10, gun_cannon: 8, gun_lasso: 10, gun_zap: 12 };
+const RECHARGE = { time: 40, lock: 30, reclaim: 60, clock: 45, second: 30, lucky: 30, share: 26, pocket: 30, sleep: 30, rattle: 28, claw: 24, rush: 14, pounce: 14, jet: 20, shield: 22, ghost: 22, double: 30, blink: 12, launch: 10, daze: 24, blind: 24, escape: 24, rally: 26, make_tower: 20, make_turret: 22, make_dome: 22, rage: 24, xray: 18, quake: 16, suck: 20, freeze: 24, drop: 26, hush: 28, traps: 20, make_cage: 22, gun_coconut: 7, gun_boomerang: 7, gun_hammer: 9, gun_ray: 10, gun_cannon: 8, gun_lasso: 10, gun_zap: 12 };
+/* gorilla powers that are only ever tools, never in a crate: what it says, its name, how strong, how long */
+const EXTRA = {
+  gale: ['blows chimps far away', 'Howling', 'Gale', 16, 3], rush: ['jumps back to the bananas', 'Homeward', 'Vine', 1, 3], pounce: ['lands on the nearest thief', 'Pouncing', 'Claws', 1, 3],
+  heavy: ['chimps can barely jump', 'Leaden', 'Anklets', 0.55, 9], drift: ['chimps float helplessly', 'Lighter Than', 'Air', 0.4, 7], sticky: ['thieves crawl', 'Guilty', 'Glue', 0.45, 7],
+  calm: ['every attack ready at once', 'Deep', 'Breath', 1, 3], trail: ['leaves traps as he walks', 'Prickly', 'Footsteps', 0.7, 9], giant: ['reaches far and hits hard', 'Giant', 'Growth', 1.35, 9],
+  rattle: ['chimp tools go cold', 'Rattling', 'Skull', 14, 3], claw: ['snatches bananas home', 'Long', 'Arm', 16, 3]
+};
 const TOOLS = { c: [], g: [] };
 for (const side of ['c', 'g']) for (const key of BELT[side].split(' ')) {
   const bare = key.replace(/^(make|gun)_/, ''), gun = key.startsWith('gun_'), make = key.startsWith('make_');
-  const e = gun ? null : make ? (side === 'c' ? CHIMP3 : GORILLA3)[bare] : (side === 'c' ? CHIMP[key] || CHIMP2[key] : GORILLA[key] || GORILLA2[key]);
+  const x = EXTRA[key], e = gun ? null : x ? [x[0], x[1], x[2], [x[3], x[3], x[3]], [x[4], x[4], x[4]]] : make ? (side === 'c' ? CHIMP3 : GORILLA3)[bare] : (side === 'c' ? CHIMP[key] || CHIMP2[key] : GORILLA[key] || GORILLA2[key]);
   const w = gun ? WEAPONS[bare] : null, t = gun || make ? 0 : e[4][1];
   TOOLS[side].push(ITEMS.length);
   ITEMS.push({ side, tool: true, name: gun ? w[2] : e[1] + ' ' + e[2], fx: [[key, gun || make ? 2 : e[3][1]]], t: t || 3, lasts: t > 0, ammo: gun ? 1 : undefined, tags: [gun ? w[1] : e[0]], cd: RECHARGE[key] || 15, tier: gun ? 1 : 0 });

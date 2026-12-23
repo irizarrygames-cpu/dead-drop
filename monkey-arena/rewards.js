@@ -7,12 +7,12 @@ const store = {
   get(k) { try { return JSON.parse(root.localStorage.getItem(k)); } catch (e) { return mem[k] || null; } },
   set(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { mem[k] = v; } }
 };
-const fresh = () => ({ coins: 0, xp: 0, streak: 0, best: 0, games: 0, owned: [], awards: [], season: {} });
+const fresh = () => ({ coins: 0, xp: 0, streak: 0, best: 0, games: 0, owned: [], awards: [], season: {}, stats: {} });
 let data = null;
 function load() {
   if (data) return data;
   const v = store.get('bh_save'), d = fresh();
-  if (v && typeof v === 'object') { for (const k of ['coins', 'xp', 'streak', 'best', 'games']) d[k] = Math.max(0, Math.min(1e7, v[k] | 0)); if (Array.isArray(v.owned)) d.owned = v.owned.filter(x => typeof x === 'string').slice(0, 400); if (Array.isArray(v.awards)) d.awards = v.awards.filter(x => typeof x === 'string'); if (v.season && typeof v.season === 'object') d.season = v.season; }
+  if (v && typeof v === 'object') { for (const k of ['coins', 'xp', 'streak', 'best', 'games']) d[k] = Math.max(0, Math.min(1e7, v[k] | 0)); if (Array.isArray(v.owned)) d.owned = v.owned.filter(x => typeof x === 'string').slice(0, 400); if (Array.isArray(v.awards)) d.awards = v.awards.filter(x => typeof x === 'string'); if (v.season && typeof v.season === 'object') d.season = v.season; if (v.stats && typeof v.stats === 'object') for (const k of Object.keys(v.stats).slice(0, 60)) d.stats[k] = Math.max(0, Math.min(1e7, v.stats[k] | 0)); }
   else {          /* the first time: whatever you were already wearing stays yours */
     for (const [key, side] of [['bh_look', 'g'], ['bh_chimp', 'c']]) { const look = store.get(key); if (Array.isArray(look)) look.forEach((n, slot) => { if (price(side, slot, n | 0)) d.owned.push(side + slot + ':' + (n | 0)); }); }
   }
@@ -31,7 +31,7 @@ const owns = (side, slot, n) => (seasonFur(slot, n) ? load().owned.includes(side
 function buy(side, slot, n) {
   const d = load(); if (owns(side, slot, n) || seasonFur(slot, n)) return false;
   const c = price(side, slot, n); if (d.coins < c) return false;
-  d.coins -= c; d.owned.push(side + slot + ':' + n); save(); return true;
+  d.coins -= c; d.owned.push(side + slot + ':' + n); count('bought', 1); save(); return true;
 }
 /* what you may actually wear into a match: anything not yours goes back to the plain one */
 const wearable = (look, side) => look.map((n, slot) => (owns(side, slot, n) ? n : 0));
@@ -59,11 +59,29 @@ const AWARDS = [
   { id: 'boss', name: 'GIANT SLAYER', about: 'Beat the Boss Gorilla.' },
   { id: 'school', name: 'GRADUATE', about: 'Finish the tutorial.' }
 ];
+/* the long haul: each counts something up. name, how it reads, what is counted, and the steps */
+const ROMAN = ['I', 'II', 'III', 'IV'];
+for (const [key, name, about, steps] of [
+  ['wins', 'CHAMPION', 'Win {0} matches.', [5, 25, 100]], ['bananas', 'BANANA TYCOON', 'Bank {0} bananas in all.', [10, 50, 200, 1000]], ['gorillaWins', 'SILVERBACK', 'Win {0} times as the gorilla.', [5, 25]],
+  ['hats', 'HAT COLLECTOR', 'Steal {0} hats.', [5, 25]], ['saves', 'MEDIC', 'Get friends up {0} times.', [5, 25]], ['golden', 'GOLD RUSH', 'Bank {0} golden bananas.', [5]], ['games', 'MARATHON', 'Play {0} matches.', [50, 200]],
+  ['streak', 'UNSTOPPABLE', 'Win {0} matches in a row.', [5, 10]], ['peels', 'SLIPPERY', 'Throw {0} banana peels.', [20]], ['treats', 'TREASURE HUNTER', 'Find {0} season treats.', [10, 100]],
+  ['crates', 'UNBOXER', 'Open {0} crates.', [25, 200]], ['legends', 'JACKPOT', 'Open {0} golden crates.', [1]], ['tagWins', 'CANNOT CATCH ME', 'Win Gorilla Tag {0} times.', [1]], ['kingWins', 'ROYALTY', 'Win King of the Pile {0} times.', [1]],
+  ['doubleWins', 'DOUBLE OR NOTHING', 'Win Double Trouble {0} times.', [1]], ['survival', 'IRON WILL', 'Last {0} seconds in Survival.', [300]], ['dailies', 'EVERY DAY', 'Beat the Daily Challenge on {0} days.', [7]],
+  ['level', 'RISING STAR', 'Reach level {0}.', [5, 10, 20]], ['seasons', 'TIME TRAVELLER', 'Play in {0} different seasons.', [5, 20]], ['builds', 'ARCHITECT', 'Play a level you built.', [1]], ['bought', 'SHOPPER', 'Unlock {0} looks.', [5]]
+]) steps.forEach((n, i) => AWARDS.push({ id: key + n, name, tier: steps.length > 1 ? ROMAN[i] : '', about, need: [key, n] }));
 const PRIZE = 60;
 function award(id) {
   const d = load(); if (d.awards.includes(id) || !AWARDS.some(a => a.id === id)) return null;
   d.awards.push(id); d.coins += PRIZE; save(); return AWARDS.find(a => a.id === id);
 }
+
+/* something worth counting happened. how: 'add' (the default) or 'max' to keep the highest. Returns the awards it earned */
+function count(key, n, how) {
+  const d = load(), had = d.stats[key] || 0; d.stats[key] = how === 'max' ? Math.max(had, n | 0) : had + (n === undefined ? 1 : n | 0);
+  const got = []; for (const a of AWARDS) if (a.need && a.need[0] === key && d.stats[key] >= a.need[1]) { const q = award(a.id); if (q) got.push(q); }
+  if (d.stats[key] !== had) save(); return got;
+}
+const progress = a => (a.need ? Math.min(a.need[1], load().stats[a.need[0]] || 0) : 0);
 
 /* a match is over. r: { won, mode, gorilla, bananas, hits, hard, golden, seconds, season } -> { coins, streak, awards, skin } */
 function match(r) {
@@ -76,6 +94,12 @@ function match(r) {
   give('win', r.won); give('five', r.bananas >= 5); give('king', r.won && r.gorilla); give('hard', r.won && r.hard && !r.mode);
   give('clean', r.won && !r.gorilla && !r.hits && !r.mode); give('streak', d.streak >= 3); give('ten', d.games >= 10);
   give('live', r.mode === 'survival' && r.seconds >= 180); give('daily', r.mode === 'daily' && r.won); give('boss', r.mode === 'boss' && r.won); give('gold', r.golden);
+  const tally = (k, n, how) => { for (const a of count(k, n, how)) got.push(a); };
+  tally('games', 1); if (r.won) tally('wins', 1); if (r.bananas > 0) tally('bananas', r.bananas); if (r.won && r.gorilla) tally('gorillaWins', 1); tally('streak', d.streak, 'max');
+  if (r.won && r.mode === 'tag') tally('tagWins', 1); if (r.won && r.mode === 'king') tally('kingWins', 1); if (r.won && r.mode === 'double') tally('doubleWins', 1);
+  if (r.mode === 'survival') tally('survival', Math.floor(r.seconds || 0), 'max');
+  if (r.won && r.mode === 'daily' && r.day && d.season.lastDaily !== r.day) { d.season.lastDaily = r.day; tally('dailies', 1); }
+  tally('level', level(), 'max');
   /* three wins in a season earn its fur, for your chimp and your gorilla, to keep */
   let skin = null;
   if (r.won && SEASONS.includes(r.season)) {
@@ -84,6 +108,6 @@ function match(r) {
   }
   save(); return { coins, streak: d.streak, awards: got, skin };
 }
-const API = { load, save, reset, price, owns, buy, wearable, seasonFur, level, rank, toNext, AWARDS, award, match, PRIZE, FREE };
+const API = { count, progress, load, save, reset, price, owns, buy, wearable, seasonFur, level, rank, toNext, AWARDS, award, match, PRIZE, FREE };
 if (typeof module !== 'undefined') module.exports = API; else root.Rewards = API;
 })(typeof window !== 'undefined' ? window : globalThis);

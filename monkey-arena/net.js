@@ -125,7 +125,7 @@ function createSession(link, hooks) {
       if (o.k === 'power' && o.set) { for (const k of ['jet', 'boost', 'boostT', 'jumpMul', 'jumpT', 'gravMul', 'gravT', 'stuck', 'climbMul', 'climbT', 'slideMul', 'slideT', 'airT2']) if (k in o.set) me.G.p[k] = Math.max(0, Math.min(25, num(o.set[k]))); if (vec(o.pos)) me.G.p.pos = vec(o.pos); if (vec(o.vel)) { me.G.p.vel = vec(o.vel); me.G.p.pos[1] += 0.3; me.G.p.grounded = false; } }
       if (o.k === 'revive') { me.G.p = A.newPlayer(vec(o.pos) || me.spawn); hooks.revived(me); }
     }
-    H.hold = Math.max(0, Math.min(10, num(d.hold)));
+    H.hold = Math.max(0, Math.min(Heist.PICK, num(d.hold)));
     [g, ...H.chimps].forEach((q, i) => { const t = Array.isArray(d.tl) && d.tl[i]; if (!Array.isArray(t)) return; const ids = (Array.isArray(t[0]) ? t[0] : []).filter(v => Number.isInteger(v) && v >= 400 && v < 600).slice(0, 2); if (H.hold <= 0 || ids.length >= q.tools.length) q.tools = ids; q.toolCd = [num(t[1] && t[1][0]), num(t[1] && t[1][1])]; });
     H.phase = ['play', 'won', 'lost'].includes(d.phase) ? d.phase : 'play';
   }

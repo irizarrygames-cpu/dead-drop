@@ -18,12 +18,13 @@ const GKEYS = { cd: { swat: 0.8, slam: 1, grab: 3.2, spin: 4.5, leap: 4, roar: 1
 const RING = { r: 13, stay: 10, away: 3, air: 1.1, land: 31, daze: 0.9 };
 /* supply drops: every so often crates fall near the players. Walk into one and its power is yours at once */
 const DROP = { first: 10, every: 20, fall: 1.6, life: 38, near: 9, far: 22, pry: 0.9, smash: 0.7 };          /* pry, smash: how long it takes to get one open */
-const SLOTS = 4, PICK = 10;          /* seconds to choose your two tools */
+const SLOTS = 4, PICK = 15;          /* seconds to choose your two tools */
 const POOL = { c: ITEMS.map((it, i) => (it.side === 'c' && !it.tool ? i : -1)).filter(i => i >= 0), g: ITEMS.map((it, i) => (it.side === 'g' && !it.tool ? i : -1)).filter(i => i >= 0) };          /* what crates can hold: never the belt tools */
 const FIRST = ITEMS.map((it, i) => (i < 200 && it.side === 'c' && !it.fx.some(f => f[0] === 'lucky') ? i : -1)).filter(i => i >= 0);          /* what a lucky coin can turn up */
 /* what someone (chimp or gorilla) has of an effect right now: its strength, or `none` */
 const val = (who, key, none) => { if (who.power === null || who.power === undefined) return none; const it = ITEMS[who.power]; if (!it) return none; for (const f of it.fx) if (f[0] === key) return f[1]; return none; };
 const has = (who, key) => val(who, key, 0) !== 0;
+const big = (g, key) => Math.max(val(g, key, 1), val(g, 'giant', 1));
 /* an item by number, or the plain middle one of an effect by name */
 const itemOf = (side, kind) => (typeof kind === 'number' ? kind : ITEMS.findIndex((it, i) => it.side === side && it.fx.length === 1 && it.fx[0][0] === kind && i % 3 === 1));
 /* a person's gorilla swings faster than the computer's and keeps walking while he does it.
@@ -247,6 +248,18 @@ function empower(H, kind) {
     if (key === 'freeze') for (const c of near(v)) if (!shielded(H, c)) tell(H, c, { stuck: 1.7 });
     if (key === 'recall') { H.loose.length = 0; if (v > 1) g.stam = Math.min(100, g.stam + v); H.events.push({ k: 'returned' }); }
     if (key === 'chill') for (const c of H.chimps) tell(H, c, { boost: v, boostT: it.t });
+    if (key === 'gale') { H.events.push({ k: 'slam', pos: g.pos.slice(), r: v }); for (const c of near(v)) { const d = dist(c.G.p.pos, g.pos) || 1; if (hittable(c) && !shielded(H, c)) launch(H, c, (c.G.p.pos[0] - g.pos[0]) / d * 30, 14, (c.G.p.pos[2] - g.pos[2]) / d * 30, 0.8); } }
+    if (key === 'rush' || key === 'pounce') {          /* a great leap to where he is wanted */
+      const t = key === 'rush' ? null : H.chimps.filter(c => c.state === 'alive' && !c.safe).sort((a, b) => (b.carry - a.carry) || dist(a.G.p.pos, g.pos) - dist(b.G.p.pos, g.pos))[0];
+      const to = t ? t.G.p.pos : [H.pile[0] + 6, 0, H.pile[2]], k = RULES.leash / Math.max(RULES.leash, Math.hypot(to[0], to[2])), x = to[0] * k, z = to[2] * k;
+      g.from = g.pos.slice(); g.mark = { x, z, r: 8, core: 3 }; setState(g, 'leap'); g.t = WIND.leap;
+    }
+    if (key === 'heavy') for (const c of H.chimps) tell(H, c, { jumpMul: v, jumpT: it.t });
+    if (key === 'drift') for (const c of H.chimps) { tell(H, c, { gravMul: v, gravT: it.t }); if (c.state === 'alive' && !c.safe) launch(H, c, 0, 9, 0, 0.2); }
+    if (key === 'sticky') for (const c of H.chimps) if (c.carry) tell(H, c, { boost: v, boostT: it.t });
+    if (key === 'calm') { for (const k in g.cds) g.cds[k] = 0; g.stam = 100; }
+    if (key === 'rattle') for (const c of H.chimps) { c.toolCd[0] = Math.max(c.toolCd[0], v); c.toolCd[1] = Math.max(c.toolCd[1], v); }
+    if (key === 'claw') for (const c of near(v)) if (c.carry && !shielded(H, c)) lose(H, c);
     if (key === 'lock') H.ready = Math.max(H.ready, H.t + v);
     if (key === 'drop') for (const c of near(v)) drop(H, c);
     if (key === 'pocket') for (const c of H.chimps) c.inv.splice(0, v);
@@ -462,6 +475,7 @@ function stepSupply(H, dt) {
     g.powerT -= dt;
     if (has(g, 'rage')) { g.stam = 100; for (const k in g.cds) if (k !== 'roar') g.cds[k] = Math.min(g.cds[k], GAP); g.cool = Math.min(g.cool, GAP); }
     if (has(g, 'breath')) g.stam = 100;
+    if (has(g, 'trail') && Math.hypot(g.vel[0], g.vel[2]) > 3 && (g.trailT = (g.trailT || 0) - dt) <= 0) { g.trailT = val(g, 'trail', 0.7); H.litter.push({ kind: 'trap', pos: [g.pos[0], A.height(H.L, g.pos[0], g.pos[2]), g.pos[2]], t: 14 }); }
     if (has(g, 'throne')) { g.camp = 0; g.outside = 0; g.leaving = false; }
     if (has(g, 'spring')) g.cds.leap = Math.min(g.cds.leap, 0.6);
     if (has(g, 'stomp') && Math.hypot(g.vel[0], g.vel[2]) > 3 && (g.stompT = (g.stompT || 0) - dt) <= 0) { g.stompT = 1.4; shockwave(H, g.pos[0], g.pos[2], 0, val(g, 'stomp', 6)); }
@@ -478,7 +492,7 @@ function shielded(H, c) {
 const hittable = c => c.state === 'alive' && c.G.p.hurt <= 0 && !(c.immune > 0) && c.G.p.roll < 0.1 && !c.safe;
 function smack(H, c, dirx, dirz, force, up) {
   if (shielded(H, c)) return;
-  const hard = val(H.gorilla, 'force', 1); force *= hard; up *= Math.sqrt(hard);
+  const hard = big(H.gorilla, 'force'); force *= hard; up *= Math.sqrt(hard);
   drop(H, c); c.hits++; launch(H, c, dirx * force, up, dirz * force, 1.25);
   H.events.push({ k: 'smack', id: c.id, pos: c.G.p.pos.slice() });
   if (c.player) talk(H, bot(H), 'yourDown', 0.6); else talk(H, c, 'swat', 0.85, 0.9);
@@ -721,7 +735,7 @@ function attack(H, kind, c, v) {
   H.events.push({ k: 'windup', kind, id: g.target, pos: g.pos.slice() });
 }
 function shockwave(H, x, z, core, r) {
-  const wide = val(H.gorilla, 'reach', 1); r *= wide; core *= wide;
+  const wide = big(H.gorilla, 'reach'); r *= wide; core *= wide;
   const y = A.height(H.L, x, z);
   H.events.push({ k: 'slam', pos: [x, y, z], r });
   smash(H, x, z, r * 0.65);
@@ -825,7 +839,7 @@ function stepGorilla(H, dt) {
       for (const c of H.chimps) {
         if (!hittable(c)) continue;
         const p = c.G.p.pos, d = dist(g.pos, p), a = wrap(faceTo(g.pos, p) - g.face), dy = p[1] - g.pos[1];
-        if (d > 11 * val(g, 'reach', 1) || Math.abs(a) > 1.8 || dy < -3 || dy > 5 || (c.G.p.sliding && d < 4.5)) continue;          /* slide between his legs, or jump high */
+        if (d > 11 * big(g, 'reach') || Math.abs(a) > 1.8 || dy < -3 || dy > 5 || (c.G.p.sliding && d < 4.5)) continue;          /* slide between his legs, or jump high */
         const f = ahead(g.face + (g.v === 1 ? -1.15 : 1.15), 1); smack(H, c, f[0], f[1], 30, 13);
       }
     }
@@ -847,7 +861,7 @@ function stepGorilla(H, dt) {
     if (c && g.t < wind) g.face = wrap(g.face + clamp(wrap(faceTo(g.pos, c.G.p.pos) - g.face), -3.4 * dt, 3.4 * dt));
     if (!g.hit && g.t >= wind) {
       g.hit = true;
-      if (c && hittable(c) && dist(g.pos, c.G.p.pos) < 10 * val(g, 'reach', 1) && Math.abs(wrap(faceTo(g.pos, c.G.p.pos) - g.face)) < 1.25 && c.G.p.pos[1] - g.pos[1] < 8) {
+      if (c && hittable(c) && dist(g.pos, c.G.p.pos) < 10 * big(g, 'reach') && Math.abs(wrap(faceTo(g.pos, c.G.p.pos) - g.face)) < 1.25 && c.G.p.pos[1] - g.pos[1] < 8) {
         if (shielded(H, c)) { setState(g, 'chase'); g.cool = 1; return; }
         lose(H, c); c.state = 'held'; c.mash = 0; g.held = c.id; setState(g, 'hold'); H.events.push({ k: 'grabbed', id: c.id });
         if (!c.player) talk(H, c, 'grabbed', 0.9, 0.3);
@@ -867,7 +881,7 @@ function stepGorilla(H, dt) {
   } else if (g.state === 'spin') {
     if (!g.hit && g.t >= wind) {
       g.hit = true; H.events.push({ k: 'swing', pos: g.pos.slice() });
-      for (const c of H.chimps) { if (!hittable(c)) continue; const p = c.G.p.pos, d = dist(g.pos, p) || 1; if (d < 8 * val(g, 'reach', 1) && p[1] - g.pos[1] < 3.2) smack(H, c, (p[0] - g.pos[0]) / d, (p[2] - g.pos[2]) / d, 26, 13); }
+      for (const c of H.chimps) { if (!hittable(c)) continue; const p = c.G.p.pos, d = dist(g.pos, p) || 1; if (d < 8 * big(g, 'reach') && p[1] - g.pos[1] < 3.2) smack(H, c, (p[0] - g.pos[0]) / d, (p[2] - g.pos[2]) / d, 26, 13); }
     }
     g.face = wrap(g.face + (g.t > wind - 0.15 && g.t < wind + 0.25 ? 15.7 * dt : 0));
     if (g.t > wind + (g.player ? 0.25 : 0.5)) { g.mark = null; setState(g, 'chase'); g.cool = g.player ? GAP : Math.max(GAP, RULES.rest / rage); }

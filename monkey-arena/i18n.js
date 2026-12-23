@@ -13,7 +13,7 @@ TRICK|花招|चाल-बाज़ी|TRUCO|RUSE|خدعة|কৌশল|TRUQUE
 PICK 2 TOOLS|选 2 件工具|2 औज़ार चुनें|ELIGE 2 HERRAMIENTAS|CHOISISSEZ 2 OUTILS|اختر أداتين|২টি হাতিয়ার বাছো|ESCOLHA 2 FERRAMENTAS
 READY! WAITING FOR THE OTHERS|准备好了！等待其他人|तैयार! बाकियों का इंतज़ार|¡LISTO! ESPERANDO A LOS DEMÁS|PRÊT ! EN ATTENTE DES AUTRES|جاهز! بانتظار الآخرين|তৈরি! বাকিদের অপেক্ষা|PRONTO! ESPERANDO OS OUTROS
 GO!|开始！|चलो!|¡YA!|PARTEZ !|انطلق!|শুরু!|VAI!
-Before each round you pick 2 tools out of 30. Use them with keys 1 and 2 or by tapping them. They recharge.|每回合开始前从 30 件工具中选 2 件。按 1、2 或点击使用，用后会充能。|हर राउंड से पहले 30 में से 2 औज़ार चुनें। 1 और 2 से या छूकर इस्तेमाल करें। वे फिर भर जाते हैं।|Antes de cada ronda eliges 2 herramientas de 30. Úsalas con 1 y 2 o tocándolas. Se recargan.|Avant chaque manche, choisissez 2 outils parmi 30. Touches 1 et 2 ou toucher. Ils se rechargent.|قبل كل جولة تختار أداتين من 30. استخدمهما بـ 1 و2 أو باللمس. تعيدان الشحن.|প্রতি রাউন্ডের আগে ৩০টি থেকে ২টি হাতিয়ার বাছো। ১ আর ২ বা ছুঁয়ে ব্যবহার করো। আবার চার্জ হয়।|Antes de cada rodada você escolhe 2 de 30 ferramentas. Use com 1 e 2 ou tocando. Elas recarregam.
+Before each round you pick 2 tools out of 50. Use them with keys 1 and 2 or by tapping them. They recharge.|每回合开始前从 50 件工具中选 2 件。按 1、2 或点击使用，用后会充能。|हर राउंड से पहले 50 में से 2 औज़ार चुनें। 1 और 2 से या छूकर इस्तेमाल करें। वे फिर भर जाते हैं।|Antes de cada ronda eliges 2 herramientas de 50. Úsalas con 1 y 2 o tocándolas. Se recargan.|Avant chaque manche, choisissez 2 outils parmi 50. Touches 1 et 2 ou toucher. Ils se rechargent.|قبل كل جولة تختار أداتين من 50. استخدمهما بـ 1 و2 أو باللمس. تعيدان الشحن.|প্রতি রাউন্ডের আগে ৫০টি থেকে ২টি হাতিয়ার বাছো। ১ আর ২ বা ছুঁয়ে ব্যবহার করো। আবার চার্জ হয়।|Antes de cada rodada você escolhe 2 de 50 ferramentas. Use com 1 e 2 ou tocando. Elas recarregam.
 coconuts stun him|椰子打晕它|नारियल उसे सुन्न करे|cocos que lo aturden|noix de coco étourdissantes|جوز هند يصعقه|নারকেল অবশ করে|cocos que atordoam
 boomerang stuns from far|回旋镖远距离打晕|दूर से बूमरैंग|bumerán de largo alcance|boomerang longue portée|مرتدة بعيدة المدى|দূর থেকে বুমেরাং|bumerangue de longe
 slingshot slows him|弹弓减慢它|गुलेल धीमा करे|tirachinas que lo frena|lance-pierre ralentissant|مقلاع يبطئه|গুলতি ধীর করে|estilingue que freia
@@ -440,6 +440,59 @@ Sign in to use voice chat|登录后才能使用语音|वॉइस चैट क
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
 The microphone is not allowed|麦克风未获允许|माइक की अनुमति नहीं है|No se permite el micrófono|Micro non autorisé|الميكروفون غير مسموح|মাইকের অনুমতি নেই|Microfone não permitido
 Please pick a different name|请换一个名字|कोई और नाम चुनो|Elige otro nombre|Choisis un autre nom|اختر اسمًا آخر|অন্য নাম বেছে নাও|Escolha outro nome
+CHAMPION|冠军|चैंपियन|CAMPEÓN|CHAMPION|البطل|চ্যাম্পিয়ন|CAMPEÃO
+Win {0} matches.|赢 {0} 场。|{0} मैच जीतो।|Gana {0} partidas.|Gagne {0} matchs.|اربح {0} مباراة.|{0}টি ম্যাচ জেতো।|Vença {0} partidas.
+BANANA TYCOON|香蕉大亨|केला सेठ|MAGNATE BANANERO|MAGNAT DE LA BANANE|ملك الموز|কলার রাজা|MAGNATA DAS BANANAS
+Bank {0} bananas in all.|累计运回 {0} 根香蕉。|कुल {0} केले जमा करो।|Guarda {0} bananas en total.|Rapporte {0} bananes au total.|أودع {0} موزة إجمالًا.|মোট {0}টি কলা জমা দাও।|Guarde {0} bananas no total.
+SILVERBACK|银背|सिल्वरबैक|ESPALDA PLATEADA|DOS ARGENTÉ|الظهر الفضي|সিলভারব্যাক|COSTAS PRATEADAS
+Win {0} times as the gorilla.|扮大猩猩赢 {0} 次。|गोरिल्ला बनकर {0} बार जीतो।|Gana {0} veces como gorila.|Gagne {0} fois en gorille.|اربح {0} مرة وأنت الغوريلا.|গরিলা হয়ে {0} বার জেতো।|Vença {0} vezes como gorila.
+HAT COLLECTOR|帽子收藏家|टोपी संग्राहक|COLECCIONISTA DE SOMBREROS|COLLECTIONNEUR DE CHAPEAUX|جامع القبعات|টুপি সংগ্রাহক|COLECIONADOR DE CHAPÉUS
+Steal {0} hats.|偷 {0} 顶帽子。|{0} टोपियाँ चुराओ।|Roba {0} sombreros.|Vole {0} chapeaux.|اسرق {0} قبعات.|{0}টি টুপি চুরি করো।|Roube {0} chapéus.
+MEDIC|医护兵|डॉक्टर|MÉDICO|MÉDECIN|المسعف|চিকিৎসক|MÉDICO
+Get friends up {0} times.|扶起队友 {0} 次。|दोस्तों को {0} बार उठाओ।|Levanta amigos {0} veces.|Relève des amis {0} fois.|أنهض أصدقاءك {0} مرة.|বন্ধুদের {0} বার তোলো।|Levante amigos {0} vezes.
+GOLD RUSH|淘金热|सोने की होड़|FIEBRE DEL ORO|RUÉE VERS L'OR|حمى الذهب|সোনার নেশা|CORRIDA DO OURO
+Bank {0} golden bananas.|运回 {0} 根金香蕉。|{0} सुनहरे केले जमा करो।|Guarda {0} bananas de oro.|Rapporte {0} bananes en or.|أودع {0} موزات ذهبية.|{0}টি সোনার কলা জমা দাও।|Guarde {0} bananas douradas.
+MARATHON|马拉松|मैराथन|MARATÓN|MARATHON|ماراثون|ম্যারাথন|MARATONA
+Play {0} matches.|玩 {0} 场。|{0} मैच खेलो।|Juega {0} partidas.|Joue {0} matchs.|العب {0} مباراة.|{0}টি ম্যাচ খেলো।|Jogue {0} partidas.
+UNSTOPPABLE|无人能挡|अजेय|IMPARABLE|INARRÊTABLE|لا يمكن إيقافه|অপ্রতিরোধ্য|IMPARÁVEL
+Win {0} matches in a row.|连赢 {0} 场。|लगातार {0} मैच जीतो।|Gana {0} partidas seguidas.|Gagne {0} matchs de suite.|اربح {0} مباريات متتالية.|টানা {0}টি ম্যাচ জেতো।|Vença {0} partidas seguidas.
+SLIPPERY|滑溜溜|फिसलन भरा|RESBALADIZO|GLISSANT|زلق|পিচ্ছিল|ESCORREGADIO
+Throw {0} banana peels.|扔 {0} 个香蕉皮。|{0} केले के छिलके फेंको।|Lanza {0} cáscaras.|Lance {0} peaux de banane.|ارمِ {0} قشرة موز.|{0}টি কলার খোসা ছোঁড়ো।|Jogue {0} cascas de banana.
+TREASURE HUNTER|寻宝高手|खज़ाना खोजी|BUSCATESOROS|CHASSEUR DE TRÉSORS|صائد الكنوز|গুপ্তধন শিকারি|CAÇADOR DE TESOUROS
+Find {0} season treats.|找到 {0} 个赛季宝物。|{0} सीज़न की चीज़ें ढूँढो।|Encuentra {0} premios de temporada.|Trouve {0} trésors de saison.|اعثر على {0} من كنوز الموسم.|{0}টি মৌসুমি পুরস্কার খুঁজে পাও।|Ache {0} prêmios da temporada.
+UNBOXER|开箱达人|डिब्बा खोलू|ABRECAJAS|DÉBALLEUR|فاتح الصناديق|বাক্স খোলক|ABRIDOR DE CAIXAS
+Open {0} crates.|打开 {0} 个箱子。|{0} क्रेट खोलो।|Abre {0} cajas.|Ouvre {0} caisses.|افتح {0} صندوقًا.|{0}টি বাক্স খোলো।|Abra {0} caixas.
+JACKPOT|大奖|जैकपॉट|PREMIO GORDO|JACKPOT|الجائزة الكبرى|জ্যাকপট|SORTE GRANDE
+Open {0} golden crates.|打开 {0} 个黄金宝箱。|{0} सुनहरे क्रेट खोलो।|Abre {0} cajas doradas.|Ouvre {0} caisses dorées.|افتح {0} صناديق ذهبية.|{0}টি সোনার বাক্স খোলো।|Abra {0} caixas douradas.
+CANNOT CATCH ME|抓不到我|पकड़ न सकोगे|NO ME PILLAS|ATTRAPE-MOI SI TU PEUX|لن تمسكني|ধরতে পারবে না|NÃO ME PEGA
+Win Gorilla Tag {0} times.|大猩猩抓人赢 {0} 次。|गोरिल्ला पकड़म-पकड़ाई {0} बार जीतो।|Gana Pilla-pilla {0} veces.|Gagne au Chat gorille {0} fois.|اربح مطاردة الغوريلا {0} مرة.|গরিলা ছোঁয়াছুঁয়ি {0} বার জেতো।|Vença o Pega-pega {0} vezes.
+ROYALTY|王者|राजघराना|REALEZA|ROYAUTÉ|الملكية|রাজকীয়|REALEZA
+Win King of the Pile {0} times.|香蕉堆之王赢 {0} 次。|ढेर का राजा {0} बार जीतो।|Gana Rey del montón {0} veces.|Gagne au Roi du tas {0} fois.|اربح ملك الكومة {0} مرة.|স্তূপের রাজা {0} বার জেতো।|Vença Rei do monte {0} vezes.
+DOUBLE OR NOTHING|双倍或归零|दुगुना या कुछ नहीं|DOBLE O NADA|QUITTE OU DOUBLE|كل شيء أو لا شيء|দ্বিগুণ নয়তো শূন্য|TUDO OU NADA
+Win Double Trouble {0} times.|双重麻烦赢 {0} 次。|दोहरी मुसीबत {0} बार जीतो।|Gana Doble problema {0} veces.|Gagne au Double problème {0} fois.|اربح المشكلة المزدوجة {0} مرة.|দ্বিগুণ বিপদ {0} বার জেতো।|Vença Problema em dobro {0} vezes.
+IRON WILL|钢铁意志|लौह इरादा|VOLUNTAD DE HIERRO|VOLONTÉ DE FER|إرادة حديدية|লৌহ সংকল্প|VONTADE DE FERRO
+Last {0} seconds in Survival.|生存模式坚持 {0} 秒。|सर्वाइवल में {0} सेकंड टिको।|Aguanta {0} segundos en Supervivencia.|Tiens {0} secondes en Survie.|اصمد {0} ثانية في البقاء.|সারভাইভালে {0} সেকেন্ড টেকো।|Aguente {0} segundos na Sobrevivência.
+EVERY DAY|日复一日|हर दिन|CADA DÍA|CHAQUE JOUR|كل يوم|প্রতিদিন|TODO DIA
+Beat the Daily Challenge on {0} days.|在 {0} 天完成每日挑战。|{0} दिनों तक रोज़ की चुनौती जीतो।|Supera el reto diario {0} días.|Réussis le défi du jour {0} jours.|اهزم تحدي اليوم في {0} أيام.|{0} দিন দৈনিক চ্যালেঞ্জ জেতো।|Vença o desafio diário em {0} dias.
+RISING STAR|新星|उभरता सितारा|ESTRELLA EN ASCENSO|ÉTOILE MONTANTE|نجم صاعد|উদীয়মান তারকা|ESTRELA EM ASCENSÃO
+Reach level {0}.|达到 {0} 级。|स्तर {0} पर पहुँचो।|Llega al nivel {0}.|Atteins le niveau {0}.|ابلغ المستوى {0}.|স্তর {0}-এ পৌঁছাও।|Chegue ao nível {0}.
+TIME TRAVELLER|时间旅行者|समय यात्री|VIAJERO DEL TIEMPO|VOYAGEUR DU TEMPS|المسافر عبر الزمن|সময় পর্যটক|VIAJANTE DO TEMPO
+Play in {0} different seasons.|在 {0} 个不同赛季游玩。|{0} अलग सीज़न में खेलो।|Juega en {0} temporadas distintas.|Joue pendant {0} saisons différentes.|العب في {0} مواسم مختلفة.|{0}টি আলাদা মৌসুমে খেলো।|Jogue em {0} temporadas diferentes.
+ARCHITECT|建筑师|वास्तुकार|ARQUITECTO|ARCHITECTE|المعماري|স্থপতি|ARQUITETO
+Play a level you built.|玩一次自己造的关卡。|अपना बनाया लेवल खेलो।|Juega un nivel que hayas creado.|Joue un niveau que tu as créé.|العب مرحلة صنعتها.|নিজের বানানো লেভেল খেলো।|Jogue uma fase que você criou.
+SHOPPER|购物达人|खरीदार|COMPRADOR|ACHETEUR|المتسوق|ক্রেতা|COMPRADOR
+Unlock {0} looks.|解锁 {0} 个外观。|{0} रूप खोलो।|Desbloquea {0} aspectos.|Débloque {0} apparences.|افتح {0} مظاهر.|{0}টি সাজ খোলো।|Desbloqueie {0} visuais.
+blows chimps far away|把黑猩猩吹得老远|चिम्प को दूर उड़ा देता है|lanza lejos a los chimpancés|souffle les chimpanzés au loin|يقذف الشمبانزي بعيدًا|শিম্পাঞ্জিদের দূরে উড়িয়ে দেয়|sopra os chimpanzés para longe
+jumps back to the bananas|跳回香蕉堆|केलों पर वापस कूदता है|salta de vuelta a las bananas|bondit vers les bananes|يقفز عائدًا إلى الموز|কলার কাছে লাফিয়ে ফেরে|pula de volta às bananas
+lands on the nearest thief|扑向最近的小偷|सबसे पास के चोर पर कूदता है|cae sobre el ladrón más cercano|tombe sur le voleur le plus proche|ينقض على أقرب لص|সবচেয়ে কাছের চোরের ওপর পড়ে|cai em cima do ladrão mais perto
+chimps can barely jump|黑猩猩几乎跳不起来|चिम्प मुश्किल से कूद पाते हैं|los chimpancés apenas saltan|les chimpanzés sautent à peine|بالكاد يقفز الشمبانزي|শিম্পাঞ্জিরা প্রায় লাফাতে পারে না|os chimpanzés mal pulam
+chimps float helplessly|黑猩猩无助地飘起来|चिम्प बेबस तैरते हैं|los chimpancés flotan sin control|les chimpanzés flottent sans défense|يطفو الشمبانزي بلا حيلة|শিম্পাঞ্জিরা অসহায় ভাসে|os chimpanzés flutuam sem controle
+thieves crawl|小偷只能慢爬|चोर रेंगते हैं|los ladrones van a paso de tortuga|les voleurs rampent|اللصوص يزحفون ببطء|চোররা হামা দেয়|os ladrões se arrastam
+every attack ready at once|所有攻击立即就绪|हर वार तुरंत तैयार|todos los ataques listos ya|toutes les attaques prêtes|كل الهجمات جاهزة فورًا|সব আক্রমণ একসাথে প্রস্তুত|todos os ataques prontos já
+leaves traps as he walks|边走边留陷阱|चलते हुए जाल छोड़ता है|deja trampas al andar|sème des pièges en marchant|يترك الفخاخ وهو يمشي|হাঁটতে হাঁটতে ফাঁদ ফেলে|deixa armadilhas ao andar
+reaches far and hits hard|打得又远又重|दूर तक और ज़ोर से मारता है|llega lejos y pega fuerte|frappe loin et fort|يصل بعيدًا ويضرب بقوة|দূরে পৌঁছায় আর জোরে মারে|alcança longe e bate forte
+chimp tools go cold|黑猩猩的道具进入冷却|चिम्प के औज़ार ठंडे पड़ते हैं|las herramientas de los chimpancés se enfrían|les outils des chimpanzés se figent|تبرد أدوات الشمبانزي|শিম্পাঞ্জিদের যন্ত্র অচল হয়|as ferramentas dos chimpanzés esfriam
+snatches bananas home|把香蕉抓回去|केले छीनकर वापस ले जाता है|arrebata bananas y las devuelve|arrache les bananes et les ramène|ينتزع الموز ويعيده|কলা ছিনিয়ে ফিরিয়ে নেয়|arranca bananas de volta
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}
