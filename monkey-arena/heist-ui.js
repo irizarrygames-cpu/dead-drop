@@ -625,7 +625,9 @@ window.HeistUI = (() => {
   }
   const clock2 = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
   /* the messages at the top of the screen go one under another, never on top of each other */
+  let stacked = 0;
   function stack() {
+    if (stacked++ % 6) return;          /* ten times a second is plenty, and it asks the browser to measure things */
     let y = 0; const top = $('top').getBoundingClientRect(); if (top.height) y = top.bottom + 6;
     for (const id of ['ring', 'lesson', 'power', 'banner', 'used']) {
       const e = $(id); if (!e) continue; if (e.style.top) e.style.removeProperty('top');

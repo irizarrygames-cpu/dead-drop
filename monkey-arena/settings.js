@@ -9,10 +9,13 @@ function load() {
   if (data) return data;
   let v = null; try { v = JSON.parse(root.localStorage.getItem('bh_set')); } catch (e) { /* storage blocked */ }
   data = JSON.parse(JSON.stringify(DEFAULTS));
+  /* a phone starts on the lighter picture; once you have chosen for yourself, your choice stands */
+  const phone = !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches); data.low = phone;
   if (v && typeof v === 'object') {
     for (const k of ['music', 'sfx']) if (typeof v[k] === 'number' && isFinite(v[k])) data[k] = Math.max(0, Math.min(1, v[k]));
     for (const k of ['sens', 'size']) if (typeof v[k] === 'number' && isFinite(v[k])) data[k] = Math.max(0.5, Math.min(k === 'sens' ? 2.5 : 1.4, v[k]));
-    for (const k of ['low', 'blind', 'mini']) if (typeof v[k] === 'boolean') data[k] = v[k];
+    for (const k of ['blind', 'mini', 'lowPicked']) if (typeof v[k] === 'boolean') data[k] = v[k];
+    if (typeof v.low === 'boolean' && (data.lowPicked || !phone)) data.low = v.low;
     if (v.keys && typeof v.keys === 'object') for (const [, def] of ACTIONS) if (typeof v.keys[def] === 'string') data.keys[def] = v.keys[def].slice(0, 20);
     if (v.pos && typeof v.pos === 'object') for (const k of Object.keys(v.pos).slice(0, 20)) if (Array.isArray(v.pos[k]) && v.pos[k].every(n => typeof n === 'number' && isFinite(n))) data.pos[k] = [v.pos[k][0], v.pos[k][1]];
   }
@@ -20,7 +23,7 @@ function load() {
 }
 const save = () => { try { root.localStorage.setItem('bh_set', JSON.stringify(load())); } catch (e) { /* storage blocked */ } };
 const get = k => load()[k];
-function set(k, v) { load()[k] = v; data = load(); save(); if (k === 'music' || k === 'sfx') { if (root.Music) root.Music.volume(); if (root.sfxVolume) root.sfxVolume(); } if (k === 'size' || k === 'pos') apply(); }
+function set(k, v) { load()[k] = v; if (k === 'low') load().lowPicked = true; data = load(); save(); if (k === 'music' || k === 'sfx') { if (root.Music) root.Music.volume(); if (root.sfxVolume) root.sfxVolume(); } if (k === 'size' || k === 'pos') apply(); }
 /* the key you pressed, turned back into the one the game knows */
 function canon(code) {
   const keys = load().keys;

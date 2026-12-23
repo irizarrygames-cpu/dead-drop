@@ -667,7 +667,7 @@ function buildWorld(L) {
   }
 
   /* small things lying about */
-  for (let i = 0; i < (PHONE ? 1500 : 3200); i++) {
+  for (let i = 0; i < (Settings.get('low') ? 600 : PHONE ? 1500 : 3200); i++) {
     const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = Arena.height(L, x, z);
     if ((L.lava !== null && y < L.lava + 0.2) || (L.water !== null && y < L.water)) continue;
     if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], T.rock, 0, 6, 3, 0.2, R);
@@ -707,7 +707,7 @@ let drops = null;
 function drawRain(eye) {
   if (T.time !== 'rain' || Season.id === 'winter' || Season.air.shape === 'drop') return; const R = 24; drops = drops || part(s => s.box([0, 0, 0], [0.025, 0.7, 0.025], [0.65, 0.78, 0.95], 6));
   const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
-  for (let i = 0; i < (Settings.get('low') ? 60 : PHONE ? 150 : 320); i++) { const x = wrap(i * 3.97, eye[0]), z = wrap(i * 9.61, eye[2]), y = wrap(i * 1.71 - clock * 22 * (0.85 + (i % 4) * 0.1), eye[1]); if (Math.hypot(x - eye[0], z - eye[2]) > 1.2) draw(drops, trans(x, y, z)); }
+  for (let i = 0; i < (Settings.get('low') || ease < 0.8 ? 60 : PHONE ? 150 : 320); i++) { const x = wrap(i * 3.97, eye[0]), z = wrap(i * 9.61, eye[2]), y = wrap(i * 1.71 - clock * 22 * (0.85 + (i % 4) * 0.1), eye[1]); if (Math.hypot(x - eye[0], z - eye[2]) > 1.2) draw(drops, trans(x, y, z)); }
 }
 function drawMotes(eye) {
   const th = G.L.theme, [col, fall, size] = MOTES[th], m = motes[th] || (motes[th] = part(s => s.box([0, 0, 0], [1, 0.35, 0.8], col, 4))), R = 26;
@@ -749,7 +749,7 @@ function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime
 const wake = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); if (window.Music) Music.use(AC); } catch (e) { /* no sound */ } };
 function puff(n, kind, spread, up, life) {
   const v = G.p.vel;
-  if (Settings.get('low')) n = Math.ceil(n / 3);
+  if (Settings.get('low') || ease < 0.8) n = Math.ceil(n / 3);
   for (let i = 0; i < n && fx.length < 220; i++) { const a = Math.random() * 6.283, s = (spread || 3) * Math.random(); fx.push({ kind: kind || 'dust', p: [G.p.pos[0] + Math.cos(a) * 0.35, G.p.pos[1] + 0.12, G.p.pos[2] + Math.sin(a) * 0.35], v: [Math.cos(a) * s + v[0] * 0.25, (up || 1.5) * (0.3 + Math.random()), Math.sin(a) * s + v[2] * 0.25], t: 0, life: (life || 0.45) * (0.6 + Math.random() * 0.8), spin: a }); }
 }
 /* the rushing sound of sliding: one hiss that gets louder and higher with speed */
@@ -866,7 +866,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(Settings.get('low') ? 240 : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400, Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(Math.round((Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
@@ -1009,7 +1009,15 @@ function tick(dt, quiet) {
   render(dt, HUI ? HUI.camera(p) : p);
 }
 function frame(now) { if (PHONE && HUI && HUI.inMenu && now - last < 31) { requestAnimationFrame(frame); return; }          /* the menu runs at half rate and a smaller picture on a phone */
-  advance(now); requestAnimationFrame(frame); }
+  advance(now); pace(now); requestAnimationFrame(frame); }
+/* a device that cannot keep up in a match draws a smaller picture until it can, and sharpens again when there is room */
+let ease = 1, paced = 0, paceAt = 0, spare = 0;
+function pace(now) {
+  if (!paceAt || (HUI && HUI.inMenu) || document.hidden || now - paceAt > 6000) { paceAt = now; paced = 0; return; }
+  paced++; if (now - paceAt < 3000) return;
+  const fps = paced * 1000 / (now - paceAt); paceAt = now; paced = 0;
+  if (fps < 40) { ease = Math.max(0.64, ease - 0.12); spare = 0; } else if (fps > 56 && ease < 1) { if (++spare >= 4) { ease = Math.min(1, ease + 0.12); spare = 0; } } else spare = 0;
+}
 /* Alone, a slow device just plays a little slower. Online everyone goes by the host's clock, so it keeps real time:
    missed time is made up in small steps */
 function advance(now, quiet) {
