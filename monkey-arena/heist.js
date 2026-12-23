@@ -7,6 +7,7 @@ const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena;
 const { ITEMS, TOOLS } = typeof module !== 'undefined' ? require('./items.js') : root.Items;
 const Modes = typeof module !== 'undefined' ? require('./modes.js') : root.Modes;
 const Features = typeof module !== 'undefined' ? require('./features.js') : root.Features;
+const Clean = typeof module !== 'undefined' ? require('./chatfilter.js') : root.Clean;
 const RULES = { goal: 10, time: 240, final: 60, respawn: 6, homeR: 7, pileR: 3.2, leash: 46, size: 4.3, walk: 9.7, run: 14.2, turn: 4.2, pry: 1.625, rest: 0.95, carry: 11.9, again: 4 };
 /* a person's gorilla: every attack has its own recovery and costs breath. Breath comes back fast on the move and
    slowly standing still, and swinging again without having moved costs much more. */
@@ -148,6 +149,7 @@ function talk(H, c, key, chance, delay) {
 function post(H, who, col, text, id, line) { H.chat.push({ who, col, text, id, line, at: H.t }); if (H.chat.length > 40) H.chat.shift(); H.events.push({ k: 'chat', id }); }
 /* you say something: it shows up, and somebody answers (and may do what you asked) */
 function say(H, text, id) {
+  { const ok = Clean.clean(text); if (!ok.ok) return false; text = ok.text; }          /* nothing rude or personal gets said */
   id = id || 0; const me = H.chimps[id];
   if (!me) {          /* the gorilla is talking: they talk back */
     const words = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 70); if (!words) return;

@@ -5,6 +5,30 @@ window.Social = (() => {
   const call = (name, body) => Menu.Acc.api('/rest/v1/rpc/' + name, { method: 'POST', token: Menu.Acc.session && Menu.Acc.session.access_token, body: body || {} });
   const clean = v => String(v || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16);
   let list = [], invite = null, inbox = null, inboxFor = '', onChange = () => {};
+  /* messages between friends, kept on this device (the last 40 with each). Nothing rude or personal is sent or shown */
+  const all = () => { try { const v = JSON.parse(localStorage.getItem('bh_dm')); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+  const keep = v => { try { localStorage.setItem('bh_dm', JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
+  const thread = name => all()[clean(name).toLowerCase()] || [];
+  function note(name, entry) { const v = all(), k = clean(name).toLowerCase(); v[k] = (v[k] || []).concat([entry]).slice(-40); keep(v); }
+  const unread = name => thread(name).filter(m => !m.me && !m.read).length;
+  const unreadAll = () => Object.values(all()).reduce((n, l) => n + l.filter(m => !m.me && !m.read).length, 0);
+  function markRead(name) { const v = all(), k = clean(name).toLowerCase(); (v[k] || []).forEach(m => { m.read = true; }); keep(v); }
+  const isFriend = async name => { const has = () => list.some(f => f.name.toLowerCase() === name.toLowerCase() && f.status === 'accepted'); if (!has()) { try { await friends(); } catch (e) { return false; } } return has(); };
+  async function received(m) {
+    const from = clean(m.from); if (!from || isMuted(from) || !(await isFriend(from))) return;
+    const ok = Clean.clean(m.text); if (!ok.ok || typeof m.id !== 'string' || thread(from).some(q => q.id === m.id)) return;
+    note(from, { id: m.id.slice(0, 20), me: false, text: ok.text, at: Date.now() }); onChange(from);
+    try { const back = await channel('inbox-' + from.toLowerCase(), () => {}); await back.send({ t: 'ack', from: Menu.Acc.name, id: m.id }); setTimeout(() => back.close(), 800); } catch (e) { /* they will see no tick */ }
+  }
+  /* returns why it could not be sent, or '' */
+  async function message(name, raw) {
+    const ok = Clean.clean(raw); if (!ok.ok) return ok.why === 'empty' ? ' ' : 'That message cannot be sent';
+    if (!(await isFriend(clean(name)))) return 'You can only chat with friends';
+    const id = Math.random().toString(36).slice(2, 12);
+    try { const line = await channel('inbox-' + clean(name).toLowerCase(), () => {}); await line.send({ t: 'dm', from: Menu.Acc.name, text: ok.text, id }); setTimeout(() => line.close(), 800); } catch (e) { return 'No internet connection'; }
+    note(name, { id, me: true, text: ok.text, at: Date.now(), got: false }); return '';
+  }
+  function delivered(m) { const v = all(), k = clean(m.from).toLowerCase(); const q = (v[k] || []).find(x => x.me && x.id === m.id); if (q) { q.got = true; keep(v); onChange(clean(m.from)); } }
 
   /* a player needs a name on file before anyone can find them */
   async function profile() {
@@ -23,6 +47,8 @@ window.Social = (() => {
     const me = Menu.Acc.name; if (!me || inboxFor === me) return; if (inbox) inbox.close(); inboxFor = me;
     try {
       inbox = await channel('inbox-' + me.toLowerCase(), async m => {
+        if (m.t === 'dm') return received(m);
+        if (m.t === 'ack') return delivered(m);
         if (m.t !== 'invite' || !/^[A-Z0-9]{5}$/.test(m.code)) return; const from = clean(m.from);
         if (!list.some(f => f.name === from)) { try { await friends(); } catch (e) { return; } }
         if (!list.some(f => f.name === from && f.status === 'accepted')) return;          /* only real friends can reach you */
@@ -64,6 +90,6 @@ window.Social = (() => {
     await call('report_bug', { p_msg: 'Banana Bandits report about ' + clean(name) + ': ' + String(lines || '').slice(0, 600), p_info: 'chat report' });
   }
 
-  return { profile, friends, add, answer, remove, listen, deafen, send, open, look, stopLooking, openRooms, isMuted, mute, report,
+  return { thread, message, unread, unreadAll, markRead, profile, friends, add, answer, remove, listen, deafen, send, open, look, stopLooking, openRooms, isMuted, mute, report,
     get list() { return list; }, get invite() { return invite && Date.now() - invite.at < 90000 ? invite : null; }, clearInvite() { invite = null; }, set onChange(f) { onChange = f; } };
 })();

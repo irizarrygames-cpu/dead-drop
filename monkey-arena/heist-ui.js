@@ -125,7 +125,7 @@ window.HeistUI = (() => {
   const keepPity = v => { try { localStorage.setItem('bh_pity', JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
   const session = Net.createSession({ get me() { return Party.me; }, get host() { return Party.host; }, get random() { return Party.random; }, send: (o, to) => Party.send(o, to), members: () => Party.members() },
     { begin: (seed, theme, humans, seat, gorilla, cast, rules) => { pending = { humans, seat, gorilla, cast, rules }; online = true; randoms = !!Party.random; go(seed, theme); return H; }, revived: () => { mine.q = null; } });
-  const sayIt = text => (online ? session.say(text) : Heist.say(H, text, me.id));
+  const sayIt = text => { if (text && text.trim() && !Clean.clean(text).ok) { notice(tr('That message cannot be sent'), true); return; } return online ? session.say(text) : Heist.say(H, text, me.id); };
 
   /* the round begins: everyone to their places */
   function go(seed, theme) {
@@ -545,6 +545,7 @@ window.HeistUI = (() => {
     input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) el.say.classList.remove('open'); }, 150));
     const send = document.createElement('button'); send.textContent = tr('SEND'); send.dataset.t = 'SEND'; send.addEventListener('pointerdown', e => { e.preventDefault(); sayIt(input.value); closeSay(); }); el.say.querySelector('.row').appendChild(send);
     el.throw.addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.toss = true; if (!me.carry) doEmote(); });
+    $('mic').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleMic(); });
     $('splash').addEventListener('pointerdown', e => { e.preventDefault(); doSplash(); });
     $('peel').addEventListener('pointerdown', e => { e.preventDefault(); doPeel(); });
     $('ping').addEventListener('pointerdown', e => { e.preventDefault(); doPing(me && me.state !== 'alive' ? 1 : me && me.carry ? 1 : 0); });
@@ -557,10 +558,18 @@ window.HeistUI = (() => {
   const ballTime = () => !!H && H.game === 'ball';
   const doSplash = () => { if (!canTrick() || me.state !== 'alive' || !ballTime()) return; wake(); if (online) session.splash(yaw); else Heist.splash(H, me.id, yaw); };
   const doPing = n => { if (!canTrick()) return; wake(); if (online) session.ping(n); else Heist.ping(H, me.id, n); };
+  async function toggleMic() { wake(); const why = await Voice.toggle(); if (why) notice(tr(why), true); }
+  let micAt = 0;
+  function micButton() {
+    if (performance.now() < micAt) return; micAt = performance.now() + 300; Voice.check();
+    const b = $('mic'), show_ = started && !inMenu && online && Party.on && !Party.random && (Voice.available || Voice.mic); b.style.display = show_ ? 'block' : 'none';
+    const word = tr(Voice.mic ? 'MIC ON' : 'MIC OFF'); if (show_ && b.textContent !== word) b.textContent = word; b.classList.toggle('on', Voice.mic);
+  }
   function key(e, code) {
     code = code || e.code;
     if (e.target && e.target.tagName === 'INPUT') return true;
     if (inMenu) return true;
+    if (code === 'KeyN' && online) { if (!e.repeat) toggleMic(); return true; }
     if (!kong() && (code === 'KeyB' || code === 'KeyG' || code === 'KeyZ' || code === 'KeyX')) { if (!e.repeat) { if (code === 'KeyB') doSplash(); else if (code === 'KeyG') doPeel(); else doPing(code === 'KeyZ' ? 0 : 1); } return true; }
     const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (n) { e.preventDefault(); if (!e.repeat) { if (+n[1] <= 2) useTool(+n[1] - 1); else useSlot(+n[1] - 3); } return true; }
     if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (H.phase !== 'play' && el.screen.style.display !== 'none') { if (!guest()) again(); return true; } openSay(true); return true; }
@@ -586,8 +595,8 @@ window.HeistUI = (() => {
   function begin(strangers) { own = false; wake(); if (online || Party.on) leaveRoom(); randoms = strangers === true; if (randoms && !cast) newCast(); document.body.classList.toggle('randoms', randoms); startRound(); }
   /* the host of a room starts everyone off */
   function beginRoom() { if (!Party.host) return; wake(); randoms = Party.random; if (randoms && !cast) newCast(); startRound(); }
-  function leaveRoom() { stopVote(); own = false; online = false; randoms = false; cast = null; session.stop(); Party.leave(); }
-  function toMenu() { stopVote(); own = false; randoms = false; cast = null; document.body.classList.remove('randoms'); if (rolling) { clearInterval(rolling); clearTimeout(rolling); rolling = null; } if (el.roll) el.roll.style.display = 'none'; if (online || Party.on) leaveRoom(); document.body.classList.remove('gor'); started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); closeSay(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); Menu.open(); }
+  function leaveRoom() { Voice.stop(); stopVote(); own = false; online = false; randoms = false; cast = null; session.stop(); Party.leave(); }
+  function toMenu() { Voice.stop(); stopVote(); own = false; randoms = false; cast = null; document.body.classList.remove('randoms'); if (rolling) { clearInterval(rolling); clearTimeout(rolling); rolling = null; } if (el.roll) el.roll.style.display = 'none'; if (online || Party.on) leaveRoom(); document.body.classList.remove('gor'); started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); closeSay(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); Menu.open(); }
   function replayButton() {
     const row = el.screen.querySelector('.row2'); if (!row || !clip || clip.length < 20 || row.querySelector('[data-replay]')) return;
     const b = document.createElement('button'); b.textContent = tr('REPLAY'); b.dataset.replay = '1'; b.addEventListener('click', e => { e.stopPropagation(); startReplay(); }); row.appendChild(b);
@@ -1110,7 +1119,7 @@ window.HeistUI = (() => {
       put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
       if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
     }
-    teach(dt); trickTags(now); unstack(); mini();
+    teach(dt); trickTags(now); unstack(); mini(); micButton();
     slots(); ringBar(); loadout(); belt();
     { let chip = '';
       if (started && H.phase === 'play' && !cine && !inMenu) {

@@ -423,6 +423,23 @@ HUNT|寻宝|खोजो|BUSCAR|CHASSE|بحث|খোঁজা|CAÇAR
 FOUND ONE|找到一个|एक मिला|HALLAZGO|TROUVÉ|وجدت واحدة|একটা পেলে|ACHOU UM
 FOUND THEM ALL!|全部找到！|सब मिल गए!|¡TODOS ENCONTRADOS!|TOUT TROUVÉ !|وجدت الكل!|সব পেয়ে গেছ!|ACHOU TODOS!
 There are 60 seasons, a new one every week. Each has its own game: throw things with B, or find ten hidden treats for coins.|共有60个赛季，每周换一个。每个都有自己的玩法：按 B 投掷，或寻找十个隐藏宝物赚金币。|60 सीज़न हैं, हर हफ़्ते नया। हर एक का अपना खेल: B से चीज़ें फेंको, या दस छुपी चीज़ें ढूँढकर सिक्के पाओ।|Hay 60 temporadas, una nueva cada semana. Cada una tiene su juego: lanza cosas con B o busca diez premios escondidos para ganar monedas.|Il y a 60 saisons, une nouvelle chaque semaine. Chacune a son jeu : lance des objets avec B, ou trouve dix trésors cachés pour des pièces.|هناك 60 موسمًا، موسم جديد كل أسبوع. لكل منها لعبته: ارمِ الأشياء بـ B أو ابحث عن عشرة كنوز مخفية لكسب العملات.|৬০টি মৌসুম আছে, প্রতি সপ্তাহে নতুন। প্রতিটির নিজস্ব খেলা: B দিয়ে জিনিস ছোঁড়ো, বা দশটি লুকানো জিনিস খুঁজে কয়েন পাও।|São 60 temporadas, uma nova por semana. Cada uma tem seu jogo: jogue coisas com B ou ache dez prêmios escondidos para ganhar moedas.
+Remove this friend?|删除这个好友？|इस दोस्त को हटाएँ?|¿Quitar este amigo?|Retirer cet ami ?|إزالة هذا الصديق؟|এই বন্ধুকে সরাবে?|Remover este amigo?
+YES|是|हाँ|SÍ|OUI|نعم|হ্যাঁ|SIM
+NO|否|नहीं|NO|NON|لا|না|NÃO
+That message cannot be sent|这条消息无法发送|यह संदेश नहीं भेजा जा सकता|Ese mensaje no se puede enviar|Ce message ne peut pas être envoyé|لا يمكن إرسال هذه الرسالة|এই বার্তা পাঠানো যাবে না|Essa mensagem não pode ser enviada
+You can only chat with friends|只能和好友聊天|सिर्फ़ दोस्तों से चैट कर सकते हो|Solo puedes chatear con amigos|Tu ne peux discuter qu'avec des amis|يمكنك الدردشة مع الأصدقاء فقط|শুধু বন্ধুদের সাথে চ্যাট করা যায়|Você só pode conversar com amigos
+Say hello. Be kind, and never share anything about yourself.|打个招呼吧。友善一点，不要透露任何个人信息。|नमस्ते कहो। अच्छे रहो और अपने बारे में कुछ न बताओ।|Saluda. Sé amable y nunca compartas datos tuyos.|Dis bonjour. Sois gentil et ne partage jamais rien sur toi.|ألقِ التحية. كن لطيفًا ولا تشارك أي شيء عن نفسك.|হ্যালো বলো। ভালো থেকো, নিজের কোনো তথ্য দিও না।|Diga olá. Seja gentil e nunca conte nada sobre você.
+Type a message|输入消息|संदेश लिखो|Escribe un mensaje|Écris un message|اكتب رسالة|বার্তা লেখো|Digite uma mensagem
+Your friend needs to have the game open to get it.|好友需要打开游戏才能收到。|दोस्त का गेम खुला होना चाहिए।|Tu amigo debe tener el juego abierto para recibirlo.|Ton ami doit avoir le jeu ouvert pour le recevoir.|يجب أن تكون اللعبة مفتوحة عند صديقك ليستلمها.|পেতে হলে বন্ধুর গেম খোলা থাকতে হবে।|Seu amigo precisa estar com o jogo aberto para receber.
+seen on their screen|对方已收到|उन तक पहुँच गया|le llegó|bien reçu|وصلت إليه|পৌঁছেছে|chegou
+not there yet|尚未送达|अभी नहीं पहुँचा|aún no llega|pas encore arrivé|لم تصل بعد|এখনো পৌঁছায়নি|ainda não chegou
+MIC ON|麦克风开|माइक चालू|MICRO SÍ|MICRO OUI|الميكروفون يعمل|মাইক চালু|MIC LIGADO
+MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروفون مغلق|মাইক বন্ধ|MIC DESLIGADO
+Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
+Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
+No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
+The microphone is not allowed|麦克风未获允许|माइक की अनुमति नहीं है|No se permite el micrófono|Micro non autorisé|الميكروفون غير مسموح|মাইকের অনুমতি নেই|Microfone não permitido
+Please pick a different name|请换一个名字|कोई और नाम चुनो|Elige otro nombre|Choisis un autre nom|اختر اسمًا آخر|অন্য নাম বেছে নাও|Escolha outro nome
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}
