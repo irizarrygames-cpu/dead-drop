@@ -471,6 +471,7 @@ window.HeistUI = (() => {
 
   function init() {
     document.body.classList.add('heist');
+    $('chat').addEventListener('pointerdown', e => { const d = e.target.closest('div[data-who]'); if (!d || !online) return; e.preventDefault(); e.stopPropagation(); if (Social.mute(d.dataset.who)) notice(tr('{0} is muted', d.dataset.who), true); chatShown = -1; });
     for (const id of ['score', 'team', 'tags', 'mid', 'chat', 'say', 'screen', 'chatbtn', 'throw', 'banner', 'wipe']) el[id] = $(id);
     el.roll = $('rolldraw'); el.vote = $('votemap');
     $('tools').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); useTool(+b.dataset.n); } });
@@ -627,6 +628,7 @@ window.HeistUI = (() => {
     if (!online && portrait()) return false;          /* phone held upright: the game waits */
     for (const o of others) o.prev = o.c.G.p.pos.slice(); gor.prev = H.gorilla.pos.slice();
     const inp = input(); if (inp.toss) latch = 0.2; else latch = Math.max(0, latch - dt);
+    if (me.id >= 0 && me.state === 'dead' && inp.jump && !watchHeld) nextWatch(); watchHeld = !!inp.jump;
     let events, keysNow = null, pin = inp;
     if (kong()) { keysNow = gorillaKeys(inp); for (const k in keysNow) if (typeof keysNow[k] === 'boolean') { held[k] = keysNow[k] ? 0.14 : Math.max(0, (held[k] || 0) - dt); } pin = keysNow; }
     if (guest() && kong()) events = session.take();
@@ -1080,7 +1082,7 @@ window.HeistUI = (() => {
     if (cine) for (const t of tags.values()) t.style.display = 'none';
     if (started && H.phase === 'play') {
       if (me.state === 'held') mid = tr(matchMedia('(pointer: coarse)').matches ? 'MASH JUMP!' : 'MASH SPACE!') + '<i><b style="width:' + Math.min(100, me.mash / 7 * 100) + '%"></b></i>';
-      else if (me.state === 'dead') { const f = H.chimps[watch]; mid = (me.respawn === Infinity ? tr('YOU ARE OUT') : tr('BACK IN {0}', Math.ceil(me.respawn))) + (f && f.state !== 'dead' ? '<br><small style="color:' + f.col + '">' + tr('watching {0}', label(f.name)) + '</small>' : ''); }
+      else if (me.state === 'dead') { const f = H.chimps[watch]; mid = (me.respawn === Infinity ? tr('YOU ARE OUT') : tr('BACK IN {0}', Math.ceil(me.respawn))) + (f && f.state !== 'dead' ? '<br><small style="color:' + f.col + '">' + tr('watching {0}', label(f.name)) + ' · ' + tr(matchMedia('(pointer: coarse)').matches ? 'JUMP: next' : 'SPACE: next') + '</small>' : ''); }
       else if (!kong() && me.opening > 0) mid = '<i><b style="width:' + me.opening * 100 + '%"></b></i>';
       else if (kong() && g.opening > 0) mid = '<i><b style="width:' + g.opening * 100 + '%"></b></i>';
       else if (me.pry > 0) mid = '<i><b style="width:' + me.pry / RULES.pry * 100 + '%"></b></i>';
@@ -1091,9 +1093,11 @@ window.HeistUI = (() => {
     /* the chat keeps the last few lines, and old ones fade away */
     /* the messages sit on top of the chat box, however tall it is just now */
     const sayBox = el.say.getBoundingClientRect(), under = matchMedia('(pointer: coarse)').matches || !sayBox.width ? '' : Math.round(innerHeight - sayBox.top + 6) + 'px'; if (el.chat._b !== under) { el.chat._b = under; el.chat.style.bottom = under; }
-    const lines = H.chat.slice(-6), id = lines.length + ':' + (H.chat.length ? H.chat[H.chat.length - 1].at : 0);
-    if (chatShown !== id) { chatShown = id; el.chat.innerHTML = lines.map(m => '<div><b style="color:' + m.col + '">' + esc(label(m.who)) + '</b> <bdi>' + esc(said(m)) + '</bdi></div>').join(''); }
+    const lines = H.chat.filter(m => !Social.isMuted(m.who)).slice(-6), id = lines.length + ':' + (H.chat.length ? H.chat[H.chat.length - 1].at : 0);
+    if (chatShown !== id) { chatShown = id; el.chat.innerHTML = lines.map(m => '<div data-who="' + esc(m.who) + '"><b style="color:' + m.col + '">' + esc(label(m.who)) + '</b> <bdi>' + esc(said(m)) + '</bdi></div>').join(''); }
   }
+  let watchHeld = false;
+  function nextWatch() { for (let i = 1; i <= H.chimps.length; i++) { const n = (watch + i) % H.chimps.length; if (n !== me.id && H.chimps[n].state !== 'dead') { watch = n; break; } } }
   /* a ghost watches a friend */
   function camera(p) {
     if (me.state !== 'dead') return p;

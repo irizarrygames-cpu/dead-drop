@@ -346,6 +346,33 @@ GIANT SLAYER|屠巨者|दानव-संहारक|MATAGIGANTES|TUEUR DE GÉ
 Beat the Boss Gorilla.|击败大猩猩头目。|बॉस गोरिल्ला को हराओ।|Vence al Gorila Jefe.|Bats le Gorille Boss.|اهزم الغوريلا الزعيم.|বস গরিলাকে হারাও।|Derrote o Gorila Chefe.
 GRADUATE|毕业生|स्नातक|GRADUADO|DIPLÔMÉ|خريج|স্নাতক|FORMADO
 Finish the tutorial.|完成教程。|ट्यूटोरियल पूरा करो।|Termina el tutorial.|Termine le tutoriel.|أنهِ الدرس التعليمي.|টিউটোরিয়াল শেষ করো।|Termine o tutorial.
+MY FRIENDS|我的好友|मेरे दोस्त|MIS AMIGOS|MES AMIS|أصدقائي|আমার বন্ধু|MEUS AMIGOS
+OPEN ROOMS|公开房间|खुले कमरे|SALAS ABIERTAS|SALONS OUVERTS|غرف مفتوحة|খোলা রুম|SALAS ABERTAS
+MUTE|静音|म्यूट|SILENCIAR|MUET|كتم|মিউট|SILENCIAR
+UNMUTE|取消静音|अनम्यूट|ACTIVAR VOZ|RÉTABLIR|إلغاء الكتم|আনমিউট|REATIVAR
+REPORT|举报|रिपोर्ट|DENUNCIAR|SIGNALER|إبلاغ|রিপোর্ট|DENUNCIAR
+OPEN TO ANYONE: ON|所有人可加入：开|सबके लिए खुला: चालू|ABIERTA A TODOS: SÍ|OUVERT À TOUS : OUI|مفتوحة للجميع: نعم|সবার জন্য খোলা: চালু|ABERTA A TODOS: SIM
+OPEN TO ANYONE: OFF|所有人可加入：关|सबके लिए खुला: बंद|ABIERTA A TODOS: NO|OUVERT À TOUS : NON|مفتوحة للجميع: لا|সবার জন্য খোলা: বন্ধ|ABERTA A TODOS: NÃO
+INVITE A FRIEND|邀请好友|दोस्त को बुलाओ|INVITAR A UN AMIGO|INVITER UN AMI|ادعُ صديقًا|বন্ধুকে ডাকো|CONVIDAR UM AMIGO
+Sign in to add friends.|登录后添加好友。|दोस्त जोड़ने के लिए साइन इन करो।|Inicia sesión para añadir amigos.|Connecte-toi pour ajouter des amis.|سجّل الدخول لإضافة أصدقاء.|বন্ধু যোগ করতে সাইন ইন করো।|Entre para adicionar amigos.
+ADD|添加|जोड़ो|AÑADIR|AJOUTER|إضافة|যোগ করো|ADICIONAR
+INVITE|邀请|बुलाओ|INVITAR|INVITER|دعوة|আমন্ত্রণ|CONVIDAR
+REMOVE|移除|हटाओ|QUITAR|RETIRER|إزالة|সরাও|REMOVER
+ACCEPT|接受|स्वीकार|ACEPTAR|ACCEPTER|قبول|গ্রহণ|ACEITAR
+DECLINE|拒绝|मना करो|RECHAZAR|REFUSER|رفض|প্রত্যাখ্যান|RECUSAR
+asked|已发送|पूछा गया|enviada|demandé|أُرسل الطلب|পাঠানো হয়েছে|enviado
+No friends yet. Type a name above.|还没有好友。在上面输入名字。|अभी कोई दोस्त नहीं। ऊपर नाम लिखो।|Aún no tienes amigos. Escribe un nombre arriba.|Pas encore d'amis. Écris un nom ci-dessus.|لا أصدقاء بعد. اكتب اسمًا أعلاه.|এখনো বন্ধু নেই। ওপরে নাম লেখো।|Ainda sem amigos. Digite um nome acima.
+No open rooms right now. Make one and switch on OPEN TO ANYONE.|目前没有公开房间。自己建一个并打开“所有人可加入”。|अभी कोई खुला कमरा नहीं। एक बनाओ और सबके लिए खोलो।|No hay salas abiertas. Crea una y ábrela a todos.|Aucun salon ouvert. Crées-en un et ouvre-le à tous.|لا توجد غرف مفتوحة الآن. أنشئ واحدة وافتحها للجميع.|এখন কোনো খোলা রুম নেই। একটা বানিয়ে সবার জন্য খুলে দাও।|Nenhuma sala aberta. Crie uma e abra a todos.
+REFRESH|刷新|ताज़ा करो|ACTUALIZAR|ACTUALISER|تحديث|রিফ্রেশ|ATUALIZAR
+{0} INVITED YOU|{0} 邀请了你|{0} ने तुम्हें बुलाया|{0} TE INVITÓ|{0} T'INVITE|{0} دعاك|{0} তোমাকে ডেকেছে|{0} CONVIDOU VOCÊ
+Could not reach your friends list|无法读取好友列表|दोस्तों की सूची नहीं खुली|No se pudo abrir tu lista de amigos|Impossible d'ouvrir ta liste d'amis|تعذر الوصول إلى قائمة الأصدقاء|বন্ধু তালিকা আনা গেল না|Não foi possível abrir sua lista de amigos
+You are friends now|你们现在是好友了|अब तुम दोस्त हो|Ahora son amigos|Vous êtes amis|أنتما صديقان الآن|তোমরা এখন বন্ধু|Agora vocês são amigos
+Friend request sent|好友请求已发送|दोस्ती का अनुरोध भेजा|Solicitud enviada|Demande envoyée|تم إرسال طلب الصداقة|বন্ধুত্বের অনুরোধ পাঠানো হলো|Pedido enviado
+Invite sent|邀请已发送|न्योता भेजा|Invitación enviada|Invitation envoyée|تم إرسال الدعوة|আমন্ত্রণ পাঠানো হলো|Convite enviado
+Reported. Thank you!|已举报，谢谢！|रिपोर्ट हो गई। धन्यवाद!|Denunciado. ¡Gracias!|Signalé. Merci !|تم الإبلاغ. شكرًا!|রিপোর্ট হয়েছে। ধন্যবাদ!|Denunciado. Obrigado!
+{0} is muted|{0} 已静音|{0} म्यूट है|{0} silenciado|{0} est muet|تم كتم {0}|{0} মিউট করা হলো|{0} silenciado
+JUMP: next|跳跃：下一个|JUMP: अगला|SALTAR: siguiente|SAUTER : suivant|القفز: التالي|JUMP: পরেরটা|PULAR: próximo
+SPACE: next|空格：下一个|SPACE: अगला|ESPACIO: siguiente|ESPACE : suivant|المسافة: التالي|SPACE: পরেরটা|ESPAÇO: próximo
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}
