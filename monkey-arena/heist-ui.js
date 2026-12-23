@@ -12,6 +12,9 @@ window.HeistUI = (() => {
   /* chimps: their own brown first, and their team's trousers unless they pick others */
   const CHIMP_FURS = [[[0.34, 0.17, 0.055], [0.77, 0.52, 0.22]], [[0.78, 0.47, 0.04], [0.92, 0.72, 0.42]], FURS[0], FURS[2], FURS[1], FURS[4], FURS[5], [[0.85, 0.24, 0.45], [0.95, 0.66, 0.66]], FURS[8], FURS[9], FURS[10], FURS[11]];
   const BOT_CHIMPS = { mikey: [0, 0, 0, 2, 0], sofia: [0, 0, 0, 3, 0], jj: [0, 0, 0, 5, 0], tbone: [0, 0, 0, 0, 1] };
+  /* the shop's colours carry on the same lists, so a number means the same thing everywhere */
+  for (const q of Cosmetics.ITEMS[0]) { FURS.push([q.fur, q.skin]); CHIMP_FURS.push([q.fur, q.skin]); }
+  for (const q of Cosmetics.ITEMS[1]) PANTSES.push(q.rgb);
   function paintChimp(l, team) { l = l || [0, 0, 0, 0, 0]; const f = CHIMP_FURS[l[0]]; paint(f[0], f[1], l[1] ? PANTSES[l[1]] : team); }
   /* put a chimp's parts on: other eyes mean their own shades come off first */
   function wearChimp(parts, l) {
@@ -23,7 +26,55 @@ window.HeistUI = (() => {
   function paintGor() { const l = lookNow(); paint(FURS[l[0]][0], FURS[l[0]][1], PANTSES[l[1]]); }
   function wear(parts, look, chimp) {
     const l = look || lookNow(), head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare), chest = parts.find(q => q[0] === MONKEY.chest);
-    if (head && l[2] > (chimp ? 1 : 0)) draw_(wardrobe.face[l[2]], head[1]); if (head) { if (Season.id === 'autumn' && !chimp && !inMenu || Season.id === 'autumn' && !chimp && Menu.page === 'main') draw_(wardrobe.pumpkin, head[1]); else if (l[3]) draw_(wardrobe.hat[l[3]], head[1]); else if (!(inMenu && Menu.page === 'locker')) draw_(wardrobe.season, head[1]); } if (chest && l[4]) draw_(wardrobe.neck[l[4]], chest[1]);
+    if (head && l[2] > (chimp ? 1 : 0)) draw_(worn(2, l[2]), head[1]); if (head) { if (Season.id === 'autumn' && !chimp && !inMenu || Season.id === 'autumn' && !chimp && Menu.page === 'main') draw_(wardrobe.pumpkin, head[1]); else if (l[3]) draw_(worn(3, l[3]), head[1]); else if (!(inMenu && Menu.page === 'locker')) draw_(wardrobe.season, head[1]); } if (chest && l[4]) draw_(worn(4, l[4]), chest[1]);
+  }
+  /* a hat, glasses or something for the neck: the first few are built at the start, the shop's when first put on */
+  const shapes = new Map();
+  function worn(slot, n) {
+    const it = Cosmetics.item(slot, n); if (!it) return wardrobe[['', '', 'face', 'hat', 'neck'][slot]][n] || wardrobe.stolen;
+    const key = slot + ':' + n; let m = shapes.get(key); if (!m) shapes.set(key, m = part(s => (slot === 2 ? faceShape : slot === 3 ? hatShape : neckShape)(s, it.shape, it.rgb))); return m;
+  }
+  const dim = (c, k) => c.map(v => Math.min(1, v * k));
+  const ring = (s, x, y, z, r, thick, col, flat, k, n) => { n = n || 10; for (let i = 0; i < n; i++) { const a = i / n * 6.283, b = (i + 1) / n * 6.283, at = q => (flat ? [x + Math.sin(q) * r, y, z + Math.cos(q) * r] : [x + Math.sin(q) * r, y + Math.cos(q) * r, z]); s.limb(at(a), at(b), thick, thick, col, k || 0, 5); } };
+  function faceShape(s, shape, col) {
+    const DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85], GLASS = [0.08, 0.1, 0.16];
+    const arms = () => { for (const x of [-1, 1]) s.box([x * 0.27, 0.23, -0.17], [0.035, 0.035, 0.32], col, 4); };
+    if (shape === 'SHADES') { for (const x of [-1, 1]) { s.box([x * 0.13, 0.205, -0.325], [0.21, 0.12, 0.05], col, 4); s.box([x * 0.13, 0.2, -0.355], [0.17, 0.08, 0.012], GLASS, 4); } s.box([0, 0.25, -0.33], [0.08, 0.03, 0.04], col, 4); arms(); }
+    else if (shape === 'ROUND GLASSES') { for (const x of [-1, 1]) { ring(s, x * 0.125, 0.205, -0.345, 0.085, 0.018, col, false, 4); s.box([x * 0.125, 0.205, -0.335], [0.11, 0.11, 0.012], [0.55, 0.75, 0.85], 4); } s.box([0, 0.23, -0.34], [0.08, 0.025, 0.02], col, 4); arms(); }
+    else if (shape === 'NERD GLASSES') { for (const x of [-1, 1]) { for (const y of [0.27, 0.14]) s.box([x * 0.13, y, -0.335], [0.22, 0.035, 0.05], col, 4); for (const e of [-0.095, 0.095]) s.box([x * 0.13 + e, 0.205, -0.335], [0.035, 0.14, 0.05], col, 4); s.box([x * 0.13, 0.205, -0.33], [0.16, 0.1, 0.012], [0.7, 0.85, 0.9], 4); } s.box([0, 0.225, -0.345], [0.075, 0.06, 0.03], WHITE, 4); arms(); }
+    else if (shape === 'EYE PATCH') { s.blob([0.13, 0.205, -0.33], [0.1, 0.085, 0.04], col, 4, 8, 5); ring(s, 0, 0.245, -0.03, 0.35, 0.016, col, true, 4, 14); }
+    else if (shape === 'VISOR') { s.box([0, 0.205, -0.325], [0.46, 0.12, 0.07], DARK, 4); s.box([0, 0.21, -0.368], [0.41, 0.06, 0.012], col, 5); arms(); }
+    else if (shape === 'GOGGLES') { for (const x of [-1, 1]) { s.blob([x * 0.135, 0.22, -0.33], [0.105, 0.09, 0.07], col, 4, 9, 5); s.blob([x * 0.135, 0.22, -0.385], [0.065, 0.055, 0.025], [0.55, 0.85, 0.95], 5, 8, 4); } ring(s, 0, 0.23, -0.02, 0.355, 0.024, dim(col, 0.5), true, 0, 14); }
+    else if (shape === 'MONOCLE') { ring(s, 0.13, 0.205, -0.36, 0.095, 0.02, col, false, 4, 12); for (let i = 1; i < 7; i++) s.box([0.22 + i * 0.012, 0.2 - i * 0.04, -0.33 + i * 0.012], [0.022, 0.022, 0.022], col, 5); }
+    else if (shape === 'NINJA MASK') { s.blob([0, 0.085, -0.19], [0.25, 0.13, 0.155], col, 0, 9, 5); ring(s, 0, 0.11, 0.0, 0.33, 0.03, col, true, 0, 14); ring(s, 0, 0.33, 0.02, 0.305, 0.028, dim(col, 0.7), true, 0, 14); }
+    else { for (const x of [-1, 1]) { for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; s.limb([x * 0.14, 0.205, -0.355], [x * 0.14 + Math.sin(a) * 0.125, 0.205 + Math.cos(a) * 0.125, -0.355], 0.055, 0.008, col, 4, 4); } s.blob([x * 0.14, 0.205, -0.36], [0.045, 0.045, 0.02], GLASS, 4, 7, 4); } arms(); }
+  }
+  function hatShape(s, shape, col) {
+    const DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85], GOLD = [1, 0.76, 0.08], dark = dim(col, 0.55);
+    if (shape === 'CAP' || shape === 'PROPELLER CAP') {
+      s.blob([0, 0.42, 0.05], [0.27, 0.17, 0.27], col, 0, 10, 5); s.box([0, 0.44, -0.3], [0.32, 0.045, 0.22], dark); s.blob([0, 0.59, 0.05], [0.04, 0.03, 0.04], WHITE, 0, 6, 4);
+      if (shape === 'PROPELLER CAP') { s.limb([0, 0.58, 0.05], [0, 0.72, 0.05], 0.018, 0.018, DARK, 0, 5); s.box([0.14, 0.72, 0.05], [0.24, 0.018, 0.08], GOLD); s.box([-0.14, 0.72, 0.05], [0.24, 0.018, 0.08], [0.1, 0.75, 1]); }
+    } else if (shape === 'BEANIE') { s.blob([0, 0.45, 0.04], [0.29, 0.22, 0.29], col, 0, 11, 6); ring(s, 0, 0.42, 0.04, 0.275, 0.045, dark, true, 0, 14); s.blob([0, 0.7, 0.04], [0.085, 0.085, 0.085], WHITE, 0, 7, 5); }
+    else if (shape === 'PARTY HAT') { s.limb([0, 0.44, 0.03], [0, 0.95, 0.03], 0.19, 0.006, col, 0, 10); ring(s, 0, 0.6, 0.03, 0.135, 0.02, WHITE, true); s.blob([0, 0.96, 0.03], [0.065, 0.065, 0.065], GOLD, 5, 7, 5); }
+    else if (shape === 'HEADPHONES') { const P = [[-0.37, 0.22], [-0.33, 0.43], [-0.19, 0.54], [0, 0.57], [0.19, 0.54], [0.33, 0.43], [0.37, 0.22]]; for (let i = 0; i < 6; i++) s.limb([P[i][0], P[i][1], 0.02], [P[i + 1][0], P[i + 1][1], 0.02], 0.042, 0.042, DARK, 0, 6); for (const x of [-1, 1]) { s.blob([x * 0.37, 0.18, 0.02], [0.095, 0.15, 0.13], col, 0, 9, 6); s.blob([x * 0.45, 0.18, 0.02], [0.03, 0.06, 0.055], WHITE, 5, 7, 4); } }
+    else if (shape === 'TOP HAT') { s.limb([0, 0.45, 0.03], [0, 0.49, 0.03], 0.34, 0.34, col, 0, 14); s.limb([0, 0.49, 0.03], [0, 0.9, 0.03], 0.2, 0.22, col, 0, 12); ring(s, 0, 0.55, 0.03, 0.205, 0.03, GOLD, true, 4, 12); s.blob([0, 0.9, 0.03], [0.21, 0.015, 0.21], dark, 0, 12, 3); }
+    else if (shape === 'COWBOY HAT') { s.limb([0, 0.45, 0.03], [0, 0.48, 0.03], 0.44, 0.44, col, 0, 16); for (const x of [-1, 1]) s.box([x * 0.42, 0.52, 0.03], [0.09, 0.05, 0.42], col); s.limb([0, 0.48, 0.03], [0, 0.72, 0.03], 0.23, 0.18, col, 0, 10); s.blob([0, 0.72, 0.03], [0.18, 0.05, 0.18], dark, 0, 10, 4); ring(s, 0, 0.52, 0.03, 0.23, 0.028, DARK, true, 0, 12); }
+    else if (shape === 'CHEF HAT') { s.limb([0, 0.44, 0.03], [0, 0.68, 0.03], 0.23, 0.22, col, 0, 12); for (let i = 0; i < 5; i++) { const a = i * 1.257; s.blob([Math.sin(a) * 0.14, 0.76, 0.03 + Math.cos(a) * 0.14], [0.14, 0.12, 0.14], col, 0, 8, 5); } s.blob([0, 0.82, 0.03], [0.16, 0.12, 0.16], col, 0, 8, 5); ring(s, 0, 0.47, 0.03, 0.232, 0.022, WHITE, true, 0, 12); }
+    else if (shape === 'MOHAWK') { for (let i = 0; i < 7; i++) { const z = -0.2 + i * 0.085, h = 0.14 + Math.sin(i / 6 * 3.1416) * 0.2, y = 0.45 + Math.sin(i / 6 * 3.1416) * 0.08; s.limb([0, y, z], [0, y + h, z + 0.05], 0.06, 0.006, col, 0, 5); } }
+    else if (shape === 'BUNNY EARS') { for (const x of [-1, 1]) { s.blob([x * 0.14, 0.76, 0.05], [0.075, 0.27, 0.05], col, 0, 9, 7); s.blob([x * 0.14, 0.76, 0.0], [0.038, 0.2, 0.02], [1, 0.5, 0.65], 0, 7, 6); } ring(s, 0, 0.44, 0.04, 0.24, 0.022, dark, true, 0, 12); }
+    else if (shape === 'HORNS') { for (const x of [-1, 1]) { s.limb([x * 0.15, 0.4, 0.02], [x * 0.36, 0.52, 0.02], 0.095, 0.07, col, 0, 7); s.limb([x * 0.36, 0.52, 0.02], [x * 0.41, 0.72, -0.02], 0.07, 0.04, col, 0, 7); s.limb([x * 0.41, 0.72, -0.02], [x * 0.35, 0.86, -0.08], 0.04, 0.008, WHITE, 0, 6); } }
+    else if (shape === 'ANTENNAE') { for (const x of [-1, 1]) { s.limb([x * 0.12, 0.44, 0.02], [x * 0.24, 0.84, -0.04], 0.022, 0.016, DARK, 0, 5); s.blob([x * 0.25, 0.88, -0.045], [0.08, 0.08, 0.08], col, 5, 8, 6); } }
+    else if (shape === 'WIZARD HAT') { s.limb([0, 0.45, 0.03], [0, 0.48, 0.03], 0.4, 0.4, dark, 0, 14); s.limb([0, 0.48, 0.03], [0.04, 0.88, 0.05], 0.25, 0.11, col, 0, 10); s.limb([0.04, 0.88, 0.05], [0.17, 1.12, 0.12], 0.11, 0.006, col, 0, 8); for (const [x, y, z] of [[-0.12, 0.6, -0.18], [0.13, 0.72, -0.11], [-0.02, 0.86, -0.1]]) s.box([x, y, z], [0.055, 0.055, 0.03], GOLD, 5); ring(s, 0, 0.51, 0.03, 0.25, 0.022, GOLD, true, 4, 12); }
+    else if (shape === 'CROWN') { const R = 0.2; ring(s, 0, 0.45, 0.03, R, 0.05, col, true, 0, 10); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, x = Math.sin(a) * R, z = 0.03 + Math.cos(a) * R; s.limb([x, 0.45, z], [x, 0.66, z], 0.055, 0.008, col, 0, 6); s.blob([x, 0.67, z], [0.035, 0.035, 0.035], WHITE, 5, 6, 4); } s.box([0, 0.46, 0.03 - R - 0.045], [0.07, 0.065, 0.025], [0.95, 0.08, 0.12], 5); }
+    else { ring(s, 0, 0.82, 0.03, 0.25, 0.036, col, true, 5, 18); }          /* halo */
+  }
+  function neckShape(s, shape, col) {
+    const DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85], GOLD = [1, 0.76, 0.08], dark = dim(col, 0.6);
+    if (shape === 'CHAIN') { for (let i = 0; i <= 14; i++) { const k = i / 7 - 1; s.box([k * 0.31, 0.5 + k * k * 0.34, -0.43 + k * k * 0.1], [0.07, 0.065, 0.06], col, 4); } s.box([0, 0.37, -0.44], [0.17, 0.19, 0.05], col, 4); s.box([0, 0.37, -0.47], [0.05, 0.11, 0.01], WHITE, 5); }
+    else if (shape === 'TIE') { s.box([0, 0.63, -0.43], [0.14, 0.1, 0.09], col); s.limb([0, 0.59, -0.445], [0, 0.3, -0.46], 0.05, 0.11, col, 0, 4); s.limb([0, 0.3, -0.46], [0, 0.17, -0.43], 0.11, 0.008, col, 0, 4); s.box([0, 0.44, -0.545], [0.1, 0.035, 0.015], GOLD, 4); for (const x of [-1, 1]) s.box([x * 0.11, 0.66, -0.42], [0.1, 0.07, 0.05], WHITE); }
+    else if (shape === 'BOW TIE') { for (const x of [-1, 1]) { s.limb([x * 0.02, 0.62, -0.455], [x * 0.2, 0.62, -0.44], 0.03, 0.095, col, 0, 4); s.limb([x * 0.2, 0.62, -0.44], [x * 0.215, 0.62, -0.438], 0.095, 0.006, dark, 0, 4); } s.box([0, 0.62, -0.47], [0.085, 0.085, 0.06], dark); }
+    else if (shape === 'SCARF') { for (let i = 0; i <= 12; i++) { const k = i / 6 - 1; s.blob([k * 0.34, 0.66 + k * k * 0.16, -0.38 + k * k * 0.22], [0.085, 0.09, 0.085], i % 2 ? col : dark, 0, 7, 4); } s.box([0.15, 0.43, -0.45], [0.14, 0.36, 0.05], col); for (const y of [0.34, 0.44, 0.54]) s.box([0.15, y, -0.479], [0.145, 0.03, 0.012], WHITE); }
+    else { for (const x of [-1, 1]) s.limb([x * 0.2, 0.74, -0.37], [x * 0.02, 0.47, -0.46], 0.032, 0.032, col, 0, 4); s.limb([0, 0.37, -0.45], [0, 0.37, -0.49], 0.12, 0.12, GOLD, 4, 12); s.box([0, 0.37, -0.498], [0.05, 0.05, 0.012], DARK, 4); }          /* medal */
   }
   function makeWardrobe() {
     const GOLD = [1, 0.76, 0.08], RED = [0.8, 0.07, 0.05], DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85];
@@ -50,15 +101,16 @@ window.HeistUI = (() => {
   /* a little pixel portrait of a gorilla in those clothes, for the draw and the locker */
   const css = c => 'rgb(' + c.map(v => Math.round(Math.pow(Math.min(1, v), 0.75) * 255)).join() + ')';
   const faces = new Map();
-  function face(look) {
-    const l = cleanLook(look), key = l.join(); if (faces.has(key)) return faces.get(key);
+  function face(look, chimp) {
+    const l = cleanLook(look), key = l.join() + (chimp ? 'c' : ''); if (faces.has(key)) return faces.get(key);
     const c = document.createElement('canvas'); c.width = 20; c.height = 20; const g = c.getContext('2d'), box = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    const fur = css(FURS[l[0]][0]), skin = css(FURS[l[0]][1]), pant = css(PANTSES[l[1]]), out = '#0b0810';
+    const furs = chimp ? CHIMP_FURS : FURS, fur = css(furs[l[0]][0]), skin = css(furs[l[0]][1]), pant = css(PANTSES[l[1]]), out = '#0b0810';
     box(out, 1, 12, 18, 8); box(out, 4, 3, 12, 11); box(fur, 2, 13, 16, 6); box(pant, 6, 18, 8, 2); box(fur, 5, 4, 10, 10); box(fur, 7, 3, 6, 2);
     box(skin, 6, 7, 8, 3); box(skin, 6, 10, 8, 4); box(out, 7, 11, 1, 1); box(out, 12, 11, 1, 1); box(out, 7, 13, 6, 1); box(skin, 3, 14, 3, 3); box(skin, 14, 14, 3, 3);
-    if (l[2] === 0) { box('#ff3b20', 7, 8, 2, 1); box('#ff3b20', 11, 8, 2, 1); box(out, 6, 7, 3, 1); box(out, 11, 7, 3, 1); }
+    const own2 = Cosmetics.item(2, l[2]), own3 = Cosmetics.item(3, l[3]), own4 = Cosmetics.item(4, l[4]);
+    if (l[2] === 0 || (own2 && ['EYE PATCH', 'NINJA MASK', 'MONOCLE'].includes(own2.shape))) { box('#ff3b20', 7, 8, 2, 1); box('#ff3b20', 11, 8, 2, 1); box(out, 6, 7, 3, 1); box(out, 11, 7, 3, 1); }
     else if (l[2] === 3) { box(out, 5, 7, 10, 3); box('#3ff0e0', 6, 8, 8, 1); }
-    else { const f = l[2] === 2 ? '#ffd020' : '#101018'; box(f, 5, 7, 10, 1); box(f, 6, 8, 3, 2); box(f, 11, 8, 3, 2); box('#ffffff', 6, 8, 1, 1); box('#ffffff', 11, 8, 1, 1); }
+    else if (!own2) { const f = l[2] === 2 ? '#ffd020' : '#101018'; box(f, 5, 7, 10, 1); box(f, 6, 8, 3, 2); box(f, 11, 8, 3, 2); box('#ffffff', 6, 8, 1, 1); box('#ffffff', 11, 8, 1, 1); }
     if (l[3] === 1) { box('#ffd020', 6, 2, 8, 2); box('#ffd020', 6, 0, 2, 2); box('#ffd020', 9, 0, 2, 2); box('#ffd020', 12, 0, 2, 2); box('#e02818', 9, 2, 2, 1); }
     if (l[3] === 2) { box('#e02818', 5, 2, 10, 3); box('#e02818', 7, 1, 6, 1); box('#a81810', 3, 4, 6, 1); }
     if (l[3] === 3) { box('#181820', 5, 2, 10, 1); box('#181820', 4, 3, 1, 4); box('#181820', 15, 3, 1, 4); box('#28c8ff', 3, 6, 2, 4); box('#28c8ff', 15, 6, 2, 4); }
@@ -66,7 +118,53 @@ window.HeistUI = (() => {
     if (l[3] === 5) { box('#ff40a0', 7, 2, 6, 2); box('#ffd020', 8, 1, 4, 1); box('#28c8ff', 9, 0, 2, 1); }
     if (l[4] === 1) { for (const [x, y] of [[5, 14], [6, 15], [7, 16], [12, 16], [13, 15], [14, 14]]) box('#ffd020', x, y, 1, 1); box('#ffd020', 8, 16, 4, 3); }
     if (l[4] === 2) { box('#f4f0d8', 7, 14, 6, 1); box('#e02818', 9, 14, 2, 2); box('#e02818', 8, 16, 4, 3); box('#e02818', 9, 19, 2, 1); }
+    if (own2) faceDots(box, own2.shape, css(own2.rgb));
+    if (own3) hatDots(box, own3.shape, css(own3.rgb));
+    if (own4) neckDots(box, own4.shape, css(own4.rgb));
     const url = c.toDataURL(); faces.set(key, url); return url;
+  }
+  /* the shop's things on the little portrait, a few squares each */
+  function faceDots(box, shape, col) {
+    const K = '#0b0810', W = '#ffffff';
+    if (shape === 'SHADES') { box(col, 5, 7, 10, 1); box(col, 5, 8, 4, 2); box(col, 11, 8, 4, 2); box(K, 6, 8, 2, 1); box(K, 12, 8, 2, 1); }
+    else if (shape === 'ROUND GLASSES' || shape === 'NERD GLASSES') { for (const x of [5, 11]) { box(col, x, 7, 4, 4); box('#bfe8ff', x + 1, 8, 2, 2); } box(col, 9, 8, 2, 1); if (shape === 'NERD GLASSES') box(W, 9, 7, 2, 2); }
+    else if (shape === 'EYE PATCH') { box(col, 11, 7, 4, 3); box(col, 4, 6, 12, 1); }
+    else if (shape === 'VISOR') { box(K, 4, 7, 12, 3); box(col, 5, 8, 10, 1); }
+    else if (shape === 'GOGGLES') { box(col, 4, 7, 12, 1); for (const x of [5, 11]) { box(col, x, 6, 4, 4); box('#bfe8ff', x + 1, 7, 2, 2); } }
+    else if (shape === 'MONOCLE') { box(col, 10, 7, 4, 1); box(col, 10, 10, 4, 1); box(col, 10, 8, 1, 2); box(col, 13, 8, 1, 2); box(col, 14, 11, 1, 3); }
+    else if (shape === 'NINJA MASK') { box(col, 5, 10, 10, 4); box(col, 5, 4, 10, 2); }
+    else for (const x of [7, 13]) { box(col, x - 1, 6, 2, 5); box(col, x - 3, 8, 6, 2); box(K, x - 1, 8, 2, 1); }
+  }
+  function hatDots(box, shape, col) {
+    const K = '#181820', W = '#f4f0e8', Y = '#ffd020';
+    if (shape === 'CAP' || shape === 'PROPELLER CAP') { box(col, 5, 2, 10, 3); box(col, 7, 1, 6, 1); box(col, 3, 4, 6, 1); if (shape === 'PROPELLER CAP') { box(K, 10, 0, 1, 1); box(Y, 6, 0, 4, 1); box('#28c8ff', 11, 0, 4, 1); } }
+    else if (shape === 'BEANIE') { box(col, 5, 2, 10, 3); box(col, 7, 1, 6, 1); box(K, 5, 4, 10, 1); box(W, 9, 0, 2, 1); }
+    else if (shape === 'PARTY HAT') { box(col, 7, 3, 6, 1); box(col, 8, 2, 4, 1); box(col, 9, 1, 2, 1); box(Y, 9, 0, 2, 1); }
+    else if (shape === 'HEADPHONES') { box(K, 5, 2, 10, 1); box(K, 4, 3, 1, 4); box(K, 15, 3, 1, 4); box(col, 3, 6, 2, 4); box(col, 15, 6, 2, 4); }
+    else if (shape === 'TOP HAT') { box(col, 3, 4, 14, 1); box(col, 6, 0, 8, 4); box(Y, 6, 3, 8, 1); }
+    else if (shape === 'COWBOY HAT') { box(col, 2, 4, 16, 1); box(col, 1, 3, 2, 1); box(col, 17, 3, 2, 1); box(col, 6, 1, 8, 3); box(K, 6, 3, 8, 1); }
+    else if (shape === 'CHEF HAT') { box(col, 6, 2, 8, 3); box(col, 4, 0, 12, 2); box(W, 6, 4, 8, 1); }
+    else if (shape === 'MOHAWK') { box(col, 8, 0, 4, 5); box(col, 9, 5, 2, 1); }
+    else if (shape === 'BUNNY EARS') { for (const x of [6, 12]) { box(col, x, 0, 2, 5); box('#ff80a0', x, 1, 1, 3); } }
+    else if (shape === 'HORNS') for (const [x, y] of [[4, 3], [3, 2], [3, 1], [15, 3], [16, 2], [16, 1]]) box(y === 1 ? W : col, x, y, 1, 1);
+    else if (shape === 'ANTENNAE') { for (const x of [6, 13]) { box(K, x, 1, 1, 3); box(col, x - 1, 0, 3, 2); } }
+    else if (shape === 'WIZARD HAT') { box(col, 3, 4, 14, 1); box(col, 6, 3, 8, 1); box(col, 7, 2, 6, 1); box(col, 9, 1, 4, 1); box(col, 11, 0, 3, 1); box(Y, 9, 2, 1, 1); box(Y, 7, 3, 1, 1); }
+    else if (shape === 'CROWN') { box(col, 6, 2, 8, 2); for (const x of [6, 9, 12]) box(col, x, 0, 2, 2); box('#e02818', 9, 2, 2, 1); }
+    else { box(col, 6, 0, 8, 1); box(col, 5, 1, 2, 1); box(col, 13, 1, 2, 1); }
+  }
+  function neckDots(box, shape, col) {
+    if (shape === 'CHAIN') { for (const [x, y] of [[5, 14], [6, 15], [7, 16], [12, 16], [13, 15], [14, 14]]) box(col, x, y, 1, 1); box(col, 8, 16, 4, 3); }
+    else if (shape === 'TIE') { box('#f4f0d8', 7, 14, 6, 1); box(col, 9, 14, 2, 2); box(col, 8, 16, 4, 3); box(col, 9, 19, 2, 1); }
+    else if (shape === 'BOW TIE') { box(col, 6, 14, 3, 3); box(col, 11, 14, 3, 3); box('#0b0810', 9, 15, 2, 1); }
+    else if (shape === 'SCARF') { box(col, 4, 13, 12, 3); box(col, 11, 16, 3, 4); box('#f4f0d8', 11, 18, 3, 1); }
+    else { box(col, 7, 14, 1, 2); box(col, 12, 14, 1, 2); box(col, 8, 15, 4, 1); box('#ffd020', 8, 16, 4, 4); }
+  }
+  /* the picture on a shop card: the thing itself, worn by a plain gorilla or chimp */
+  const cardPics = new Map();
+  function icon(slot, n, chimp) {
+    const key = slot + ':' + n + ':' + (chimp ? 1 : 0); let url = cardPics.get(key); if (url) return url;
+    const look = [chimp ? 3 : 0, chimp ? 2 : 0, 1, 0, 0]; look[slot] = n;
+    cardPics.set(key, url = face(look, chimp)); return url;
   }
   const swatch = (i, v, chimp) => (i < 2 ? '<i style="background:' + css(i ? (chimp && !v ? [0.11, 0.12, 0.19] : PANTSES[v]) : (chimp ? CHIMP_FURS : FURS)[v][0]) + '"></i>' : '');
   /* my own chimp is drawn by app.js, between these two */
@@ -1180,5 +1278,5 @@ window.HeistUI = (() => {
     if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % H.chimps.length : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get busy() { return started && !inMenu && !!H && H.phase === 'play'; }, get online() { return online && !inMenu; }, get aiming() { return started && !inMenu && !cine && !voting && !!H && H.phase === 'play' && !(H.hold > 0); }, get foggy() { return !!H && !inMenu && (H.mode === 'blackout' || Features.foggy(H)); }, get dark() { return !!H && !inMenu && H.mode === 'blackout'; }, get H() { return H; }, begin, get started() { return started; } };
+  return { icon, slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get busy() { return started && !inMenu && !!H && H.phase === 'play'; }, get online() { return online && !inMenu; }, get aiming() { return started && !inMenu && !cine && !voting && !!H && H.phase === 'play' && !(H.hold > 0); }, get foggy() { return !!H && !inMenu && (H.mode === 'blackout' || Features.foggy(H)); }, get dark() { return !!H && !inMenu && H.mode === 'blackout'; }, get H() { return H; }, begin, get started() { return started; } };
 })();

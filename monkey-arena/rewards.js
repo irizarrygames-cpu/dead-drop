@@ -7,12 +7,13 @@ const store = {
   get(k) { try { return JSON.parse(root.localStorage.getItem(k)); } catch (e) { return mem[k] || null; } },
   set(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { mem[k] = v; } }
 };
+const Cos = typeof module !== 'undefined' ? require('./cosmetics.js') : root.Cosmetics;
 const fresh = () => ({ coins: 0, xp: 0, streak: 0, best: 0, games: 0, owned: [], awards: [], season: {}, stats: {} });
 let data = null;
 function load() {
   if (data) return data;
   const v = store.get('bh_save'), d = fresh();
-  if (v && typeof v === 'object') { for (const k of ['coins', 'xp', 'streak', 'best', 'games']) d[k] = Math.max(0, Math.min(1e7, v[k] | 0)); if (Array.isArray(v.owned)) d.owned = v.owned.filter(x => typeof x === 'string').slice(0, 400); if (Array.isArray(v.awards)) d.awards = v.awards.filter(x => typeof x === 'string'); if (v.season && typeof v.season === 'object') d.season = v.season; if (v.stats && typeof v.stats === 'object') for (const k of Object.keys(v.stats).slice(0, 60)) d.stats[k] = Math.max(0, Math.min(1e7, v.stats[k] | 0)); }
+  if (v && typeof v === 'object') { for (const k of ['coins', 'xp', 'streak', 'best', 'games']) d[k] = Math.max(0, Math.min(1e7, v[k] | 0)); if (Array.isArray(v.owned)) d.owned = v.owned.filter(x => typeof x === 'string').slice(0, 2000); if (Array.isArray(v.awards)) d.awards = v.awards.filter(x => typeof x === 'string'); if (v.season && typeof v.season === 'object') d.season = v.season; if (v.stats && typeof v.stats === 'object') for (const k of Object.keys(v.stats).slice(0, 60)) d.stats[k] = Math.max(0, Math.min(1e7, v.stats[k] | 0)); }
   else {          /* the first time: whatever you were already wearing stays yours */
     for (const [key, side] of [['bh_look', 'g'], ['bh_chimp', 'c']]) { const look = store.get(key); if (Array.isArray(look)) look.forEach((n, slot) => { if (price(side, slot, n | 0)) d.owned.push(side + slot + ':' + (n | 0)); }); }
   }
@@ -26,8 +27,10 @@ const FREE = [3, 3, 2, 2, 1, 99, 1], COST = [120, 80, 100, 150, 90, 0, 120];
 const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
 /* furs 8 to 11 cannot be bought: you win them by playing in their season */
 const seasonFur = (slot, n) => (slot === 0 && n >= 8 ? SEASONS[n - 8] : null);
-const price = (side, slot, n) => (seasonFur(slot, n) || n < FREE[slot] ? 0 : COST[slot] + (n - FREE[slot]) * 30);
-const owns = (side, slot, n) => (seasonFur(slot, n) ? load().owned.includes(side + slot + ':' + n) : n < FREE[slot] || load().owned.includes(side + slot + ':' + n));
+const price = (side, slot, n) => (Cos.item(slot, n) ? Cos.item(slot, n).price : seasonFur(slot, n) || n < FREE[slot] ? 0 : COST[slot] + (n - FREE[slot]) * 30);
+/* one of the new things is bought once and then worn by your gorilla and your chimp alike */
+const owns = (side, slot, n) => (Cos.item(slot, n) ? load().owned.includes('g' + slot + ':' + n) || load().owned.includes('c' + slot + ':' + n)
+  : seasonFur(slot, n) ? load().owned.includes(side + slot + ':' + n) : n < FREE[slot] || load().owned.includes(side + slot + ':' + n));
 function buy(side, slot, n) {
   const d = load(); if (owns(side, slot, n) || seasonFur(slot, n)) return false;
   const c = price(side, slot, n); if (d.coins < c) return false;

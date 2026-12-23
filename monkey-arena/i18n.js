@@ -438,6 +438,19 @@ MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروف�
 Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
 Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
+WEARING|穿戴中|पहना हुआ|PUESTO|PORTÉ|مرتدى|পরা আছে|USANDO
+OWNED|已拥有|तुम्हारा|TUYO|À TOI|لديك|তোমার|SEU
+WEAR|穿上|पहनो|PONER|PORTER|ارتدِ|পরো|USAR
+ALL|全部|सब|TODO|TOUT|الكل|সব|TUDO
+MINE|我的|मेरे|MÍOS|À MOI|ملكي|আমার|MEUS
+MORE|更多|और|MÁS|PLUS|المزيد|আরও|MAIS
+TRYING ON|试穿中|आज़मा रहे हो|PROBANDO|À L’ESSAI|تجربة|পরে দেখছ|PROVANDO
+{0} more coins to buy|还差 {0} 金币|{0} सिक्के और चाहिए|Faltan {0} monedas|Encore {0} pièces|تحتاج {0} عملة أخرى|আরও {0} কয়েন লাগবে|Faltam {0} moedas
+COMMON|普通|साधारण|COMÚN|COMMUN|عادي|সাধারণ|COMUM
+RARE|稀有|दुर्लभ|RARO|RARE|نادر|বিরল|RARO
+EPIC|史诗|महान|ÉPICO|ÉPIQUE|ملحمي|মহাকাব্যিক|ÉPICO
+LEGENDARY|传说|पौराणिक|LEGENDARIO|LÉGENDAIRE|أسطوري|কিংবদন্তি|LENDÁRIO
+MYTHIC|神话|मिथक|MÍTICO|MYTHIQUE|خرافي|পৌরাণিক|MÍTICO
 OLD PHONE MODE|旧手机模式|पुराना फ़ोन मोड|MODO TELÉFONO VIEJO|MODE VIEUX TÉLÉPHONE|وضع الهاتف القديم|পুরনো ফোন মোড|MODO CELULAR ANTIGO
 KEEP PLAYING|继续玩|खेलते रहो|SEGUIR JUGANDO|CONTINUER|واصل اللعب|খেলতে থাকো|CONTINUAR
 YES, LEAVE|是的，离开|हाँ, छोड़ो|SÍ, SALIR|OUI, QUITTER|نعم، غادر|হ্যাঁ, ছাড়ো|SIM, SAIR

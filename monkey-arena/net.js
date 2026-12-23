@@ -9,7 +9,8 @@ const vec = v => (Array.isArray(v) && v.length === 3 && v.every(x => typeof x ==
 const nameOk = n => String(n || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16) || 'chimp';
 /* all that strangers can say to each other */
 const QUICK = ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol'];
-const lookOk = a => (Array.isArray(a) ? a.slice(0, 7).map(v => v & 15) : null);
+const Cos = typeof module !== 'undefined' ? require('./cosmetics.js') : root.Cosmetics, MOST = [...Cos.COUNTS, 4, 5];
+const lookOk = a => (Array.isArray(a) ? a.slice(0, 7).map((v, i) => (Number.isInteger(v) && v >= 0 && v < MOST[i] ? v : 0)) : null);
 const FLAGS = ['grounded', 'sliding', 'climbing', 'braced'];
 const packP = p => ({ p: p.pos.map(r2), v: p.vel.map(r2), f: r2(p.face), x: (p.grounded ? 1 : 0) | (p.sliding ? 2 : 0) | (p.climbing ? 4 : 0), r: r2(p.roll), h: r2(p.hurt), s: r2(p.stride), a: r2(p.airT), pl: r2(p.pull), fl: r2(p.flip), w: p.wall && p.climbing ? [p.wall.n, p.wall.top] : 0 });
 function unpackP(p, d, jump) {

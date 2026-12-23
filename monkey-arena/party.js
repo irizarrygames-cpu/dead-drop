@@ -60,12 +60,13 @@ async function channel(name, onMessage, onClose) {
 }
 
 /* ---------- how your gorilla looks: fur, pants, face, hat, neck ---------- */
-const LOOK_N = [12, 6, 4, 6, 3, 4, 5];          /* the last one is a chimp's knack: all-rounder, fast, strong, sneaky */
+const Shop = typeof Cosmetics !== 'undefined' ? Cosmetics : typeof require === 'function' ? require('./cosmetics.js') : { COUNTS: [12, 6, 4, 6, 3] };
+const LOOK_N = [...Shop.COUNTS, 4, 5];          /* the last one is a chimp's knack: all-rounder, fast, strong, sneaky */
 const cleanLook = a => LOOK_N.map((n, i) => { const v = Array.isArray(a) ? a[i] | 0 : 0; return v >= 0 && v < n ? v : 0; });
 const savedLook = key => { try { return cleanLook(JSON.parse(localStorage.getItem(key))); } catch (e) { return cleanLook(); } };
 /* what you actually have on: in the locker you may try anything, in a match only what is yours */
 const trying = () => typeof Menu !== 'undefined' && Menu.page === 'locker' && typeof HeistUI !== 'undefined' && HeistUI.inMenu;
-const dressed = (key, side) => { const l = savedLook(key); return typeof Rewards === 'undefined' || trying() ? l : Rewards.wearable(l, side); };
+const dressed = (key, side) => { const l = savedLook(key); if (trying()) return (Menu.tryOn && Menu.tryOn(key)) || l; return typeof Rewards === 'undefined' ? l : Rewards.wearable(l, side); };          /* in the locker you see what you are trying on */
 const myLook = () => dressed('bh_look', 'g'), myChimp = () => dressed('bh_chimp', 'c');          /* your gorilla, your chimp */
 
 /* nicknames for matches with strangers: made from a player's id, so nobody types anything personal */

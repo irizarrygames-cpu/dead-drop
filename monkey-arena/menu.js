@@ -79,6 +79,62 @@ window.Menu = (() => {
     store.set('bh_room', r); tell();
   }
 
+  /* ---------- the locker and shop: a picture for everything; tap what you own to wear it, tap anything else to try it on ---------- */
+  const OLD_NAMES = [
+    { g: ['CHARCOAL', 'SILVER', 'SNOW', 'CHESTNUT', 'CRIMSON', 'SAPPHIRE', 'JUNGLE', 'PLUM', 'FROST', 'BLOSSOM', 'SUNSHINE', 'HARVEST'], c: ['BROWN', 'GOLDEN', 'CHARCOAL', 'SNOW', 'SILVER', 'CRIMSON', 'SAPPHIRE', 'BUBBLEGUM', 'FROST', 'BLOSSOM', 'SUNSHINE', 'HARVEST'] },
+    { g: ['CLASSIC', 'RED', 'BLUE', 'GREEN', 'GOLD', 'PINK'], c: ['TEAM COLOUR', 'RED', 'BLUE', 'GREEN', 'GOLD', 'PINK'] },
+    { g: ['RED EYES', 'SHADES', 'GOLD SHADES', 'VISOR'], c: ['SHADES', 'BARE EYES', 'GOLD SHADES', 'VISOR'] },
+    { g: ['NO HAT', 'CROWN', 'CAP', 'HEADPHONES', 'HORNS', 'PARTY HAT'] },
+    { g: ['NOTHING', 'GOLD CHAIN', 'RED TIE'] }];
+  const PARTS = ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK'];
+  let part_ = 3, mineOnly = false, picked = null, preview = {};
+  const sideKey = () => (who === 'chimp' ? ['bh_chimp', 'c'] : ['bh_look', 'g']);
+  const worn = () => { const [key, side] = sideKey(); return Rewards.wearable(cleanLook(store.get(key)), side); };
+  const tryOn = key => preview[key] || null;
+  const nameOf = n => { const it = Cosmetics.item(part_, n); if (it) return it.name; const names = OLD_NAMES[part_]; return (who === 'chimp' && names.c ? names.c : names.g)[n]; };
+  const tierOf = n => { const it = Cosmetics.item(part_, n); if (it) return it.tier; const p = Rewards.price(sideKey()[1], part_, n); return p === 0 ? 0 : p < 200 ? 0 : 1; };
+  function wearIt(n) { const [key] = sideKey(), look = worn(); look[part_] = n; store.set(key, look); delete preview[key]; }
+  function tapItem(n) {
+    const [key, side] = sideKey(); picked = n;
+    if (Rewards.owns(side, part_, n)) { wearIt(n); beep(900, 1300, 0.07, 'square', 0.05); } else { const look = worn(); look[part_] = n; preview[key] = look; beep(500, 700, 0.06, 'square', 0.04); }
+  }
+  function card(n) {
+    const [, side] = sideKey(), own = Rewards.owns(side, part_, n), on = worn()[part_] === n, season = Rewards.seasonFur(part_, n), tier = Cosmetics.TIERS[tierOf(n)];
+    const tag = on ? '<em class="on">✔ ' + T('WEARING') + '</em>' : own ? '<em class="own">' + T('OWNED') + '</em>' : season ? '<em class="own">🔒 ' + T(SEASON_NAMES[season]) + '</em>' : '<em class="cost">' + Rewards.price(side, part_, n) + '</em>';
+    return '<button class="card' + (on ? ' on' : '') + (picked === n ? ' sel' : '') + '" style="--tier:' + tier.css + '" data-a="it:' + n + '"><img alt="" data-i="' + n + '"><b>' + esc(nameOf(n)) + '</b>' + tag + '</button>';
+  }
+  /* a picture takes a moment to draw: the first screenful at once, the rest a few at a time, so the page never stalls */
+  let painting = 0;
+  function paintCards(grid) {
+    const todo = [...grid.querySelectorAll('img[data-i]')], chimp = who === 'chimp', slot = part_; clearTimeout(painting);
+    const some = count => { for (const img of todo.splice(0, count)) { img.src = HeistUI.icon(slot, +img.dataset.i, chimp); img.removeAttribute('data-i'); } if (todo.length) painting = setTimeout(() => some(8), 16); };
+    some(24);
+  }
+  /* what you have picked, and the one button that matters for it */
+  function bar() {
+    const [, side] = sideKey(), n = picked === null ? worn()[part_] : picked, own = Rewards.owns(side, part_, n), season = Rewards.seasonFur(part_, n), tier = Cosmetics.TIERS[tierOf(n)], coins = Rewards.load().coins;
+    let act;
+    if (own) act = worn()[part_] === n ? '<button class="go done" data-a="it:' + n + '">✔ ' + T('WEARING') + '</button>' : '<button class="go" data-a="it:' + n + '">' + T('WEAR') + '</button>';
+    else if (season) act = '<p class="lock">' + T('Win 3 matches in {0} to earn it', T(SEASON_NAMES[season])) + '</p>';
+    else { const price = Rewards.price(side, part_, n); act = coins >= price ? '<button class="go buy" data-a="getit">' + T('BUY') + ' · ' + price + '</button>' : '<p class="lock">' + T('{0} more coins to buy', price - coins) + '</p>'; }
+    return '<div class="shopbar" style="--tier:' + tier.css + '"><img alt="" src="' + HeistUI.icon(part_, n, who === 'chimp') + '"><span><b>' + esc(nameOf(n)) + '</b><small>' + T(tier.name) + (own ? '' : ' · ' + T('TRYING ON')) + '</small></span>' + act + '</div>';
+  }
+  function shopPage() {
+    const [, side] = sideKey(), chimp = who === 'chimp';
+    let h = '<p>' + T('LOCKER ROOM') + ' · <span class="coins">' + Rewards.load().coins + ' ' + T('COINS') + '</span></p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>';
+    h += '<div class="tabs">' + PARTS.map((n, i) => '<button data-a="tab:' + i + '"' + (part_ === i ? ' class="on"' : '') + '>' + T(n) + '</button>').join('') + '<button data-a="tab:9"' + (part_ === 9 ? ' class="on"' : '') + '>' + T('MORE') + '</button></div>';
+    if (part_ === 9) {
+      const look = worn();
+      h += (chimp ? [5, 6] : []).map(i => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + T(i === 5 ? 'KNACK' : 'DANCE') + ' <small>' + (i === 5 ? T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) : T(['CHEER', 'FLEX', 'HANDSTAND', 'SHADES', 'DISCO'][look[6]])) + '</small></span><button data-a="k:' + i + ':1">▶</button></div>' + (Rewards.owns(side, i, look[i]) ? '' : '')).join('')
+        + '<button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="book">' + T('ITEM BOOK') + '</button>';
+    } else {
+      const cost = n => (Rewards.seasonFur(part_, n) && !Rewards.owns(side, part_, n) ? 1e9 : Rewards.price(side, part_, n));          /* cheapest first; the ones only winning gets you, last */
+      const all = Array.from({ length: LOOK_N[part_] }, (_, n) => n), list = mineOnly ? all.filter(n => Rewards.owns(side, part_, n)) : all.slice().sort((a, b) => cost(a) - cost(b) || a - b);
+      h += '<div class="line filter"><button data-a="f:0"' + (mineOnly ? '' : ' class="on"') + '>' + T('ALL') + ' ' + all.length + '</button><button data-a="f:1"' + (mineOnly ? ' class="on"' : '') + '>' + T('MINE') + ' ' + all.filter(n => Rewards.owns(side, part_, n)).length + '</button></div><div class="shopgrid" data-k="' + who + part_ + (mineOnly ? 'm' : '') + '">' + list.map(card).join('') + '</div>' + bar();
+    }
+    return h + '<button data-a="main">' + T('BACK') + '</button>';
+  }
+
   let shownPage = '';
   function render() {
     const el = box(); let h = '<h1>BANANA<br>BANDITS</h1>';
@@ -128,8 +184,7 @@ window.Menu = (() => {
     } else if (page === 'modes') {
       h += '<p>' + T('MODES') + '</p><div class="modes">' + Modes.LIST.map(m => '<button data-a="m:' + m.id + '">' + T(m.name) + '<small>' + T(m.about) + (best(m.id) ? ' · ' + T('BEST {0}', best(m.id)) : '') + '</small></button>').join('') + '<button data-a="build">' + T('LEVEL BUILDER') + '<small>' + T('Make your own map and play it.') + '</small></button></div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'locker') {
-      const chimp = who === 'chimp', look = chimp ? myChimp() : myLook();
-      h += '<p>' + T('LOCKER ROOM') + ' · ' + Rewards.load().coins + ' ' + T('COINS') + '</p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>' + (chimp ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4]).map(i => { const n = ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK', 'KNACK', 'DANCE'][i], side = chimp ? 'c' : 'g'; return '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + HeistUI.swatch(i, look[i], chimp) + T(n) + ' <small>' + (i === 5 ? T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) : i === 6 ? T(['CHEER', 'FLEX', 'HANDSTAND', 'SHADES', 'DISCO'][look[6]]) : (look[i] + 1) + '/' + LOOK_N[i]) + '</small></span><button data-a="k:' + i + ':1">▶</button></div>' + (Rewards.owns(side, i, look[i]) ? '' : Rewards.seasonFur(i, look[i]) ? '<p class="lock">' + T('Win 3 matches in {0} to earn it', T(SEASON_NAMES[Rewards.seasonFur(i, look[i])])) + '</p>' : '<button class="buy" data-a="buy:' + i + '">' + T('BUY') + ' · ' + Rewards.price(side, i, look[i]) + '</button>'); }).join('') + '<div class="line"><button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="book">' + T('ITEM BOOK') + '</button><button data-a="main">' + T('BACK') + '</button></div>';
+      h += shopPage();
     } else if (page === 'friends') {
       if (busy) h += '<p>' + T('Looking for the room…') + '</p><button data-a="leave">' + T('CANCEL') + '</button>';
       else if (!Party.on) h += '<button class="big" data-a="create">' + T('CREATE ROOM') + '</button><p>' + T("or type a friend's room code") + '</p><div class="line"><input id="code" maxlength="5" placeholder="' + T('CODE') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">' + T('JOIN') + '</button></div><div class="line"><button data-a="pals">' + T('MY FRIENDS') + (Social.unreadAll() ? ' (' + Social.unreadAll() + ')' : '') + '</button><button data-a="rooms">' + T('OPEN ROOMS') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
@@ -147,10 +202,13 @@ window.Menu = (() => {
     }
     const asked = window.Social && Social.invite;
     const typing = document.activeElement && document.activeElement.id === 'dm';
+    if (page !== 'locker') { preview = {}; picked = null; }
+    el.classList.toggle('shop', page === 'locker');
+    const grid = el.querySelector('.shopgrid'), was = grid && [grid.dataset.k, grid.scrollTop];
     const at = shownPage === page ? el.scrollTop : 0; if (shownPage !== page) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }          /* a new page eases in; the same page redrawn stays still */
     shownPage = page;
     el.innerHTML = (asked && !Party.on ? '<div class="invite"><b>' + T('{0} INVITED YOU', asked.from) + '</b><div class="line"><button data-a="yes">' + T('JOIN') + '</button><button data-a="no">' + T('DECLINE') + '</button></div></div>' : '') + h + (msg ? '<p class="warn">' + T(msg) + '</p>' : '');
-    el.scrollTop = at; const box_ = el.querySelector('.talk'); if (box_) box_.scrollTop = box_.scrollHeight; if (typing) { const i = el.querySelector('#dm'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    el.scrollTop = at; const after = el.querySelector('.shopgrid'); if (after && was && after.dataset.k === was[0]) after.scrollTop = was[1]; if (after) paintCards(after); const box_ = el.querySelector('.talk'); if (box_) box_.scrollTop = box_.scrollHeight; if (typing) { const i = el.querySelector('#dm'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   }
   /* on a phone: go full screen and stay sideways, where the phone allows it (iPhones do not) */
   function fill() { if (!PHONE) return; try { const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) { /* not allowed here */ } }
@@ -219,7 +277,6 @@ window.Menu = (() => {
     if (a.startsWith('mute:')) { Social.mute(a.slice(5)); return render(); }
     if (a.startsWith('rep:')) { const name = a.slice(4), said = (HeistUI.H ? HeistUI.H.chat : []).filter(m => m.who === name).slice(-8).map(m => m.text).join(' | '); try { await Social.report(name, said); msg = 'Reported. Thank you!'; } catch (e) { msg = e.message; } return render(); }
     if (a === 'ranks') { page = 'ranks'; return ranks(); }
-    if (a.startsWith('buy:')) { const chimp = who === 'chimp', i = +a.slice(4), look = chimp ? myChimp() : myLook(); if (!Rewards.buy(chimp ? 'c' : 'g', i, look[i])) msg = 'Not enough coins yet. Play to earn more.'; else { beep(700, 1400, 0.3, 'triangle', 0.1); } return render(); }
     if (a === 'build') return Builder.open();
     if (a.startsWith('m:')) { fill(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginMode(a.slice(2)); return; }
     if (a === 'level') { store.set('bh_level', (level() + 1) % 3); return render(); }
@@ -229,8 +286,13 @@ window.Menu = (() => {
     if (a === 'rules') { page = 'rules'; return render(); }
     if (a.startsWith('r:')) { const [, k, d] = a.split(':'); turn(k, +d); return render(); }
     if (a === 'custom') { fill(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginCustom(); return; }
-    if (a.startsWith('w:')) { who = a.slice(2); return render(); }
-    if (a.startsWith('k:') || a === 'kr') { const chimp = who === 'chimp', look = chimp ? myChimp() : myLook(), [, i, d] = a.split(':'); if (a === 'kr') LOOK_N.forEach((n, k) => { look[k] = Math.random() * n | 0; }); else look[+i] = (look[+i] + +d + LOOK_N[+i]) % LOOK_N[+i]; store.set(chimp ? 'bh_chimp' : 'bh_look', look); return render(); }
+    if (a.startsWith('w:')) { who = a.slice(2); picked = null; preview = {}; return render(); }
+    if (a.startsWith('tab:')) { part_ = +a.slice(4); picked = null; preview = {}; return render(); }
+    if (a.startsWith('f:')) { mineOnly = a === 'f:1'; return render(); }
+    if (a.startsWith('it:')) { tapItem(+a.slice(3)); return render(); }
+    if (a === 'getit') { const [, side] = sideKey(); if (picked !== null && Rewards.buy(side, part_, picked)) { wearIt(picked); beep(700, 1400, 0.3, 'triangle', 0.1); } else msg = 'Not enough coins yet. Play to earn more.'; return render(); }
+    if (a.startsWith('k:')) { const [, i, d] = a.split(':'), look = worn(); look[+i] = (look[+i] + +d + LOOK_N[+i]) % LOOK_N[+i]; store.set(sideKey()[0], look); return render(); }
+    if (a === 'kr') { const [key, side] = sideKey(), look = worn(); for (let k = 0; k < 5; k++) { const mine = Array.from({ length: LOOK_N[k] }, (_, n) => n).filter(n => Rewards.owns(side, k, n)); look[k] = mine[Math.random() * mine.length | 0] || 0; } store.set(key, look); preview = {}; picked = null; return render(); }
     if (a === 'locker' || a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;
     else if (a.startsWith('l:')) { I18N.set(a.slice(2)); HeistUI.relabel(); page = 'main'; }
     else if (a === 'create') { fill(); return room(true); }
@@ -290,7 +352,7 @@ window.Menu = (() => {
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
   });
-  return { upload, level, key: newKey, get waiting() { return page === 'keys' && HeistUI.inMenu ? waiting : null; }, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
+  return { tryOn, upload, level, key: newKey, get waiting() { return page === 'keys' && HeistUI.inMenu ? waiting : null; }, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
 })();
 
 /* drag the phone's buttons to where your thumbs are */

@@ -691,6 +691,13 @@ function move(H, to, speed, dt) {
   const g = H.gorilla;
   if (!g.player && speed > 1) { const k = RULES.leash / Math.max(RULES.leash, Math.hypot(to[0], to[2])); to = [to[0] * k, 0, to[2] * k]; }          /* never after something beyond where he may go */
   if (!g.player && speed > 1) to = detour(H.L, g.pos, to, 2.1, g.pos[1] + 1.5, g.pos[1] + 5);          /* a person steers for themselves */
+  if (!g.player && speed > 1) {          /* walking and getting nowhere: strike off another way for a moment */
+    if (!(H.t < g.strayT)) {
+      if (!g.probe || dist(g.pos, g.probe) > 2 || H.t - g.seenAt > 0.3) { g.probe = g.pos.slice(); g.probeT = H.t; }
+      else if (H.t - g.probeT > 1.5) { g.strayT = H.t + 0.9; g.stray = H.rand() * TAU; g.probe = null; }
+    }
+    g.seenAt = H.t; if (H.t < g.strayT) { const f = ahead(g.stray, 9); to = [g.pos[0] + f[0], 0, g.pos[2] + f[1]]; }
+  }
   const want = faceTo(g.pos, to), d = dist(g.pos, to);
   g.face = wrap(g.face + clamp(wrap(want - g.face), -RULES.turn * dt, RULES.turn * dt));
   const go = d > 0.8 && Math.abs(wrap(want - g.face)) < 1.2 ? speed : 0, f = ahead(g.face, go);
@@ -701,7 +708,7 @@ function around(H) {          /* he goes round the big stuff */
   const g = H.gorilla;
   for (const b of H.L.boxes) {
     const x = clamp(g.pos[0], b.x0, b.x1), z = clamp(g.pos[2], b.z0, b.z1), dx = g.pos[0] - x, dz = g.pos[2] - z, q = Math.hypot(dx, dz);
-    if (q < 2.2 && q > 0.001 && b.y1 > g.pos[1] + 1.5 && b.y0 < g.pos[1] + 5) { g.pos[0] = x + dx / q * 2.2; g.pos[2] = z + dz / q * 2.2; }
+    if (q < 2.05 && q > 0.001 && b.y1 > g.pos[1] + 1.5 && b.y0 < g.pos[1] + 5) { g.pos[0] = x + dx / q * 2.05; g.pos[2] = z + dz / q * 2.05; }          /* a little less than the room his route keeps (2.1), or he walks into what he means to walk round */
   }
 }
 const wishOf = inp => { const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0), x = -sy * (inp.mz || 0) + cy * (inp.mx || 0), z = -cy * (inp.mz || 0) - sy * (inp.mx || 0), l = Math.hypot(x, z); return l > 0.2 ? [x / l, z / l] : null; };

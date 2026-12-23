@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612231800">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612231826">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -390,6 +390,21 @@ body.lite :is(#bunting,#votemap u,#rolldraw u,#edge){display:none!important}
 body.lite :is(#votemap,#rolldraw,#loadout) *{animation:none!important;transition:none!important}
 body.lite #votemap p i{animation:drain linear forwards!important}
 .tag i.dot{display:inline-block;width:9px;height:9px;margin-right:5px;background:#000;border:2px solid #fff;border-radius:50%;vertical-align:-1px}.tag i.dot.red{background:#ff2b1a}
+#menu.shop{width:min(500px,46vw)!important;max-width:none}
+#menu .tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}#menu .tabs button{padding:8px 1px!important;font-size:8px!important;min-width:0}
+#menu .filter button{padding:6px!important;font-size:8px!important}#menu .tabs button.on,#menu .filter button.on{background:#ffe14a!important;color:#14101f!important;text-shadow:none!important}
+#menu .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px;overflow:auto;max-height:44vh;min-height:110px;flex:none;padding:3px 3px 6px;touch-action:pan-y;align-content:start}
+#menu .shopgrid .card{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px!important;border:3px solid var(--tier)!important;background:#1b1530!important;min-width:0;box-shadow:none!important;content-visibility:auto;contain-intrinsic-size:100px}
+#menu .shopgrid .card img,#menu .shopbar img{width:46px;height:46px;image-rendering:pixelated}
+#menu .shopgrid .card b{font-weight:400;font-size:6.5px;line-height:1.35;min-height:2.7em;display:flex;align-items:center;text-align:center;color:#fff}
+#menu .shopgrid .card em{font-style:normal;font-size:7px;padding:2px 4px;color:#fff}#menu .shopgrid .card em.on{background:#1f9a4a}#menu .shopgrid .card em.own{background:#3a2b63}#menu .shopgrid .card em.cost{color:#ffe14a}
+#menu .shopgrid .card em.cost::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#ffe14a;margin-right:3px}
+#menu .shopgrid .card.on{background:#12331f!important}#menu .shopgrid .card.sel{outline:3px solid #fff;outline-offset:1px}
+#menu .shopbar{display:flex;align-items:center;gap:8px;background:#0b0810e8;border:3px solid var(--tier);padding:6px 8px;text-align:left}
+#menu .shopbar span{flex:1;min-width:0}#menu .shopbar b{display:block;font-weight:400;font-size:9px;line-height:1.4}#menu .shopbar small{font-size:7px;color:var(--tier)}
+#menu .shopbar .go{width:auto;padding:9px 12px!important;font-size:10px!important;background:#1f7a3f!important}#menu .shopbar .go.buy{background:#a8720a!important}#menu .shopbar .go.done{background:#3a2b63!important}
+#menu .shopbar .lock{margin:0;font-size:7px;max-width:130px}
+@media (max-height:500px){#menu.shop{width:min(430px,58vw)!important}#menu.shop h1{display:none}#menu.shop>p{margin:0}#menu .shopgrid{max-height:34vh;min-height:90px}#menu .shopgrid .card img{width:34px;height:34px}#menu .shopbar img{width:30px;height:30px}#menu .tabs button{padding:5px 1px!important;font-size:6.5px!important}#menu.shop .line button{padding:5px!important}}
 #votemap .again{flex:none;align-self:center;margin-top:8px;padding:9px 18px;font:400 11px 'ArenaPixel',monospace;color:#fff;background:#3a2b63;border:3px solid #0b0810;cursor:pointer}body.sys #votemap .again{font-family:'ArenaPixel',system-ui,sans-serif}
 /* the level builder */
 #builder{display:none;position:fixed;inset:0;z-index:20;background:#141022;color:#fff;font:400 10px 'ArenaPixel',monospace;gap:10px;padding:10px;box-sizing:border-box;align-items:stretch;justify-content:center}
@@ -456,6 +471,7 @@ body.replaying #top,body.replaying #tags,body.replaying #mid,body.replaying #cha
 <script src="features.js"></script>
 <script src="modes.js"></script>
 <script src="heist.js"></script>
+<script src="cosmetics.js"></script>
 <script src="rewards.js"></script>
 <script src="party.js"></script>
 <script src="net.js"></script>
