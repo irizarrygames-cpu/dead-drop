@@ -128,6 +128,7 @@ window.HeistUI = (() => {
 
   /* the round begins: everyone to their places */
   function go(seed, theme) {
+    frames = []; clip = null; clipRank = 0; clipDue = 0; if (replay) { replay = null; document.body.classList.remove('replaying'); }
     halt = false; paid = null; tally.gold = tally.golden = false;
     if (rolling) { clearInterval(rolling); rolling = null; } el.roll.style.display = 'none';
     cine = null; inMenu = false; started = true; document.body.classList.remove('cine', 'menu'); newMap(seed, theme); relabel(); el.screen.style.display = 'none'; Menu.close(); document.body.classList.toggle('randoms', randoms);
@@ -551,10 +552,11 @@ window.HeistUI = (() => {
   const canTrick = () => H && H.phase === 'play' && me && me.id >= 0 && !inMenu && !cine;
   const doPeel = () => { if (!canTrick() || me.state !== 'alive') return; wake(); if (online) session.peel(yaw); else Heist.peel(H, me.id, yaw); };
   const doPing = n => { if (!canTrick()) return; wake(); if (online) session.ping(n); else Heist.ping(H, me.id, n); };
-  function key(e) {
+  function key(e, code) {
+    code = code || e.code;
     if (e.target && e.target.tagName === 'INPUT') return true;
     if (inMenu) return true;
-    if (!kong() && (e.code === 'KeyG' || e.code === 'KeyZ' || e.code === 'KeyX')) { if (!e.repeat) { if (e.code === 'KeyG') doPeel(); else doPing(e.code === 'KeyZ' ? 0 : 1); } return true; }
+    if (!kong() && (code === 'KeyG' || code === 'KeyZ' || code === 'KeyX')) { if (!e.repeat) { if (code === 'KeyG') doPeel(); else doPing(code === 'KeyZ' ? 0 : 1); } return true; }
     const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (n) { e.preventDefault(); if (!e.repeat) { if (+n[1] <= 2) useTool(+n[1] - 1); else useSlot(+n[1] - 3); } return true; }
     if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (H.phase !== 'play' && el.screen.style.display !== 'none') { if (!guest()) again(); return true; } openSay(true); return true; }
     return false;
@@ -581,7 +583,11 @@ window.HeistUI = (() => {
   function beginRoom() { if (!Party.host) return; wake(); randoms = Party.random; if (randoms && !cast) newCast(); startRound(); }
   function leaveRoom() { stopVote(); own = false; online = false; randoms = false; cast = null; session.stop(); Party.leave(); }
   function toMenu() { stopVote(); own = false; randoms = false; cast = null; document.body.classList.remove('randoms'); if (rolling) { clearInterval(rolling); clearTimeout(rolling); rolling = null; } if (el.roll) el.roll.style.display = 'none'; if (online || Party.on) leaveRoom(); document.body.classList.remove('gor'); started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); closeSay(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); Menu.open(); }
-  function card(html, button, go) { el.screen.style.display = 'flex'; el.screen.innerHTML = '<div class="card">' + html + '<div class="row2"><button data-go>' + button + '</button><button data-menu>' + tr('MENU') + '</button></div></div>'; const b = el.screen.querySelector('[data-go]'); if (go) b.addEventListener('click', go); else b.disabled = true; el.screen.querySelector('[data-menu]').addEventListener('click', toMenu); }
+  function replayButton() {
+    const row = el.screen.querySelector('.row2'); if (!row || !clip || clip.length < 20 || row.querySelector('[data-replay]')) return;
+    const b = document.createElement('button'); b.textContent = tr('REPLAY'); b.dataset.replay = '1'; b.addEventListener('click', e => { e.stopPropagation(); startReplay(); }); row.appendChild(b);
+  }
+  function card(html, button, go) { queueMicrotask(replayButton); el.screen.style.display = 'flex'; el.screen.innerHTML = '<div class="card">' + html + '<div class="row2"><button data-go>' + button + '</button><button data-menu>' + tr('MENU') + '</button></div></div>'; const b = el.screen.querySelector('[data-go]'); if (go) b.addEventListener('click', go); else b.disabled = true; el.screen.querySelector('[data-menu]').addEventListener('click', toMenu); }
   function results() {
     const won = (H.phase === 'won') !== kong(); keepBest();
     if (H.mode && H.mode !== 'double') {
@@ -624,6 +630,7 @@ window.HeistUI = (() => {
 
   /* one tick of the match; false means nothing moved */
   function step(dt) {
+    if (replay) { playReplay(dt); return false; }
     if (!started || halt) return false;
     if (!online && portrait()) return false;          /* phone held upright: the game waits */
     for (const o of others) o.prev = o.c.G.p.pos.slice(); gor.prev = H.gorilla.pos.slice();
@@ -646,6 +653,7 @@ window.HeistUI = (() => {
     }
     if (online) { session.update(dt, { toss: latch > 0, yaw: inp.yaw, emote: emote ? emote.i : null, keys: keysNow && Object.assign({}, keysNow, Object.fromEntries(Object.keys(held).map(k => [k, held[k] > 0]))) }); if (guest() && H.phase !== 'play' && !overAt && !cine && !me.ended) { me.ended = true; if (!events.some(e => e.k === H.phase)) events.push({ k: H.phase }); } }
     for (const e of events) { if (e.k === H.phase && guest()) me.ended = true; react2(e); }
+    tape(dt, events);
     for (const o of others) if (o.c.player && o.c.emote !== o.em) { o.em = o.c.emote; o.shown.emote = o.em === null || o.em === undefined ? null : { i: o.em, at: clock }; }
     if (kong()) { const q = me.G.p; q.pos = H.gorilla.pos.slice(); q.vel = [0, 0, 0]; q.grounded = false; }          /* ride along: sounds and nearness are measured from him */
     return true;
@@ -697,8 +705,8 @@ window.HeistUI = (() => {
     else if (e.k === 'roar') { reveal = clock + 5; const loud = 0.45 * near(e.pos) + 0.08; beep(130, 45, 1.3, 'sawtooth', loud); beep(97, 38, 1.4, 'square', loud * 0.6); shake = Math.max(shake, near(e.pos)); show(tr(kong() ? 'ROAR! YOU CAN SEE THEM' : 'ROAR! HE CAN SEE YOU')); Music.roar(Math.min(1, loud * 1.8 + 0.25), 1); }
     else if (e.k === 'slam') { const loud = near(e.pos); beep(90, 28, 0.6, 'sine', 0.6 * loud + 0.05); beep(160, 40, 0.3, 'square', 0.15 * loud); shake = Math.max(shake, 1.3 * loud); rings.push({ pos: e.pos, r: e.r, t: 0 }); burst(e.pos, 30, 'dust', e.r * 1.6, 2, 0.7); burst(e.pos, 14, 'stone', 9, 8, 0.8); }
     else if (e.k === 'swing') { beep(420, 90, 0.25, 'sawtooth', 0.14 * near(e.pos)); }
-    else if (e.k === 'smack' || e.k === 'thrown') { beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); if (mineToo) { shake = 1; show(tr(e.k === 'thrown' ? 'YEET!' : 'BONK!')); } else if (kong()) show(tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
-    else if (e.k === 'squash') { Music.screech(mineToo ? 0.6 : 0.4 * near(e.pos), 2); Music.roar(0.35 * near(e.pos), 0.2); beep(110, 30, 0.5, 'sine', 0.4 * near(e.pos) + 0.05); burst(e.pos, 22, 'dust', 6, 3, 0.8); burst(e.pos, 8, 'spark', 4, 7, 0.9); if (mineToo) { shake = 1.2; show(H.final ? tr('KNOCKED OUT') : tr('SMASHED! BACK IN {0}', RULES.respawn)); } else show(tr('{0} GOT SMASHED', who.name)); }
+    else if (e.k === 'smack' || e.k === 'thrown') { beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); if (mineToo) { shake = 1; slowT = 0.3; show(tr(e.k === 'thrown' ? 'YEET!' : 'BONK!')); } else if (kong()) show(tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
+    else if (e.k === 'squash') { Music.screech(mineToo ? 0.6 : 0.4 * near(e.pos), 2); Music.roar(0.35 * near(e.pos), 0.2); beep(110, 30, 0.5, 'sine', 0.4 * near(e.pos) + 0.05); burst(e.pos, 22, 'dust', 6, 3, 0.8); burst(e.pos, 8, 'spark', 4, 7, 0.9); if (mineToo) { shake = 1.2; slowT = 0.5; show(H.final ? tr('KNOCKED OUT') : tr('SMASHED! BACK IN {0}', RULES.respawn)); } else show(tr('{0} GOT SMASHED', who.name)); }
     else if (e.k === 'spotted' && kong()) { /* his own senses */ }
     else if (e.k === 'spotted' && mineToo) { show(tr('HE SEES YOU!')); Music.roar(0.5, 0.3); beep(880, 660, 0.18, 'square', 0.08); }
     else if (e.k === 'grabbed' && mineToo) { show(tr('HE GOT YOU!')); Music.roar(0.7, 0.55); Music.screech(0.5, 3); }
@@ -795,6 +803,28 @@ window.HeistUI = (() => {
     for (let i = 0; i < (Menu.page === 'locker' ? 0 : 22); i++) { const layer = i < 10 ? 0 : i < 17 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
   }
   let paid = null; const tally = { golden: false };
+  /* the last few seconds are always kept; the best thing that happened is saved for the end screen */
+  let frames = [], clip = null, clipRank = 0, clipDue = 0, replay = null, tapeT = 0;
+  const RANK = { score: 1, squash: 2, golden: 3, hat: 4, won: 5, lost: 5 };
+  function tape(dt, events) {
+    if ((tapeT -= dt) <= 0 && H.phase === 'play') { tapeT = 0.05; frames.push({ c: H.chimps.map(c => { const p = c.G.p; return [p.pos[0], p.pos[1], p.pos[2], p.face, p.vel[0], p.vel[2], p.stride, p.grounded ? 1 : 0, p.sliding ? 1 : 0, c.state === 'dead' ? 0 : 1, c.carry ? 1 : 0]; }), g: (q => [q.pos[0], q.pos[1], q.pos[2], q.face, q.vel[0], q.vel[2], q.stride, q.t, q.state, q.v])(H.gorilla) }); if (frames.length > 110) frames.shift(); }
+    for (const e of events) { const r = RANK[e.k]; if (r && r >= clipRank) { clipRank = r; clipDue = e.k === 'won' || e.k === 'lost' ? 0.01 : 1.2; } }
+    if (clipDue > 0 && (clipDue -= dt) <= 0) clip = frames.slice();
+  }
+  function startReplay() {
+    if (!clip || clip.length < 20 || replay) return; replay = { frames: clip, i: 0, t: 0, saved: cine, gor: Object.assign({}, H.gorilla), chimps: H.chimps.map(c => ({ pos: c.G.p.pos.slice(), vel: c.G.p.vel.slice(), face: c.G.p.face, state: c.state, carry: c.carry })) };
+    cine = null; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('replaying');
+  }
+  function endReplay() {
+    const r = replay; replay = null; cine = r.saved; Object.assign(H.gorilla, r.gor); H.chimps.forEach((c, i) => { const q = r.chimps[i]; Object.assign(c.G.p, { pos: q.pos, vel: q.vel, face: q.face }); c.state = q.state; c.carry = q.carry; });
+    document.body.classList.add('cine'); document.body.classList.remove('replaying'); el.screen.style.display = 'flex';
+  }
+  function playReplay(dt) {
+    replay.t += dt; const i = Math.floor(replay.t / 0.075); if (i >= replay.frames.length) { endReplay(); return; }          /* two thirds speed */
+    const f = replay.frames[i], q = f.g; Object.assign(H.gorilla, { pos: [q[0], q[1], q[2]], face: q[3], vel: [q[4], 0, q[5]], stride: q[6], t: q[7], state: q[8], v: q[9], hit: true }); gor.prev = [q[0], q[1], q[2]];
+    H.chimps.forEach((c, n) => { const a = f.c[n]; if (!a) return; Object.assign(c.G.p, { pos: [a[0], a[1], a[2]], face: a[3], vel: [a[4], 0, a[5]], stride: a[6], grounded: !!a[7], sliding: !!a[8], climbing: false, mantle: null, roll: 0, hurt: 0 }); c.state = a[9] ? 'alive' : 'dead'; c.carry = !!a[10]; });
+    for (const o of others) o.prev = o.c.G.p.pos.slice();
+  }
   /* one line under the result: what you earned */
   const earned = () => (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + tr(a.name) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
   function startCinema(won) {
@@ -820,6 +850,7 @@ window.HeistUI = (() => {
   }
   /* the camera: a slow circle, pushing in, looking up at them */
   function shot() {
+    if (replay) { const g = H.gorilla.pos, a = replay.t * 0.45; return { eye: [g[0] + Math.sin(a) * 19, g[1] + 11, g[2] + Math.cos(a) * 19], at: [g[0], g[1] + 3, g[2]] }; }
     if (inMenu && Menu.page === 'locker' && Menu.who === 'chimp') { const x = H.pile[0], y = H.pile[1], z = H.pile[2]; return { eye: [x - 0.6, y + 2.2, z + 2.6], at: [x - 1.5, y + 1.2, z - 2.6] }; }
     if (inMenu && Menu.page === 'locker') { const x = H.pile[0], y = H.pile[1], z = H.pile[2]; return { eye: [x - 1.5, y + 4.6, z + 9.5], at: [x - 3.6, y + 3.4, z - 2.6] }; }
     if (inMenu) {          /* he stands to the right, leaving the left for the buttons */
@@ -1029,7 +1060,7 @@ window.HeistUI = (() => {
     if (!Features.foggy(H)) for (const q of H.gorillas) if (!(kong() && q === H.gorilla)) dot(q.pos, '#ff4a36', 5);
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(W / 2, W / 2 - 6); g.lineTo(W / 2 + 4.5, W / 2 + 5); g.lineTo(W / 2 - 4.5, W / 2 + 5); g.fill();
   }
-  const miniOn = () => { try { return localStorage.getItem('bh_mini') !== 'off'; } catch (e) { return true; } };
+  const miniOn = () => Settings.get('mini');
   function unstack() {
     const placed = [];
     const shown = [...tags.values()].filter(t => t.style.display === 'block').map(t => ({ t, x: parseFloat(t.style.left), y: parseFloat(t.style.top), w: t.offsetWidth, h: t.offsetHeight })).sort((a, b) => b.y - a.y);
@@ -1096,6 +1127,8 @@ window.HeistUI = (() => {
     const lines = H.chat.filter(m => !Social.isMuted(m.who)).slice(-6), id = lines.length + ':' + (H.chat.length ? H.chat[H.chat.length - 1].at : 0);
     if (chatShown !== id) { chatShown = id; el.chat.innerHTML = lines.map(m => '<div data-who="' + esc(m.who) + '"><b style="color:' + m.col + '">' + esc(label(m.who)) + '</b> <bdi>' + esc(said(m)) + '</bdi></div>').join(''); }
   }
+  let slowT = 0;
+  const slow = dt => { if (slowT <= 0 || online) return 1; slowT -= dt; return 0.4; };
   let watchHeld = false;
   function nextWatch() { for (let i = 1; i <= H.chimps.length; i++) { const n = (watch + i) % H.chimps.length; if (n !== me.id && H.chimps[n].state !== 'dead') { watch = n; break; } } }
   /* a ghost watches a friend */
@@ -1104,5 +1137,5 @@ window.HeistUI = (() => {
     if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % H.chimps.length : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get foggy() { return !!H && !inMenu && Features.foggy(H); }, get H() { return H; }, begin, get started() { return started; } };
+  return { slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead', showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get foggy() { return !!H && !inMenu && Features.foggy(H); }, get H() { return H; }, begin, get started() { return started; } };
 })();

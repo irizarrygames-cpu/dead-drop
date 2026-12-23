@@ -94,5 +94,14 @@ window.Season = (() => {
     else { s.limb([0, 0.44, 0.03], [0, 0.48, 0.03], 0.45, 0.42, [0.93, 0.76, 0.32], 0, 11); s.limb([0, 0.48, 0.03], [0, 0.66, 0.03], 0.24, 0.19, [0.93, 0.76, 0.32], 0, 10); s.limb([0, 0.49, 0.03], [0, 0.55, 0.03], 0.25, 0.235, RED, 0, 10); }
   }
   if (typeof document !== 'undefined' && document.body) document.body.classList.add('season-' + id);
-  return { id, of, title, dress, air, decorate, hat };
+  /* the hour and the weather, drawn from the match: day, sunset, night or rain */
+  function sky(look, seed) {
+    const n = Math.abs(seed | 0) % 5, t = Object.assign({}, look), all = ['fog', 'sky', 'cloud', 'low', 'high', 'cap', 'stone', 'wall'];
+    const tint = (keys, to, k) => { for (const q of keys) if (t[q]) t[q] = mix(t[q], to, k); };
+    if (n === 1) { t.time = 'sunset'; tint(['sky'], [0.95, 0.35, 0.25], 0.55); tint(['fog', 'cloud'], [1, 0.55, 0.25], 0.45); tint(['low', 'high', 'cap', 'stone', 'wall'], [0.8, 0.4, 0.15], 0.14); }
+    if (n === 2) { t.time = 'night'; tint(all, [0.03, 0.04, 0.14], 0.48); t.stars = 1; t.moon = 1; }
+    if (n === 3) { t.time = 'rain'; tint(['sky', 'fog', 'cloud'], [0.3, 0.36, 0.44], 0.6); tint(['low', 'high', 'cap', 'stone', 'wall'], [0.12, 0.16, 0.22], 0.18); t.den = (t.den || 0.009) * 1.35; t.stars = 0; }
+    return t;
+  }
+  return { sky, id, of, title, dress, air, decorate, hat };
 })();

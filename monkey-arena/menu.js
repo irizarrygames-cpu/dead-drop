@@ -56,7 +56,10 @@ window.Menu = (() => {
   const level = () => { const v = store.get('bh_level'); return v === 0 || v === 2 ? v : 1; };          /* how good the computer gorilla is */
   const best = id => { const v = store.get('bh_best_' + id + (id === 'daily' ? '_' + Modes.today() : '')); return v ? Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0') : ''; };          /* survival: longest; daily: quickest today */
   const SEASON_NAMES = { winter: 'WINTER HOLIDAYS', spring: 'SPRING BLOOM', summer: 'SUMMER PARTY', autumn: 'SPOOKY HARVEST' };
-  let shown = null, board = null;
+  let shown = null, board = null, waiting = null;
+  const slider = (k, label, min, max) => '<label class="set"><span>' + T(label) + '</span><input type="range" data-s="' + k + '" min="' + min + '" max="' + max + '" step="0.05" value="' + Settings.get(k) + '"></label>';
+  const toggle = (k, label) => '<button data-a="t:' + k + '">' + T(label) + ': ' + T(Settings.get(k) ? 'ON' : 'OFF') + '</button>';
+  function newKey(code) { if (!waiting) return; const ok = code === 'Escape' || Settings.bind(waiting, code); if (!ok) msg = 'That key is taken by the game'; waiting = null; render(); }
   /* the leaderboard: only for people who are signed in, and only once the server has been set up */
   async function upload() { if (!Acc.session) return; const d = Rewards.load(); try { await Acc.api('/rest/v1/rpc/bh_submit', { method: 'POST', token: Acc.session.access_token, body: { p_wins: Acc.stats.wins, p_xp: d.xp, p_streak: d.best, p_survival: Math.round(store.get('bh_best_survival') || 0) } }); } catch (e) { /* not set up, or offline */ } }
   async function ranks() { board = null; render(); try { board = await Acc.api('/rest/v1/rpc/bh_top', { method: 'POST', body: {} }); if (!Array.isArray(board)) board = []; } catch (e) { board = 'off'; } if (page === 'ranks') render(); }          /* in someone else's room: what they have chosen */
@@ -80,7 +83,7 @@ window.Menu = (() => {
     const el = box(); let h = '<h1>BANANA<br>BANDITS</h1>';
     if (page === 'main') {
       const two = (a, b) => (a && b ? '<div class="line">' + a + b + '</div>' : a + b), btn = (a, text) => '<button data-a="' + a + '">' + text + '</button>', file = window.SS_FILE;
-      h += '<p class="season">' + T(Season.title) + '</p><button class="big" data-a="solo">' + T('PLAY') + '</button>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + btn('locker', T('LOCKER ROOM')) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS'))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
+      h += '<p class="season">' + T(Season.title) + '</p><button class="big" data-a="solo">' + T('PLAY') + '</button>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + two(btn('locker', T('LOCKER ROOM')), btn('settings', T('SETTINGS'))) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS'))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
         + '<button class="level" data-a="awards">' + T('LEVEL {0}', Rewards.level()) + ' · ' + T(Rewards.rank()) + ' · ' + Rewards.load().coins + ' ' + T('COINS') + '<small>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</small></button>'
         + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
@@ -91,6 +94,11 @@ window.Menu = (() => {
       h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + found + '/5</div><p>' + T('A match needs at least 2 players.') + '</p><p>' + T('The closest players with the best connection are picked first.') + '</p><div class="line"><button data-a="stopfind">' + T('CANCEL') + '</button><button data-a="solo">' + T('PLAY OFFLINE') + '</button></div>';
     } else if (page === 'rules') {
       h += rulesPage();
+    } else if (page === 'settings') {
+      h += '<p>' + T('SETTINGS') + '</p><div class="sets">' + slider('music', 'MUSIC', 0, 1) + slider('sfx', 'SOUNDS', 0, 1) + slider('sens', 'CAMERA SPEED', 0.5, 2.5) + (PHONE ? slider('size', 'BUTTON SIZE', 0.5, 1.4) : '') + '</div>'
+        + '<div class="line">' + toggle('low', 'LOW GRAPHICS') + toggle('blind', 'COLOUR-BLIND') + '</div>' + toggle('mini', 'MINI-MAP') + '<div class="line">' + (PHONE ? '<button data-a="layout">' + T('MOVE BUTTONS') + '</button>' : '<button data-a="keys">' + T('CHANGE KEYS') + '</button>') + '<button data-a="main">' + T('BACK') + '</button></div>';
+    } else if (page === 'keys') {
+      h += '<p>' + T(waiting ? 'Press the new key (ESC cancels)' : 'CHANGE KEYS') + '</p><div class="pals">' + Settings.ACTIONS.map(([n, d]) => '<div><b>' + T(n) + '</b><button data-a="k_:' + d + '"' + (waiting === d ? ' class="big"' : '') + '>' + esc(Settings.keyName(d)) + '</button></div>').join('') + '</div><div class="line"><button data-a="kreset">' + T('RESET') + '</button><button data-a="settings">' + T('BACK') + '</button></div>';
     } else if (page === 'pals') {
       h += '<p>' + T('MY FRIENDS') + '</p>';
       if (!Acc.name) h += '<p>' + T('Sign in to add friends.') + '</p><button data-a="account">' + T('SIGN UP / SIGN IN') + '</button>';
@@ -172,6 +180,12 @@ window.Menu = (() => {
     if (a === 'modes') { page = 'modes'; return render(); }
     if (a === 'book') { page = 'book'; return render(); }
     if (a === 'awards') { page = 'awards'; return render(); }
+    if (a === 'settings') { waiting = null; page = 'settings'; return render(); }
+    if (a === 'keys') { page = 'keys'; return render(); }
+    if (a.startsWith('t:')) { const k = a.slice(2); Settings.set(k, !Settings.get(k)); if (k === 'blind') Settings.apply(); return render(); }
+    if (a.startsWith('k_:')) { waiting = a.slice(3); return render(); }
+    if (a === 'kreset') { Settings.set('keys', {}); waiting = null; return render(); }
+    if (a === 'layout') { Layout.open(); return; }
     if (a !== 'rooms' && !a.startsWith('rjoin:')) Social.stopLooking();
     if (a === 'pals') return pals();
     if (a === 'padd' || a.startsWith('pyes:') || a.startsWith('pno:') || a.startsWith('pdel:')) {
@@ -218,7 +232,7 @@ window.Menu = (() => {
   addEventListener('DOMContentLoaded', () => {
     const el = box();
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.a) { wake(); beep(520, 700, 0.07, 'square', 0.04); click(b.dataset.a); } });
-    el.addEventListener('input', e => { if (e.target.id === 'pal') palName = e.target.value; if (e.target.id === 'code') code = e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (e.target.id === 'name') typed.name = e.target.value; if (e.target.id === 'pass') typed.pass = e.target.value; });
+    el.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.s) Settings.set(e.target.dataset.s, +e.target.value); if (e.target.id === 'pal') palName = e.target.value; if (e.target.id === 'code') code = e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (e.target.id === 'name') typed.name = e.target.value; if (e.target.id === 'pass') typed.pass = e.target.value; });
     el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'code') click('join'); if (e.key === 'Enter' && e.target.id === 'pass') click('in'); });
     document.getElementById('home').addEventListener('click', () => { stopFinding(); page = 'main'; HeistUI.toMenu(); });
     Party.onChange = () => { if (HeistUI.inMenu) render(); };
@@ -251,5 +265,22 @@ window.Menu = (() => {
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
   });
-  return { upload, level, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
+  return { upload, level, key: newKey, get waiting() { return page === 'keys' && HeistUI.inMenu ? waiting : null; }, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
+})();
+
+/* drag the phone's buttons to where your thumbs are */
+window.Layout = (() => {
+  const IDS = ['jump', 'slide', 'roll', 'throw', 'peel', 'ping'];
+  let from = null, bar = null;
+  function down(e) { const id = e.target.id; if (!IDS.includes(id)) return; e.preventDefault(); e.stopImmediatePropagation(); const p = Settings.get('pos')[id] || [0, 0]; from = { id, x: e.clientX - p[0], y: e.clientY - p[1] }; }
+  function move(e) { if (!from) return; const pos = Object.assign({}, Settings.get('pos')); pos[from.id] = [Math.max(-innerWidth + 60, Math.min(innerWidth - 60, e.clientX - from.x)), Math.max(-innerHeight + 60, Math.min(innerHeight - 60, e.clientY - from.y))]; Settings.set('pos', pos); }
+  const up = () => { from = null; };
+  function close() { document.body.classList.remove('layout'); if (bar) bar.remove(); bar = null; removeEventListener('pointerdown', down, true); removeEventListener('pointermove', move); removeEventListener('pointerup', up); }
+  function open() {
+    close(); document.body.classList.add('layout'); bar = document.createElement('div'); bar.id = 'layoutbar';
+    bar.innerHTML = '<p></p><button data-x="reset"></button><button data-x="done"></button>'; bar.querySelector('p').textContent = tr('Drag the buttons where you like them'); bar.children[1].textContent = tr('RESET'); bar.children[2].textContent = tr('DONE');
+    bar.addEventListener('click', e => { if (e.target.dataset.x === 'reset') Settings.set('pos', {}); if (e.target.dataset.x === 'done') close(); }); document.body.appendChild(bar);
+    addEventListener('pointerdown', down, true); addEventListener('pointermove', move); addEventListener('pointerup', up);
+  }
+  return { open, close };
 })();

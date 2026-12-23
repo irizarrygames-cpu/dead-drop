@@ -5,13 +5,15 @@ window.Music = (() => {
   let ac = null, out = null, music = null, echo = null, noise = null, crunch = null, timer = 0;
   let want = 'menu', now = '', step = 0, at = 0, loops = 0, on = true;
   try { on = localStorage.getItem('bh_music') !== 'off'; } catch (e) { /* storage blocked */ }
-  const LEVEL = 0.4, hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  const vol = k => (window.Settings ? window.Settings.get(k) : k === 'sfx' ? 1 : 0.8);
+  const loud = () => (on ? 0.5 * vol('music') : 0);
+  const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 
   function use(context) {
     if (ac || !context) return; ac = context;
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ac.destination);
-    out = ac.createGain(); out.gain.value = 1; out.connect(comp);          /* roars and screeches */
-    music = ac.createGain(); music.gain.value = on ? LEVEL : 0; music.connect(comp);
+    out = ac.createGain(); out.gain.value = vol('sfx'); out.connect(comp);          /* roars and screeches */
+    music = ac.createGain(); music.gain.value = loud(); music.connect(comp);
     echo = ac.createDelay(1); echo.delayTime.value = 0.23; const back = ac.createGain(), tone = ac.createBiquadFilter(); back.gain.value = 0.2; tone.type = 'lowpass'; tone.frequency.value = 2600; echo.connect(tone); tone.connect(back); back.connect(echo); tone.connect(music);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     crunch = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 256 - 1; crunch[i] = Math.tanh(x * 3.2); }
@@ -112,7 +114,7 @@ window.Music = (() => {
     for (const f of [78, 117, 81.5]) { const o = osc('sawtooth', f * 0.8, t, dur, shaper); o.frequency.linearRampToValueAtTime(f * 1.35, t + dur * 0.25); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + dur); }
     shaper.connect(rough); rough.connect(mouth); mouth.connect(g);
     hiss(t, dur, 'bandpass', 620, 1.1, vol * 0.3, out).frequency.exponentialRampToValueAtTime(280, t + dur);
-    music.gain.cancelScheduledValues(t); if (on && size > 0.5) { music.gain.setTargetAtTime(LEVEL * 0.35, t, 0.05); music.gain.setTargetAtTime(LEVEL, t + dur * 0.8, 0.25); }          /* the song ducks under a big one */
+    music.gain.cancelScheduledValues(t); if (on && size > 0.5) { music.gain.setTargetAtTime(loud() * 0.35, t, 0.05); music.gain.setTargetAtTime(loud(), t + dur * 0.8, 0.25); }          /* the song ducks under a big one */
   }
   /* a chimp: ooh, ooh, AAH */
   function screech(vol, cries) {
@@ -128,7 +130,8 @@ window.Music = (() => {
 
   return {
     use, roar, screech, drum, jingle, mood: m => { want = m; },
+    volume() { if (!ac) return; music.gain.setValueAtTime(loud(), ac.currentTime); out.gain.setValueAtTime(vol('sfx'), ac.currentTime); },
     get on() { return on; }, get playing() { return now; }, get wanted() { return want; },
-    toggle() { on = !on; try { localStorage.setItem('bh_music', on ? 'on' : 'off'); } catch (e) { /* storage blocked */ } if (music) { music.gain.cancelScheduledValues(ac.currentTime); music.gain.setValueAtTime(on ? LEVEL : 0, ac.currentTime); } return on; }
+    toggle() { on = !on; try { localStorage.setItem('bh_music', on ? 'on' : 'off'); } catch (e) { /* storage blocked */ } if (music) { music.gain.cancelScheduledValues(ac.currentTime); music.gain.setValueAtTime(loud(), ac.currentTime); } return on; }
   };
 })();

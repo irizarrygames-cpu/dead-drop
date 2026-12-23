@@ -311,7 +311,8 @@ function pose(p, t) {
     const s = Math.sin(p.stride), c = Math.cos(p.stride), k = clamp(speed / M.run, 0, 1);
     q.lean = -0.3 - k * 0.55 + c * 0.09 * k; q.head = 0.2 + k * 0.5 - c * 0.07; q.y = HIP - 0.04 + (0.5 + 0.5 * s) * 0.13 * k;          /* a smooth rise and fall */
     const fast = clamp((speed - M.run) / (M.sprint - M.run), 0, 1);          /* flat out: shoulders roll, elbows fly, head stays on the prize */
-    q.twist = Math.sin(p.stride - 0.2) * (0.09 + 0.13 * fast) * k; q.roll = c * (0.04 + 0.06 * fast) * k; q.headY = -q.twist * 0.8;
+    const bend = shown.was === undefined ? 0 : Math.atan2(Math.sin(p.face - shown.was), Math.cos(p.face - shown.was)); shown.was = p.face; shown.lean_ = lerp(shown.lean_ || 0, clamp(bend * 9, -1, 1) * fast, 0.12);          /* into the turn */
+    q.twist = Math.sin(p.stride - 0.2) * (0.09 + 0.13 * fast) * k; q.roll = c * (0.04 + 0.06 * fast) * k + shown.lean_ * 0.28; q.headY = -q.twist * 0.8;
     q.a = [[0.6 + s * (1.05 + 0.35 * fast) * k, 0.16 + Math.max(0, c) * 0.22 * fast], [0.6 + Math.sin(p.stride - 0.4) * (1.05 + 0.35 * fast) * k, 0.16 + Math.max(0, Math.cos(p.stride - 0.4)) * 0.22 * fast]]; q.e = [0.15 + Math.max(0, c) * 0.8, 0.15 + Math.max(0, Math.cos(p.stride - 0.4)) * 0.8];
     q.l = [0.5 - s * 0.95 * k, 0.5 - Math.sin(p.stride - 0.35) * 0.95 * k]; q.k = [-0.65 - Math.max(0, -c) * 1.1, -0.65 - Math.max(0, -c) * 1.1];
   } else {
@@ -366,7 +367,7 @@ function boom(vol) {
   if (!AC) return;
   beep(115, 38, 0.3, 'sine', vol); beep(70, 35, 0.34, 'triangle', vol * 0.7);
   if (!thud) { thud = AC.createBuffer(1, AC.sampleRate * 0.1, AC.sampleRate); const d = thud.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
-  const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = thud; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = vol * 1.6; src.connect(f); f.connect(g); g.connect(AC.destination); src.start();
+  const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = thud; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = vol * 1.6; src.connect(f); f.connect(g); g.connect(sfxOut()); src.start();
 }
 /* where the two fists are, on the chest's own measurements, k = which strike and how far through it */
 function beatHands(k) {
@@ -694,12 +695,19 @@ let drifting = null;
 function drawSeason(eye) {
   const q = Season.air, R = 30; drifting = drifting || q.col.map(c => part(s => s.box([0, 0, 0], [1, 0.4, 1], c, 6)));
   const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
-  for (let i = 0; i < (PHONE ? q.n >> 1 : q.n); i++) {
+  for (let i = 0; i < (Settings.get('low') ? 0 : PHONE ? q.n >> 1 : q.n); i++) {
     const x = wrap(i * 5.19 + Math.sin(clock * 0.9 + i) * 1.1, eye[0]), z = wrap(i * 13.43 + Math.cos(clock * 0.8 + i * 3) * 1.1, eye[2]), y = wrap(i * 2.33 + clock * q.fall * (0.8 + (i % 5) * 0.1), eye[1]);
     if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) < 2) continue;
     const k = q.size * (0.7 + (i % 4) * 0.2);
     draw(drifting[i % 2], chain(trans(x, y, z), ry(clock * 2 + i), rz(Season.id === 'winter' ? 0 : clock * 2.3 + i), scale(k, k, k)));
   }
+}
+/* rain: thin streaks falling fast */
+let drops = null;
+function drawRain(eye) {
+  if (T.time !== 'rain' || Season.id === 'winter') return; const R = 24; drops = drops || part(s => s.box([0, 0, 0], [0.025, 0.7, 0.025], [0.65, 0.78, 0.95], 6));
+  const wrap = (v, c) => c + ((((v - c + R / 2) % R) + R) % R) - R / 2;
+  for (let i = 0; i < (Settings.get('low') ? 60 : PHONE ? 150 : 320); i++) { const x = wrap(i * 3.97, eye[0]), z = wrap(i * 9.61, eye[2]), y = wrap(i * 1.71 - clock * 22 * (0.85 + (i % 4) * 0.1), eye[1]); if (Math.hypot(x - eye[0], z - eye[2]) > 1.2) draw(drops, trans(x, y, z)); }
 }
 function drawMotes(eye) {
   const th = G.L.theme, [col, fall, size] = MOTES[th], m = motes[th] || (motes[th] = part(s => s.box([0, 0, 0], [1, 0.35, 0.8], col, 4))), R = 26;
@@ -730,22 +738,25 @@ if (HUI) HUI.init();
 function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (Arena.MAPS.includes(asked)) return asked; const rest = Arena.MAPS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
 const nextWorld = () => Arena.MAPS[(Arena.MAPS.indexOf(G.L.map) + 1) % Arena.MAPS.length];
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
-function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.dress(shade(lookOf(theme), s), G.L.theme); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
+function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.sky(Season.dress(shade(lookOf(theme), s), G.L.theme), HUI && HUI.inMenu ? 0 : s); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
   banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { drop(world.ground); world.crowns.forEach(drop); world.deco.forEach(drop); } world = buildWorld(G.L); world.deco = seasonMeshes(); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
-let AC = null;
-function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur); }
+let AC = null, bus = null;
+const sfxOut = () => { if (!bus) { bus = AC.createGain(); bus.gain.value = Settings.get('sfx'); bus.connect(AC.destination); } return bus; };
+window.sfxVolume = () => { if (bus) bus.gain.value = Settings.get('sfx'); };
+function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(sfxOut()); o.start(t); o.stop(t + dur); }
 const wake = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); if (window.Music) Music.use(AC); } catch (e) { /* no sound */ } };
 function puff(n, kind, spread, up, life) {
   const v = G.p.vel;
+  if (Settings.get('low')) n = Math.ceil(n / 3);
   for (let i = 0; i < n && fx.length < 220; i++) { const a = Math.random() * 6.283, s = (spread || 3) * Math.random(); fx.push({ kind: kind || 'dust', p: [G.p.pos[0] + Math.cos(a) * 0.35, G.p.pos[1] + 0.12, G.p.pos[2] + Math.sin(a) * 0.35], v: [Math.cos(a) * s + v[0] * 0.25, (up || 1.5) * (0.3 + Math.random()), Math.sin(a) * s + v[2] * 0.25], t: 0, life: (life || 0.45) * (0.6 + Math.random() * 0.8), spin: a }); }
 }
 /* the rushing sound of sliding: one hiss that gets louder and higher with speed */
 let hiss = null;
 function hissSet(level, pitchHz) {
   if (!AC) return;
-  if (!hiss) { const buf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = buf; src.loop = true; f.type = 'bandpass'; f.Q.value = 0.7; g.gain.value = 0; src.connect(f); f.connect(g); g.connect(AC.destination); src.start(); hiss = { f, g }; }
+  if (!hiss) { const buf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = buf; src.loop = true; f.type = 'bandpass'; f.Q.value = 0.7; g.gain.value = 0; src.connect(f); f.connect(g); g.connect(sfxOut()); src.start(); hiss = { f, g }; }
   hiss.g.gain.setTargetAtTime(level, AC.currentTime, 0.04); hiss.f.frequency.setTargetAtTime(pitchHz, AC.currentTime, 0.05);
 }
 /* dirt, grass, sparks and the skid mark, while you slide */
@@ -784,15 +795,17 @@ function react(e) {
 /* ---------- controls ---------- */
 const keys = {}, stick = { id: null, x: 0, y: 0, bx: 0, by: 0 }, held = { jump: false, slide: false }, looks = new Map(), stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
 let tapped = {}, drag = null, looked = 9, touchPlay = false;
-const turn = (dx, dy) => { looked = 0; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
+const turn = (dx, dy) => { looked = 0; const k = Settings.get('sens'); dx *= k; dy *= k; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
 /* Shift sprints, Ctrl or C slides. F is full screen, where Ctrl+W can be kept from closing the tab */
 function fullscreen() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'ControlLeft', 'ControlRight']).catch(() => {}); }).catch(() => {}); }
-addEventListener('keydown', e => { if (HUI && HUI.key(e)) return; if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[e.code] = true; tapped[e.code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN' && !HUI) newMap(1 + (Math.random() * 1e6 | 0)); if (e.code === 'KeyF') fullscreen(); if (e.code === 'KeyE') doEmote(); });
+/* the settings page waiting for a new key takes it first */
+const rebinding = e => { if (!window.Menu || !Menu.waiting) return false; e.preventDefault(); Menu.key(e.code); return true; };
+addEventListener('keydown', e => { if (rebinding(e)) return; const code = Settings.canon(e.code); if (HUI && HUI.key(e, code)) return; if (/Space|Arrow|Control/.test(e.code) || e.ctrlKey) e.preventDefault(); wake(); if (e.repeat) return; keys[code] = true; tapped[code] = true; if (e.code === 'KeyV') view = view === 3 ? 1 : 3; if (e.code === 'KeyN' && !HUI) newMap(1 + (Math.random() * 1e6 | 0)); if (e.code === 'KeyF') fullscreen(); if (code === 'KeyE') doEmote(); });
 addEventListener('contextmenu', e => e.preventDefault());
 /* the first touch or click anywhere lets the music start; M turns it off and on */
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(ev, wake, { capture: true });
 addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && window.Music && !/INPUT|TEXTAREA/.test(e.target.tagName)) Music.toggle(); });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[Settings.canon(e.code)] = false; keys[e.code] = false; });
 /* Ctrl+W closes a browser tab and no page can stop that, so at least ask first */
 addEventListener('beforeunload', e => { if (keys.ControlLeft || keys.ControlRight) { e.preventDefault(); e.returnValue = ''; } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; held.jump = held.slide = false; stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; looks.clear(); for (const el of document.querySelectorAll('.btn')) el.classList.remove('on'); });
@@ -845,7 +858,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400, Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(Settings.get('low') ? 240 : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400, Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
@@ -897,7 +910,7 @@ function render(dt, p) {
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
   draw(world.ground);
-  drawMotes(eye); drawSeason(eye); draw(world.deco[0]); draw(world.deco[1 + (Math.floor(clock * 2.5) & 1)]);
+  drawMotes(eye); drawSeason(eye); drawRain(eye); draw(world.deco[0]); draw(world.deco[1 + (Math.floor(clock * 2.5) & 1)]);
   emoteFloor();
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
   const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
@@ -924,7 +937,23 @@ function render(dt, p) {
   gl.uniform1i(inkProg.u('uTex'), 0); gl.uniform1i(inkProg.u('uDepth'), 1); gl.uniform2f(inkProg.u('uPx'), 1 / target.w, 1 / target.h); gl.uniform1f(inkProg.u('uInk'), 1); gl.uniform1f(inkProg.u('uSpeed'), rush); gl.uniform1f(inkProg.u('uTime'), clock);
   gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
 }
+/* a controller: left stick moves, right stick looks, A jump, B roll, X grab or throw, Y peel, the triggers and bumpers attack and use tools */
+const PAD = { 0: 'Space', 1: 'KeyQ', 2: 'KeyE', 3: 'KeyG', 4: 'Digit1', 5: 'Digit2', 6: 'KeyC', 7: 'Attack', 10: 'ShiftLeft', 12: 'KeyZ', 13: 'KeyX', 14: 'KeyR', 15: 'KeyF' };
+const padWas = {}; let padMoved = false;
+function pad(dt) {
+  const p = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected); if (!p) return;
+  const dead = v => (Math.abs(v) < 0.18 ? 0 : v), lx = dead(p.axes[0] || 0), ly = dead(p.axes[1] || 0), rx_ = dead(p.axes[2] || 0), ry_ = dead(p.axes[3] || 0);
+  if (lx || ly) { stick.x = lx; stick.y = -ly; padMoved = true; } else if (padMoved) { stick.x = stick.y = 0; padMoved = false; }
+  if (rx_ || ry_) turn(rx_ * 2.8 * dt, ry_ * 2 * dt);
+  for (const [n, code] of Object.entries(PAD)) {
+    const is = !!(p.buttons[n] && p.buttons[n].pressed), was = !!padWas[n]; if (is === was) continue; padWas[n] = is; wake();
+    if (code === 'Attack') { if (is) tapped.toss = true; continue; }
+    if (is) { if (HUI && HUI.key({ code, preventDefault() {}, repeat: false, target: null }, code)) continue; keys[code] = tapped[code] = true; if (code === 'KeyE') doEmote(); } else keys[code] = false;
+  }
+}
 function tick(dt) {
+  pad(dt); if (HUI) dt *= HUI.slow(dt);
+  { const boot = document.getElementById('boot'); if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 500); } }
   clock += dt; acc += dt;
   if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown) turn(((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 2.6 * dt, ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 2 * dt);
   looked += dt;

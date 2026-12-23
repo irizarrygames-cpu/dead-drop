@@ -373,6 +373,39 @@ Reported. Thank you!|已举报，谢谢！|रिपोर्ट हो गई�
 {0} is muted|{0} 已静音|{0} म्यूट है|{0} silenciado|{0} est muet|تم كتم {0}|{0} মিউট করা হলো|{0} silenciado
 JUMP: next|跳跃：下一个|JUMP: अगला|SALTAR: siguiente|SAUTER : suivant|القفز: التالي|JUMP: পরেরটা|PULAR: próximo
 SPACE: next|空格：下一个|SPACE: अगला|ESPACIO: siguiente|ESPACE : suivant|المسافة: التالي|SPACE: পরেরটা|ESPAÇO: próximo
+lets do this|开干吧|चलो करते हैं|vamos allá|allons-y|هيا بنا|চলো শুরু করি|bora lá
+split up|分头行动|अलग हो जाओ|sepárense|séparez-vous|تفرقوا|আলাদা হও|se separem
+mine now|现在是我的了|अब मेरा है|ahora es mía|c'est à moi|صارت لي|এখন আমার|agora é minha
+not the face|别打脸|चेहरे पर नहीं|en la cara no|pas le visage|ليس الوجه|মুখে না|na cara não
+i saw stars|我眼冒金星|तारे दिख गए|vi las estrellas|j'ai vu des étoiles|رأيت النجوم|চোখে তারা দেখলাম|vi estrelas
+easy one|小菜一碟|आसान था|facilita|trop facile|كانت سهلة|সহজ ছিল|essa foi fácil
+who is next|下一个是谁|अगला कौन|quién sigue|au suivant|من التالي|এবার কে|quem é o próximo
+flat as a pancake|被压成饼了|चपाती बन गया|hecho tortilla|plat comme une crêpe|صرت كالفطيرة|চ্যাপ্টা রুটি|virei panqueca
+i am fine. mostly|我没事。大概吧|मैं ठीक हूँ, लगभग|estoy bien. casi|ça va. à peu près|أنا بخير. تقريبًا|আমি ঠিক আছি, প্রায়|tô bem. quase
+my ears|我的耳朵|मेरे कान|mis oídos|mes oreilles|أذناي|আমার কান|meus ouvidos
+one more push|再加把劲|एक और ज़ोर|un empujón más|encore un effort|دفعة أخيرة|আর একটু|só mais um esforço
+we go again|再来一次|फिर चलते हैं|otra vez|on remet ça|نعيدها|আবার হবে|vamos de novo
+REPLAY|回放|रीप्ले|REPETICIÓN|REVOIR|إعادة|রিপ্লে|REPLAY
+SETTINGS|设置|सेटिंग्स|AJUSTES|RÉGLAGES|الإعدادات|সেটিংস|CONFIGURAÇÕES
+MUSIC|音乐|संगीत|MÚSICA|MUSIQUE|الموسيقى|সঙ্গীত|MÚSICA
+SOUNDS|音效|आवाज़ें|SONIDOS|SONS|الأصوات|শব্দ|SONS
+CAMERA SPEED|镜头速度|कैमरा गति|VELOCIDAD DE CÁMARA|VITESSE CAMÉRA|سرعة الكاميرا|ক্যামেরার গতি|VELOCIDADE DA CÂMERA
+BUTTON SIZE|按钮大小|बटन का आकार|TAMAÑO DE BOTONES|TAILLE DES BOUTONS|حجم الأزرار|বোতামের আকার|TAMANHO DOS BOTÕES
+LOW GRAPHICS|低画质|कम ग्राफ़िक्स|GRÁFICOS BAJOS|GRAPHISMES BAS|رسومات منخفضة|কম গ্রাফিক্স|GRÁFICOS BAIXOS
+COLOUR-BLIND|色盲模式|रंग-अंधता|DALTÓNICO|DALTONIEN|عمى الألوان|বর্ণান্ধ|DALTÔNICO
+MINI-MAP|小地图|छोटा नक्शा|MINIMAPA|MINI-CARTE|خريطة مصغرة|ছোট ম্যাপ|MINIMAPA
+MOVE BUTTONS|移动按钮|बटन हिलाओ|MOVER BOTONES|DÉPLACER LES BOUTONS|تحريك الأزرار|বোতাম সরাও|MOVER BOTÕES
+CHANGE KEYS|更改按键|कुंजियाँ बदलो|CAMBIAR TECLAS|CHANGER LES TOUCHES|تغيير المفاتيح|কী বদলাও|MUDAR TECLAS
+Press the new key (ESC cancels)|按新按键（ESC 取消）|नई कुंजी दबाओ (ESC रद्द)|Pulsa la nueva tecla (ESC cancela)|Appuie sur la nouvelle touche (ESC annule)|اضغط المفتاح الجديد (ESC للإلغاء)|নতুন কী চাপো (ESC বাতিল)|Aperte a nova tecla (ESC cancela)
+That key is taken by the game|该按键已被游戏占用|वह कुंजी खेल की है|Esa tecla la usa el juego|Cette touche est réservée au jeu|هذا المفتاح محجوز للعبة|ঐ কীটি খেলার|Essa tecla é do jogo
+RESET|重置|रीसेट|RESTABLECER|RÉINITIALISER|إعادة ضبط|রিসেট|REDEFINIR
+DONE|完成|हो गया|LISTO|TERMINÉ|تم|হয়ে গেছে|PRONTO
+Drag the buttons where you like them|把按钮拖到你喜欢的位置|बटनों को जहाँ चाहो खींचो|Arrastra los botones donde quieras|Fais glisser les boutons où tu veux|اسحب الأزرار إلى حيث تريد|বোতাম টেনে পছন্দের জায়গায় নাও|Arraste os botões para onde quiser
+FORWARD|前进|आगे|AVANZAR|AVANCER|للأمام|সামনে|AVANÇAR
+BACK UP|后退|पीछे|RETROCEDER|RECULER|للخلف|পেছনে|RECUAR
+LEFT|左|बाएँ|IZQUIERDA|GAUCHE|يسار|বামে|ESQUERDA
+RIGHT|右|दाएँ|DERECHA|DROITE|يمين|ডানে|DIREITA
+SPRINT|冲刺|तेज़ दौड़|CORRER|SPRINT|ركض سريع|দৌড়|CORRER
 HOW TO PLAY|玩法|कैसे खेलें|CÓMO JUGAR|COMMENT JOUER|طريقة اللعب|কীভাবে খেলবেন|COMO JOGAR
 LANGUAGE|语言|भाषा|IDIOMA|LANGUE|اللغة|ভাষা|IDIOMA
 Wins {0} · Losses {1}|胜 {0} · 负 {1}|जीत {0} · हार {1}|Victorias {0} · Derrotas {1}|Victoires {0} · Défaites {1}|الفوز {0} · الخسارة {1}|জয় {0} · হার {1}|Vitórias {0} · Derrotas {1}
