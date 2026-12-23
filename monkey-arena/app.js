@@ -1057,9 +1057,9 @@ function frame(now) { if (PHONE && HUI && HUI.inMenu && now - last < 31) { reque
 let ease = 1, paced = 0, paceAt = 0, spare = 0;
 function pace(now) {
   if (!paceAt || (HUI && HUI.inMenu) || document.hidden || now - paceAt > 6000) { paceAt = now; paced = 0; return; }
-  paced++; if (now - paceAt < 3000) return;
+  paced++; if (now - paceAt < 2000) return;
   const fps = paced * 1000 / (now - paceAt); paceAt = now; paced = 0;
-  if (fps < 40) { ease = Math.max(0.64, ease - 0.12); spare = 0; } else if (fps > 56 && ease < 1) { if (++spare >= 4) { ease = Math.min(1, ease + 0.12); spare = 0; } } else spare = 0;
+  if (fps < 48) { ease = Math.max(0.55, ease - (fps < 30 ? 0.25 : 0.12)); spare = 0; } else if (fps > 56 && ease < 1) { if (++spare >= 6) { ease = Math.min(1, ease + 0.12); spare = 0; } } else spare = 0;
 }
 /* Alone, a slow device just plays a little slower. Online everyone goes by the host's clock, so it keeps real time:
    missed time is made up in small steps */

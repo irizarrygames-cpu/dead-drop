@@ -549,8 +549,8 @@ window.HeistUI = (() => {
   let micHint = '', fpsCount = 0, framesAt = 0, fps = 0;
   /* in an online match, a small line saying how good the connection and the frame rate are */
   function netInfo() {
-    const box = $('net'), on = started && !inMenu && online && Party.on; box.style.display = on ? 'block' : 'none'; if (!on) return;
-    const text = (Party.host ? 'HOST' : 'PING ' + (Party.rtt || '-') + ' MS') + ' · ' + (Party.allDirect ? 'DIRECT' : 'RELAY') + ' · ' + fps + ' FPS'; if (box.textContent !== text) box.textContent = text;
+    const box = $('net'), on = started && !inMenu && !cine; box.style.display = on ? 'block' : 'none'; if (!on) return;
+    const text = (online && Party.on ? (Party.host ? 'HOST' : 'PING ' + (Party.rtt || '-') + ' MS') + ' · ' + (Party.allDirect ? 'DIRECT' : 'RELAY') + ' · ' : '') + fps + ' FPS'; if (box.textContent !== text) box.textContent = text;
   }
   async function toggleMic() { wake(); const why = await Voice.toggle(); if (why) notice(tr(why), true); }
   let micAt = 0;
