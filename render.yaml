@@ -30,3 +30,14 @@ services:
       - path: /*
         name: Cache-Control
         value: no-cache
+
+  # The same game under its new name. The older address stays on so nothing that points at it breaks.
+  - type: web
+    name: banana-bandits
+    runtime: static
+    buildCommand: rm -rf bb-site && mkdir -p bb-site && cp monkey-arena/* bb-site/
+    staticPublishPath: ./bb-site
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
