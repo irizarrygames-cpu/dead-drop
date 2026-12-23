@@ -546,13 +546,19 @@ window.HeistUI = (() => {
   const ballTime = () => !!H && H.game === 'ball';
   const doSplash = () => { if (!canTrick() || me.state !== 'alive' || !ballTime()) return; wake(); if (online) session.splash(yaw); else Heist.splash(H, me.id, yaw); };
   const doPing = n => { if (!canTrick()) return; wake(); if (online) session.ping(n); else Heist.ping(H, me.id, n); };
-  let micHint = '';
+  let micHint = '', fpsCount = 0, framesAt = 0, fps = 0;
+  /* in an online match, a small line saying how good the connection and the frame rate are */
+  function netInfo() {
+    const box = $('net'), on = started && !inMenu && online && Party.on; box.style.display = on ? 'block' : 'none'; if (!on) return;
+    const text = (Party.host ? 'HOST' : 'PING ' + (Party.rtt || '-') + ' MS') + ' · ' + (Party.allDirect ? 'DIRECT' : 'RELAY') + ' · ' + fps + ' FPS'; if (box.textContent !== text) box.textContent = text;
+  }
   async function toggleMic() { wake(); const why = await Voice.toggle(); if (why) notice(tr(why), true); }
   let micAt = 0;
   function micButton() {
     if (performance.now() < micAt) return; micAt = performance.now() + 300; Voice.check();
     const b = $('mic'), show_ = started && !inMenu && online && Party.on && !Party.random;
     if (show_ && H.phase === 'play' && micHint !== Party.code) { micHint = Party.code; if (Menu.Acc.name) Social.friends().catch(() => {}); notice(tr(matchMedia('(pointer: coarse)').matches ? 'Tap MIC OFF to turn your mic on' : 'Press N to turn your mic on')); }
+    netInfo();
     const heard = show_ ? Voice.news() : ''; if (heard) notice(tr(heard.text, heard.name), heard.bad); b.style.display = show_ ? 'block' : 'none';
     const word = tr(Voice.mic ? 'MIC ON' : 'MIC OFF') + (matchMedia('(pointer: coarse)').matches ? '' : ' [N]'); if (show_ && b.textContent !== word) b.textContent = word; b.classList.toggle('on', Voice.mic);
   }
@@ -1096,7 +1102,7 @@ window.HeistUI = (() => {
     if (g.state === 'charge') return d < 22 && ahead_ < 0.25;
     return (g.state === 'swat' && d < 11 && ahead_ < 1.8) || (g.state === 'grab' && d < 10 && ahead_ < 1.25);
   }
-  function frame(dt) {
+  function frame(dt) { fpsCount++; { const t = performance.now(); if (t - framesAt > 1000) { fps = Math.round(fpsCount * 1000 / Math.max(1, t - framesAt)); fpsCount = 0; framesAt = t; } }
     const g = H.gorilla, now = performance.now(); skin(); score(dt);
     { const label = tr(kong() ? 'GRAB' : me.carry ? 'THROW' : 'EMOTE'); if (el.throw.textContent !== label) el.throw.textContent = label; el.throw.classList.toggle('carry', me.carry && !kong()); }
     el.breath.style.display = kong() && started && H.phase === 'play' && !cine && !inMenu ? 'block' : 'none';

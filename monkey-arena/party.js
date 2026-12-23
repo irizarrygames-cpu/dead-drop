@@ -77,6 +77,7 @@ function nickFor(id) { let h = 7; for (const c of String(id)) h = (h * 31 + c.ch
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PARTY_MAX = 5;
 const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
 /* a newer message, keeping what only the skipped one had: events, chat, orders, and buttons pressed */
+const pressed = m => !!(m.toss || (m.ev && m.ev.length) || (m.chat && m.chat.length) || (m.out && m.out.length) || (m.k && Object.values(m.k).includes(true)));
 function merge(old, now) {
   const out = Object.assign({}, now);
   for (const k of ['ev', 'chat', 'out']) if (old[k] && old[k].length) out[k] = old[k].concat(now[k] || []).slice(-60);
@@ -136,11 +137,12 @@ const Party = {
     if (typeof RTCPeerConnection === 'undefined') return null;
     try {
       const pc = l.pc = new RTCPeerConnection({ iceServers: STUN });
-      const attach = ch => { l.ch = ch; ch.onopen = () => { l.direct = true; this.changed(); }; ch.onclose = () => { l.direct = false; setTimeout(() => { if (this.links.get(l.id) === l && Date.now() - l.seen > 5000) this.drop(l.id); }, 6000); }; ch.onmessage = ev => { if (typeof ev.data !== 'string' || ev.data.length > 60000) return; l.seen = Date.now(); try { this.deliver(JSON.parse(ev.data), l.id); } catch (e) { /* bad message */ } }; };
+      const hear = ev => { if (typeof ev.data !== 'string' || ev.data.length > 60000) return; l.seen = Date.now(); try { this.deliver(JSON.parse(ev.data), l.id); } catch (e) { /* bad message */ } };
+      const attach = ch => { if (ch.label === 'quick') { l.quick = ch; ch.onmessage = hear; return; } l.ch = ch; ch.onopen = () => { l.direct = true; this.changed(); }; ch.onclose = () => { l.direct = false; setTimeout(() => { if (this.links.get(l.id) === l && Date.now() - l.seen > 5000) this.drop(l.id); }, 6000); }; ch.onmessage = ev => { if (typeof ev.data !== 'string' || ev.data.length > 60000) return; l.seen = Date.now(); try { this.deliver(JSON.parse(ev.data), l.id); } catch (e) { /* bad message */ } }; };
       pc.ondatachannel = ev => attach(ev.channel);
       const gathered = () => new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); setTimeout(res, 2500); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && res()); });
       const post = async () => { await gathered(); this.room && this.room.send({ t: 'rtc', from: this.me, to: l.id, d: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } }); };
-      if (offer) { attach(pc.createDataChannel('game')); pc.createOffer().then(o => pc.setLocalDescription(o)).then(post).catch(() => {}); }
+      if (offer) { attach(pc.createDataChannel('game')); attach(pc.createDataChannel('quick', { ordered: false, maxRetransmits: 0 })); pc.createOffer().then(o => pc.setLocalDescription(o)).then(post).catch(() => {}); }
       return pc;
     } catch (e) { return null; }
   },
@@ -156,13 +158,15 @@ const Party = {
     if (!d || typeof d.t !== 'string') return;
     if (this.host) {
     } else if (from !== this.hostId) return;
+    if (d.t === 'echo') { this.send({ t: 'echoed', s: d.s }, from); return; }
+    if (d.t === 'echoed') { const ms = performance.now() - d.s; if (ms >= 0 && ms < 20000) this.rtt = Math.round(ms); return; }
     if (d.t === 'roster' && !this.host) { this.others = Array.isArray(d.list) ? d.list.slice(0, PARTY_MAX) : []; this.changed(); }
     if (this.onMessage) this.onMessage(d, d.who || from);
   },
   others: [],
   roster() { if (this.host) this.send({ t: 'roster', list: this.members().map(m => ({ id: m.id, name: m.name })) }); },
   nameOf(id) { const l = this.links.get(id); if (l) return l.name; const o = this.others.find(o => o.id === id); return o ? String(o.name).slice(0, 16) : 'Monkey'; },
-  lastRelay: 0,
+  lastRelay: 0, rtt: 0, get allDirect() { const l = [...this.links.values()]; return l.length > 0 && l.every(q => q.direct); },
   send(obj, to, not) {
     if (!this.on) return;
     let slow = false;
@@ -170,9 +174,12 @@ const Party = {
       if ((to && l.id !== to) || l.id === not) continue;
       /* the fast changing things may be skipped, but what happened in a skipped one rides along with the next */
       const fast = obj.t === 'pos' || obj.t === 'snap', key = obj.t + (obj.who || ''), held = l.held || (l.held = {}), msg = fast && held[key] ? merge(held[key], obj) : obj;
-      if (l.direct && l.ch && l.ch.readyState === 'open') { if (fast && l.ch.bufferedAmount > 100000) { held[key] = msg; continue; } try { l.ch.send(JSON.stringify(msg)); delete held[key]; continue; } catch (e) { /* fall through */ } }
+      /* where things are goes down the quick line: a lost one is not waited for, the next is already better. Anything
+         that must arrive (something happened, a button was pressed) goes down the line that does not lose things */
+      const line = l.direct && (fast && !pressed(msg) && l.quick && l.quick.readyState === 'open' ? l.quick : l.ch);
+      if (line && line.readyState === 'open') { if (fast && line.bufferedAmount > 100000) { held[key] = msg; continue; } try { line.send(JSON.stringify(msg)); delete held[key]; continue; } catch (e) { /* fall through */ } }
       /* public servers: send the fast changing things less often */
-      if (fast) { l.last = l.last || {}; if (Date.now() - (l.last[key] || 0) < 150) { held[key] = msg; continue; } l.last[key] = Date.now(); delete held[key]; slow = true; }
+      if (fast) { l.last = l.last || {}; if (Date.now() - (l.last[key] || 0) < 75) { held[key] = msg; continue; } l.last[key] = Date.now(); delete held[key]; slow = true; }
       if (this.room) this.room.send({ t: 'm', from: this.me, to: l.id, d: msg });
     }
     return slow;
@@ -188,6 +195,7 @@ const Party = {
   housekeeping() {
     if (!this.on) return;
     this.send({ t: 'ping' });
+    if (!this.host) this.send({ t: 'echo', s: performance.now() });          /* how long there and back: shown in the corner */
     if (this.host) this.roster();
     for (const l of [...this.links.values()]) if (Date.now() - l.seen > 12000) this.drop(l.id);
   },

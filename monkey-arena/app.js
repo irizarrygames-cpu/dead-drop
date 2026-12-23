@@ -354,8 +354,7 @@ function unclip(parts, p) {
         if (y <= c.y0 || y >= c.y1 || Math.hypot(x - c.x, z - c.z) >= c.r + gap) continue;
         const nx = p.pos[0] - c.x, nz = p.pos[2] - c.z, n = Math.hypot(nx, nz) || 1, need = c.r + gap - ((x - c.x) * nx + (z - c.z) * nz) / n; move(nx / n * need, nz / n * need);
       }
-      /* out of the hill too: all the way when sliding, and on a slope too steep for his body to miss */
-      up = Math.max(up, Math.min(p.sliding ? 0.5 : 0.8, Arena.height(L, x, z) - y - (p.sliding ? 0 : 0.3)));
+      if (p.sliding) up = Math.max(up, Math.min(0.5, Arena.height(L, x, z) - y));
     }
     const dx = xa + xb, dz = za + zb; if (Math.abs(dx) + Math.abs(dz) + up < 0.005) break;
     for (const [, m] of parts) { m[12] += dx; m[13] += up; m[14] += dz; }
@@ -900,7 +899,7 @@ function chaseCam(dt, p, dir, far) {
   const head = heads.find(h => !inSolid(h[0], h[1], h[2], 0.38)) || heads[0], enough = Math.min(far, 3);
   let best = 0, most = -1;
   for (const t of [0, 0.25, 0.5, 0.75, 1, 1.3]) { const room = clearDist(head, times(lookAlong(t), -1), far); if (room > most) { most = room; best = t; } if (room >= enough) { best = t; break; } }
-  tilt = lerp(tilt, best, 1 - Math.exp(-(best > tilt ? 12 : 3) * dt));
+  tilt = lerp(tilt, best, 1 - Math.exp(-(best > tilt ? 7 : 2) * dt));
   const d = lookAlong(tilt); dir[0] = d[0]; dir[1] = d[1]; dir[2] = d[2];
   return { head, want: clearDist(head, times(d, -1), far) };
 }
@@ -985,6 +984,7 @@ function tick(dt, quiet) {
   while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); if (HUI) { if (!HUI.step(M.tick)) { tapped = {}; continue; } } else Arena.step(G, input(), M.tick);
     /* a sudden nudge (a step up, a corner) is drawn as a quick glide, never a blink */
     { const d = G.p.pos.map((v, i) => v - prev[i] - G.p.vel[i] * M.tick);
+      if (G.p.grounded && Math.abs(G.p.pos[1] - Arena.height(G.L, G.p.pos[0], G.p.pos[2])) < 0.05) d[1] = 0;          /* walking up a hill is not a nudge, however steep */
       if (Math.hypot(d[0], d[2]) > 0.18 || d[1] > 0.18) { for (let i = 0; i < 3; i++) glide[i] = clamp(glide[i] - (i === 1 ? Math.max(0, d[i]) : d[i]), -1.2, 1.2); prev = G.p.pos.slice(); } }
     for (let i = 0; i < 3; i++) glide[i] *= Math.exp(-14 * M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
   if (quiet) return;          /* catching up: the match moves on, nothing is drawn */
