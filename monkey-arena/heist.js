@@ -97,7 +97,7 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   if (gorilla.bot && !(custom && custom.goal)) { set.goal = SMART[set.level].goal; set.time = SMART[set.level].time; }          /* against the computer the difficulty sets the clock too */
   humans = humans && (humans.length || !gorilla.bot) ? humans : [{ seat: 0, name: 'you', local: true }];
   const stand = cast && cast.filter(c => c.name !== gorilla.name);
-  const crew = (set.mode === 'double' ? CREW.concat(MORE) : CREW).filter(c => c.name !== gorilla.name).map((c, k) => (stand && stand[k] ? Object.assign({}, c, { name: stand[k].name, chimp: stand[k].chimp }) : c));
+  const crew = (set.mode === 'double' || set.mode === 'hide' || set.mode === 'seek' ? CREW.concat(MORE) : CREW).filter(c => c.name !== gorilla.name).map((c, k) => (stand && stand[k] ? Object.assign({}, c, { name: stand[k].name, chimp: stand[k].chimp }) : c));
   const R = A.rng(seed * 7919 + 13), ang = R() * TAU;
   const home = { x: Math.cos(ang) * 54, z: Math.sin(ang) * 54 };
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 10 }]);
@@ -109,7 +109,7 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   const spawn = i => { const x = home.x + Math.cos(i * 1.7) * 3, z = home.z + Math.sin(i * 1.7) * 3; return [x, gy(x, z), z]; };
   const YOURS = ['#ffe14a', '#ff9ad5', '#c9a6ff', '#ffb04a'], PANTS = [[0.11, 0.12, 0.19], [0.52, 0.08, 0.4], [0.3, 0.14, 0.55], [0.6, 0.32, 0.03]];
   let bots = 0;
-  const places = set.mode === 'double' ? 8 : set.fill ? 4 : Math.max(1, Math.min(4, humans.length));
+  const places = set.mode === 'double' ? 8 : set.mode === 'hide' || set.mode === 'seek' ? 6 :          /* hide and seek wants a crowd */ set.fill ? 4 : Math.max(1, Math.min(4, humans.length));
   for (let i = 0; i < places; i++) {
     const h = humans.find(q => q.seat === i), c = h ? { name: h.name, col: YOURS[i], pants: PANTS[i], player: true, remote: !h.local, chatty: 0 } : crew[bots++];
     const chimp = Object.assign({ id: i, G: { L, t: 0, events: [], p: A.newPlayer(spawn(i)) }, spawn: spawn(i), state: 'alive', carry: false, respawn: 0, mash: 0, pry: 0, score: 0, hits: 0, deaths: 0, immune: 0, inv: [], tools: [], toolCd: [0, 0], useT: 0, power: null, powerT: 0, grabHeld: false, tossHeld: false }, c);
@@ -1041,7 +1041,7 @@ function step(H, pin, dt) {
     else if (H.gorillas.length > 1) { let near = H.gorillas[0]; for (const g of H.gorillas) if (dist(c.G.p.pos, g.pos) < dist(c.G.p.pos, near.pos)) near = g; H.gorilla = near; inp = think(H, c, dt); H.gorilla = H.gorillas[0]; }
     else if (Modes.hiding(H)) inp = Modes.hider(H, c, dt);
     else inp = think(H, c, dt);
-    if (Modes.hiding(H) && c.player) inp = Modes.hideInput(H, c, inp);
+    if (Modes.hiding(H) && c.player) { inp = Modes.hideInput(H, c, inp); if (inp.whistle) Modes.whistle(H, c); }
     if (!c.player && c.bot.roll && H.t >= c.bot.roll.at) { const f = faceTo(H.gorilla.pos, c.G.p.pos) + c.bot.side * 0.7; inp = { mz: 1, yaw: f, roll: !c.bot.roll.jump, jump: c.bot.roll.jump, sprint: true }; if (H.t >= c.bot.roll.at + 0.35) c.bot.roll = null; }
     if (c.state === 'held') { const press = !!inp.jump && !c.grabHeld; c.grabHeld = !!inp.jump; if (c.player && press) c.mash++; continue; }
     if (!c.remote) A.step(c.G, inp, dt); else c.G.p.hurt = Math.max(0, c.G.p.hurt - dt);

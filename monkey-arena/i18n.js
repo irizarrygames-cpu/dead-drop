@@ -438,6 +438,15 @@ MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروف�
 Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
 Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
+FREEZING|冰冷|बहुत ठंडा|HELADO|GLACIAL|متجمد|হিমশীতল|GELADO
+COLD|冷|ठंडा|FRÍO|FROID|بارد|ঠান্ডা|FRIO
+COOL|有点凉|थोड़ा ठंडा|FRESCO|FRAIS|معتدل|শীতল|FRESCO
+WARM|温热|गर्म|TIBIO|TIÈDE|دافئ|উষ্ণ|MORNO
+HOT!|滚烫！|बहुत गर्म!|¡CALIENTE!|BRÛLANT !|ساخن!|গরম!|QUENTE!
+READY OR NOT, HERE I COME!|藏好了没，我来啦！|तैयार हो या नहीं, मैं आ रहा हूँ!|¡ALLÁ VOY!|PRÊT OU PAS, J’ARRIVE !|مستعد أم لا، أنا قادم!|তৈরি হও বা না হও, আমি আসছি!|PRONTOS OU NÃO, LÁ VOU EU!
+WHISTLE|吹口哨|सीटी|SILBAR|SIFFLE|صفّر|শিস|ASSOBIAR
+Whistling bonus +{0}|口哨奖励 +{0}|सीटी इनाम +{0}|Premio por silbar +{0}|Bonus sifflet +{0}|مكافأة الصفير +{0}|শিস বোনাস +{0}|Bônus de assobio +{0}
+Still hidden: {0}|还没被找到：{0}|अब भी छुपे: {0}|Siguen escondidos: {0}|Toujours cachés : {0}|ما زالوا مختبئين: {0}|এখনও লুকিয়ে: {0}|Ainda escondidos: {0}
 HIDE AND SEEK: HIDE|捉迷藏：躲藏|छुपन-छुपाई: छुपो|ESCONDITE: ESCÓNDETE|CACHE-CACHE : CACHE-TOI|الغميضة: اختبئ|লুকোচুরি: লুকাও|ESCONDE-ESCONDE: ESCONDER
 HIDE AND SEEK: SEEK|捉迷藏：寻找|छुपन-छुपाई: ढूँढो|ESCONDITE: BUSCA|CACHE-CACHE : CHERCHE|الغميضة: ابحث|লুকোচুরি: খোঁজো|ESCONDE-ESCONDE: PROCURAR
 Turn into a barrel, bush or rock. Do not get found.|变成木桶、灌木或石头。别被发现。|पीपा, झाड़ी या पत्थर बनो। पकड़े मत जाओ।|Conviértete en barril, arbusto o roca. Que no te encuentren.|Deviens tonneau, buisson ou rocher. Ne te fais pas trouver.|تحوّل إلى برميل أو شجيرة أو صخرة. لا تدعهم يجدونك.|পিপে, ঝোপ বা পাথর হয়ে যাও। ধরা পড়ো না।|Vire um barril, arbusto ou pedra. Não seja achado.

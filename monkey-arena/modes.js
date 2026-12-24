@@ -23,15 +23,26 @@ const LIST = [
 const TWISTS = ['LOW GRAVITY', 'GOLDEN RUSH', 'FURIOUS GORILLA', 'BIG HAUL'];
 const KING = 40, KING_R = 7;
 /* hide and seek: seconds to hide, seconds to search, and how many real barrels, bushes and rocks lie about to fool the seeker */
-const HIDE = 20, SEEK = 120, PROPS = 28;
+const HIDE = 20, SEEK = 120, PROPS = 30, KINDS = 6, WHISTLE = 8;          /* KINDS: barrel, bush, rock, crate, cactus, mushroom */
 const hiding = H => H.mode === 'hide' || H.mode === 'seek';
 const disguised = c => c.disguise !== null && c.disguise !== undefined;
 /* a chimp's buttons in this game: E turns you into something (again for the next thing); any move gives you away */
 function hideInput(H, c, inp) {
   const p = c.G.p, press = !!inp.toss && !c.wasToss; c.wasToss = !!inp.toss;
-  if (press && p.grounded && !p.climbing && Math.hypot(p.vel[0], p.vel[2]) < 4) { c.disguise = disguised(c) ? (c.disguise + 1) % 3 : c.id % 3; p.vel = [0, 0, 0]; }
-  else if (disguised(c) && (inp.mx || inp.mz || inp.jump || inp.roll || p.hurt > 0)) c.disguise = null;
-  return disguised(c) ? { yaw: inp.yaw || 0 } : Object.assign({}, inp, { toss: false });
+  const blow = !!inp.roll && !c.wasRoll; c.wasRoll = !!inp.roll;
+  if (press && p.grounded && !p.climbing && Math.hypot(p.vel[0], p.vel[2]) < 4) { c.disguise = disguised(c) ? (c.disguise + 1) % KINDS : c.id % KINDS; p.vel = [0, 0, 0]; }
+  else if (disguised(c) && (inp.mx || inp.mz || inp.jump || p.hurt > 0)) c.disguise = null;
+  return disguised(c) ? { yaw: inp.yaw || 0, whistle: blow } : Object.assign({}, inp, { toss: false });
+}
+/* a cheeky whistle from inside a disguise: coins if you live to the end, but he hears it */
+function whistle(H, c) {
+  if (H.modeT < HIDE || H.modeT - (c.loud || -99) < WHISTLE) return false;
+  c.loud = H.modeT; c.whistles = (c.whistles || 0) + 1; H.events.push({ k: 'whistle', id: c.id, pos: c.G.p.pos.slice() }); return true;
+}
+/* how close the seeker is to the nearest hider, from 0 freezing to 4 hot */
+function warmth(H) {
+  let near = 1e9; for (const c of H.chimps) if (c.state === 'alive') near = Math.min(near, Math.hypot(c.G.p.pos[0] - H.gorilla.pos[0], c.G.p.pos[2] - H.gorilla.pos[2]));
+  return near < 10 ? 4 : near < 18 ? 3 : near < 28 ? 2 : near < 42 ? 1 : 0;
 }
 /* a computer chimp hiding: off to a spot among the real things, then hold very still */
 function hider(H, c, dt) {
@@ -39,7 +50,7 @@ function hider(H, c, dt) {
   if (disguised(c)) return { yaw: p.face };
   const b = c.hideAt || (c.hideAt = (() => { const q = H.masks[Math.floor(H.rand() * H.masks.length)] || { pos: [0, 0, 20] }, a = H.rand() * 6.283; const x = q.pos[0] + Math.cos(a) * 3, z = q.pos[2] + Math.sin(a) * 3, in_ = 43 / Math.max(43, Math.hypot(x, z)); return { x: x * in_, z: z * in_, since: H.modeT, was: p.pos.slice() }; })());
   const d = Math.hypot(b.x - p.pos[0], b.z - p.pos[2]);
-  if ((d < 2 || H.modeT - b.since > 14) && p.grounded) { c.disguise = Math.floor(H.rand() * 3); p.vel = [0, 0, 0]; return { yaw: p.face }; }
+  if ((d < 2 || H.modeT - b.since > 14) && p.grounded) { c.disguise = Math.floor(H.rand() * KINDS); p.vel = [0, 0, 0]; return { yaw: p.face }; }
   let yaw = Math.atan2(-(b.x - p.pos[0]), -(b.z - p.pos[2]));
   b.t = (b.t || 0) + dt; if (b.t > 0.7) { b.stuck = Math.hypot(p.pos[0] - b.was[0], p.pos[2] - b.was[2]) < 1.5; b.was = p.pos.slice(); b.t = 0; b.side = H.rand() < 0.5 ? -1.3 : 1.3; }
   return { mz: 1, yaw: yaw + (b.stuck ? b.side : 0), sprint: true, jump: b.stuck && (H.modeT * 3 | 0) % 2 === 0 };
@@ -50,6 +61,8 @@ function seek(H, dt, move, attack) {
   if (H.modeT < HIDE) { g.state = 'guard'; g.vel = [0, 0, 0]; return; }
   const seen = H.chimps.filter(c => c.state === 'alive' && !disguised(c) && at(c.G.p.pos) < 32).sort((a, b) => at(a.G.p.pos) - at(b.G.p.pos))[0];
   let to = null;
+  const heard = !seen && H.chimps.find(c => c.state === 'alive' && H.modeT - (c.loud || -99) < 5);          /* somebody whistled: go there */
+  if (heard) g.sniff = { thing: { pos: heard.G.p.pos, chimp: heard }, since: H.modeT, done: false };
   if (seen) to = seen.G.p.pos;
   else {
     if (g.sniff && !g.sniff.done && H.modeT - g.sniff.since > 7) { const t = g.sniff.thing; if (t.chimp) t.chimp.checked = true; else t.checked = true; g.sniff.done = true; }          /* cannot get there: try something else */
@@ -96,8 +109,8 @@ function setup(H, A) {
   if (m === 'chaos') { H.goal = 12; H.left = 180; H.lastAt = 40; H.dropT = 3; }
   if (hiding(H)) {
     H.left = HIDE + SEEK; H.lastAt = 0; H.ready = 1e9; H.dropT = 1e9; H.goldT = 1e9; H.masks = [];
-    for (let i = 0, tries = 0; i < PROPS && tries < 400; tries++) { const a = H.rand() * 6.283, r = 16 + H.rand() * 24, x = Math.cos(a) * r, z = Math.sin(a) * r, y = A.height(H.L, x, z); if ((H.L.lava !== null && y < H.L.lava + 0.3) || A.floorAt(H.L, x, z, 40).y - y > 0.1) continue; H.masks.push({ pos: [x, y, z], kind: i % 3, checked: false }); i++; }
-    for (const c of H.chimps) { c.disguise = null; c.hideAt = null; c.checked = false; }
+    for (let i = 0, tries = 0; i < PROPS && tries < 400; tries++) { const a = H.rand() * 6.283, r = 16 + H.rand() * 24, x = Math.cos(a) * r, z = Math.sin(a) * r, y = A.height(H.L, x, z); if ((H.L.lava !== null && y < H.L.lava + 0.3) || A.floorAt(H.L, x, z, 40).y - y > 0.1) continue; H.masks.push({ pos: [x, y, z], kind: i % KINDS, checked: false }); i++; }
+    for (const c of H.chimps) { c.disguise = null; c.hideAt = null; c.checked = false; c.loud = -99; c.whistles = 0; }
     H.goal = H.chimps.length; H.score = H.goal;
   }
   if (m === 'daily') {
@@ -177,6 +190,6 @@ function result(H) {
   if (H.score >= H.goal) return 'won';
   return H.left <= 0 || (H.final && allOut) ? 'lost' : null;
 }
-const API = { HIDE, SEEK, hiding, disguised, hideInput, hider, seek, LIST, TWISTS, KING, KING_R, today, twistOf, setup, step, result, another };
+const API = { KINDS, WHISTLE, whistle, warmth, HIDE, SEEK, hiding, disguised, hideInput, hider, seek, LIST, TWISTS, KING, KING_R, today, twistOf, setup, step, result, another };
 if (typeof module !== 'undefined') module.exports = API; else root.Modes = API;
 })(typeof window !== 'undefined' ? window : globalThis);

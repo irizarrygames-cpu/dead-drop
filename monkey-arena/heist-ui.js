@@ -117,7 +117,10 @@ window.HeistUI = (() => {
   const propsOf = () => propShapes || (propShapes = [
     part(s => { const W = [0.42, 0.22, 0.07], B = [0.12, 0.12, 0.14]; s.limb([0, 0, 0], [0, 0.6, 0], 0.55, 0.68, W, 0, 10); s.limb([0, 0.6, 0], [0, 1.2, 0], 0.68, 0.55, W, 0, 10); for (const y of [0.22, 0.98]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.66, 0.66, B, 0, 10); s.blob([0, 1.2, 0], [0.52, 0.03, 0.52], [0.32, 0.16, 0.05], 0, 10, 3); }),
     part(s => { const G1 = [0.07, 0.33, 0.06], G2 = [0.16, 0.5, 0.08]; s.blob([0, 0.55, 0], [0.75, 0.62, 0.75], G1, 3, 10, 7, 0.18, Math.random); for (let i = 0; i < 5; i++) { const a = i * 1.257; s.blob([Math.cos(a) * 0.45, 0.45 + (i % 2) * 0.28, Math.sin(a) * 0.45], [0.42, 0.36, 0.42], i % 2 ? G2 : G1, 3, 8, 5, 0.15, Math.random); } }),
-    part(s => { const R = [0.33, 0.35, 0.4]; s.blob([0, 0.45, 0], [0.82, 0.62, 0.7], R, 0, 8, 6, 0.25, Math.random); s.blob([0.4, 0.3, 0.3], [0.4, 0.33, 0.38], [0.42, 0.44, 0.48], 0, 7, 5, 0.2, Math.random); })]);
+    part(s => { const R = [0.33, 0.35, 0.4]; s.blob([0, 0.45, 0], [0.82, 0.62, 0.7], R, 0, 8, 6, 0.25, Math.random); s.blob([0.4, 0.3, 0.3], [0.4, 0.33, 0.38], [0.42, 0.44, 0.48], 0, 7, 5, 0.2, Math.random); }),
+    part(s => { const W = [0.55, 0.32, 0.1], D = [0.32, 0.17, 0.05]; s.box([0, 0.55, 0], [1.1, 1.1, 1.1], W, 2); for (const y of [0.08, 1.02]) for (const e of [-1, 1]) { s.box([0, y, e * 0.55], [1.16, 0.14, 0.04], D); s.box([e * 0.55, y, 0], [0.04, 0.14, 1.16], D); } for (const e of [-1, 1]) { s.limb([-0.45, 0.14, e * 0.57], [0.45, 0.96, e * 0.57], 0.05, 0.05, D, 0, 4); s.limb([e * 0.57, 0.14, -0.45], [e * 0.57, 0.96, 0.45], 0.05, 0.05, D, 0, 4); } }),
+    part(s => { const G3 = [0.06, 0.36, 0.14]; s.limb([0, 0, 0], [0, 1.5, 0], 0.32, 0.3, G3, 0, 9); s.blob([0, 1.5, 0], [0.3, 0.22, 0.3], G3, 0, 9, 5); for (const e of [-1, 1]) { s.limb([e * 0.25, 0.6 + (e > 0 ? 0.2 : 0), 0], [e * 0.6, 0.65 + (e > 0 ? 0.2 : 0), 0], 0.15, 0.14, G3, 0, 7); s.limb([e * 0.6, 0.65 + (e > 0 ? 0.2 : 0), 0], [e * 0.6, 1.15 + (e > 0 ? 0.2 : 0), 0], 0.14, 0.12, G3, 0, 7); } s.blob([0, 1.72, 0], [0.1, 0.09, 0.1], [1, 0.4, 0.6], 0, 7, 4); }),
+    part(s => { s.limb([0, 0, 0], [0, 0.8, 0], 0.26, 0.2, [0.93, 0.88, 0.75], 0, 9); s.blob([0, 0.92, 0], [0.8, 0.42, 0.8], [0.85, 0.06, 0.04], 0, 12, 7); for (const [x, y, z] of [[0.35, 1.22, 0.2], [-0.3, 1.24, -0.25], [0.05, 1.33, -0.05], [-0.45, 1.1, 0.35], [0.42, 1.1, -0.38]]) s.blob([x, y, z], [0.11, 0.06, 0.11], [0.97, 0.96, 0.9], 0, 7, 4); })]);
   const drawProp = (kind, pos, turn) => draw_(propsOf()[kind], chain(trans(pos[0], pos[1], pos[2]), ry(turn || 0)));
   function makeWardrobe() {
     const GOLD = [1, 0.76, 0.08], RED = [0.8, 0.07, 0.05], DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85];
@@ -287,7 +290,7 @@ window.HeistUI = (() => {
     for (const b of el.say.querySelectorAll('button[data-t]')) b.textContent = tr(b.dataset.t);
     el.say.querySelector('input').placeholder = tr('Press ENTER to chat...'); el.say.querySelector('input').dir = 'auto'; chatShown = -1;
   }
-  let held = {}, reveal = 0, rolling = null;
+  let held = {}, reveal = 0, rolling = null, counted3 = 0, beatAt = 0;
   /* a find's name, and what it does in the player's language */
   const itemName = id => (Items.ITEMS[id] ? Items.ITEMS[id].name : ''), itemDoes = id => (Items.ITEMS[id] ? Items.ITEMS[id].tags.map(t => tr(t)).join(' + ') : '');
   const pity = () => { try { return JSON.parse(localStorage.getItem('bh_pity')) || {}; } catch (e) { return {}; } };
@@ -372,6 +375,7 @@ window.HeistUI = (() => {
         if (s.done(lesson)) { lesson.step++; lesson.from = null; lesson.t = 0; beep(700, 1200, 0.2, 'triangle', 0.12); if (lesson.step === LESSONS.length - 1) { Music.jingle(true); awardNow('school'); } }
         html = '<b>' + (Math.min(lesson.step + 1, LESSONS.length - 1)) + '/' + (LESSONS.length - 1) + '</b>' + esc(tr(LESSONS[lesson.step].say[TOUCHY() ? 1 : 0]));
       } else if (Modes.hiding(H) && H.modeT < Modes.HIDE) html = '<b>' + tr(H.mode === 'seek' ? 'COUNTING…' : 'HIDE!') + ' ' + Math.ceil(Modes.HIDE - H.modeT) + '</b>' + tr(H.mode === 'seek' ? 'No peeking. The chimps are hiding.' : TOUCHY() ? 'Tap HIDE to turn into something. Tap again to change. Moving gives you away.' : 'Press E to turn into something. Press again to change. Moving gives you away.');
+      else if (H.mode === 'seek' && H.modeT > Modes.HIDE + 3) { const w = Modes.warmth(H); html = '<b class="warm w' + w + '">' + tr(['FREEZING', 'COLD', 'COOL', 'WARM', 'HOT!'][w]) + '</b>'; }
       else if (H.mode === 'boss') html = '<b>' + tr('BOSS GORILLA') + '</b>' + tr('Throw bananas at him (E)') + '<i><s style="width:' + Math.round((1 - H.score / H.goal) * 100) + '%"></s></i>';
       else if (H.mode && H.modeT < 7) html = '<b>' + tr(Modes.LIST.find(m => m.id === H.mode).name) + '</b>' + tr(H.mode === 'daily' ? H.twist : Modes.LIST.find(m => m.id === H.mode).about);
     }
@@ -779,7 +783,7 @@ window.HeistUI = (() => {
     const won = (H.phase === 'won') !== kong(); keepBest();
     if (H.mode && H.mode !== 'double') {
       const line = Modes.hiding(H) ? (H.mode === 'seek' ? (won ? tr('You found every one of them.') : tr('{0} chimps stayed hidden.', H.score)) : won ? tr('You were never all found.') : tr('He found every chimp.')) : H.mode === 'survival' ? tr('You lasted {0}.', clockText(H.modeT)) : H.mode === 'king' ? tr('You held the pile for {0} seconds.', H.score) : H.mode === 'boss' ? tr(won ? 'The boss is beaten.' : 'He had {0} health left.', H.goal - H.score) : H.mode === 'daily' ? (won ? tr('Done in {0}.', clockText(H.t)) : tr('He kept them: {0} of {1}.', H.score, H.goal)) : H.mode === 'tag' ? tr(won ? (kong() ? 'You caught every chimp.' : 'You got away.') : kong() ? 'Somebody got away.' : 'Everyone was caught.') : H.mode === 'rush' ? tr('You banked {0}.', H.score) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal);
-      card('<h1 class="' + (H.mode === 'survival' ? 'win' : won ? 'win' : 'lose') + '">' + tr(H.mode === 'survival' ? 'TIME' : won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + line + '</p>' + earned() + '</div>', tr('AGAIN'), again); if (document.pointerLockElement) document.exitPointerLock(); return;
+      const hidden = Modes.hiding(H) ? H.chimps.filter(c => c.state === 'alive') : []; card('<h1 class="' + (H.mode === 'survival' ? 'win' : won ? 'win' : 'lose') + '">' + tr(H.mode === 'survival' ? 'TIME' : won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + line + '</p>' + (hidden.length ? '<p>' + tr('Still hidden: {0}', hidden.map(c => label(c.name)).join(', ')) + '</p>' : '') + earned() + '</div>', tr('AGAIN'), again); if (document.pointerLockElement) document.exitPointerLock(); return;
     }
     card('<h1 class="' + (won ? 'win' : 'lose') + '">' + tr(won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + (kong() ? (won ? tr('You kept your bananas. They got {0}.', H.score) : tr('They took all your bananas.')) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal)) + ' · ' + tr('Round {0} · wins {1} · losses {2}', round, wins, losses) + '</p><table><tr><th></th><th>' + tr('bananas') + '</th><th>' + tr('smacked') + '</th><th>' + tr('knocked out') + '</th></tr>'
       + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + esc(label(c.name)) + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table>' + earned() + '</div>', tr(guest() ? 'WAITING FOR HOST' : 'NEXT ROUND'), guest() ? null : again);
@@ -898,6 +902,7 @@ window.HeistUI = (() => {
     else if (e.k === 'go') { Music.roar(0.75, 1); show(tr('GO!')); beep(660, 990, 0.25, 'square', 0.12); }
     else if (e.k === 'far') { if (e.id === -1 ? kong() : mineToo) show(tr('TOO FAR AWAY')); }
     else if (e.k === 'missed') { if (mineToo) show(tr('MISSED YOU!')); beep(900, 600, 0.12, 'triangle', 0.08); }
+    else if (e.k === 'whistle') { const mine_ = e.id === (me && me.id), loud = mine_ ? 0.16 : 0.16 * near(e.pos); beep(1500, 2300, 0.16, 'sine', loud); setTimeout(() => beep(2300, 1700, 0.22, 'sine', loud), 170); burst(e.pos, 8, 'white', 3, 4, 0.5); }
     else if (e.k === 'found') { const c = H.chimps[e.id]; boom(0.35); burst(e.pos, 24, 'spark', 8, 7, 0.8); show(e.id === (me && me.id) ? tr('YOU WERE FOUND!') : tr('{0} WAS FOUND!', label(c ? c.name : ''))); }
     else if (e.k === 'slipped') { boom(0.3); shake = Math.max(shake, near(e.pos)); beep(900, 100, 0.5, 'triangle', 0.14); burst(e.pos, 22, 'spark', 8, 6, 0.8); show(tr('HE SLIPPED!')); Music.roar(0.5, 0.3); Music.screech(0.4, 4); }
     else if (e.k === 'blocked') { beep(1400, 400, 0.25, 'triangle', 0.12); burst(e.pos, 24, 'spark', 9, 6, 0.6); if (mineToo) show(tr('SHIELD BLOCKED IT')); }
@@ -1035,7 +1040,8 @@ window.HeistUI = (() => {
   const rankLine = () => { const q = paid && paid.rank; if (!q) return ''; const s = Daily.standing(), r = Daily.RANKS[q.rank];
     return '<div class="ranked" style="--a:' + r.a + ';--b:' + r.b + '">' + Daily.badge(q.rank, 54) + '<span><b>' + tr(r.name) + (q.up ? ' ▲ ' + tr('RANK UP!') : q.down ? ' ▼' : '') + '</b><u><s style="width:' + Math.round(s.part * 100) + '%"></s></u><small>' + (q.delta > 0 ? '+' : '') + q.delta + ' · ' + q.points + '</small></span></div>'; };
   const questLines = () => (paid && paid.quests || []).map(q => '<p class="paid">✔ ' + tr(q.text, q.n) + ' +' + q.coins + '</p>').join('');
-  const earned = () => rankLine() + questLines() + (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + awardName(a) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
+  const braveLine = () => (paid && paid.brave ? '<p class="paid">♪ ' + tr('Whistling bonus +{0}', paid.brave) + '</p>' : '');
+  const earned = () => rankLine() + questLines() + braveLine() + (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + awardName(a) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
   function startCinema(won) {
     cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0 };
     const x = cine.at[0], z = cine.at[2], actor = (dx, dy, dz, face, pants, hands, pose, size) => cine.actors.push({ shown: newShown(), pants, p: { pos: [x + dx, PEAK + dy, z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: size || undefined, unclipped: true, hands, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] }, pose(clock)) } });
@@ -1055,6 +1061,8 @@ window.HeistUI = (() => {
     if (won !== kong()) wins++; else losses++;
     if (H.mode !== 'practice' && H.mode !== 'tutorial') Menu.record(won !== kong());
     paid = Rewards.match({ won: won !== kong(), mode: H.mode, gorilla: kong(), bananas: kong() ? 0 : me.score | 0, hits: kong() ? 0 : me.hits, hard: H.level === 2, golden: !!tally.golden, seconds: H.modeT || 0, season: Season.id, day: Modes.today() });
+    paid.brave = 0;
+    if (H.mode === 'hide' && me.state === 'alive' && me.whistles) { paid.brave = Math.min(6, me.whistles) * 5; const d = Rewards.load(); d.coins += paid.brave; Rewards.save(); }          /* whistled and lived */
     paid.quests = Daily.check(Modes.today());
     paid.rank = randoms && !H.mode ? Daily.ranked(won !== kong() ? 1 : -1) : null;          /* against strangers it counts: up for a win, down for a loss */
     Menu.upload();
@@ -1309,6 +1317,17 @@ window.HeistUI = (() => {
   }
   function frame(dt) { fpsCount++; { const t = performance.now(); if (t - framesAt > 1000) { fps = Math.round(fpsCount * 1000 / Math.max(1, t - framesAt)); fpsCount = 0; framesAt = t; } }
     const g = H.gorilla, now = performance.now(); skin(); score(dt);
+    if (Modes.hiding(H) && started && !inMenu && H.phase === 'play') {
+      const left = Math.ceil(Modes.HIDE - H.modeT);
+      if (left > 0 && left <= 3 && left !== counted3) { counted3 = left; beep(880, 880, 0.12, 'square', 0.1); }
+      if (left <= 0 && counted3 !== -1) { counted3 = -1; show(tr('READY OR NOT, HERE I COME!')); boom(0.4); Music.roar(0.6, 0.5); }
+      if (left > 3) counted3 = 0;
+      if (H.mode === 'hide' && me.state === 'alive' && left <= 0) {          /* your heart, when he is close */
+        const d = Math.hypot(G.p.pos[0] - g.pos[0], G.p.pos[2] - g.pos[2]);
+        if (d < 18 && now > beatAt) { beatAt = now + 260 + d * 45; beep(70, 40, 0.1, 'sine', 0.5 * (1 - d / 22)); setTimeout(() => beep(60, 35, 0.1, 'sine', 0.35 * (1 - d / 22)), 110); }
+      }
+      const roll = $('roll'), word = tr(H.mode === 'hide' && Modes.disguised(me) ? 'WHISTLE' : kong() ? 'SPIN' : 'ROLL'); if (roll.textContent !== word) roll.textContent = word;
+    }
     document.body.classList.toggle('counting', !inMenu && started && H.mode === 'seek' && H.phase === 'play' && H.modeT < Modes.HIDE);
     { const label = tr(kong() ? 'GRAB' : H.mode === 'hide' ? 'HIDE' : me.carry ? 'THROW' : 'EMOTE'); if (el.throw.textContent !== label) el.throw.textContent = label; el.throw.classList.toggle('carry', me.carry && !kong()); }
     el.breath.style.display = kong() && started && H.phase === 'play' && !cine && !inMenu ? 'block' : 'none';
