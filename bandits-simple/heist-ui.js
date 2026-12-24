@@ -567,7 +567,7 @@ window.HeistUI = (() => {
   function slots() {
     const show = started && !inMenu && !cine && H && H.phase === 'play' && (kong() || me.state === 'alive'), box = $('inv'); box.style.display = show ? 'flex' : 'none'; if (!show) return;
     const holder = kong() ? H.gorilla : me, bag = holder.inv || [], rounds = holder.ammo || {}, key = bag.map(id => id + ':' + (rounds[id] || '')).join() + '|' + I18N.lang; if (key === slotsShown) return; slotsShown = key;
-    box.innerHTML = [0, 1, 2, 3].map(i => { const it = Items.ITEMS[bag[i]]; return it ? '<button class="t' + it.tier + '" data-s="' + i + '" title="' + esc(it.name) + '"><u>' + (i + 3) + '</u>' + (it.ammo ? '<em>×' + (rounds[bag[i]] === undefined ? it.ammo : rounds[bag[i]]) + '</em>' : '') + '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i><b>' + esc(itemDoes(bag[i])) + '</b></button>' : '<button class="empty" data-s="' + i + '"><u>' + (i + 3) + '</u></button>'; }).join('');
+    box.innerHTML = [0, 1, 2, 3].map(i => { const it = Items.ITEMS[bag[i]]; return it ? '<button class="t' + it.tier + '" data-s="' + i + '" title="' + esc(it.name) + '"><u>' + (i + 3) + '</u>' + (it.ammo ? '<em>×' + (rounds[bag[i]] === undefined ? it.ammo : rounds[bag[i]]) + '</em>' : '') + toolFace(bag[i]) + '<b>' + esc(itemDoes(bag[i])) + '</b></button>' : '<button class="empty" data-s="' + i + '"><u>' + (i + 3) + '</u></button>'; }).join('');
   }
 
   /* ---------- what kind of thing a tool is: its colour, word and flourish ---------- */
@@ -597,7 +597,7 @@ window.HeistUI = (() => {
 
   /* ---------- choosing two tools before the round ---------- */
   let chosen = [], pickShown = '';
-  const toolFace = id => { const it = Items.ITEMS[id]; return '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i>'; };
+  const toolFace = id => { const it = Items.ITEMS[id], key = it.fx[0][0], art = window.Drawn && Drawn.url(key); if (art) return '<img class="drawn" alt="" draggable="false" src="' + art + '">'; return '<i style="-webkit-mask-image:var(--ic-' + pic(key) + ');mask-image:var(--ic-' + pic(key) + ')"></i>'; };
   const lastPick = side => { try { const v = JSON.parse(localStorage.getItem('bh_tools_' + side)); return Array.isArray(v) && v.length === 2 && v.every(id => Heist.TOOLS[side].includes(id)) ? v : null; } catch (e) { return null; } };
   function pickTool(id) {
     if (!(H && H.hold > 0)) return; const at = chosen.indexOf(id);

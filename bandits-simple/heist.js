@@ -20,7 +20,7 @@ const RING = { r: 13, stay: 30, away: 3, air: 1.1, land: 31, daze: 0.9 };
 /* supply drops: every so often crates fall near the players. Walk into one and its power is yours at once */
 const FEW = { c: ['peel', 'blind', 'speed', 'jump', 'shield'], g: ['turbo', 'quake', 'traps'] };
 const DROP = { first: 10, every: 20, fall: 1.6, life: 38, near: 9, far: 22, pry: 0.9, smash: 0.7 };          /* pry, smash: how long it takes to get one open */
-const SLOTS = 4, PICK = 15;          /* seconds to choose your two tools */
+const SLOTS = 4, PICK = 20;          /* seconds to choose your two tools */
 const POOL = { c: ITEMS.map((it, i) => (it.side === 'c' && !it.tool ? i : -1)).filter(i => i >= 0), g: ITEMS.map((it, i) => (it.side === 'g' && !it.tool ? i : -1)).filter(i => i >= 0) };          /* what crates can hold: never the belt tools */
 const FIRST = ITEMS.map((it, i) => (i < 200 && it.side === 'c' && !it.fx.some(f => f[0] === 'lucky') ? i : -1)).filter(i => i >= 0);          /* what a lucky coin can turn up */
 /* what someone (chimp or gorilla) has of an effect right now: its strength, or `none` */
@@ -103,7 +103,7 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   const R = A.rng(seed * 7919 + 13), ang = R() * TAU;
   const home = { x: Math.cos(ang) * 54, z: Math.sin(ang) * 54 };
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 13 }]);
-  set.mode = null; set.pick = 0; house(L, home);
+  set.mode = null; set.pick = 1; house(L, home);
   const gy = (x, z) => A.height(L, x, z);
   L.heist = [home.x, 0, home.z];
   const H = { mode: set.mode, power: set.power, L, seed, lastAt: Math.min(RULES.final, Math.round(set.time * 0.3)), level: set.level, quick: !!cast, crates: [], litter: [], decoys: [], things: [], thingId: 0, hushT: 0, butterT: 0, butter: 1, sleepT: 0, sleep: 0, chillT: 0, dropT: set.crates ? DROP.first : Infinity, crateId: 0, t: 0, left: set.time, goal: set.goal, hold: set.pick ? PICK : 0, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
@@ -1141,7 +1141,7 @@ function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 /* how good the computer gorilla is, by the difficulty you pick: easy, normal, hard. None of it touches a person playing him */
-const SMART = [{ run: 1.25, quick: 1, leap: 3, back: true, respawn: 1.3, goal: 10, time: 150 }, { run: 1.4, quick: 1.1, leap: 2.4, back: true, respawn: 1.5, goal: 15, time: 115 }, { run: 1.55, quick: 1.2, leap: 1.8, back: true, respawn: 1.9, goal: 25, time: 180 }];
+const SMART = [{ run: 1.38, quick: 1.12, leap: 2.2, back: true, respawn: 1.3, goal: 10, time: 150 }, { run: 1.52, quick: 1.22, leap: 1.8, back: true, respawn: 1.5, goal: 15, time: 115 }, { run: 1.68, quick: 1.32, leap: 1.4, back: true, respawn: 1.9, goal: 25, time: 180 }];
 const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
 const API = { SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
