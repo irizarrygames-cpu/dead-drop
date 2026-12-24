@@ -20,7 +20,7 @@ const LOOK = {
 let T = LOOK.jungle;
 /* a layout changes the time of day as well: the same world, lit differently */
 const BRIGHT = {
-  jungle: { stars: 0, moon: 0, fog: [0.66, 0.85, 0.97], sky: [0.16, 0.52, 0.95], cloud: [1, 1, 1], low: [0.2, 0.5, 0.1], high: [0.42, 0.66, 0.13], stone: [0.55, 0.45, 0.34], cap: [0.32, 0.62, 0.12], wall: [0.45, 0.42, 0.34], leaf: [[0.09, 0.42, 0.14], [0.22, 0.58, 0.12]] },
+  jungle: { stars: 0, moon: 0, fog: [0.55, 0.74, 0.92], sky: [0.1, 0.36, 0.82], cloud: [0.92, 0.95, 1], low: [0.14, 0.34, 0.08], high: [0.27, 0.46, 0.1], stone: [0.55, 0.45, 0.34], cap: [0.32, 0.62, 0.12], wall: [0.45, 0.42, 0.34], leaf: [[0.09, 0.42, 0.14], [0.22, 0.58, 0.12]] },
   desert: { fog: [0.98, 0.82, 0.6] }, snow: { fog: [0.8, 0.9, 1] }, canyon: { fog: [0.95, 0.76, 0.62] }, beach: { fog: [0.7, 0.92, 1] }, candy: { fog: [1, 0.82, 0.92] }
 };
 for (const k in LOOK) { Object.assign(LOOK[k], BRIGHT[k]); LOOK[k].den *= 0.42; }
@@ -163,7 +163,7 @@ void main(){
   /* bright things glow a little, and the colours get a lift */
   vec3 glow=vec3(0.0); for(int i=0;i<8;i++){ float a=float(i)*0.785; vec3 s2=texture(uTex,vUv+vec2(cos(a),sin(a))*uPx*(i%2==0?3.5:6.0)).rgb; glow+=max(s2-0.76,0.0); }
   c+=glow*vec3(0.24,0.22,0.19);
-  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.3); c=(c-0.5)*1.09+0.53; c*=vec3(1.05,1.01,0.95);
+  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.22); c=(c-0.5)*1.1+0.505; c*=vec3(1.04,1.0,0.96);
   vec2 v=vUv-0.5; float r=length(v*vec2(1.0,0.8)), a=atan(v.y,v.x);
   float streak=fract(sin(floor(a*38.0)*91.7+floor(uTime*24.0)*13.1)*4375.5);
   c=mix(c,vec3(0.93,0.98,1.0),step(0.86,streak)*smoothstep(0.27,0.55,r)*uSpeed*0.75);
@@ -821,7 +821,7 @@ function buildWorld(L) {
   }
   if (L.mountain && !['city', 'space', 'volcano', 'candy', 'snow'].includes(th)) {          /* long grass all over it */
     const many = LITE() ? 0 : Settings.get('low') ? 1400 : PHONE ? 3200 : 7500;
-    for (let i = 0; i < many; i++) { const x = (R() - 0.5) * (HALF * 2 - 4), z = (R() - 0.5) * (HALF * 2 - 4); if (muddy(L, x, z) || Math.hypot(x, z) < 6) continue; const y = Arena.height(L, x, z), col = pick([[0.36, 0.62, 0.12], [0.5, 0.72, 0.14], [0.28, 0.52, 0.1], [0.66, 0.74, 0.2]]);
+    for (let i = 0; i < many; i++) { const x = (R() - 0.5) * (HALF * 2 - 4), z = (R() - 0.5) * (HALF * 2 - 4); if (muddy(L, x, z) || Math.hypot(x, z) < 6) continue; const y = Arena.height(L, x, z), col = pick([[0.24, 0.46, 0.09], [0.34, 0.54, 0.1], [0.18, 0.38, 0.08], [0.48, 0.56, 0.15]]);
       for (let n = 0; n < 5; n++) { const a = n * 1.3 + R() * 6, bx = x + Math.cos(a) * 0.22, bz = z + Math.sin(a) * 0.22; s.blade([bx - 0.07, y - 0.03, bz], [bx + 0.07, y - 0.03, bz], [bx + Math.cos(a) * 0.2, y + 0.35 + R() * 0.4, bz + Math.sin(a) * 0.2], col); }
       if (i % 23 === 0) s.box([x, y + 0.45, z], [0.16, 0.12, 0.16], pick([[1, 1, 0.94], [1, 0.82, 0.1], [0.96, 0.4, 0.5]]), 4); }
   }
@@ -883,8 +883,8 @@ const portrait = () => PHONE && innerHeight > innerWidth;
 const HUI = window.HeistUI && !new URLSearchParams(location.search).has('free') ? window.HeistUI : null;
 if (HUI) HUI.init();
 /* each time you join: a different kind of world from last time, laid out afresh */
-function freshWorld() { let last = ''; try { last = localStorage.getItem('arena_world'); } catch (e) { /* storage blocked */ } const asked = new URLSearchParams(location.search).get('map'); if (Arena.MAPS.includes(asked)) return asked; const rest = Arena.MAPS.filter(w => w !== last); return rest[(Math.random() * rest.length) | 0]; }
-const nextWorld = () => Arena.MAPS[(Arena.MAPS.indexOf(G.L.map) + 1) % Arena.MAPS.length];
+function freshWorld() { const asked = new URLSearchParams(location.search).get('map'); return Arena.MAPS.includes(asked) ? asked : 'jungle'; }          /* the green mountain */
+const nextWorld = () => 'jungle';
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
 function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.sky(Season.dress(shade(lookOf(theme), s), G.L.theme), HUI && HUI.inMenu ? 0 : s); Season.visit(); if (window.Rewards && HUI && !HUI.inMenu) Rewards.count('seasons', Season.seen().length, 'max'); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
