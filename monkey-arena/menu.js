@@ -54,6 +54,7 @@ window.Menu = (() => {
   const rules = () => { const r = store.get('bh_room') || {}, o = Heist.rulesOf(r); if (!FRIEND_MODES.includes(o.mode)) o.mode = null; const mine = window.Builder && Builder.saved().includes(r.mine) ? r.mine : 0; o.build = mine ? Builder.level(mine) : null; return Object.assign(o, { mine, map: 'vote' }); };
   /* the modes that stay in step between friends' screens */
   const FRIEND_MODES = [null, 'rush', 'giant', 'gold', 'blackout', 'onelife', 'chaos', 'boss'], modeName = m => T(m ? Modes.LIST.find(q => q.id === m).name : 'NORMAL');
+  let offline = false;
   const LEVELS = ['EASY', 'MEDIUM', 'HARD'];
   const level = () => { const v = store.get('bh_level'); return v === 0 || v === 2 ? v : 1; };          /* how good the computer gorilla is */
   const best = id => { const v = store.get('bh_best_' + id + (id === 'daily' ? '_' + Modes.today() : '')); return v ? Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0') : ''; };          /* survival: longest; daily: quickest today */
@@ -152,7 +153,7 @@ window.Menu = (() => {
     } else if (page === 'install') {
       h = '<img class="cover" src="cover.png" alt="Banana Bandits"><p>' + T(apple() ? 'On iPhone: open this page in Safari, tap Share, then Add to Home Screen.' : 'In your browser menu, choose Install app or Add to Home screen.') + '</p><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'lang') {
-      h += '<p>' + T('LANGUAGE') + '</p><div class="slots">' + I18N.LANGS.map(l => '<button data-a="l:' + l[0] + '"' + (l[0] === I18N.lang ? ' class="big"' : '') + '>' + l[1] + '</button>').join('') + '</div><button data-a="main">' + T('BACK') + '</button>';
+      h += '<p>' + T('LANGUAGE') + '</p><div class="slots">' + I18N.LANGS.map(l => '<button data-a="l:' + l[0] + '"' + (l[0] === I18N.lang ? ' class="big"' : '') + '>' + l[1] + '</button>').join('') + '</div>' + (locked() ? '' : '<button data-a="main">' + T('BACK') + '</button>');
     } else if (page === 'random') {
       h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + found + '/5</div><p>' + T('A match needs at least 2 players.') + '</p><p>' + T('The closest players with the best connection are picked first.') + '</p><div class="line"><button data-a="stopfind">' + T('CANCEL') + '</button></div>';
     } else if (page === 'rules') {
@@ -218,7 +219,7 @@ window.Menu = (() => {
     } else if (page === 'account') {
       if (Acc.name) h += '<p>' + T('Signed in as {0}', Acc.name) + '</p><p>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</p><p>' + T('Friends see this name in your room.') + '</p><button data-a="out">' + T('SIGN OUT') + '</button><button data-a="main">' + T('BACK') + '</button>';
       else h += '<input id="name" maxlength="16" placeholder="' + T('NAME') + '" autocomplete="username" autocapitalize="off" spellcheck="false" value="' + esc(typed.name) + '"><input id="pass" type="password" maxlength="60" placeholder="' + T('PASSWORD') + '" autocomplete="current-password" value="' + esc(typed.pass) + '">'
-        + '<label><input id="agree" type="checkbox"><span>' + T('I accept the') + ' <a href="privacy.html" target="_blank" rel="noopener">' + T('privacy page') + '</a> ' + T('(to sign up)') + '</span></label><div class="line"><button data-a="up"' + (busy ? ' disabled' : '') + '>' + T('SIGN UP') + '</button><button data-a="in"' + (busy ? ' disabled' : '') + '>' + T('SIGN IN') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
+        + '<label><input id="agree" type="checkbox"><span>' + T('I accept the') + ' <a href="privacy.html" target="_blank" rel="noopener">' + T('privacy page') + '</a> ' + T('(to sign up)') + '</span></label><div class="line"><button data-a="up"' + (busy ? ' disabled' : '') + '>' + T('SIGN UP') + '</button><button data-a="in"' + (busy ? ' disabled' : '') + '>' + T('SIGN IN') + '</button></div>' + (!locked() ? '<button data-a="main">' + T('BACK') + '</button>' : offline ? '<button data-a="skip">' + T('PLAY OFFLINE') + '</button>' : '');
     } else {
       h += '<p>' + T('One player is drawn as the giant gorilla. The chimps steal 10 bananas and carry them to their flag. The longer you go without being the gorilla, the better your odds.') + '</p><p>' + T('Red on the ground means move. Roll to dodge, jump a shockwave, slide between his legs.') + '</p><p>' + T('The bananas are at the top of the mountain. Climb up, then slide home. Watch out for rolling boulders and the mudslide.') + '</p><p>' + T('Every 20 seconds crates drop near the players. Walk into one for its power. Chimps take the wooden ones, the gorilla takes the dark ones.') + '</p><p>' + T('Before each round you pick 2 tools out of 50. Use them with keys 1 and 2 or by tapping them. They recharge.') + '</p><p>' + T('Chimps can stand by a knocked-out friend to get them up, jump on the gorilla from behind to steal his hat, hide in barrels and bushes, and throw peels (G). Z shouts where the gorilla is, X shouts for help.') + '</p><p>' + T('As the gorilla you can grab boulders and logs and throw them, flatten walls and thin trees with heavy blows, and follow footprints. When most bananas are gone you get a short second wind.') + '</p><p>' + T('There are 60 seasons, a new one every week. Each has its own game: throw things with B, or find ten hidden treats for coins.') + '</p><p>' + T('There are 400 different finds: 250 for chimps and 150 for the gorilla. Some give you a power, others are weapons or build things like walls, bounce pads and traps. They go into your 4 slots. Use one with keys 3-6 or by tapping it.') + '</p><p>' + T('As the gorilla, keep clicking for a three-hit combo. Right click cycles rock, triple rock and great slam. You can walk while you attack.') + '</p><p>' + T(PHONE ? 'Left thumb moves (push all the way to sprint). Right thumb looks. Buttons jump, slide, roll and emote.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL slide · Q roll · E throw or emote · ENTER chat') + '</p><button data-a="main">' + T('BACK') + '</button>';
     }
@@ -298,6 +299,8 @@ window.Menu = (() => {
     if (a === 'public') { Party.random = !Party.random; Party.nick = Party.nick || nickFor(Party.me); document.body.classList.toggle('randoms', Party.random); try { await Social.open(Party.random); } catch (e) { msg = e.message; } Party.roster(); return render(); }
     if (a.startsWith('mute:')) { Social.mute(a.slice(5)); return render(); }
     if (a.startsWith('rep:')) { const name = a.slice(4), said = (HeistUI.H ? HeistUI.H.chat : []).filter(m => m.who === name).slice(-8).map(m => m.text).join(' | '); try { await Social.report(name, said); msg = 'Reported. Thank you!'; } catch (e) { msg = e.message; } return render(); }
+    if (locked() && !(a.startsWith('l:') || a === 'up' || a === 'in' || a === 'skip')) return;
+    if (a === 'skip') { skipped = true; gate = false; page = 'main'; return render(); }          /* only offered when the sign-in server cannot be reached */
     if (a === 'ranks') { page = 'ranks'; return ranks(); }
     if (a === 'build') return Builder.open();
     if (a.startsWith('m:')) { fill(); if (Party.on) HeistUI.leaveRoom(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginMode(a.slice(2)); return; }
@@ -318,21 +321,26 @@ window.Menu = (() => {
     if (a.startsWith('k:')) { const [, i, d] = a.split(':'), look = worn(); look[+i] = (look[+i] + +d + LOOK_N[+i]) % LOOK_N[+i]; store.set(sideKey()[0], look); return render(); }
     if (a === 'kr') { const [key, side] = sideKey(), look = worn(); for (const k of [0, 1, 2, 3, 4, 7]) { const mine = Array.from({ length: LOOK_N[k] }, (_, n) => n).filter(n => Rewards.owns(side, k, n)); look[k] = mine[Math.random() * mine.length | 0] || 0; } store.set(key, look); preview = {}; picked = null; return render(); }
     if (a === 'locker' || a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;
-    else if (a.startsWith('l:')) { I18N.set(a.slice(2)); HeistUI.relabel(); page = 'main'; }
+    else if (a.startsWith('l:')) { I18N.set(a.slice(2)); HeistUI.relabel(); store.set('bh_asked_lang', 1); page = locked() ? 'account' : 'main'; }
     else if (a === 'create') { fill(); return room(true); }
     else if (a === 'join') { fill(); return room(false); }
     else if (a === 'leave') leave();
     else if (a === 'startroom') { if (Party.members().length < 2) msg = 'A match needs at least 2 players.'; else { fill(); HeistUI.beginRoom(); return; } }
     else if (a === 'copy') { const url = location.origin + location.pathname + '?room=' + Party.code; try { await navigator.clipboard.writeText(url); msg = 'Invite link copied'; } catch (e) { msg = url; } }
-    else if (a === 'out') Acc.signOut();
+    else if (a === 'out') { Acc.signOut(); gate = true; skipped = false; page = 'account'; }
     else if (a === 'up' || a === 'in') {
       const agree = document.getElementById('agree').checked; busy = true; render();
-      try { await (a === 'up' ? Acc.signUp(typed.name.trim(), typed.pass, agree) : Acc.signIn(typed.name.trim(), typed.pass)); typed = { name: '', pass: '' }; page = 'main'; } catch (e) { msg = e.message; }
+      try { await (a === 'up' ? Acc.signUp(typed.name.trim(), typed.pass, agree) : Acc.signIn(typed.name.trim(), typed.pass)); typed = { name: '', pass: '' }; gate = false; page = 'main'; if (invited) { code = invited; invited = ''; page = 'friends'; busy = false; render(); return room(false); } } catch (e) { msg = e.message; if (e.message === 'No internet connection') offline = true; }
       busy = false;
     }
     render();
   }
-  function open() { render(); }
+  let gate = false, skipped = false, invited = '';
+  const locked = () => gate && !Acc.name;
+  function open() {
+    if (!window.SS_FILE && !skipped && !Acc.name && !store.get('dd_session')) { gate = true; page = store.get('bh_asked_lang') ? 'account' : 'lang'; }
+    render();
+  }
   function close() { stopFinding(); msg = ''; busy = false; }
   addEventListener('DOMContentLoaded', () => {
     const el = box();
@@ -374,7 +382,7 @@ window.Menu = (() => {
     fresh(); setInterval(fresh, 60000); addEventListener('visibilitychange', () => { if (!document.hidden) fresh(); });
     /* an invite link drops you straight into the room */
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
+    if (invite.length === 5) { if (locked()) invited = invite; else { code = invite; page = 'friends'; room(false); } }          /* asked in by a friend: sign in first, then in you go */
   });
   return { get tab() { return part_; }, tryOn, upload, level, key: newKey, get waiting() { return page === 'keys' && HeistUI.inMenu ? waiting : null; }, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
 })();
