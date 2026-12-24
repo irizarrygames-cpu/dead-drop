@@ -21,7 +21,7 @@ let T = LOOK.jungle;
 /* a layout changes the time of day as well: the same world, lit differently */
 const HOURS = [null, { tint: [1.18, 0.92, 0.76], sky: [1.3, 0.85, 0.75] }, { tint: [0.62, 0.7, 1.02], sky: [0.25, 0.3, 0.6], stars: 1, moon: 1 }, { tint: [1.08, 0.94, 1.08], sky: [1.2, 0.9, 1.1] }, { tint: [0.92, 1.02, 1.02], sky: [0.8, 0.95, 1], den: 1.5 }];
 const lookOf = id => {
-  const base = LOOK[Arena.worldOf(id)] || LOOK.jungle, i = Arena.LAYOUTS.findIndex(q => q[0] === Arena.layoutOf(id)), h = i > 0 ? HOURS[i % HOURS.length] : null;
+  const base = LOOK[Arena.worldOf(id)] || LOOK.jungle, i = Arena.LAYOUTS.findIndex(q => q[0] === Arena.layoutOf(id)), h = null;
   if (!h) return base;
   const mul = (c, k) => c.map((v, n) => Math.min(1, v * k[n])), out = Object.assign({}, base, { fog: mul(base.fog, h.tint), sky: mul(base.sky, h.sky), cloud: mul(base.cloud, h.tint), low: mul(base.low, h.tint), high: mul(base.high, h.tint), stone: mul(base.stone, h.tint), cap: mul(base.cap, h.tint), wall: mul(base.wall, h.tint) });
   if (h.stars) out.stars = 1; if (h.moon) out.moon = 1; if (h.den) out.den = base.den * h.den;
@@ -99,6 +99,13 @@ void main(){
   o=vec4(mix(c,air,clamp(f,0.0,0.93)),abs(vK-1.25)<0.1?uAlpha*0.5:uAlpha);          /* 1.25: the ground itself */
 }`);
 /* ---------- sunlight and shadows. The standing world is looked at once from the sun when a map is built ---------- */
+/* one clear sunny look per world: blue skies for the day worlds, far less haze everywhere */
+const BRIGHT = {
+  jungle: { fog: [0.66, 0.86, 0.97], sky: [0.16, 0.52, 0.95], cloud: [1, 1, 1], low: [0.2, 0.55, 0.12], high: [0.46, 0.74, 0.14], stone: [0.62, 0.6, 0.52], cap: [0.33, 0.66, 0.12], wall: [0.5, 0.55, 0.45], leaf: [[0.08, 0.42, 0.14], [0.22, 0.6, 0.12]] },
+  desert: { fog: [0.98, 0.82, 0.6], sky: [0.22, 0.55, 0.92] }, snow: { fog: [0.8, 0.9, 1], sky: [0.2, 0.5, 0.95] },
+  canyon: { fog: [0.95, 0.76, 0.62], sky: [0.18, 0.52, 0.95] }, beach: { fog: [0.7, 0.92, 1], sky: [0.1, 0.52, 0.98] }, candy: { fog: [1, 0.82, 0.92] }
+};
+for (const k in LOOK) { Object.assign(LOOK[k], BRIGHT[k]); LOOK[k].den *= 0.36; }
 const SUN = norm([-0.5, 0.62, 0.42]);
 /* sun, light from the sky, light off the ground, and the haze toward the sun, for each sort of world */
 const LIGHT = {
@@ -154,15 +161,15 @@ void main(){
   for(int i=0;i<4;i++){ vec2 k=(i==0?vec2(1,0):i==1?vec2(0,1):i==2?vec2(1,1):vec2(1,-1))*uPx*uInk;
     float a=z(vUv+k), b=z(vUv-k); e=max(e,(2.0/m-1.0/a-1.0/b)*m); }
   float ink=smoothstep(0.045,0.09,e)*(1.0-smoothstep(24.0,75.0,m))*step(0.75,texture(uTex,vUv).a);
-  c=mix(c,vec3(0.02,0.015,0.03),ink);
+  c=mix(c,c*0.3,ink*0.8);
   /* bright things glow a little, and the colours get a lift */
   vec3 glow=vec3(0.0); for(int i=0;i<8;i++){ float a=float(i)*0.785; vec3 s2=texture(uTex,vUv+vec2(cos(a),sin(a))*uPx*(i%2==0?3.5:6.0)).rgb; glow+=max(s2-0.76,0.0); }
   c+=glow*vec3(0.24,0.22,0.19);
-  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.2); c=(c-0.5)*1.07+0.515;
+  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.32); c=(c-0.5)*1.1+0.535; c*=vec3(1.04,1.01,0.97);
   vec2 v=vUv-0.5; float r=length(v*vec2(1.0,0.8)), a=atan(v.y,v.x);
   float streak=fract(sin(floor(a*38.0)*91.7+floor(uTime*24.0)*13.1)*4375.5);
   c=mix(c,vec3(0.93,0.98,1.0),step(0.86,streak)*smoothstep(0.27,0.55,r)*uSpeed*0.75);
-  c*=1.0-dot(v,v)*0.42;
+  c*=1.0-dot(v,v)*0.22;
   o=vec4(pow(c,vec3(0.93)),1.0);
 }`);
 const skyProg = program(fullVS, `
@@ -755,9 +762,9 @@ function buildWorld(L) {
   for (let i = 0; i < 4; i++) for (let t = -E; t <= E; t += 7 + R() * 7) {
     const at = (o, y) => i === 0 ? [t, y, -E - o] : i === 1 ? [t, y, E + o] : i === 2 ? [-E - o, y, t] : [E + o, y, t];
     if (th === 'city') { const h = 6 + R() * 22; s.box(at(3, WALL + h / 2), [5, h, 5], shade(T.stone, 0.7 + R() * 0.5), 0); for (let k = 0; k < 12; k++) { const p = at(0.4, WALL + 1 + R() * (h - 1.5)); if (i < 2) p[0] += (R() - 0.5) * 4; else p[2] += (R() - 0.5) * 4; s.box(p, [0.6, 0.8, 0.6], pick([[1, 0.86, 0.45], [1, 0.2, 0.75], [0.15, 0.95, 1]]), 5); } }
-    else if (R() < 0.62) { const p = at(1 + R() * 2.5, WALL); tree(s, p[0], WALL, p[2], 0.5, WALL + 4 + R() * 6, 2 + R() * 1.8, R); }
-    else { const h = 2 + R() * 4; s.box(at(1.4, WALL + h / 2), [2.6, h, 2.6], shade(T.stone, 1.1), 2); }
-    if (R() < 0.7 && th !== 'city') { const p = at(-0.2, 0), soft = th === 'jungle' || th === 'haunted'; s.blob([p[0], 0.8, p[2]], [2 + R() * 2, 1.6 + R() * 2.5, 2 + R() * 2], soft ? T.leaf[0] : th === 'snow' ? [0.9, 0.94, 1] : th === 'candy' ? pick([[0.98, 0.5, 0.65], [0.55, 0.8, 0.98], [0.98, 0.95, 0.95]]) : T.rock, soft ? 3 : 0, 8, 5, 0.18, R); }
+    else if (R() < 0.2) { const p = at(1 + R() * 2.5, WALL); tree(s, p[0], WALL, p[2], 0.5, WALL + 4 + R() * 6, 2 + R() * 1.8, R); }
+    else if (R() < 0.15) { const h = 2 + R() * 4; s.box(at(1.4, WALL + h / 2), [2.6, h, 2.6], shade(T.stone, 1.1), 2); }
+    if (R() < 0.25 && th !== 'city') { const p = at(-0.2, 0), soft = th === 'jungle' || th === 'haunted'; s.blob([p[0], 0.8, p[2]], [2 + R() * 2, 1.6 + R() * 2.5, 2 + R() * 2], soft ? T.leaf[0] : th === 'snow' ? [0.9, 0.94, 1] : th === 'candy' ? pick([[0.98, 0.5, 0.65], [0.55, 0.8, 0.98], [0.98, 0.95, 0.95]]) : T.rock, soft ? 3 : 0, 8, 5, 0.18, R); }
   }
   for (const w of L.sights || []) {
     const S = w.size, at = (x, y, z) => { const c = Math.cos(w.turn), n = Math.sin(w.turn); return [w.x + (x * c - z * n) * S, w.y + y * S, w.z + (x * n + z * c) * S]; }, rod = (a, b, r0, r1, col, k) => s.limb(at(...a), at(...b), r0 * S, r1 * S, col, k || 0, 7), ball = (p, r, col, k) => s.blob(at(...p), r.map(v => v * S), col, k || 0, 10, 7);
@@ -785,7 +792,7 @@ function buildWorld(L) {
     for (const q of [14, 28, 40]) for (const side of [-2.6, 2.6]) torch(ux * q - uz * side, uz * q + ux * side, 1.6);
   }
   /* bushes and toadstools */
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 36; i++) {
     const x = (R() - 0.5) * (E * 2 - 6), z = (R() - 0.5) * (E * 2 - 6), y = Arena.height(L, x, z);
     if ((L.lava !== null && y < L.lava + 0.4) || (L.water !== null && y < L.water + 0.2) || Math.hypot(x, z) < 17 || th === 'city' || th === 'space') continue;
     if (th === 'jungle' || th === 'haunted' || th === 'candy') { if (i % 2) { const h = 0.3 + R() * 0.45, cap = th === 'haunted' ? [0.55, 0.95, 0.75] : th === 'candy' ? [0.98, 0.35, 0.55] : [0.86, 0.2, 0.12]; s.limb([x, y - 0.1, z], [x, y + h, z], 0.09, 0.07, [0.92, 0.88, 0.76], 0, 5); s.blob([x, y + h + 0.06, z], [0.28 + h * 0.3, 0.17, 0.28 + h * 0.3], cap, th === 'haunted' ? 5 : 0, 7, 4); } else s.blob([x, y + 0.2, z], [0.6 + R() * 0.6, 0.45 + R() * 0.3, 0.6 + R() * 0.6], T.leaf[i % 4 ? 0 : 1], 3, 7, 4, 0.2, R); }
@@ -793,7 +800,7 @@ function buildWorld(L) {
   }
 
   /* small things lying about */
-  for (let i = 0; i < (LITE() ? 0 : Settings.get('low') ? 600 : PHONE ? 1500 : 3200); i++) {
+  for (let i = 0; i < (LITE() ? 0 : Settings.get('low') ? 120 : 350); i++) {
     const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = Arena.height(L, x, z);
     if ((L.lava !== null && y < L.lava + 0.2) || (L.water !== null && y < L.water)) continue;
     if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], T.rock, 0, 6, 3, 0.2, R);
@@ -923,7 +930,7 @@ function react(e) {
 /* ---------- controls ---------- */
 const keys = {}, stick = { id: null, x: 0, y: 0, bx: 0, by: 0 }, held = { jump: false, slide: false }, looks = new Map(), stickEl = document.getElementById('stick'), knob = document.getElementById('knob');
 let tapped = {}, drag = null, looked = 9, touchPlay = false;
-const turn = (dx, dy) => { looked = 0; const k = Settings.get('sens') * 1.45; sway += dx * k; dx *= k; dy *= k; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
+const turn = (dx, dy) => { looked = 0; const k = Settings.get('sens') * 1.1; sway += dx * k; dx *= k; dy *= k; yaw -= dx; pitch = clamp(pitch - dy, -1.25, 1.1); };
 /* Shift sprints, Ctrl or C slides. F is full screen, where Ctrl+W can be kept from closing the tab */
 function fullscreen() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen().then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['KeyW', 'ControlLeft', 'ControlRight']).catch(() => {}); }).catch(() => {}); }
 /* the settings page waiting for a new key takes it first */
@@ -994,7 +1001,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 560 : 800) : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 560 : 800) : Settings.get('low') ? (PHONE ? 300 : 340) : PHONE ? (HUI && HUI.inMenu ? 300 : 420) : 600) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
@@ -1064,10 +1071,10 @@ function render(dt, p) {
   }
   const shot = HUI && HUI.shot();
   if (shot) { eye = shot.eye; const d = norm(sub(shot.at, eye)); dir[0] = d[0]; dir[1] = d[1]; dir[2] = d[2]; camDist = 9; }
-  const asp = target.w / target.h; fovNow = lerp(fovNow, clamp(1.1 + (speed - 9) * 0.034, 1.1, 1.65), 1 - Math.exp(-7 * dt));
-  shake *= Math.exp(-6.5 * dt); sway *= Math.exp(-9 * dt); roll = lerp(roll, (p.sliding ? -clamp(p.turn, -1, 1) * 0.1 : 0) - clamp(sway * 0.5, -0.11, 0.11), 1 - Math.exp(-8 * dt));
-  if (p.grounded && speed > 3 && !p.sliding && !shot) { stepT += dt * speed * 0.9; eye = [eye[0], eye[1] + Math.abs(Math.sin(stepT)) * Math.min(0.28, speed * 0.016), eye[2]]; }
-  const jit = view === 1 || camDist < 1 ? 0 : shake * 0.3 + rush * 0.02; eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
+  const asp = target.w / target.h; fovNow = lerp(fovNow, clamp(1.03 + (speed - 11) * 0.025, 1.03, 1.5), 1 - Math.exp(-7 * dt));
+  shake *= Math.exp(-6.5 * dt); sway *= Math.exp(-9 * dt); roll = lerp(roll, (p.sliding ? -clamp(p.turn, -1, 1) * 0.1 : 0) - clamp(sway * 0.2, -0.04, 0.04), 1 - Math.exp(-8 * dt));
+  if (p.grounded && speed > 3 && !p.sliding && !shot) { stepT += dt * speed * 0.9; eye = [eye[0], eye[1] + Math.abs(Math.sin(stepT)) * Math.min(0.1, speed * 0.006), eye[2]]; }
+  const jit = view === 1 || camDist < 1 ? 0 : shake * 0.16 + rush * 0.014; eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
   const fov = fovNow * (asp < 1 ? 1.3 : 1), flatR = norm(cross(dir, [0, 1, 0])), flatU = cross(flatR, dir), right = add(times(flatR, Math.cos(roll)), times(flatU, Math.sin(roll))), up = cross(right, dir);
   const look = new Float32Array([right[0], up[0], -dir[0], 0, right[1], up[1], -dir[1], 0, right[2], up[2], -dir[2], 0, -(right[0] * eye[0] + right[1] * eye[1] + right[2] * eye[2]), -(up[0] * eye[0] + up[1] * eye[1] + up[2] * eye[2]), dir[0] * eye[0] + dir[1] * eye[1] + dir[2] * eye[2], 1]);
   const VP = mul(persp(fov, asp, 0.06, 400), look);

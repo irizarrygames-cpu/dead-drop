@@ -31,7 +31,66 @@ function ease(h) {
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (i < N && level(k, k + 1)) more = true; if (j < N && level(k, k + W)) more = true; }
   }
 }
+/* Every map is laid out by hand: a couple of hills, one big thing to remember it by, a few things to climb and a
+   handful of trees. Nothing is scattered at random, so every screen and every round is the same clean place.
+   Kit: b block on the ground, s slab in the air, t tree, p pyramid, r ring of blocks, st staircase */
+const DESIGN = {
+  'jungle': { hills: [[-55, 40, 30, 6], [60, -50, 34, 8]], put: k => { k.t(44, 30, 20, 11, 2.4); k.st(36, 16, 1, 1.6, 4, 2.2); k.s(48, 8, 5, 5, 9); k.r(-46, -40, 9, 6, 7); k.trees([[-30, 52], [-62, -8], [20, -62], [66, 20], [-16, -70], [8, 66], [-70, 46]], 9, 3.4); } },
+  'jungle~temples': { hills: [[58, 48, 30, 5]], put: k => { k.p(-48, 8, 14, 5); k.p(40, -44, 9, 4); k.b(10, 52, 14, 2.5, 6); k.b(-8, 60, 2.5, 2.5, 11); k.b(28, 60, 2.5, 2.5, 11); k.trees([[62, -8], [50, 26], [-36, 54], [-30, -58], [6, -66], [70, 54]], 8, 3.2); } },
+  'desert~crater': { hills: [[62, 0, 30, 10], [-62, 0, 30, 10], [0, 62, 30, 10], [0, -62, 30, 10], [45, 45, 26, 7], [-45, -45, 26, 7]], put: k => { k.p(-44, 40, 10, 4); k.b(42, -42, 2, 2, 20); k.st(32, -34, 1, -1, 6, 2.6); k.trees([[30, 44], [-40, -18], [46, 18], [-12, -46]], 5, 1.2); } },
+  'desert~fort': { hills: [[-60, -55, 34, 7]], put: k => { k.b(44, 0, 2, 20, 6); k.b(66, 0, 2, 20, 6); k.b(55, -22, 13, 2, 6); k.b(44, -20, 4, 4, 11); k.b(44, 20, 4, 4, 11); k.b(66, -22, 4, 4, 11); k.st(34, 8, 1, 0, 3, 1.9); k.p(-42, 34, 11, 4); k.trees([[-34, -40], [10, 56], [-58, 0], [20, -52]], 5, 1.2); } },
+  'snow~towers': { hills: [[0, -58, 34, 15], [-60, 40, 30, 9]], put: k => { for (const [x, z, h] of [[46, 14, 9], [56, 30, 14], [40, 40, 19], [24, 52, 12]]) k.b(x, z, 3.5, 3.5, h, 'ice'); k.s(48, 27, 7, 1.6, 12, 'ice'); k.r(-44, -20, 8, 6, 5); k.trees([[-30, 40], [-48, 14], [62, -14], [34, -48], [-22, 62], [66, 56]], 8, 1.5); } },
+  'snow~terraces': { hills: [[-52, -30, 36, 12], [50, 40, 34, 10], [30, -60, 24, 7]], put: k => { k.p(-10, 56, 11, 4, 'ice'); k.s(44, -10, 6, 6, 6, 'ice'); k.s(56, -22, 6, 6, 9, 'ice'); k.trees([[-38, 34], [-64, 10], [18, 40], [62, 8], [-8, -52], [-62, -62], [8, -40]], 8, 1.5); } },
+  'space~sky': { hills: [[-50, -50, 26, 4]], put: k => { for (let i = 0; i < 9; i++) { const a = i * 0.7; k.s(Math.cos(a) * 46, Math.sin(a) * 46, 5, 5, 3.5 + i * 1.7, 'metal'); } k.b(-40, -36, 5, 5, 10, 'metal'); k.trees([[30, -44], [-58, 14], [12, -62], [60, -24]], 9, 1.4); } },
+  'space~crater': { hills: [[55, 30, 24, 8], [-55, -30, 24, 8], [-30, 58, 20, 6], [30, -58, 20, 6]], put: k => { k.r(-46, 30, 11, 8, 9); k.b(44, -30, 3, 3, 22, 'metal'); k.s(44, -30, 9, 9, 23, 'metal'); k.st(30, -24, 1, -0.4, 7, 2.6); k.trees([[20, 48], [-20, -50], [64, -4], [-64, 6]], 7, 1.6); } },
+  'volcano~bridges': { hills: [[42, 0, 16, -7], [-42, 0, 16, -7], [0, 46, 16, -7], [0, -46, 16, -7], [60, 55, 26, 8], [-60, -55, 26, 8]], put: k => { k.s(42, 0, 15, 2, 3, 'basalt'); k.s(-42, 0, 15, 2, 3, 'basalt'); k.s(0, 46, 2, 15, 3, 'basalt'); k.s(0, -46, 2, 15, 3, 'basalt'); k.b(46, 46, 4, 4, 12, 'basalt'); k.b(-46, 46, 4, 4, 8, 'basalt'); k.trees([[62, -34], [-62, 30], [34, -66], [-30, 66]], 6, 1.4); } },
+  'volcano~towers': { hills: [[55, -45, 30, 9], [-55, 45, 30, 9], [-35, -35, 13, -6], [38, 38, 13, -6]], put: k => { for (const [x, z, h] of [[-48, -6, 8], [-58, 10, 13], [-42, 24, 17], [48, 2, 10], [60, -14, 16], [14, -54, 13], [-12, 58, 9]]) k.b(x, z, 3.2, 3.2, h, 'basalt'); k.s(-53, 2, 2, 8, 10, 'basalt'); k.trees([[34, -34], [-20, -62], [64, 36]], 6, 1.4); } },
+  'candy~terraces': { hills: [[-48, -44, 30, 9], [52, 36, 30, 8], [46, -50, 22, 6]], put: k => { k.p(-46, 30, 9, 3, 'cake'); k.p(34, -34, 6, 3, 'cake'); k.s(10, 52, 6, 6, 5, 'wafer'); k.s(22, 60, 6, 6, 8, 'wafer'); k.trees([[-24, 56], [-62, -6], [60, -14], [-10, -54], [44, 62], [66, -58]], 8, 3); } },
+  'candy~sky': { hills: [[60, 0, 28, 5], [-60, 0, 28, 5]], put: k => { for (let i = 0; i < 6; i++) { k.s(-30 + i * 12, 46 + (i % 2) * 7, 4.5, 4.5, 4 + i * 1.8, 'wafer'); k.s(30 - i * 12, -46 - (i % 2) * 7, 4.5, 4.5, 4 + i * 1.8, 'wafer'); } k.p(-48, -6, 10, 4, 'cake'); k.trees([[46, 20], [52, -24], [-40, 40], [40, -20]], 9, 3.2); } },
+  'beach': { hills: [[48, 0, 18, -4], [-48, 10, 18, -4], [0, 62, 24, 4], [-10, -60, 26, 5]], put: k => { k.b(20, 46, 5, 4, 4.5, 'hut'); k.b(-22, 46, 5, 4, 4.5, 'hut'); k.p(-8, -54, 8, 3, 'sand'); k.s(48, 0, 12, 2, 2.4, 'hut'); k.trees([[30, 34], [-34, 32], [34, -40], [-38, -38], [58, 40], [-60, -34], [14, 66], [66, -36]], 10, 2.4); } },
+  'beach~bridges': { hills: [[0, 48, 17, -4], [0, -48, 17, -4], [54, 36, 17, -4], [-54, -36, 17, -4], [58, -34, 22, 4], [-58, 34, 22, 4]], put: k => { k.s(0, 48, 2, 16, 3, 'hut'); k.s(0, -48, 2, 16, 3, 'hut'); k.b(58, -34, 5, 5, 8, 'hut'); k.b(-58, 34, 5, 5, 8, 'hut'); k.s(46, -34, 7, 1.6, 7, 'hut'); k.trees([[36, -20], [-36, 20], [28, 62], [-28, -62], [66, 4], [-66, -4]], 10, 2.4); } },
+  'haunted~maze': { hills: [[-60, 60, 24, 5]], put: k => { for (const [x, z, w, d] of [[40, 0, 1, 14], [52, -20, 12, 1], [-40, 8, 1, 14], [-54, 26, 12, 1], [0, 44, 14, 1], [20, 56, 1, 10], [-4, -44, 14, 1], [-22, -56, 1, 10]]) k.b(x, z, w, d, 6, 'crypt'); k.b(48, 40, 5, 5, 11, 'crypt'); k.trees([[62, 14], [-64, -20], [30, -60], [-30, 56], [-52, -48]], 8, 1); } },
+  'haunted~fort': { hills: [[55, 55, 26, 6], [-55, -55, 26, 6]], put: k => { k.b(-48, 0, 7, 7, 9, 'crypt'); k.b(-48, -9, 2.5, 2.5, 16, 'crypt'); k.b(-48, 9, 2.5, 2.5, 16, 'crypt'); k.st(-36, 3, -1, 0, 3, 2.4); for (let i = 0; i < 12; i++) k.b(34 + (i % 4) * 7, 22 + (i / 4 | 0) * 7, 0.8, 0.3, 1.4, 'grave'); k.trees([[44, -30], [28, -52], [-20, 54], [-10, -60], [62, 2]], 8, 1); } },
+  'canyon~trenches': { hills: [[26, 30, 13, -5], [40, 14, 13, -5], [52, -4, 13, -5], [-26, -30, 13, -5], [-40, -14, 13, -5], [-52, 4, 13, -5], [-50, 50, 30, 11], [50, -50, 30, 11]], put: k => { k.s(40, 14, 2, 11, 2, 'mesa'); k.s(-40, -14, 2, 11, 2, 'mesa'); k.b(-46, 46, 7, 7, 8, 'mesa'); k.b(46, -46, 7, 7, 8, 'mesa'); k.trees([[20, 56], [-20, -56], [66, 24], [-66, -24]], 6, 2); } },
+  'canyon~bridges': { hills: [[-62, -62, 26, 8], [62, 62, 26, 8]], put: k => { k.b(-46, 30, 6, 6, 13, 'mesa'); k.b(-10, 48, 6, 6, 13, 'mesa'); k.b(46, -30, 6, 6, 13, 'mesa'); k.b(10, -48, 6, 6, 13, 'mesa'); k.s(-28, 39, 13, 1.8, 13, 'mesa'); k.s(28, -39, 13, 1.8, 13, 'mesa'); k.st(-60, 24, 1, 0.3, 5, 2.4); k.st(60, -24, -1, -0.3, 5, 2.4); k.trees([[48, 20], [-48, -20], [20, 62], [-20, -62]], 6, 2); } },
+  'city~towers': { hills: [], put: k => { for (const [x, z, h] of [[42, 14, 7], [52, 32, 12], [36, 48, 17], [-42, -14, 7], [-52, -32, 12], [-36, -48, 17], [46, -40, 10], [-46, 40, 10]]) k.b(x, z, 6, 6, h, 'building'); k.s(47, 23, 1.5, 4, 8, 'metal'); k.s(-47, -23, 1.5, 4, 8, 'metal'); } },
+  'city~sky': { hills: [], put: k => { for (const [x, z] of [[50, 0], [-50, 0], [0, 50], [0, -50]]) k.b(x, z, 6, 6, 9, 'building'); for (const [x, z] of [[40, 30], [30, 40], [-40, 30], [-30, 40], [40, -30], [30, -40], [-40, -30], [-30, -40]]) k.s(x, z, 4, 4, 9, 'metal'); k.b(52, 52, 4, 4, 20, 'building'); k.b(-52, -52, 4, 4, 20, 'building'); } }
+};
 function makeMap(seed, theme, clear) {
+  const map = DESIGN[theme] ? theme : BEST.find(m => worldOf(m) === worldOf(String(theme))) || 'jungle', plan = DESIGN[map]; theme = worldOf(map);
+  const L = { seed, theme, map, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null, shape: 'plain', marks: [], wonders: [], sights: [] };
+  if (theme === 'space') L.grav = 0.5;
+  if (theme === 'snow') L.drag = 0.45;
+  if (theme === 'volcano') L.lava = -1.4;
+  if (theme === 'beach') L.water = -0.55;
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const x = -HALF + i * CELL, z = -HALF + j * CELL; let y = 0;
+    for (const [bx, bz, r, h] of plan.hills) { const d = Math.hypot(x - bx, z - bz) / r; if (d < 1) { const q = 1 - d * d; y += h * q * q; } }
+    for (const c of clear || []) y *= clamp((Math.hypot(x - c.x, z - c.z) - c.r) / 9, 0, 1);
+    L.hills[j * (N + 1) + i] = clamp(y, -7, 18) * clamp((Math.hypot(x, z) - 6) / 10, 0, 1);
+  }
+  ease(L.hills);
+  const K = STONE[theme], low = (x, z, w, d) => Math.min(height(L, x, z), height(L, x - w, z - d), height(L, x + w, z - d), height(L, x - w, z + d), height(L, x + w, z + d));
+  const add = (x, z, w, d, y0, y1, kind) => L.boxes.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, y0, y1, kind: kind || K });
+  const kit = {
+    b: (x, z, w, d, h, kind) => add(x, z, w, d, low(x, z, w, d) - 2, height(L, x, z) + h, kind),
+    s: (x, z, w, d, top, kind) => { const y = height(L, x, z) + top; add(x, z, w, d, y - 0.8, y, kind); },
+    t: (x, z, h, top, r) => { const y = height(L, x, z); L.cyls.push({ x, z, r, y0: low(x, z, r, r) - 1, y1: y + h }); L.discs.push({ x, z, r: top, y: y + h + 0.6, depth: TREE[theme][6] }); },
+    trees: (list, h, top) => list.forEach(([x, z], i) => kit.t(x, z, h + (i % 3) - 1, top, 0.7)),
+    p: (x, z, size, tiers, kind) => { const base = low(x, z, size, size) - 2, y = height(L, x, z); for (let q = 0; q < tiers; q++) { const w = size * (1 - q / (tiers + 0.4)); add(x, z, w, w, q ? y + 2.6 * q - 0.5 : base, y + 2.6 * (q + 1), kind); } },
+    r: (x, z, rad, n, h) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283; kit.b(x + Math.cos(a) * rad, z + Math.sin(a) * rad, 1.3, 1.3, h + (i % 2) * 2.5); } },
+    st: (x, z, dx, dz, n, step) => { for (let i = 0; i < n; i++) kit.b(x + dx * i * 4.2, z + dz * i * 4.2, 2.1, 2.1, step * (i + 1)); }
+  };
+  plan.put(kit);
+  if (clear) {
+    const hit = (x0, x1, z0, z1) => clear.some(c => Math.hypot(clamp(c.x, x0, x1) - c.x, clamp(c.z, z0, z1) - c.z) < c.r);
+    L.boxes = L.boxes.filter(b => !hit(b.x0, b.x1, b.z0, b.z1));
+    const keep = L.cyls.map(c => !hit(c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r));
+    L.cyls = L.cyls.filter((c, i) => keep[i]); L.discs = L.discs.filter((d, i) => keep[i]);
+  }
+  return L;
+}
+function oldMakeMap(seed, theme, clear) {
   const map = MAPS.includes(theme) ? theme : 'jungle', lay = layoutOf(map); theme = worldOf(map);
   const Rn = rng(seed * 2654435761 + WORLDS.indexOf(theme) * 977 + LAYOUTS.findIndex(q => q[0] === lay) * 7717), rand = (a, b) => a + Rn() * (b - a);
   const L = { seed, theme, map, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null };
@@ -383,7 +442,7 @@ function step(G, inp, dt) {
   if (p.climbing) {
     /* near the top: haul yourself over. The arena walls have no top you can get onto */
     if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena && inp.hands && !roomAbove(L, p.pos[0] - p.wall.n[0] * 1.15, p.wall.top, p.pos[2] - p.wall.n[1] * 1.15)) v[1] = 0;          /* something hangs over the top: no way up here */
-    else if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: M.mantle + 0.22 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
+    else if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: 0.22 + 0.08 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
     else if (p.wall.arena && p.pos[1] > WALL - 1.4) { p.pos[1] = Math.max(WALL - 1.4, p.pos[1] - 5 * dt); v[1] = 0; }          /* eased down, not snapped */
     else if (!wall) p.climbing = false;
   }

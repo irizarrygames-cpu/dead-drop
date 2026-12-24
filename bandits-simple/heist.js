@@ -13,7 +13,7 @@ const RULES = { goal: 10, time: 240, final: 60, respawn: 6, homeR: 7, pileR: 5, 
 /* a person's gorilla: every attack has its own recovery and costs breath. Breath comes back fast on the move and
    slowly standing still, and swinging again without having moved costs much more. */
 const GAP = 0.8;          /* after any blow, at least this long before the next one */
-const GKEYS = { cd: { swat: 0.8, slam: 1, grab: 3.2, spin: 4.5, leap: 1.8, roar: 14, rock: 11, clap: 12, charge: 13 }, cost: { swat: 9, slam: 16, grab: 24, spin: 34, leap: 9, roar: 0, rock: 40, clap: 42, charge: 44 }, rest: 5, move: 16, planted: 1.6, walk: 3.5 };
+const GKEYS = { cd: { swat: 0.8, slam: 1, grab: 3.2, spin: 4.5, leap: 3.2, roar: 14, rock: 11, clap: 12, charge: 13 }, cost: { swat: 9, slam: 16, grab: 24, spin: 34, leap: 16, roar: 0, rock: 40, clap: 42, charge: 44 }, rest: 5, move: 16, planted: 1.6, walk: 3.5 };
 /* he may not camp the bananas: after `stay` seconds in the circle he is blown out of it. The count only starts again
    once he has been outside for `away` seconds. */
 const RING = { r: 13, stay: 30, away: 3, air: 1.1, land: 31, daze: 0.9 };
@@ -103,7 +103,7 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   const R = A.rng(seed * 7919 + 13), ang = R() * TAU;
   const home = { x: Math.cos(ang) * 54, z: Math.sin(ang) * 54 };
   const L = A.makeMap(seed, theme, [{ x: 0, z: 0, r: 27 }, { x: home.x, z: home.z, r: 13 }]);
-  set.mode = null; set.pick = 1; house(L, home);
+  set.mode = null; set.pick = 1; set.lively = 0; house(L, home);
   const gy = (x, z) => A.height(L, x, z);
   L.heist = [home.x, 0, home.z];
   const H = { mode: set.mode, power: set.power, L, seed, lastAt: Math.min(RULES.final, Math.round(set.time * 0.3)), level: set.level, quick: !!cast, crates: [], litter: [], decoys: [], things: [], thingId: 0, hushT: 0, butterT: 0, butter: 1, sleepT: 0, sleep: 0, chillT: 0, dropT: set.crates ? DROP.first : Infinity, crateId: 0, t: 0, left: set.time, goal: set.goal, hold: set.pick ? PICK : 0, phase: 'play', score: 0, ready: 0, events: [], out: [], chat: [], queue: [], loose: [], final: false,
@@ -533,7 +533,7 @@ const carryTop = c => RULES.carry * (typeOf(c) === 2 ? 1.08 : typeOf(c) === 1 ? 
 const HELP = 1.5, GOLDEN = 45, PEEL = 12;          /* seconds to get a friend up; between golden bananas; between peels */
 function hidingPlaces(L, seed, home) {
   const R = A.rng(seed * 31 + 5), out = [];
-  for (let i = 0; i < 400 && out.length < 10; i++) {
+  for (let i = 0; i < 400 && out.length < 4; i++) {
     const a = R() * TAU, d = 17 + R() * 30, x = Math.cos(a) * d, z = Math.sin(a) * d, y = A.height(L, x, z);
     if (A.floorAt(L, x, z, 40).y - y > 0.2 || (L.lava !== null && y < L.lava + 0.3) || (L.water !== null && y < L.water) || Math.hypot(x - home.x, z - home.z) < 9 || out.some(o => Math.hypot(o.x - x, o.z - z) < 9)) continue;
     if (L.boxes.some(b => x > b.x0 - 1.5 && x < b.x1 + 1.5 && z > b.z0 - 1.5 && z < b.z1 + 1.5) || L.cyls.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 1.5)) continue;
@@ -558,7 +558,7 @@ function ping(H, id, n) {
 /* ---------- the gorilla's strength: things to pick up, things to flatten, a second wind ---------- */
 function boulders(L, seed, home) {
   const R = A.rng(seed * 57 + 11), out = [];
-  for (let i = 0; i < 300 && out.length < 9; i++) {
+  for (let i = 0; i < 300 && out.length < 4; i++) {
     const a = R() * TAU, d = 16 + R() * 26, x = Math.cos(a) * d, z = Math.sin(a) * d, y = A.height(L, x, z);
     if (A.floorAt(L, x, z, 40).y - y > 0.2 || (L.lava !== null && y < L.lava + 0.3) || (L.water !== null && y < L.water) || Math.hypot(x - home.x, z - home.z) < 9 || out.some(o => Math.hypot(o.x - x, o.z - z) < 11)) continue;
     if (L.boxes.some(b => x > b.x0 - 2 && x < b.x1 + 2 && z > b.z0 - 2 && z < b.z1 + 2) || L.cyls.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 2)) continue;
@@ -738,7 +738,7 @@ function support(H, x, z, from) {
 }
 function settle(H, dt) {
   const g = H.gorilla, f = support(H, g.pos[0], g.pos[2], g.pos[1]);
-  if (g.touch > g.pos[1]) { g.pos[1] = Math.min(g.touch, g.pos[1] + 17 * dt); g.vy = 0; g.stride += dt * 7; }          /* up he goes */
+  if (g.touch > g.pos[1]) { g.pos[1] = Math.min(g.touch, g.pos[1] + 11 * dt); g.vy = 0; g.stride += dt * 7; }          /* up he goes */
   else if (g.pos[1] > f + 0.05) { g.vy = (g.vy || 0) + 45 * dt; g.pos[1] = Math.max(f, g.pos[1] - g.vy * dt); }
   else { g.pos[1] = f; g.vy = 0; }
   g.touch = 0;
@@ -772,7 +772,7 @@ function cutOff(H, c) {
 function attack(H, kind, c, v) {
   const g = H.gorilla; setState(g, kind); g.v = v || 0; g.target = c ? c.id : null; g.vel = [0, 0, 0];
   if (kind === 'slam') { const to = c && !g.player ? lead(c, windOf(g) * 0.55) : c && c.G.p.pos; if (c && !g.player) g.face = faceTo(g.pos, to); const d = c ? clamp(dist(g.pos, to), 3.5, 7.5) : 5.5, f = ahead(g.face, d); g.mark = g.v === 2 ? { x: g.pos[0] + f[0] * 0.75, z: g.pos[2] + f[1] * 0.75, r: 5.5, core: 2 } : { x: g.pos[0] + f[0], z: g.pos[2] + f[1], r: 8.5, core: 3.5 }; }
-  if (kind === 'leap') { const p = c ? c.G.p : { pos: [g.pos[0] + ahead(g.face, 40)[0], 0, g.pos[2] + ahead(g.face, 40)[1]], vel: [0, 0, 0] }; let x = p.pos[0] + p.vel[0] * 0.55, z = p.pos[2] + p.vel[2] * 0.55; const k = RULES.leash / Math.max(RULES.leash, Math.hypot(x, z)); x *= k; z *= k; { const hx = x - H.home[0], hz = z - H.home[2], h = Math.hypot(hx, hz); if (h < 13) { x = H.home[0] + hx / (h || 1) * 13; z = H.home[2] + hz / (h || 1) * 13; } } g.mark = { x, z, r: 9.5, core: 3.8, y: support(H, x, z, 90) }; g.from = g.pos.slice(); g.face = faceTo(g.pos, [x, 0, z]); }
+  if (kind === 'leap') { const p = c ? c.G.p : { pos: [g.pos[0] + ahead(g.face, 28)[0], 0, g.pos[2] + ahead(g.face, 28)[1]], vel: [0, 0, 0] }; let x = p.pos[0] + p.vel[0] * 0.55, z = p.pos[2] + p.vel[2] * 0.55; const far = g.player ? 88 : RULES.leash, k = far / Math.max(far, Math.hypot(x, z)); x *= k; z *= k; { const hx = x - H.home[0], hz = z - H.home[2], h = Math.hypot(hx, hz); if (h < 13) { x = H.home[0] + hx / (h || 1) * 13; z = H.home[2] + hz / (h || 1) * 13; } } g.mark = { x, z, r: 9.5, core: 3.8, y: support(H, x, z, 90) }; g.from = g.pos.slice(); g.face = faceTo(g.pos, [x, 0, z]); }
   if (kind === 'rock') {          /* he lobs it where you are going to be */
     const p = c ? c.G.p : null, f = ahead(g.face, 22); let x = p ? p.pos[0] + p.vel[0] * 0.6 : g.pos[0] + f[0], z = p ? p.pos[2] + p.vel[2] * 0.6 : g.pos[2] + f[1];
     const far = dist(g.pos, [x, 0, z]), k = far > 42 ? 42 / far : 1; x = g.pos[0] + (x - g.pos[0]) * k; z = g.pos[2] + (z - g.pos[2]) * k; g.face = faceTo(g.pos, [x, 0, z]);
@@ -916,11 +916,11 @@ function stepGorilla(H, dt) {
     if (!g.hit && g.t >= wind) { g.hit = true; shockwave(H, g.mark.x, g.mark.z, g.mark.core, g.mark.r); }
     if (g.t > wind + (g.player ? 0.24 : 0.6)) { g.mark = null; setState(g, 'chase'); g.cool = g.player ? GAP : Math.max(GAP, RULES.rest / rage); }
   } else if (g.state === 'leap') {
-    const air = 1.25, land = g.mark && g.mark.y !== undefined ? g.mark.y : g.mark ? A.height(H.L, g.mark.x, g.mark.z) : 0;
+    const air = 1.05, land = g.mark && g.mark.y !== undefined ? g.mark.y : g.mark ? A.height(H.L, g.mark.x, g.mark.z) : 0;
     if (g.t > WIND.leap && !g.hit) {
       const k = Math.min(1, (g.t - WIND.leap) / air);
       g.pos[0] = g.from[0] + (g.mark.x - g.from[0]) * k; g.pos[2] = g.from[2] + (g.mark.z - g.from[2]) * k;
-      g.pos[1] = g.from[1] + (land - g.from[1]) * k + Math.sin(k * Math.PI) * 22;
+      g.pos[1] = g.from[1] + (land - g.from[1]) * k + Math.sin(k * Math.PI) * 16;
       if (k >= 1) { g.hit = true; shockwave(H, g.mark.x, g.mark.z, g.mark.core, g.mark.r); }
     }
     if (g.t > WIND.leap + air + 0.55) { g.mark = null; setState(g, 'chase'); g.cool = Math.max(GAP, RULES.rest / rage); }
@@ -976,7 +976,7 @@ function stepGorilla(H, dt) {
     if (!g.hit && g.t > 0.4) { g.hit = true; g.mad = 5; H.events.push({ k: 'roar', pos: g.pos.slice() }); talk(H, bot(H), 'roar', 0.7); }
     if (g.t > WIND.roar) { setState(g, 'chase'); g.cool = GAP; }
   }
-  if (g.state !== 'leap' && g.state !== 'flung') { settle(H, dt); const k = (RULES.leash + 2) / Math.max(RULES.leash + 2, Math.hypot(g.pos[0], g.pos[2])); g.pos[0] *= k; g.pos[2] *= k; }
+  if (g.state !== 'leap' && g.state !== 'flung') { settle(H, dt); const edge = g.player ? 90 : RULES.leash + 2, k = edge / Math.max(edge, Math.hypot(g.pos[0], g.pos[2])); g.pos[0] *= k; g.pos[2] *= k; }
 }
 
 /* ---------- a computer chimp's thumbs ---------- */
@@ -1141,7 +1141,7 @@ function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 /* how good the computer gorilla is, by the difficulty you pick: easy, normal, hard. None of it touches a person playing him */
-const SMART = [{ run: 1.38, quick: 1.12, leap: 2.2, back: true, respawn: 1.3, goal: 10, time: 150 }, { run: 1.52, quick: 1.22, leap: 1.8, back: true, respawn: 1.5, goal: 15, time: 115 }, { run: 1.68, quick: 1.32, leap: 1.4, back: true, respawn: 1.9, goal: 25, time: 180 }];
+const SMART = [{ run: 1.5, quick: 1.2, leap: 1.8, back: true, respawn: 1.6, goal: 10, time: 150 }, { run: 1.65, quick: 1.3, leap: 1.4, back: true, respawn: 1.8, goal: 15, time: 115 }, { run: 1.8, quick: 1.4, leap: 1.1, back: true, respawn: 2.1, goal: 25, time: 180 }];
 const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
 const API = { SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };

@@ -113,8 +113,8 @@ const used = new Set();
 for (const it of ITEMS) { let name = it.name, n = 2; while (used.has(name)) name = it.name + ' ' + n++; it.name = name; used.add(name); }
 /* THE TOOL BELT: before a round everyone picks two of these (thirty each side). They recharge instead of running out. */
 const BELT = {
-  c: 'peel blind speed jump shield',
-  g: 'turbo quake traps freeze suck'
+  c: 'peel blind speed jump shield jet float ghost decoy magnet blink launch daze mud climb slide make_wall make_bounce pull double',
+  g: 'turbo quake traps freeze suck rage xray reach force breath recall steady chill stomp spring drop hush gale rush pounce'
 };
 const RECHARGE = { time: 40, lock: 30, reclaim: 60, clock: 45, second: 30, lucky: 30, share: 26, pocket: 30, sleep: 30, rattle: 28, claw: 24, rush: 14, pounce: 14, jet: 20, shield: 22, ghost: 22, double: 30, blink: 12, launch: 10, daze: 24, blind: 24, escape: 24, rally: 26, make_tower: 20, make_turret: 22, make_dome: 22, rage: 24, xray: 18, quake: 16, suck: 20, freeze: 24, drop: 26, hush: 28, traps: 20, make_cage: 22, gun_coconut: 7, gun_boomerang: 7, gun_hammer: 9, gun_ray: 10, gun_cannon: 8, gun_lasso: 10, gun_zap: 12 };
 /* gorilla powers that are only ever tools, never in a crate: what it says, its name, how strong, how long */

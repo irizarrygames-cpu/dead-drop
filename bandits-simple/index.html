@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612241226">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612241236">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -502,6 +502,13 @@ img.drawn{width:clamp(48px,11vw,130px);height:auto;aspect-ratio:1;flex:none;poin
 @keyframes jelly{0%,100%{transform:scale(1,1)}25%{transform:scale(1.16,.86) translateY(5px)}55%{transform:scale(.88,1.14) translateY(-9px)}80%{transform:scale(1.05,.96)}}
 #inv img.drawn{width:30px}.touch #inv img.drawn{width:24px}#tools img.drawn{width:32px}#used img.drawn{width:58px}#loadout .picked img.drawn{width:34px}
 @media (max-height:500px){#loadout{gap:3px!important}#loadout .tools{gap:5px!important;padding-top:4px}#loadout .tools button{padding:3px 2px!important;gap:2px!important}img.drawn{width:clamp(40px,17vh,90px)}#loadout .tools small{display:none}#loadout .tools button b{font-size:8px!important}#loadout .tools button span{font-size:6.5px!important}}
+
+/* twenty cards: two rows of ten */
+#loadout .tools{grid-template-columns:repeat(10,1fr)!important;width:min(1400px,98vw)!important;gap:.6vw!important}
+#loadout .tools button{gap:.5vh!important;padding:.8vh 3px 1vh!important;border-width:3px!important}
+#loadout .tools button b{font-size:clamp(7px,.8vw,13px)!important}#loadout .tools button span{font-size:clamp(6px,.68vw,11px)!important}#loadout .tools small{display:none}
+#loadout .tools img.drawn{width:clamp(30px,6.4vw,92px)}
+@media (max-height:500px){#loadout .tools{gap:3px!important}#loadout .tools img.drawn{width:clamp(28px,11vh,60px)}#loadout .tools button b{font-size:6.5px!important}#loadout .tools button span{font-size:5.5px!important}}
 </style></head>
 <body><svg width="0" height="0" style="position:absolute"><filter id="cb" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.25 0.75 0 0 0  0.25 0.75 0 0 0  0.75 -0.5 0.75 0 0  0 0 0 1 0"/></filter></svg><div id="boot"><b>BANANA<br>BANDITS</b><i></i></div><canvas id="c"></canvas><div id="help"></div><div id="top"><div id="score"></div><div id="team"></div></div><div id="tags"></div><div id="mid"></div><div id="chat"></div><div id="say"><div class="quick"></div><div class="row"><input maxlength="70" placeholder="Press ENTER to chat..." enterkeyhint="send"></div></div><button id="chatbtn">CHAT</button><div class="btn" id="throw">THROW</div><div id="screen"></div><div id="rolldraw"></div><div id="votemap"></div><div id="power"></div><div id="ring"><span></span><p><b></b></p></div><div id="inv"></div><div id="tools"></div><div id="loadout"></div><div id="used"></div><div id="edge"></div><div id="flash"></div><div id="left"></div><div class="btn" id="swat">SWAT</div><div class="btn" id="roar">ROAR</div><div class="btn" id="rock">ROCK</div><div class="btn" id="clap">CLAP</div><div class="btn" id="dash">CHARGE</div><div id="bunting"></div><button id="mic">MIC OFF</button><canvas id="mini" width="132" height="132"></canvas><div id="builder"></div><div id="lesson"></div><div class="btn" id="peel">PEEL</div><div class="btn" id="ping">SHOUT</div><div class="btn" id="splash">SNOWBALL</div>
 <div id="menu"></div><button id="home">MENU</button><div id="rotate"><i></i><b>TURN YOUR PHONE SIDEWAYS</b></div><div id="wipe"></div>
