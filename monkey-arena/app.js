@@ -400,7 +400,7 @@ function beatHands(k) {
 }
 
 /* ---------- emotes: stand still and press E, each press is the next one ---------- */
-const EMOTES = ['FLEX', 'HANDSTAND', 'SHADES', 'DISCO', 'BACKFLIP'];
+const EMOTES = ['FLEX', 'HANDSTAND', 'SHADES', 'DISCO', 'BACKFLIP', 'FLOSS', 'ROBOT', 'THE WAVE', 'BREAKDANCE', 'BELLY DRUM', 'AIR GUITAR', 'ZOMBIE', 'SPRINKLER', 'HULA', 'STAR JUMPS'];
 /* sparks, dust, music and thuds that go with whichever one you are doing */
 let fxBeat = -1, fxAt = 0;
 function burstAt(pos, n, kind, spread, up, life) { const keep = G.p.pos, v = G.p.vel; G.p.pos = pos; G.p.vel = [0, 0, 0]; puff(n, kind, spread, up, life); G.p.pos = keep; G.p.vel = v; }
@@ -408,7 +408,8 @@ function emoteFx() {
   if (!emote) { fxBeat = -1; return; }
   const t = clock - emote.at, p = G.p, fists = lastBody.filter(([m]) => m === MONKEY.hand).map(([, m]) => [m[12], m[13] - p.pos[1] < 0 ? p.pos[1] : m[13], m[14]]);
   if (fxAt !== emote.at) { fxAt = emote.at; fxBeat = -1; burstAt(p.pos, 16, 'spark', 4, 6, 0.6); }
-  const every = [0.483, 0.349, 3.6, 0.385, 1.5][emote.i], beat = Math.floor((t + [0.24, 0, 0.5, 0, 0.45][emote.i]) / every);
+  const every = [0.483, 0.349, 3.6, 0.385, 1.5][emote.i] || 0.45, beat = Math.floor((t + ([0.24, 0, 0.5, 0, 0.45][emote.i] || 0)) / every);
+  if (emote.i > 4 && beat > 0) { burstAt(p.pos, 6, beat % 2 ? 'spark' : 'dust', 3, 2, 0.4); beep([196, 247, 294, 370][(beat + emote.i) % 4], 110, 0.14, ['square', 'triangle', 'sine'][emote.i % 3], 0.05); }
   if (beat === fxBeat) return; fxBeat = beat;
   if (emote.i === 0) { for (const f of fists) burstAt(f, 7, 'spark', 3, 3, 0.45); beep(150, 90, 0.14, 'sawtooth', 0.05); shake = Math.max(shake, 0.1); }
   if (emote.i === 1) { for (const f of fists) burstAt([f[0], p.pos[1], f[2]], 3, 'dust', 2, 1, 0.45); beep([523, 587, 659, 784][beat % 4], [523, 587, 659, 784][beat % 4], 0.12, 'triangle', 0.07); }
@@ -455,6 +456,48 @@ function emotePose(q, i, t) {
   if (i === 3) {          /* disco: point up, point down, hips swinging */
     const side = Math.floor(t * 2.6) % 2; q.y = HIP + 0.02 + Math.abs(beat) * 0.09; q.twist = (side ? 1 : -1) * 0.4; q.roll = (side ? 1 : -1) * 0.12; q.headY = -q.twist * 0.5; q.head = 0.3; q.l = side ? [0.55, 0.15] : [0.15, 0.55]; q.k = side ? [-0.9, -0.3] : [-0.3, -0.9];
     return { hands: side ? [[-0.62, 0.05, -0.3], [1.05, 1.35, -0.25]] : [[-1.05, 1.35, -0.25], [0.62, 0.05, -0.3]], pole: s => [s, -0.4, 0.2], smooth: true };
+  }
+  if (i === 5) {          /* floss: both arms one side, hips the other */
+    const s = Math.sin(t * 8) > 0 ? 1 : -1, front = Math.sin(t * 4) > 0 ? -0.45 : 0.3; q.roll = -s * 0.16; q.twist = s * 0.12; q.head = 0.25;
+    return { hands: [[s * 0.75 - 0.2, 0.25, front], [s * 0.75 + 0.2, 0.25, -front * 0.4]], pole: k => [k, -0.6, 0.2], smooth: true };
+  }
+  if (i === 6) {          /* the robot: snap, hold, snap */
+    const n = Math.floor(t * 3) % 4; q.head = 0.2; q.headY = [0.5, 0, -0.5, 0][n]; q.twist = [-0.25, 0, 0.25, 0][n]; q.y = HIP + (n % 2) * 0.05;
+    const poses = [[[-0.9, 0.9, -0.3], [0.55, 0.2, -0.55]], [[-0.55, 0.9, -0.55], [0.55, 0.9, -0.55]], [[-0.55, 0.2, -0.55], [0.9, 0.9, -0.3]], [[-0.55, 0.2, -0.55], [0.55, 0.2, -0.55]]];
+    return { hands: poses[n], pole: k => [k, -1, 0.1] };
+  }
+  if (i === 7) {          /* the wave rolls from one hand to the other */
+    const w = k => Math.sin(t * 6 - k * 1.6); q.roll = Math.sin(t * 6) * 0.1; q.head = 0.3 + Math.sin(t * 6 - 0.8) * 0.1;
+    return { hands: [[-1.1, 0.75 + w(0) * 0.35, -0.25], [1.1, 0.75 + w(1) * 0.35, -0.25]], pole: k => [0, -w(k > 0 ? 1 : 0), 0.3], smooth: true };
+  }
+  if (i === 8) {          /* breakdance: round and round, low, legs flying */
+    const kick = Math.sin(t * 10); q.twist = t * 7; q.y = HIP - 0.2 + Math.abs(kick) * 0.06; q.lean = -0.25; q.l = [1.2 + kick * 0.7, 1.2 - kick * 0.7]; q.k = [-0.5, -0.5]; q.ls = [0.7, 0.7];
+    return { hands: [[-0.8, -0.35, -0.2], [0.75 + kick * 0.2, 0.9, -0.3]], pole: k => [k, 0.2, 0.4], smooth: true };
+  }
+  if (i === 9) {          /* a drum roll on his own belly */
+    const a = Math.sin(t * 17); q.lean = 0.18; q.head = -0.05 + Math.sin(t * 4) * 0.2; q.roll = Math.sin(t * 4) * 0.08; q.y = HIP + Math.abs(a) * 0.03;
+    return { hands: [[-0.25, 0.3 + Math.max(0, a) * 0.3, -0.55], [0.25, 0.3 + Math.max(0, -a) * 0.3, -0.55]], pole: k => [k, -0.2, 0.5] };
+  }
+  if (i === 10) {          /* air guitar, down on one knee for the solo */
+    const strum = Math.sin(t * 19), solo = (t % 4) > 2.4; q.lean = solo ? 0.3 : -0.12; q.head = solo ? -0.3 : 0.2 + Math.max(0, Math.sin(t * 9)) * 0.3; q.y = HIP - (solo ? 0.18 : 0); q.l = solo ? [1.1, -0.2] : [0.45, 0.15]; q.k = solo ? [-1.7, -1.6] : [-0.6, -0.4]; q.twist = 0.3;
+    return { hands: [[-0.75, 0.55 + (solo ? 0.35 : 0), -0.45], [0.18, 0.22 + strum * 0.14, -0.6]], pole: k => [k, -0.7, 0.2], smooth: true };
+  }
+  if (i === 11) {          /* zombie shuffle: arms out, head lolling */
+    const step = Math.sin(t * 3); q.lean = -0.2; q.roll = step * 0.18; q.head = 0.05; q.headY = Math.sin(t * 1.5) * 0.4; q.l = [0.25 + step * 0.3, 0.25 - step * 0.3]; q.k = [-0.3, -0.3];
+    return { hands: [[-0.42, 0.75 + step * 0.08, -1.0], [0.42, 0.75 - step * 0.08, -1.0]], pole: k => [k, -1, 0] };
+  }
+  if (i === 12) {          /* the sprinkler */
+    const n = (t * 2.2) % 2, turn = n < 1 ? -0.7 + Math.floor(n * 6) / 6 * 1.4 : 0.7 - smooth(n - 1) * 1.4; q.twist = turn; q.head = 0.3; q.y = HIP + Math.abs(Math.sin(t * 7)) * 0.04;
+    return { hands: [[-0.2, 0.95, 0.25], [0.25, 0.85, -1.05]], pole: k => [k, k > 0 ? -1 : 0.4, 0.3], smooth: true };
+  }
+  if (i === 13) {          /* hula: hips in circles, arms flowing to one side */
+    const a = t * 5; q.roll = Math.sin(a) * 0.2; q.bend = 0.05 + Math.cos(a) * 0.15; q.twist = Math.sin(a * 0.5) * 0.25; q.head = 0.3; q.y = HIP + Math.sin(a * 2) * 0.03;
+    const s = Math.sin(t * 2.5);
+    return { hands: [[-0.5 + s * 0.6, 0.7 + Math.sin(a) * 0.12, -0.55], [0.5 + s * 0.6, 0.7 + Math.cos(a) * 0.12, -0.55]], pole: k => [k, -0.8, 0.2], smooth: true };
+  }
+  if (i === 14) {          /* star jumps */
+    const j = (t % 0.8) / 0.8, up = Math.sin(j * Math.PI); q.y = HIP + up * 0.75; q.head = 0.3; q.l = [0.3, 0.3]; q.k = [-0.3 - (1 - up) * 0.6, -0.3 - (1 - up) * 0.6]; q.ls = [0.2 + up * 0.8, 0.2 + up * 0.8];
+    return { hands: [-1, 1].map(k => [k * (0.55 + up * 0.55), 0.25 + up * 1.15, -0.15]), pole: k => [k, -0.3, 0.4], smooth: true };
   }
   const c = t % 1.5, crouch = c < 0.3 ? Math.sin(c / 0.3 * Math.PI / 2) : c < 0.45 ? 1 - (c - 0.3) / 0.15 : c > 1.05 ? Math.max(0, 1 - (c - 1.05) / 0.3) : 0, air = clamp((c - 0.35) / 0.7, 0, 1);
   q.y = HIP - crouch * 0.22 + Math.sin(air * Math.PI) * 1.9; q.spin = smooth(air) * 6.283; q.lean = -0.5 * crouch; q.head = 0.2;

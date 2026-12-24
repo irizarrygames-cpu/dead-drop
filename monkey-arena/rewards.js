@@ -27,13 +27,13 @@ const save = () => store.set('bh_save', load());
 const reset = () => { data = null; };
 
 /* ---------- the shop. slot: 0 fur, 1 trousers, 2 face, 3 hat, 4 neck, 5 knack (free), 6 victory dance ---------- */
-const FREE = [3, 3, 2, 2, 1, 99, 1], COST = [120, 80, 100, 150, 90, 0, 120];
+const FREE = [3, 3, 2, 2, 1, 99, 1, 1], COST = [120, 80, 100, 150, 90, 0, 120, 0];
 const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
 /* furs 8 to 11 cannot be bought: you win them by playing in their season */
 const seasonFur = (slot, n) => (slot === 0 && n >= 8 ? SEASONS[n - 8] : null);
-const price = (side, slot, n) => (Cos.item(slot, n) ? Cos.item(slot, n).price : seasonFur(slot, n) || n < FREE[slot] ? 0 : COST[slot] + (n - FREE[slot]) * 30);
+const price = (side, slot, n) => (slot === 7 ? (Cos.PETS[n] ? Cos.PETS[n].price : 0) : slot === 6 && n >= 5 ? 800 + (n - 5) * 500 : Cos.item(slot, n) ? Cos.item(slot, n).price : seasonFur(slot, n) || n < FREE[slot] ? 0 : COST[slot] + (n - FREE[slot]) * 30);
 /* one of the new things is bought once and then worn by your gorilla and your chimp alike */
-const owns = (side, slot, n) => (Cos.item(slot, n) ? load().owned.includes('g' + slot + ':' + n) || load().owned.includes('c' + slot + ':' + n)
+const owns = (side, slot, n) => (Cos.item(slot, n) || (slot === 7 && n > 0) ? load().owned.includes('g' + slot + ':' + n) || load().owned.includes('c' + slot + ':' + n)
   : seasonFur(slot, n) ? load().owned.includes(side + slot + ':' + n) : n < FREE[slot] || load().owned.includes(side + slot + ':' + n));
 function buy(side, slot, n) {
   const d = load(); if (owns(side, slot, n) || seasonFur(slot, n)) return false;

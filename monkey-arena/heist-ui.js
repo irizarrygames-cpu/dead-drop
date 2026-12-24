@@ -76,6 +76,42 @@ window.HeistUI = (() => {
     else if (shape === 'SCARF') { for (let i = 0; i <= 12; i++) { const k = i / 6 - 1; s.blob([k * 0.34, 0.66 + k * k * 0.16, -0.38 + k * k * 0.22], [0.085, 0.09, 0.085], i % 2 ? col : dark, 0, 7, 4); } s.box([0.15, 0.43, -0.45], [0.14, 0.36, 0.05], col); for (const y of [0.34, 0.44, 0.54]) s.box([0.15, y, -0.479], [0.145, 0.03, 0.012], WHITE); }
     else { for (const x of [-1, 1]) s.limb([x * 0.2, 0.74, -0.37], [x * 0.02, 0.47, -0.46], 0.032, 0.032, col, 0, 4); s.limb([0, 0.37, -0.45], [0, 0.37, -0.49], 0.12, 0.12, GOLD, 4, 12); s.box([0, 0.37, -0.498], [0.05, 0.05, 0.012], DARK, 4); }          /* medal */
   }
+  /* pets: little friends that trot or flutter after whoever has one */
+  const petShapes = new Map(), pets = new Map(), FLIES = ['PARROT', 'BEE', 'BAT', 'GHOST PAL', 'BABY DRAGON'];
+  function petShape(s, name) {
+    const K = [0.03, 0.03, 0.04], W = [0.95, 0.94, 0.9], R = [0.85, 0.07, 0.04], O = [1, 0.45, 0.02], Y = [1, 0.8, 0.05], G = [0.12, 0.55, 0.1], B = [0.05, 0.25, 0.8], P = [1, 0.45, 0.55], GOLD = [1, 0.7, 0.03];
+    const eyes = (y, z, x, r) => { for (const k of [-1, 1]) { s.blob([k * x, y, z], [r, r, r * 0.6], W, 4, 7, 5); s.blob([k * x, y, z - r * 0.55], [r * 0.5, r * 0.55, r * 0.4], K, 4, 6, 4); } };
+    const legs = (col, x, z, h) => { for (const a of [-1, 1]) for (const b of [-1, 1]) s.limb([a * x, h, b * z], [a * x * 1.15, 0, b * z * 1.1], 0.05, 0.045, col, 0, 6); };
+    if (name === 'CRAB') { s.blob([0, 0.22, 0], [0.32, 0.16, 0.24], R, 0, 10, 6); eyes(0.42, -0.16, 0.11, 0.055); for (const k of [-1, 1]) { s.limb([k * 0.11, 0.3, -0.14], [k * 0.11, 0.4, -0.16], 0.022, 0.022, R, 0, 5); s.limb([k * 0.24, 0.22, -0.08], [k * 0.44, 0.28, -0.22], 0.05, 0.04, R, 0, 6); s.blob([k * 0.48, 0.32, -0.27], [0.11, 0.09, 0.09], R, 0, 7, 5); for (let i = 0; i < 3; i++) s.limb([k * 0.2, 0.16, i * 0.09 - 0.04], [k * 0.46, 0, i * 0.13 - 0.05], 0.028, 0.02, R, 0, 5); } }
+    else if (name === 'DUCK') { s.blob([0, 0.28, 0.06], [0.22, 0.2, 0.3], Y, 0, 10, 7); s.blob([0, 0.55, -0.14], [0.16, 0.16, 0.16], Y, 0, 9, 7); s.box([0, 0.52, -0.33], [0.14, 0.05, 0.14], O); eyes(0.6, -0.27, 0.07, 0.035); s.limb([0, 0.34, 0.3], [0, 0.46, 0.4], 0.08, 0.01, Y, 0, 6); for (const k of [-1, 1]) { s.box([k * 0.09, 0.02, -0.02], [0.1, 0.03, 0.16], O); s.limb([k * 0.09, 0.14, 0.02], [k * 0.09, 0.02, 0], 0.025, 0.025, O, 0, 5); s.blob([k * 0.21, 0.3, 0.1], [0.05, 0.11, 0.19], Y, 0, 7, 5); } }
+    else if (name === 'FROG') { s.blob([0, 0.22, 0.02], [0.27, 0.2, 0.28], G, 0, 10, 7); for (const k of [-1, 1]) { s.blob([k * 0.13, 0.43, -0.1], [0.085, 0.085, 0.085], G, 0, 8, 6); s.blob([k * 0.27, 0.11, 0.14], [0.09, 0.1, 0.17], G, 0, 7, 5); s.box([k * 0.2, 0.02, -0.18], [0.12, 0.04, 0.14], G); } eyes(0.45, -0.17, 0.13, 0.05); s.box([0, 0.2, -0.27], [0.24, 0.025, 0.02], K); s.blob([0, 0.13, -0.16], [0.17, 0.08, 0.13], [0.75, 0.85, 0.35], 0, 8, 5); }
+    else if (name === 'SNAIL') { s.blob([0, 0.1, -0.04], [0.11, 0.09, 0.34], [0.8, 0.65, 0.3], 0, 9, 6); s.blob([0, 0.32, 0.1], [0.13, 0.24, 0.24], [0.55, 0.12, 0.6], 0, 10, 8); s.blob([0.1, 0.32, 0.1], [0.05, 0.13, 0.13], P, 0, 8, 6); s.blob([-0.1, 0.32, 0.1], [0.05, 0.13, 0.13], P, 0, 8, 6); for (const k of [-1, 1]) s.limb([k * 0.06, 0.16, -0.3], [k * 0.11, 0.42, -0.38], 0.02, 0.018, [0.8, 0.65, 0.3], 0, 5); eyes(0.45, -0.39, 0.11, 0.04); }
+    else if (name === 'PIGLET') { s.blob([0, 0.3, 0.06], [0.23, 0.2, 0.31], P, 0, 10, 7); s.blob([0, 0.42, -0.24], [0.17, 0.16, 0.15], P, 0, 9, 7); s.blob([0, 0.39, -0.39], [0.075, 0.055, 0.04], [0.95, 0.3, 0.42], 0, 8, 5); for (const k of [-1, 1]) { s.limb([k * 0.1, 0.54, -0.22], [k * 0.17, 0.68, -0.22], 0.06, 0.008, P, 0, 5); s.box([k * 0.025, 0.39, -0.43], [0.022, 0.03, 0.012], K); } eyes(0.47, -0.36, 0.08, 0.035); legs(P, 0.13, 0.17, 0.2); s.limb([0, 0.36, 0.36], [0.06, 0.46, 0.42], 0.025, 0.012, P, 0, 5); }
+    else if (name === 'TURTLE') { s.blob([0, 0.26, 0.04], [0.3, 0.17, 0.34], [0.05, 0.32, 0.12], 0, 12, 7); s.blob([0, 0.33, 0.04], [0.18, 0.13, 0.21], [0.35, 0.6, 0.1], 0, 9, 6); s.blob([0, 0.26, -0.37], [0.12, 0.11, 0.13], [0.45, 0.7, 0.25], 0, 9, 6); eyes(0.31, -0.47, 0.055, 0.032); legs([0.45, 0.7, 0.25], 0.2, 0.19, 0.17); }
+    else if (name === 'PARROT') { s.blob([0, 0, 0], [0.15, 0.2, 0.16], R, 0, 9, 7); s.blob([0, 0.24, -0.06], [0.13, 0.13, 0.13], R, 0, 9, 7); s.limb([0, 0.23, -0.17], [0, 0.14, -0.26], 0.06, 0.008, Y, 0, 6); eyes(0.27, -0.16, 0.065, 0.032); for (const k of [-1, 1]) { s.box([k * 0.27, 0.05, 0.03], [0.26, 0.035, 0.18], B); s.box([k * 0.44, 0.04, 0.06], [0.12, 0.03, 0.14], Y); } s.limb([0, -0.12, 0.1], [0, -0.38, 0.3], 0.06, 0.02, B, 0, 6); }
+    else if (name === 'PENGUIN') { s.blob([0, 0.34, 0], [0.2, 0.3, 0.19], K, 0, 10, 8); s.blob([0, 0.31, -0.09], [0.14, 0.23, 0.12], W, 0, 9, 7); s.limb([0, 0.49, -0.17], [0, 0.46, -0.3], 0.05, 0.008, O, 0, 6); eyes(0.55, -0.16, 0.065, 0.035); for (const k of [-1, 1]) { s.limb([k * 0.18, 0.4, 0], [k * 0.3, 0.2, 0.02], 0.055, 0.02, K, 0, 6); s.box([k * 0.09, 0.03, -0.07], [0.12, 0.045, 0.17], O); } }
+    else if (name === 'BEE') { s.blob([0, 0, 0.02], [0.17, 0.16, 0.23], Y, 0, 10, 8); for (const z of [0.03, 0.14]) s.blob([0, 0, z], [0.176, 0.166, 0.035], K, 0, 10, 3); s.limb([0, -0.02, 0.23], [0, -0.04, 0.34], 0.04, 0.004, K, 0, 5); eyes(0.05, -0.19, 0.08, 0.05); for (const k of [-1, 1]) { s.blob([k * 0.18, 0.18, 0.02], [0.17, 0.03, 0.11], [0.8, 0.93, 1], 5, 9, 4); s.limb([k * 0.06, 0.12, -0.16], [k * 0.13, 0.28, -0.24], 0.012, 0.012, K, 0, 4); s.blob([k * 0.13, 0.29, -0.245], [0.03, 0.03, 0.03], K, 4, 5, 4); } }
+    else if (name === 'BAT') { const V = [0.22, 0.08, 0.32]; s.blob([0, 0, 0], [0.14, 0.17, 0.13], V, 0, 9, 7); for (const k of [-1, 1]) { s.limb([k * 0.08, 0.13, 0], [k * 0.16, 0.34, 0], 0.06, 0.006, V, 0, 4); s.box([k * 0.28, 0.06, 0.02], [0.3, 0.02, 0.17], V); s.box([k * 0.48, 0.01, 0.03], [0.14, 0.02, 0.12], V); s.limb([k * 0.035, -0.04, -0.13], [k * 0.035, -0.1, -0.135], 0.018, 0.002, W, 0, 4); } for (const k of [-1, 1]) s.blob([k * 0.055, 0.05, -0.12], [0.038, 0.038, 0.025], Y, 5, 6, 4); }
+    else if (name === 'GHOST PAL') { const C = [0.82, 0.95, 1]; s.blob([0, 0.08, 0], [0.2, 0.23, 0.18], C, 5, 11, 8); for (let i = 0; i < 4; i++) s.blob([(i - 1.5) * 0.1, -0.14, 0], [0.055, 0.11, 0.08], C, 5, 6, 5); for (const k of [-1, 1]) { s.blob([k * 0.075, 0.13, -0.17], [0.036, 0.05, 0.025], K, 4, 6, 5); s.blob([k * 0.23, 0.0, -0.03], [0.07, 0.05, 0.05], C, 5, 6, 4); } s.blob([0, 0.02, -0.18], [0.035, 0.045, 0.02], K, 4, 6, 4); }
+    else if (name === 'ROBOT') { const S = [0.45, 0.52, 0.62]; s.box([0, 0.3, 0], [0.36, 0.3, 0.26], S); s.box([0, 0.6, -0.02], [0.3, 0.22, 0.24], S); for (const k of [-1, 1]) { s.box([k * 0.07, 0.62, -0.15], [0.075, 0.06, 0.02], [0.1, 1, 0.9], 5); s.box([k * 0.23, 0.3, 0], [0.07, 0.22, 0.09], S); s.box([k * 0.1, 0.06, 0], [0.11, 0.14, 0.15], K); } s.limb([0, 0.7, 0], [0, 0.86, 0], 0.014, 0.014, K, 0, 4); s.blob([0, 0.88, 0], [0.045, 0.045, 0.045], R, 5, 6, 5); s.box([0, 0.31, -0.14], [0.14, 0.1, 0.02], Y, 5); }
+    else if (name === 'BABY DRAGON') { const D = [0.08, 0.5, 0.28]; s.blob([0, 0, 0.03], [0.17, 0.17, 0.24], D, 0, 10, 8); s.blob([0, 0.2, -0.2], [0.14, 0.13, 0.15], D, 0, 9, 7); s.blob([0, 0.16, -0.34], [0.09, 0.065, 0.08], D, 0, 8, 6); eyes(0.26, -0.3, 0.07, 0.036); for (const k of [-1, 1]) { s.limb([k * 0.07, 0.3, -0.16], [k * 0.13, 0.46, -0.08], 0.035, 0.004, Y, 0, 5); s.box([k * 0.3, 0.16, 0.08], [0.3, 0.025, 0.2], O); s.box([k * 0.49, 0.22, 0.1], [0.12, 0.02, 0.14], R); } s.limb([0, -0.02, 0.24], [0, -0.14, 0.5], 0.08, 0.012, D, 0, 6); s.blob([0, -0.07, -0.05], [0.13, 0.11, 0.18], [0.95, 0.85, 0.35], 0, 8, 6); }
+    else { s.blob([0, 0.28, 0], [0.18, 0.2, 0.15], GOLD, 4, 9, 7); s.blob([0, 0.56, -0.03], [0.17, 0.16, 0.15], GOLD, 4, 9, 7); s.blob([0, 0.53, -0.15], [0.11, 0.09, 0.06], [1, 0.88, 0.45], 4, 8, 6); eyes(0.61, -0.165, 0.055, 0.03); for (const k of [-1, 1]) { s.blob([k * 0.18, 0.6, 0], [0.065, 0.075, 0.035], GOLD, 4, 7, 5); s.limb([k * 0.15, 0.36, -0.02], [k * 0.26, 0.12, -0.1], 0.05, 0.045, GOLD, 4, 6); s.limb([k * 0.09, 0.18, 0.02], [k * 0.11, 0.02, -0.02], 0.06, 0.055, GOLD, 4, 6); } s.limb([0, 0.2, 0.13], [0, 0.36, 0.4], 0.035, 0.03, GOLD, 4, 5); s.limb([0, 0.36, 0.4], [0, 0.55, 0.34], 0.03, 0.02, GOLD, 4, 5); }
+  }
+  function drawPet(id, n, pos, face, size, dt, look) {
+    const it = Cosmetics.PETS[n]; if (!it || !n) return;
+    let m = petShapes.get(n); if (!m) petShapes.set(n, m = part(s => petShape(s, it.name)));
+    const flies = FLIES.includes(it.name), fx = -Math.sin(face), fz = -Math.cos(face), far = 0.8 + size * 0.5;
+    const tx = pos[0] - fx * far + Math.cos(face) * far * 0.8, tz = pos[2] - fz * far - Math.sin(face) * far * 0.8;
+    let q = pets.get(id); if (!q || Math.hypot(q.x - tx, q.z - tz) > 10) pets.set(id, q = { x: tx, y: pos[1], z: tz, a: face, hop: 0 });
+    const k = 1 - Math.exp(-5 * Math.min(0.1, dt)), dx = (tx - q.x) * k, dz = (tz - q.z) * k, going = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
+    q.x += dx; q.z += dz;
+    const ground = Arena.floorAt(H.L, q.x, q.z, pos[1] + 1.2).y, want = flies ? pos[1] + 1.35 * size + 0.3 + Math.sin(clock * 4 + q.x) * 0.14 : ground;
+    q.y += (want - q.y) * (1 - Math.exp(-(flies ? 7 : 14) * Math.min(0.1, dt)));
+    q.hop = !flies && going > 1.2 ? q.hop + dt * 11 : 0;
+    const to = going > 1.2 ? Math.atan2(-dx, -dz) : look === undefined ? face : look; q.a += Math.atan2(Math.sin(to - q.a), Math.cos(to - q.a)) * k;
+    const sz = 0.9 * size;
+    draw_(m, chain(trans(q.x, q.y + (flies ? 0 : Math.abs(Math.sin(q.hop)) * 0.22 * size), q.z), ry(q.a), rz(flies ? Math.sin(clock * 14) * 0.12 : Math.sin(q.hop) * 0.08), scale(sz, sz, sz)));
+  }
   function makeWardrobe() {
     const GOLD = [1, 0.76, 0.08], RED = [0.8, 0.07, 0.05], DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85];
     const lens = (frame, glass) => part(s => { for (const x of [-1, 1]) { s.box([x * 0.13, 0.205, -0.325], [0.21, 0.12, 0.05], frame, 4); s.box([x * 0.13, 0.2, -0.355], [0.17, 0.08, 0.012], glass, 4); s.box([x * 0.27, 0.24, -0.17], [0.04, 0.04, 0.32], frame, 4); } s.box([0, 0.25, -0.33], [0.08, 0.035, 0.035], frame, 4); });
@@ -161,7 +197,35 @@ window.HeistUI = (() => {
   }
   /* the picture on a shop card: the thing itself, worn by a plain gorilla or chimp */
   const cardPics = new Map();
+  /* a picture of a pet, or a little figure caught mid-dance */
+  function smallArt(slot, n) {
+    const c = document.createElement('canvas'); c.width = 20; c.height = 20; const g = c.getContext('2d'), box = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, K = '#0b0810', W = '#ffffff';
+    if (slot === 7) {
+      if (!n) { box('#6a6488', 6, 9, 8, 2); return c.toDataURL(); }
+      const col = ['', '#e8402c', '#ffd020', '#35b03a', '#b45ad0', '#ff8aa0', '#3f9a3a', '#e8402c', '#2a2f45', '#ffd020', '#6a3a9a', '#d8f4ff', '#8c9ab0', '#1fa06a', '#ffc21a'][n];
+      box(K, 4, 6, 12, 11); box(col, 5, 7, 10, 9); box(W, 6, 8, 3, 3); box(W, 11, 8, 3, 3); box(K, 7, 9, 1, 1); box(K, 12, 9, 1, 1);
+      const nm = Cosmetics.PETS[n].name;
+      if (nm === 'CRAB') { box(col, 1, 4, 3, 4); box(col, 16, 4, 3, 4); box(col, 3, 17, 2, 2); box(col, 15, 17, 2, 2); }
+      else if (nm === 'DUCK' || nm === 'PENGUIN' || nm === 'PARROT') { box('#ff8a10', 8, 12, 4, 2); if (nm === 'PENGUIN') box(W, 7, 14, 6, 2); if (nm === 'PARROT') { box('#2060e0', 1, 9, 3, 5); box('#2060e0', 16, 9, 3, 5); } box('#ff8a10', 6, 17, 3, 2); box('#ff8a10', 11, 17, 3, 2); }
+      else if (nm === 'FROG') { box(col, 5, 4, 4, 3); box(col, 11, 4, 4, 3); box(K, 7, 13, 6, 1); }
+      else if (nm === 'SNAIL') { box('#ff8ab0', 10, 3, 8, 8); box(K, 13, 6, 2, 2); box('#e0b860', 2, 16, 16, 2); }
+      else if (nm === 'PIGLET') { box(col, 5, 4, 3, 3); box(col, 12, 4, 3, 3); box('#e05070', 8, 12, 4, 3); box(K, 9, 13, 1, 1); box(K, 11, 13, 1, 1); }
+      else if (nm === 'TURTLE') { box('#1f6a30', 3, 13, 14, 4); box('#8ad040', 7, 4, 6, 3); }
+      else if (nm === 'BEE') { box(K, 5, 12, 10, 2); box('#cfefff', 2, 3, 5, 4); box('#cfefff', 13, 3, 5, 4); box(K, 7, 4, 1, 3); box(K, 12, 4, 1, 3); }
+      else if (nm === 'BAT') { box(col, 0, 8, 5, 4); box(col, 15, 8, 5, 4); box(col, 5, 3, 3, 3); box(col, 12, 3, 3, 3); box(W, 8, 13, 1, 2); box(W, 11, 13, 1, 2); }
+      else if (nm === 'GHOST PAL') { for (const x of [5, 9, 13]) box(col, x, 16, 2, 3); box(K, 9, 13, 2, 2); }
+      else if (nm === 'ROBOT') { box(K, 9, 2, 2, 4); box('#ff4a3a', 8, 1, 4, 2); box('#30ffe0', 6, 8, 3, 3); box('#30ffe0', 11, 8, 3, 3); box('#ffd020', 8, 13, 4, 2); }
+      else if (nm === 'BABY DRAGON') { box('#ffd020', 6, 2, 2, 4); box('#ffd020', 12, 2, 2, 4); box('#ff7a10', 0, 7, 5, 5); box('#ff7a10', 15, 7, 5, 5); box('#ffe060', 7, 13, 6, 3); }
+      else { box('#fff0a0', 2, 8, 3, 5); box('#fff0a0', 15, 8, 3, 5); box('#fff0a0', 7, 12, 6, 4); box(K, 8, 14, 4, 1); }
+      return c.toDataURL();
+    }
+    const col = '#' + ['ffe14a', 'ff8a3a', '7dff9a', '4fd0ff', 'c77dff', 'ff5a8a'][n % 6].slice(0), d = [[[-6, -5], [6, -5]], [[-6, -2], [6, -2]], [[-4, 7], [4, 7]], [[-3, -1], [6, 2]], [[-6, -7], [6, 2]], [[-7, 2], [7, -2]], [[-6, 2], [-2, 4]], [[-6, -1], [6, -5]], [[-7, -3], [7, 1]], [[-6, 6], [5, -6]], [[-3, 2], [3, 1]], [[-6, -3], [1, 3]], [[7, -2], [7, 0]], [[-2, -5], [-7, -2]], [[2, -3], [6, -5]], [[-7, -6], [7, -6]]][n % 16];
+    const line = (x0, y0, x1, y1) => { for (let k = 0; k <= 8; k++) box(col, Math.round(x0 + (x1 - x0) * k / 8), Math.round(y0 + (y1 - y0) * k / 8), 2, 2); };
+    box(col, 8, 2, 4, 4); line(9, 7, 9, 12); line(9, 12, 5 + (n % 3), 17); line(9, 12, 13 - (n % 2) * 2, 17); for (const [x, y] of d) line(9, 8, 9 + x, 8 + y);
+    return c.toDataURL();
+  }
   function icon(slot, n, chimp) {
+    if (slot >= 6) { const key = slot + ':' + n; let url = cardPics.get(key); if (!url) cardPics.set(key, url = smallArt(slot, n)); return url; }
     const key = slot + ':' + n + ':' + (chimp ? 1 : 0); let url = cardPics.get(key); if (url) return url;
     const look = [chimp ? 3 : 0, chimp ? 2 : 0, 1, 0, 0]; look[slot] = n;
     cardPics.set(key, url = face(look, chimp)); return url;
@@ -926,8 +990,12 @@ window.HeistUI = (() => {
   }
   function drawMenuScene(dt) {
     for (const a of menuSet) { shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants); const locker = Menu.page === 'locker', mineChimp = locker && Menu.who === 'chimp'; if (locker ? (mineChimp ? !a.model : !a.p.size) : a.model) continue; if (mineChimp) paintChimp(myChimp(), a.pants); const calm = locker && { face: Math.PI + Math.sin(clock * 0.6) * 0.55, hands: null, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.3, 0.3], long: [1, 1], y: HIP + Math.sin(clock * 2) * 0.012, lean: a.p.size ? -0.28 : -0.12, head: a.p.size ? 0.22 : 0.08, l: [0.4, 0.4], k: [-0.6, -0.6], a: [[0.32, 0.42], [0.32, 0.42]], e: [0.22, 0.22] }) };
-      const parts = monkeyParts(Object.assign({}, a.p, { pos: a.p.pos.slice() }, calm), clock, dt); if (mineChimp && myChimp()[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, mineChimp ? myChimp() : null); }
+      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }, calm), dance = mineChimp && Menu.tab === 6 ? myChimp()[6] | 0 : 0; if (dance) { delete p.poseFn; delete p.hands; if (!a.shown.emote || a.shown.emote.i !== dance - 1) a.shown.emote = { i: dance - 1, at: clock }; } else if (mineChimp) a.shown.emote = null;
+      const parts = monkeyParts(p, clock, dt); if (mineChimp && myChimp()[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, mineChimp ? myChimp() : null); }
     shown = mine; eyes = view; paint();
+    /* pets sit by their owners in the menu: by the gorilla, or by the middle chimp */
+    { const onChimp = Menu.page === 'locker' && Menu.who === 'chimp', owner = menuSet.find(a => (onChimp ? a.model : a.p.size)), look = onChimp ? myChimp() : myLook();
+      if (owner && look[7]) drawPet('menu', look[7], owner.p.pos, 0, onChimp ? 1 : 2.3, dt, Math.PI); }          /* in front and to one side, facing you */
     for (let i = 0; i < (Menu.page === 'locker' ? 0 : 22); i++) { const layer = i < 10 ? 0 : i < 17 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
   }
   let paid = null; const tally = { golden: false };
@@ -1047,6 +1115,11 @@ window.HeistUI = (() => {
     const k = clamp(acc / M.tick, 0, 1), g = H.gorilla, T0 = clock;
     if (cine) { drawCinema(dt); return; }
     if (inMenu) { drawMenuScene(dt); return; }
+    /* everybody's pets (not while someone is hiding from the gorilla) */
+    if (!cine && !Settings.get('lite')) {
+      for (const c of H.chimps) { if (c.state !== 'alive' || !c.look || !c.look[7] || c.hidden || c.veil || (kong() && Heist.has(c, 'ghost'))) continue; const p = c === me ? G.p : c.G.p; drawPet('c' + c.id, c.look[7], p.pos, p.face, 1, dt); }
+      if (gorLook && gorLook[7] && H.gorilla.state !== 'flung') drawPet('gor', gorLook[7], H.gorilla.pos, H.gorilla.face, 2.3, dt);
+    }
     for (const o of others) {
       const c = o.c; if (c.gone || c.state === 'dead' || (kong() && (c.hidden || Heist.has(c, 'ghost') || c.veil))) { o.shown.q = null; continue; }          /* the gorilla cannot see an invisible chimp at all */
       const p = dress(Object.assign({}, c.G.p, { pos: lerp3(o.prev, c.G.p.pos, k), held: c.state === 'held' }), c);

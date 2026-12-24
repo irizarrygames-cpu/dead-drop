@@ -438,6 +438,17 @@ MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروف�
 Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
 Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
+PET|宠物|पालतू|MASCOTA|COMPAGNON|حيوان أليف|পোষা|MASCOTE
+FLOSS|甩手舞|फ्लॉस|FLOSS|FLOSS|فلوس|ফ্লস|FLOSS
+ROBOT|机器人|रोबोट|ROBOT|ROBOT|الروبوت|রোবট|ROBÔ
+THE WAVE|电流波浪|लहर|LA OLA|LA VAGUE|الموجة|ঢেউ|A ONDA
+BREAKDANCE|霹雳舞|ब्रेकडांस|BREAKDANCE|BREAKDANCE|بريك دانس|ব্রেকড্যান্স|BREAKDANCE
+BELLY DRUM|拍肚皮|पेट का ढोल|TAMBOR DE PANZA|TAMBOUR DU VENTRE|طبل البطن|পেটের ঢোল|TAMBOR NA PANÇA
+AIR GUITAR|空气吉他|हवाई गिटार|GUITARRA DE AIRE|AIR GUITAR|جيتار وهمي|হাওয়ার গিটার|AIR GUITAR
+ZOMBIE|僵尸舞|ज़ॉम्बी|ZOMBI|ZOMBIE|الزومبي|জম্বি|ZUMBI
+SPRINKLER|洒水器|फ़व्वारा|ASPERSOR|L’ARROSEUR|المرشة|ফোয়ারা|IRRIGADOR
+HULA|草裙舞|हूला|HULA|HULA|هولا|হুলা|HULA
+STAR JUMPS|开合跳|स्टार जंप|SALTOS DE ESTRELLA|SAUTS EN ÉTOILE|قفزات النجمة|স্টার জাম্প|POLICHINELOS
 DAILY CHEST|每日宝箱|रोज़ का ख़ज़ाना|COFRE DIARIO|COFFRE DU JOUR|صندوق اليوم|দৈনিক সিন্দুক|BAÚ DIÁRIO
 QUESTS|任务|मिशन|MISIONES|QUÊTES|المهام|মিশন|MISSÕES
 DAILY QUESTS|每日任务|रोज़ के मिशन|MISIONES DEL DÍA|QUÊTES DU JOUR|مهام اليوم|দৈনিক মিশন|MISSÕES DIÁRIAS

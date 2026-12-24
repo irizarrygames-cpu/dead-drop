@@ -59,6 +59,11 @@ const COUNTS = BASE.map((n, slot) => n + ITEMS[slot].length);
 const item = (slot, n) => (slot >= 0 && slot < 5 && n >= BASE[slot] && n < COUNTS[slot] ? ITEMS[slot][n - BASE[slot]] : null);
 const total = ITEMS.reduce((a, l) => a + l.length, 0);
 
-const API = { BASE, COUNTS, TIERS, ITEMS, item, total, FACES, HATS, NECKS };
+/* pets follow whoever wears them; bought once, for gorilla and chimp alike. Look slot 7 */
+const PETS = [['NO PET', 0], ['CRAB', 600], ['DUCK', 900], ['FROG', 1200], ['SNAIL', 1500], ['PIGLET', 2000], ['TURTLE', 2600], ['PARROT', 3500], ['PENGUIN', 4500], ['BEE', 5500], ['BAT', 7000], ['GHOST PAL', 9000], ['ROBOT', 12000], ['BABY DRAGON', 20000], ['GOLDEN MONKEY', 30000]].map(([name, price]) => ({ name, price, tier: price >= 18000 ? 4 : price >= 7000 ? 3 : price >= 2000 ? 2 : price >= 500 ? 1 : 0 }));
+const DANCES = 16;          /* victory dances: the plain cheer and fifteen more */
+const LOOKS = [...COUNTS, 4, DANCES, PETS.length];          /* how many choices each part of a look has */
+
+const API = { PETS, DANCES, LOOKS, BASE, COUNTS, TIERS, ITEMS, item, total, FACES, HATS, NECKS };
 if (typeof module !== 'undefined') module.exports = API; else root.Cosmetics = API;
 })(typeof window !== 'undefined' ? window : globalThis);

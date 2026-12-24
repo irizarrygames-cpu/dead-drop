@@ -60,8 +60,8 @@ async function channel(name, onMessage, onClose) {
 }
 
 /* ---------- how your gorilla looks: fur, pants, face, hat, neck ---------- */
-const Shop = typeof Cosmetics !== 'undefined' ? Cosmetics : typeof require === 'function' ? require('./cosmetics.js') : { COUNTS: [12, 6, 4, 6, 3] };
-const LOOK_N = [...Shop.COUNTS, 4, 5];          /* the last one is a chimp's knack: all-rounder, fast, strong, sneaky */
+const Shop = typeof Cosmetics !== 'undefined' ? Cosmetics : typeof require === 'function' ? require('./cosmetics.js') : { LOOKS: [12, 6, 4, 6, 3, 4, 16, 15] };
+const LOOK_N = Shop.LOOKS;          /* fur, trousers, face, hat, neck, knack, dance, pet */          /* the last one is a chimp's knack: all-rounder, fast, strong, sneaky */
 const cleanLook = a => LOOK_N.map((n, i) => { const v = Array.isArray(a) ? a[i] | 0 : 0; return v >= 0 && v < n ? v : 0; });
 const savedLook = key => { try { return cleanLook(JSON.parse(localStorage.getItem(key))); } catch (e) { return cleanLook(); } };
 /* what you actually have on: in the locker you may try anything, in a match only what is yours */

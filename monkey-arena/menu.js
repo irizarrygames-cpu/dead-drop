@@ -86,13 +86,14 @@ window.Menu = (() => {
     { g: ['RED EYES', 'SHADES', 'GOLD SHADES', 'VISOR'], c: ['SHADES', 'BARE EYES', 'GOLD SHADES', 'VISOR'] },
     { g: ['NO HAT', 'CROWN', 'CAP', 'HEADPHONES', 'HORNS', 'PARTY HAT'] },
     { g: ['NOTHING', 'GOLD CHAIN', 'RED TIE'] }];
-  const PARTS = ['FUR', 'PANTS', 'FACE', 'HAT', 'NECK'];
+  const PARTS = { 0: 'FUR', 1: 'PANTS', 2: 'FACE', 3: 'HAT', 4: 'NECK', 7: 'PET', 6: 'DANCE' };
+  const DANCES = ['CHEER', 'FLEX', 'HANDSTAND', 'SHADES', 'DISCO', 'BACKFLIP', 'FLOSS', 'ROBOT', 'THE WAVE', 'BREAKDANCE', 'BELLY DRUM', 'AIR GUITAR', 'ZOMBIE', 'SPRINKLER', 'HULA', 'STAR JUMPS'];
   let part_ = 3, mineOnly = false, picked = null, preview = {};
   const sideKey = () => (who === 'chimp' ? ['bh_chimp', 'c'] : ['bh_look', 'g']);
   const worn = () => { const [key, side] = sideKey(); return Rewards.wearable(cleanLook(store.get(key)), side); };
   const tryOn = key => preview[key] || null;
-  const nameOf = n => { const it = Cosmetics.item(part_, n); if (it) return it.name; const names = OLD_NAMES[part_]; return (who === 'chimp' && names.c ? names.c : names.g)[n]; };
-  const tierOf = n => { const it = Cosmetics.item(part_, n); if (it) return it.tier; const p = Rewards.price(sideKey()[1], part_, n); return p === 0 ? 0 : p < 200 ? 0 : 1; };
+  const nameOf = n => { if (part_ === 6) return tr(DANCES[n]); if (part_ === 7) return Cosmetics.PETS[n].name; const it = Cosmetics.item(part_, n); if (it) return it.name; const names = OLD_NAMES[part_]; return (who === 'chimp' && names.c ? names.c : names.g)[n]; };
+  const tierOf = n => { if (part_ === 7) return Cosmetics.PETS[n].tier; const it = Cosmetics.item(part_, n); if (it) return it.tier; const p = Rewards.price(sideKey()[1], part_, n); return p < 200 ? 0 : p < 2000 ? 1 : p < 4000 ? 2 : 3; };
   function wearIt(n) { const [key] = sideKey(), look = worn(); look[part_] = n; store.set(key, look); delete preview[key]; }
   function tapItem(n) {
     const [key, side] = sideKey(); picked = n;
@@ -122,10 +123,10 @@ window.Menu = (() => {
   function shopPage() {
     const [, side] = sideKey(), chimp = who === 'chimp';
     let h = '<p>' + T('LOCKER ROOM') + ' · <span class="coins">' + Rewards.load().coins + ' ' + T('COINS') + '</span></p><div class="line">' + [['gorilla', 'GORILLA'], ['chimp', 'CHIMP']].map(([k, n]) => '<button data-a="w:' + k + '"' + (who === k ? ' class="big"' : '') + '>' + T(n) + '</button>').join('') + '</div>';
-    h += '<div class="tabs">' + PARTS.map((n, i) => '<button data-a="tab:' + i + '"' + (part_ === i ? ' class="on"' : '') + '>' + T(n) + '</button>').join('') + '<button data-a="tab:9"' + (part_ === 9 ? ' class="on"' : '') + '>' + T('MORE') + '</button></div>';
+    h += '<div class="tabs">' + [0, 1, 2, 3, 4, 7].concat(chimp ? [6] : []).map(i => '<button data-a="tab:' + i + '"' + (part_ === i ? ' class="on"' : '') + '>' + T(PARTS[i]) + '</button>').join('') + '<button data-a="tab:9"' + (part_ === 9 ? ' class="on"' : '') + '>' + T('MORE') + '</button></div>';
     if (part_ === 9) {
       const look = worn();
-      h += (chimp ? [5, 6] : []).map(i => '<div class="pick"><button data-a="k:' + i + ':-1">◀</button><span>' + T(i === 5 ? 'KNACK' : 'DANCE') + ' <small>' + (i === 5 ? T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) : T(['CHEER', 'FLEX', 'HANDSTAND', 'SHADES', 'DISCO'][look[6]])) + '</small></span><button data-a="k:' + i + ':1">▶</button></div>' + (Rewards.owns(side, i, look[i]) ? '' : '')).join('')
+      h += (chimp ? '<div class="pick"><button data-a="k:5:-1">◀</button><span>' + T('KNACK') + ' <small>' + T(['ALL-ROUNDER', 'FAST', 'STRONG', 'SNEAKY'][look[5]]) + '</small></span><button data-a="k:5:1">▶</button></div>' : '')
         + '<button data-a="kr">' + T('SURPRISE ME') + '</button><button data-a="book">' + T('ITEM BOOK') + '</button>';
     } else {
       const cost = n => (Rewards.seasonFur(part_, n) && !Rewards.owns(side, part_, n) ? 1e9 : Rewards.price(side, part_, n));          /* cheapest first; the ones only winning gets you, last */
@@ -305,13 +306,13 @@ window.Menu = (() => {
     if (a === 'custom') { fill(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginCustom(); return; }
     if (a === 'daily' || a === 'quests' || a === 'ranked') { page = a; loot = null; Daily.check(Modes.today()); return render(); }
     if (a === 'openchest') { loot = Daily.openChest(Modes.today()); if (loot) { beep(300, 900, 0.3, 'triangle', 0.14); setTimeout(() => beep(900, 1500, 0.35, 'square', 0.09), 260); } return render(); }
-    if (a.startsWith('w:')) { who = a.slice(2); picked = null; preview = {}; return render(); }
+    if (a.startsWith('w:')) { who = a.slice(2); if (who !== 'chimp' && part_ === 6) part_ = 3; picked = null; preview = {}; return render(); }
     if (a.startsWith('tab:')) { part_ = +a.slice(4); picked = null; preview = {}; return render(); }
     if (a.startsWith('f:')) { mineOnly = a === 'f:1'; return render(); }
     if (a.startsWith('it:')) { tapItem(+a.slice(3)); return render(); }
     if (a === 'getit') { const [, side] = sideKey(); if (picked !== null && Rewards.buy(side, part_, picked)) { wearIt(picked); beep(700, 1400, 0.3, 'triangle', 0.1); } else msg = 'Not enough coins yet. Play to earn more.'; return render(); }
     if (a.startsWith('k:')) { const [, i, d] = a.split(':'), look = worn(); look[+i] = (look[+i] + +d + LOOK_N[+i]) % LOOK_N[+i]; store.set(sideKey()[0], look); return render(); }
-    if (a === 'kr') { const [key, side] = sideKey(), look = worn(); for (let k = 0; k < 5; k++) { const mine = Array.from({ length: LOOK_N[k] }, (_, n) => n).filter(n => Rewards.owns(side, k, n)); look[k] = mine[Math.random() * mine.length | 0] || 0; } store.set(key, look); preview = {}; picked = null; return render(); }
+    if (a === 'kr') { const [key, side] = sideKey(), look = worn(); for (const k of [0, 1, 2, 3, 4, 7]) { const mine = Array.from({ length: LOOK_N[k] }, (_, n) => n).filter(n => Rewards.owns(side, k, n)); look[k] = mine[Math.random() * mine.length | 0] || 0; } store.set(key, look); preview = {}; picked = null; return render(); }
     if (a === 'locker' || a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;
     else if (a.startsWith('l:')) { I18N.set(a.slice(2)); HeistUI.relabel(); page = 'main'; }
     else if (a === 'create') { fill(); return room(true); }
@@ -371,7 +372,7 @@ window.Menu = (() => {
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { code = invite; page = 'friends'; room(false); }
   });
-  return { tryOn, upload, level, key: newKey, get waiting() { return page === 'keys' && HeistUI.inMenu ? waiting : null; }, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
+  return { get tab() { return part_; }, tryOn, upload, level, key: newKey, get waiting() { return page === 'keys' && HeistUI.inMenu ? waiting : null; }, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
 })();
 
 /* drag the phone's buttons to where your thumbs are */
