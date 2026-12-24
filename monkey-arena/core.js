@@ -31,7 +31,41 @@ function ease(h) {
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (i < N && level(k, k + 1)) more = true; if (j < N && level(k, k + W)) more = true; }
   }
 }
+/* One tall mountain, different every round: a flat summit for the banana pile, slopes to run up and knee-slide
+   down, gullies, a few boulders to climb and trees to hide behind. Each world dresses it in its own colours. */
+const PEAK_H = 30, SUMMIT = 15, FOOT = 84;
 function makeMap(seed, theme, clear) {
+  const map = MAPS.includes(theme) ? theme : 'jungle'; theme = worldOf(map);
+  const Rn = rng(seed * 2654435761 + MAPS.indexOf(map) * 7919 + 3), rand = (a, b) => a + Rn() * (b - a);
+  const L = { seed, theme, map, mountain: true, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null, shape: 'mountain', marks: [], wonders: [], sights: [] };
+  if (theme === 'space') L.grav = 0.5;
+  if (theme === 'snow') L.drag = 0.45;
+  const house = clear && clear[1];
+  const lumps = Array.from({ length: 46 }, () => { const a = rand(0, 6.283), q = rand(22, 92); return { x: Math.cos(a) * q, z: Math.sin(a) * q, r: rand(7, 15), h: rand(-2.2, 2.6) }; });
+  const g1 = rand(0, 6.283), g2 = rand(0, 6.283), gn = 3 + (Rn() * 3 | 0);
+  const raw = (x, z) => {
+    const d = Math.hypot(x, z), a = Math.atan2(z, x), k = clamp((FOOT - d) / (FOOT - SUMMIT), 0, 1), slope = clamp((d - SUMMIT) / 9, 0, 1);
+    let y = PEAK_H * k;
+    for (const b of lumps) { const q = Math.hypot(x - b.x, z - b.z) / b.r; if (q < 1) { const s = 1 - q * q; y += b.h * s * s * slope; } }
+    return y + Math.sin(a * gn + g1 + Math.sin(d * 0.07 + g2) * 1.4) * 1.5 * slope * k;          /* gullies running down it */
+  };
+  const flat = house ? raw(house.x, house.z) : 0;
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const x = -HALF + i * CELL, z = -HALF + j * CELL; let y = raw(x, z);
+    if (house) { const m = clamp((Math.hypot(x - house.x, z - house.z) - 11) / 9, 0, 1); y = flat + (y - flat) * m; }
+    L.hills[j * (N + 1) + i] = clamp(y, -4, 36);
+  }
+  ease(L.hills);
+  const K = STONE[theme], low = (x, z, w, d) => Math.min(height(L, x, z), height(L, x - w, z - d), height(L, x + w, z - d), height(L, x - w, z + d), height(L, x + w, z + d));
+  const spots = [{ x: 0, z: 0, r: SUMMIT + 6 }]; if (house) spots.push({ x: house.x, z: house.z, r: 14 });
+  const place = (r, near, far) => { for (let t = 0; t < 60; t++) { const a = rand(0, 6.283), q = rand(near, far), x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(x) < HALF - 5 && Math.abs(z) < HALF - 5 && spots.every(s => Math.hypot(x - s.x, z - s.z) > s.r + r + 1)) { spots.push({ x, z, r }); return { x, z }; } } return null; };
+  /* rocks to clamber up, leap off and hide from boulders behind */
+  for (let i = 0; i < 16; i++) { const at = place(4.5, 24, 74); if (!at) continue; const w = rand(1.8, 3.6), d = rand(1.8, 3.6); L.boxes.push({ x0: at.x - w, x1: at.x + w, z0: at.z - d, z1: at.z + d, y0: low(at.x, at.z, w, d) - 2, y1: height(L, at.x, at.z) + rand(1.6, 3.8), kind: K }); }
+  const T = TREE[theme];
+  for (let i = 0; i < 44; i++) { const at = place(2.2, 24, 90); if (!at) continue; const y = height(L, at.x, at.z), h = rand(T[1], T[2]) * 0.8, r = rand(T[3], T[4]), top = T[5] ? rand(T[5], T[6] || T[5]) : r; L.cyls.push({ x: at.x, z: at.z, r, y0: y - 2, y1: y + h }); L.discs.push({ x: at.x, z: at.z, r: top, y: y + h + 0.6, depth: T[7] === undefined ? 1.4 : T[7] }); }
+  return L;
+}
+function oldMakeMap(seed, theme, clear) {
   const map = MAPS.includes(theme) ? theme : 'jungle', lay = layoutOf(map); theme = worldOf(map);
   const Rn = rng(seed * 2654435761 + WORLDS.indexOf(theme) * 977 + LAYOUTS.findIndex(q => q[0] === lay) * 7717), rand = (a, b) => a + Rn() * (b - a);
   const L = { seed, theme, map, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null };

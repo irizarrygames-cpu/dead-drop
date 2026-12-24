@@ -95,7 +95,7 @@ function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 
 const ask = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
 const asked = ask && (ask.get('theme') ? THEMES[(+ask.get('theme') || 1) - 1] : ask.get('season') ? THEMES.find(t => t.period === ask.get('season')) : null);
-const now = pick(new Date()), cur = asked || now.theme, id = cur.period, title = cur.name;
+const now = pick(new Date()), green = now.theme.period === 'winter' ? THEMES.find(t => t.period === 'summer') : now.theme, cur = asked || green, id = cur.period, title = cur.name;
 
 /* ---------- the colours of every world, turned to the season ---------- */
 const mix = (c, to, k) => c.map((v, i) => v + (to[i] - v) * k);

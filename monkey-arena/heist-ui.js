@@ -2,6 +2,7 @@
 /* everything you see and hear of the banana heist: the gorilla, the other chimps, the bananas,
    the warnings on the ground, the chat and the screens. The rules are in heist.js. */
 window.HeistUI = (() => {
+  const rolling2 = []; let mudAt = 0;          /* the boulders and mud this screen is showing */
   const $ = id => document.getElementById(id), RULES = Heist.RULES;
   const GPANT = [0.07, 0.065, 0.085];
   /* the gorilla's wardrobe: [fur, skin], pants; faces, hats and neckwear are little models stuck on him */
@@ -347,7 +348,7 @@ window.HeistUI = (() => {
   let mode = null, lesson = null;
   function beginMode(id) {
     wake(); own = false; if (online || Party.on) leaveRoom(); randoms = false; document.body.classList.remove('randoms'); stopVote(); if (rolling) return; mode = id;
-    const seed = id === 'daily' ? Modes.today() : 1 + (Math.random() * 1e6 | 0), theme = id === 'daily' ? Arena.MAPS[seed % Arena.MAPS.length] : id === 'tutorial' ? 'jungle' : Arena.MAPS[Math.random() * Arena.MAPS.length | 0];
+    const seed = id === 'daily' ? Modes.today() : 1 + (Math.random() * 1e6 | 0), theme = id === 'daily' ? Arena.MAPS[seed % Arena.MAPS.length] : id === 'tutorial' ? 'jungle' : 'jungle';
     const rules = { season: id === 'tutorial' ? null : Season.id, game: Season.game, lively: id === 'tutorial' ? 0 : 1, mode: id, level: id === 'daily' || id === 'boss' ? 2 : id === 'tutorial' ? 0 : Menu.level(), pick: id === 'tutorial' || id === 'practice' || id === 'hide' || id === 'seek' ? 0 : 1, crates: id === 'tutorial' || id === 'hide' || id === 'seek' ? 0 : 1 };
     pending = id === 'practice' || id === 'seek' ? { humans: [], seat: -1, gorilla: { name: 'you', local: true, look: myLook() }, rules } : { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: 'GORILLA', bot: true }, rules };
     el.screen.style.display = 'none'; go(seed, theme);
@@ -494,8 +495,8 @@ window.HeistUI = (() => {
   function vote(done, rerolled) {
     stopVote(); if (rolling) return;
     /* three maps from three different worlds */
-    const last = H && H.L.theme, worlds = Arena.WORLDS.filter(w => w !== last), options = [];
-    while (options.length < 3) { const w = worlds.splice(Math.random() * worlds.length | 0, 1)[0], l = Arena.LAYOUTS[Math.random() * Arena.LAYOUTS.length | 0][0]; options.push(l ? w + '~' + l : w); }
+    const worlds = ['jungle', 'jungle~temples', 'jungle~fort', 'jungle~terraces', 'jungle~crater'], options = [];          /* green mountains only */
+    while (options.length < 3) { const w = worlds.splice(Math.random() * worlds.length | 0, 1)[0], l = '';          /* each is a different hill */ options.push(l ? w + '~' + l : w); }
     const humans = online ? Math.min(5, Party.members().length) : 1, others = 0;          /* only real people vote: playing alone, your pick is the map */
     const v = voting = { host: true, options, picks: new Map(), t0: performance.now(), done: false, timer: 0, after: 0 };
     /* the computer players make up their minds one at a time */
@@ -555,6 +556,7 @@ window.HeistUI = (() => {
   const useSlot = i => { if (!H || H.phase !== 'play' || !me) return; const bag = kong() ? H.gorilla.inv : me.inv; if (!bag || i >= bag.length) return; wake(); if (online) session.use(i); else Heist.use(H, me.id, i); };
   /* the gorilla's time at the bananas, in words, with a bar: filling red inside, emptying green while he stays out */
   function ringBar() {
+    if (H && H.L.mountain) { document.getElementById('ring').style.display = 'none'; return; }          /* no circle on the mountain */
     const box = $('ring'), g = H.gorilla, on = started && !inMenu && !cine && H.phase === 'play' && g.camp > 0.05 && g.state !== 'flung';
     box.style.display = on ? 'block' : 'none'; if (!on) return;
     const inside = Math.hypot(g.pos[0], g.pos[2]) < Heist.RING.r, left = Math.max(0, Math.ceil(Heist.RING.stay - g.camp)), away = Math.max(0, Math.ceil(Heist.RING.away - g.outside));
@@ -701,6 +703,7 @@ window.HeistUI = (() => {
       barrel: part(s => { s.limb([0, 0, 0], [0, 0.55, 0], 0.72, 0.86, [0.5, 0.3, 0.13], 2, 10); s.limb([0, 0.55, 0], [0, 1.1, 0], 0.86, 0.72, [0.55, 0.34, 0.15], 2, 10); for (const y of [0.18, 0.92]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.83, 0.83, [0.25, 0.25, 0.3], 0, 10); }),
       bush: part(s => { for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 0.75 : 0; s.blob([Math.cos(a) * r, 0.55 + (i % 3) * 0.25, Math.sin(a) * r], [0.72, 0.62, 0.72], i % 2 ? [0.1, 0.36, 0.1] : [0.17, 0.46, 0.12], 3, 8, 5); } }),
       boulder: part(s => { const R = Arena.rng(9); s.blob([0, 0.9, 0], [1.25, 1, 1.2], [0.5, 0.47, 0.5], 2, 8, 6, 0.22, R); }),
+      mud: part(s => { const R = Arena.rng(19); for (let i = 0; i < 5; i++) s.blob([(R() - 0.5) * 3, 0.3 + R() * 0.7, (R() - 0.5) * 2.4], [1 + R(), 0.55 + R() * 0.5, 0.9 + R() * 0.7], i % 2 ? [0.3, 0.17, 0.08] : [0.44, 0.27, 0.13], 0, 7, 4, 0.3, R); }),
       log: part(s => { s.limb([-1.7, 0.5, 0], [1.7, 0.5, 0], 0.5, 0.45, [0.42, 0.26, 0.12], 2, 9); for (const x of [-1.72, 1.72]) s.blob([x, 0.5, 0], [0.06, 0.4, 0.4], [0.82, 0.62, 0.34], 0, 8, 4); }),
       print: part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; s.tri([0, 0, 0], [Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34], [Math.cos(b) * 0.34, 0, Math.sin(b) * 0.34], [1, 0.75, 0.15], 4, [0, -5, 0]); } }),
       pad: part(s => { s.limb([0, 0, 0], [0, 0.28, 0], 1.7, 1.55, [0.2, 0.2, 0.26], 0, 14); s.limb([0, 0.28, 0], [0, 0.42, 0], 1.3, 1.25, [1, 0.3, 0.55], 5, 14); s.box([0, 0.46, 0], [0.34, 0.06, 1.1], [1, 0.95, 0.3], 5); s.box([0, 0.47, -0.25], [1, 0.06, 0.3], [1, 0.95, 0.3], 5); }),
@@ -774,7 +777,7 @@ window.HeistUI = (() => {
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
     others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; rolling2.length = 0; mudAt = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
     camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
@@ -928,6 +931,8 @@ window.HeistUI = (() => {
     else if (e.k === 'spotted' && mineToo) { show(tr('HE SEES YOU!')); Music.roar(0.5, 0.3); beep(880, 660, 0.18, 'square', 0.08); }
     else if (e.k === 'grabbed' && mineToo) { show(tr('HE GOT YOU!')); Music.roar(0.7, 0.55); Music.screech(0.5, 3); }
     else if (e.k === 'wriggle') { beep(300, 900, 0.2, 'triangle', 0.1); if (mineToo) show(tr('SLIPPED FREE!')); }
+    else if (e.k === 'roll') { const b = e.b; rolling2.push({ x: b[0], y: b[1], z: b[2], vx: b[3], vy: b[4], vz: b[5], t: 0 }); const l = near([b[0], b[1], b[2]]); boom(0.25 * l + 0.05); }
+    else if (e.k === 'mudslide') { mudAt = 14; show(tr('MUDSLIDE! JUMP IT!')); boom(0.6); beep(120, 40, 1.4, 'sawtooth', 0.22); shake = Math.max(shake, 0.9); Music.roar(1, 0.9); }
     else if (e.k === 'pick' && mineToo) { beep(500, 900, 0.12, 'square', 0.1); show(tr('GOT ONE! RUN TO THE FLAG')); Music.screech(0.35, 2); }
     else if (e.k === 'score') { if (mineToo && tally.gold) { tally.golden = true; tally.gold = false; counted('golden', 1); } Music.screech(0.45, 4); Music.roar(0.3, 0.45); const o = others.find(o => o.c === who); if (o) o.shown.emote = { i: [0, 3, 4, 1][(H.score + e.id) % 4], at: clock }; beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? tr('YOU BANKED ONE!') : tr('{0} BANKED ONE', who.name)) + '  ' + H.score + '/' + H.goal); }
     else if (e.k === 'returned' && mineToo) show(tr('HE TOOK IT BACK'));
@@ -1198,6 +1203,8 @@ window.HeistUI = (() => {
       for (const c of H.chimps) { const p = c.G.p; if (c.state === 'alive' && p.grounded && c.type !== 3 && !c.hidden && Math.hypot(p.vel[0], p.vel[2]) > 4 && T0 - (c.printAt || 0) > 0.28) { c.printAt = T0; prints.push({ pos: p.pos.slice(), t: T0 }); if (prints.length > 120) prints.shift(); } }
       for (const q of prints) if (T0 - q.t < 6) draw_(mesh.print, chain(trans(q.pos[0], q.pos[1] + 0.12, q.pos[2]), scale(1 - (T0 - q.t) / 8, 1, 1 - (T0 - q.t) / 8)));
     }
+    for (let i = rolling2.length - 1; i >= 0; i--) { const b = rolling2[i]; if (!Heist.rollStep(H.L, b, dt)) { rolling2.splice(i, 1); continue; } draw_(mesh.rock, chain(trans(b.x, b.y - 0.2, b.z), ry(Math.atan2(b.vx, b.vz)), rx(b.t * 11), trans(0, -0.9, 0), scale(1.25, 1.25, 1.25))); if (Math.random() < dt * 25) burst([b.x, b.y - 1, b.z], 2, 'dust', 4, 2, 0.5); }
+    if (mudAt > 0) { mudAt += 11 * dt; for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283 + Math.sin(i * 7) * 0.04, q = mudAt + Math.sin(i * 3.7 + T0 * 9) * 0.7, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(x) > 98 || Math.abs(z) > 98) continue; draw_(mesh.mud, chain(trans(x, Arena.height(H.L, x, z) - 0.1, z), ry(-a + i), scale(1, 0.8 + Math.sin(T0 * 12 + i) * 0.25, 1))); } if (mudAt > 88) mudAt = 0; }
     draw_(mesh.flag, chain(trans(H.home[0], H.home[1], H.home[2])));
     /* supply drops: crates on parachutes, peels and traps, decoys that look like the real thing */
     for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : b.gold ? mesh.crateL : mesh.crateC, at); if (b.gold && Math.random() < dt * 12) burst([b.pos[0], b.pos[1] + 1.2, b.pos[2]], 2, 'spark', 2, 5, 0.6); if (k < 1) draw_(mesh.chute, at); }
@@ -1257,7 +1264,7 @@ window.HeistUI = (() => {
       if (Heist.has(c, 'speed') && Math.hypot(p.vel[0], p.vel[2]) > 8 && Math.random() < dt * 20) burst([p.pos[0], p.pos[1] + 0.1, p.pos[2]], 1, 'spark', 1, 2, 0.3);
     }
     { const k = clamp(g.camp / Heist.RING.stay, 0, 1), hot = k > 0.7 && Math.sin(T0 * 18) > 0;
-      if (H.phase === 'play') { alpha(hot ? 0.95 : 0.6); flatAt(mesh.circle, H.pile[0], H.pile[2], Heist.RING.r); if (k > 0) { alpha(0.1 + k * 0.22); flatAt(mesh.disc, H.pile[0], H.pile[2], Heist.RING.r * k); } } }
+      if (H.phase === 'play' && !H.L.mountain) { alpha(hot ? 0.95 : 0.6); flatAt(mesh.circle, H.pile[0], H.pile[2], Heist.RING.r); if (k > 0) { alpha(0.1 + k * 0.22); flatAt(mesh.disc, H.pile[0], H.pile[2], Heist.RING.r * k); } } }
     alpha(0.8); flatAt(mesh.rim, H.home[0], H.home[2], RULES.homeR, 0, H.home[1] + 0.12);
     alpha(me.carry ? 0.3 + Math.sin(T0 * 6) * 0.08 : 0.1); draw_(mesh.beam, chain(trans(H.home[0], H.home[1], H.home[2]), scale(1.4, 40, 1.4)));
     alpha(me.carry || H.phase !== 'play' ? 0.03 : 0.12); draw_(mesh.beam, chain(trans(H.pile[0], H.pile[1] + 0.3, H.pile[2]), scale(0.6, 43, 0.6)));

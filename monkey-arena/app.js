@@ -19,6 +19,11 @@ const LOOK = {
 };
 let T = LOOK.jungle;
 /* a layout changes the time of day as well: the same world, lit differently */
+const BRIGHT = {
+  jungle: { stars: 0, moon: 0, fog: [0.66, 0.85, 0.97], sky: [0.16, 0.52, 0.95], cloud: [1, 1, 1], low: [0.2, 0.5, 0.1], high: [0.42, 0.66, 0.13], stone: [0.55, 0.45, 0.34], cap: [0.32, 0.62, 0.12], wall: [0.45, 0.42, 0.34], leaf: [[0.09, 0.42, 0.14], [0.22, 0.58, 0.12]] },
+  desert: { fog: [0.98, 0.82, 0.6] }, snow: { fog: [0.8, 0.9, 1] }, canyon: { fog: [0.95, 0.76, 0.62] }, beach: { fog: [0.7, 0.92, 1] }, candy: { fog: [1, 0.82, 0.92] }
+};
+for (const k in LOOK) { Object.assign(LOOK[k], BRIGHT[k]); LOOK[k].den *= 0.42; }
 const HOURS = [null, { tint: [1.18, 0.92, 0.76], sky: [1.3, 0.85, 0.75] }, { tint: [0.62, 0.7, 1.02], sky: [0.25, 0.3, 0.6], stars: 1, moon: 1 }, { tint: [1.08, 0.94, 1.08], sky: [1.2, 0.9, 1.1] }, { tint: [0.92, 1.02, 1.02], sky: [0.8, 0.95, 1], den: 1.5 }];
 const lookOf = id => {
   const base = LOOK[Arena.worldOf(id)] || LOOK.jungle, i = Arena.LAYOUTS.findIndex(q => q[0] === Arena.layoutOf(id)), h = i > 0 ? HOURS[i % HOURS.length] : null;
@@ -154,11 +159,11 @@ void main(){
   for(int i=0;i<4;i++){ vec2 k=(i==0?vec2(1,0):i==1?vec2(0,1):i==2?vec2(1,1):vec2(1,-1))*uPx*uInk;
     float a=z(vUv+k), b=z(vUv-k); e=max(e,(2.0/m-1.0/a-1.0/b)*m); }
   float ink=smoothstep(0.045,0.09,e)*(1.0-smoothstep(24.0,75.0,m))*step(0.75,texture(uTex,vUv).a);
-  c=mix(c,vec3(0.02,0.015,0.03),ink);
+  c=mix(c,c*0.2,ink*0.9);
   /* bright things glow a little, and the colours get a lift */
   vec3 glow=vec3(0.0); for(int i=0;i<8;i++){ float a=float(i)*0.785; vec3 s2=texture(uTex,vUv+vec2(cos(a),sin(a))*uPx*(i%2==0?3.5:6.0)).rgb; glow+=max(s2-0.76,0.0); }
   c+=glow*vec3(0.24,0.22,0.19);
-  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.2); c=(c-0.5)*1.07+0.515;
+  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.3); c=(c-0.5)*1.09+0.53; c*=vec3(1.05,1.01,0.95);
   vec2 v=vUv-0.5; float r=length(v*vec2(1.0,0.8)), a=atan(v.y,v.x);
   float streak=fract(sin(floor(a*38.0)*91.7+floor(uTime*24.0)*13.1)*4375.5);
   c=mix(c,vec3(0.93,0.98,1.0),step(0.86,streak)*smoothstep(0.27,0.55,r)*uSpeed*0.75);
@@ -703,6 +708,9 @@ function tree(s, x, y, z, r, top, leaf, R, crown, kind) {
     stem(x, y - 0.5, z, x, top, z, r, r); s.box([x, top + 0.3, z], [0.9, 0.5, 0.9], R() < 0.5 ? G1 : G2, 5);
   }
 }
+const hash2 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+/* where the ground is churned to mud: winding tracks down the mountain, and a few wet patches */
+const muddy = (L, x, z) => { const d = Math.hypot(x, z), a = Math.atan2(z, x), track = Math.abs(Math.sin(a * 2.5 + Math.sin(d * 0.06 + L.seed) * 1.6 + L.seed)); return d > 16 && (track < 0.13 || hash2(Math.floor(x / 7), Math.floor(z / 7)) > 0.9) ? 1 : 0; };
 /* what sits on top of the walls and bushes along their feet, one kind per world */
 function buildWorld(L) {
   const s = new Shape(), R = Arena.rng(L.seed + 77), H = (i, j) => L.hills[j * (N + 1) + i], th = L.theme;
@@ -712,7 +720,13 @@ function buildWorld(L) {
     const x = -HALF + i * CELL, z = -HALF + j * CELL, a = [x, H(i, j), z], b = [x + CELL, H(i + 1, j), z], c = [x + CELL, H(i + 1, j + 1), z + CELL], d = [x, H(i, j + 1), z + CELL];
     for (const tri of [[a, d, b], [b, d, c]]) {
       const y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, k = th === 'city' ? 1 : nearTree((tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][2] + tri[1][2] + tri[2][2]) / 3);
-      let col = [0, 1, 2].map(n => lerp(T.low[n], T.high[n], clamp(y / 9, 0, 1)) * k), kind = 1.25;
+      let col = [0, 1, 2].map(n => lerp(T.low[n], T.high[n], clamp(y / (L.mountain ? 30 : 9), 0, 1)) * k), kind = 1.25;
+      if (L.mountain) {
+        const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3, patch = muddy(L, cx, cz), tone = 0.86 + hash2(Math.floor(cx / 3), Math.floor(cz / 3)) * 0.3;
+        const steep = Math.max(tri[0][1], tri[1][1], tri[2][1]) - Math.min(tri[0][1], tri[1][1], tri[2][1]);
+        col = col.map((v, n) => (patch > 0.5 && th !== 'snow' && th !== 'candy' ? [0.36, 0.22, 0.11][n] * (0.9 + hash2(cx, cz) * 0.2) : v * tone));
+        if (steep > 1.65) { col = T.stone.map(v => v * tone); kind = 2; }
+      }
       if (th === 'canyon' && Math.max(tri[0][1], tri[1][1], tri[2][1]) - Math.min(tri[0][1], tri[1][1], tri[2][1]) > 0.8) { col = T.stone; kind = 2; }          /* bare rock on the steep drops */
       if (th === 'candy') col = [[0.55, 0.88, 0.62], [0.98, 0.66, 0.78], [0.72, 0.68, 0.96], [0.99, 0.88, 0.55]][(Math.floor((x + 100) / 18) + Math.floor((z + 100) / 18) * 3) % 4].map(v => v * (0.9 + y * 0.015) * k);
       if (th === 'city') { const road = Math.abs(((x + 1) % 21 + 21) % 21 - 10.5) < 2.5 || Math.abs(((z + 1) % 21 + 21) % 21 - 10.5) < 2.5; col = road ? [0.07, 0.07, 0.1] : T.low; }
@@ -741,6 +755,8 @@ function buildWorld(L) {
     else if (k === 'cake') { const icing = pick([[0.99, 0.55, 0.72], [0.98, 0.95, 0.92], [0.45, 0.26, 0.16], [0.6, 0.85, 0.98]]); body(pick([[0.93, 0.74, 0.45], [0.95, 0.6, 0.62], [0.55, 0.33, 0.2]]), 0, 0.45); cap(icing, 0, 0.45, 0.35); for (let i = 0; i < (w + d) * 1.4; i++) { const side = R() < 0.5, e = R() < 0.5; s.box([side ? (e ? b.x0 - 0.1 : b.x1 + 0.1) : b.x0 + R() * w, b.y1 - 0.6, side ? b.z0 + R() * d : (e ? b.z0 - 0.1 : b.z1 + 0.1)], [0.32, 0.3 + R() * 0.7, 0.32], icing, 0); } for (let i = 0; i < 6; i++) s.blob([b.x0 + R() * w, b.y1 + 0.14, b.z0 + R() * d], [0.2, 0.2, 0.2], [0.95, 0.12, 0.2], 0, 6, 4); }
     else if (k === 'wafer') { body([0.93, 0.72, 0.4], 2, 0.2); cap([0.45, 0.26, 0.16], 0, 0.2, 0.2); }
     else if (k === 'hut') { body([0.62, 0.42, 0.22], 2, 0.3); cap([0.93, 0.75, 0.34], 0, 0.35, 0.9); s.box([cx, Arena.height(L, cx, b.z1) + 0.9, b.z1 + 0.03], [1.1, 1.8, 0.05], [0.2, 0.12, 0.07], 0); }
+    else if (k === 'house') { s.box([cx, (b.y0 + b.y1) / 2, cz], [w, b.y1 - b.y0, d], [0.66, 0.43, 0.2], 2); for (let y = b.y1 - 5.6; y < b.y1; y += 1.1) s.box([cx, y, cz], [w + 0.1, 0.12, d + 0.1], [0.36, 0.22, 0.1], 0); s.box([cx, b.y1 - 0.15, cz], [w + 0.2, 0.34, d + 0.2], [0.93, 0.86, 0.66], 0); }
+    else if (k === 'roof') { const red = [0.72, 0.18, 0.13]; for (let i = 0; i < 5; i++) s.box([cx, b.y0 + 0.4 + i * 0.75, cz], [w - i * 2.7, 0.8, d - i * 0.5], i % 2 ? shade(red, 0.82) : red, 0); s.box([cx + w * 0.24, b.y0 + 3.4, cz + d * 0.2], [1.2, 3.4, 1.2], [0.5, 0.45, 0.42], 2); }
     else if (k === 'sand' || k === 'pyramid') { body(T.stone, 2, 0.25); cap(T.cap, 0, 0.25, 0.25); }
     else if (k === 'crypt') { body(T.stone, 2, 0.35); cap(T.cap, 1, 0.35, 0.5); s.box([cx, Arena.height(L, cx, b.z1) + 1.1, b.z1 + 0.03], [1.3, 2.2, 0.05], [0.03, 0.02, 0.06], 4); for (const side of [-1, 1]) s.box([cx + side * 1.1, Arena.height(L, cx, b.z1) + 1.9, b.z1 + 0.12], [0.22, 0.3, 0.22], [0.5, 1, 0.55], 5); }
     else if (k === 'mesa') { body(T.stone, 2, 0.35); cap(T.cap, 1, 0.35, 0.35); for (let y = b.y0 + 2.5; y < b.y1 - 1; y += 2.6) s.box([cx, y, cz], [w + 0.08, 0.35, d + 0.08], [0.9, 0.62, 0.36], 2); }
@@ -802,6 +818,12 @@ function buildWorld(L) {
     else if (th === 'beach' && i % 41 === 1) s.blob([x, y + 0.08, z], [0.24, 0.1, 0.24], pick([[0.98, 0.5, 0.35], [0.98, 0.85, 0.75]]), 0, 5, 3);
     else if (i % 31 === 1 && (th === 'jungle' || th === 'beach')) { s.box([x, y + 0.34, z], [0.2, 0.12, 0.2], R() < 0.5 ? [1, 0.82, 0.15] : [1, 0.45, 0.55], 4); s.box([x, y + 0.16, z], [0.05, 0.3, 0.05], T.tuft); }
     else for (let k = 0; k < (th === 'desert' || th === 'canyon' ? 2 : 5); k++) { const a = k * 1.3 + R(), bx = x + Math.cos(a) * 0.14, bz = z + Math.sin(a) * 0.14; s.blade([bx - 0.06, y, bz], [bx + 0.06, y, bz], [bx + Math.cos(a) * 0.18, y + 0.3 + R() * 0.4, bz + Math.sin(a) * 0.18], T.tuft); }
+  }
+  if (L.mountain && !['city', 'space', 'volcano', 'candy', 'snow'].includes(th)) {          /* long grass all over it */
+    const many = LITE() ? 0 : Settings.get('low') ? 1400 : PHONE ? 3200 : 7500;
+    for (let i = 0; i < many; i++) { const x = (R() - 0.5) * (HALF * 2 - 4), z = (R() - 0.5) * (HALF * 2 - 4); if (muddy(L, x, z) || Math.hypot(x, z) < 6) continue; const y = Arena.height(L, x, z), col = pick([[0.36, 0.62, 0.12], [0.5, 0.72, 0.14], [0.28, 0.52, 0.1], [0.66, 0.74, 0.2]]);
+      for (let n = 0; n < 5; n++) { const a = n * 1.3 + R() * 6, bx = x + Math.cos(a) * 0.22, bz = z + Math.sin(a) * 0.22; s.blade([bx - 0.07, y - 0.03, bz], [bx + 0.07, y - 0.03, bz], [bx + Math.cos(a) * 0.2, y + 0.35 + R() * 0.4, bz + Math.sin(a) * 0.2], col); }
+      if (i % 23 === 0) s.box([x, y + 0.45, z], [0.16, 0.12, 0.16], pick([[1, 1, 0.94], [1, 0.82, 0.1], [0.96, 0.4, 0.5]]), 4); }
   }
   return { ground: tiles(s), crowns };
 }
@@ -992,7 +1014,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 560 : 800) : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 560 : 800) : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 280 : 380) : 480) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
