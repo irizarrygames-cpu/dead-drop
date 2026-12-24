@@ -462,6 +462,351 @@ WATCH FIRES|烽火|पहरे की आग|FOGATAS|FEUX DE GUET|نيران ا
 CROWN OF STONE|石冠|पत्थर का ताज|CORONA DE PIEDRA|COURONNE DE PIERRE|تاج الحجر|পাথরের মুকুট|COROA DE PEDRA
 THE LAST LADDER|最后的阶梯|आख़िरी सीढ़ी|LA ÚLTIMA ESCALERA|LA DERNIÈRE ÉCHELLE|السلم الأخير|শেষ মই|A ÚLTIMA ESCADA
 THE KING SUMMIT|王者之巅|राजा की चोटी|LA CIMA DEL REY|LE SOMMET DU ROI|قمة الملك|রাজার চূড়া|O CUME DO REI
+PUNCH|出拳|घूँसा|PUÑETAZO|COUP DE POING|لكمة|ঘুষি|SOCO
+THROW ROCKS|扔石头|पत्थर फेंको|LANZAR ROCAS|LANCER DES PIERRES|ارمِ الصخور|পাথর ছোড়ো|JOGAR PEDRAS
+AVALANCHE|雪崩|हिमस्खलन|AVALANCHA|AVALANCHE|انهيار|ধস|AVALANCHE
+TOOLS|工具|औज़ार|HERRAMIENTAS|OUTILS|أدوات|সরঞ্জাম|FERRAMENTAS
+CRATE FINDS|箱子道具|क्रेट की चीज़ें|COSAS DE CAJAS|TROUVAILLES|غنائم الصناديق|বাক্সের জিনিস|ACHADOS DE CAIXA
+ATTACKS|攻击|हमले|ATAQUES|ATTAQUES|الهجمات|আক্রমণ|ATAQUES
+Mini|迷你|मिनी|Mini|Mini|صغير|মিনি|Mini
+Mega|超级|मेगा|Mega|Méga|خارق|মেগা|Mega
+Small|小|छोटा|Pequeño|Petit|صغير|ছোট|Pequeno
+Giant|巨型|विशाल|Gigante|Géant|عملاق|দৈত্য|Gigante
+Toy|玩具|खिलौना|Juguete|Jouet|لعبة|খেলনা|Brinquedo
+Kit|套装|किट|Kit|Kit|طقم|কিট|Kit
+Rocket|火箭|रॉकेट|Cohete|Fusée|صاروخ|রকেট|Foguete
+Jetpack|喷气背包|जेटपैक|Mochila|Jetpack|نفاث|জেটপ্যাক|Mochila
+Turbo|涡轮|टर्बो|Turbo|Turbo|توربو|টার্বো|Turbo
+Sneakers|球鞋|जूते|Zapatillas|Baskets|حذاء|জুতো|Tênis
+Bouncy|弹跳|उछालू|Saltarín|Rebondissant|نطاط|লাফানো|Saltitante
+Springs|弹簧|स्प्रिंग|Muelles|Ressorts|نوابض|স্প্রিং|Molas
+Feather|羽毛|पंख|Pluma|Plume|ريشة|পালক|Pena
+Balloon|气球|गुब्बारा|Globo|Ballon|بالون|বেলুন|Balão
+Bubble|泡泡|बुलबुला|Burbuja|Bulle|فقاعة|বুদবুদ|Bolha
+Shield|护盾|ढाल|Escudo|Bouclier|درع|ঢাল|Escudo
+Ghost|幽灵|भूत|Fantasma|Fantôme|شبح|ভূত|Fantasma
+Cloak|斗篷|लबादा|Capa|Cape|عباءة|চাদর|Capa
+Slippy|滑溜|फिसलन|Resbaloso|Glissant|زلق|পিছল|Escorregadio
+Peel|香蕉皮|छिलका|Cáscara|Peau|قشر|খোসা|Casca
+Bag|袋|थैला|Bolsa|Sac|كيس|থলে|Saco
+Copycat|模仿|नकलची|Imitador|Copieur|مقلد|নকল|Imitador
+Dummy|假人|पुतला|Muñeco|Mannequin|دمية|পুতুল|Boneco
+Grabby|抓力|पकड़ू|Agarrador|Agrippeur|قابض|আঁকড়ানো|Agarrador
+Gloves|手套|दस्ताने|Guantes|Gants|قفازات|দস্তানা|Luvas
+Sturdy|结实|मज़बूत|Resistente|Solide|متين|মজবুত|Resistente
+Backpack|背包|बस्ता|Mochila|Sac à dos|حقيبة|ব্যাকপ্যাক|Mochila
+Magnet|磁铁|चुंबक|Imán|Aimant|مغناطيس|চুম্বক|Ímã
+Hook|钩|हुक|Gancho|Crochet|خطاف|আংটা|Gancho
+Golden|黄金|सुनहरा|Dorado|Doré|ذهبي|সোনালি|Dourado
+Basket|篮子|टोकरी|Cesta|Panier|سلة|ঝুড়ি|Cesta
+Warp|瞬移|वार्प|Portal|Distorsion|انتقال|ওয়ার্প|Dobra
+Button|按钮|बटन|Botón|Bouton|زر|বোতাম|Botão
+Cannon|大炮|तोप|Cañón|Canon|مدفع|কামান|Canhão
+Barrel|炮筒|पीपा|Barril|Tonneau|برميل|পিপে|Barril
+Thunder|雷霆|गर्जन|Trueno|Tonnerre|رعد|বজ্র|Trovão
+Coconut|椰子|नारियल|Coco|Noix de coco|جوز الهند|নারকেল|Coco
+Smoky|烟雾|धुआँदार|Humeante|Fumigène|دخاني|ধোঁয়াটে|Fumegante
+Bomb|炸弹|बम|Bomba|Bombe|قنبلة|বোমা|Bomba
+Muddy|泥浆|कीचड़ वाली|Fangoso|Boueux|موحل|কাদামাখা|Lamacento
+Bucket|桶|बाल्टी|Cubo|Seau|دلو|বালতি|Balde
+Tiny|微型|नन्हा|Diminuto|Minuscule|ضئيل|খুদে|Minúsculo
+Potion|药水|औषधि|Poción|Potion|جرعة|পানীয়|Poção
+Raging|狂怒|क्रोधी|Furioso|Enragé|هائج|ক্রুদ্ধ|Raivoso
+Boots|靴子|बूट|Botas|Bottes|جزمة|বুট|Botas
+Furious|暴怒|गुस्सैल|Feroz|Furieux|غاضب|প্রচণ্ড|Furioso
+War|战斗|युद्ध|Guerra|Guerre|حرب|যুদ্ধ|Guerra
+Paint|彩绘|रंग|Pintura|Peinture|طلاء|রং|Pintura
+Eagle|鹰眼|चील|Águila|Aigle|نسر|ঈগল|Águia
+Goggles|护目镜|चश्मा|Gafas|Lunettes|نظارة|গগলস|Óculos
+Sticky|黏性|चिपचिपा|Pegajoso|Collant|لزج|আঠালো|Grudento
+Trap|陷阱|जाल|Trampa|Piège|فخ|ফাঁদ|Armadilha
+Sack|麻袋|बोरी|Saco|Sac|كيس|বস্তা|Saco
+Deep|深沉|गहरी|Profundo|Profond|عميق|গভীর|Profundo
+Lungs|肺活量|फेफड़े|Pulmones|Poumons|رئتان|ফুসফুস|Pulmões
+Long|长|लंबा|Largo|Long|طويل|লম্বা|Longo
+Gauntlets|护手|कवच दस्ताने|Guanteletes|Gantelets|قفاز حديدي|হাতবর্ম|Manoplas
+Iron|铁|लोहे का|Hierro|Fer|حديدي|লোহা|Ferro
+Knuckles|指虎|मुक्के|Nudillos|Phalanges|قبضات|মুঠো|Punhos
+Quaking|震地|भूकंपी|Sísmico|Sismique|زلزالي|কাঁপানো|Sísmico
+Drum|战鼓|ढोल|Tambor|Tambour|طبل|ঢোল|Tambor
+Vacuum|吸力|वैक्यूम|Aspiradora|Aspirant|شفط|শোষক|Vácuo
+Horn|号角|भोंपू|Cuerno|Corne|بوق|শিঙা|Chifre
+Frosty|冰霜|बर्फ़ीला|Helado|Givré|جليدي|হিমেল|Gelado
+Crystal|水晶|क्रिस्टल|Cristal|Cristal|بلورة|স্ফটিক|Cristal
+Homing|归巢|लौटाऊ|Mensajero|Guidé|موجه|ঘরমুখী|Guiado
+Whistle|口哨|सीटी|Silbato|Sifflet|صافرة|বাঁশি|Apito
+Grounded|稳固|ज़मीनी|Firme|Ancré|ثابت|অটল|Firme
+Sandals|凉鞋|चप्पल|Sandalias|Sandales|صندل|চটি|Sandálias
+Royal|皇家|शाही|Real|Royal|ملكي|রাজকীয়|Real
+Throne|王座|सिंहासन|Trono|Trône|عرش|সিংহাসন|Trono
+Heavy|沉重|भारी|Pesado|Lourd|ثقيل|ভারী|Pesado
+Fog|浓雾|कोहरा|Niebla|Brouillard|ضباب|কুয়াশা|Névoa
+Spider|蜘蛛|मकड़ी|Araña|Araignée|عنكبوت|মাকড়সা|Aranha
+Grips|抓手|पकड़|Agarres|Poignées|مقابض|গ্রিপ|Pegadores
+Winged|带翼|पंखदार|Alado|Ailé|مجنح|ডানাওয়ালা|Alado
+Anklets|脚环|पायल|Tobilleras|Bracelets de cheville|خلاخيل|নূপুর|Tornozeleiras
+Greased|抹油|चिकना|Engrasado|Graissé|مشحم|তেলতেলে|Engraxado
+Board|滑板|तख़्ता|Tabla|Planche|لوح|তক্তা|Prancha
+Stretchy|弹力|लचीली|Elástico|Élastique|مطاطي|স্থিতিস্থাপক|Elástico
+Arms|手臂|बाँहें|Brazos|Bras|أذرع|বাহু|Braços
+Arm|手臂|बाँह|Brazo|Bras|ذراع|বাহু|Braço
+Handy|顺手|काम का|Útil|Pratique|عملي|কাজের|Útil
+Crowbar|撬棍|सब्बल|Palanca|Pied-de-biche|عتلة|শাবল|Pé de cabra
+Lucky|幸运|भाग्यशाली|Afortunado|Chanceux|محظوظ|ভাগ্যবান|Sortudo
+Coin|硬币|सिक्का|Moneda|Pièce|عملة|মুদ্রা|Moeda
+Slippery|滑滑|फिसलनदार|Resbaladizo|Glissant|منزلق|পিচ্ছিল|Liso
+Butter|黄油|मक्खन|Mantequilla|Beurre|زبدة|মাখন|Manteiga
+Phoenix|凤凰|फ़ीनिक्स|Fénix|Phénix|عنقاء|ফিনিক্স|Fênix
+Victory|胜利|विजय|Victoria|Victoire|نصر|বিজয়|Vitória
+Banner|旗帜|पताका|Estandarte|Bannière|راية|পতাকা|Estandarte
+Hourglass|沙漏|रेतघड़ी|Reloj de arena|Sablier|ساعة رملية|বালিঘড়ি|Ampulheta
+Guardian|守护|रक्षक|Guardián|Gardien|حارس|রক্ষক|Guardião
+Charm|护符|ताबीज़|Amuleto|Charme|تميمة|তাবিজ|Amuleto
+Roomy|宽敞|बड़ा|Amplio|Spacieux|واسع|প্রশস্ত|Espaçoso
+Carpet|地毯|कालीन|Alfombra|Tapis|سجادة|গালিচা|Tapete
+Padlock|挂锁|ताला|Candado|Cadenas|قفل|তালা|Cadeado
+Booming|轰鸣|गूँजता|Retumbante|Retentissant|مدوٍّ|গর্জনকারী|Estrondoso
+Gong|铜锣|घंटा|Gong|Gong|صنج|ঘণ্টা|Gongo
+Sneaky|鬼祟|चालाक|Sigiloso|Furtif|متسلل|চতুর|Sorrateiro
+Glove|手套|दस्ताना|Guante|Gant|قفاز|দস্তানা|Luva
+Silent|静音|खामोश|Silencioso|Silencieux|صامت|নীরব|Silencioso
+Bell|铃铛|घंटी|Campana|Cloche|جرس|ঘণ্টি|Sino
+Sappy|树脂|गोंददार|Resinoso|Résineux|صمغي|আঠামাখা|Resinoso
+Honey|蜂蜜|शहद|Miel|Miel|عسل|মধু|Mel
+Sleepy|瞌睡|उनींदा|Dormilón|Endormi|نعسان|ঘুমকাতুরে|Sonolento
+Pillow|枕头|तकिया|Almohada|Oreiller|وسادة|বালিশ|Travesseiro
+Ticking|滴答|टिक-टिक|Tictac|Tic-tac|دقاق|টিকটিক|Tique-taque
+Watch|怀表|घड़ी|Reloj|Montre|ساعة|ঘড়ি|Relógio
+Stomping|跺脚|धमक वाली|Pisotón|Piétinant|دائس|দাপানো|Pisante
+Anklet|脚环|पायल|Tobillera|Bracelet de cheville|خلخال|নূপুর|Tornozeleira
+Spring|弹簧|स्प्रिंग|Muelle|Ressort|نابض|স্প্রিং|Mola
+Heels|鞋跟|एड़ी|Tacones|Talons|كعوب|গোড়ালি|Saltos
+Greedy|贪心|लालची|Codicioso|Cupide|طماع|লোভী|Ganancioso
+Springy|弹性|लचकदार|Elástico|Élastique|مرن|স্প্রিংওয়ালা|Elástico
+Trampoline|蹦床|ट्रैम्पोलिन|Cama elástica|Trampoline|ترامبولين|ট্রাম্পোলিন|Trampolim
+Barricade|路障|घेराबंदी|Barricada|Barricade|متراس|ব্যারিকেড|Barricada
+Tall|高|ऊँचा|Alto|Haut|عالٍ|উঁচু|Alto
+Lookout|瞭望塔|मचान|Mirador|Guet|مرقب|পাহারামিনার|Mirante
+Zippy|飞快|फुर्तीला|Veloz|Vif|خاطف|চটপটে|Veloz
+Runway|跑道|दौड़पट्टी|Pista|Piste|مدرج|রানওয়ে|Pista
+Gooey|黏糊|लसलसा|Viscoso|Gluant|لزج|চটচটে|Melado
+Tar|沥青|डामर|Brea|Goudron|قطران|আলকাতরা|Piche
+Pit|坑|गड्ढा|Foso|Fosse|حفرة|গর্ত|Fosso
+Icy|结冰|बर्फ़|Helado|Glacé|متجمد|বরফ|Gelado
+Rink|冰场|रिंक|Pista|Patinoire|حلبة|রিঙ্ক|Rinque
+Hidden|隐藏|छिपा|Oculto|Caché|مخفي|লুকানো|Oculto
+Net|网|जाल|Red|Filet|شبكة|জাল|Rede
+Catapult|投石机|गुलेल|Catapulta|Catapulte|منجنيق|গুলতি|Catapulta
+Misty|迷雾|धुंधला|Brumoso|Brumeux|ضبابي|ঝাপসা|Nebuloso
+Cloud|云团|बादल|Nube|Nuage|سحابة|মেঘ|Nuvem
+Safe|安全|सुरक्षित|Seguro|Sûr|آمن|নিরাপদ|Seguro
+Bunker|掩体|बंकर|Búnker|Bunker|مخبأ|বাঙ্কার|Bunker
+Banana|香蕉|केला|Banana|Banane|موز|কলা|Banana
+Mine|地雷|सुरंग-बम|Mina|Mine|لغم|মাইন|Mina
+Straw|稻草|पुआल|Paja|Paille|قش|খড়|Palha
+Scarecrow|稻草人|बिजूका|Espantapájaros|Épouvantail|فزاعة|কাকতাড়ুয়া|Espantalho
+Spiky|尖刺|काँटेदार|Pinchudo|Piquant|شائك|কাঁটাওয়ালা|Espinhoso
+Patch|地块|टुकड़ा|Parche|Carré|رقعة|খেত|Canteiro
+Stone|石头|पत्थर|Piedra|Pierre|حجر|পাথর|Pedra
+Rampart|城墙|परकोटा|Muralla|Rempart|سور|প্রাচীর|Muralha
+Murky|浑浊|गंदला|Turbio|Trouble|عكر|ঘোলা|Turvo
+Swamp|沼泽|दलदल|Pantano|Marais|مستنقع|জলাভূমি|Pântano
+Watching|监视|निगरानी|Vigilante|Guetteur|مراقب|নজরদার|Vigilante
+Totem|图腾|टोटेम|Tótem|Totem|طوطم|টোটেম|Totem
+Boiling|沸腾|खौलता|Hirviente|Bouillant|مغلي|ফুটন্ত|Fervente
+Geyser|间歇泉|गीज़र|Géiser|Geyser|نبع فوار|উষ্ণপ্রস্রবণ|Gêiser
+Pulling|牵引|खींचू|Atrayente|Attirant|ساحب|টানা|Puxador
+Post|柱子|खंभा|Poste|Poteau|عمود|খুঁটি|Poste
+Cage|笼子|पिंजरा|Jaula|Cage|قفص|খাঁচা|Jaula
+Boulder|巨石|चट्टान|Roca|Rocher|صخرة|পাথরখণ্ড|Pedregulho
+Creeping|蔓延|रेंगती|Trepador|Rampant|زاحف|লতানো|Rastejante
+Vines|藤蔓|बेलें|Lianas|Lianes|كروم|লতা|Cipós
+Vine|藤蔓|बेल|Liana|Liane|كرمة|লতা|Cipó
+Blazing|烈焰|धधकता|Ardiente|Flamboyant|متأجج|জ্বলন্ত|Ardente
+Bonfire|篝火|अलाव|Hoguera|Feu de joie|موقد|অগ্নিকুণ্ড|Fogueira
+Blaster|发射器|ब्लास्टर|Lanzador|Blaster|قاذف|ব্লাস্টার|Lançador
+Boomerang|回旋镖|बूमरैंग|Bumerán|Boomerang|بوميرانج|বুমেরাং|Bumerangue
+Slingshot|弹弓|गुलेल|Tirachinas|Lance-pierre|مقلاع|গুলতি|Estilingue
+Hammer|锤子|हथौड़ा|Martillo|Marteau|مطرقة|হাতুড়ি|Martelo
+Bazooka|火箭筒|बज़ूका|Bazuca|Bazooka|بازوكا|বাজুকা|Bazuca
+Freeze|冰冻|जमाने वाली|Congelador|Gel|تجميد|হিম|Congelante
+Ray|射线|किरण|Rayo|Rayon|شعاع|রশ্মি|Raio
+Mud|泥巴|कीचड़|Barro|Boue|طين|কাদা|Lama
+Soaker|水枪|पिचकारी|Chorro|Arroseur|مرشة|পিচকারি|Esguicho
+Cream|奶油|क्रीम|Crema|Crème|كريمة|ক্রিম|Creme
+Pie|派|पाई|Tarta|Tarte|فطيرة|পাই|Torta
+Tree|树|पेड़|Árbol|Arbre|شجرة|গাছ|Árvore
+Club|棍棒|गदा|Garrote|Gourdin|هراوة|মুগুর|Porrete
+Lasso|套索|फंदा|Lazo|Lasso|أنشوطة|ফাঁস|Laço
+Bee|蜜蜂|मधुमक्खी|Abeja|Abeille|نحلة|মৌমাছি|Abelha
+Jar|罐子|मर्तबान|Tarro|Bocal|مرطبان|বয়াম|Pote
+Storm|风暴|तूफ़ान|Tormenta|Tempête|عاصفة|ঝড়|Tempestade
+Staff|法杖|छड़ी|Bastón|Bâton|عصا|দণ্ড|Cajado
+Howling|呼啸|गरजती|Aullante|Hurlant|عاوٍ|হুঙ্কারী|Uivante
+Gale|狂风|आँधी|Vendaval|Bourrasque|ريح عاتية|ঝোড়ো হাওয়া|Ventania
+Homeward|返乡|घर वापसी|Regreso|Retour|عودة|ঘরফেরা|Regresso
+Pouncing|猛扑|झपट्टा|Acechante|Bondissant|منقض|ঝাঁপানো|Saltador
+Claws|利爪|पंजे|Garras|Griffes|مخالب|নখর|Garras
+Leaden|灌铅|सीसे की|Plomizo|Plombé|رصاصي|সিসার|Plúmbeo
+Lighter|轻于|हल्का|Ligero|Léger|أخف|হালকা|Leve
+Than|于|से|Que|Que|من|চেয়ে|Que
+Air|空气|हवा|Aire|Air|هواء|বাতাস|Ar
+Guilty|罪恶|दोषी|Culpable|Coupable|مذنب|দোষী|Culpado
+Glue|胶水|गोंद|Pegamento|Colle|غراء|আঠা|Cola
+Breath|呼吸|साँस|Aliento|Souffle|نفس|দম|Fôlego
+Prickly|带刺|चुभने वाले|Espinoso|Épineux|واخز|খোঁচা|Espinhento
+Footsteps|脚印|कदम|Pisadas|Pas|خطوات|পদচিহ্ন|Passos
+Growth|生长|बढ़त|Crecimiento|Croissance|نمو|বৃদ্ধি|Crescimento
+Rattling|咔嗒|खड़खड़|Traqueteante|Cliquetant|مقعقع|খটখটে|Chacoalhante
+Skull|骷髅|खोपड़ी|Calavera|Crâne|جمجمة|খুলি|Caveira
+CHERRY|樱桃红|चेरी|CEREZA|CERISE|كرزي|চেরি|CEREJA
+CORAL|珊瑚色|मूँगा|CORAL|CORAIL|مرجاني|প্রবাল|CORAL
+TOMATO|番茄红|टमाटर|TOMATE|TOMATE|طماطمي|টমেটো|TOMATE
+TANGERINE|橘色|संतरी|MANDARINA|MANDARINE|يوسفي|কমলালেবু|TANGERINA
+AMBER|琥珀色|एंबर|ÁMBAR|AMBRE|كهرماني|অ্যাম্বার|ÂMBAR
+BANANA|香蕉黄|केला|BANANA|BANANE|موزي|কলা|BANANA
+LEMON|柠檬黄|नींबू|LIMÓN|CITRON|ليموني|লেবু|LIMÃO
+LIME|青柠色|लाइम|LIMA|CITRON VERT|لايمي|লাইম|LIMA
+APPLE|苹果色|सेब|MANZANA|POMME|تفاحي|আপেল|MAÇÃ
+FOREST|森林绿|जंगली|BOSQUE|FORÊT|غابي|অরণ্য|FLORESTA
+JADE|翡翠色|जेड|JADE|JADE|يشمي|জেড|JADE
+MINT|薄荷色|पुदीना|MENTA|MENTHE|نعناعي|পুদিনা|MENTA
+TEAL|青色|हरित-नीला|TURQUESA|SARCELLE|أزرق مخضر|সবজে নীল|VERDE-AZULADO
+LAGOON|泻湖蓝|लगून|LAGUNA|LAGON|بحيرة|লেগুন|LAGOA
+SKY|天蓝|आसमानी|CIELO|CIEL|سماوي|আকাশি|CÉU
+OCEAN|海洋蓝|सागर|OCÉANO|OCÉAN|محيطي|সাগর|OCEANO
+COBALT|钴蓝|कोबाल्ट|COBALTO|COBALT|كوبالتي|কোবাল্ট|COBALTO
+INDIGO|靛蓝|नील|ÍNDIGO|INDIGO|نيلي|নীল|ÍNDIGO
+VIOLET|紫罗兰|बैंगनी|VIOLETA|VIOLET|بنفسجي|বেগুনি|VIOLETA
+GRAPE|葡萄紫|अंगूरी|UVA|RAISIN|عنبي|আঙুর|UVA
+ORCHID|兰花紫|ऑर्किड|ORQUÍDEA|ORCHIDÉE|أوركيدي|অর্কিড|ORQUÍDEA
+MAGENTA|品红|मैजेंटा|MAGENTA|MAGENTA|أرجواني|ম্যাজেন্টা|MAGENTA
+BUBBLEGUM|泡泡糖色|बबलगम|CHICLE|BUBBLE-GUM|علكي|বাবলগাম|CHICLETE
+ROSE|玫瑰色|गुलाब|ROSA|ROSE|وردي|গোলাপ|ROSA
+RUBY|红宝石|माणिक|RUBÍ|RUBIS|ياقوتي|চুনি|RUBI
+DEEP|深|गहरा|INTENSO|PROFOND|داكن|গাঢ়|ESCURO
+PASTEL|粉彩|पेस्टल|PASTEL|PASTEL|باستيل|প্যাস্টেল|PASTEL
+DUSTY|灰调|धूसर|EMPOLVADO|POUDRÉ|مغبر|ধূসর|EMPOEIRADO
+NEON|荧光|नियॉन|NEÓN|NÉON|نيون|নিয়ন|NEON
+ROYAL|皇家|शाही|REAL|ROYAL|ملكي|রাজকীয়|REAL
+SOLID|纯|ठोस|MACIZO|MASSIF|خالص|নিরেট|MACIÇO
+CHROME|镀铬|क्रोम|CROMO|CHROME|كروم|ক্রোম|CROMO
+MIDNIGHT|午夜|आधी रात|MEDIANOCHE|MINUIT|منتصف الليل|মধ্যরাত|MEIA-NOITE
+STAR|星星|सितारा|ESTRELLA|ÉTOILE|نجمة|তারা|ESTRELA
+LAVA|熔岩|लावा|LAVA|LAVE|حمم|লাভা|LAVA
+KING|国王|राजा|REY|ROI|ملك|রাজা|REI
+GHOST|幽灵|भूत|FANTASMA|FANTÔME|شبح|ভূত|FANTASMA
+RED|红色|लाल|ROJO|ROUGE|أحمر|লাল|VERMELHO
+BLUE|蓝色|नीला|AZUL|BLEU|أزرق|নীল|AZUL
+GREEN|绿色|हरा|VERDE|VERT|أخضر|সবুজ|VERDE
+BLACK|黑色|काला|NEGRO|NOIR|أسود|কালো|PRETO
+ORANGE|橙色|नारंगी|NARANJA|ORANGE|برتقالي|কমলা|LARANJA
+PINK|粉色|गुलाबी|ROSA|ROSE|وردي|গোলাপি|ROSA
+PURPLE|紫色|बैंगनी|MORADO|VIOLET|بنفسجي|বেগুনি|ROXO
+WHITE|白色|सफ़ेद|BLANCO|BLANC|أبيض|সাদা|BRANCO
+AQUA|水蓝|एक्वा|AGUAMARINA|AIGUE-MARINE|مائي|অ্যাকোয়া|ÁGUA
+ROUND|圆形|गोल|REDONDAS|RONDES|مستديرة|গোল|REDONDOS
+GLASSES|眼镜|चश्मा|GAFAS|LUNETTES|نظارة|চশমা|ÓCULOS
+NERD|书呆子|पढ़ाकू|EMPOLLÓN|INTELLO|عبقري|পড়ুয়া|NERD
+EYE|眼|आँख|OJO|OEIL|عين|চোখ|OLHO
+PATCH|眼罩|पट्टी|PARCHE|CACHE|رقعة|পট্টি|TAPA
+VISOR|面罩|वाइज़र|VISERA|VISIÈRE|واقي|ভাইজর|VISEIRA
+GOGGLES|护目镜|गॉगल्स|ANTIPARRAS|MASQUE|نظارة واقية|গগলস|ÓCULOS
+MONOCLE|单片眼镜|एकल चश्मा|MONÓCULO|MONOCLE|مونوكل|একচশমা|MONÓCULO
+NINJA|忍者|निंजा|NINJA|NINJA|نينجا|নিনজা|NINJA
+MASK|面具|मास्क|MÁSCARA|MASQUE|قناع|মুখোশ|MÁSCARA
+CAP|帽子|टोपी|GORRA|CASQUETTE|قبعة|ক্যাপ|BONÉ
+BEANIE|毛线帽|ऊनी टोपी|GORRO|BONNET|طاقية|উলের টুপি|GORRO
+PARTY|派对|पार्टी|FIESTA|FÊTE|حفلة|পার্টি|FESTA
+HEADPHONES|耳机|हेडफ़ोन|AURICULARES|CASQUE AUDIO|سماعات|হেডফোন|FONES
+TOP|礼帽|ऊँची|DE COPA|HAUT-DE-FORME|عالية|উঁচু|CARTOLA
+COWBOY|牛仔|काउबॉय|VAQUERO|COW-BOY|راعي البقر|কাউবয়|CAUBÓI
+CHEF|厨师|रसोइया|CHEF|CHEF|طباخ|রাঁধুনি|CHEF
+MOHAWK|莫霍克|मोहॉक|CRESTA|CRÊTE|موهوك|মোহক|MOICANO
+BUNNY|兔子|खरगोश|CONEJO|LAPIN|أرنب|খরগোশ|COELHO
+EARS|耳朵|कान|OREJAS|OREILLES|آذان|কান|ORELHAS
+HORNS|犄角|सींग|CUERNOS|CORNES|قرون|শিং|CHIFRES
+PROPELLER|螺旋桨|पंखी|HÉLICE|HÉLICE|مروحة|প্রপেলার|HÉLICE
+ANTENNAE|触角|एंटीना|ANTENAS|ANTENNES|هوائيات|অ্যান্টেনা|ANTENAS
+WIZARD|巫师|जादूगर|MAGO|SORCIER|ساحر|জাদুকর|MAGO
+CROWN|王冠|मुकुट|CORONA|COURONNE|تاج|মুকুট|COROA
+HALO|光环|प्रभामंडल|AUREOLA|AURÉOLE|هالة|জ্যোতি|AURÉOLA
+BOW|蝴蝶结|बो|PAJARITA|NOEUD|فيونكة|বো|GRAVATA-BORBOLETA
+TIE|领结|टाई|CORBATA|CRAVATE|ربطة|টাই|GRAVATA
+SCARF|围巾|दुपट्टा|BUFANDA|ÉCHARPE|وشاح|মাফলার|CACHECOL
+MEDAL|奖牌|पदक|MEDALLA|MÉDAILLE|ميدالية|পদক|MEDALHA
+CHAIN|链子|चेन|CADENA|CHAÎNE|سلسلة|চেইন|CORRENTE
+NO PET|无宠物|कोई पालतू नहीं|SIN MASCOTA|SANS ANIMAL|بلا حيوان|পোষা নেই|SEM PET
+CRAB|螃蟹|केकड़ा|CANGREJO|CRABE|سلطعون|কাঁকড়া|CARANGUEJO
+DUCK|鸭子|बत्तख|PATO|CANARD|بطة|হাঁস|PATO
+FROG|青蛙|मेंढक|RANA|GRENOUILLE|ضفدع|ব্যাঙ|SAPO
+SNAIL|蜗牛|घोंघा|CARACOL|ESCARGOT|حلزون|শামুক|CARACOL
+PIGLET|小猪|सूअर का बच्चा|CERDITO|PORCELET|خنزير صغير|শূকরছানা|LEITÃO
+TURTLE|乌龟|कछुआ|TORTUGA|TORTUE|سلحفاة|কচ্ছপ|TARTARUGA
+PARROT|鹦鹉|तोता|LORO|PERROQUET|ببغاء|টিয়া|PAPAGAIO
+PENGUIN|企鹅|पेंगुइन|PINGÜINO|PINGOUIN|بطريق|পেঙ্গুইন|PINGUIM
+BEE|蜜蜂|मधुमक्खी|ABEJA|ABEILLE|نحلة|মৌমাছি|ABELHA
+BAT|蝙蝠|चमगादड़|MURCIÉLAGO|CHAUVE-SOURIS|خفاش|বাদুড়|MORCEGO
+GHOST PAL|幽灵伙伴|भूत दोस्त|FANTASMITA|PETIT FANTÔME|شبح صديق|ভূত বন্ধু|FANTASMINHA
+BABY DRAGON|龙宝宝|नन्हा ड्रैगन|DRAGONCITO|BÉBÉ DRAGON|تنين صغير|ড্রাগন ছানা|DRAGÃOZINHO
+GOLDEN MONKEY|金丝猴|सुनहरा बंदर|MONO DORADO|SINGE DORÉ|قرد ذهبي|সোনালি বানর|MACACO DOURADO
+CHRISTMAS|圣诞节|क्रिसमस|NAVIDAD|NOËL|عيد الميلاد|বড়দিন|NATAL
+NEW YEAR|新年|नया साल|AÑO NUEVO|NOUVEL AN|رأس السنة|নববর্ষ|ANO NOVO
+HEARTS WEEK|爱心周|दिलों का हफ़्ता|SEMANA DEL CORAZÓN|SEMAINE DES COEURS|أسبوع القلوب|হৃদয় সপ্তাহ|SEMANA DOS CORAÇÕES
+SNOW DAY|雪天|बर्फ़ का दिन|DÍA DE NIEVE|JOUR DE NEIGE|يوم الثلج|তুষার দিন|DIA DE NEVE
+FROST FAIR|冰霜集市|बर्फ़ मेला|FERIA HELADA|FOIRE DU GIVRE|مهرجان الصقيع|হিম মেলা|FEIRA DO GELO
+NORTHERN LIGHTS|北极光|ध्रुवीय ज्योति|AURORA BOREAL|AURORE BORÉALE|الشفق القطبي|মেরুজ্যোতি|AURORA BOREAL
+GINGERBREAD TOWN|姜饼镇|जिंजरब्रेड नगर|PUEBLO DE JENGIBRE|VILLAGE EN PAIN D'ÉPICES|بلدة كعك الزنجبيل|আদাকেক শহর|VILA DE BISCOITO
+PENGUIN PARADE|企鹅游行|पेंगुइन परेड|DESFILE DE PINGÜINOS|PARADE DES PINGOUINS|موكب البطاريق|পেঙ্গুইন প্যারেড|DESFILE DE PINGUINS
+TOY WORKSHOP|玩具工坊|खिलौना कारख़ाना|TALLER DE JUGUETES|ATELIER DE JOUETS|ورشة الألعاب|খেলনা কারখানা|OFICINA DE BRINQUEDOS
+COCOA NIGHTS|可可之夜|कोको रातें|NOCHES DE CACAO|SOIRÉES CACAO|ليالي الكاكاو|কোকোর রাত|NOITES DE CACAU
+ICE PALACE|冰宫|बर्फ़ महल|PALACIO DE HIELO|PALAIS DE GLACE|قصر الجليد|বরফ প্রাসাদ|PALÁCIO DE GELO
+POLAR NIGHT|极夜|ध्रुवीय रात|NOCHE POLAR|NUIT POLAIRE|الليل القطبي|মেরু রাত|NOITE POLAR
+SKI TRIP|滑雪之旅|स्की यात्रा|VIAJE DE ESQUÍ|SÉJOUR AU SKI|رحلة تزلج|স্কি ভ্রমণ|VIAGEM DE ESQUI
+SILVER BELLS|银铃|चाँदी की घंटियाँ|CAMPANAS DE PLATA|CLOCHES D'ARGENT|أجراس فضية|রুপোর ঘণ্টা|SINOS DE PRATA
+MIDWINTER FEAST|冬至盛宴|सर्दी की दावत|FESTÍN DE INVIERNO|FESTIN D'HIVER|وليمة الشتاء|শীতের ভোজ|BANQUETE DE INVERNO
+CANDY CANE LANE|拐杖糖小巷|कैंडी गली|CALLE DEL CARAMELO|ALLÉE DES SUCRES D'ORGE|درب الحلوى|ক্যান্ডি গলি|RUA DOS DOCES
+BLIZZARD|暴风雪|बर्फ़ीला तूफ़ान|VENTISCA|BLIZZARD|عاصفة ثلجية|তুষারঝড়|NEVASCA
+MITTEN MARKET|手套市集|दस्ताना बाज़ार|MERCADO DE MANOPLAS|MARCHÉ DES MOUFLES|سوق القفازات|দস্তানা বাজার|MERCADO DE LUVAS
+FIREWORKS NIGHT|烟花之夜|आतिशबाज़ी की रात|NOCHE DE FUEGOS|NUIT DES FEUX D'ARTIFICE|ليلة الألعاب النارية|আতশবাজির রাত|NOITE DE FOGOS
+FIRST THAW|初融|पहली पिघलन|PRIMER DESHIELO|PREMIER DÉGEL|أول ذوبان|প্রথম বরফগলা|PRIMEIRO DEGELO
+EGG HUNT|寻蛋|अंडा खोज|BÚSQUEDA DE HUEVOS|CHASSE AUX OEUFS|صيد البيض|ডিম খোঁজা|CAÇA AOS OVOS
+CHERRY BLOSSOM|樱花|चेरी के फूल|CEREZOS EN FLOR|CERISIERS EN FLEURS|أزهار الكرز|চেরি ফুল|FLOR DE CEREJEIRA
+BUTTERFLY MEADOW|蝴蝶草甸|तितली मैदान|PRADO DE MARIPOSAS|PRÉ AUX PAPILLONS|مرج الفراشات|প্রজাপতি মাঠ|CAMPO DAS BORBOLETAS
+RAINBOW DAYS|彩虹日|इंद्रधनुषी दिन|DÍAS DE ARCOÍRIS|JOURS ARC-EN-CIEL|أيام قوس قزح|রংধনু দিন|DIAS DE ARCO-ÍRIS
+LUCKY CLOVER|幸运草|शुभ तिपतिया|TRÉBOL DE LA SUERTE|TRÈFLE PORTE-BONHEUR|برسيم الحظ|সৌভাগ্যের ক্লোভার|TREVO DA SORTE
+BUNNY HOLLOW|兔子洼|खरगोश घाटी|MADRIGUERA|VALLON DES LAPINS|وادي الأرانب|খরগোশ উপত্যকা|TOCA DOS COELHOS
+APRIL SHOWERS|四月阵雨|अप्रैल की फुहार|LLUVIAS DE ABRIL|GIBOULÉES D'AVRIL|زخات أبريل|এপ্রিলের বৃষ্টি|CHUVAS DE ABRIL
+MUSHROOM FOREST|蘑菇森林|कुकुरमुत्ता वन|BOSQUE DE SETAS|FORÊT DE CHAMPIGNONS|غابة الفطر|মাশরুম বন|FLORESTA DE COGUMELOS
+TULIP FAIR|郁金香节|ट्यूलिप मेला|FERIA DEL TULIPÁN|FÊTE DES TULIPES|مهرجان التوليب|টিউলিপ মেলা|FEIRA DAS TULIPAS
+KITE FESTIVAL|风筝节|पतंग उत्सव|FESTIVAL DE COMETAS|FÊTE DU CERF-VOLANT|مهرجان الطائرات الورقية|ঘুড়ি উৎসব|FESTIVAL DE PIPAS
+FROG POND|青蛙池塘|मेंढक तालाब|ESTANQUE DE RANAS|MARE AUX GRENOUILLES|بركة الضفادع|ব্যাঙের পুকুর|LAGOA DOS SAPOS
+HONEY WEEK|蜂蜜周|शहद हफ़्ता|SEMANA DE LA MIEL|SEMAINE DU MIEL|أسبوع العسل|মধু সপ্তাহ|SEMANA DO MEL
+PICNIC PARTY|野餐派对|पिकनिक पार्टी|FIESTA DE PICNIC|PIQUE-NIQUE EN FÊTE|حفلة نزهة|পিকনিক পার্টি|FESTA DE PIQUENIQUE
+MOONLIT GARDEN|月光花园|चाँदनी बाग़|JARDÍN DE LUNA|JARDIN AU CLAIR DE LUNE|حديقة القمر|জ্যোৎস্না বাগান|JARDIM AO LUAR
+SPLASH BASH|水花大战|पानी की धूम|GUERRA DE AGUA|BATAILLE D'EAU|معركة الماء|জলকেলি|GUERRA DE ÁGUA
+PIRATE COVE|海盗湾|समुद्री डाकू खाड़ी|CALA PIRATA|CRIQUE DES PIRATES|خليج القراصنة|জলদস্যু খাড়ি|ENSEADA PIRATA
+BEACH DAYS|沙滩时光|समुद्रतट के दिन|DÍAS DE PLAYA|JOURS DE PLAGE|أيام الشاطئ|সৈকতের দিন|DIAS DE PRAIA
+TIKI NIGHTS|提基之夜|टीकी रातें|NOCHES TIKI|NUITS TIKI|ليالي تيكي|টিকি রাত|NOITES TIKI
+ICE CREAM WEEK|冰淇淋周|आइसक्रीम हफ़्ता|SEMANA DEL HELADO|SEMAINE DES GLACES|أسبوع المثلجات|আইসক্রিম সপ্তাহ|SEMANA DO SORVETE
+FIREFLY EVENINGS|萤火虫之夜|जुगनू शामें|TARDES DE LUCIÉRNAGAS|SOIRS DE LUCIOLES|أمسيات اليراعات|জোনাকি সন্ধ্যা|NOITES DE VAGA-LUMES
+SPORTS DAY|运动会|खेल दिवस|DÍA DEL DEPORTE|FÊTE DU SPORT|يوم الرياضة|ক্রীড়া দিবস|DIA DE ESPORTES
+SAFARI TRAIL|狩猎小径|सफ़ारी राह|RUTA SAFARI|PISTE DU SAFARI|درب السفاري|সাফারি পথ|TRILHA SAFÁRI
+UNDER THE SEA|海底世界|सागर के नीचे|BAJO EL MAR|SOUS LA MER|تحت البحر|সাগরতলে|NO FUNDO DO MAR
+CARNIVAL|嘉年华|कार्निवल|CARNAVAL|CARNAVAL|كرنفال|কার্নিভাল|CARNAVAL
+DESERT HEAT|沙漠热浪|रेगिस्तानी तपिश|CALOR DEL DESIERTO|CHALEUR DU DÉSERT|حر الصحراء|মরুর তাপ|CALOR DO DESERTO
+JUNGLE FIESTA|丛林狂欢|जंगल जश्न|FIESTA EN LA SELVA|FÊTE DANS LA JUNGLE|حفلة الأدغال|জঙ্গল উৎসব|FESTA NA SELVA
+STARGAZERS|观星夜|तारे निहारना|MIRAESTRELLAS|TÊTE DANS LES ÉTOILES|مراقبو النجوم|তারা দেখা|CAÇA-ESTRELAS
+MELON FEST|西瓜节|तरबूज़ उत्सव|FIESTA DEL MELÓN|FÊTE DU MELON|مهرجان البطيخ|তরমুজ উৎসব|FESTA DO MELÃO
+HALLOWEEN|万圣节|हैलोवीन|HALLOWEEN|HALLOWEEN|هالوين|হ্যালোউইন|HALLOWEEN
+GHOST TOWN|鬼镇|भूतिया शहर|PUEBLO FANTASMA|VILLE FANTÔME|بلدة الأشباح|ভূতের শহর|CIDADE FANTASMA
+GOLDEN LEAVES|金色落叶|सुनहरे पत्ते|HOJAS DORADAS|FEUILLES D'OR|أوراق ذهبية|সোনালি পাতা|FOLHAS DOURADAS
+BACK TO SCHOOL|开学季|स्कूल वापसी|VUELTA AL COLE|RENTRÉE DES CLASSES|العودة للمدرسة|স্কুলে ফেরা|VOLTA ÀS AULAS
+ACORN RUSH|橡果大战|बलूत दौड़|FIEBRE DE BELLOTAS|RUÉE AUX GLANDS|سباق البلوط|ওক ফলের হুড়োহুড়ি|CORRIDA DAS BOLOTAS
+WITCHING HOUR|午夜魔法|जादुई घड़ी|HORA DE BRUJAS|HEURE DES SORCIÈRES|ساعة السحر|ডাইনি প্রহর|HORA DAS BRUXAS
+HARVEST MOON|丰收之月|फ़सल का चाँद|LUNA DE COSECHA|LUNE DES MOISSONS|قمر الحصاد|ফসলের চাঁদ|LUA DA COLHEITA
+FOGGY HOLLOW|雾谷|धुंध घाटी|VALLE BRUMOSO|VALLON BRUMEUX|وادي الضباب|কুয়াশা উপত্যকা|VALE DA NÉVOA
+MONSTER MASH|怪兽狂欢|राक्षस धमाल|BAILE DE MONSTRUOS|BAL DES MONSTRES|حفلة الوحوش|দানব নাচ|BAILE DOS MONSTROS
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
 FREEZING|冰冷|बहुत ठंडा|HELADO|GLACIAL|متجمد|হিমশীতল|GELADO
 COLD|冷|ठंडा|FRÍO|FROID|بارد|ঠান্ডা|FRIO
@@ -897,6 +1242,13 @@ I.tr = function (s, ...args) {
   let out = row && row[k] ? row[k] : String(s);
   return args.length ? out.replace(/\{(\d)\}/g, (m, i) => (args[i] === undefined ? m : args[i])) : out;
 };
+/* the name of a thing: its own row if it has one, else word by word (the describing word goes after in the Latin languages and Arabic) */
+I.name = function (s) {
+  s = String(s); if (I.lang === 'en' || INDEX[s]) return I.tr(s);
+  const words = s.split(' ').map(w => I.tr(w));
+  if (['es', 'fr', 'pt', 'ar'].includes(I.lang)) words.reverse();
+  return words.join(I.lang === 'zh' ? '' : ' ');
+};
 I.set = function (l) {
   I.lang = known(l) ? l : 'en';
   try { localStorage.setItem('bh_lang', I.lang); } catch (e) { /* storage blocked */ }
@@ -904,7 +1256,7 @@ I.set = function (l) {
 };
 if (typeof module !== 'undefined') module.exports = I;
 else {
-  root.I18N = I; root.tr = I.tr;
+  root.I18N = I; root.tr = I.tr; root.trName = I.name;
   /* first visit: the language of the phone or browser */
   let want = null; try { want = localStorage.getItem('bh_lang'); } catch (e) { /* storage blocked */ }
   const asked = new URLSearchParams(location.search).get('lang');

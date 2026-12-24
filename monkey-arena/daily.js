@@ -22,29 +22,43 @@ function openChest(day, rand) {
   R.save(); return prize;
 }
 
-/* ---------- quests: three a day, the same three all day. They count the same things the awards do ---------- */
-const POOL = [
-  { key: 'bananas', n: 8, coins: 90, text: 'Bank {0} bananas' }, { key: 'games', n: 3, coins: 70, text: 'Play {0} matches' },
-  { key: 'wins', n: 2, coins: 120, text: 'Win {0} matches' }, { key: 'hats', n: 1, coins: 110, text: 'Steal the gorilla’s hat' },
-  { key: 'saves', n: 2, coins: 90, text: 'Get friends up {0} times' }, { key: 'peels', n: 4, coins: 70, text: 'Throw {0} banana peels' },
-  { key: 'crates', n: 4, coins: 80, text: 'Open {0} crates' }, { key: 'golden', n: 1, coins: 130, text: 'Bank a golden banana' },
-  { key: 'gorillaWins', n: 1, coins: 150, text: 'Win as the gorilla' }
+/* ---------- quests: three a day, the same three all day, out of 5,000 different ones, so none comes back for over four years.
+   Each asks for one, two or three of the things the awards count ---------- */
+const GOALS = [          /* key, most asked for in a day, coins each, words */
+  ['bananas', 20, 9, 'Bank {0} bananas'], ['games', 8, 18, 'Play {0} matches'], ['crates', 12, 15, 'Open {0} crates'], ['peels', 12, 12, 'Throw {0} banana peels'],
+  ['wins', 5, 45, 'Win {0} matches'], ['saves', 6, 35, 'Get friends up {0} times'], ['hats', 3, 80, 'Steal the gorilla’s hat'], ['golden', 3, 90, 'Bank a golden banana'], ['gorillaWins', 3, 110, 'Win as the gorilla']
 ];
-function pick(day) {          /* always one easy to finish by playing, and two others */
-  let s = day % 2147483647 || 1; const rand = () => (s = (s * 48271) % 2147483647) / 2147483647; rand(); rand();
-  const easy = [0, 1, 6], out = [easy[Math.floor(rand() * easy.length)]];
-  while (out.length < 3) { const k = Math.floor(rand() * POOL.length); if (!out.includes(k)) out.push(k); }
-  return out;
+const TOTAL = 5000, EASY = 4;          /* the first four can all be done just by playing */
+const wordFor = (i, n) => (n > 1 && GOALS[i][0] === 'hats' ? 'Steal {0} hats.' : n > 1 && GOALS[i][0] === 'golden' ? 'Bank {0} golden bananas.' : n > 1 && GOALS[i][0] === 'gorillaWins' ? 'Win {0} times as the gorilla.' : GOALS[i][3]);
+function build() {
+  let s = 90210; const rand = () => (s = (s * 48271) % 2147483647) / 2147483647;
+  const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+  const all = [], sets = [];
+  GOALS.forEach((a, i) => { sets.push([i]); for (let j = i + 1; j < GOALS.length; j++) { sets.push([i, j]); for (let k = j + 1; k < GOALS.length; k++) sets.push([i, j, k]); } });
+  for (const set of sets) {          /* every amount of every mix, a few of each mix so the days vary */
+    let amounts = [[]]; for (const g of set) amounts = amounts.flatMap(a => Array.from({ length: set.length > 2 ? Math.min(6, GOALS[g][1]) : GOALS[g][1] }, (_, n) => [...a, n + 1]));
+    const easy = set.every(g => g < EASY);
+    all.push(...mix(amounts).slice(0, set.length === 1 ? 99 : easy ? 400 : set.length === 2 ? 30 : 60).map(a => ({ set, a, easy })));
+  }
+  const make = q => ({ parts: q.set.map((g, i) => ({ key: GOALS[g][0], n: q.a[i], text: wordFor(g, q.a[i]) })), coins: Math.min(600, Math.round((40 + q.set.reduce((t, g, i) => t + GOALS[g][2] * q.a[i], 0)) / 10) * 10) });
+  const easy = mix(all.filter(q => q.easy)).slice(0, Math.ceil(TOTAL / 3)), hard = mix(all.filter(q => !q.easy)).slice(0, TOTAL - easy.length);
+  return Array.from({ length: TOTAL }, (_, i) => make(i % 3 === 0 ? easy[i / 3] : hard[i - Math.floor(i / 3) - 1]));
 }
+const POOL = build();
+const dayNumber = day => Math.round(Date.UTC(Math.floor(day / 10000), Math.floor(day / 100) % 100 - 1, day % 100) / 864e5);
+function pick(day) { const d = Math.max(0, dayNumber(day) - dayNumber(20261201)); return [0, 1, 2].map(k => (d * 3 + k) % TOTAL); }          /* one easy one and two others */
 /* start the day's counting from where the totals stand now */
 function ensure(day) {
-  const d = R.load(); if (d.quests.day === day) return d.quests;
-  const ids = pick(day), base = {}; for (const i of ids) base[POOL[i].key] = d.stats[POOL[i].key] || 0;
+  const d = R.load(), ids = pick(day); if (d.quests.day === day && d.quests.ids.join() === ids.join()) return d.quests;
+  const base = {}; for (const i of ids) for (const p of POOL[i].parts) base[p.key] = d.stats[p.key] || 0;
   d.quests = { day, ids, base, done: [] }; R.save(); return d.quests;
 }
 function quests(day) {
   const q = ensure(day), d = R.load();
-  return q.ids.map(i => ({ ...POOL[i], have: Math.max(0, Math.min(POOL[i].n, (d.stats[POOL[i].key] || 0) - (q.base[POOL[i].key] || 0))), done: q.done.includes(i), id: i }));
+  return q.ids.map(i => {
+    const parts = POOL[i].parts.map(p => ({ ...p, have: Math.max(0, Math.min(p.n, (d.stats[p.key] || 0) - (q.base[p.key] || 0))) }));
+    return { id: i, coins: POOL[i].coins, parts, n: parts.reduce((t, p) => t + p.n, 0), have: parts.reduce((t, p) => t + p.have, 0), done: q.done.includes(i) };
+  });
 }
 /* pay for any that have just been finished, and say which */
 function check(day) {

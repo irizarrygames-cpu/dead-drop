@@ -69,7 +69,7 @@ function createSession(link, hooks) {
       const late = d.t === 'pos' && d.n < (S.newest[from] || 0); if (d.t === 'pos' && !late) S.newest[from] = d.n;
       if (late && !d.toss && !(d.k && Object.values(d.k).includes(true))) return;          /* old news */
       if (S.gorilla && from === S.gorilla.id) {
-        if (d.t === 'pos' && d.k) H.gorilla.input = { mx: num(d.k.mx), mz: num(d.k.mz), yaw: num(d.k.yaw), swat: !!d.k.swat, slam: !!d.k.slam, grab: !!d.k.grab, leap: !!d.k.leap, roar: !!d.k.roar, spin: !!d.k.spin, rock: !!d.k.rock, clap: !!d.k.clap, charge: !!d.k.charge };
+        if (d.t === 'pos' && d.k) H.gorilla.input = { mx: num(d.k.mx), mz: num(d.k.mz), yaw: num(d.k.yaw), swat: !!d.k.swat, slam: !!d.k.slam, grab: !!d.k.grab, leap: !!d.k.leap, roar: !!d.k.roar, spin: !!d.k.spin, rock: !!d.k.rock, clap: !!d.k.clap, charge: !!d.k.charge, mud: !!d.k.mud };
         else if (d.t === 'say') Heist.say(H, d.text, -1);
         else if (d.t === 'use') Heist.use(H, -1, d.slot);
         else if (d.t === 'tools') Heist.choose(H, -1, d.ids);

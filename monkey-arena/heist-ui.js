@@ -277,6 +277,7 @@ window.HeistUI = (() => {
     leap: '.....####|......###|.....#.##|....#...#|...#.....|..#......|.........|###...###|#########',
     roar: '#...#...#|.#..#..#.|..#.#.#..|.........|##.###.##|.........|..#.#.#..|.#..#..#.|#...#...#',
     rock: '.........|...###...|..##.##..|.#####.#.|##.######|#########|###.###.#|.#######.|..#####..',
+    mud: '.....##..|....####.|...######|..##.####|.##..####|##..#####|#.#######|#########|#########',
     clap: '#...#...#|.#..#..#.|.........|..##.##..|#.##.##.#|..##.##..|.........|.#..#..#.|#...#...#',
     dash: '.........|#...#....|##..##...|.##..##..|..##..##.|.##..##..|##..##...|#...#....|.........',
     shield: '#########|#...#...#|#...#...#|#########|#...#...#|.#..#..#.|.#..#..#.|..#.#.#..|...###...',
@@ -296,14 +297,14 @@ window.HeistUI = (() => {
   /* words that sit in the page itself */
   function relabel() {
     const put = (sel, key) => { const e = document.querySelector(sel); if (e) e.textContent = tr(key); };
-    put('#chatbtn', 'CHAT'); put('#peel', 'PEEL'); put('#ping', 'SHOUT'); put('#home', 'MENU'); put('#swat', 'SWAT'); put('#roar', 'ROAR'); put('#rock', 'ROCK'); put('#clap', 'CLAP'); put('#dash', 'CHARGE'); put('#rotate b', 'TURN YOUR PHONE SIDEWAYS');
+    put('#chatbtn', 'CHAT'); put('#peel', 'PEEL'); put('#ping', 'SHOUT'); put('#home', 'MENU'); put('#swat', 'SWAT'); put('#roar', 'ROAR'); put('#rock', 'ROCK'); put('#clap', 'CLAP'); put('#mud', 'AVALANCHE'); put('#dash', 'CHARGE'); put('#rotate b', 'TURN YOUR PHONE SIDEWAYS');
     put('#jump', kong() ? 'LEAP' : 'JUMP'); put('#slide', kong() ? 'SLAM' : 'SLIDE'); put('#roll', kong() ? 'SPIN' : 'ROLL'); put('#throw', kong() ? 'GRAB' : 'EMOTE');
     for (const b of el.say.querySelectorAll('button[data-t]')) b.textContent = tr(b.dataset.t);
     el.say.querySelector('input').placeholder = tr('Press ENTER to chat...'); el.say.querySelector('input').dir = 'auto'; chatShown = -1;
   }
   let held = {}, reveal = 0, rolling = null, counted3 = 0, beatAt = 0;
   /* a find's name, and what it does in the player's language */
-  const itemName = id => (Items.ITEMS[id] ? Items.ITEMS[id].name : ''), itemDoes = id => (Items.ITEMS[id] ? Items.ITEMS[id].tags.map(t => tr(t)).join(' + ') : '');
+  const itemName = id => (Items.ITEMS[id] ? trName(Items.ITEMS[id].name) : ''), itemDoes = id => (Items.ITEMS[id] ? Items.ITEMS[id].tags.map(t => tr(t)).join(' + ') : '');
   const pity = () => { try { return JSON.parse(localStorage.getItem('bh_pity')) || {}; } catch (e) { return {}; } };
   const keepPity = v => { try { localStorage.setItem('bh_pity', JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
   const session = Net.createSession({ get me() { return Party.me; }, get host() { return Party.host; }, get random() { return Party.random; }, get fast() { return Party.allDirect; }, send: (o, to) => Party.send(o, to), members: () => Party.members() },
@@ -544,7 +545,7 @@ window.HeistUI = (() => {
   function gorillaKeys(inp) {
     return { mx: inp.mx, mz: inp.mz, yaw: inp.yaw,
       swat: !!(tapped.g_swat || (tapped.toss && !tapped.KeyE && !tapped.g_grab)), slam: !!(tapped.g_slam || (tapped.roll && !tapped.KeyQ && !tapped.g_spin)),
-      grab: !!(tapped.g_grab || down('KeyE')), spin: !!(tapped.g_spin || down('KeyQ')), roar: !!(tapped.g_roar || down('KeyR')), rock: !!(tapped.g_rock || down('KeyF')), clap: !!(tapped.g_clap || down('KeyC')), charge: !!(tapped.g_charge || down('KeyV')), leap: !!(tapped.g_leap || tapped.jump || down('Space')) };
+      grab: !!(tapped.g_grab || down('KeyE')), spin: !!(tapped.g_spin || down('KeyQ')), roar: !!(tapped.g_roar || down('KeyR')), rock: !!(tapped.g_rock || down('KeyF')), clap: !!(tapped.g_clap || down('KeyC')), charge: !!(tapped.g_charge || down('KeyV')), leap: !!(tapped.g_leap || tapped.jump || down('Space')), mud: !!(tapped.g_mud || down('KeyX')) };
   }
 
   /* which little picture stands for each effect */
@@ -567,7 +568,7 @@ window.HeistUI = (() => {
   function slots() {
     const show = started && !inMenu && !cine && H && H.phase === 'play' && (kong() || me.state === 'alive'), box = $('inv'); box.style.display = show ? 'flex' : 'none'; if (!show) return;
     const holder = kong() ? H.gorilla : me, bag = holder.inv || [], rounds = holder.ammo || {}, key = bag.map(id => id + ':' + (rounds[id] || '')).join() + '|' + I18N.lang; if (key === slotsShown) return; slotsShown = key;
-    box.innerHTML = [0, 1, 2, 3].map(i => { const it = Items.ITEMS[bag[i]]; return it ? '<button class="t' + it.tier + '" data-s="' + i + '" title="' + esc(it.name) + '"><u>' + (i + 3) + '</u>' + (it.ammo ? '<em>×' + (rounds[bag[i]] === undefined ? it.ammo : rounds[bag[i]]) + '</em>' : '') + '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i><b>' + esc(itemDoes(bag[i])) + '</b></button>' : '<button class="empty" data-s="' + i + '"><u>' + (i + 3) + '</u></button>'; }).join('');
+    box.innerHTML = [0, 1, 2, 3].map(i => { const it = Items.ITEMS[bag[i]]; return it ? '<button class="t' + it.tier + '" data-s="' + i + '" title="' + esc(trName(it.name)) + '"><u>' + (kong() ? 'QERF'[i] : i + 3) + '</u>' + (it.ammo ? '<em>×' + (rounds[bag[i]] === undefined ? it.ammo : rounds[bag[i]]) + '</em>' : '') + '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i><b>' + esc(itemDoes(bag[i])) + '</b></button>' : '<button class="empty" data-s="' + i + '"><u>' + (kong() ? 'QERF'[i] : i + 3) + '</u></button>'; }).join('');
   }
 
   /* ---------- what kind of thing a tool is: its colour, word and flourish ---------- */
@@ -590,20 +591,20 @@ window.HeistUI = (() => {
   function toolUsed(e) {
     const it = Items.ITEMS[e.item]; if (!it) return; const key = it.fx[0][0], k = kindOf(key), mine = e.id === -1 ? kong() : e.id === me.id;
     const who = e.id === -1 ? H.gorilla.name : (H.chimps[e.id] || {}).name, loud = near(e.pos);
-    { const secs = Math.max(3, it.t || 3); active.set(e.id, { item: e.item, total: secs, until: performance.now() + secs * 1000, css: k.css }); }
+    { const secs = Math.max(3, it.t || 3); active.set(e.id, { item: e.item, total: secs, until: performance.now() + secs * 1000, css: k.css, kind: Object.keys(KINDS).find(n => KINDS[n] === k) }); }
     bursts.push({ pos: e.pos.slice(), t: 0, rgb: k, big: e.id === -1 ? 2.6 : 1, key }); if (bursts.length > 12) bursts.shift();
     burst([e.pos[0], e.pos[1] + 1, e.pos[2]], mine ? 26 : 12, 'spark', 7, 7, 0.6); burst(e.pos, 10, 'dust', 6, 2, 0.6);
     const tune = { move: [320, 1500, 'sawtooth'], guard: [500, 1000, 'triangle'], attack: [260, 60, 'square'], build: [140, 420, 'square'], trick: [900, 300, 'triangle'] }[Object.keys(KINDS).find(n => KINDS[n] === k)];
     beep(tune[0], tune[1], 0.28, tune[2], mine ? 0.16 : 0.09 * loud + 0.01); if (mine) { setTimeout(() => beep(tune[1], tune[1] * 1.5, 0.12, 'square', 0.08), 130); }
     if (!mine) { if (loud > 0.35) tagUse(who, it, k); return; }
     shake = Math.max(shake, k === KINDS.attack ? 0.8 : 0.4); boom(k === KINDS.attack || k === KINDS.build ? 0.3 : 0.12);
-    const card = $('used'); card.style.setProperty('--k', k.css); card.innerHTML = toolFace(e.item) + '<div><small>' + tr('YOU USED') + '</small><b>' + esc(it.name) + '</b><span>' + esc(itemDoes(e.item)) + '</span></div>';
+    const card = $('used'); card.style.setProperty('--k', k.css); card.innerHTML = toolFace(e.item) + '<div><small>' + tr('YOU USED') + '</small><b>' + esc(trName(it.name)) + '</b><span>' + esc(itemDoes(e.item)) + '</span></div>';
     card.classList.remove('go'); void card.offsetWidth; card.classList.add('go');
     const edge = $('edge'); edge.style.setProperty('--k', k.css); edge.classList.remove('go'); void edge.offsetWidth; edge.classList.add('go');
     const b = $('tools').querySelector('button[data-n="' + e.n + '"]'); if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
   }
   /* somebody near you used one: a short line says who and what */
-  function tagUse(who, it, k) { const box = $('left'), line = document.createElement('div'); line.textContent = label(who) + ' · ' + it.name; line.style.borderRightColor = k.css; box.appendChild(line); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => line.remove(), 2600); }
+  function tagUse(who, it, k) { const box = $('left'), line = document.createElement('div'); line.textContent = label(who) + ' · ' + trName(it.name); line.style.borderRightColor = k.css; box.appendChild(line); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => line.remove(), 2600); }
 
   /* ---------- choosing two tools before the round ---------- */
   let chosen = [], pickShown = '';
@@ -621,7 +622,7 @@ window.HeistUI = (() => {
   /* the two places at the bottom that your picks drop into */
   function showPicked() {
     const box = $('loadout').querySelector('.picked'); if (!box) return;
-    box.innerHTML = [0, 1].map(n => { const it = Items.ITEMS[chosen[n]]; return it ? '<div style="--k:' + kindOf(it.fx[0][0]).css + '"><u>' + (n + 1) + '</u>' + toolFace(chosen[n]) + '<b>' + esc(it.name) + '</b></div>' : '<div class="none"><u>' + (n + 1) + '</u><b>?</b></div>'; }).join('');
+    box.innerHTML = [0, 1].map(n => { const it = Items.ITEMS[chosen[n]]; return it ? '<div style="--k:' + kindOf(it.fx[0][0]).css + '"><u>' + (kong() ? 'ZX'[n] : n + 1) + '</u>' + toolFace(chosen[n]) + '<b>' + esc(trName(it.name)) + '</b></div>' : '<div class="none"><u>' + (kong() ? 'ZX'[n] : n + 1) + '</u><b>?</b></div>'; }).join('');
   }
   const awardName = a => tr(a.name) + (a.tier ? ' ' + a.tier : '');
   const awardSay = a => notice(tr('AWARD: {0}', awardName(a)) + '  +' + Rewards.PRIZE, true);
@@ -636,7 +637,7 @@ window.HeistUI = (() => {
     const side = kong() ? 'g' : 'c', key = side + H.seed + I18N.lang;
     if (pickShown !== key) {
       pickShown = key; chosen = []; box.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock();
-      box.innerHTML = '<h2></h2><p class="drain"><i></i></p><div class="tools">' + Heist.TOOLS[side].map((id, i) => { const it = Items.ITEMS[id], k = kindOf(it.fx[0][0]); return '<button data-id="' + id + '" style="--k:' + k.css + ';animation-delay:' + i * 12 + 'ms"><em></em><small>' + tr(k.word) + '</small>' + toolFace(id) + '<b>' + esc(it.name) + '</b><span>' + esc(itemDoes(id)) + '</span></button>'; }).join('') + '</div><div class="under"><div class="picked"></div></div>';
+      box.innerHTML = '<h2></h2><p class="drain"><i></i></p><div class="tools">' + Heist.TOOLS[side].map((id, i) => { const it = Items.ITEMS[id], k = kindOf(it.fx[0][0]); return '<button data-id="' + id + '" style="--k:' + k.css + ';animation-delay:' + i * 12 + 'ms"><em></em><small>' + tr(k.word) + '</small>' + toolFace(id) + '<b>' + esc(trName(it.name)) + '</b><span>' + esc(itemDoes(id)) + '</span></button>'; }).join('') + '</div><div class="under"><div class="picked"></div></div>';
       const last = lastPick(side); if (last) { const q = document.createElement('button'); q.className = 'same'; q.textContent = tr('SAME AS LAST TIME'); box.querySelector('.under').appendChild(q); q.addEventListener('click', () => { chosen = []; last.forEach(pickTool); }); }
       showPicked();
       for (const b of box.querySelectorAll('button[data-id]')) b.addEventListener('click', () => { pickTool(+b.dataset.id); });
@@ -650,7 +651,7 @@ window.HeistUI = (() => {
   function belt() {
     const show = started && !inMenu && !cine && H && H.phase === 'play' && !(H.hold > 0) && (kong() || me.state === 'alive'), box = $('tools'); box.style.display = show ? 'flex' : 'none'; if (!show) return;
     const holder = kong() ? H.gorilla : me, ids = holder.tools || [], key = ids.join() + I18N.lang;
-    if (key !== beltShown) { beltShown = key; box.innerHTML = [0, 1].map(n => (Items.ITEMS[ids[n]] ? '<button data-n="' + n + '" title="' + esc(Items.ITEMS[ids[n]].name) + '"><u>' + (n + 1) + '</u>' + toolFace(ids[n]) + '<b>' + esc(itemDoes(ids[n])) + '</b><s></s></button>' : '')).join(''); }
+    if (key !== beltShown) { beltShown = key; box.innerHTML = [0, 1].map(n => (Items.ITEMS[ids[n]] ? '<button data-n="' + n + '" title="' + esc(trName(Items.ITEMS[ids[n]].name)) + '"><u>' + (kong() ? 'ZX'[n] : n + 1) + '</u>' + toolFace(ids[n]) + '<b>' + esc(itemDoes(ids[n])) + '</b><s></s></button>' : '')).join(''); }
     box.querySelectorAll('button').forEach(b => { const n = +b.dataset.n; if (Items.ITEMS[ids[n]]) { b.style.setProperty('--k', kindOf(Items.ITEMS[ids[n]].fx[0][0]).css); b.classList.toggle('ready', !((holder.toolCd || [])[n] > 0)); } });
     box.querySelectorAll('button').forEach(b => { const n = +b.dataset.n, it = Items.ITEMS[ids[n]], left = Math.max(0, (holder.toolCd || [])[n] || 0); b.lastChild.style.height = Math.round(Math.min(1, left / it.cd) * 100) + '%'; });
   }
@@ -665,9 +666,10 @@ window.HeistUI = (() => {
     const watching = new MutationObserver(() => { const up = id => { const e = $(id); return !!e && e.style.display === 'flex'; }; const c = document.body.classList; c.toggle('ov-vote', up('votemap')); c.toggle('ov-roll', up('rolldraw')); c.toggle('ov-tools', up('loadout')); c.toggle('stick-on', $('stick').style.display === 'block'); });
     for (const id of ['votemap', 'rolldraw', 'loadout', 'stick']) watching.observe($(id), { attributes: true, attributeFilter: ['style'] });
     $('tools').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); useTool(+b.dataset.n); } });
+    $('gbar').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); wake(); tapped['g_' + b.dataset.k] = true; } });
     $('inv').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); useSlot(+b.dataset.s); } });
     icons(); queueMicrotask(relabel); el.breath = $('breath');
-    for (const [id, key] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (kong()) tapped['g_' + key] = true; });
+    for (const [id, key] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge'], ['mud', 'mud']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (kong()) tapped['g_' + key] = true; });
     const banana = part(s => { const P = [[-0.34, 0.14], [-0.2, 0], [0, -0.05], [0.2, 0], [0.34, 0.16]]; for (let i = 0; i < 4; i++) s.limb([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], [0.05, 0.1, 0.11, 0.09][i], [0.1, 0.11, 0.09, 0.04][i], [1, 0.82, 0.08], 5, 6); s.box([0.37, 0.19, 0], [0.08, 0.09, 0.07], [0.35, 0.22, 0.05], 0); });
     const fan = (half, inner) => part(s => { for (let i = 0; i < 28; i++) { const a = -half + i * half * 2 / 28, b = a + half * 2 / 28, at = (q, r) => [-Math.sin(q) * r, 0, -Math.cos(q) * r]; s.quad(at(a, inner), at(a, 1), at(b, 1), at(b, inner), [1, 0.16, 0.08], 4); } });
     const beamOf = col => part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], col, 4); } });
@@ -712,6 +714,8 @@ window.HeistUI = (() => {
       barrel: part(s => { s.limb([0, 0, 0], [0, 0.55, 0], 0.72, 0.86, [0.5, 0.3, 0.13], 2, 10); s.limb([0, 0.55, 0], [0, 1.1, 0], 0.86, 0.72, [0.55, 0.34, 0.15], 2, 10); for (const y of [0.18, 0.92]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.83, 0.83, [0.25, 0.25, 0.3], 0, 10); }),
       bush: part(s => { for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 0.75 : 0; s.blob([Math.cos(a) * r, 0.55 + (i % 3) * 0.25, Math.sin(a) * r], [0.72, 0.62, 0.72], i % 2 ? [0.1, 0.36, 0.1] : [0.17, 0.46, 0.12], 3, 8, 5); } }),
       boulder: part(s => { const R = Arena.rng(9); s.blob([0, 0.9, 0], [1.25, 1, 1.2], [0.5, 0.47, 0.5], 2, 8, 6, 0.22, R); }),
+      ...Object.fromEntries(Object.entries({ move: [0.2, 0.85, 1], guard: [0.45, 1, 0.6], attack: [1, 0.32, 0.18], build: [1, 0.76, 0.1], trick: [0.78, 0.45, 1] }).flatMap(([n, c]) => [['aura_' + n, part(s => { for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; s.box([Math.cos(a) * 1.5, 0.12, Math.sin(a) * 1.5], [i % 2 ? 0.34 : 0.2, 0.16, i % 2 ? 0.34 : 0.2], c, 5); } })], ['orb_' + n, part(s => { for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283; s.box([Math.cos(a) * 1.25, (i % 2) * 0.5, Math.sin(a) * 1.25], [0.28, 0.28, 0.28], c, 5); s.box([Math.cos(a) * 1.25, (i % 2) * 0.5, Math.sin(a) * 1.25], [0.14, 0.5, 0.14], [1, 1, 1], 5); } })]])),
+      bubble: part(s => { s.blob([0, 0, 0], [1.35, 1.35, 1.35], [0.55, 1, 0.9], 5, 12, 8); }),
       mud: part(s => { const R = Arena.rng(19); for (let i = 0; i < 5; i++) s.blob([(R() - 0.5) * 3, 0.3 + R() * 0.7, (R() - 0.5) * 2.4], [1 + R(), 0.55 + R() * 0.5, 0.9 + R() * 0.7], i % 2 ? [0.3, 0.17, 0.08] : [0.44, 0.27, 0.13], 0, 7, 4, 0.3, R); }),
       log: part(s => { s.limb([-1.7, 0.5, 0], [1.7, 0.5, 0], 0.5, 0.45, [0.42, 0.26, 0.12], 2, 9); for (const x of [-1.72, 1.72]) s.blob([x, 0.5, 0], [0.06, 0.4, 0.4], [0.82, 0.62, 0.34], 0, 8, 4); }),
       print: part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; s.tri([0, 0, 0], [Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34], [Math.cos(b) * 0.34, 0, Math.sin(b) * 0.34], [1, 0.75, 0.15], 4, [0, -5, 0]); } }),
@@ -764,11 +768,37 @@ window.HeistUI = (() => {
     const heard = show_ ? Voice.news() : ''; if (heard) notice(tr(heard.text, heard.name), heard.bad); b.style.display = show_ ? 'block' : 'none';
     const word = tr(Voice.mic ? 'MIC ON' : 'MIC OFF') + (matchMedia('(pointer: coarse)').matches ? '' : ' [N]'); if (show_ && b.textContent !== word) b.textContent = word; b.classList.toggle('on', Voice.mic);
   }
+  /* every button, in tiny letters in the bottom corner (computers; a phone has its buttons on the screen) */
+  const HOW_KONG = [['WASD', 'MOVE'], ['CLICK', 'PUNCH'], ['RIGHT CLICK', 'THROW ROCKS'], ['SPACE', 'LEAP', 'leap'], ['1-8', 'ATTACKS'], ['Z X', 'TOOLS'], ['Q E R F', 'CRATE FINDS'], ['T', 'CHAT']];
+  /* the gorilla's attack bar: number keys 1 to 8, each square filling up again while it rests */
+  const BAR = [['slam', 'rock', 'THROW ROCKS'], ['grab', 'grab', 'GRAB'], ['spin', 'spin', 'SPIN'], ['roar', 'roar', 'ROAR'], ['rock', 'slam', 'BOULDER'], ['clap', 'clap', 'CLAP'], ['charge', 'dash', 'CHARGE'], ['mud', 'mud', 'AVALANCHE']];
+  let barText = '';
+  function attackBar(on) {
+    const box = $('gbar'), g = H.gorilla;
+    const text = !on ? '' : BAR.map(([k, ic, name], i) => { const left = Math.ceil(g.cds[k]), part = Math.round(g.cds[k] / Heist.GKEYS.cd[k] * 20) * 5;
+      return '<button data-k="' + k + '"' + (left > 0 || g.stam < (Heist.GKEYS.cost[k] || 0) ? ' class="wait"' : '') + '><s style="height:' + Math.min(100, part) + '%"></s><u>' + (i + 1) + '</u><i style="--ic:var(--ic-' + ic + ')"></i><b>' + tr(name) + '</b>' + (left > 0 ? '<em>' + left + '</em>' : '') + '</button>'; }).join('');
+    if (text === barText) return; barText = text; box.innerHTML = text; box.style.display = on ? 'flex' : 'none'; document.body.classList.toggle('barred', !!on);
+  }
+  const HOW_CHIMP = [['WASD', 'MOVE'], ['SPACE', 'JUMP'], ['SHIFT', 'SPRINT'], ['C', 'SLIDE'], ['Q', 'ROLL'], ['E', 'EMOTE'], ['CLICK', 'THROW'], ['G', 'PEEL'], ['B', 'SPLASH'], ['Z', 'GORILLA HERE!'], ['X', 'HELP!'], ['1 2', 'TOOLS'], ['3-6', 'CRATE FINDS'], ['T', 'CHAT']];
+  let howText = '', fine = null;
+  function howto() {
+    const box = $('howto'); if (!fine) fine = matchMedia('(pointer: coarse)');
+    const on = started && H.phase === 'play' && !cine && !inMenu && !fine.matches;
+    attackBar(on && kong());
+    let text = '';
+    if (on) text = (kong() ? HOW_KONG : HOW_CHIMP).map(([k, what, cd]) => { const left = cd && kong() ? Math.ceil(H.gorilla.cds[cd]) : 0; return '<div' + (left > 0 ? ' class="wait"' : '') + '><span>' + tr(what) + (left > 0 ? ' ' + left + 's' : '') + '</span><b>' + k + '</b></div>'; }).join('');
+    if (text === howText) return; howText = text; box.innerHTML = text; box.style.display = on ? 'block' : 'none';
+    $('left').style.bottom = on ? box.offsetHeight + 16 + 'px' : '';
+  }
   function key(e, code) {
     code = code || e.code;
     if (e.target && e.target.tagName === 'INPUT') return true;
     if (inMenu) return true;
     if (code === 'KeyN' && online) { if (!e.repeat) toggleMic(); return true; }
+    if (kong()) {          /* numbers are attacks, Z X the tools, Q E R F what you found in crates */
+      const d = /^(?:Digit|Numpad)([1-8])$/.exec(e.code), tool = ['KeyZ', 'KeyX'].indexOf(e.code), find = ['KeyQ', 'KeyE', 'KeyR', 'KeyF'].indexOf(e.code);
+      if (d || tool >= 0 || find >= 0) { e.preventDefault(); if (!e.repeat) { if (d) { wake(); tapped['g_' + BAR[d[1] - 1][0]] = true; } else if (tool >= 0) useTool(tool); else useSlot(find); } return true; }
+    }
     if (!kong() && (code === 'KeyB' || code === 'KeyG' || code === 'KeyZ' || code === 'KeyX')) { if (!e.repeat) { if (code === 'KeyB') doSplash(); else if (code === 'KeyG') doPeel(); else doPing(code === 'KeyZ' ? 0 : 1); } return true; }
     const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (n) { e.preventDefault(); if (!e.repeat) { if (+n[1] <= 2) useTool(+n[1] - 1); else useSlot(+n[1] - 3); } return true; }
     if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (H.phase !== 'play' && el.screen.style.display !== 'none') { if (!guest()) again(); return true; } openSay(true); return true; }
@@ -973,6 +1003,7 @@ window.HeistUI = (() => {
     if (s === 'swat' && g.v === 1) { q.a = [q.a[1], q.a[0]]; q.e = [q.e[1], q.e[0]]; q.twist = -q.twist; q.headY = -(q.headY || 0); }          /* the backhand is the swipe the other way round */
     if (moving && ['swat', 'slam', 'grab', 'rock', 'clap', 'spin'].includes(s)) { const w = Math.sin(g.stride), c = Math.cos(g.stride); q.l = [0.5 - w * 0.6, 0.5 + w * 0.6]; q.k = [-0.7 - Math.max(0, -c) * 0.6, -0.7 - Math.max(0, c) * 0.6]; }          /* legs keep walking under the blow */
     if (g.opening > 0 && !moving && (s === 'guard' || s === 'chase')) { const yank = Math.pow(Math.max(0, Math.sin(g.opening * 16)), 2); q.lean = -0.95 + yank * 0.75; q.head = 0.8 - yank * 0.6; q.y = HIP - 0.2 + yank * 0.16; q.a = [[1.3 + yank * 0.9, 0.12], [1.3 + yank * 0.9, 0.12]]; q.e = [0.2 + yank * 0.6, 0.2 + yank * 0.6]; q.l = [1.1, 1.1]; q.k = [-1.5, -1.5]; }          /* ripping the lid off */
+    { const up = g.pos[1] - (g.lastY === undefined ? g.pos[1] : g.lastY); if (g.lastY !== g.pos[1]) { g.scaleT = up > 0.04 && (s === 'guard' || s === 'chase') && g.pos[1] - Arena.height(H.L, g.pos[0], g.pos[2]) > 0.4 ? performance.now() + 220 : g.scaleT; g.lastY = g.pos[1]; } if (performance.now() < g.scaleT) { const c = Math.sin(g.pos[1] * 1.5), a1 = Math.max(0, c), b1 = Math.max(0, -c); q.lean = -0.12; q.head = 0.75; q.twist = c * 0.3; q.a = [[1.7 + a1 * 1.4, 0.35], [1.7 + b1 * 1.4, 0.35]]; q.e = [1.3 - a1 * 1.15, 1.3 - b1 * 1.15]; q.l = [0.35 + b1 * 1.35, 0.35 + a1 * 1.35]; q.k = [-0.4 - b1 * 1.5, -0.4 - a1 * 1.5]; } }          /* hand over hand up a wall */
     if (s === 'slip') { q.y = 0.34; q.lean = 0.55; q.head = -0.3; q.headY = Math.sin(t * 11) * 0.6; q.l = [1.9, 1.5]; q.k = [-0.3, -0.5]; q.a = [[2.2, 1.3], [-0.6, 1.2]]; }
     if (s === 'sulk') { q.y = 0.34; q.lean = 0.12; q.head = -0.5; q.headY = Math.sin(t * 1.3) * 0.25; q.l = [1.55, 1.55]; q.k = [-0.5, -0.5]; q.a = [[0.5, 0.35], [0.5, 0.35]]; q.ls = [0.35, 0.35]; }
     return q;
@@ -1063,7 +1094,7 @@ window.HeistUI = (() => {
   /* one line under the result: what you earned */
   const rankLine = () => { const q = paid && paid.rank; if (!q) return ''; const s = Daily.standing(), r = Daily.RANKS[q.rank];
     return '<div class="ranked" style="--a:' + r.a + ';--b:' + r.b + '">' + Daily.badge(q.rank, 54) + '<span><b>' + tr(r.name) + (q.up ? ' ▲ ' + tr('RANK UP!') : q.down ? ' ▼' : '') + '</b><u><s style="width:' + Math.round(s.part * 100) + '%"></s></u><small>' + (q.delta > 0 ? '+' : '') + q.delta + ' · ' + q.points + '</small></span></div>'; };
-  const questLines = () => (paid && paid.quests || []).map(q => '<p class="paid">✔ ' + tr(q.text, q.n) + ' +' + q.coins + '</p>').join('');
+  const questLines = () => (paid && paid.quests || []).map(q => '<p class="paid">✔ ' + q.parts.map(p => tr(p.text, p.n)).join(' + ') + ' +' + q.coins + '</p>').join('');
   const braveLine = () => (paid && paid.brave ? '<p class="paid">♪ ' + tr('Whistling bonus +{0}', paid.brave) + '</p>' : '');
   const earned = () => rankLine() + questLines() + braveLine() + (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + awardName(a) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
   function startCinema(won) {
@@ -1212,6 +1243,15 @@ window.HeistUI = (() => {
       for (const c of H.chimps) { const p = c.G.p; if (c.state === 'alive' && p.grounded && c.type !== 3 && !c.hidden && Math.hypot(p.vel[0], p.vel[2]) > 4 && T0 - (c.printAt || 0) > 0.28) { c.printAt = T0; prints.push({ pos: p.pos.slice(), t: T0 }); if (prints.length > 120) prints.shift(); } }
       for (const q of prints) if (T0 - q.t < 6) draw_(mesh.print, chain(trans(q.pos[0], q.pos[1] + 0.12, q.pos[2]), scale(1 - (T0 - q.t) / 8, 1, 1 - (T0 - q.t) / 8)));
     }
+    for (const [id, a] of active) {          /* somebody's tool is working: a ring, spinning blocks, and a bubble or a trail */
+      if (performance.now() > a.until) continue;
+      const c = id < 0 ? null : H.chimps[id], p = id < 0 ? H.gorilla.pos : c && me && id === me.id ? G.p.pos : c && c.G.p.pos; if (!p || (c && c.state !== 'alive') || (c && c !== me && kong() && Heist.has(c, 'ghost'))) continue;
+      const size = id < 0 ? 3.2 : 1, pulse = 1 + Math.sin(T0 * 9) * 0.14;
+      draw_(mesh['aura_' + a.kind], chain(trans(p[0], p[1] + 0.05, p[2]), ry(T0 * 2.4), scale(size * pulse, size, size * pulse)));
+      draw_(mesh['orb_' + a.kind], chain(trans(p[0], p[1] + (0.9 + Math.sin(T0 * 5) * 0.2) * size, p[2]), ry(-T0 * 5), scale(size, size, size)));
+      if (a.kind === 'guard') { alpha(0.28); draw_(mesh.bubble, chain(trans(p[0], p[1] + 0.95 * size, p[2]), ry(T0), scale(size * pulse, size * pulse, size * pulse))); alpha(1); }
+      if (Math.random() < dt * (a.kind === 'move' ? 34 : 14)) burst([p[0] + (Math.random() - 0.5) * size * 1.6, p[1] + Math.random() * 2 * size, p[2] + (Math.random() - 0.5) * size * 1.6], 1, 'spark', 1, a.kind === 'move' ? 1 : 5, 0.5);
+    }
     for (let i = rolling2.length - 1; i >= 0; i--) { const b = rolling2[i]; if (!Heist.rollStep(H.L, b, dt)) { rolling2.splice(i, 1); continue; } draw_(mesh.rock, chain(trans(b.x, b.y - 0.2, b.z), ry(Math.atan2(b.vx, b.vz)), rx(b.t * 11), trans(0, -0.9, 0), scale(1.25, 1.25, 1.25))); if (Math.random() < dt * 25) burst([b.x, b.y - 1, b.z], 2, 'dust', 4, 2, 0.5); }
     if (mudAt > 0) { mudAt += 11 * dt; for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283 + Math.sin(i * 7) * 0.04, q = mudAt + Math.sin(i * 3.7 + T0 * 9) * 0.7, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(x) > 98 || Math.abs(z) > 98) continue; draw_(mesh.mud, chain(trans(x, Arena.height(H.L, x, z) - 0.1, z), ry(-a + i), scale(1, 0.8 + Math.sin(T0 * 12 + i) * 0.25, 1))); } if (mudAt > 88) mudAt = 0; }
     draw_(mesh.flag, chain(trans(H.home[0], H.home[1], H.home[2])));
@@ -1359,7 +1399,7 @@ window.HeistUI = (() => {
     el.breath.style.display = kong() && started && H.phase === 'play' && !cine && !inMenu ? 'block' : 'none';
     if (kong()) {
       el.breath.firstChild.style.width = Math.round(g.stam) + '%'; el.breath.classList.toggle('low', g.stam < 32 || g.denied > 0);
-      for (const [id, k] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) { const b = $(id), cd = (g.cds[k] / Heist.GKEYS.cd[k]).toFixed(2); if (b._cd !== cd) b.style.setProperty('--cd', b._cd = cd); b.classList.toggle('tired', g.stam < Heist.GKEYS.cost[k]); }
+      for (const [id, k] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge'], ['mud', 'mud']]) { const b = $(id), cd = (g.cds[k] / Heist.GKEYS.cd[k]).toFixed(2); if (b._cd !== cd) b.style.setProperty('--cd', b._cd = cd); b.classList.toggle('tired', g.stam < Heist.GKEYS.cost[k]); }
     }
     if (overAt && now > overAt) { overAt = 0; startCinema(H.phase === 'won'); }
     /* his footsteps shake the ground when he is close */
@@ -1377,7 +1417,7 @@ window.HeistUI = (() => {
       if (!Modes.hiding(H)) put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
       if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>' + working(-1), g.target === me.id);
     }
-    teach(dt); trickTags(now); unstack(); mini(); micButton();
+    teach(dt); trickTags(now); unstack(); mini(); micButton(); howto();
     if (!Settings.get('lite') || !(slow3++ % 3)) { slots(); belt(); }
     ringBar(); loadout();
     { let chip = '';
@@ -1387,7 +1427,6 @@ window.HeistUI = (() => {
       }
       const box = $('power'); if (box.textContent !== chip) box.textContent = chip; box.style.display = chip ? 'block' : 'none'; }
     let mid = '';
-    if (kong() && started && H.phase === 'play' && H.t < 14 && !cine && !matchMedia('(pointer: coarse)').matches) mid = '<small>' + tr('CLICK combo · RIGHT-CLICK throw combo · E grab · SPACE leap · Q spin · R roar · F rock · C clap · V charge') + '</small>';
     if (cine) for (const t of tags.values()) t.style.display = 'none';
     if (started && H.phase === 'play') {
       if (me.state === 'held') mid = tr(matchMedia('(pointer: coarse)').matches ? 'MASH JUMP!' : 'MASH SPACE!') + '<i><b style="width:' + Math.min(100, me.mash / 7 * 100) + '%"></b></i>';
