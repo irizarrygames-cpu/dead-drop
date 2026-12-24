@@ -339,7 +339,7 @@ window.HeistUI = (() => {
     /* the owner of a room may have picked the map: then there is nothing to vote on */
     const set = custom();
     if (Party.on && Party.members().length < 2) { tooFew(); return; }
-    if (set && Arena.MAPS.includes(set.map)) drawLots(set.map); else vote(theme => drawLots(theme));
+    if (set && set.build) drawLots('jungle'); else if (set && Arena.MAPS.includes(set.map)) drawLots(set.map); else vote(theme => drawLots(theme));
   }
   /* the room owner's choices, only in your own room (or your own custom game) */
   let own = false;
@@ -495,8 +495,8 @@ window.HeistUI = (() => {
   function vote(done, rerolled) {
     stopVote(); if (rolling) return;
     /* three maps from three different worlds */
-    const worlds = ['jungle', 'jungle~temples', 'jungle~fort', 'jungle~terraces', 'jungle~crater'], options = [];          /* green mountains only */
-    while (options.length < 3) { const w = worlds.splice(Math.random() * worlds.length | 0, 1)[0], l = '';          /* each is a different hill */ options.push(l ? w + '~' + l : w); }
+    const worlds = Arena.BEST.filter(m => !H || m !== H.L.map), options = [];          /* three of the twenty stages */
+    while (options.length < 3) { const w = worlds.splice(Math.random() * worlds.length | 0, 1)[0], l = ''; options.push(l ? w + '~' + l : w); }
     const humans = online ? Math.min(5, Party.members().length) : 1, others = 0;          /* only real people vote: playing alone, your pick is the map */
     const v = voting = { host: true, options, picks: new Map(), t0: performance.now(), done: false, timer: 0, after: 0 };
     /* the computer players make up their minds one at a time */
@@ -556,7 +556,6 @@ window.HeistUI = (() => {
   const useSlot = i => { if (!H || H.phase !== 'play' || !me) return; const bag = kong() ? H.gorilla.inv : me.inv; if (!bag || i >= bag.length) return; wake(); if (online) session.use(i); else Heist.use(H, me.id, i); };
   /* the gorilla's time at the bananas, in words, with a bar: filling red inside, emptying green while he stays out */
   function ringBar() {
-    if (H && H.L.mountain) { document.getElementById('ring').style.display = 'none'; return; }          /* no circle on the mountain */
     const box = $('ring'), g = H.gorilla, on = started && !inMenu && !cine && H.phase === 'play' && g.camp > 0.05 && g.state !== 'flung';
     box.style.display = on ? 'block' : 'none'; if (!on) return;
     const inside = Math.hypot(g.pos[0], g.pos[2]) < Heist.RING.r, left = Math.max(0, Math.ceil(Heist.RING.stay - g.camp)), away = Math.max(0, Math.ceil(Heist.RING.away - g.outside));
@@ -579,9 +578,19 @@ window.HeistUI = (() => {
   const GROUP = { move: 'rush pounce jet speed jump float blink launch climb air slide turbo spring breath', guard: 'second share den calm shield ghost escape steady', attack: 'gale claw giant daze blind quake suck freeze drop rage reach force stomp' };
   const kindOf = key => KINDS[key.startsWith('gun_') ? 'attack' : key.startsWith('make_') ? 'build' : Object.keys(GROUP).find(k => GROUP[k].split(' ').includes(key)) || 'trick'];
   const bursts = [];          /* rings and pillars in the world where a tool went off */
+  const active = new Map();
+  const working = id => { const a = active.get(id); if (!a) return ''; const left = (a.until - performance.now()) / 1000; if (left <= 0) { active.delete(id); return ''; } return '<span class="doing" style="--k:' + a.css + '">' + toolFace(a.item) + '<i style="width:' + Math.round(left / a.total * 10) * 10 + '%"></i></span>'; };
+  function doingBar() {
+    let box = $('doing'); if (!box) { box = document.createElement('div'); box.id = 'doing'; document.body.appendChild(box); }
+    const id = me ? (kong() ? -1 : me.id) : null, a = id !== null && !inMenu && H && H.phase === 'play' ? active.get(id) : null, left = a ? (a.until - performance.now()) / 1000 : 0;
+    if (!a || left <= 0) { box.style.display = 'none'; return; }
+    const key = a.item + ':' + Math.ceil(left); box.style.display = 'flex'; if (box.dataset.k === key) return; box.dataset.k = key; box.style.setProperty('--k', a.css);
+    box.innerHTML = toolFace(a.item) + '<div><b>' + esc(itemDoes(a.item)) + '</b><span><i style="width:' + Math.min(100, left / a.total * 100) + '%"></i></span></div><em>' + Math.ceil(left) + '</em>';
+  }
   function toolUsed(e) {
     const it = Items.ITEMS[e.item]; if (!it) return; const key = it.fx[0][0], k = kindOf(key), mine = e.id === -1 ? kong() : e.id === me.id;
     const who = e.id === -1 ? H.gorilla.name : (H.chimps[e.id] || {}).name, loud = near(e.pos);
+    { const secs = Math.max(3, it.t || 3); active.set(e.id, { item: e.item, total: secs, until: performance.now() + secs * 1000, css: k.css }); }
     bursts.push({ pos: e.pos.slice(), t: 0, rgb: k, big: e.id === -1 ? 2.6 : 1, key }); if (bursts.length > 12) bursts.shift();
     burst([e.pos[0], e.pos[1] + 1, e.pos[2]], mine ? 26 : 12, 'spark', 7, 7, 0.6); burst(e.pos, 10, 'dust', 6, 2, 0.6);
     const tune = { move: [320, 1500, 'sawtooth'], guard: [500, 1000, 'triangle'], attack: [260, 60, 'square'], build: [140, 420, 'square'], trick: [900, 300, 'triangle'] }[Object.keys(KINDS).find(n => KINDS[n] === k)];
@@ -598,7 +607,7 @@ window.HeistUI = (() => {
 
   /* ---------- choosing two tools before the round ---------- */
   let chosen = [], pickShown = '';
-  const toolFace = id => { const it = Items.ITEMS[id]; return '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i>'; };
+  const toolFace = id => { const it = Items.ITEMS[id], key = it.fx[0][0], art = window.Drawn && Drawn.url(key); if (art) return '<img class="drawn" alt="" draggable="false" src="' + art + '">'; return '<i style="-webkit-mask-image:var(--ic-' + pic(key) + ');mask-image:var(--ic-' + pic(key) + ')"></i>'; };
   const lastPick = side => { try { const v = JSON.parse(localStorage.getItem('bh_tools_' + side)); return Array.isArray(v) && v.length === 2 && v.every(id => Heist.TOOLS[side].includes(id)) ? v : null; } catch (e) { return null; } };
   function pickTool(id) {
     if (!(H && H.hold > 0)) return; const at = chosen.indexOf(id);
@@ -777,7 +786,7 @@ window.HeistUI = (() => {
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
     others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; rolling2.length = 0; mudAt = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
     camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
@@ -1264,7 +1273,7 @@ window.HeistUI = (() => {
       if (Heist.has(c, 'speed') && Math.hypot(p.vel[0], p.vel[2]) > 8 && Math.random() < dt * 20) burst([p.pos[0], p.pos[1] + 0.1, p.pos[2]], 1, 'spark', 1, 2, 0.3);
     }
     { const k = clamp(g.camp / Heist.RING.stay, 0, 1), hot = k > 0.7 && Math.sin(T0 * 18) > 0;
-      if (H.phase === 'play' && !H.L.mountain) { alpha(hot ? 0.95 : 0.6); flatAt(mesh.circle, H.pile[0], H.pile[2], Heist.RING.r); if (k > 0) { alpha(0.1 + k * 0.22); flatAt(mesh.disc, H.pile[0], H.pile[2], Heist.RING.r * k); } } }
+      if (H.phase === 'play') { alpha(hot ? 0.95 : 0.6); flatAt(mesh.circle, H.pile[0], H.pile[2], Heist.RING.r); if (k > 0) { alpha(0.1 + k * 0.22); flatAt(mesh.disc, H.pile[0], H.pile[2], Heist.RING.r * k); } } }
     alpha(0.8); flatAt(mesh.rim, H.home[0], H.home[2], RULES.homeR, 0, H.home[1] + 0.12);
     alpha(me.carry ? 0.3 + Math.sin(T0 * 6) * 0.08 : 0.1); draw_(mesh.beam, chain(trans(H.home[0], H.home[1], H.home[2]), scale(1.4, 40, 1.4)));
     alpha(me.carry || H.phase !== 'play' ? 0.03 : 0.12); draw_(mesh.beam, chain(trans(H.pile[0], H.pile[1] + 0.3, H.pile[2]), scale(0.6, 43, 0.6)));
@@ -1361,11 +1370,12 @@ window.HeistUI = (() => {
     const team = H.chimps.map(c => '<span style="color:' + c.col + '">' + label(c.name) + (c.state === 'dead' ? (c.respawn === Infinity ? ' 💀' : ' 💀' + Math.ceil(c.respawn)) : c.state === 'held' ? ' ✊' : c.carry ? ' 🍌' : '') + '</span>').join('');
     if (team !== stats) { stats = team; el.team.innerHTML = team; }
     while (bubbles.size) { const [id, b] = bubbles.entries().next().value; if (b.until < now) bubbles.delete(id); else break; }
+    doingBar();
     if (VP && started && !cine && !inMenu) {
-      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (Modes.hiding(H) && (Modes.disguised(c) || kong())) || (kong() && (Heist.has(c, 'ghost') || c.veil)) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } if (!(kong() && (clock < reveal || Heist.has(g, 'xray'))) && blocked(c.G.p.pos, 1.8, true)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + (kong() ? dotFor(c) : '') + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
+      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (Modes.hiding(H) && (Modes.disguised(c) || kong())) || (kong() && (Heist.has(c, 'ghost') || c.veil)) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } if (!(kong() && (clock < reveal || Heist.has(g, 'xray'))) && blocked(c.G.p.pos, 1.8, true)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + (kong() ? dotFor(c) : '') + c.name + '</b>' + working(c.id), kong() && (clock < reveal || Heist.has(g, 'xray'))); }
       if (Modes.hiding(H)) { tag('pile').style.display = 'none'; tag('home').style.display = 'none'; } else put(tag('pile'), H.pile, 3.5, '<b style="color:#ffe14a">🍌 ' + tr('BANANAS') + (g.camp > 0.05 && H.phase === 'play' ? ' · <em style="color:#ff6a4a;font-style:normal">⏱' + Math.max(0, Math.ceil(Heist.RING.stay - g.camp)) + '</em>' : '') + '</b>', !me.carry && me.state === 'alive');
       if (!Modes.hiding(H)) put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
-      if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
+      if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>' + working(-1), g.target === me.id);
     }
     teach(dt); trickTags(now); unstack(); mini(); micButton();
     if (!Settings.get('lite') || !(slow3++ % 3)) { slots(); belt(); }

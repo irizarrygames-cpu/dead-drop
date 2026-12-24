@@ -438,6 +438,30 @@ MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروف�
 Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
 Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
 MUDSLIDE! JUMP IT!|泥石流！跳过去！|कीचड़ का बहाव! कूदो!|¡ALUD DE BARRO! ¡SÁLTALO!|COULÉE DE BOUE ! SAUTE !|انهيار طيني! اقفز فوقه!|কাদার ধস! লাফ দাও!|DESLIZAMENTO! SALTA!
+MODE|模式|मोड|MODO|MODE|الوضع|মোড|MODO
+NORMAL|普通|सामान्य|NORMAL|NORMAL|عادي|সাধারণ|NORMAL
+MY LEVEL|我的关卡|मेरा लेवल|MI NIVEL|MON NIVEAU|مرحلتي|আমার লেভেল|MEU NÍVEL
+Make a level first: MODES, then LEVEL BUILDER.|先做一个关卡：模式，然后关卡编辑器。|पहले एक लेवल बनाओ: मोड, फिर लेवल बिल्डर।|Primero crea un nivel: MODOS, luego EDITOR.|Crée d’abord un niveau : MODES, puis ÉDITEUR.|اصنع مرحلة أولاً: الأوضاع ثم محرر المراحل.|আগে একটা লেভেল বানাও: মোড, তারপর লেভেল বিল্ডার।|Cria um nível primeiro: MODOS, depois EDITOR.
+BANANA VILLAGE|香蕉村|केला गाँव|ALDEA BANANA|VILLAGE BANANE|قرية الموز|কলা গ্রাম|ALDEIA BANANA
+FIRST STEPS|第一步|पहले कदम|PRIMEROS PASOS|PREMIERS PAS|الخطوات الأولى|প্রথম ধাপ|PRIMEIROS PASSOS
+THE ORCHARD|果园|बाग़|EL HUERTO|LE VERGER|البستان|বাগান|O POMAR
+THE OLD WALL|古墙|पुरानी दीवार|EL VIEJO MURO|LE VIEUX MUR|السور القديم|পুরনো দেয়াল|O MURO VELHO
+TWIN TOWERS|双塔|जुड़वाँ मीनारें|TORRES GEMELAS|TOURS JUMELLES|البرجان|জোড়া মিনার|TORRES GÉMEAS
+STONE BRIDGES|石桥|पत्थर के पुल|PUENTES DE PIEDRA|PONTS DE PIERRE|الجسور الحجرية|পাথরের সেতু|PONTES DE PEDRA
+THE SPIRAL|螺旋|घुमाव|LA ESPIRAL|LA SPIRALE|الحلزون|প্যাঁচ|A ESPIRAL
+THE GATEHOUSE|门楼|द्वारघर|LA PUERTA|LA PORTE|البوابة|তোরণ|O PORTÃO
+ROCK GARDEN|石园|चट्टान बाग़|JARDÍN DE ROCAS|JARDIN DE PIERRES|حديقة الصخور|পাথরের বাগান|JARDIM DE PEDRAS
+THE LABYRINTH|迷宫|भूलभुलैया|EL LABERINTO|LE LABYRINTHE|المتاهة|গোলকধাঁধা|O LABIRINTO
+TEMPLE STEPS|神庙台阶|मंदिर की सीढ़ियाँ|ESCALERAS DEL TEMPLO|MARCHES DU TEMPLE|درج المعبد|মন্দিরের সিঁড়ি|DEGRAUS DO TEMPLO
+THREE RINGS|三重环|तीन घेरे|TRES ANILLOS|TROIS ANNEAUX|ثلاث حلقات|তিন বলয়|TRÊS ANÉIS
+THE LOOKOUTS|瞭望塔|निगरानी मीनारें|LOS MIRADORES|LES BELVÉDÈRES|أبراج المراقبة|পাহারা মিনার|OS MIRANTES
+FALLEN PILLARS|倒下的石柱|गिरे खंभे|PILARES CAÍDOS|PILIERS TOMBÉS|الأعمدة الساقطة|ভাঙা স্তম্ভ|PILARES CAÍDOS
+THE CANOPY|树冠|पेड़ों की छत|LAS COPAS|LA CANOPÉE|قمم الأشجار|গাছের ছাউনি|A COPA
+ZIGZAG PASS|之字山口|टेढ़ा दर्रा|PASO EN ZIGZAG|COL EN ZIGZAG|الممر المتعرج|আঁকাবাঁকা পথ|PASSO EM ZIGUEZAGUE
+WATCH FIRES|烽火|पहरे की आग|FOGATAS|FEUX DE GUET|نيران الحراسة|পাহারার আগুন|FOGUEIRAS
+CROWN OF STONE|石冠|पत्थर का ताज|CORONA DE PIEDRA|COURONNE DE PIERRE|تاج الحجر|পাথরের মুকুট|COROA DE PEDRA
+THE LAST LADDER|最后的阶梯|आख़िरी सीढ़ी|LA ÚLTIMA ESCALERA|LA DERNIÈRE ÉCHELLE|السلم الأخير|শেষ মই|A ÚLTIMA ESCADA
+THE KING SUMMIT|王者之巅|राजा की चोटी|LA CIMA DEL REY|LE SOMMET DU ROI|قمة الملك|রাজার চূড়া|O CUME DO REI
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
 FREEZING|冰冷|बहुत ठंडा|HELADO|GLACIAL|متجمد|হিমশীতল|GELADO
 COLD|冷|ठंडा|FRÍO|FROID|بارد|ঠান্ডা|FRIO

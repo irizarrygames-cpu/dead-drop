@@ -5,9 +5,12 @@ window.Builder = (() => {
   const DRAW = { wallx: ['#c9c2d8', 8, 1.6], wallz: ['#c9c2d8', 1.6, 8], tower: ['#8d86a0', 4, 4], block: ['#d8b060', 7, 7], tree: ['#1f7a2a', 6, 6], barrel: ['#a0622a', 3, 3], bush: ['#46b03a', 3, 3], boulder: ['#77727c', 3, 3], log: ['#7a4a1e', 4, 2], pad: ['#ff5a9a', 3.4, 3.4], vine: ['#9dff6a', 2.4, 2.4], zip: ['#ffffff', 2.4, 2.4] };
   const SPAN = 180, PX = 720, box = () => document.getElementById('builder');
   let data = null, tool = 'wallx', down = false, canvas = null;
-  const load = () => { try { return Features.tidy(JSON.parse(localStorage.getItem('bh_build'))); } catch (e) { return Features.tidy(null); } };
-  const save = () => { try { localStorage.setItem('bh_build', JSON.stringify(data)); } catch (e) { /* storage blocked */ } };
-  const home = () => { const a = Arena.rng(1 * 7919 + 13)() * Math.PI * 2; return [Math.cos(a) * 54, Math.sin(a) * 54]; };
+  let slot = 1;          /* three levels to keep */
+  const keyOf = n => (n > 1 ? 'bh_build' + n : 'bh_build');
+  const level = n => { try { return Features.tidy(JSON.parse(localStorage.getItem(keyOf(n)))); } catch (e) { return Features.tidy(null); } };
+  const load = () => level(slot);
+  const save = () => { try { localStorage.setItem(keyOf(slot), JSON.stringify(data)); } catch (e) { /* storage blocked */ } };
+  const home = () => { const a = Arena.rng(1 * 7919 + 13)() * Math.PI * 2; return [Math.cos(a) * 80, Math.sin(a) * 80]; };
   const px = v => (v + SPAN / 2) / SPAN * PX;
   function paint() {
     const g = canvas.getContext('2d'); g.clearRect(0, 0, PX, PX);
@@ -27,7 +30,7 @@ window.Builder = (() => {
   }
   function render() {
     const el = box();
-    el.innerHTML = '<div class="side"><b>' + tr('LEVEL BUILDER') + '</b><div class="tools">' + Object.keys(NAMES).map(k => '<button data-t="' + k + '"' + (k === tool ? ' class="on"' : '') + '>' + tr(NAMES[k]) + '</button>').join('') + '</div><button data-a="theme">' + tr('WORLD') + ': ' + tr(LOOK[Arena.worldOf(data.theme)].name) + '</button><button data-a="play">' + tr('PLAY IT') + '</button><button data-a="clear">' + tr('CLEAR ALL') + '</button><button data-a="back">' + tr('BACK') + '</button></div><div class="stage"><canvas width="' + PX + '" height="' + PX + '"></canvas></div>';
+    el.innerHTML = '<div class="side"><b>' + tr('LEVEL BUILDER') + '</b><button data-a="slot">' + tr('MY LEVEL') + ' ' + slot + '/3</button><div class="tools">' + Object.keys(NAMES).map(k => '<button data-t="' + k + '"' + (k === tool ? ' class="on"' : '') + '>' + tr(NAMES[k]) + '</button>').join('') + '</div><button data-a="theme">' + tr('WORLD') + ': ' + tr(LOOK[Arena.worldOf(data.theme)].name) + '</button><button data-a="play">' + tr('PLAY IT') + '</button><button data-a="clear">' + tr('CLEAR ALL') + '</button><button data-a="back">' + tr('BACK') + '</button></div><div class="stage"><canvas width="' + PX + '" height="' + PX + '"></canvas></div>';
     canvas = el.querySelector('canvas'); paint();
     canvas.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); down = true; put(e); });
     canvas.addEventListener('pointermove', e => { if (down) put(e); });
@@ -41,8 +44,9 @@ window.Builder = (() => {
     if (b.dataset.t) { tool = b.dataset.t; return render(); }
     if (b.dataset.a === 'theme') { data.theme = Arena.WORLDS[(Arena.WORLDS.indexOf(Arena.worldOf(data.theme)) + 1) % Arena.WORLDS.length]; save(); return render(); }
     if (b.dataset.a === 'clear') { if (performance.now() - sure < 2500) { data.items = []; save(); return render(); } sure = performance.now(); b.textContent = tr('TAP AGAIN TO CLEAR'); return; }
+    if (b.dataset.a === 'slot') { slot = slot % 3 + 1; data = load(); return render(); }
     if (b.dataset.a === 'back') return close();
     if (b.dataset.a === 'play') { close(); HeistUI.beginBuild(data); }
   }));
-  return { open, close };
+  return { open, close, level, saved: () => [1, 2, 3].filter(n => level(n).items.length) };
 })();

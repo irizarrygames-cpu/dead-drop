@@ -51,7 +51,9 @@ window.Menu = (() => {
 
   /* ---------- your own room's rules ---------- */
   const MAPS = () => ['vote', ...Arena.MAPS];
-  const rules = () => { const r = store.get('bh_room') || {}; return Object.assign(Heist.rulesOf(r), { map: MAPS().includes(r.map) ? r.map : 'vote' }); };
+  const rules = () => { const r = store.get('bh_room') || {}, o = Heist.rulesOf(r); if (!FRIEND_MODES.includes(o.mode)) o.mode = null; const mine = window.Builder && Builder.saved().includes(r.mine) ? r.mine : 0; o.build = mine ? Builder.level(mine) : null; return Object.assign(o, { mine, map: 'vote' }); };
+  /* the modes that stay in step between friends' screens */
+  const FRIEND_MODES = [null, 'rush', 'giant', 'gold', 'blackout', 'onelife', 'chaos', 'boss'], modeName = m => T(m ? Modes.LIST.find(q => q.id === m).name : 'NORMAL');
   const LEVELS = ['EASY', 'MEDIUM', 'HARD'];
   const level = () => { const v = store.get('bh_level'); return v === 0 || v === 2 ? v : 1; };          /* how good the computer gorilla is */
   const best = id => { const v = store.get('bh_best_' + id + (id === 'daily' ? '_' + Modes.today() : '')); return v ? Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0') : ''; };          /* survival: longest; daily: quickest today */
@@ -64,19 +66,21 @@ window.Menu = (() => {
   async function upload() { if (!Acc.session) return; const d = Rewards.load(); try { await Acc.api('/rest/v1/rpc/bh_submit', { method: 'POST', token: Acc.session.access_token, body: { p_wins: Acc.stats.wins, p_xp: d.xp, p_streak: d.best, p_survival: Math.round(store.get('bh_best_survival') || 0) } }); } catch (e) { /* not set up, or offline */ } }
   async function ranks() { board = null; render(); try { board = await Acc.api('/rest/v1/rpc/bh_top', { method: 'POST', body: {} }); if (!Array.isArray(board)) board = []; } catch (e) { board = 'off'; } if (page === 'ranks') render(); }          /* in someone else's room: what they have chosen */
   const mapLabel = m => (m === 'vote' || !Arena.MAPS.includes(m) ? T('MAP VOTE') : esc(mapName(m)));
-  const summary = r => '🍌 ' + r.goal + ' · ' + Math.round(r.time / 60) + ':00 · ' + mapLabel(r.map) + ' · ' + T('CRATES') + ' ' + T(r.crates ? 'ON' : 'OFF');
+  const summary = r => modeName(r.mode) + ' · 🍌 ' + r.goal + ' · ' + Math.round(r.time / 60) + ':00 · ' + (r.mine ? T('MY LEVEL') + ' ' + r.mine : mapLabel(r.map)) + ' · ' + T('CRATES') + ' ' + T(r.crates ? 'ON' : 'OFF');
   const tell = () => { if (Party.on && Party.host) Party.send({ t: 'rules', r: rules() }); };
   function rulesPage() {
     const r = rules(), row = (k, label, value) => '<div class="pick"><button data-a="r:' + k + ':-1">◀</button><span>' + T(label) + ' <small>' + value + '</small></span><button data-a="r:' + k + ':1">▶</button></div>';
-    return '<p>' + T('GAME SETTINGS') + '</p>' + row('goal', 'BANANAS', r.goal) + row('world', 'MAP', r.map === 'vote' ? T('MAP VOTE') : T(LOOK[Arena.worldOf(r.map)].name)) + (r.map === 'vote' ? '' : row('layout', 'LAYOUT', Arena.layoutOf(r.map) ? T(Arena.LAYOUTS.find(q => q[0] === Arena.layoutOf(r.map))[1]) : T('CLASSIC'))) + row('time', 'TIME', Math.round(r.time / 60) + ':00') + row('crates', 'CRATES', T(r.crates ? 'ON' : 'OFF'))
+    return '<p>' + T('GAME SETTINGS') + '</p>' + row('mode', 'MODE', modeName(r.mode)) + row('goal', 'BANANAS', r.goal) + row('mine', 'MAP', r.mine ? T('MY LEVEL') + ' ' + r.mine : T('MAP VOTE')) + row('time', 'TIME', Math.round(r.time / 60) + ':00') + row('crates', 'CRATES', T(r.crates ? 'ON' : 'OFF'))
       + (Party.on ? '<button data-a="friends">' + T('BACK') + '</button>' : '<div class="line"><button class="big" data-a="custom">' + T('START') + '</button><button data-a="main">' + T('BACK') + '</button></div>');
   }
   function turn(k, d) {
     const r = rules(), next = (list, v) => list[(list.indexOf(v) + d + list.length) % list.length], join = (w, l) => (l ? w + '~' + l : w);
-    if (k === 'world') { const w = next(['vote', ...Arena.WORLDS], r.map === 'vote' ? 'vote' : Arena.worldOf(r.map)); r.map = w === 'vote' ? 'vote' : join(w, r.map === 'vote' ? '' : Arena.layoutOf(r.map)); }
+    if (k === 'mode') r.mode = next(FRIEND_MODES, r.mode);
+    else if (k === 'mine') { r.mine = next([0, ...Builder.saved()], r.mine); r.build = null; if (!Builder.saved().length) msg = 'Make a level first: MODES, then LEVEL BUILDER.'; }
+    else if (k === 'world') { const w = next(['vote', ...Arena.WORLDS], r.map === 'vote' ? 'vote' : Arena.worldOf(r.map)); r.map = w === 'vote' ? 'vote' : join(w, r.map === 'vote' ? '' : Arena.layoutOf(r.map)); }
     else if (k === 'layout') r.map = join(Arena.worldOf(r.map), next(Arena.LAYOUTS.map(q => q[0]), Arena.layoutOf(r.map)));
     else r[k] = next(Heist.CHOICES[k], r[k]);
-    store.set('bh_room', r); tell();
+    store.set('bh_room', Object.assign(r, { build: null })); tell();
   }
 
   /* ---------- the locker and shop: a picture for everything; tap what you own to wear it, tap anything else to try it on ---------- */
@@ -150,7 +154,7 @@ window.Menu = (() => {
     } else if (page === 'lang') {
       h += '<p>' + T('LANGUAGE') + '</p><div class="slots">' + I18N.LANGS.map(l => '<button data-a="l:' + l[0] + '"' + (l[0] === I18N.lang ? ' class="big"' : '') + '>' + l[1] + '</button>').join('') + '</div><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'random') {
-      h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + found + '/5</div><p>' + T('A match needs at least 2 players.') + '</p><p>' + T('The closest players with the best connection are picked first.') + '</p><div class="line"><button data-a="stopfind">' + T('CANCEL') + '</button><button data-a="solo">' + T('PLAY OFFLINE') + '</button></div>';
+      h += '<p>' + T('Finding players…') + '</p><div class="radar"><i></i></div><div class="code">' + found + '/5</div><p>' + T('A match needs at least 2 players.') + '</p><p>' + T('The closest players with the best connection are picked first.') + '</p><div class="line"><button data-a="stopfind">' + T('CANCEL') + '</button></div>';
     } else if (page === 'rules') {
       h += rulesPage();
     } else if (page === 'settings') {

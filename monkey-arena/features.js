@@ -97,21 +97,22 @@ function stepEvent(H, dt, hit, stun) {
 const KINDS = ['wallx', 'wallz', 'tower', 'block', 'tree', 'barrel', 'bush', 'boulder', 'log', 'pad', 'vine', 'zip'];
 const tidy = b => ({ theme: b && A.MAPS.includes(b.theme) ? b.theme : 'jungle', items: (b && Array.isArray(b.items) ? b.items : []).filter(q => Array.isArray(q) && KINDS.includes(q[0]) && isFinite(q[1]) && isFinite(q[2])).slice(0, 250).map(q => [q[0], Math.max(-85, Math.min(85, Math.round(q[1]))), Math.max(-85, Math.min(85, Math.round(q[2])))]) });
 function custom(H, data) {
-  const L = H.L, b = tidy(data); L.hills.fill(0); L.boxes.length = L.cyls.length = L.discs.length = 0; L.lava = L.water = null; L.sights = [];
+  const L = H.L, b = tidy(data), gy = (x, z) => (L.mountain ? A.height(L, x, z) : 0); if (!L.mountain) L.hills.fill(0);          /* on the mountain your things stand on its slopes */
+ L.boxes.length = L.cyls.length = L.discs.length = 0; L.lava = L.water = null; L.sights = [];
   L.pads = []; L.zips = []; L.vines = []; H.tunnels = []; H.bridges = []; H.hides = []; H.props = []; H.event = null;
-  const box = (x, z, w, d, h, kind) => L.boxes.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, y0: -2, y1: h, kind });
+  const box = (x, z, w, d, h, kind) => L.boxes.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, y0: gy(x, z) - 3, y1: gy(x, z) + h, kind });
   let end = null;
   for (const [k, x, z] of b.items) {
     if (Math.hypot(x, z) < 7 || Math.hypot(x - H.home[0], z - H.home[2]) < 8) continue;          /* the pile and the hideout stay clear */
     if (k === 'wallx') box(x, z, 4, 0.7, 4, 'tower'); else if (k === 'wallz') box(x, z, 0.7, 4, 4, 'tower'); else if (k === 'tower') box(x, z, 2, 2, 11, 'tower'); else if (k === 'block') box(x, z, 3.5, 3.5, 1.8, 'sand');
-    else if (k === 'tree') { L.cyls.push({ x, z, r: 0.8, y0: -1, y1: 9 }); L.discs.push({ x, z, r: 3.2, y: 9.6, depth: 2.2 }); }
-    else if (k === 'barrel' || k === 'bush') H.hides.push({ x, y: 0, z, kind: k });
-    else if (k === 'boulder' || k === 'log') H.props.push({ x, y: 0, z, kind: k, away: 0 });
-    else if (k === 'pad') L.pads.push({ x, y: 0, z });
-    else if (k === 'vine') L.vines.push({ x, y: 4.2, z });
-    else if (k === 'zip') { if (end) { L.zips.push({ a: [end[0], 2.2, end[1]], b: [x, 2.2, z] }); end = null; } else end = [x, z]; }
+    else if (k === 'tree') { L.cyls.push({ x, z, r: 0.8, y0: gy(x, z) - 2, y1: gy(x, z) + 9 }); L.discs.push({ x, z, r: 3.2, y: gy(x, z) + 9.6, depth: 2.2 }); }
+    else if (k === 'barrel' || k === 'bush') H.hides.push({ x, y: gy(x, z), z, kind: k });
+    else if (k === 'boulder' || k === 'log') H.props.push({ x, y: gy(x, z), z, kind: k, away: 0 });
+    else if (k === 'pad') L.pads.push({ x, y: gy(x, z), z });
+    else if (k === 'vine') L.vines.push({ x, y: gy(x, z) + 4.2, z });
+    else if (k === 'zip') { if (end) { L.zips.push({ a: [end[0], gy(end[0], end[1]) + 2.2, end[1]], b: [x, gy(x, z) + 2.2, z] }); end = null; } else end = [x, z]; }
   }
-  H.home[1] = 0; H.pile[1] = 0; H.gorilla.pos[1] = 0; for (const c of H.chimps) { c.spawn[1] = 0; c.G.p.pos[1] = 0; }
+  H.home[1] = gy(H.home[0], H.home[2]); H.pile[1] = gy(0, 0); H.gorilla.pos[1] = gy(H.gorilla.pos[0], H.gorilla.pos[2]); for (const c of H.chimps) { c.spawn[1] = gy(c.spawn[0], c.spawn[2]); c.G.p.pos[1] = gy(c.G.p.pos[0], c.G.p.pos[2]); }
 }
 /* is the air too thick to see far? */
 const foggy = H => !!(H.event && H.event.kind === 'fog' && H.event.t > 0);

@@ -9,7 +9,7 @@ function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^
 /* ---------- ten worlds. Each has its own shape of land, its own things to climb and its own feel ---------- */
 const WORLDS = ['jungle', 'desert', 'snow', 'space', 'volcano', 'candy', 'beach', 'haunted', 'canyon', 'city'];
 /* and ten more ways to lay each of them out, so there are 110 maps. A map is 'world' (its own way) or 'world~layout' */
-const LAYOUTS = [['', ''], ['maze', 'MAZE'], ['sky', 'SKYWAYS'], ['towers', 'HIGH TOWERS'], ['crater', 'CRATER'], ['temples', 'TEMPLES'], ['bridges', 'BRIDGES'], ['thicket', 'THICKET'], ['fort', 'FORTRESS'], ['terraces', 'TERRACES'], ['trenches', 'TRENCHES']];
+const LAYOUTS = [['', ''], ['maze', 'MAZE'], ['sky', 'SKYWAYS'], ['towers', 'HIGH TOWERS'], ['crater', 'CRATER'], ['temples', 'TEMPLES'], ['bridges', 'BRIDGES'], ['thicket', 'THICKET'], ['fort', 'FORTRESS'], ['terraces', 'TERRACES'], ['trenches', 'TRENCHES'], ['h1', 'BANANA VILLAGE'], ['h2', 'FIRST STEPS'], ['h3', 'THE ORCHARD'], ['h4', 'THE OLD WALL'], ['h5', 'TWIN TOWERS'], ['h6', 'STONE BRIDGES'], ['h7', 'THE SPIRAL'], ['h8', 'THE GATEHOUSE'], ['h9', 'ROCK GARDEN'], ['h10', 'THE LABYRINTH'], ['h11', 'TEMPLE STEPS'], ['h12', 'THREE RINGS'], ['h13', 'THE LOOKOUTS'], ['h14', 'FALLEN PILLARS'], ['h15', 'THE CANOPY'], ['h16', 'ZIGZAG PASS'], ['h17', 'WATCH FIRES'], ['h18', 'CROWN OF STONE'], ['h19', 'THE LAST LADDER'], ['h20', 'THE KING SUMMIT']];
 const MAPS = []; for (const w of WORLDS) for (const [k] of LAYOUTS) MAPS.push(k ? w + '~' + k : w);
 const worldOf = id => String(id).split('~')[0], layoutOf = id => String(id).split('~')[1] || '';
 /* what each world builds with, and what its trees are like */
@@ -34,9 +34,33 @@ function ease(h) {
 /* One tall mountain, different every round: a flat summit for the banana pile, slopes to run up and knee-slide
    down, gullies, a few boulders to climb and trees to hide behind. Each world dresses it in its own colours. */
 const PEAK_H = 30, SUMMIT = 15, FOOT = 84;
+/* the twenty stages of the climb, each laid out by hand. a: degrees round from your house, r: metres from the bananas */
+const STAGES = [
+  k => { for (const a of [-70, -35, 35, 70]) k.block(a, 68, 5, 3.4); k.block(-15, 52, 3, 2.2); k.block(20, 50, 3, 2.2); k.tower(180, 40, 7); k.grove(130, 55, 5); k.grove(-130, 55, 5); },          /* 1 BANANA VILLAGE */
+  k => { k.stairs(0, 62, 34, 6); k.stairs(120, 62, 34, 6); k.stairs(-120, 62, 34, 6); k.arc(44, 150, 210, 2.2); k.grove(60, 60, 4); k.grove(-60, 60, 4); k.grove(180, 70, 6); },          /* 2 FIRST STEPS */
+  k => { for (const r of [32, 48, 64]) for (let a = 0; a < 360; a += 45) k.tree(a + r, r); k.block(90, 40, 3, 2); k.block(-90, 40, 3, 2); k.block(180, 56, 4, 2.6); },          /* 3 THE ORCHARD */
+  k => { k.arc(46, -150, -40, 3.4); k.arc(46, -20, 20, 3.4); k.arc(46, 40, 150, 3.4); k.arc(46, 170, 190, 3.4); for (const a of [-30, 30, 160, -160]) k.tower(a, 46, 8); k.grove(0, 64, 4); k.grove(180, 66, 5); },          /* 4 THE OLD WALL */
+  k => { for (const a of [75, -75]) { k.tower(a, 42, 14); k.stairs(a + 24, 52, 44, 4); k.block(a - 14, 44, 3, 4); } k.arc(58, 160, 200, 2.6); k.grove(0, 56, 4); k.grove(180, 36, 4); },          /* 5 TWIN TOWERS */
+  k => { for (let a = 45; a < 360; a += 90) { k.tower(a, 36, 6); k.tower(a, 56, 6); k.bridge(a, 36, 56, 6); } k.grove(0, 60, 4); k.grove(180, 66, 4); },          /* 6 STONE BRIDGES */
+  k => { for (let i = 0; i < 22; i++) k.block(i * 34, 66 - i * 2, 2.6, 1.6 + (i % 3) * 0.5); k.grove(90, 70, 4); k.grove(-90, 70, 4); },          /* 7 THE SPIRAL */
+  k => { k.tower(-9, 54, 11); k.tower(9, 54, 11); k.bridge2(-9, 9, 54, 9); k.arc(54, -90, -18, 3); k.arc(54, 18, 90, 3); k.tower(-90, 54, 8); k.tower(90, 54, 8); k.arc(38, 130, 230, 3); k.grove(0, 70, 3); k.grove(180, 58, 5); },          /* 8 THE GATEHOUSE */
+  k => { for (let i = 0; i < 26; i++) k.block(i * 137, 26 + (i * 17) % 44, 1.6 + (i % 3), 1.4 + (i % 4) * 0.7); k.grove(60, 62, 3); k.grove(-100, 58, 3); },          /* 9 ROCK GARDEN */
+  k => { k.arc(34, -120, 60, 3.6); k.arc(34, 100, 200, 3.6); k.arc(46, -30, 140, 3.6); k.arc(46, 180, 300, 3.6); k.arc(58, 60, 240, 3.6); k.arc(58, -90, 20, 3.6); k.grove(0, 70, 3); },          /* 10 THE LABYRINTH */
+  k => { for (const a of [45, 135, 225, 315]) { k.pyramid(a, 46, 7, 4); } k.arc(30, -20, 20, 2); k.arc(30, 160, 200, 2); k.grove(90, 66, 4); k.grove(-90, 66, 4); k.tree(0, 64); },          /* 11 TEMPLE STEPS */
+  k => { for (const [r, h, off] of [[28, 2.2, 0], [44, 2.8, 45], [62, 3.4, 90]]) for (let q = 0; q < 4; q++) k.arc(r, off + q * 90 + 12, off + q * 90 + 62, h); k.grove(180, 72, 4); },          /* 12 THREE RINGS */
+  k => { for (let a = 30; a < 360; a += 60) { k.tower(a, 50, 9 + (a % 120 ? 3 : 0)); k.block(a + 9, 46, 2.4, 3.6); } k.grove(0, 36, 4); k.grove(180, 66, 5); },          /* 13 THE LOOKOUTS */
+  k => { for (let i = 0; i < 12; i++) { const a = i * 30 + 15; k.wall(a, 34 + (i % 3) * 13, 6, 1.6); if (i % 2) k.tower(a + 8, 44 + (i % 3) * 8, 5 + (i % 4)); } k.grove(0, 60, 3); },          /* 14 FALLEN PILLARS */
+  k => { for (let a = 0; a < 360; a += 30) { k.tree(a, 32, 8); k.tree(a + 15, 46, 11); k.tree(a, 62, 9); } for (const a of [60, 180, 300]) { k.bridge(a, 32, 46, 9); } },          /* 15 THE CANOPY */
+  k => { for (let i = 0; i < 6; i++) { const r = 66 - i * 8; k.arc(r, i % 2 ? -70 : -10, i % 2 ? 10 : 70, 2.8); } k.arc(50, 120, 240, 4); k.stairs(180, 66, 44, 4); k.grove(100, 60, 4); k.grove(-100, 60, 4); },          /* 16 ZIGZAG PASS */
+  k => { for (let a = 0; a < 360; a += 45) { k.block(a, 56, 3.2, 2); k.tower(a + 22, 40, 6); } k.grove(22, 68, 3); k.grove(-158, 68, 3); },          /* 17 WATCH FIRES */
+  k => { for (let a = 0; a < 360; a += 24) k.tower(a, 30, a % 48 ? 4 : 8); k.arc(50, -50, 50, 3); k.arc(50, 130, 230, 3); k.stairs(90, 66, 40, 5); k.stairs(-90, 66, 40, 5); },          /* 18 CROWN OF STONE */
+  k => { k.stairs(0, 70, 24, 10); k.stairs(180, 70, 24, 10); for (const a of [40, -40, 140, -140]) { k.tower(a, 40, 12); k.block(a, 52, 3, 4); } k.grove(90, 56, 5); k.grove(-90, 56, 5); },          /* 19 THE LAST LADDER */
+  k => { for (const a of [45, 135, 225, 315]) { k.pyramid(a, 32, 5, 3); k.tower(a, 56, 15); k.bridge(a, 40, 56, 8); } k.arc(68, -30, 30, 3); k.arc(68, 150, 210, 3); k.grove(90, 68, 4); k.grove(-90, 68, 4); }          /* 20 THE KING SUMMIT */
+];
+const BEST = STAGES.map((s, i) => 'jungle~h' + (i + 1));
 function makeMap(seed, theme, clear) {
   const map = MAPS.includes(theme) ? theme : 'jungle'; theme = worldOf(map);
-  const Rn = rng(seed * 2654435761 + MAPS.indexOf(map) * 7919 + 3), rand = (a, b) => a + Rn() * (b - a);
+  const stage = /~h\d+$/.test(map) ? +map.split('~h')[1] - 1 : -1, Rn = rng(stage >= 0 ? 4111 + stage * 131 : seed * 2654435761 + MAPS.indexOf(map) * 7919 + 3), rand = (a, b) => a + Rn() * (b - a);
   const L = { seed, theme, map, mountain: true, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null, shape: 'mountain', marks: [], wonders: [], sights: [] };
   if (theme === 'space') L.grav = 0.5;
   if (theme === 'snow') L.drag = 0.45;
@@ -56,6 +80,25 @@ function makeMap(seed, theme, clear) {
     L.hills[j * (N + 1) + i] = clamp(y, -4, 36);
   }
   ease(L.hills);
+  if (stage >= 0 && STAGES[stage]) {
+    const K = STONE[theme], T = TREE[theme], home = house ? Math.atan2(house.z, house.x) : Math.PI / 2, at = (a, r) => { const q = home + a * Math.PI / 180; return [Math.cos(q) * r, Math.sin(q) * r]; };
+    const clearOf = (x, z, pad) => Math.hypot(x, z) > SUMMIT + 3 && (!house || Math.hypot(x - house.x, z - house.z) > 13 + pad);
+    const put = (x, z, w, d, h, y0) => { if (!clearOf(x, z, Math.max(w, d))) return; const g = height(L, x, z); L.boxes.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, y0: y0 === undefined ? Math.min(g, height(L, x - w, z - d), height(L, x + w, z + d), height(L, x - w, z + d), height(L, x + w, z - d)) - 2 : y0, y1: h, kind: K }); };
+    const kit = {
+      block: (a, r, w, h) => { const [x, z] = at(a, r); put(x, z, w, w, height(L, x, z) + h); },
+      tower: (a, r, h) => { const [x, z] = at(a, r); put(x, z, 2.4, 2.4, height(L, x, z) + h); },
+      arc: (r, a0, a1, h) => { const n = Math.max(1, Math.round(Math.abs(a1 - a0) * Math.PI / 180 * r / 3.2)); for (let i = 0; i <= n; i++) { const [x, z] = at(a0 + (a1 - a0) * i / n, r); put(x, z, 1.7, 1.7, height(L, x, z) + h); } },
+      wall: (a, r, len, h) => kit.arc(r, a - len / r * 28.6, a + len / r * 28.6, h),
+      stairs: (a, r0, r1, n) => { for (let i = 0; i < n; i++) { const [x, z] = at(a, r0 + (r1 - r0) * i / (n - 1)); put(x, z, 2.4, 2.4, height(L, x, z) + 1.3 + (i % 2) * 0.9); } },
+      pyramid: (a, r, size, tiers) => { const [x, z] = at(a, r), y = height(L, x, z); for (let q = 0; q < tiers; q++) { const w = size * (1 - q / (tiers + 0.5)); put(x, z, w, w, y + 1.7 * (q + 1)); } },
+      bridge: (a, r0, r1, h) => { const [x0, z0] = at(a, r0), [x1, z1] = at(a, r1), y = Math.max(height(L, x0, z0), height(L, x1, z1)) + h, n = Math.ceil(Math.abs(r1 - r0) / 3); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; put(x, z, 1.8, 1.8, y, y - 0.9); } },
+      bridge2: (a0, a1, r, h) => { const [x0, z0] = at(a0, r), [x1, z1] = at(a1, r), y = Math.max(height(L, x0, z0), height(L, x1, z1)) + h; for (let i = 0; i <= 5; i++) { const x = x0 + (x1 - x0) * i / 5, z = z0 + (z1 - z0) * i / 5; put(x, z, 1.8, 1.8, y, y - 0.9); } },
+      tree: (a, r, tall) => { const [x, z] = at(a, r); if (!clearOf(x, z, 2) || Math.abs(x) > HALF - 5 || Math.abs(z) > HALF - 5) return; const y = height(L, x, z), h = tall || (T[1] + T[2]) * 0.4, rr = (T[3] + T[4]) / 2, top = T[5] ? (T[5] + (T[6] || T[5])) / 2 : rr; L.cyls.push({ x, z, r: rr, y0: y - 2, y1: y + h }); L.discs.push({ x, z, r: top, y: y + h + 0.6, depth: T[7] === undefined ? 1.4 : T[7] }); },
+      grove: (a, r, n) => { for (let i = 0; i < n; i++) kit.tree(a + (i % 2 ? 1 : -1) * (i * 4), r + ((i * 7) % 9) - 4); }
+    };
+    STAGES[stage](kit);
+    return L;
+  }
   const K = STONE[theme], low = (x, z, w, d) => Math.min(height(L, x, z), height(L, x - w, z - d), height(L, x + w, z - d), height(L, x - w, z + d), height(L, x + w, z + d));
   const spots = [{ x: 0, z: 0, r: SUMMIT + 6 }]; if (house) spots.push({ x: house.x, z: house.z, r: 14 });
   const place = (r, near, far) => { for (let t = 0; t < 60; t++) { const a = rand(0, 6.283), q = rand(near, far), x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(x) < HALF - 5 && Math.abs(z) < HALF - 5 && spots.every(s => Math.hypot(x - s.x, z - s.z) > s.r + r + 1)) { spots.push({ x, z, r }); return { x, z }; } } return null; };
@@ -417,13 +460,13 @@ function step(G, inp, dt) {
   if (p.climbing) {
     /* near the top: haul yourself over. The arena walls have no top you can get onto */
     if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena && inp.hands && !roomAbove(L, p.pos[0] - p.wall.n[0] * 1.15, p.wall.top, p.pos[2] - p.wall.n[1] * 1.15)) v[1] = 0;          /* something hangs over the top: no way up here */
-    else if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: M.mantle + 0.22 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
+    else if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: 0.2 + 0.07 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
     else if (p.wall.arena && p.pos[1] > WALL - 1.4) { p.pos[1] = Math.max(WALL - 1.4, p.pos[1] - 5 * dt); v[1] = 0; }          /* eased down, not snapped */
     else if (!wall) p.climbing = false;
   }
   /* rising ground or a fresh hand-hold must not put your head up inside a ledge: you stop short of it instead */
   if (inp.hands && headIn(L, p.pos[0], p.pos[1], p.pos[2]) && !headIn(L, fromX, fromY, fromZ) && height(L, p.pos[0], p.pos[2]) >= height(L, fromX, fromZ)) {          /* downhill is always open: it is the way out */ noHigher(L, p.pos, fromX, fromZ); p.pos[1] = Math.max(fromY, height(L, p.pos[0], p.pos[2])); if (v[1] > 0) v[1] = 0; if (floorAt(L, fromX, fromZ, fromY).y > fromY - 0.05) p.grounded = true; }
 }
-const API = { newPlayer, fling, makeMap, SHAPES, MARKS, WONDERS, WORLDS, MAPS, LAYOUTS, worldOf, layoutOf, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
+const API = { BEST, newPlayer, fling, makeMap, SHAPES, MARKS, WONDERS, WORLDS, MAPS, LAYOUTS, worldOf, layoutOf, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
 if (typeof module !== 'undefined') module.exports = API; else root.Arena = API;
 })(typeof window !== 'undefined' ? window : globalThis);
