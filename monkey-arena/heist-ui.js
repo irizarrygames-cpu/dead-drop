@@ -954,7 +954,10 @@ window.HeistUI = (() => {
     for (const o of others) o.prev = o.c.G.p.pos.slice();
   }
   /* one line under the result: what you earned */
-  const earned = () => (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + awardName(a) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
+  const rankLine = () => { const q = paid && paid.rank; if (!q) return ''; const s = Daily.standing(), r = Daily.RANKS[q.rank];
+    return '<div class="ranked" style="--a:' + r.a + ';--b:' + r.b + '">' + Daily.badge(q.rank, 54) + '<span><b>' + tr(r.name) + (q.up ? ' ▲ ' + tr('RANK UP!') : q.down ? ' ▼' : '') + '</b><u><s style="width:' + Math.round(s.part * 100) + '%"></s></u><small>' + (q.delta > 0 ? '+' : '') + q.delta + ' · ' + q.points + '</small></span></div>'; };
+  const questLines = () => (paid && paid.quests || []).map(q => '<p class="paid">✔ ' + tr(q.text, q.n) + ' +' + q.coins + '</p>').join('');
+  const earned = () => rankLine() + questLines() + (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + awardName(a) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
   function startCinema(won) {
     cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0 };
     const x = cine.at[0], z = cine.at[2], actor = (dx, dy, dz, face, pants, hands, pose, size) => cine.actors.push({ shown: newShown(), pants, p: { pos: [x + dx, PEAK + dy, z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: size || undefined, unclipped: true, hands, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] }, pose(clock)) } });
@@ -974,6 +977,8 @@ window.HeistUI = (() => {
     if (won !== kong()) wins++; else losses++;
     if (H.mode !== 'practice' && H.mode !== 'tutorial') Menu.record(won !== kong());
     paid = Rewards.match({ won: won !== kong(), mode: H.mode, gorilla: kong(), bananas: kong() ? 0 : me.score | 0, hits: kong() ? 0 : me.hits, hard: H.level === 2, golden: !!tally.golden, seconds: H.modeT || 0, season: Season.id, day: Modes.today() });
+    paid.quests = Daily.check(Modes.today());
+    paid.rank = randoms && !H.mode ? Daily.ranked(won !== kong() ? 1 : -1) : null;          /* against strangers it counts: up for a win, down for a loss */
     Menu.upload();
   }
   /* the camera: a slow circle, pushing in, looking up at them */

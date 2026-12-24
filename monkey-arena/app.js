@@ -892,7 +892,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 560 : 800) : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 260 : 340) : 400) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;

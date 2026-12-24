@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612231826">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612232207">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -405,6 +405,34 @@ body.lite #votemap p i{animation:drain linear forwards!important}
 #menu .shopbar .go{width:auto;padding:9px 12px!important;font-size:10px!important;background:#1f7a3f!important}#menu .shopbar .go.buy{background:#a8720a!important}#menu .shopbar .go.done{background:#3a2b63!important}
 #menu .shopbar .lock{margin:0;font-size:7px;max-width:130px}
 @media (max-height:500px){#menu.shop{width:min(430px,58vw)!important}#menu.shop h1{display:none}#menu.shop>p{margin:0}#menu .shopgrid{max-height:34vh;min-height:90px}#menu .shopgrid .card img{width:34px;height:34px}#menu .shopbar img{width:30px;height:30px}#menu .tabs button{padding:5px 1px!important;font-size:6.5px!important}#menu.shop .line button{padding:5px!important}}
+#menu .daily{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:5px}
+#menu .daily button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px!important;font-size:7.5px!important;min-width:0;line-height:1.35}
+#menu .daily button b{font-size:12px;font-weight:400;color:#ffe14a}#menu .daily .badge{margin:-3px 0}
+#menu .daily button.ready{box-shadow:0 0 0 2px #ffe14a,0 0 16px #ffe14a!important;animation:ready 1.1s ease-in-out infinite}
+@keyframes ready{50%{transform:translateY(-3px)}}
+.mini-chest{width:22px;height:18px;background:linear-gradient(#a85c26 0 40%,#14101f 40% 48%,#8a4b1f 48%);border:2px solid #14101f;border-radius:5px 5px 2px 2px;position:relative}.mini-chest::after{content:'';position:absolute;left:8px;top:5px;width:5px;height:7px;background:#ffe14a}
+#menu .chestbox{display:flex;flex-direction:column;align-items:center;min-height:130px;overflow:hidden;flex:none}
+.chest .rays{opacity:0;transform-origin:60px 52px}.chest.open .rays{opacity:1;animation:rays 7s linear infinite}
+.chest .lid{transform-origin:22px 50px;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}.chest.open .lid{transform:rotate(-24deg) translateY(-8px);animation:lid .45s cubic-bezier(.3,1.7,.5,1)}
+@keyframes lid{0%{transform:none}35%{transform:rotate(3deg)}}
+#menu .prize{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;background:#0b0810e8;border:4px solid var(--tier);box-shadow:0 0 24px var(--tier);animation:pop .5s cubic-bezier(.2,1.7,.4,1) .2s both}
+#menu .prize img{width:56px;height:56px;image-rendering:pixelated}#menu .prize b{font-weight:400;font-size:11px}#menu .prize b.big{font-size:30px;color:#ffe14a}#menu .prize small{font-size:8px;color:var(--tier)}
+@keyframes pop{from{opacity:0;transform:scale(.3) translateY(30px)}}
+#menu .days{display:flex;gap:4px;justify-content:center}#menu .days i{width:24px;height:24px;line-height:24px;font-style:normal;font-size:9px;text-align:center;background:#1b1530;border:2px solid #0b0810;color:#ffffff66}
+#menu .days i.got{background:#1f9a4a;color:#fff}#menu .days i.now{background:#ffe14a;color:#14101f}
+#menu .quest{display:grid;grid-template-columns:1fr auto;gap:5px 8px;background:#0b0810d8;border:3px solid #5a4a8a;padding:8px;text-align:left}
+#menu .quest b{font-weight:400;font-size:8.5px;line-height:1.5}#menu .quest em{font-style:normal;font-size:10px;color:#ffe14a}
+#menu .quest u,.ranked u,#menu .myrank u{display:block;height:9px;background:#000;border:2px solid #000;text-decoration:none;align-self:center}
+#menu .quest s,.ranked s,#menu .myrank s{display:block;height:100%;background:linear-gradient(90deg,var(--b,#1f9a4a),var(--a,#7dff9a));text-decoration:none}
+#menu .quest small{font-size:7px;color:#ffffffaa}#menu .quest.done{border-color:#1f9a4a;background:#12331fe0}
+#menu .myrank{display:flex;flex-direction:column;align-items:center;gap:5px;background:radial-gradient(circle at 50% 30%,#2a1d4a,#0b0810 75%);border:3px solid var(--a);padding:10px;box-shadow:0 0 22px var(--b);flex:none}
+#menu .myrank .badge{filter:drop-shadow(0 0 10px var(--a));animation:float 2.6s ease-in-out infinite}@keyframes float{50%{transform:translateY(-5px)}}
+#menu .myrank b{font-weight:400;font-size:14px;color:var(--a)}#menu .myrank u{width:80%}#menu .myrank small{font-size:8px}
+#menu .ladder{display:flex;flex-direction:column;gap:3px;max-height:26vh;min-height:80px;overflow:auto;flex:none;touch-action:pan-y}
+#menu .ladder div{display:flex;align-items:center;gap:8px;background:#1b1530;border:2px solid #0b0810;padding:2px 8px;font-size:8px;flex:none}#menu .ladder span{flex:1;text-align:left}#menu .ladder small{font-size:7px;color:#ffffff88}#menu .ladder div.on{border-color:#ffe14a;background:#3a2b63}
+.ranked{display:flex;align-items:center;gap:10px;justify-content:center;margin:6px auto;padding:6px 12px;background:#0b0810d8;border:3px solid var(--a);max-width:340px;animation:pop .5s cubic-bezier(.2,1.7,.4,1) .3s both}
+.ranked span{display:flex;flex-direction:column;gap:4px;min-width:150px;text-align:left}.ranked b{font-weight:400;font-size:11px;color:var(--a)}.ranked small{font-size:8px}
+@media (max-height:500px){#menu .daily button{padding:3px 1px!important;font-size:6.5px!important}#menu .daily .badge{width:22px;height:22px}.mini-chest{width:18px;height:13px}.mini-chest::after{left:6px;top:3px;height:5px}#menu .chestbox{min-height:96px}#menu .chestbox>.chest{width:96px;height:80px}#menu .prize img{width:34px;height:34px}#menu .myrank{padding:5px}#menu .myrank .badge{width:56px;height:56px}#menu .quest{padding:5px}.ranked{margin:2px auto;padding:3px 8px}.ranked .badge{width:36px;height:36px}}
 #votemap .again{flex:none;align-self:center;margin-top:8px;padding:9px 18px;font:400 11px 'ArenaPixel',monospace;color:#fff;background:#3a2b63;border:3px solid #0b0810;cursor:pointer}body.sys #votemap .again{font-family:'ArenaPixel',system-ui,sans-serif}
 /* the level builder */
 #builder{display:none;position:fixed;inset:0;z-index:20;background:#141022;color:#fff;font:400 10px 'ArenaPixel',monospace;gap:10px;padding:10px;box-sizing:border-box;align-items:stretch;justify-content:center}
@@ -473,6 +501,7 @@ body.replaying #top,body.replaying #tags,body.replaying #mid,body.replaying #cha
 <script src="heist.js"></script>
 <script src="cosmetics.js"></script>
 <script src="rewards.js"></script>
+<script src="daily.js"></script>
 <script src="party.js"></script>
 <script src="net.js"></script>
 <script src="social.js"></script>

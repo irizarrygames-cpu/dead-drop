@@ -135,12 +135,13 @@ window.Menu = (() => {
     return h + '<button data-a="main">' + T('BACK') + '</button>';
   }
 
+  let loot = null;          /* what the chest just gave */
   let shownPage = '';
   function render() {
     const el = box(); let h = '<h1>BANANA<br>BANDITS</h1>';
     if (page === 'main') {
       const two = (a, b) => (a && b ? '<div class="line">' + a + b + '</div>' : a + b), btn = (a, text) => '<button data-a="' + a + '">' + text + '</button>', file = window.SS_FILE;
-      h += '<button class="season" data-a="seasons">' + esc(Season.title) + ' ›</button><button class="big" data-a="solo">' + T('PLAY') + '</button>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + two(btn('locker', T('LOCKER ROOM')), btn('settings', T('SETTINGS'))) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS') + (window.Social && Social.unreadAll() ? ' (' + Social.unreadAll() + ')' : ''))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
+      h += '<button class="season" data-a="seasons">' + esc(Season.title) + ' ›</button><button class="big" data-a="solo">' + T('PLAY') + '</button>' + '<div class="daily">' + '<button data-a="daily"' + (Daily.chestReady(Modes.today()) ? ' class="ready"' : '') + '><i class="mini-chest"></i>' + T('DAILY CHEST') + '</button><button data-a="quests">' + T('QUESTS') + '<b>' + Daily.quests(Modes.today()).filter(q => q.done).length + '/3</b></button><button data-a="ranked">' + Daily.badge(Daily.standing().rank, 30) + T(Daily.RANKS[Daily.standing().rank].name) + '</button></div>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + two(btn('locker', T('LOCKER ROOM')), btn('settings', T('SETTINGS'))) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS') + (window.Social && Social.unreadAll() ? ' (' + Social.unreadAll() + ')' : ''))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
         + '<button class="level" data-a="awards">' + T('LEVEL {0}', Rewards.level()) + ' · ' + T(Rewards.rank()) + ' · ' + Rewards.load().coins + ' ' + T('COINS') + '<small>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</small></button>'
         + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
@@ -153,7 +154,7 @@ window.Menu = (() => {
       h += rulesPage();
     } else if (page === 'settings') {
       h += '<p>' + T('SETTINGS') + '</p><div class="sets">' + slider('music', 'MUSIC', 0, 1) + slider('sfx', 'SOUNDS', 0, 1) + slider('sens', 'CAMERA SPEED', 0.5, 2.5) + (PHONE ? slider('size', 'BUTTON SIZE', 0.5, 1.4) : '') + '</div>'
-        + '<div class="line">' + toggle('low', 'LOW GRAPHICS') + toggle('blind', 'COLOUR-BLIND') + '</div>' + toggle('mini', 'MINI-MAP') + (PHONE ? toggle('lite', 'OLD PHONE MODE') : '') + '<div class="line">' + (PHONE ? '<button data-a="layout">' + T('MOVE BUTTONS') + '</button>' : '<button data-a="keys">' + T('CHANGE KEYS') + '</button>') + '<button data-a="main">' + T('BACK') + '</button></div>';
+        + '<div class="line">' + toggle('low', 'LOW GRAPHICS') + toggle('blind', 'COLOUR-BLIND') + '</div>' + toggle('mini', 'MINI-MAP') + toggle('sharp', 'SHARP PICTURE') + (PHONE ? toggle('lite', 'OLD PHONE MODE') : '') + '<div class="line">' + (PHONE ? '<button data-a="layout">' + T('MOVE BUTTONS') + '</button>' : '<button data-a="keys">' + T('CHANGE KEYS') + '</button>') + '<button data-a="main">' + T('BACK') + '</button></div>';
     } else if (page === 'keys') {
       h += '<p>' + T(waiting ? 'Press the new key (ESC cancels)' : 'CHANGE KEYS') + '</p><div class="pals">' + Settings.ACTIONS.map(([n, d]) => '<div><b>' + T(n) + '</b><button data-a="k_:' + d + '"' + (waiting === d ? ' class="big"' : '') + '>' + esc(Settings.keyName(d)) + '</button></div>').join('') + '</div><div class="line"><button data-a="kreset">' + T('RESET') + '</button><button data-a="settings">' + T('BACK') + '</button></div>';
     } else if (page === 'pals') {
@@ -183,6 +184,22 @@ window.Menu = (() => {
       h += '<p>' + T('ITEM BOOK') + ' · ' + list.length + '/' + total + '</p>' + (list.length ? '<div class="book">' + list.map(id => { const it = Items.ITEMS[id]; return '<span class="t' + it.tier + '">' + esc(it.name) + ' <small>' + it.tags.map(t => T(t)).join(' + ') + '</small></span>'; }).join('') + '</div>' : '<p>' + T('Open crates to fill it.') + '</p>') + '<button data-a="locker">' + T('BACK') + '</button>';
     } else if (page === 'modes') {
       h += '<p>' + T('MODES') + '</p><div class="modes">' + Modes.LIST.map(m => '<button data-a="m:' + m.id + '">' + T(m.name) + '<small>' + T(m.about) + (best(m.id) ? ' · ' + T('BEST {0}', best(m.id)) : '') + '</small></button>').join('') + '<button data-a="build">' + T('LEVEL BUILDER') + '<small>' + T('Make your own map and play it.') + '</small></button></div><button data-a="main">' + T('BACK') + '</button>';
+    } else if (page === 'daily') {
+      const day = Modes.today(), ready = Daily.chestReady(day), streak = Daily.chestStreak(day);
+      let prize = '';
+      if (loot) { const it = loot.item && Cosmetics.item(loot.item.slot, loot.item.n);
+        prize = '<div class="prize" style="--tier:' + (it ? Cosmetics.TIERS[it.tier].css : '#ffe14a') + '">' + (it ? '<img alt="" src="' + HeistUI.icon(loot.item.slot, loot.item.n, false) + '"><b>' + esc(it.name) + '</b><small>' + T(Cosmetics.TIERS[it.tier].name) + ' · ' + T('NOW IN YOUR LOCKER') + '</small>' : '<b class="big">+' + loot.coins + '</b><small>' + T('COINS') + '</small>') + '</div>'; }
+      h += '<p>' + T('DAILY CHEST') + '</p><div class="chestbox">' + Daily.chest(!ready) + prize + '</div><p>' + T('Day {0} in a row', streak) + '</p><div class="days">' + [1, 2, 3, 4, 5, 6, 7].map(d => '<i class="' + (d <= Math.min(7, streak - (ready ? 1 : 0)) ? 'got' : d === Math.min(7, streak) && ready ? 'now' : '') + '">' + d + '</i>').join('') + '</div>'
+        + (ready ? '<button class="big openit" data-a="openchest">' + T('OPEN') + '</button>' : '<p>' + T('Come back tomorrow for another one.') + '</p>') + '<button data-a="main">' + T('BACK') + '</button>';
+    } else if (page === 'quests') {
+      const list = Daily.quests(Modes.today());
+      h += '<p>' + T('DAILY QUESTS') + '</p>' + list.map(q => '<div class="quest' + (q.done ? ' done' : '') + '"><b>' + T(q.text, q.n) + '</b><em>' + (q.done ? '✔' : '+' + q.coins) + '</em><u><s style="width:' + Math.round(q.have / q.n * 100) + '%"></s></u><small>' + q.have + ' / ' + q.n + '</small></div>').join('')
+        + '<p>' + T('Three new ones every day.') + '</p><button data-a="main">' + T('BACK') + '</button>';
+    } else if (page === 'ranked') {
+      const s = Daily.standing(), r = Daily.RANKS[s.rank];
+      h += '<p>' + T('YOUR RANK') + '</p><div class="myrank" style="--a:' + r.a + ';--b:' + r.b + '">' + Daily.badge(s.rank, 96) + '<b>' + T(r.name) + '</b><u><s style="width:' + Math.round(s.part * 100) + '%"></s></u><small>' + (s.next === null ? T('{0} points', s.points) : s.points + ' / ' + s.next) + '</small></div>'
+        + '<p class="record">' + T('Wins {0} · Losses {1}', s.wins, s.losses) + '</p><div class="ladder">' + Daily.RANKS.map((q, i) => '<div' + (i === s.rank ? ' class="on"' : '') + '>' + Daily.badge(i, 34) + '<span>' + T(q.name) + '</span><small>' + q.at + '</small></div>').reverse().join('') + '</div>'
+        + '<p>' + T('Ranks move in matches with randoms: a win goes up, a loss goes down.') + '</p><button class="big" data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'locker') {
       h += shopPage();
     } else if (page === 'friends') {
@@ -286,6 +303,8 @@ window.Menu = (() => {
     if (a === 'rules') { page = 'rules'; return render(); }
     if (a.startsWith('r:')) { const [, k, d] = a.split(':'); turn(k, +d); return render(); }
     if (a === 'custom') { fill(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginCustom(); return; }
+    if (a === 'daily' || a === 'quests' || a === 'ranked') { page = a; loot = null; Daily.check(Modes.today()); return render(); }
+    if (a === 'openchest') { loot = Daily.openChest(Modes.today()); if (loot) { beep(300, 900, 0.3, 'triangle', 0.14); setTimeout(() => beep(900, 1500, 0.35, 'square', 0.09), 260); } return render(); }
     if (a.startsWith('w:')) { who = a.slice(2); picked = null; preview = {}; return render(); }
     if (a.startsWith('tab:')) { part_ = +a.slice(4); picked = null; preview = {}; return render(); }
     if (a.startsWith('f:')) { mineOnly = a === 'f:1'; return render(); }

@@ -1,7 +1,7 @@
 'use strict';
 /* your settings, kept on this device: volume, camera speed, keys, phone buttons, graphics, colours and controller */
 (function (root) {
-const DEFAULTS = { music: 0.8, sfx: 1, sens: 1, size: 1, low: false, lite: false, blind: false, mini: true, keys: {}, pos: {} };
+const DEFAULTS = { music: 0.8, sfx: 1, sens: 1, size: 1, low: false, sharp: false, lite: false, blind: false, mini: true, keys: {}, pos: {} };
 /* what can be moved to another key, and where it is to begin with */
 const ACTIONS = [['FORWARD', 'KeyW'], ['BACK UP', 'KeyS'], ['LEFT', 'KeyA'], ['RIGHT', 'KeyD'], ['JUMP', 'Space'], ['SPRINT', 'ShiftLeft'], ['SLIDE', 'KeyC'], ['ROLL', 'KeyQ'], ['EMOTE', 'KeyE'], ['PEEL', 'KeyG'], ['GORILLA HERE!', 'KeyZ'], ['HELP!', 'KeyX'], ['SPLASH', 'KeyB']];
 let data = null;
@@ -16,7 +16,7 @@ function load() {
   if (v && typeof v === 'object') {
     for (const k of ['music', 'sfx']) if (typeof v[k] === 'number' && isFinite(v[k])) data[k] = Math.max(0, Math.min(1, v[k]));
     for (const k of ['sens', 'size']) if (typeof v[k] === 'number' && isFinite(v[k])) data[k] = Math.max(0.5, Math.min(k === 'sens' ? 2.5 : 1.4, v[k]));
-    for (const k of ['blind', 'mini', 'lowPicked', 'lite']) if (typeof v[k] === 'boolean') data[k] = v[k];
+    for (const k of ['blind', 'mini', 'lowPicked', 'lite', 'sharp']) if (typeof v[k] === 'boolean') data[k] = v[k];
     if (typeof v.low === 'boolean' && (data.lowPicked || !phone)) data.low = v.low;
     if (v.keys && typeof v.keys === 'object') for (const [, def] of ACTIONS) if (typeof v.keys[def] === 'string') data.keys[def] = v.keys[def].slice(0, 20);
     if (v.pos && typeof v.pos === 'object') for (const k of Object.keys(v.pos).slice(0, 20)) if (Array.isArray(v.pos[k]) && v.pos[k].every(n => typeof n === 'number' && isFinite(n))) data.pos[k] = [v.pos[k][0], v.pos[k][1]];

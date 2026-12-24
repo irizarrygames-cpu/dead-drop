@@ -8,12 +8,16 @@ const store = {
   set(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { mem[k] = v; } }
 };
 const Cos = typeof module !== 'undefined' ? require('./cosmetics.js') : root.Cosmetics;
-const fresh = () => ({ coins: 0, xp: 0, streak: 0, best: 0, games: 0, owned: [], awards: [], season: {}, stats: {} });
+const fresh = () => ({ coins: 0, xp: 0, streak: 0, best: 0, games: 0, owned: [], awards: [], season: {}, stats: {}, daily: { day: 0, streak: 0 }, quests: { day: 0, ids: [], base: {}, done: [] }, rank: { points: 0, wins: 0, losses: 0 } });
 let data = null;
 function load() {
   if (data) return data;
   const v = store.get('bh_save'), d = fresh();
-  if (v && typeof v === 'object') { for (const k of ['coins', 'xp', 'streak', 'best', 'games']) d[k] = Math.max(0, Math.min(1e7, v[k] | 0)); if (Array.isArray(v.owned)) d.owned = v.owned.filter(x => typeof x === 'string').slice(0, 2000); if (Array.isArray(v.awards)) d.awards = v.awards.filter(x => typeof x === 'string'); if (v.season && typeof v.season === 'object') d.season = v.season; if (v.stats && typeof v.stats === 'object') for (const k of Object.keys(v.stats).slice(0, 60)) d.stats[k] = Math.max(0, Math.min(1e7, v.stats[k] | 0)); }
+  if (v && typeof v === 'object') { for (const k of ['coins', 'xp', 'streak', 'best', 'games']) d[k] = Math.max(0, Math.min(1e7, v[k] | 0)); const num = x => Math.max(0, Math.min(1e8, x | 0));          /* whatever is saved, only sensible numbers come back */
+    if (v.daily) d.daily = { day: num(v.daily.day), streak: num(v.daily.streak) };
+    if (v.quests && Array.isArray(v.quests.ids)) d.quests = { day: num(v.quests.day), ids: v.quests.ids.filter(x => Number.isInteger(x) && x >= 0 && x < 9).slice(0, 3), base: v.quests.base && typeof v.quests.base === 'object' ? v.quests.base : {}, done: Array.isArray(v.quests.done) ? v.quests.done.filter(Number.isInteger).slice(0, 3) : [] };
+    if (v.rank) d.rank = { points: num(v.rank.points), wins: num(v.rank.wins), losses: num(v.rank.losses) };
+    if (Array.isArray(v.owned)) d.owned = v.owned.filter(x => typeof x === 'string').slice(0, 2000); if (Array.isArray(v.awards)) d.awards = v.awards.filter(x => typeof x === 'string'); if (v.season && typeof v.season === 'object') d.season = v.season; if (v.stats && typeof v.stats === 'object') for (const k of Object.keys(v.stats).slice(0, 60)) d.stats[k] = Math.max(0, Math.min(1e7, v.stats[k] | 0)); }
   else {          /* the first time: whatever you were already wearing stays yours */
     for (const [key, side] of [['bh_look', 'g'], ['bh_chimp', 'c']]) { const look = store.get(key); if (Array.isArray(look)) look.forEach((n, slot) => { if (price(side, slot, n | 0)) d.owned.push(side + slot + ':' + (n | 0)); }); }
   }

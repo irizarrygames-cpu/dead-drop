@@ -438,6 +438,36 @@ MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروف�
 Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
 Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
+DAILY CHEST|每日宝箱|रोज़ का ख़ज़ाना|COFRE DIARIO|COFFRE DU JOUR|صندوق اليوم|দৈনিক সিন্দুক|BAÚ DIÁRIO
+QUESTS|任务|मिशन|MISIONES|QUÊTES|المهام|মিশন|MISSÕES
+DAILY QUESTS|每日任务|रोज़ के मिशन|MISIONES DEL DÍA|QUÊTES DU JOUR|مهام اليوم|দৈনিক মিশন|MISSÕES DIÁRIAS
+SHARP PICTURE|高清画面|साफ़ तस्वीर|IMAGEN NÍTIDA|IMAGE NETTE|صورة حادة|ঝকঝকে ছবি|IMAGEM NÍTIDA
+NOW IN YOUR LOCKER|已放进更衣室|अब तुम्हारे लॉकर में|YA EN TU TAQUILLA|DANS TON VESTIAIRE|أصبح في خزانتك|এখন তোমার লকারে|JÁ NO SEU ARMÁRIO
+Day {0} in a row|连续第 {0} 天|लगातार {0} दिन|Día {0} seguido|Jour {0} d’affilée|اليوم {0} على التوالي|টানা {0} দিন|Dia {0} seguido
+OPEN|打开|खोलो|ABRIR|OUVRIR|افتح|খোলো|ABRIR
+Come back tomorrow for another one.|明天再来领一个。|कल फिर आओ।|Vuelve mañana por otro.|Reviens demain.|عد غدًا لصندوق آخر.|কাল আবার এসো।|Volte amanhã por outro.
+Three new ones every day.|每天换三个新任务。|हर दिन तीन नए।|Tres nuevas cada día.|Trois nouvelles chaque jour.|ثلاث مهام جديدة كل يوم.|প্রতিদিন নতুন তিনটি।|Três novas todo dia.
+YOUR RANK|你的段位|तुम्हारी रैंक|TU RANGO|TON RANG|رتبتك|তোমার র‍্যাঙ্ক|SEU RANQUE
+{0} points|{0} 分|{0} अंक|{0} puntos|{0} points|{0} نقطة|{0} পয়েন্ট|{0} pontos
+Ranks move in matches with randoms: a win goes up, a loss goes down.|与陌生人对战时段位变化：赢了上升，输了下降。|अनजान खिलाड़ियों के मैच में रैंक बदलती है: जीत पर ऊपर, हार पर नीचे।|El rango cambia en partidas con desconocidos: ganar sube, perder baja.|Le rang change contre des inconnus : une victoire monte, une défaite descend.|تتغير الرتبة في المباريات مع الغرباء: الفوز يرفعها والخسارة تنزلها.|অচেনাদের সাথে ম্যাচে র‍্যাঙ্ক বদলায়: জিতলে বাড়ে, হারলে কমে।|O ranque muda nas partidas com estranhos: vitória sobe, derrota desce.
+RANK UP!|升段了！|रैंक बढ़ी!|¡SUBES DE RANGO!|RANG SUPÉRIEUR !|ترقية!|র‍্যাঙ্ক বাড়ল!|SUBIU DE RANQUE!
+Bank {0} bananas|存入 {0} 根香蕉|{0} केले जमा करो|Guarda {0} plátanos|Mets {0} bananes à l’abri|خزّن {0} موزات|{0}টি কলা জমা করো|Guarde {0} bananas
+Play {0} matches|玩 {0} 局|{0} मैच खेलो|Juega {0} partidas|Joue {0} parties|العب {0} مباريات|{0}টি ম্যাচ খেলো|Jogue {0} partidas
+Win {0} matches|赢 {0} 局|{0} मैच जीतो|Gana {0} partidas|Gagne {0} parties|اربح {0} مباريات|{0}টি ম্যাচ জেতো|Vença {0} partidas
+Steal the gorilla’s hat|偷走大猩猩的帽子|गोरिल्ला की टोपी चुराओ|Roba el sombrero del gorila|Vole le chapeau du gorille|اسرق قبعة الغوريلا|গরিলার টুপি চুরি করো|Roube o chapéu do gorila
+Get friends up {0} times|扶起队友 {0} 次|दोस्तों को {0} बार उठाओ|Levanta amigos {0} veces|Relève des amis {0} fois|أنهض أصدقاءك {0} مرات|{0} বার বন্ধুদের তোলো|Levante amigos {0} vezes
+Throw {0} banana peels|扔 {0} 个香蕉皮|{0} केले के छिलके फेंको|Lanza {0} cáscaras|Lance {0} peaux de banane|ارمِ {0} قشور موز|{0}টি কলার খোসা ছোড়ো|Jogue {0} cascas de banana
+Open {0} crates|打开 {0} 个箱子|{0} बक्से खोलो|Abre {0} cajas|Ouvre {0} caisses|افتح {0} صناديق|{0}টি বাক্স খোলো|Abra {0} caixas
+Bank a golden banana|存入一根金香蕉|एक सुनहरा केला जमा करो|Guarda un plátano dorado|Mets une banane dorée à l’abri|خزّن موزة ذهبية|একটি সোনালি কলা জমা করো|Guarde uma banana dourada
+Win as the gorilla|以大猩猩身份获胜|गोरिल्ला बनकर जीतो|Gana siendo el gorila|Gagne en gorille|اربح بدور الغوريلا|গরিলা হয়ে জেতো|Vença como o gorila
+BANANA SPROUT|香蕉幼苗|केले का अंकुर|BROTE DE PLÁTANO|POUSSE DE BANANE|برعم الموز|কলার চারা|BROTO DE BANANA
+BRONZE|青铜|कांस्य|BRONCE|BRONZE|برونزي|ব্রোঞ্জ|BRONZE
+SILVER|白银|रजत|PLATA|ARGENT|فضي|রুপা|PRATA
+GOLD|黄金|स्वर्ण|ORO|OR|ذهبي|সোনা|OURO
+PLATINUM|铂金|प्लैटिनम|PLATINO|PLATINE|بلاتيني|প্লাটিনাম|PLATINA
+DIAMOND|钻石|हीरा|DIAMANTE|DIAMANT|ماسي|হীরা|DIAMANTE
+MASTER|大师|उस्ताद|MAESTRO|MAÎTRE|أستاذ|ওস্তাদ|MESTRE
+BANANA KING|香蕉之王|केला राजा|REY BANANA|ROI DE LA BANANE|ملك الموز|কলার রাজা|REI DA BANANA
 WEARING|穿戴中|पहना हुआ|PUESTO|PORTÉ|مرتدى|পরা আছে|USANDO
 OWNED|已拥有|तुम्हारा|TUYO|À TOI|لديك|তোমার|SEU
 WEAR|穿上|पहनो|PONER|PORTER|ارتدِ|পরো|USAR
