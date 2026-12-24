@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mudslide Salvage</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#8fb8e8;font-family:system-ui,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}
+.box{position:fixed;color:#fff;background:#101a36c4;border:2px solid #ffffff33;border-radius:14px;padding:8px 14px;font-weight:800;box-shadow:0 6px 18px #0004}
+#money{right:12px;top:12px;font-size:20px}#money b{color:#ffd23c}
+#bag{left:12px;top:12px;font-size:15px}
+#wave{left:50%;top:12px;transform:translateX(-50%);font-size:18px;white-space:nowrap}#wave.go{background:#c4232ae0;animation:shake .25s infinite alternate}
+@keyframes shake{from{margin-left:-4px}to{margin-left:4px}}
+#hint{left:50%;bottom:14px;transform:translateX(-50%);font-size:14px;text-align:center;width:max-content;max-width:94vw}
+#shop{right:12px;top:70px;width:250px;display:none}
+#shop h3{font-size:13px;opacity:.75;margin:6px 0 4px}
+#shop button{display:flex;justify-content:space-between;width:100%;margin:4px 0;padding:8px 10px;border:0;border-radius:9px;background:#fff;color:#1b2a55;font:800 13px system-ui;cursor:pointer}
+#shop button:disabled{opacity:.45;cursor:default}#shop button.on{background:#ffd23c}
+#go{width:100%;background:#2fbf5f!important;color:#fff!important;justify-content:center!important;font-size:16px!important}
+#msg{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);color:#fff;font-weight:900;font-size:clamp(22px,4.5vw,46px);text-shadow:0 4px 0 #1b2a55,0 0 18px #1b2a5599;text-align:center;pointer-events:none;width:92vw}
+.say{position:fixed;transform:translate(-50%,-100%);background:#fff;color:#1b2a55;font:800 13px system-ui;padding:4px 9px;border-radius:10px;white-space:nowrap;pointer-events:none}
+.tb{position:fixed;width:66px;height:66px;border-radius:50%;background:#101a36aa;border:2px solid #ffffff55;color:#fff;font:800 13px system-ui;display:none;align-items:center;justify-content:center}
+.touch .tb{display:flex}
+#tJ{right:18px;bottom:22px}#tS{right:96px;bottom:22px}#tE{right:18px;bottom:100px}
+.touch #shop{width:200px;top:58px;max-height:calc(100vh - 66px);overflow:auto;touch-action:pan-y}
+#rush,#dread{position:fixed;inset:0;pointer-events:none;opacity:0}
+#rush{background:repeating-conic-gradient(from 0deg at 50% 46%,#fff0 0deg 4deg,#ffffff66 4.3deg 4.7deg,#fff0 5deg 11deg);-webkit-mask:radial-gradient(circle at 50% 46%,#0000 34%,#000 75%);mask:radial-gradient(circle at 50% 46%,#0000 34%,#000 75%);animation:rush .22s steps(3) infinite}
+@keyframes rush{to{transform:rotate(11deg) scale(1.08)}}
+#dread{background:radial-gradient(circle at 50% 50%,#0000 30%,#3a0000cc 75%,#000000f2 100%);transition:opacity .25s}
+#tT{right:96px;bottom:100px}#tV{right:18px;bottom:178px}
+#menu,#how{display:none}
+#menu{position:fixed;left:0;top:0;bottom:0;width:min(46vw,520px);padding:4vh 4vw;flex-direction:column;justify-content:center;gap:1.4vh;background:linear-gradient(90deg,#1a0f08e0,#1a0f0899 60%,#1a0f0800);z-index:5;overflow:auto}
+.menu #menu{display:flex}
+#menu h1{color:#ffd23c;font-weight:900;font-size:clamp(30px,min(6.4vw,11vh),76px);line-height:.95;text-shadow:0 5px 0 #6b3410,0 0 30px #000a;letter-spacing:.01em}
+#menu p{color:#fff;font-weight:700;font-size:clamp(12px,2.6vh,18px);margin-bottom:1vh}
+#menu button{width:min(100%,300px);flex:none;border:0;border-radius:14px;padding:clamp(8px,1.8vh,15px);font:900 clamp(13px,2.6vh,20px) system-ui;background:#fff6e4;color:#4a2a12;box-shadow:0 5px 0 #6b3410;cursor:pointer}
+#menu button:hover{transform:translateY(-2px);background:#fff}
+#menu #mPlay{background:#4cb83a;color:#fff;box-shadow:0 6px 0 #25641b;font-size:clamp(18px,4.4vh,34px)}
+#how{right:3vw;top:50%;transform:translateY(-50%);width:min(46vw,420px);font-size:clamp(11px,2.4vh,16px);line-height:1.55;font-weight:600;z-index:6;max-height:94vh;overflow:auto}
+.menu #money,.menu #bag,.menu #wave,.menu #hint,.menu #msg,.menu #shop,.menu #home,.menu .tb{display:none!important}
+#home{position:fixed;left:12px;bottom:12px;z-index:4;border:2px solid #ffffff44;border-radius:10px;background:#101a36c4;color:#fff;font:800 13px system-ui;padding:7px 12px;cursor:pointer}
+.touch #home{left:50%;bottom:auto;top:56px;transform:translateX(-50%)}
+.touch #hint{display:none}
+#turn{display:none}
+@media (orientation:portrait){.touch #turn{display:flex;position:fixed;inset:0;z-index:20;background:#1a0f08;color:#ffd23c;font:900 24px system-ui;align-items:center;justify-content:center;text-align:center;padding:30px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="turn">TURN YOUR PHONE SIDEWAYS</div><div id="rush"></div><div id="dread"></div>
+<div id="bag" class="box"></div><div id="money" class="box"></div><div id="wave" class="box"></div>
+<div id="menu"><h1>MUDSLIDE<br>SALVAGE</h1><p>Climb up. Grab the loot. Get down alive.</p><button id="mPlay">PLAY</button><button id="mHow">HOW TO PLAY</button><button id="mSound">SOUND: ON</button></div>
+<div id="how" class="box"><b>Climb</b> the mountain and grab loot.<br><b>Grab the golden prize</b> at the top and the mudslide starts.<br><b>Slide home</b> and sell what you carried.<br><b>Bigfoot</b> is faster than you on foot: trap him or slide away.<br><br>WASD move · mouse look · SPACE jump<br>E grab · Q trap · SHIFT slide · V first person<br>On a jump: A or D to spin</div>
+<button id="home">MENU</button>
+<div id="shop" class="box"></div><div id="hint" class="box"></div><div id="msg"></div><div id="says"></div>
+<div class="tb" id="tJ">JUMP</div><div class="tb" id="tS">SLED</div><div class="tb" id="tE">GRAB</div><div class="tb" id="tT">TRAP</div><div class="tb" id="tV">VIEW</div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
