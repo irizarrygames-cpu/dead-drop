@@ -15,7 +15,7 @@ const GAP = 0.8;          /* after any blow, at least this long before the next 
 const GKEYS = { cd: { swat: 0.8, slam: 1, grab: 3.2, spin: 4.5, leap: 4, roar: 14, rock: 11, clap: 12, charge: 13 }, cost: { swat: 9, slam: 16, grab: 24, spin: 34, leap: 22, roar: 0, rock: 40, clap: 42, charge: 44 }, rest: 5, move: 16, planted: 1.6, walk: 3.5 };
 /* he may not camp the bananas: after `stay` seconds in the circle he is blown out of it. The count only starts again
    once he has been outside for `away` seconds. */
-const RING = { r: 13, stay: 15, away: 3, air: 1.1, land: 31, daze: 0.9 };
+const RING = { r: 13, stay: 30, away: 3, air: 1.1, land: 31, daze: 0.9 };
 /* supply drops: every so often crates fall near the players. Walk into one and its power is yours at once */
 const DROP = { first: 10, every: 20, fall: 1.6, life: 38, near: 9, far: 22, pry: 0.9, smash: 0.7 };          /* pry, smash: how long it takes to get one open */
 const SLOTS = 4, PICK = 15;          /* seconds to choose your two tools */
@@ -833,7 +833,7 @@ function stepGorilla(H, dt) {
     g.pos[1] = gy(); Modes.seek(H, dt, move, attack);
   } else if (g.state === 'guard' || g.state === 'chase') {
     g.pos[1] = gy();
-    if (g.camp > RING.stay - 2.5) g.leaving = true;
+    if (g.camp > 12.5) g.leaving = true;          /* the computer does not use all of it: chimps would never get in */
     if (g.leaving) { const a = Math.atan2(g.pos[2], g.pos[0]), out = RING.r + 5; g.state = 'chase'; if (Math.hypot(g.pos[0], g.pos[2]) < out - 1) move(H, [Math.cos(a) * out, 0, Math.sin(a) * out], RULES.run * rage, dt); else g.vel = [0, 0, 0]; }
     else if (g.cool <= 0 && H.decoys.some(d => dist(g.pos, d.pos) < 9)) { const i = H.decoys.findIndex(d => dist(g.pos, d.pos) < 9); g.face = faceTo(g.pos, H.decoys[i].pos); H.events.push({ k: 'popped', pos: H.decoys[i].pos.slice() }); H.decoys.splice(i, 1); attack(H, 'swat', null); }
     else if (H.decoys.some(d => dist(g.pos, d.pos) < 35)) { const d = H.decoys.find(d => dist(g.pos, d.pos) < 35); g.state = 'chase'; move(H, d.pos, RULES.run * rage, dt); }
