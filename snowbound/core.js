@@ -16,9 +16,9 @@ const PEAKS = [
   { name: 'The Widowmaker', top: 420, wait: 220, wave: 10.8, loot: 44, yetis: 3, need: 5000 }
 ];
 const ITEMS = [
-  { key: 'can', name: 'old tin can', val: 40, size: 1 }, { key: 'duck', name: 'rubber duck', val: 90, size: 1 },
-  { key: 'gem', name: 'blue gem', val: 180, size: 1 }, { key: 'idol', name: 'golden idol', val: 450, size: 2 },
-  { key: 'toilet', name: 'golden toilet', val: 900, size: 3 }
+  { key: 'one', name: 'banana', val: 40, size: 1 }, { key: 'bunch', name: 'banana bunch', val: 90, size: 1 },
+  { key: 'stalk', name: 'giant stalk', val: 180, size: 1 }, { key: 'crate', name: 'banana crate', val: 450, size: 2 },
+  { key: 'gold', name: 'GOLDEN BANANA', val: 900, size: 3 }
 ];
 const SHOP = [
   { key: 'sled', name: 'Faster sled', cost: [400, 1200, 2600] }, { key: 'bag', name: 'Bigger bag', cost: [300, 900, 2000] },
@@ -218,7 +218,7 @@ function grab(g, c) {
     if (!l.prize && size(c) + ITEMS[l.type].size > (c === g.you ? room(g) : 4)) { if (c === g.you && !c.say) say(c, 'bag is FULL'); continue; }
     l.got = true; c.bag.push(l.type);
     if (l.prize && g.wave === null) { g.timer = 0; say(c, 'uh oh'); } g.events.push({ k: 'grab', you: c === g.you, type: l.type, x: l.x, z: l.z });
-    if (l.type >= 3 && c.bot) say(c, l.type === 4 ? 'A GOLDEN TOILET!!' : 'ooh shiny');
+    if (l.type >= 3 && c.bot) say(c, l.type === 4 ? 'THE GOLDEN BANANA!!' : 'ooh shiny');
     return true;
   }
   return false;

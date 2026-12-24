@@ -221,42 +221,30 @@ const rockMesh = built(d => {
     for (const [a, b, c] of [[p, q, r], [p, r, t]]) { let n = norm(cross(sub(b, a), sub(c, a))); if (dot(n, [a[0] + b[0] + c[0], a[1] + b[1] + c[1] - 1.2, a[2] + b[2] + c[2]]) < 0) n = n.map(v => -v); tri(d, a, b, c, n, n, n, col); } }
 });
 
-/* ---------- our goofy people: big heads, googly eyes, noodle arms ---------- */
-const SUITS = ['#d9402f', '#2f76d6', '#4da03c', '#e8a91c'].map(hex), SKINS = ['#f0b48a', '#b9774e', '#f6c6a0', '#d99b70'].map(hex);
+/* ---------- the chimps and the gorilla, straight out of Banana Bandits ---------- */
 const INK = hex('#171722'), WHITE = hex('#f4f2ea'), GOLD = hex('#ffc62e'), WOOD = hex('#7a4a22'), LEATHER = hex('#5b3a22');
-const PARTS = SUITS.map((col, who) => {
-  const skin = SKINS[who], dark = col.map(v => v * 0.55);
-  return {
-    body: built(d => { ball(d, [0, 0.82, 0], [0.42, 0.5, 0.38], col, 30); tube(d, [0, 0.615, 0], [0, 0.66, 0], 0.385, 0.398, LEATHER, 30, false); box(d, [0, 0.638, 0.392], [0.07, 0.045, 0.014], GOLD);
-      for (const y of [0.82, 0.98]) ball(d, [0, y, 0.385 - (y - 0.82) * 0.22], [0.04, 0.04, 0.022], WHITE, 10);
-      tube(d, [-0.17, 1.17, 0.14], [0.17, 1.17, 0.14], 0.11, 0.11, dark, 16); tube(d, [0.1, 1.15, 0.24], [0.17, 0.82, 0.39], 0.07, 0.085, dark, 12);
-      for (const s of [-1, 1]) tube(d, [s * 0.22, 1.18, 0.16], [s * 0.29, 0.75, 0.29], 0.032, 0.032, LEATHER, 8, false); }),
-    head: built(d => {
-      ball(d, [0, 0, 0], [0.56, 0.53, 0.52], skin, 36);
-      ball(d, [0, 0.29, -0.03], [0.58, 0.38, 0.555], dark, 36); tube(d, [0, 0.27, -0.02], [0, 0.37, -0.02], 0.578, 0.56, col, 36, false);
-      ball(d, [0, 0.7, -0.05], 0.15, col, 16, 0.3);
-      for (const s of [-1, 1]) { ball(d, [s * 0.555, -0.04, 0], [0.09, 0.14, 0.09], skin, 14); ball(d, [s * 0.33, -0.17, 0.405], [0.1, 0.065, 0.045], skin.map((v, i) => v * [1.05, 0.62, 0.62][i]), 12); }
-      ball(d, [0, -0.09, 0.53], [0.13, 0.11, 0.13], skin.map((v, i) => v * [0.95, 0.68, 0.66][i]), 18);
-    }),
-    limbArm: built(d => { tube(d, [0, 0, 0], [0, -0.44, 0], 0.125, 0.092, col, 14); tube(d, [0, -0.41, 0], [0, -0.48, 0], 0.11, 0.11, dark, 14, false); ball(d, [0, -0.56, 0], [0.14, 0.15, 0.13], LEATHER, 16); ball(d, [0.09, -0.52, 0.06], 0.06, LEATHER, 10); }),
-    limbLeg: built(d => { tube(d, [0, 0, 0], [0, -0.3, 0], 0.15, 0.12, hex('#4a3b2a'), 14); ball(d, [0, -0.37, 0.08], [0.17, 0.12, 0.27], LEATHER, 18); ball(d, [0, -0.44, 0.08], [0.175, 0.045, 0.28], INK, 16); }),
-    bag: built(d => { ball(d, [0, 0, 0], [0.36, 0.42, 0.28], WOOD, 20); ball(d, [0, -0.08, -0.22], [0.2, 0.18, 0.1], LEATHER, 14); tube(d, [-0.2, 0.34, 0], [0.2, 0.34, 0], 0.09, 0.09, hex('#8a8250'), 14); })
-  };
-});
+const apeMeshes = set => { const o = {}; for (const k in set) o[k] = makeMesh(set[k]); return o; };
+const PANTS = [[0.62, 0.1, 0.08], [0.1, 0.28, 0.72], [0.12, 0.5, 0.14], [0.85, 0.55, 0.05]], FURS = [[0.34, 0.17, 0.055], [0.22, 0.12, 0.06], [0.5, 0.27, 0.08], [0.3, 0.2, 0.14]];
+const PARTS = PANTS.map((p, i) => ({ ...apeMeshes(Apes.make(FURS[i], [0.77, 0.52, 0.22], p)), bag: built(d => { ball(d, [0, 0, 0], [0.3, 0.34, 0.22], WOOD, 20); ball(d, [0, -0.07, 0.17], [0.17, 0.15, 0.08], LEATHER, 14); }) }));
+const KONG = apeMeshes(Apes.make([0.11, 0.1, 0.12], [0.33, 0.3, 0.32], [0.07, 0.065, 0.08]));
 const clerkParts = PARTS[3];
-const eyeMesh = built(d => ball(d, [0, 0, 0], 0.17, WHITE, 24)), pupilMesh = built(d => { ball(d, [0, 0, 0], 0.075, INK, 14); ball(d, [0.025, 0.028, 0.065], 0.022, [3, 3, 3], 8); });
-const mouthMesh = built(d => { ball(d, [0, 0, 0], [0.17, 0.13, 0.07], INK, 18); ball(d, [0, -0.06, 0.03], [0.1, 0.06, 0.06], hex('#e05a6a'), 14); box(d, [-0.045, 0.085, 0.055], [0.038, 0.045, 0.015], WHITE); box(d, [0.045, 0.085, 0.055], [0.038, 0.045, 0.015], WHITE); });
+/* a banana: a curved, tapering crescent */
+function banana(d, c, len, turn, col = hex('#ffd21f')) {
+  const at = k => { const a = (k - 0.5) * 1.9, x = Math.sin(a) * len * 0.55, y = (1 - Math.cos(a)) * len * 0.55; return [c[0] + x * Math.cos(turn), c[1] + y, c[2] + x * Math.sin(turn)]; };
+  for (let i = 0; i < 6; i++) { const r = k => len * 0.13 * (0.35 + Math.sin(Math.PI * (0.08 + k * 0.84)) * 0.65); tube(d, at(i / 6), at((i + 1) / 6), r(i / 6), r((i + 1) / 6), col, 10, i === 0 || i === 5); }
+  tube(d, at(1), [at(1)[0] + Math.cos(turn) * len * 0.07, at(1)[1] + len * 0.09, at(1)[2] + Math.sin(turn) * len * 0.07], len * 0.04, len * 0.03, hex('#6b4a16'), 6);
+}
 const sledMesh = built(d => {
   box(d, [0, 0.22, 0], [0.5, 0.05, 0.8], hex('#c9862f')); for (const x of [-0.3, 0, 0.3]) box(d, [x, 0.28, 0], [0.09, 0.02, 0.78], hex('#e0a44a'));
   for (const s of [-1, 1]) { tube(d, [s * 0.42, 0.04, -0.85], [s * 0.42, 0.04, 0.8], 0.05, 0.05, hex('#c4232a'), 8); tube(d, [s * 0.42, 0.04, 0.8], [s * 0.34, 0.38, 1.05], 0.05, 0.04, hex('#c4232a'), 8); }
   tube(d, [-0.34, 0.38, 1.05], [0.34, 0.38, 1.05], 0.045, 0.045, WOOD, 8);
 });
 const lootMesh = [
-  built(d => { tube(d, [0, 0, 0], [0, 0.45, 0], 0.2, 0.2, hex('#b8bcc8'), 14, false); ball(d, [0, 0.45, 0], [0.2, 0.03, 0.2], hex('#8d92a0'), 14); tube(d, [0, 0.12, 0], [0, 0.32, 0], 0.207, 0.207, hex('#d0342c'), 14, false); }),
-  built(d => { const Y = hex('#ffd21f'); ball(d, [0, 0.22, 0], [0.32, 0.24, 0.4], Y); ball(d, [0, 0.55, 0.2], 0.22, Y); ball(d, [0, 0.52, 0.45], [0.13, 0.06, 0.13], hex('#ff7a1a')); for (const s of [-1, 1]) ball(d, [s * 0.11, 0.62, 0.38], 0.04, INK, 8); }),
-  built(d => { const C = hex('#35d8e8'), N = 6, p = i => [Math.cos(i / N * 6.28) * 0.34, 0.42, Math.sin(i / N * 6.28) * 0.34]; for (let i = 0; i < N; i++) for (const tip of [[0, 0.95, 0], [0, 0.02, 0]]) { const a = p(i), b = p(i + 1), m = norm([(a[0] + b[0]) / 2, tip[1] > 0.5 ? 0.3 : -0.3, (a[2] + b[2]) / 2]); tri(d, a, b, tip, m, m, m, C); } }),
-  built(d => { box(d, [0, 0.08, 0], [0.34, 0.08, 0.34], GOLD); tube(d, [0, 0.16, 0], [0, 0.66, 0], 0.22, 0.13, GOLD); ball(d, [0, 0.9, 0], 0.24, GOLD); for (const s of [-1, 1]) tube(d, [s * 0.14, 0.55, 0], [s * 0.42, 0.95, 0], 0.07, 0.05, GOLD, 8); }),
-  built(d => { tube(d, [0, 0, 0], [0, 0.42, 0], 0.28, 0.4, GOLD, 18, false); ball(d, [0, 0.45, 0.08], [0.48, 0.11, 0.55], GOLD, 20); box(d, [0, 0.85, -0.42], [0.42, 0.4, 0.14], GOLD); ball(d, [0, 0.54, 0.1], [0.3, 0.02, 0.36], hex('#7a5608'), 18); })
+  built(d => banana(d, [0, 0.2, 0], 0.55, 0)),
+  built(d => { for (let i = 0; i < 3; i++) banana(d, [(i - 1) * 0.1, 0.22 + (i % 2) * 0.06, (i - 1) * 0.14], 0.62, (i - 1) * 0.35); tube(d, [0.28, 0.46, -0.2], [0.34, 0.62, -0.24], 0.06, 0.05, hex('#6b4a16'), 8); }),
+  built(d => { for (let i = 0; i < 7; i++) { const a = i * 0.9; banana(d, [Math.cos(a) * 0.2, 0.22 + (i % 3) * 0.16, Math.sin(a) * 0.2], 0.62, a + 1.57); } tube(d, [0, 0.4, 0], [0, 0.95, 0], 0.07, 0.04, hex('#4e6a1c'), 8); }),
+  built(d => { box(d, [0, 0.28, 0], [0.42, 0.28, 0.34], WOOD); for (const x of [-0.3, 0.3]) box(d, [x, 0.28, 0], [0.04, 0.3, 0.36], LEATHER); for (let i = 0; i < 6; i++) banana(d, [-0.25 + i * 0.1, 0.6 + (i % 2) * 0.08, (i % 3 - 1) * 0.12], 0.55, i); }),
+  built(d => { banana(d, [0, 0.6, 0], 1.6, 0, [1.9, 1.2, 0.12]); box(d, [0, 0.08, 0], [0.5, 0.1, 0.32], hex('#77726a')); })
 ];
 /* camp: the lodge, the stall and the lift */
 const campMesh = built(d => {
@@ -332,88 +320,57 @@ function sized(W, H) {
 }
 const SUN = norm([-0.6, 0.46, 0.32]);
 
-/* ---------- drawing people ---------- */
-const eyes = new Map();          /* googly pupils swing on a spring */
+/* ---------- posing apes: the same joints as in Banana Bandits ---------- */
+const HIP = 0.6;
+function ape(out, P, root, q, own, head) {
+  const belly = chain(root, T(0, q.y, 0), RY(q.twist * 0.3), RX(q.lean)), chest = chain(belly, T(0, 0.3, 0.02), RY(q.twist * 0.7), T(0, -0.3, -0.02)), low = chain(root, T(0, q.y, 0));
+  if (!own) out.push([P.hips, chain(low, RX(q.lean * 0.4)), 0, 2], [P.torso, belly, 0, 2], [P.chest, chest, 0, 2], [P[head || 'head'], chain(chest, T(0, 0.72, -0.22), RY(q.headY), RX(q.head)), 0, 5]);
+  [-1, 1].forEach((s, i) => {
+    const sh = chain(chest, T(s * 0.56, 0.6, -0.04), RZ(s * q.a[i][1]), RX(q.a[i][0]), Sc(1, q.long, 1)), fore = chain(sh, T(0, -0.42, 0), RX(q.e[i]));
+    out.push([P.upper, sh, 0, 2], [P.fore, fore, 0, 2], [P.hand, chain(fore, T(0, -0.38, 0)), 0, 2]);
+    const hip = chain(low, T(s * 0.21, -0.04, 0.05), RZ(s * q.ls[i]), RX(q.l[i])), shin = chain(hip, T(0, -0.22, 0), RX(q.k[i]));
+    out.push([P.thigh, hip, 0, 2], [P.shin, shin, 0, 2], [P.foot, chain(shin, T(0, -0.2, 0), RX(q.an ? q.an[i] : 0)), 0, 2]);
+  });
+  return chest;
+}
+const tilts = new Map();
 function person(out, c, G, dt, own) {
-  const P = PARTS[c.col], sp = Math.hypot(c.vx, c.vz), k = c.walk * 2.6, run = c.ground && !c.sled && c.tumble <= 0 ? Math.min(1, sp / 6) : 0, air = !c.ground && c.tumble <= 0;
-  let e = eyes.get(c); if (!e) eyes.set(c, e = { x: 0, y: 0, vx: 0, vy: 0, vx0: 0, vz0: 0 });
-  const ax = c.vx - e.vx0, az = c.vz - e.vz0; e.vx0 = c.vx; e.vz0 = c.vz;
-  e.vx += (-e.x * 140 - e.vx * 5) * dt + (ax * Math.cos(c.yaw) - az * Math.sin(c.yaw)) * -0.012 + Math.sin(G.t * 9 + c.col) * run * 0.02;
-  e.vy += (-e.y * 140 - e.vy * 5) * dt - 0.004 + (c.vy || 0) * -0.0009 + Math.abs(Math.cos(k)) * run * 0.012;
-  e.x = Math.max(-0.07, Math.min(0.07, e.x + e.vx * dt * 4)); e.y = Math.max(-0.07, Math.min(0.07, e.y + e.vy * dt * 4));
-  const bob = Math.abs(Math.sin(k)) * 0.14 * run, squash = 1 + Math.sin(k * 2) * 0.07 * run + Math.sin(G.t * 2.4 + c.col * 2) * 0.015;
-  let root = chain(T(c.x, c.y + bob, c.z), RY(c.yaw));
-  if (c.tumble > 0) root = chain(root, T(0, 0.8, 0), RX(c.spin), RZ(Math.sin(c.spin * 0.7) * 0.8), T(0, -0.8, 0));
+  const P = PARTS[c.col], sp = Math.hypot(c.vx, c.vz), k = c.walk * 2.5, run = c.ground && !c.sled && c.tumble <= 0 ? Math.min(1, sp / 6) : 0, air = !c.ground && c.tumble <= 0;
+  let e = tilts.get(c); if (!e) tilts.set(c, e = { tp: 0, tr: 0 });
   /* follow the lie of the land: how steeply it climbs ahead of you, and across you */
   const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), on = c.ground && c.climb <= 0;
   const ahead = on ? Math.atan((S.height(c.x + fx * 0.7, c.z + fz * 0.7) - S.height(c.x - fx * 0.7, c.z - fz * 0.7)) / 1.4) : c.climb > 0 ? 0.9 : Math.atan((c.vy || 0) / Math.max(8, sp)) * 0.6;
   const across = on ? Math.atan((S.height(c.x + fz * 0.7, c.z - fx * 0.7) - S.height(c.x - fz * 0.7, c.z + fx * 0.7)) / 1.4) : 0;
-  e.tp = (e.tp || 0) + (Math.max(-0.75, Math.min(0.95, ahead)) - (e.tp || 0)) * Math.min(1, dt * 10); e.tr = (e.tr || 0) + (Math.max(-0.6, Math.min(0.6, across)) - (e.tr || 0)) * Math.min(1, dt * 10);
-  if (c.sled && c.tumble <= 0) root = chain(T(c.x, c.y + 0.05, c.z), RY(c.yaw), RX(-e.tp), RZ(e.tr - (c.lean || 0) * 0.22));          /* the sled lies flat on the slope */
-  else if (c.tumble <= 0) root = chain(root, RX(run * 0.18 + e.tp * (c.climb > 0 ? 0.7 : e.tp > 0 ? 1.15 : 0.8)), RZ(Math.sin(k) * 0.12 * run + e.tr * 0.25));          /* lean into the hill, lean back going down */
-  if (c.sled) { out.push([sledMesh, root]); root = chain(root, T(0, 0.04, -0.15), RX(-0.28)); }
-  const torso = chain(root, Sc(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash)));
-  if (!own) out.push([P.body, torso, 0, 2]);
-  const head = chain(root, T(0, 1.55 * squash, 0.02), RZ(Math.sin(k) * -0.16 * run + Math.sin(G.t * 1.7 + c.col) * 0.05), RX(-run * 0.12 + (c.sled ? 0.2 : 0)));
-  if (!own) out.push([P.head, head, 0, 5]);
-  const scared = c.tumble > 0 || (G.wave !== null && !c.done);
-  if (!own) for (const s of [-1, 1]) { const eye = chain(head, T(s * 0.21, 0.06, 0.46), Sc(scared ? 1.3 : 1)); out.push([eyeMesh, eye, 0.12], [pupilMesh, chain(eye, T(e.x, e.y, 0.14), Sc(scared ? 0.7 : 1))]); }
-  const open = scared ? 1.25 + Math.sin(G.t * 30) * 0.2 : c.say ? 0.9 + Math.abs(Math.sin(G.t * 16)) * 0.5 : sp > 4 ? 0.8 : 0.35;
-  if (!own) out.push([mouthMesh, chain(head, T(0, -0.29, 0.46), Sc(scared ? 1.15 : 1, open, 1))]);
-  for (const s of [-1, 1]) {
-    const flail = scared && !c.sled && !own, raise = flail ? 2.5 + Math.sin(G.t * 17 + s) * 0.7 : c.sled ? 2.3 + Math.sin(G.t * 12 + s * 2) * 0.35 : air ? 2.6 : 0.3 + run * 0.5 + Math.sin(k * 2) * 0.2 * run;
-    const climbing = c.climb > 0 && !own, reach = Math.sin(c.walk * 2.4) * s, party = G.menu && (s > 0 || c.col === 0) ? 2.3 + Math.sin(G.t * 6 + c.col * 2 + s) * 0.5 : 0;
-    out.push([P.limbArm, chain(root, T(s * 0.4, 1.08, 0), RZ(s * (party || (climbing ? 2.55 + reach * 0.45 : raise))), RX(c.sled || air || flail ? 0 : climbing ? -0.5 : own ? -0.9 - Math.sin(k) * s * 0.5 * run : -Math.sin(k) * s * 1.1 * run)), 0, 2]);
-    out.push([P.limbLeg, chain(root, T(s * 0.19, 0.46, 0), RX(c.sled ? -1.35 : air ? -0.5 * s : Math.sin(k) * s * 0.9 * run), RZ(c.tumble > 0 ? s * 0.8 : 0)), 0, 2]);
+  e.tp += (Math.max(-0.75, Math.min(0.95, ahead)) - e.tp) * Math.min(1, dt * 10); e.tr += (Math.max(-0.6, Math.min(0.6, across)) - e.tr) * Math.min(1, dt * 10);
+  const bob = Math.abs(Math.sin(k)) * 0.09 * run, breathe = Math.sin(G.t * 2.4 + c.col * 2) * 0.02;
+  let root = chain(T(c.x, c.y + bob, c.z), RY(c.yaw));
+  if (c.tumble > 0) root = chain(root, T(0, 0.8, 0), RX(c.spin), RZ(Math.sin(c.spin * 0.7) * 0.8), T(0, -0.8, 0));
+  else if (c.sled) root = chain(T(c.x, c.y + 0.05, c.z), RY(c.yaw), RX(-e.tp), RZ(e.tr - (c.lean || 0) * 0.22));
+  else root = chain(root, RX(e.tp * (c.climb > 0 ? 0.5 : e.tp > 0 ? 0.75 : 0.5)), RZ(e.tr * 0.25));
+  if (c.sled) out.push([sledMesh, root]);
+  const scared = c.tumble > 0 || (G.wave !== null && !c.done), flail = c.tumble > 0, swing = Math.sin(k);
+  const q = { y: HIP + breathe * 0.5, lean: -0.14 - run * 0.42, twist: swing * 0.16 * run, head: 0.1 + run * 0.3, headY: c.say ? Math.sin(G.t * 6) * 0.3 : Math.sin(G.t * 0.7 + c.col * 2) * 0.2 * (1 - run), long: 1,
+    a: [[0.15 - swing * 0.9 * run, 0.2], [0.15 + swing * 0.9 * run, 0.2]], e: [0.35 + run * 0.7, 0.35 + run * 0.7], l: [0.28 + swing * 0.95 * run, 0.28 - swing * 0.95 * run], k: [-0.5 - Math.max(0, -Math.cos(k)) * 1.1 * run, -0.5 - Math.max(0, Math.cos(k)) * 1.1 * run], ls: [0.14, 0.14] };
+  if (air) { q.lean = -0.25; q.a = [[2.4, 0.6], [2.4, 0.6]]; q.e = [0.3, 0.3]; q.l = [1.3, 0.5]; q.k = [-1.6, -0.9]; }
+  if (c.climb > 0 && !own) { const h = Math.sin(c.walk * 2.6), up = Math.max(0, h), dn = Math.max(0, -h); q.lean = -0.15; q.head = 0.6; q.a = [[2.2 + up * 0.8, 0.3], [2.2 + dn * 0.8, 0.3]]; q.e = [1.1 - up, 1.1 - dn]; q.l = [0.4 + dn * 1.3, 0.4 + up * 1.3]; q.k = [-0.7 - dn * 1.2, -0.7 - up * 1.2]; }
+  if (c.sled) {          /* knees up, arms out for balance */
+    const w = Math.sin(G.t * 11 + c.col) * 0.12; q.y = 0.34; q.lean = 0.1; q.head = 0.25; q.twist = -(c.lean || 0) * 0.3; q.a = [[0.9 + w, 1.3], [0.9 - w, 1.3]]; q.e = [0.35, 0.35]; q.l = [1.45, 1.45]; q.k = [-0.5, -0.5]; q.ls = [0.3, 0.3];
+    if (air) q.a = [[2.6, 0.6], [2.6, 0.6]];
   }
-  if (c.bag.length && !own) { const n = S.size(c), grow = 0.75 + n * 0.09; out.push([P.bag, chain(torso, T(0, 0.9, -0.34 - grow * 0.16), RZ(Math.sin(k) * 0.12 * run), Sc(grow)), 0, 2]); c.bag.forEach((type, i) => out.push([lootMesh[type], chain(torso, T((i % 2 ? 1 : -1) * 0.16 * (i > 0), 1.05 + grow * 0.28 + i * 0.07, -0.34 - grow * 0.18), RZ(Math.sin(i * 2.3) * 0.5), Sc(0.55))])); }
+  if (own && !c.sled) { q.a = [[1.25 - swing * 0.35 * run, 0.15], [1.25 + swing * 0.35 * run, 0.15]]; q.e = [0.7, 0.7]; }
+  if (flail) { const a = Math.sin(G.t * 17), b = Math.cos(G.t * 13); q.a = [[1.6 + a * 1.4, 1.1], [1.6 - a * 1.4, 1.1]]; q.l = [0.8 + b, 0.8 - b]; q.k = [-1, -1.3]; q.head = 0.5; }
+  if (G.menu && !own) { const w = Math.sin(G.t * 6 + c.col * 2); if (c.col === 0) { q.a = [[1.0 + Math.max(0, w) * 0.6, -0.12], [1.0 + Math.max(0, -w) * 0.6, -0.12]]; q.e = [2.1 - Math.max(0, w) * 0.6, 2.1 - Math.max(0, -w) * 0.6]; q.head = 0.35; q.y = HIP + 0.05; } else { q.a[c.col === 1 ? 0 : 1] = [2.6 + w * 0.3, 0.7]; q.e[c.col === 1 ? 0 : 1] = 0.4 + w * 0.3; } }          /* one beats their chest, the others wave */
+  const chest = ape(out, P, chain(root, RY(Math.PI), Sc(1.12)), q, own, scared ? 'bare' : 'head');
+  if (c.bag.length && !own) { const n = S.size(c), grow = 0.75 + n * 0.09; out.push([P.bag, chain(chest, T(0, 0.42, 0.34 + grow * 0.14), Sc(grow)), 0, 2]); c.bag.forEach((type, i) => out.push([lootMesh[type === 4 ? 1 : type], chain(chest, T((i % 2 ? 1 : -1) * 0.1, 0.55 + i * 0.07, 0.34 + grow * 0.18), RY(i), RZ(Math.sin(i * 2.3) * 0.5), Sc(0.55))])); }
 }
-/* ---------- the bigfoot: huge, hunched, shaggy, red-eyed, long claws ---------- */
-function fur(d, c, r, count, len, cols, seed) {
-  for (let i = 0; i < count; i++) {
-    const a = rnd(seed, i) * 6.283, b = Math.acos(2 * rnd(i, seed + 5) - 1), n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)];
-    const p = [c[0] + n[0] * r[0] * 0.96, c[1] + n[1] * r[1] * 0.96, c[2] + n[2] * r[2] * 0.96], nn = norm(n.map((v, k) => v / r[k]));
-    const side = norm(cross(nn, [0.2, 1, 0.1])), w = len * 0.2, tip = [p[0] + nn[0] * len * 0.45, p[1] + nn[1] * len * 0.45 - len * (0.6 + rnd(i, i) * 0.6), p[2] + nn[2] * len * 0.45];
-    tri(d, [p[0] - side[0] * w, p[1] - side[1] * w, p[2] - side[2] * w], [p[0] + side[0] * w, p[1] + side[1] * w, p[2] + side[2] * w], tip, nn, nn, nn, hex(cols[i % cols.length]));
-  }
-}
-const FUR = ['#4a2f1c', '#6b4528', '#33200f', '#85603a'], HIDE = hex('#2a1b12'), BONE = hex('#cdbf9a'), BLOOD = hex('#4a0c0a');
-const mass = (d, c, r, seg, count, len, seed) => { ball(d, c, r, HIDE, seg, 0.12); fur(d, c, r, count, len, FUR, seed); };
-const bigfootMesh = {
-  body: built(d => {
-    mass(d, [0, 2.0, -0.05], [0.95, 0.9, 0.75], 26, 700, 0.42, 3); mass(d, [0, 2.85, -0.2], [1.45, 0.95, 0.9], 30, 1300, 0.55, 7); mass(d, [0, 3.45, -0.35], [1.05, 0.62, 0.75], 22, 500, 0.5, 11);
-    mass(d, [0, 3.38, 0.45], [0.55, 0.55, 0.5], 22, 380, 0.3, 13);          /* the head sunk low between the shoulders */
-    ball(d, [0, 3.58, 0.82], [0.48, 0.13, 0.22], HIDE, 16);          /* a heavy brow */
-    ball(d, [0, 3.3, 0.86], [0.36, 0.3, 0.16], hex('#2b1d18'), 16);
-    ball(d, [0, 3.34, 1.02], [0.14, 0.11, 0.09], HIDE, 12);
-    ball(d, [0, 3.02, 0.92], [0.34, 0.24, 0.14], BLOOD, 18);          /* jaws open */
-    ball(d, [0, 2.8, 0.88], [0.34, 0.11, 0.2], HIDE, 14);
-    for (const x of [-0.22, -0.11, 0.01, 0.13, 0.23]) { const big = Math.abs(x) > 0.18; tube(d, [x, 3.19, 1.02], [x * 0.95, 3.19 - (big ? 0.24 : 0.11), 1.07], big ? 0.042 : 0.028, 0.002, BONE, 8, false); tube(d, [x * 0.9, 2.86, 1.04], [x * 0.9, 2.86 + (big ? 0.19 : 0.08), 1.08], big ? 0.036 : 0.024, 0.002, BONE, 8, false); }
-  }),
-  eyes: built(d => { for (const s of [-1, 1]) ball(d, [s * 0.19, 3.47, 0.94], [0.075, 0.05, 0.05], [9, 0.35, 0.1], 10); }),
-  arm: built(d => {
-    mass(d, [0, -0.45, 0], [0.48, 0.7, 0.48], 16, 320, 0.42, 17); mass(d, [0.05, -1.45, 0.14], [0.36, 0.7, 0.36], 16, 280, 0.4, 19); mass(d, [0.08, -2.2, 0.3], [0.42, 0.5, 0.42], 14, 220, 0.34, 23);
-    ball(d, [0.08, -2.62, 0.4], [0.36, 0.28, 0.34], HIDE, 14); for (let i = 0; i < 4; i++) { const x = -0.14 + i * 0.15; tube(d, [x, -2.75, 0.55], [x * 1.3, -2.98, 0.72], 0.085, 0.05, HIDE, 8); tube(d, [x * 1.3, -2.98, 0.72], [x * 1.4, -3.24, 0.66], 0.048, 0.003, BONE, 7, false); }
-  }),
-  leg: built(d => { mass(d, [0, -0.4, 0], [0.5, 0.62, 0.52], 14, 260, 0.38, 29); mass(d, [0, -1.05, -0.05], [0.32, 0.55, 0.34], 12, 160, 0.34, 31); ball(d, [0, -1.55, 0.28], [0.44, 0.2, 0.72], HIDE, 16); })
-};
-const trapMesh = built(d => { const ROPE = hex('#b08a4a'), WOODD = hex('#4a3018'); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, b = (i + 1) / 18 * 6.283; tube(d, [Math.cos(a) * 1.2, 0.12, Math.sin(a) * 1.2], [Math.cos(b) * 1.2, 0.12, Math.sin(b) * 1.2], 0.07, 0.07, ROPE, 8, false); }
-  for (let i = 0; i < 6; i++) { const a = i * 1.047; tube(d, [Math.cos(a) * 1.25, 0, Math.sin(a) * 1.25], [Math.cos(a) * 1.05, 0.75, Math.sin(a) * 1.05], 0.1, 0.03, WOODD, 8); tube(d, [Math.cos(a) * 1.2, 0.12, Math.sin(a) * 1.2], [0, 0.06, 0], 0.035, 0.035, ROPE, 6, false); } });
-const mudMesh = built(d => { for (let i = 0; i < 9; i++) ball(d, [(rnd(i, 1) - 0.5) * 4, 0.35 + rnd(i, 2) * 0.6, (rnd(i, 3) - 0.5) * 2.6], [1 + rnd(i, 4), 0.45 + rnd(i, 5) * 0.4, 0.9 + rnd(i, 6) * 0.6], hex(i % 3 ? '#3a2110' : '#5a3a1e'), 16, 0.5); });
-function yeti(out, y, G) {
-  const k = y.walk * 1.35, chasing = y.hunting, stuck = y.stuck > 0, close = chasing && y.dist < 7;
-  const hunch = stuck ? 0.15 : chasing ? 0.34 : 0.14, breathe = Math.sin(G.t * (chasing ? 7 : 2)) * 0.025;
-  const shudder = stuck ? Math.sin(G.t * 31) * 0.12 : 0;
-  const base = chain(T(y.x + shudder, y.y + Math.abs(Math.sin(k)) * (chasing ? 0.3 : 0.14), y.z), RY(y.yaw), Sc(1.18), RZ(Math.sin(k) * 0.08 + shudder * 0.5));
-  const upper = chain(base, T(0, 1.6, 0), RX(hunch + breathe), T(0, -1.6, 0));
-  out.push([bigfootMesh.body, upper, 0, 2], [bigfootMesh.eyes, upper, 0.6]);
-  const roaring = y.roar > 5.6 || close;
-  for (const s of [-1, 1]) {
-    const lift = stuck ? 1.9 + Math.sin(G.t * 19 + s * 2) * 0.9 : roaring ? 1.55 + Math.sin(G.t * 9 + s) * 0.25 : 0.22;
-    const swing = stuck ? 0 : roaring ? -0.45 : chasing ? -0.35 - Math.sin(k) * s * 0.95 : -Math.sin(k) * s * 0.45 - 0.1;
-    out.push([bigfootMesh.arm, chain(upper, T(s * 1.38, 3.15, -0.15), RZ(s * lift), RX(swing), Sc(s, 1, 1)), 0, 2]);
-    out.push([bigfootMesh.leg, chain(base, T(s * 0.55, 1.68, -0.05), RX(stuck ? 0 : Math.sin(k) * s * (chasing ? 0.85 : 0.55))), 0, 2]);
-  }
+function yeti(out, y, G) {          /* the gorilla */
+  const k = y.walk * 1.3, chasing = y.hunting, stuck = y.stuck > 0, close = chasing && y.dist < 7, roaring = !stuck && (y.roar > 5.6 || close);
+  const s = Math.sin(k), c = Math.cos(k), shudder = stuck ? Math.sin(G.t * 31) * 0.12 : 0, b = Math.sin(G.t * 1.7);
+  const q = { y: HIP + Math.abs(s) * 0.08, lean: -0.35 + b * 0.05, twist: 0, head: 0.25, headY: Math.sin(G.t * 0.8) * 0.5, long: 1.18, a: [[0.4, 0.34], [0.4, 0.34]], e: [0.2, 0.2], l: [0.45, 0.45], k: [-0.7, -0.7], ls: [0.2, 0.2] };
+  if (chasing) { q.lean = -0.8 + c * 0.1; q.head = 0.75; q.headY = 0; q.twist = s * 0.18; q.a = [[0.6 + s * 0.85, 0.25], [0.6 - s * 0.85, 0.25]]; q.e = [0.2 + Math.max(0, c) * 0.6, 0.2 + Math.max(0, -c) * 0.6]; q.l = [0.5 - s * 0.8, 0.5 + s * 0.8]; q.k = [-0.7 - Math.max(0, -c) * 0.7, -0.7 - Math.max(0, c) * 0.7]; }
+  if (roaring) { const beat = Math.sin(G.t * 19); q.lean = 0.2; q.head = 0.55; q.twist = beat * 0.12; q.a = [[0.95 + Math.max(0, beat) * 0.6, -0.12], [0.95 + Math.max(0, -beat) * 0.6, -0.12]]; q.e = [2.15 - Math.max(0, beat) * 0.6, 2.15 - Math.max(0, -beat) * 0.6]; q.l = [0.45, 0.45]; q.k = [-0.7, -0.7]; }
+  if (stuck) { const a = Math.sin(G.t * 15); q.lean = 0.1; q.a = [[2.2 + a * 0.8, 0.8], [2.2 - a * 0.8, 0.8]]; q.e = [0.6, 0.6]; q.headY = a * 0.4; }
+  ape(out, KONG, chain(T(y.x + shudder, y.y + Math.abs(s) * (chasing ? 0.3 : 0.1), y.z), RY(y.yaw + Math.PI), Sc(3.1), RZ(s * 0.05 + shudder * 0.3)), q, false, 'angry');
 }
 
 /* ---------- little flying things ---------- */
@@ -504,7 +461,7 @@ function events() {
     else if (e.k === 'roar') { tone(120, 34, 1.8, 'sawtooth', 0.32 * near, 27); tone(83, 28, 2, 'square', 0.18 * near, 19); setTimeout(() => tone(300, 70, 0.9, 'sawtooth', 0.12 * near, 40), 120); shake = Math.max(shake, near * 0.7); }
     else if (e.k === 'maul') { if (e.you) { tone(60, 25, 0.9, 'sawtooth', 0.35, 30); shake = 1.6; $('dread').style.opacity = 1; } }
     else if (e.k === 'trapset') tone(400, 200, 0.2, 'square', 0.1);
-    else if (e.k === 'trapped') { tone(800, 120, 0.4, 'square', 0.16); tone(100, 40, 1.4, 'sawtooth', 0.2, 30); msg('BIGFOOT TRAPPED!', 2); }
+    else if (e.k === 'trapped') { tone(800, 120, 0.4, 'square', 0.16); tone(100, 40, 1.4, 'sawtooth', 0.2, 30); msg('GORILLA TRAPPED!', 2); }
     else if (e.k === 'flow') tone(110, 50, 1.1, 'sawtooth', 0.14 * near, 9);
     else if (e.k === 'mud') { tone(150, 40, 0.5, 'square', 0.2 * near); puff(e.x, e.y + 0.5, e.z, 30, 8, 0.6, [0.2, 0.11, 0.05], 1, 5); if (e.you) shake = 1; }
     else if (e.k === 'land') { if (e.you) { dip = Math.min(0.55, e.hard * 0.035); shake = Math.max(shake, Math.min(0.7, e.hard * 0.04)); tone(120, 45, 0.22, 'sine', 0.3); } puff(e.x, e.y + 0.2, e.z, 16, 6, 0.55, [0.24, 0.14, 0.07], 0.7, 2); }
@@ -512,7 +469,7 @@ function events() {
     else if (e.k === 'avalanche') { msg('MUDSLIDE!!  SLED! (F)', 2.5); tone(90, 40, 1.4, 'sawtooth', 0.2); }
     else if (e.k === 'buried') { if (e.you) { scream(1); tone(120, 30, 1, 'square', 0.2); } }
     else if (e.k === 'home') { if (e.val) [0, 90, 180].forEach((d, i) => setTimeout(() => tone(600 + i * 200, 900 + i * 200, 0.12, 'square', 0.07), d)); }
-    else if (e.k === 'ride') { tone(300, 700, 0.5, 'triangle', 0.1); yaw = Math.PI; pitch = -0.1; msg(S.PEAKS[G.peak].name + ': climb to the golden prize!', 3.5); }
+    else if (e.k === 'ride') { tone(300, 700, 0.5, 'triangle', 0.1); yaw = Math.PI; pitch = -0.1; msg(S.PEAKS[G.peak].name + ': climb to the Golden Banana!', 3.5); }
     else if (e.k === 'buy') tone(700, 1400, 0.2, 'square', 0.1);
     else if (e.k === 'result') { const r = G.result; yaw = Math.PI; msg(r.buried ? 'BURIED! You lost your bag.' + (r.pals ? ' Friends made +$' + r.pals : '') : 'MADE IT! +$' + (r.sold + r.pals), 4); save(); shopKey = ''; }
   }
@@ -523,7 +480,7 @@ function hud(VP) {
   $('money').innerHTML = 'CAMP CASH <b>$' + G.money + '</b>';
   $('bag').innerHTML = run ? (G.wave === null ? '★ prize ' + Math.max(0, Math.round(S.PEAKS[G.peak].top - 10 + me.z)) + ' m up<br>' : '') + 'TRAPS ' + G.trapsLeft + '<br>' + 'BAG ' + '■'.repeat(S.size(me)) + '□'.repeat(Math.max(0, S.room(G) - S.size(me))) + '<br>$' + S.value(me) + ' · camp ' + Math.max(0, Math.round(-me.z - 14)) + ' m' : 'BASE CAMP';
   const w = $('wave'); w.style.display = run ? 'block' : 'none'; w.className = 'box' + (G.wave !== null ? ' go' : '');
-  if (run) w.textContent = G.wave === null ? (G.timer > 30 ? 'Reach the summit prize' : 'MUDSLIDE IN ' + Math.ceil(G.timer)) : 'MUDSLIDE ' + Math.max(0, Math.round(G.wave + me.z)) + ' m BEHIND YOU';
+  if (run) w.textContent = G.wave === null ? (G.timer > 30 ? 'Reach the Golden Banana' : 'MUDSLIDE IN ' + Math.ceil(G.timer)) : 'MUDSLIDE ' + Math.max(0, Math.round(G.wave + me.z)) + ' m BEHIND YOU';
   $('hint').textContent = touch ? (run ? 'left thumb moves · right side looks' : 'CLIMB to start') : run ? (me.sled ? 'A D steer · SPACE jump · A D in the air = spin · S brake · V view' : 'WASD climb · E grab · Q trap · SHIFT slide · SPACE jump · V first person') : 'click to look around · ENTER starts the climb · V first person';
   const live = new Set();
   for (const c of [me, ...G.pals]) {
@@ -571,7 +528,7 @@ function frame(dt) {
   if (now.sled && now.ground && sp > 14) shake = Math.max(shake, (sp - 14) * 0.006);
   if (fp) {
     const bob = now.ground && !now.sled ? Math.abs(Math.sin(now.walk * 2.6)) * 0.07 * Math.min(1, sp / 6) : 0;
-    const eye = [now.x + Math.sin(yaw) * 0.25, now.y + (now.sled ? 1.3 : 1.78) + bob - dip, now.z + Math.cos(yaw) * 0.25];
+    const eye = [now.x + Math.sin(yaw) * 0.25, now.y + (now.sled ? 1.25 : 1.6) + bob - dip, now.z + Math.cos(yaw) * 0.25];
     cam = eye.map(v => v + (Math.random() - 0.5) * shake * 0.08); at = [cam[0] + dir[0], cam[1] + dir[1] - (now.tumble > 0 ? Math.sin(now.spin) : 0), cam[2] + dir[2]]; camPos = cam;
   } else {
     at = [now.x, now.y + (now.sled ? 1.1 : 1.45) - dip * 0.5, now.z];
@@ -603,7 +560,7 @@ function frame(dt) {
   for (const lo of G.loot) if (!lo.got && Math.hypot(lo.x - now.x, lo.z - now.z) < 120) { const hop = lo.air > 0 ? Math.sin(lo.air * 3.14) * 2 : 0; list.push([lootMesh[lo.type], chain(T(lo.x, S.height(lo.x, lo.z) + 0.25 + Math.sin(G.t * 2.5 + lo.x) * 0.12 + hop, lo.z), RY(G.t * 1.3 + lo.x), Sc(1.15)), 0.18]); if (Math.random() < dt * 2) puff(lo.x, S.height(lo.x, lo.z) + 1, lo.z, 1, 0.6, 0.09, [1, 0.9, 0.45], 0.8, 0.8); }
   list.push([campMesh, T(0, 0, 0)]);
   list.push([flameMesh, chain(T(6, 0.2, 2), Sc(1 + Math.sin(G.t * 13) * 0.1, 1 + Math.sin(G.t * 9) * 0.25, 1)), 1.4]);
-  { const clerk = chain(T(-7.5, 0.75, -4.2)), head = chain(clerk, T(0, 1.55, 0), RZ(Math.sin(G.t * 2) * 0.12)); list.push([clerkParts.body, clerk, 0, 2], [clerkParts.head, head, 0, 5], [mouthMesh, chain(head, T(0, -0.29, 0.46), Sc(1, 0.5, 1))]); for (const d of [-1, 1]) list.push([eyeMesh, chain(head, T(d * 0.21, 0.06, 0.46)), 0.12], [pupilMesh, chain(head, T(d * 0.21, 0.05, 0.6))], [clerkParts.limbArm, chain(clerk, T(d * 0.4, 1.08, 0), RZ(d * 0.5), RX(-0.6)), 0, 2]); }
+  ape(list, clerkParts, chain(T(-7.5, 0.55, -4.2), Sc(1.12), RY(Math.PI)), { y: HIP, lean: -0.1, twist: 0, head: 0.15, headY: Math.sin(G.t * 0.7) * 0.4, long: 1, a: [[0.7, 0.3], [0.7 + Math.max(0, Math.sin(G.t * 1.3)) * 0.8, 0.3]], e: [1, 1], l: [0.3, 0.3], k: [-0.5, -0.5], ls: [0.15, 0.15] }, false, 'head');
   /* snow thrown up by sleds and feet */
   for (const c of [now, ...G.pals]) { const v = Math.hypot(c.vx, c.vz); if (!c.done && c.ground && v > 3 && Math.random() < dt * (c.sled ? 40 : 7)) puff(c.x - c.vx * 0.06, c.y + 0.15, c.z - c.vz * 0.06, c.sled ? 2 : 1, 2.5, c.sled ? 0.55 : 0.24, [0.2, 0.12, 0.06], 0.6, c.sled ? 3 : 1); }
   /* the avalanche itself: a rolling wall */
@@ -652,7 +609,7 @@ function loop(t) {
   slow = dt > 0.028 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && scale > 0.55) { scale -= 0.15; slow = 0; }
   requestAnimationFrame(loop);
 }
-window.SB = { menu: setMenu, get G() { return G; }, frame, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, keys, pressed };
+window.SB = { menu: setMenu, get G() { return G; }, frame, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, keys, pressed };
 setMenu(true);
 requestAnimationFrame(loop);
 })();
