@@ -35,7 +35,7 @@ services:
   - type: web
     name: banana-bandits
     runtime: static
-    buildCommand: rm -rf bb-site && mkdir -p bb-site && cp monkey-arena/* bb-site/
+    buildCommand: rm -rf bb-site && mkdir -p bb-site && cp monkey-arena/* bb-site/ && cp -r bandits-simple bb-site/simple
     staticPublishPath: ./bb-site
     headers:
       - path: /*

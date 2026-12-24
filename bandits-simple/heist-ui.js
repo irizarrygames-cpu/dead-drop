@@ -1,0 +1,1411 @@
+'use strict';
+/* everything you see and hear of the banana heist: the gorilla, the other chimps, the bananas,
+   the warnings on the ground, the chat and the screens. The rules are in heist.js. */
+window.HeistUI = (() => {
+  const holes = [];
+  const $ = id => document.getElementById(id), RULES = Heist.RULES;
+  const GPANT = [0.07, 0.065, 0.085];
+  /* the gorilla's wardrobe: [fur, skin], pants; faces, hats and neckwear are little models stuck on him */
+  const FURS = [[[0.085, 0.08, 0.1], [0.27, 0.25, 0.27]], [[0.42, 0.44, 0.5], [0.19, 0.18, 0.22]], [[0.82, 0.84, 0.9], [0.66, 0.46, 0.42]], [[0.2, 0.095, 0.035], [0.55, 0.36, 0.2]], [[0.45, 0.035, 0.03], [0.2, 0.07, 0.07]], [[0.035, 0.15, 0.48], [0.32, 0.56, 0.76]], [[0.09, 0.34, 0.05], [0.48, 0.62, 0.2]], [[0.23, 0.045, 0.38], [0.58, 0.36, 0.68]], [[0.55, 0.75, 0.95], [0.92, 0.96, 1]], [[0.95, 0.45, 0.65], [0.6, 0.85, 0.45]], [[0.95, 0.66, 0.02], [1, 0.88, 0.45]], [[0.32, 0.08, 0.42], [0.98, 0.45, 0.05]]];
+  const PANTSES = [GPANT, [0.55, 0.05, 0.04], [0.05, 0.2, 0.6], [0.08, 0.38, 0.1], [0.8, 0.55, 0.03], [0.85, 0.2, 0.5]];
+  /* who the computer players are when the draw picks them */
+  const BOT_LOOKS = { mikey: [4, 0, 1, 2, 1], sofia: [5, 5, 1, 3, 0], jj: [6, 3, 0, 4, 0], tbone: [3, 4, 2, 1, 1] };
+  /* chimps: their own brown first, and their team's trousers unless they pick others */
+  const CHIMP_FURS = [[[0.34, 0.17, 0.055], [0.77, 0.52, 0.22]], [[0.78, 0.47, 0.04], [0.92, 0.72, 0.42]], FURS[0], FURS[2], FURS[1], FURS[4], FURS[5], [[0.85, 0.24, 0.45], [0.95, 0.66, 0.66]], FURS[8], FURS[9], FURS[10], FURS[11]];
+  const BOT_CHIMPS = { mikey: [0, 0, 0, 2, 0], sofia: [0, 0, 0, 3, 0], jj: [0, 0, 0, 5, 0], tbone: [0, 0, 0, 0, 1] };
+  /* the shop's colours carry on the same lists, so a number means the same thing everywhere */
+  for (const q of Cosmetics.ITEMS[0]) { FURS.push([q.fur, q.skin]); CHIMP_FURS.push([q.fur, q.skin]); }
+  for (const q of Cosmetics.ITEMS[1]) PANTSES.push(q.rgb);
+  function paintChimp(l, team) { l = l || [0, 0, 0, 0, 0]; const f = CHIMP_FURS[l[0]]; paint(f[0], f[1], l[1] ? PANTSES[l[1]] : team); }
+  /* put a chimp's parts on: other eyes mean their own shades come off first */
+  function wearChimp(parts, l) {
+    if (!l) l = [0, 0, 0, 0, 0]; if (l[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare;
+    wear(parts, l, true);
+  }
+  let gorLook = cleanLook(), wardrobe = null;
+  const lookNow = () => (inMenu ? myLook() : gorLook);
+  function paintGor() { const l = lookNow(); paint(FURS[l[0]][0], FURS[l[0]][1], PANTSES[l[1]]); }
+  function wear(parts, look, chimp) {
+    const l = look || lookNow(), head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare), chest = parts.find(q => q[0] === MONKEY.chest);
+    if (head && l[2] > (chimp ? 1 : 0)) draw_(worn(2, l[2]), head[1]); if (head) { if (Season.id === 'autumn' && !chimp && !inMenu || Season.id === 'autumn' && !chimp && Menu.page === 'main') draw_(wardrobe.pumpkin, head[1]); else if (l[3]) draw_(worn(3, l[3]), head[1]); else if (!(inMenu && Menu.page === 'locker')) draw_(wardrobe.season, head[1]); } if (chest && l[4]) draw_(worn(4, l[4]), chest[1]);
+  }
+  /* a hat, glasses or something for the neck: the first few are built at the start, the shop's when first put on */
+  const shapes = new Map();
+  function worn(slot, n) {
+    const it = Cosmetics.item(slot, n); if (!it) return wardrobe[['', '', 'face', 'hat', 'neck'][slot]][n] || wardrobe.stolen;
+    const key = slot + ':' + n; let m = shapes.get(key); if (!m) shapes.set(key, m = part(s => (slot === 2 ? faceShape : slot === 3 ? hatShape : neckShape)(s, it.shape, it.rgb))); return m;
+  }
+  const dim = (c, k) => c.map(v => Math.min(1, v * k));
+  const ring = (s, x, y, z, r, thick, col, flat, k, n) => { n = n || 10; for (let i = 0; i < n; i++) { const a = i / n * 6.283, b = (i + 1) / n * 6.283, at = q => (flat ? [x + Math.sin(q) * r, y, z + Math.cos(q) * r] : [x + Math.sin(q) * r, y + Math.cos(q) * r, z]); s.limb(at(a), at(b), thick, thick, col, k || 0, 5); } };
+  function faceShape(s, shape, col) {
+    const DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85], GLASS = [0.08, 0.1, 0.16];
+    const arms = () => { for (const x of [-1, 1]) s.box([x * 0.27, 0.23, -0.17], [0.035, 0.035, 0.32], col, 4); };
+    if (shape === 'SHADES') { for (const x of [-1, 1]) { s.box([x * 0.13, 0.205, -0.325], [0.21, 0.12, 0.05], col, 4); s.box([x * 0.13, 0.2, -0.355], [0.17, 0.08, 0.012], GLASS, 4); } s.box([0, 0.25, -0.33], [0.08, 0.03, 0.04], col, 4); arms(); }
+    else if (shape === 'ROUND GLASSES') { for (const x of [-1, 1]) { ring(s, x * 0.125, 0.205, -0.345, 0.085, 0.018, col, false, 4); s.box([x * 0.125, 0.205, -0.335], [0.11, 0.11, 0.012], [0.55, 0.75, 0.85], 4); } s.box([0, 0.23, -0.34], [0.08, 0.025, 0.02], col, 4); arms(); }
+    else if (shape === 'NERD GLASSES') { for (const x of [-1, 1]) { for (const y of [0.27, 0.14]) s.box([x * 0.13, y, -0.335], [0.22, 0.035, 0.05], col, 4); for (const e of [-0.095, 0.095]) s.box([x * 0.13 + e, 0.205, -0.335], [0.035, 0.14, 0.05], col, 4); s.box([x * 0.13, 0.205, -0.33], [0.16, 0.1, 0.012], [0.7, 0.85, 0.9], 4); } s.box([0, 0.225, -0.345], [0.075, 0.06, 0.03], WHITE, 4); arms(); }
+    else if (shape === 'EYE PATCH') { s.blob([0.13, 0.205, -0.33], [0.1, 0.085, 0.04], col, 4, 8, 5); ring(s, 0, 0.245, -0.03, 0.35, 0.016, col, true, 4, 14); }
+    else if (shape === 'VISOR') { s.box([0, 0.205, -0.325], [0.46, 0.12, 0.07], DARK, 4); s.box([0, 0.21, -0.368], [0.41, 0.06, 0.012], col, 5); arms(); }
+    else if (shape === 'GOGGLES') { for (const x of [-1, 1]) { s.blob([x * 0.135, 0.22, -0.33], [0.105, 0.09, 0.07], col, 4, 9, 5); s.blob([x * 0.135, 0.22, -0.385], [0.065, 0.055, 0.025], [0.55, 0.85, 0.95], 5, 8, 4); } ring(s, 0, 0.23, -0.02, 0.355, 0.024, dim(col, 0.5), true, 0, 14); }
+    else if (shape === 'MONOCLE') { ring(s, 0.13, 0.205, -0.36, 0.095, 0.02, col, false, 4, 12); for (let i = 1; i < 7; i++) s.box([0.22 + i * 0.012, 0.2 - i * 0.04, -0.33 + i * 0.012], [0.022, 0.022, 0.022], col, 5); }
+    else if (shape === 'NINJA MASK') { s.blob([0, 0.085, -0.19], [0.25, 0.13, 0.155], col, 0, 9, 5); ring(s, 0, 0.11, 0.0, 0.33, 0.03, col, true, 0, 14); ring(s, 0, 0.33, 0.02, 0.305, 0.028, dim(col, 0.7), true, 0, 14); }
+    else { for (const x of [-1, 1]) { for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; s.limb([x * 0.14, 0.205, -0.355], [x * 0.14 + Math.sin(a) * 0.125, 0.205 + Math.cos(a) * 0.125, -0.355], 0.055, 0.008, col, 4, 4); } s.blob([x * 0.14, 0.205, -0.36], [0.045, 0.045, 0.02], GLASS, 4, 7, 4); } arms(); }
+  }
+  function hatShape(s, shape, col) {
+    const DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85], GOLD = [1, 0.76, 0.08], dark = dim(col, 0.55);
+    if (shape === 'CAP' || shape === 'PROPELLER CAP') {
+      s.blob([0, 0.42, 0.05], [0.27, 0.17, 0.27], col, 0, 10, 5); s.box([0, 0.44, -0.3], [0.32, 0.045, 0.22], dark); s.blob([0, 0.59, 0.05], [0.04, 0.03, 0.04], WHITE, 0, 6, 4);
+      if (shape === 'PROPELLER CAP') { s.limb([0, 0.58, 0.05], [0, 0.72, 0.05], 0.018, 0.018, DARK, 0, 5); s.box([0.14, 0.72, 0.05], [0.24, 0.018, 0.08], GOLD); s.box([-0.14, 0.72, 0.05], [0.24, 0.018, 0.08], [0.1, 0.75, 1]); }
+    } else if (shape === 'BEANIE') { s.blob([0, 0.45, 0.04], [0.29, 0.22, 0.29], col, 0, 11, 6); ring(s, 0, 0.42, 0.04, 0.275, 0.045, dark, true, 0, 14); s.blob([0, 0.7, 0.04], [0.085, 0.085, 0.085], WHITE, 0, 7, 5); }
+    else if (shape === 'PARTY HAT') { s.limb([0, 0.44, 0.03], [0, 0.95, 0.03], 0.19, 0.006, col, 0, 10); ring(s, 0, 0.6, 0.03, 0.135, 0.02, WHITE, true); s.blob([0, 0.96, 0.03], [0.065, 0.065, 0.065], GOLD, 5, 7, 5); }
+    else if (shape === 'HEADPHONES') { const P = [[-0.37, 0.22], [-0.33, 0.43], [-0.19, 0.54], [0, 0.57], [0.19, 0.54], [0.33, 0.43], [0.37, 0.22]]; for (let i = 0; i < 6; i++) s.limb([P[i][0], P[i][1], 0.02], [P[i + 1][0], P[i + 1][1], 0.02], 0.042, 0.042, DARK, 0, 6); for (const x of [-1, 1]) { s.blob([x * 0.37, 0.18, 0.02], [0.095, 0.15, 0.13], col, 0, 9, 6); s.blob([x * 0.45, 0.18, 0.02], [0.03, 0.06, 0.055], WHITE, 5, 7, 4); } }
+    else if (shape === 'TOP HAT') { s.limb([0, 0.45, 0.03], [0, 0.49, 0.03], 0.34, 0.34, col, 0, 14); s.limb([0, 0.49, 0.03], [0, 0.9, 0.03], 0.2, 0.22, col, 0, 12); ring(s, 0, 0.55, 0.03, 0.205, 0.03, GOLD, true, 4, 12); s.blob([0, 0.9, 0.03], [0.21, 0.015, 0.21], dark, 0, 12, 3); }
+    else if (shape === 'COWBOY HAT') { s.limb([0, 0.45, 0.03], [0, 0.48, 0.03], 0.44, 0.44, col, 0, 16); for (const x of [-1, 1]) s.box([x * 0.42, 0.52, 0.03], [0.09, 0.05, 0.42], col); s.limb([0, 0.48, 0.03], [0, 0.72, 0.03], 0.23, 0.18, col, 0, 10); s.blob([0, 0.72, 0.03], [0.18, 0.05, 0.18], dark, 0, 10, 4); ring(s, 0, 0.52, 0.03, 0.23, 0.028, DARK, true, 0, 12); }
+    else if (shape === 'CHEF HAT') { s.limb([0, 0.44, 0.03], [0, 0.68, 0.03], 0.23, 0.22, col, 0, 12); for (let i = 0; i < 5; i++) { const a = i * 1.257; s.blob([Math.sin(a) * 0.14, 0.76, 0.03 + Math.cos(a) * 0.14], [0.14, 0.12, 0.14], col, 0, 8, 5); } s.blob([0, 0.82, 0.03], [0.16, 0.12, 0.16], col, 0, 8, 5); ring(s, 0, 0.47, 0.03, 0.232, 0.022, WHITE, true, 0, 12); }
+    else if (shape === 'MOHAWK') { for (let i = 0; i < 7; i++) { const z = -0.2 + i * 0.085, h = 0.14 + Math.sin(i / 6 * 3.1416) * 0.2, y = 0.45 + Math.sin(i / 6 * 3.1416) * 0.08; s.limb([0, y, z], [0, y + h, z + 0.05], 0.06, 0.006, col, 0, 5); } }
+    else if (shape === 'BUNNY EARS') { for (const x of [-1, 1]) { s.blob([x * 0.14, 0.76, 0.05], [0.075, 0.27, 0.05], col, 0, 9, 7); s.blob([x * 0.14, 0.76, 0.0], [0.038, 0.2, 0.02], [1, 0.5, 0.65], 0, 7, 6); } ring(s, 0, 0.44, 0.04, 0.24, 0.022, dark, true, 0, 12); }
+    else if (shape === 'HORNS') { for (const x of [-1, 1]) { s.limb([x * 0.15, 0.4, 0.02], [x * 0.36, 0.52, 0.02], 0.095, 0.07, col, 0, 7); s.limb([x * 0.36, 0.52, 0.02], [x * 0.41, 0.72, -0.02], 0.07, 0.04, col, 0, 7); s.limb([x * 0.41, 0.72, -0.02], [x * 0.35, 0.86, -0.08], 0.04, 0.008, WHITE, 0, 6); } }
+    else if (shape === 'ANTENNAE') { for (const x of [-1, 1]) { s.limb([x * 0.12, 0.44, 0.02], [x * 0.24, 0.84, -0.04], 0.022, 0.016, DARK, 0, 5); s.blob([x * 0.25, 0.88, -0.045], [0.08, 0.08, 0.08], col, 5, 8, 6); } }
+    else if (shape === 'WIZARD HAT') { s.limb([0, 0.45, 0.03], [0, 0.48, 0.03], 0.4, 0.4, dark, 0, 14); s.limb([0, 0.48, 0.03], [0.04, 0.88, 0.05], 0.25, 0.11, col, 0, 10); s.limb([0.04, 0.88, 0.05], [0.17, 1.12, 0.12], 0.11, 0.006, col, 0, 8); for (const [x, y, z] of [[-0.12, 0.6, -0.18], [0.13, 0.72, -0.11], [-0.02, 0.86, -0.1]]) s.box([x, y, z], [0.055, 0.055, 0.03], GOLD, 5); ring(s, 0, 0.51, 0.03, 0.25, 0.022, GOLD, true, 4, 12); }
+    else if (shape === 'CROWN') { const R = 0.2; ring(s, 0, 0.45, 0.03, R, 0.05, col, true, 0, 10); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, x = Math.sin(a) * R, z = 0.03 + Math.cos(a) * R; s.limb([x, 0.45, z], [x, 0.66, z], 0.055, 0.008, col, 0, 6); s.blob([x, 0.67, z], [0.035, 0.035, 0.035], WHITE, 5, 6, 4); } s.box([0, 0.46, 0.03 - R - 0.045], [0.07, 0.065, 0.025], [0.95, 0.08, 0.12], 5); }
+    else { ring(s, 0, 0.82, 0.03, 0.25, 0.036, col, true, 5, 18); }          /* halo */
+  }
+  function neckShape(s, shape, col) {
+    const DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85], GOLD = [1, 0.76, 0.08], dark = dim(col, 0.6);
+    if (shape === 'CHAIN') { for (let i = 0; i <= 14; i++) { const k = i / 7 - 1; s.box([k * 0.31, 0.5 + k * k * 0.34, -0.43 + k * k * 0.1], [0.07, 0.065, 0.06], col, 4); } s.box([0, 0.37, -0.44], [0.17, 0.19, 0.05], col, 4); s.box([0, 0.37, -0.47], [0.05, 0.11, 0.01], WHITE, 5); }
+    else if (shape === 'TIE') { s.box([0, 0.63, -0.43], [0.14, 0.1, 0.09], col); s.limb([0, 0.59, -0.445], [0, 0.3, -0.46], 0.05, 0.11, col, 0, 4); s.limb([0, 0.3, -0.46], [0, 0.17, -0.43], 0.11, 0.008, col, 0, 4); s.box([0, 0.44, -0.545], [0.1, 0.035, 0.015], GOLD, 4); for (const x of [-1, 1]) s.box([x * 0.11, 0.66, -0.42], [0.1, 0.07, 0.05], WHITE); }
+    else if (shape === 'BOW TIE') { for (const x of [-1, 1]) { s.limb([x * 0.02, 0.62, -0.455], [x * 0.2, 0.62, -0.44], 0.03, 0.095, col, 0, 4); s.limb([x * 0.2, 0.62, -0.44], [x * 0.215, 0.62, -0.438], 0.095, 0.006, dark, 0, 4); } s.box([0, 0.62, -0.47], [0.085, 0.085, 0.06], dark); }
+    else if (shape === 'SCARF') { for (let i = 0; i <= 12; i++) { const k = i / 6 - 1; s.blob([k * 0.34, 0.66 + k * k * 0.16, -0.38 + k * k * 0.22], [0.085, 0.09, 0.085], i % 2 ? col : dark, 0, 7, 4); } s.box([0.15, 0.43, -0.45], [0.14, 0.36, 0.05], col); for (const y of [0.34, 0.44, 0.54]) s.box([0.15, y, -0.479], [0.145, 0.03, 0.012], WHITE); }
+    else { for (const x of [-1, 1]) s.limb([x * 0.2, 0.74, -0.37], [x * 0.02, 0.47, -0.46], 0.032, 0.032, col, 0, 4); s.limb([0, 0.37, -0.45], [0, 0.37, -0.49], 0.12, 0.12, GOLD, 4, 12); s.box([0, 0.37, -0.498], [0.05, 0.05, 0.012], DARK, 4); }          /* medal */
+  }
+  /* pets: little friends that trot or flutter after whoever has one */
+  const petShapes = new Map(), pets = new Map(), FLIES = ['PARROT', 'BEE', 'BAT', 'GHOST PAL', 'BABY DRAGON'];
+  function petShape(s, name) {
+    const K = [0.03, 0.03, 0.04], W = [0.95, 0.94, 0.9], R = [0.85, 0.07, 0.04], O = [1, 0.45, 0.02], Y = [1, 0.8, 0.05], G = [0.12, 0.55, 0.1], B = [0.05, 0.25, 0.8], P = [1, 0.45, 0.55], GOLD = [1, 0.7, 0.03];
+    const eyes = (y, z, x, r) => { for (const k of [-1, 1]) { s.blob([k * x, y, z], [r, r, r * 0.6], W, 4, 7, 5); s.blob([k * x, y, z - r * 0.55], [r * 0.5, r * 0.55, r * 0.4], K, 4, 6, 4); } };
+    const legs = (col, x, z, h) => { for (const a of [-1, 1]) for (const b of [-1, 1]) s.limb([a * x, h, b * z], [a * x * 1.15, 0, b * z * 1.1], 0.05, 0.045, col, 0, 6); };
+    if (name === 'CRAB') { s.blob([0, 0.22, 0], [0.32, 0.16, 0.24], R, 0, 10, 6); eyes(0.42, -0.16, 0.11, 0.055); for (const k of [-1, 1]) { s.limb([k * 0.11, 0.3, -0.14], [k * 0.11, 0.4, -0.16], 0.022, 0.022, R, 0, 5); s.limb([k * 0.24, 0.22, -0.08], [k * 0.44, 0.28, -0.22], 0.05, 0.04, R, 0, 6); s.blob([k * 0.48, 0.32, -0.27], [0.11, 0.09, 0.09], R, 0, 7, 5); for (let i = 0; i < 3; i++) s.limb([k * 0.2, 0.16, i * 0.09 - 0.04], [k * 0.46, 0, i * 0.13 - 0.05], 0.028, 0.02, R, 0, 5); } }
+    else if (name === 'DUCK') { s.blob([0, 0.28, 0.06], [0.22, 0.2, 0.3], Y, 0, 10, 7); s.blob([0, 0.55, -0.14], [0.16, 0.16, 0.16], Y, 0, 9, 7); s.box([0, 0.52, -0.33], [0.14, 0.05, 0.14], O); eyes(0.6, -0.27, 0.07, 0.035); s.limb([0, 0.34, 0.3], [0, 0.46, 0.4], 0.08, 0.01, Y, 0, 6); for (const k of [-1, 1]) { s.box([k * 0.09, 0.02, -0.02], [0.1, 0.03, 0.16], O); s.limb([k * 0.09, 0.14, 0.02], [k * 0.09, 0.02, 0], 0.025, 0.025, O, 0, 5); s.blob([k * 0.21, 0.3, 0.1], [0.05, 0.11, 0.19], Y, 0, 7, 5); } }
+    else if (name === 'FROG') { s.blob([0, 0.22, 0.02], [0.27, 0.2, 0.28], G, 0, 10, 7); for (const k of [-1, 1]) { s.blob([k * 0.13, 0.43, -0.1], [0.085, 0.085, 0.085], G, 0, 8, 6); s.blob([k * 0.27, 0.11, 0.14], [0.09, 0.1, 0.17], G, 0, 7, 5); s.box([k * 0.2, 0.02, -0.18], [0.12, 0.04, 0.14], G); } eyes(0.45, -0.17, 0.13, 0.05); s.box([0, 0.2, -0.27], [0.24, 0.025, 0.02], K); s.blob([0, 0.13, -0.16], [0.17, 0.08, 0.13], [0.75, 0.85, 0.35], 0, 8, 5); }
+    else if (name === 'SNAIL') { s.blob([0, 0.1, -0.04], [0.11, 0.09, 0.34], [0.8, 0.65, 0.3], 0, 9, 6); s.blob([0, 0.32, 0.1], [0.13, 0.24, 0.24], [0.55, 0.12, 0.6], 0, 10, 8); s.blob([0.1, 0.32, 0.1], [0.05, 0.13, 0.13], P, 0, 8, 6); s.blob([-0.1, 0.32, 0.1], [0.05, 0.13, 0.13], P, 0, 8, 6); for (const k of [-1, 1]) s.limb([k * 0.06, 0.16, -0.3], [k * 0.11, 0.42, -0.38], 0.02, 0.018, [0.8, 0.65, 0.3], 0, 5); eyes(0.45, -0.39, 0.11, 0.04); }
+    else if (name === 'PIGLET') { s.blob([0, 0.3, 0.06], [0.23, 0.2, 0.31], P, 0, 10, 7); s.blob([0, 0.42, -0.24], [0.17, 0.16, 0.15], P, 0, 9, 7); s.blob([0, 0.39, -0.39], [0.075, 0.055, 0.04], [0.95, 0.3, 0.42], 0, 8, 5); for (const k of [-1, 1]) { s.limb([k * 0.1, 0.54, -0.22], [k * 0.17, 0.68, -0.22], 0.06, 0.008, P, 0, 5); s.box([k * 0.025, 0.39, -0.43], [0.022, 0.03, 0.012], K); } eyes(0.47, -0.36, 0.08, 0.035); legs(P, 0.13, 0.17, 0.2); s.limb([0, 0.36, 0.36], [0.06, 0.46, 0.42], 0.025, 0.012, P, 0, 5); }
+    else if (name === 'TURTLE') { s.blob([0, 0.26, 0.04], [0.3, 0.17, 0.34], [0.05, 0.32, 0.12], 0, 12, 7); s.blob([0, 0.33, 0.04], [0.18, 0.13, 0.21], [0.35, 0.6, 0.1], 0, 9, 6); s.blob([0, 0.26, -0.37], [0.12, 0.11, 0.13], [0.45, 0.7, 0.25], 0, 9, 6); eyes(0.31, -0.47, 0.055, 0.032); legs([0.45, 0.7, 0.25], 0.2, 0.19, 0.17); }
+    else if (name === 'PARROT') { s.blob([0, 0, 0], [0.15, 0.2, 0.16], R, 0, 9, 7); s.blob([0, 0.24, -0.06], [0.13, 0.13, 0.13], R, 0, 9, 7); s.limb([0, 0.23, -0.17], [0, 0.14, -0.26], 0.06, 0.008, Y, 0, 6); eyes(0.27, -0.16, 0.065, 0.032); for (const k of [-1, 1]) { s.box([k * 0.27, 0.05, 0.03], [0.26, 0.035, 0.18], B); s.box([k * 0.44, 0.04, 0.06], [0.12, 0.03, 0.14], Y); } s.limb([0, -0.12, 0.1], [0, -0.38, 0.3], 0.06, 0.02, B, 0, 6); }
+    else if (name === 'PENGUIN') { s.blob([0, 0.34, 0], [0.2, 0.3, 0.19], K, 0, 10, 8); s.blob([0, 0.31, -0.09], [0.14, 0.23, 0.12], W, 0, 9, 7); s.limb([0, 0.49, -0.17], [0, 0.46, -0.3], 0.05, 0.008, O, 0, 6); eyes(0.55, -0.16, 0.065, 0.035); for (const k of [-1, 1]) { s.limb([k * 0.18, 0.4, 0], [k * 0.3, 0.2, 0.02], 0.055, 0.02, K, 0, 6); s.box([k * 0.09, 0.03, -0.07], [0.12, 0.045, 0.17], O); } }
+    else if (name === 'BEE') { s.blob([0, 0, 0.02], [0.17, 0.16, 0.23], Y, 0, 10, 8); for (const z of [0.03, 0.14]) s.blob([0, 0, z], [0.176, 0.166, 0.035], K, 0, 10, 3); s.limb([0, -0.02, 0.23], [0, -0.04, 0.34], 0.04, 0.004, K, 0, 5); eyes(0.05, -0.19, 0.08, 0.05); for (const k of [-1, 1]) { s.blob([k * 0.18, 0.18, 0.02], [0.17, 0.03, 0.11], [0.8, 0.93, 1], 5, 9, 4); s.limb([k * 0.06, 0.12, -0.16], [k * 0.13, 0.28, -0.24], 0.012, 0.012, K, 0, 4); s.blob([k * 0.13, 0.29, -0.245], [0.03, 0.03, 0.03], K, 4, 5, 4); } }
+    else if (name === 'BAT') { const V = [0.22, 0.08, 0.32]; s.blob([0, 0, 0], [0.14, 0.17, 0.13], V, 0, 9, 7); for (const k of [-1, 1]) { s.limb([k * 0.08, 0.13, 0], [k * 0.16, 0.34, 0], 0.06, 0.006, V, 0, 4); s.box([k * 0.28, 0.06, 0.02], [0.3, 0.02, 0.17], V); s.box([k * 0.48, 0.01, 0.03], [0.14, 0.02, 0.12], V); s.limb([k * 0.035, -0.04, -0.13], [k * 0.035, -0.1, -0.135], 0.018, 0.002, W, 0, 4); } for (const k of [-1, 1]) s.blob([k * 0.055, 0.05, -0.12], [0.038, 0.038, 0.025], Y, 5, 6, 4); }
+    else if (name === 'GHOST PAL') { const C = [0.82, 0.95, 1]; s.blob([0, 0.08, 0], [0.2, 0.23, 0.18], C, 5, 11, 8); for (let i = 0; i < 4; i++) s.blob([(i - 1.5) * 0.1, -0.14, 0], [0.055, 0.11, 0.08], C, 5, 6, 5); for (const k of [-1, 1]) { s.blob([k * 0.075, 0.13, -0.17], [0.036, 0.05, 0.025], K, 4, 6, 5); s.blob([k * 0.23, 0.0, -0.03], [0.07, 0.05, 0.05], C, 5, 6, 4); } s.blob([0, 0.02, -0.18], [0.035, 0.045, 0.02], K, 4, 6, 4); }
+    else if (name === 'ROBOT') { const S = [0.45, 0.52, 0.62]; s.box([0, 0.3, 0], [0.36, 0.3, 0.26], S); s.box([0, 0.6, -0.02], [0.3, 0.22, 0.24], S); for (const k of [-1, 1]) { s.box([k * 0.07, 0.62, -0.15], [0.075, 0.06, 0.02], [0.1, 1, 0.9], 5); s.box([k * 0.23, 0.3, 0], [0.07, 0.22, 0.09], S); s.box([k * 0.1, 0.06, 0], [0.11, 0.14, 0.15], K); } s.limb([0, 0.7, 0], [0, 0.86, 0], 0.014, 0.014, K, 0, 4); s.blob([0, 0.88, 0], [0.045, 0.045, 0.045], R, 5, 6, 5); s.box([0, 0.31, -0.14], [0.14, 0.1, 0.02], Y, 5); }
+    else if (name === 'BABY DRAGON') { const D = [0.08, 0.5, 0.28]; s.blob([0, 0, 0.03], [0.17, 0.17, 0.24], D, 0, 10, 8); s.blob([0, 0.2, -0.2], [0.14, 0.13, 0.15], D, 0, 9, 7); s.blob([0, 0.16, -0.34], [0.09, 0.065, 0.08], D, 0, 8, 6); eyes(0.26, -0.3, 0.07, 0.036); for (const k of [-1, 1]) { s.limb([k * 0.07, 0.3, -0.16], [k * 0.13, 0.46, -0.08], 0.035, 0.004, Y, 0, 5); s.box([k * 0.3, 0.16, 0.08], [0.3, 0.025, 0.2], O); s.box([k * 0.49, 0.22, 0.1], [0.12, 0.02, 0.14], R); } s.limb([0, -0.02, 0.24], [0, -0.14, 0.5], 0.08, 0.012, D, 0, 6); s.blob([0, -0.07, -0.05], [0.13, 0.11, 0.18], [0.95, 0.85, 0.35], 0, 8, 6); }
+    else { s.blob([0, 0.28, 0], [0.18, 0.2, 0.15], GOLD, 4, 9, 7); s.blob([0, 0.56, -0.03], [0.17, 0.16, 0.15], GOLD, 4, 9, 7); s.blob([0, 0.53, -0.15], [0.11, 0.09, 0.06], [1, 0.88, 0.45], 4, 8, 6); eyes(0.61, -0.165, 0.055, 0.03); for (const k of [-1, 1]) { s.blob([k * 0.18, 0.6, 0], [0.065, 0.075, 0.035], GOLD, 4, 7, 5); s.limb([k * 0.15, 0.36, -0.02], [k * 0.26, 0.12, -0.1], 0.05, 0.045, GOLD, 4, 6); s.limb([k * 0.09, 0.18, 0.02], [k * 0.11, 0.02, -0.02], 0.06, 0.055, GOLD, 4, 6); } s.limb([0, 0.2, 0.13], [0, 0.36, 0.4], 0.035, 0.03, GOLD, 4, 5); s.limb([0, 0.36, 0.4], [0, 0.55, 0.34], 0.03, 0.02, GOLD, 4, 5); }
+  }
+  function drawPet(id, n, pos, face, size, dt, look) {
+    const it = Cosmetics.PETS[n]; if (!it || !n) return;
+    let m = petShapes.get(n); if (!m) petShapes.set(n, m = part(s => petShape(s, it.name)));
+    const flies = FLIES.includes(it.name), fx = -Math.sin(face), fz = -Math.cos(face), far = 0.8 + size * 0.5;
+    const tx = pos[0] - fx * far + Math.cos(face) * far * 0.8, tz = pos[2] - fz * far - Math.sin(face) * far * 0.8;
+    let q = pets.get(id); if (!q || Math.hypot(q.x - tx, q.z - tz) > 10) pets.set(id, q = { x: tx, y: pos[1], z: tz, a: face, hop: 0 });
+    const k = 1 - Math.exp(-5 * Math.min(0.1, dt)), dx = (tx - q.x) * k, dz = (tz - q.z) * k, going = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
+    q.x += dx; q.z += dz;
+    const ground = Arena.floorAt(H.L, q.x, q.z, pos[1] + 1.2).y, want = flies ? pos[1] + 1.35 * size + 0.3 + Math.sin(clock * 4 + q.x) * 0.14 : ground;
+    q.y += (want - q.y) * (1 - Math.exp(-(flies ? 7 : 14) * Math.min(0.1, dt)));
+    q.hop = !flies && going > 1.2 ? q.hop + dt * 11 : 0;
+    const to = going > 1.2 ? Math.atan2(-dx, -dz) : look === undefined ? face : look; q.a += Math.atan2(Math.sin(to - q.a), Math.cos(to - q.a)) * k;
+    const sz = 0.9 * size;
+    draw_(m, chain(trans(q.x, q.y + (flies ? 0 : Math.abs(Math.sin(q.hop)) * 0.22 * size), q.z), ry(q.a), rz(flies ? Math.sin(clock * 14) * 0.12 : Math.sin(q.hop) * 0.08), scale(sz, sz, sz)));
+  }
+  /* hide and seek: the things a chimp can be. Real ones and disguised ones are the very same shapes */
+  let propShapes = null;
+  const propsOf = () => propShapes || (propShapes = [
+    part(s => { const W = [0.42, 0.22, 0.07], B = [0.12, 0.12, 0.14]; s.limb([0, 0, 0], [0, 0.6, 0], 0.55, 0.68, W, 0, 10); s.limb([0, 0.6, 0], [0, 1.2, 0], 0.68, 0.55, W, 0, 10); for (const y of [0.22, 0.98]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.66, 0.66, B, 0, 10); s.blob([0, 1.2, 0], [0.52, 0.03, 0.52], [0.32, 0.16, 0.05], 0, 10, 3); }),
+    part(s => { const G1 = [0.07, 0.33, 0.06], G2 = [0.16, 0.5, 0.08]; s.blob([0, 0.55, 0], [0.75, 0.62, 0.75], G1, 3, 10, 7, 0.18, Math.random); for (let i = 0; i < 5; i++) { const a = i * 1.257; s.blob([Math.cos(a) * 0.45, 0.45 + (i % 2) * 0.28, Math.sin(a) * 0.45], [0.42, 0.36, 0.42], i % 2 ? G2 : G1, 3, 8, 5, 0.15, Math.random); } }),
+    part(s => { const R = [0.33, 0.35, 0.4]; s.blob([0, 0.45, 0], [0.82, 0.62, 0.7], R, 0, 8, 6, 0.25, Math.random); s.blob([0.4, 0.3, 0.3], [0.4, 0.33, 0.38], [0.42, 0.44, 0.48], 0, 7, 5, 0.2, Math.random); }),
+    part(s => { const W = [0.55, 0.32, 0.1], D = [0.32, 0.17, 0.05]; s.box([0, 0.55, 0], [1.1, 1.1, 1.1], W, 2); for (const y of [0.08, 1.02]) for (const e of [-1, 1]) { s.box([0, y, e * 0.55], [1.16, 0.14, 0.04], D); s.box([e * 0.55, y, 0], [0.04, 0.14, 1.16], D); } for (const e of [-1, 1]) { s.limb([-0.45, 0.14, e * 0.57], [0.45, 0.96, e * 0.57], 0.05, 0.05, D, 0, 4); s.limb([e * 0.57, 0.14, -0.45], [e * 0.57, 0.96, 0.45], 0.05, 0.05, D, 0, 4); } }),
+    part(s => { const G3 = [0.06, 0.36, 0.14]; s.limb([0, 0, 0], [0, 1.5, 0], 0.32, 0.3, G3, 0, 9); s.blob([0, 1.5, 0], [0.3, 0.22, 0.3], G3, 0, 9, 5); for (const e of [-1, 1]) { s.limb([e * 0.25, 0.6 + (e > 0 ? 0.2 : 0), 0], [e * 0.6, 0.65 + (e > 0 ? 0.2 : 0), 0], 0.15, 0.14, G3, 0, 7); s.limb([e * 0.6, 0.65 + (e > 0 ? 0.2 : 0), 0], [e * 0.6, 1.15 + (e > 0 ? 0.2 : 0), 0], 0.14, 0.12, G3, 0, 7); } s.blob([0, 1.72, 0], [0.1, 0.09, 0.1], [1, 0.4, 0.6], 0, 7, 4); }),
+    part(s => { s.limb([0, 0, 0], [0, 0.8, 0], 0.26, 0.2, [0.93, 0.88, 0.75], 0, 9); s.blob([0, 0.92, 0], [0.8, 0.42, 0.8], [0.85, 0.06, 0.04], 0, 12, 7); for (const [x, y, z] of [[0.35, 1.22, 0.2], [-0.3, 1.24, -0.25], [0.05, 1.33, -0.05], [-0.45, 1.1, 0.35], [0.42, 1.1, -0.38]]) s.blob([x, y, z], [0.11, 0.06, 0.11], [0.97, 0.96, 0.9], 0, 7, 4); })]);
+  const drawProp = (kind, pos, turn) => draw_(propsOf()[kind], chain(trans(pos[0], pos[1], pos[2]), ry(turn || 0)));
+  /* what gives off light just now: [x, y, z, reach, r, g, b] */
+  function lights() {
+    if (!H) return [];
+    const out = [], t = performance.now() / 1000, p = H.pile, flicker = 0.92 + Math.sin(t * 7) * 0.05 + Math.sin(t * 13.7) * 0.03;
+    if (!Modes.hiding(H)) out.push([p[0], p[1] + 2.2, p[2], 13, 0.55 * flicker, 0.4 * flicker, 0.06]);
+    if (!inMenu && !Modes.hiding(H)) out.push([H.home[0], H.home[1] + 2.5, H.home[2], 10, 0.08, 0.45, 0.16]);
+    for (const c of H.crates) out.push([c.pos[0], c.pos[1] + 1.6, c.pos[2], 7, c.who === 'g' ? 0.6 : 0.5, c.who === 'g' ? 0.08 : 0.36, c.who === 'g' ? 0.05 : 0.08]);
+    for (const q of bursts) { const k = Math.max(0, 1 - q.t / 0.9); out.push([q.pos[0], q.pos[1] + 1.5, q.pos[2], 6 + 5 * q.big, q.rgb.rgb[0] * k, q.rgb.rgb[1] * k, q.rgb.rgb[2] * k]); }
+    return out;
+  }
+  function makeWardrobe() {
+    const GOLD = [1, 0.76, 0.08], RED = [0.8, 0.07, 0.05], DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85];
+    const lens = (frame, glass) => part(s => { for (const x of [-1, 1]) { s.box([x * 0.13, 0.205, -0.325], [0.21, 0.12, 0.05], frame, 4); s.box([x * 0.13, 0.2, -0.355], [0.17, 0.08, 0.012], glass, 4); s.box([x * 0.27, 0.24, -0.17], [0.04, 0.04, 0.32], frame, 4); } s.box([0, 0.25, -0.33], [0.08, 0.035, 0.035], frame, 4); });
+    return {
+      pumpkin: part(s => { s.blob([0, 0.22, -0.02], [0.46, 0.4, 0.46], [1, 0.46, 0.03], 0, 12, 8); s.limb([0, 0.58, 0], [0.07, 0.76, 0.03], 0.07, 0.04, [0.12, 0.4, 0.1], 0, 6); for (const k of [-1, 1]) s.box([k * 0.16, 0.3, -0.47], [0.12, 0.1, 0.03], [1, 0.95, 0.25], 5); for (let i = -2; i <= 2; i++) s.box([i * 0.08, 0.1 + (i % 2) * 0.04, -0.47], [0.07, 0.07, 0.03], [1, 0.95, 0.25], 5); }),
+      season: part(s => Season.hat(s)),
+      stolen: part(s => { s.limb([0, 0.62, 0.03], [0, 0.72, 0.03], 0.3, 0.29, [0.8, 0.05, 0.05], 0, 9); s.limb([0, 0.7, 0.03], [0, 1.05, 0.03], 0.17, 0.15, [0.08, 0.06, 0.1], 0, 9); s.box([0, 0.78, -0.13], [0.34, 0.08, 0.04], [1, 0.8, 0.1], 5); }),
+      face: [null, lens(DARK, [0.08, 0.1, 0.16]), lens(GOLD, [0.35, 0.16, 0.02]), part(s => { s.box([0, 0.205, -0.325], [0.44, 0.1, 0.07], DARK, 4); s.box([0, 0.21, -0.366], [0.39, 0.04, 0.012], [0.1, 1, 0.9], 4); for (const x of [-1, 1]) s.box([x * 0.27, 0.22, -0.17], [0.035, 0.04, 0.32], DARK, 4); })],
+      hat: [null,
+        /* crown: a gold band sat down on the head, five points and jewels */
+        part(s => { const R = 0.2; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283, at = (q, y) => [Math.sin(q) * R, y, 0.03 + Math.cos(q) * R]; s.limb(at(a, 0.45), at(b, 0.45), 0.05, 0.05, GOLD, 0, 5); if (i % 2 === 0) { s.limb(at(a, 0.45), at(a, 0.63), 0.052, 0.008, GOLD, 0, 5); s.blob(at(a, 0.64), [0.028, 0.028, 0.028], i % 4 ? WHITE : RED, 4, 6, 4); } } s.box([0, 0.45, -0.215], [0.07, 0.065, 0.03], RED, 4); }),
+        /* cap: a rounded crown pulled down, the peak out front */
+        part(s => { s.blob([0, 0.42, 0.05], [0.27, 0.17, 0.27], RED, 0, 10, 5); s.box([0, 0.44, -0.3], [0.32, 0.045, 0.22], [0.55, 0.03, 0.02]); s.blob([0, 0.59, 0.05], [0.04, 0.03, 0.04], WHITE, 0, 6, 4); s.box([0, 0.48, -0.21], [0.11, 0.08, 0.02], WHITE); }),
+        /* headphones: the band curves over the skull and hugs it */
+        part(s => { const P = [[-0.37, 0.22], [-0.33, 0.43], [-0.19, 0.54], [0, 0.57], [0.19, 0.54], [0.33, 0.43], [0.37, 0.22]]; for (let i = 0; i < 6; i++) s.limb([P[i][0], P[i][1], 0.02], [P[i + 1][0], P[i + 1][1], 0.02], 0.042, 0.042, DARK, 0, 6); for (const x of [-1, 1]) { s.blob([x * 0.37, 0.18, 0.02], [0.075, 0.14, 0.13], DARK, 0, 8, 5); s.blob([x * 0.43, 0.18, 0.02], [0.04, 0.095, 0.09], [0.1, 0.75, 1], 4, 8, 4); } }),
+        part(s => { for (const x of [-1, 1]) { s.limb([x * 0.15, 0.4, 0.02], [x * 0.36, 0.52, 0.02], 0.095, 0.07, WHITE, 0, 7); s.limb([x * 0.36, 0.52, 0.02], [x * 0.41, 0.72, -0.02], 0.07, 0.04, WHITE, 0, 7); s.limb([x * 0.41, 0.72, -0.02], [x * 0.35, 0.86, -0.08], 0.04, 0.008, RED, 0, 6); } }),
+        part(s => { const c = [[0.1, 0.8, 1], [1, 0.85, 0.1], [1, 0.25, 0.6], [0.3, 0.9, 0.3]]; for (let i = 0; i < 4; i++) s.limb([0, 0.39 + i * 0.12, 0.04], [0, 0.51 + i * 0.12, 0.04], 0.21 - i * 0.05, 0.21 - (i + 1) * 0.05, c[i], 0, 9); s.blob([0, 0.89, 0.04], [0.07, 0.07, 0.07], WHITE, 0, 7, 5); })],
+      neck: [null,
+        part(s => { for (let i = 0; i <= 14; i++) { const k = i / 7 - 1; s.box([k * 0.31, 0.5 + k * k * 0.34, -0.43 + k * k * 0.1], [0.07, 0.065, 0.06], GOLD, 4); } s.box([0, 0.37, -0.44], [0.17, 0.19, 0.05], GOLD, 4); s.box([0, 0.37, -0.47], [0.05, 0.11, 0.01], DARK, 4); }),
+        /* a smart red tie down the chest */
+        part(s => { s.box([0, 0.63, -0.43], [0.14, 0.1, 0.09], RED); s.limb([0, 0.59, -0.445], [0, 0.3, -0.46], 0.05, 0.11, RED, 0, 4); s.limb([0, 0.3, -0.46], [0, 0.17, -0.43], 0.11, 0.008, RED, 0, 4); s.box([0, 0.44, -0.545], [0.1, 0.035, 0.015], GOLD, 4); for (const x of [-1, 1]) s.box([x * 0.11, 0.68, -0.39], [0.14, 0.075, 0.08], WHITE); })] };
+  }
+  /* a little pixel portrait of a gorilla in those clothes, for the draw and the locker */
+  const css = c => 'rgb(' + c.map(v => Math.round(Math.pow(Math.min(1, v), 0.75) * 255)).join() + ')';
+  const faces = new Map();
+  function face(look, chimp) {
+    const l = cleanLook(look), key = l.join() + (chimp ? 'c' : ''); if (faces.has(key)) return faces.get(key);
+    const c = document.createElement('canvas'); c.width = 20; c.height = 20; const g = c.getContext('2d'), box = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const furs = chimp ? CHIMP_FURS : FURS, fur = css(furs[l[0]][0]), skin = css(furs[l[0]][1]), pant = css(PANTSES[l[1]]), out = '#0b0810';
+    box(out, 1, 12, 18, 8); box(out, 4, 3, 12, 11); box(fur, 2, 13, 16, 6); box(pant, 6, 18, 8, 2); box(fur, 5, 4, 10, 10); box(fur, 7, 3, 6, 2);
+    box(skin, 6, 7, 8, 3); box(skin, 6, 10, 8, 4); box(out, 7, 11, 1, 1); box(out, 12, 11, 1, 1); box(out, 7, 13, 6, 1); box(skin, 3, 14, 3, 3); box(skin, 14, 14, 3, 3);
+    const own2 = Cosmetics.item(2, l[2]), own3 = Cosmetics.item(3, l[3]), own4 = Cosmetics.item(4, l[4]);
+    if (l[2] === 0 || (own2 && ['EYE PATCH', 'NINJA MASK', 'MONOCLE'].includes(own2.shape))) { box('#ff3b20', 7, 8, 2, 1); box('#ff3b20', 11, 8, 2, 1); box(out, 6, 7, 3, 1); box(out, 11, 7, 3, 1); }
+    else if (l[2] === 3) { box(out, 5, 7, 10, 3); box('#3ff0e0', 6, 8, 8, 1); }
+    else if (!own2) { const f = l[2] === 2 ? '#ffd020' : '#101018'; box(f, 5, 7, 10, 1); box(f, 6, 8, 3, 2); box(f, 11, 8, 3, 2); box('#ffffff', 6, 8, 1, 1); box('#ffffff', 11, 8, 1, 1); }
+    if (l[3] === 1) { box('#ffd020', 6, 2, 8, 2); box('#ffd020', 6, 0, 2, 2); box('#ffd020', 9, 0, 2, 2); box('#ffd020', 12, 0, 2, 2); box('#e02818', 9, 2, 2, 1); }
+    if (l[3] === 2) { box('#e02818', 5, 2, 10, 3); box('#e02818', 7, 1, 6, 1); box('#a81810', 3, 4, 6, 1); }
+    if (l[3] === 3) { box('#181820', 5, 2, 10, 1); box('#181820', 4, 3, 1, 4); box('#181820', 15, 3, 1, 4); box('#28c8ff', 3, 6, 2, 4); box('#28c8ff', 15, 6, 2, 4); }
+    if (l[3] === 4) for (const [x, y] of [[4, 3], [3, 2], [3, 1], [15, 3], [16, 2], [16, 1]]) box(y === 1 ? '#e02818' : '#f4f0d8', x, y, 1, 1);
+    if (l[3] === 5) { box('#ff40a0', 7, 2, 6, 2); box('#ffd020', 8, 1, 4, 1); box('#28c8ff', 9, 0, 2, 1); }
+    if (l[4] === 1) { for (const [x, y] of [[5, 14], [6, 15], [7, 16], [12, 16], [13, 15], [14, 14]]) box('#ffd020', x, y, 1, 1); box('#ffd020', 8, 16, 4, 3); }
+    if (l[4] === 2) { box('#f4f0d8', 7, 14, 6, 1); box('#e02818', 9, 14, 2, 2); box('#e02818', 8, 16, 4, 3); box('#e02818', 9, 19, 2, 1); }
+    if (own2) faceDots(box, own2.shape, css(own2.rgb));
+    if (own3) hatDots(box, own3.shape, css(own3.rgb));
+    if (own4) neckDots(box, own4.shape, css(own4.rgb));
+    const url = c.toDataURL(); faces.set(key, url); return url;
+  }
+  /* the shop's things on the little portrait, a few squares each */
+  function faceDots(box, shape, col) {
+    const K = '#0b0810', W = '#ffffff';
+    if (shape === 'SHADES') { box(col, 5, 7, 10, 1); box(col, 5, 8, 4, 2); box(col, 11, 8, 4, 2); box(K, 6, 8, 2, 1); box(K, 12, 8, 2, 1); }
+    else if (shape === 'ROUND GLASSES' || shape === 'NERD GLASSES') { for (const x of [5, 11]) { box(col, x, 7, 4, 4); box('#bfe8ff', x + 1, 8, 2, 2); } box(col, 9, 8, 2, 1); if (shape === 'NERD GLASSES') box(W, 9, 7, 2, 2); }
+    else if (shape === 'EYE PATCH') { box(col, 11, 7, 4, 3); box(col, 4, 6, 12, 1); }
+    else if (shape === 'VISOR') { box(K, 4, 7, 12, 3); box(col, 5, 8, 10, 1); }
+    else if (shape === 'GOGGLES') { box(col, 4, 7, 12, 1); for (const x of [5, 11]) { box(col, x, 6, 4, 4); box('#bfe8ff', x + 1, 7, 2, 2); } }
+    else if (shape === 'MONOCLE') { box(col, 10, 7, 4, 1); box(col, 10, 10, 4, 1); box(col, 10, 8, 1, 2); box(col, 13, 8, 1, 2); box(col, 14, 11, 1, 3); }
+    else if (shape === 'NINJA MASK') { box(col, 5, 10, 10, 4); box(col, 5, 4, 10, 2); }
+    else for (const x of [7, 13]) { box(col, x - 1, 6, 2, 5); box(col, x - 3, 8, 6, 2); box(K, x - 1, 8, 2, 1); }
+  }
+  function hatDots(box, shape, col) {
+    const K = '#181820', W = '#f4f0e8', Y = '#ffd020';
+    if (shape === 'CAP' || shape === 'PROPELLER CAP') { box(col, 5, 2, 10, 3); box(col, 7, 1, 6, 1); box(col, 3, 4, 6, 1); if (shape === 'PROPELLER CAP') { box(K, 10, 0, 1, 1); box(Y, 6, 0, 4, 1); box('#28c8ff', 11, 0, 4, 1); } }
+    else if (shape === 'BEANIE') { box(col, 5, 2, 10, 3); box(col, 7, 1, 6, 1); box(K, 5, 4, 10, 1); box(W, 9, 0, 2, 1); }
+    else if (shape === 'PARTY HAT') { box(col, 7, 3, 6, 1); box(col, 8, 2, 4, 1); box(col, 9, 1, 2, 1); box(Y, 9, 0, 2, 1); }
+    else if (shape === 'HEADPHONES') { box(K, 5, 2, 10, 1); box(K, 4, 3, 1, 4); box(K, 15, 3, 1, 4); box(col, 3, 6, 2, 4); box(col, 15, 6, 2, 4); }
+    else if (shape === 'TOP HAT') { box(col, 3, 4, 14, 1); box(col, 6, 0, 8, 4); box(Y, 6, 3, 8, 1); }
+    else if (shape === 'COWBOY HAT') { box(col, 2, 4, 16, 1); box(col, 1, 3, 2, 1); box(col, 17, 3, 2, 1); box(col, 6, 1, 8, 3); box(K, 6, 3, 8, 1); }
+    else if (shape === 'CHEF HAT') { box(col, 6, 2, 8, 3); box(col, 4, 0, 12, 2); box(W, 6, 4, 8, 1); }
+    else if (shape === 'MOHAWK') { box(col, 8, 0, 4, 5); box(col, 9, 5, 2, 1); }
+    else if (shape === 'BUNNY EARS') { for (const x of [6, 12]) { box(col, x, 0, 2, 5); box('#ff80a0', x, 1, 1, 3); } }
+    else if (shape === 'HORNS') for (const [x, y] of [[4, 3], [3, 2], [3, 1], [15, 3], [16, 2], [16, 1]]) box(y === 1 ? W : col, x, y, 1, 1);
+    else if (shape === 'ANTENNAE') { for (const x of [6, 13]) { box(K, x, 1, 1, 3); box(col, x - 1, 0, 3, 2); } }
+    else if (shape === 'WIZARD HAT') { box(col, 3, 4, 14, 1); box(col, 6, 3, 8, 1); box(col, 7, 2, 6, 1); box(col, 9, 1, 4, 1); box(col, 11, 0, 3, 1); box(Y, 9, 2, 1, 1); box(Y, 7, 3, 1, 1); }
+    else if (shape === 'CROWN') { box(col, 6, 2, 8, 2); for (const x of [6, 9, 12]) box(col, x, 0, 2, 2); box('#e02818', 9, 2, 2, 1); }
+    else { box(col, 6, 0, 8, 1); box(col, 5, 1, 2, 1); box(col, 13, 1, 2, 1); }
+  }
+  function neckDots(box, shape, col) {
+    if (shape === 'CHAIN') { for (const [x, y] of [[5, 14], [6, 15], [7, 16], [12, 16], [13, 15], [14, 14]]) box(col, x, y, 1, 1); box(col, 8, 16, 4, 3); }
+    else if (shape === 'TIE') { box('#f4f0d8', 7, 14, 6, 1); box(col, 9, 14, 2, 2); box(col, 8, 16, 4, 3); box(col, 9, 19, 2, 1); }
+    else if (shape === 'BOW TIE') { box(col, 6, 14, 3, 3); box(col, 11, 14, 3, 3); box('#0b0810', 9, 15, 2, 1); }
+    else if (shape === 'SCARF') { box(col, 4, 13, 12, 3); box(col, 11, 16, 3, 4); box('#f4f0d8', 11, 18, 3, 1); }
+    else { box(col, 7, 14, 1, 2); box(col, 12, 14, 1, 2); box(col, 8, 15, 4, 1); box('#ffd020', 8, 16, 4, 4); }
+  }
+  /* the picture on a shop card: the thing itself, worn by a plain gorilla or chimp */
+  const cardPics = new Map();
+  /* a picture of a pet, or a little figure caught mid-dance */
+  function smallArt(slot, n) {
+    const c = document.createElement('canvas'); c.width = 20; c.height = 20; const g = c.getContext('2d'), box = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, K = '#0b0810', W = '#ffffff';
+    if (slot === 7) {
+      if (!n) { box('#6a6488', 6, 9, 8, 2); return c.toDataURL(); }
+      const col = ['', '#e8402c', '#ffd020', '#35b03a', '#b45ad0', '#ff8aa0', '#3f9a3a', '#e8402c', '#2a2f45', '#ffd020', '#6a3a9a', '#d8f4ff', '#8c9ab0', '#1fa06a', '#ffc21a'][n];
+      box(K, 4, 6, 12, 11); box(col, 5, 7, 10, 9); box(W, 6, 8, 3, 3); box(W, 11, 8, 3, 3); box(K, 7, 9, 1, 1); box(K, 12, 9, 1, 1);
+      const nm = Cosmetics.PETS[n].name;
+      if (nm === 'CRAB') { box(col, 1, 4, 3, 4); box(col, 16, 4, 3, 4); box(col, 3, 17, 2, 2); box(col, 15, 17, 2, 2); }
+      else if (nm === 'DUCK' || nm === 'PENGUIN' || nm === 'PARROT') { box('#ff8a10', 8, 12, 4, 2); if (nm === 'PENGUIN') box(W, 7, 14, 6, 2); if (nm === 'PARROT') { box('#2060e0', 1, 9, 3, 5); box('#2060e0', 16, 9, 3, 5); } box('#ff8a10', 6, 17, 3, 2); box('#ff8a10', 11, 17, 3, 2); }
+      else if (nm === 'FROG') { box(col, 5, 4, 4, 3); box(col, 11, 4, 4, 3); box(K, 7, 13, 6, 1); }
+      else if (nm === 'SNAIL') { box('#ff8ab0', 10, 3, 8, 8); box(K, 13, 6, 2, 2); box('#e0b860', 2, 16, 16, 2); }
+      else if (nm === 'PIGLET') { box(col, 5, 4, 3, 3); box(col, 12, 4, 3, 3); box('#e05070', 8, 12, 4, 3); box(K, 9, 13, 1, 1); box(K, 11, 13, 1, 1); }
+      else if (nm === 'TURTLE') { box('#1f6a30', 3, 13, 14, 4); box('#8ad040', 7, 4, 6, 3); }
+      else if (nm === 'BEE') { box(K, 5, 12, 10, 2); box('#cfefff', 2, 3, 5, 4); box('#cfefff', 13, 3, 5, 4); box(K, 7, 4, 1, 3); box(K, 12, 4, 1, 3); }
+      else if (nm === 'BAT') { box(col, 0, 8, 5, 4); box(col, 15, 8, 5, 4); box(col, 5, 3, 3, 3); box(col, 12, 3, 3, 3); box(W, 8, 13, 1, 2); box(W, 11, 13, 1, 2); }
+      else if (nm === 'GHOST PAL') { for (const x of [5, 9, 13]) box(col, x, 16, 2, 3); box(K, 9, 13, 2, 2); }
+      else if (nm === 'ROBOT') { box(K, 9, 2, 2, 4); box('#ff4a3a', 8, 1, 4, 2); box('#30ffe0', 6, 8, 3, 3); box('#30ffe0', 11, 8, 3, 3); box('#ffd020', 8, 13, 4, 2); }
+      else if (nm === 'BABY DRAGON') { box('#ffd020', 6, 2, 2, 4); box('#ffd020', 12, 2, 2, 4); box('#ff7a10', 0, 7, 5, 5); box('#ff7a10', 15, 7, 5, 5); box('#ffe060', 7, 13, 6, 3); }
+      else { box('#fff0a0', 2, 8, 3, 5); box('#fff0a0', 15, 8, 3, 5); box('#fff0a0', 7, 12, 6, 4); box(K, 8, 14, 4, 1); }
+      return c.toDataURL();
+    }
+    const col = '#' + ['ffe14a', 'ff8a3a', '7dff9a', '4fd0ff', 'c77dff', 'ff5a8a'][n % 6].slice(0), d = [[[-6, -5], [6, -5]], [[-6, -2], [6, -2]], [[-4, 7], [4, 7]], [[-3, -1], [6, 2]], [[-6, -7], [6, 2]], [[-7, 2], [7, -2]], [[-6, 2], [-2, 4]], [[-6, -1], [6, -5]], [[-7, -3], [7, 1]], [[-6, 6], [5, -6]], [[-3, 2], [3, 1]], [[-6, -3], [1, 3]], [[7, -2], [7, 0]], [[-2, -5], [-7, -2]], [[2, -3], [6, -5]], [[-7, -6], [7, -6]]][n % 16];
+    const line = (x0, y0, x1, y1) => { for (let k = 0; k <= 8; k++) box(col, Math.round(x0 + (x1 - x0) * k / 8), Math.round(y0 + (y1 - y0) * k / 8), 2, 2); };
+    box(col, 8, 2, 4, 4); line(9, 7, 9, 12); line(9, 12, 5 + (n % 3), 17); line(9, 12, 13 - (n % 2) * 2, 17); for (const [x, y] of d) line(9, 8, 9 + x, 8 + y);
+    return c.toDataURL();
+  }
+  function icon(slot, n, chimp) {
+    if (slot >= 6) { const key = slot + ':' + n; let url = cardPics.get(key); if (!url) cardPics.set(key, url = smallArt(slot, n)); return url; }
+    const key = slot + ':' + n + ':' + (chimp ? 1 : 0); let url = cardPics.get(key); if (url) return url;
+    const look = [chimp ? 3 : 0, chimp ? 2 : 0, 1, 0, 0]; look[slot] = n;
+    cardPics.set(key, url = face(look, chimp)); return url;
+  }
+  const swatch = (i, v, chimp) => (i < 2 ? '<i style="background:' + css(i ? (chimp && !v ? [0.11, 0.12, 0.19] : PANTSES[v]) : (chimp ? CHIMP_FURS : FURS)[v][0]) + '"></i>' : '');
+  /* my own chimp is drawn by app.js, between these two */
+  const crown = parts => { const head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare); if (head) draw_(wardrobe.stolen, head[1]); };
+  const paintMe = () => { if (me && me.id >= 0 && !inMenu) paintChimp(me.look, me.pants); };
+  const wearMe = body => { if (me && me.id >= 0 && !inMenu) { wearChimp(body, me.look); if (me.hat) crown(body); paint(); } };
+  let cine = null, round = 1, wins = 0, losses = 0, H = null, started = false, mesh = null, me, others = [], gor, watch = 1, VP = null, thump = 0, chatShown = -1, overAt = 0, tags = new Map(), bubbles = new Map(), rings = [], stats = '';
+  const el = {};
+  /* who is playing this round: pending is filled in for a room of friends */
+  let pending = null, online = false, latch = 0, inMenu = false, menuSet = null, randoms = false, cast = null, voting = null;
+  const guest = () => online && !Party.host;
+  /* playing the gorilla? Then "me" is just a stand-in that rides along with him */
+  const kong = () => !!me && me.id === -1;
+  /* little pixel pictures for the phone buttons */
+  const ICONS = {
+    jump: '....#....|...###...|..#####..|.#######.|...###...|...###...|...###...|.........|.#######.',
+    slide: '.##......|.##......|..##.....|..###....|...######|...####..|.........|#.#.#.#.#|.#.#.#.#.',
+    roll: '...###...|.##...##.|.#.....#.|#.......#|#.....###|#......#.|.#.......|.##...##.|...###...',
+    emote: '..#####..|.#.....#.|#..#.#..#|#..#.#..#|#.......#|#.#...#.#|#..###..#|.#.....#.|..#####..',
+    throw: '......##.|.....###.|....###..|...###...|..###....|.###.....|####.....|###......|.........',
+    swat: '..#.#.#..|..#.#.#.#|..#.#.#.#|..#######|#.#######|#########|.########|..######.|...####..',
+    slam: '...###...|...###...|.#######.|..#####..|...###...|....#....|.........|##.###.##|.##.#.##.',
+    spin: '...####..|.##....#.|.#......#|#..###..#|#.#...#.#|#.#.###.#|#..#....#|.#..####.|..##.....',
+    grab: '.........|.##.##.##|.##.##.##|.########|##.######|#########|.########|..######.|..######.',
+    leap: '.....####|......###|.....#.##|....#...#|...#.....|..#......|.........|###...###|#########',
+    roar: '#...#...#|.#..#..#.|..#.#.#..|.........|##.###.##|.........|..#.#.#..|.#..#..#.|#...#...#',
+    rock: '.........|...###...|..##.##..|.#####.#.|##.######|#########|###.###.#|.#######.|..#####..',
+    clap: '#...#...#|.#..#..#.|.........|..##.##..|#.##.##.#|..##.##..|.........|.#..#..#.|#...#...#',
+    dash: '.........|#...#....|##..##...|.##..##..|..##..##.|.##..##..|##..##...|#...#....|.........',
+    shield: '#########|#...#...#|#...#...#|#########|#...#...#|.#..#..#.|.#..#..#.|..#.#.#..|...###...',
+    ghost: '..#####..|.#######.|##..#..##|##..#..##|#########|#########|#########|#########|#.#.#.#.#',
+    star: '....#....|...###...|...###...|#########|.#######.|..#####..|..##.##..|.##...##.|.#.....#.',
+    gun: '.........|########.|#########|########.|..##.....|..###....|..###....|..##.....|.........',
+    chat: '#########|#.......#|#.#.#.#.#|#.......#|#########|..##.....|..#......'
+  };
+  function icons() {
+    for (const k in ICONS) { let d = ''; ICONS[k].split('|').forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') d += 'M' + x + ' ' + y + 'h1v1h-1z'; });
+      document.documentElement.style.setProperty('--ic-' + k, "url(\"data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'><path d='" + d + "'/></svg>") + "\")"); }
+  }
+  const label = name => (name === 'you' || name === 'GORILLA' ? tr(name) : name);
+  /* a computer player's line is looked up by its English; what a person types is shown as typed */
+  const QUICK = ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol'];
+  const said = m => (I18N.lang === 'en' ? m.text : m.line ? tr(m.line) : QUICK.includes(m.text) ? tr(m.text) : m.text);
+  /* words that sit in the page itself */
+  function relabel() {
+    const put = (sel, key) => { const e = document.querySelector(sel); if (e) e.textContent = tr(key); };
+    put('#chatbtn', 'CHAT'); put('#peel', 'PEEL'); put('#ping', 'SHOUT'); put('#home', 'MENU'); put('#swat', 'SWAT'); put('#roar', 'ROAR'); put('#rock', 'ROCK'); put('#clap', 'CLAP'); put('#dash', 'CHARGE'); put('#rotate b', 'TURN YOUR PHONE SIDEWAYS');
+    put('#jump', kong() ? 'LEAP' : 'JUMP'); put('#slide', kong() ? 'SLAM' : 'SLIDE'); put('#roll', kong() ? 'SPIN' : 'ROLL'); put('#throw', kong() ? 'GRAB' : 'EMOTE');
+    for (const b of el.say.querySelectorAll('button[data-t]')) b.textContent = tr(b.dataset.t);
+    el.say.querySelector('input').placeholder = tr('Press ENTER to chat...'); el.say.querySelector('input').dir = 'auto'; chatShown = -1;
+  }
+  let held = {}, reveal = 0, rolling = null, counted3 = 0, beatAt = 0;
+  /* a find's name, and what it does in the player's language */
+  const itemName = id => (Items.ITEMS[id] ? Items.ITEMS[id].name : ''), itemDoes = id => (Items.ITEMS[id] ? Items.ITEMS[id].tags.map(t => tr(t)).join(' + ') : '');
+  const pity = () => { try { return JSON.parse(localStorage.getItem('bh_pity')) || {}; } catch (e) { return {}; } };
+  const keepPity = v => { try { localStorage.setItem('bh_pity', JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
+  const session = Net.createSession({ get me() { return Party.me; }, get host() { return Party.host; }, get random() { return Party.random; }, get fast() { return Party.allDirect; }, send: (o, to) => Party.send(o, to), members: () => Party.members() },
+    { begin: (seed, theme, humans, seat, gorilla, cast, rules) => { pending = { humans, seat, gorilla, cast, rules }; online = true; randoms = !!Party.random; go(seed, theme); return H; }, revived: () => { mine.q = null; } });
+  const sayIt = text => { if (text && text.trim() && !Clean.clean(text).ok) { notice(tr('That message cannot be sent'), true); return; } return online ? session.say(text) : Heist.say(H, text, me.id); };
+
+  /* the round begins: everyone to their places */
+  function go(seed, theme) {
+    frames = []; clip = null; clipRank = 0; clipDue = 0; if (replay) { replay = null; document.body.classList.remove('replaying'); }
+    halt = false; paid = null; tally.gold = tally.golden = false;
+    if (rolling) { clearInterval(rolling); rolling = null; } el.roll.style.display = 'none';
+    cine = null; inMenu = false; started = true; document.body.classList.remove('cine', 'menu'); newMap(seed, theme); relabel(); el.screen.style.display = 'none'; Menu.close(); document.body.classList.toggle('randoms', randoms);
+    show(kong() ? tr('YOU ARE THE GORILLA') : H.gorilla.name === 'GORILLA' ? tr('STEAL {0} BANANAS!', H.goal) : tr('{0} IS THE GORILLA', H.gorilla.name.toUpperCase()));
+  }
+  /* the draw: a light runs along the players, slows down and stops on the gorilla */
+  function showRoll(list, winner, done) {
+    const n = list.length; if (rolling) clearInterval(rolling);
+    stopVote(); el.screen.style.display = 'none'; el.roll.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock();
+    el.roll.classList.remove('done');
+    el.roll.innerHTML = '<u></u><h2>' + tr('EVERYONE IS IN') + '</h2><img class="star" src="' + face(list[0].look) + '" alt=""><div class="cards">' + list.map(e => '<div class="who"><img src="' + face(e.look) + '" alt=""><b>' + esc(label(e.name)) + '</b><span>' + Math.round(e.odds * 100) + '%</span></div>').join('') + '</div><p>' + tr('Who is the gorilla?') + '</p>';
+    const cards = el.roll.querySelectorAll('.who'), steps = n * 5 + winner, t0 = performance.now(), length = 3600; let last = -1;
+    rolling = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / length), at = Math.floor((1 - Math.pow(1 - k, 3)) * steps);
+      if (at !== last) { last = at; cards.forEach((c, i) => c.classList.toggle('lit', i === at % n)); el.roll.querySelector('.star').src = face(list[at % n].look); wake(); beep(500 + (at % n) * 70, 520 + (at % n) * 70, 0.05, 'square', 0.06); }
+      if (k >= 1) { clearInterval(rolling); cards[winner].classList.add('won'); el.roll.classList.add('done'); el.roll.querySelector('.star').src = face(list[winner].look); for (let i = 0; i < 3; i++) setTimeout(() => beep(300 + i * 220, 320 + i * 220, 0.16, 'square', 0.09), i * 120); el.roll.querySelector('p').textContent = list[winner].name === 'you' || list[winner].me || (Party.on && list[winner].name === Party.myName()) ? tr('YOU ARE THE GORILLA') : tr('{0} IS THE GORILLA', label(list[winner].name).toUpperCase()); boom(0.4); rolling = setTimeout(() => { rolling = null; if (done) done(); }, 2100); }
+    }, 40);
+  }
+  /* work out who is in, draw the gorilla, then start. Solo: you and four computer players, all here already */
+  function startRound() {
+    wake(); mode = null; built = null; if (voting || rolling) return;
+    if ((online || Party.on) && !Party.host) return;
+    if (Party.on) online = true;
+    /* the owner of a room may have picked the map: then there is nothing to vote on */
+    const set = custom();
+    if (Party.on && Party.members().length < 2) { tooFew(); return; }
+    if (set && Arena.MAPS.includes(set.map)) drawLots(set.map); else vote(theme => drawLots(theme));
+  }
+  /* the room owner's choices, only in your own room (or your own custom game) */
+  let own = false;
+  const custom = () => (!randoms && ((Party.on && Party.host) || own) ? Menu.rules() : null);
+  /* one of the other modes: no vote and no draw, straight in */
+  let mode = null, lesson = null;
+  function beginMode(id) {
+    wake(); own = false; if (online || Party.on) leaveRoom(); randoms = false; document.body.classList.remove('randoms'); stopVote(); if (rolling) return; mode = id;
+    const seed = id === 'daily' ? Modes.today() : 1 + (Math.random() * 1e6 | 0), theme = id === 'daily' ? Arena.MAPS[seed % Arena.MAPS.length] : id === 'tutorial' ? 'jungle' : Arena.MAPS[Math.random() * Arena.MAPS.length | 0];
+    const rules = { season: id === 'tutorial' ? null : Season.id, game: Season.game, lively: id === 'tutorial' ? 0 : 1, mode: id, level: id === 'daily' || id === 'boss' ? 2 : id === 'tutorial' ? 0 : Menu.level(), pick: id === 'tutorial' || id === 'practice' || id === 'hide' || id === 'seek' ? 0 : 1, crates: id === 'tutorial' || id === 'hide' || id === 'seek' ? 0 : 1 };
+    pending = id === 'practice' || id === 'seek' ? { humans: [], seat: -1, gorilla: { name: 'you', local: true, look: myLook() }, rules } : { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: 'GORILLA', bot: true }, rules };
+    el.screen.style.display = 'none'; go(seed, theme);
+    show(tr(Modes.LIST.find(m => m.id === id).name)); lesson = id === 'tutorial' ? { step: 0, from: null, t: 0 } : null;
+  }
+  const clockText = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  /* the score at the top says whatever this mode is about */
+  function scoreLine() {
+    if (Modes.hiding(H)) return (H.modeT < Modes.HIDE ? '🙈 ' + Math.ceil(Modes.HIDE - H.modeT) : '🐒 ' + H.score + '/' + H.goal + '   ⏱ ' + clock2(H.left));
+    if (H.mode === 'survival') return '⏱ ' + clockText(H.modeT);
+    if (H.mode === 'king') return '👑 ' + H.score + '/' + H.goal + '   ⏱ ' + clock2(H.left);
+    if (H.mode === 'tag') return '🐒 ' + H.chimps.filter(c => !c.gone).length + '   ⏱ ' + clock2(H.left);
+    if (H.mode === 'boss') return '❤ ' + (H.goal - H.score) + '   ⏱ ' + clock2(H.left);
+    if (H.mode === 'practice' || H.mode === 'tutorial') return '🍌 ' + H.score;
+    if (H.mode === 'rush') return '🍌 ' + H.score + '   ⏱ ' + clock2(H.left);
+    return '🍌 ' + H.score + '/' + H.goal + '   ⏱ ' + clock2(H.left);
+  }
+  const TOUCHY = () => matchMedia('(pointer: coarse)').matches;
+  /* the tutorial: one thing at a time, each done when you have done it */
+  const LESSONS = [
+    { say: ['Move with W A S D', 'Push the left stick to move'], done: l => Math.hypot(G.p.pos[0] - l.from[0], G.p.pos[2] - l.from[2]) > 9 },
+    { say: ['Press SPACE to jump', 'Tap JUMP'], done: () => !G.p.grounded && G.p.vel[1] > 3 },
+    { say: ['Go to the banana pile and grab one', 'Go to the banana pile and grab one'], done: () => me.carry },
+    { say: ['Carry it to the green flag. E throws it', 'Carry it to the green flag. THROW throws it'], done: () => me.score >= 1 },
+    { say: ['Press G to throw a banana peel', 'Tap PEEL to throw a banana peel'], done: () => me.peelCd > 0 },
+    { say: ['He is awake! When the ground turns red, get out or roll with Q', 'He is awake! When the ground turns red, get out or tap ROLL'], wake: true, done: l => l.t > 14 },
+    { say: ['Well done. You are ready. Press MENU', 'Well done. You are ready. Tap MENU'], done: () => false }
+  ];
+  function teach(dt) {
+    const box = $('lesson'); let html = '';
+    if (started && !inMenu && !cine && H.phase === 'play') {
+      if (H.mode === 'tutorial' && lesson && me.id === 0) {
+        const s = LESSONS[lesson.step]; lesson.from = lesson.from || G.p.pos.slice(); lesson.t += dt;
+        if (s.wake && H.frozen) { H.frozen = false; H.gorilla.pos = [0, 0, 14]; H.gorilla.cool = 2; }
+        if (s.done(lesson)) { lesson.step++; lesson.from = null; lesson.t = 0; beep(700, 1200, 0.2, 'triangle', 0.12); if (lesson.step === LESSONS.length - 1) { Music.jingle(true); awardNow('school'); } }
+        html = '<b>' + (Math.min(lesson.step + 1, LESSONS.length - 1)) + '/' + (LESSONS.length - 1) + '</b>' + esc(tr(LESSONS[lesson.step].say[TOUCHY() ? 1 : 0]));
+      } else if (Modes.hiding(H) && H.modeT < Modes.HIDE) html = '<b>' + tr(H.mode === 'seek' ? 'COUNTING…' : 'HIDE!') + ' ' + Math.ceil(Modes.HIDE - H.modeT) + '</b>' + tr(H.mode === 'seek' ? 'No peeking. The chimps are hiding.' : TOUCHY() ? 'Tap HIDE to turn into something. Tap again to change. Moving gives you away.' : 'Press E to turn into something. Press again to change. Moving gives you away.');
+      else if (H.mode === 'seek' && H.modeT > Modes.HIDE + 3) { const w = Modes.warmth(H); html = '<b class="warm w' + w + '">' + tr(['FREEZING', 'COLD', 'COOL', 'WARM', 'HOT!'][w]) + '</b>'; }
+      else if (H.mode === 'boss') html = '<b>' + tr('BOSS GORILLA') + '</b>' + tr('Throw bananas at him (E)') + '<i><s style="width:' + Math.round((1 - H.score / H.goal) * 100) + '%"></s></i>';
+      else if (H.mode && H.modeT < 7) html = '<b>' + tr(Modes.LIST.find(m => m.id === H.mode).name) + '</b>' + tr(H.mode === 'daily' ? H.twist : Modes.LIST.find(m => m.id === H.mode).about);
+    }
+    if (box._h !== html) { box._h = html; box.innerHTML = html; box.style.display = html ? 'block' : 'none'; }
+  }
+  /* what was your best */
+  function keepBest() {
+    const key = H.mode === 'survival' ? 'bh_best_survival' : H.mode === 'daily' && H.phase === 'won' ? 'bh_best_daily_' + Modes.today() : null; if (!key) return;
+    const v = H.mode === 'survival' ? H.modeT : H.t; let old = 0; try { old = +localStorage.getItem(key) || 0; if (!old || (H.mode === 'survival' ? v > old : v < old)) localStorage.setItem(key, JSON.stringify(Math.round(v))); } catch (e) { /* storage blocked */ }
+  }
+  /* play what was made in the builder */
+  function beginBuild(data) {
+    wake(); own = false; if (online || Party.on) leaveRoom(); randoms = false; document.body.classList.remove('randoms', 'menu'); stopVote(); if (rolling) return; mode = null; built = Features.tidy(data);
+    pending = { humans: [{ seat: 0, name: 'you', local: true }], seat: 0, gorilla: { name: 'GORILLA', bot: true }, rules: { level: Menu.level(), pick: 1, build: built, season: Season.id, game: Season.game } };
+    el.screen.style.display = 'none'; go(1, built.theme); counted('builds', 1);
+  }
+  let built = null;
+  function beginCustom() { wake(); if (online || Party.on) leaveRoom(); randoms = false; own = true; document.body.classList.remove('randoms'); startRound(); }
+  /* everybody else has gone: strangers go back to searching, a room back to its waiting screen */
+  function tooFew() {
+    stopVote(); halt = false; notice(tr('A match needs at least 2 players.'), true);
+    if (randoms) { toMenu(); Menu.search(); return; }
+    session.stop(); if (!inMenu) { started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('gor', 'cine', 'randoms'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); }
+    Menu.room();
+  }
+  function drawLots(theme) {
+    const seed = 1 + (Math.random() * 1e6 | 0), saved = pity();
+    /* who fills the empty places: the usual crew, or with strangers, players who look like anybody else */
+    const bots = k => (randoms ? cast.slice(0, k).map(c => ({ name: c.name, look: c.look, chimp: c.chimp, since: c.since })) : Heist.CREW.slice(0, k).map(c => ({ name: c.name, bot: true, look: BOT_LOOKS[c.name] })));
+    const computer = w => !!(w.bot || (randoms && !w.id && !w.me));
+    const names = list => (randoms ? cast.map(c => ({ name: c.name, chimp: c.chimp })) : null);
+    if (online) {
+      /* online there are only real people: at least two, one of them the gorilla */
+      const members = Party.members().slice(0, 5), list = members.map(m => ({ name: m.name, id: m.id, look: m.look, since: saved[m.name] || 0 }));
+      if (members.length < 2) { tooFew(); return; }
+      const rules = Object.assign({}, custom() || (randoms ? { goal: 15, power: 2 } : {}), { fill: 0, pick: 1, lively: 1, season: Season.id, game: Season.game });
+      const o = Heist.odds(list), w = Heist.pickGorilla(list); list.forEach((e, i) => { e.odds = o[i]; if (e.id) saved[e.name] = i === w ? 0 : (e.since || 0) + 1; }); keepPity(saved);
+      const shown = list.map(e => ({ name: e.name, odds: e.odds, look: e.look }));
+      Party.send({ t: 'roll', list: shown, winner: w });
+      showRoll(shown, w, () => { pending = null; if (list[w].id && !Party.members().some(m => m.id === list[w].id)) { gone({ name: list[w].name, gorilla: true }); Party.send({ t: 'gone', name: list[w].name, gorilla: true }); drawLots(theme); return; } session.start(seed, theme, { id: list[w].id, name: list[w].name, look: list[w].look }, null, rules); });
+      return;
+    }
+    const list = [{ name: randoms ? Party.nick || nickFor(myId) : 'you', me: true, since: saved.you || 0, look: myLook() }].concat(bots(4)), o = Heist.odds(list), w = window.BE_GORILLA ? 0 : 1 + Math.random() * (list.length - 1) | 0;
+    list.forEach((e, i) => { e.odds = o[i]; }); saved.you = w === 0 ? 0 : (saved.you || 0) + 1; keepPity(saved);
+    showRoll(list, w, () => {
+      pending = w === 0 ? { humans: [], seat: -1, gorilla: { name: list[0].name, local: true, look: list[0].look }, cast: names(list) }
+        : { humans: [{ seat: 0, name: list[0].name, local: true }], seat: 0, gorilla: { name: list[w].name, bot: computer(list[w]), look: list[w].look }, cast: names(list) };
+      pending.rules = Object.assign({ level: Menu.level() }, custom() || {}, { pick: 1, lively: 1, season: Season.id, game: Season.game }); go(seed, theme);
+    });
+  }
+  /* four players to fill a match with strangers: they stay the same people from round to round */
+  const myId = Math.random().toString(36).slice(2, 10);
+  function newCast() {
+    const used = new Set([Party.nick || nickFor(myId)]); cast = [];
+    while (cast.length < 4) { const name = nickFor(Math.random().toString(36).slice(2)); if (used.has(name)) continue; used.add(name); const plain = () => Math.random() < 0.35, roll = () => (plain() ? cleanLook() : cleanLook(LOOK_N.map(n => Math.random() * n | 0))); cast.push({ name, look: roll(), chimp: roll(), since: Math.random() * 3 | 0 }); }
+    return cast;
+  }
+
+  /* ---------- everyone votes for the map ---------- */
+  const VOTE_MS = 9000;
+  function paintMap(theme) {
+    const L = lookOf(theme), lay = Arena.layoutOf(theme), c = document.createElement('canvas'); c.width = 48; c.height = 30; const g = c.getContext('2d'), R = Arena.rng(Arena.MAPS.indexOf(theme) * 71 + 3);
+    const box = (col, x, y, w, h, k) => { g.fillStyle = 'rgb(' + col.map(v => Math.round(Math.min(1, v * (k || 1)) * 255)).join() + ')'; g.fillRect(x, y, w, h); };
+    box(L.sky, 0, 0, 48, 12); box(L.fog, 0, 12, 48, 8); for (let i = 0; i < 5; i++) box(L.cloud, R() * 40 | 0, 2 + (R() * 7 | 0), 4 + (R() * 8 | 0), 2);
+    if (L.stars) for (let i = 0; i < 30; i++) box([1, 1, 1], R() * 48 | 0, R() * 12 | 0, 1, 1);
+    if (L.moon || L.planet) { box([0.95, 0.93, 0.8], 37, 3, 6, 6); box([0.95, 0.93, 0.8], 36, 4, 8, 4); }
+    for (let x = 0; x < 48; x++) { const h = 19 + Math.round(Math.sin(x * 0.21 + Arena.MAPS.indexOf(theme)) * 2.5); box(L.cap, x, h, 1, 2, x % 3 ? 1 : 1.2); box(L.low, x, h + 2, 1, 30 - h, x % 4 ? 0.9 : 1); }
+    for (const x of [3, 33]) { const h = 8 + (R() * 6 | 0), y = 22 - h; box(L.stone, x, y, 9, h); for (let k = y + 2; k < 22; k += 3) box(L.stone, x, k, 9, 1, 0.65); box(L.cap, x - 1, y - 2, 11, 2, 1.25); }
+    const leaf = L.leaf[0]; for (const x of [17, 26, 43]) { box([0.4, 0.26, 0.12], x + 2, 15, 2, 9); box(leaf, x - 1, 11, 8, 4); box(leaf, x + 1, 9, 4, 2, 1.3); }
+    /* what the layout looks like, sketched in front */
+    const st = L.stone, cap = L.cap;
+    if (lay === 'maze') for (const [x, y, w, h] of [[6, 18, 12, 2], [16, 13, 2, 7], [28, 20, 2, 8], [30, 20, 10, 2], [42, 14, 2, 6]]) box(st, x, y, w, h, 0.8);
+    if (lay === 'sky') for (const [x, y] of [[8, 15], [17, 11], [27, 8], [37, 13]]) { box(st, x, y, 7, 2); box(cap, x, y - 1, 7, 1, 1.2); }
+    if (lay === 'towers') for (const [x, h] of [[13, 17], [21, 12], [29, 20], [40, 14]]) box(st, x, 24 - h, 4, h, 1.15);
+    if (lay === 'crater') { for (let x = 0; x < 48; x++) { const h = Math.round(8 * Math.exp(-Math.pow((Math.abs(x - 24) - 17) / 4, 2))); if (h) box(L.high, x, 21 - h, 1, h + 1); } }
+    if (lay === 'temples') for (const x of [14, 34]) for (let k = 0; k < 4; k++) box(st, x - 8 + k * 2, 22 - k * 3, 16 - k * 4, 3, 0.85 + k * 0.1);
+    if (lay === 'bridges') { box(st, 6, 13, 36, 2, 1.1); for (const x of [8, 23, 38]) box(st, x, 15, 3, 9, 0.8); }
+    if (lay === 'thicket') for (let x = 2; x < 48; x += 5) { box([0.4, 0.26, 0.12], x + 1, 13, 1, 11); box(L.leaf[0], x - 1, 9 + (x % 3), 5, 4); }
+    if (lay === 'fort') { box(st, 12, 16, 24, 8); for (const x of [9, 34]) box(st, x, 11, 5, 13, 1.15); box([0.05, 0.04, 0.08], 21, 19, 6, 5); }
+    if (lay === 'terraces') for (let k = 0; k < 5; k++) box(k % 2 ? cap : L.high, k * 6, 23 - k * 3, 48 - k * 6, 3, 0.9);
+    if (lay === 'trenches') for (const x of [10, 26, 40]) box(L.low, x, 19, 5, 11, 0.4);
+    box([1, 0.82, 0.1], 22, 25, 4, 2); box([1, 0.82, 0.1], 24, 23, 3, 2);
+    return c.toDataURL();
+  }
+  function stopVote() { halt = false; if (voting) { clearInterval(voting.timer); clearTimeout(voting.after); voting = null; } if (el.vote) el.vote.style.display = 'none'; }
+  function showVote(options) {
+    el.screen.style.display = 'none'; el.roll.style.display = 'none'; el.vote.style.display = 'flex'; el.vote.classList.remove('done'); if (document.pointerLockElement) document.exitPointerLock();
+    el.vote.innerHTML = '<u></u><h2>' + tr('VOTE FOR THE MAP') + '</h2><div class="cards">' + options.map((t, i) => '<button data-v="' + i + '"><img src="' + paintMap(t) + '" alt=""><b>' + mapName(t) + '</b><span></span><em>0</em></button>').join('') + '</div><p><i></i></p>';
+    el.vote.querySelector('p i').style.animationDuration = VOTE_MS + 'ms';
+    for (const b of el.vote.querySelectorAll('button[data-v]')) b.addEventListener('pointerdown', e => { e.preventDefault(); wake(); choose(+b.dataset.v); });
+  }
+  function counts(list) {
+    const cards = el.vote.querySelectorAll('button[data-v]'); let changed = false;
+    cards.forEach((c, i) => { const n = list[i] || 0, em = c.querySelector('em'); if (+em.textContent !== n) { em.textContent = n; c.querySelector('span').innerHTML = '<s></s>'.repeat(n); changed = true; } });
+    if (changed) beep(700, 1000, 0.06, 'square', 0.05);
+  }
+  function choose(i) {
+    if (!voting || voting.done) return;
+    el.vote.querySelectorAll('button[data-v]').forEach((c, n) => c.classList.toggle('mine', n === i)); beep(500, 800, 0.08, 'square', 0.08);
+    if (voting.host) voting.picks.set('me', i); else Party.send({ t: 'pick', i });
+  }
+  function winner(i) {
+    const cards = el.vote.querySelectorAll('button[data-v]'); if (!cards[i]) return;
+    el.vote.classList.add('done'); cards.forEach((c, n) => c.classList.toggle('won', n === i)); boom(0.35); for (let k = 0; k < 3; k++) setTimeout(() => beep(400 + k * 200, 420 + k * 200, 0.14, 'square', 0.08), k * 100);
+  }
+  function vote(done, rerolled) {
+    stopVote(); if (rolling) return;
+    /* three maps from three different worlds */
+    const last = H && H.L.map, pool = Arena.BEST.filter(m => m !== last), options = [];
+    while (options.length < 3) { const m = pool.splice(Math.random() * pool.length | 0, 1)[0]; if (!options.some(o => Arena.worldOf(o) === Arena.worldOf(m))) options.push(m); }
+    const humans = online ? Math.min(5, Party.members().length) : 1, others = 0;          /* only real people vote: playing alone, your pick is the map */
+    const v = voting = { host: true, options, picks: new Map(), t0: performance.now(), done: false, timer: 0, after: 0 };
+    /* the computer players make up their minds one at a time */
+    const when = Array.from({ length: others }, () => ({ at: 900 + Math.random() * 5200, i: Math.random() * 3 | 0 }));
+    showVote(options); if (online) Party.send({ t: 'vote', options });
+    if (!rerolled) { const more = document.createElement('button'); more.className = 'again'; more.textContent = tr('NEW MAPS'); more.addEventListener('pointerdown', e => { e.preventDefault(); if (voting && !voting.done) { boom(0.2); vote(done, true); } }); el.vote.appendChild(more); }
+    let told = '';
+    v.timer = setInterval(() => {
+      const t = performance.now() - v.t0, tally = [0, 0, 0];
+      for (const i of v.picks.values()) tally[i]++;
+      for (const w of when) if (t >= w.at) tally[w.i]++;
+      counts(tally); if (online && told !== tally.join()) { told = tally.join(); Party.send({ t: 'tally', v: tally }); }
+      if (t < VOTE_MS && tally[0] + tally[1] + tally[2] < humans + others) return;
+      const top = Math.max(...tally), best = [0, 1, 2].filter(i => tally[i] === top), i = best[Math.random() * best.length | 0];
+      clearInterval(v.timer); v.done = true; winner(i); if (online) Party.send({ t: 'chosen', i });
+      v.after = setTimeout(() => { voting = null; el.vote.style.display = 'none'; done(options[i]); }, 1600);
+    }, 100);
+  }
+  /* votes arriving from the others */
+  /* ---------- somebody left ---------- */
+  let halt = false, hostId = '';
+  function notice(text, top) {
+    const box = $('left'), line = document.createElement('div'); line.textContent = text; box.classList.toggle('top', !!top); box.appendChild(line);
+    while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => line.remove(), 6000); beep(420, 200, 0.18, 'square', 0.07);
+  }
+  function gone(d) {
+    const name = String(d.name || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16); if (!name) return;
+    if (d.gorilla) { notice(tr('The gorilla, {0}, left the game', name), true); if (H && H.phase === 'play' && !inMenu) notice(tr('Picking a new gorilla…'), true); }
+    else { notice(tr('{0} left the game', name)); notice(tr('A computer player takes over')); }
+  }
+  function someoneLeft(id) {
+    const who = session.left(id); if (!who) return;
+    Party.send(Object.assign({ t: 'gone' }, who)); gone(who);
+    /* no gorilla, no game: stop, and draw again from whoever is still here */
+    if (who.gorilla && H && H.phase === 'play' && !rolling && !voting) { const theme = H.L.map; halt = true; setTimeout(() => { if (halt && online && Party.host && !inMenu) drawLots(theme); }, 2200); }
+  }
+  function ballot(d, from) {
+    if (Party.host) { if (d.t === 'pick' && voting && !voting.done && (d.i === 0 || d.i === 1 || d.i === 2)) voting.picks.set(String(from), d.i); return; }
+    if (d.t === 'vote' && Array.isArray(d.options) && d.options.length === 3 && d.options.every(t => Arena.MAPS.includes(t))) { stopVote(); voting = { host: false, options: d.options, done: false }; showVote(d.options); }
+    else if (d.t === 'tally' && voting && Array.isArray(d.v)) counts(d.v.map(n => Math.max(0, Math.min(5, n | 0))));
+    else if (d.t === 'chosen' && voting) { voting.done = true; winner(d.i | 0); }
+  }
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  /* the gorilla's buttons, from keys, mouse and the phone */
+  function gorillaKeys(inp) {
+    return { mx: inp.mx, mz: inp.mz, yaw: inp.yaw,
+      swat: !!(tapped.g_swat || (tapped.toss && !tapped.KeyE && !tapped.g_grab)), slam: !!(tapped.g_slam || (tapped.roll && !tapped.KeyQ && !tapped.g_spin)),
+      grab: !!(tapped.g_grab || down('KeyE')), spin: !!(tapped.g_spin || down('KeyQ')), roar: !!(tapped.g_roar || down('KeyR')), rock: !!(tapped.g_rock || down('KeyF')), clap: !!(tapped.g_clap || down('KeyC')), charge: !!(tapped.g_charge || down('KeyV')), leap: !!(tapped.g_leap || tapped.jump || down('Space')) };
+  }
+
+  /* which little picture stands for each effect */
+  const PICTURE = { jet: 'leap', speed: 'dash', jump: 'jump', float: 'roll', shield: 'shield', ghost: 'ghost', peel: 'slide', decoy: 'emote', pull: 'grab', haul: 'throw', magnet: 'grab', double: 'star', blink: 'dash', launch: 'leap', daze: 'roar', blind: 'clap', mud: 'slam', tiny: 'star',
+    turbo: 'dash', rage: 'swat', xray: 'star', traps: 'slam', breath: 'roar', reach: 'swat', force: 'slam', quake: 'slam', suck: 'spin', freeze: 'star', recall: 'throw', steady: 'shield', throne: 'star', chill: 'spin',
+    climb: 'grab', air: 'jump', slide: 'slide', arms: 'grab', open: 'throw', lucky: 'star', escape: 'spin', second: 'shield', rally: 'dash', time: 'star', share: 'shield', den: 'shield', lock: 'shield', drop: 'roar', pocket: 'grab', gale: 'blind', rush: 'leap', pounce: 'swat', heavy: 'slam', drift: 'roll', sticky: 'slide', calm: 'roar', trail: 'slam', giant: 'swat', rattle: 'chat', claw: 'grab', hush: 'chat', butter: 'slam', sleep: 'ghost', clock: 'star', stomp: 'slam', spring: 'leap', reclaim: 'throw' };
+  const pic = key => PICTURE[key] || (key.startsWith('make_') ? 'rock' : key.startsWith('gun_') ? 'gun' : 'star');
+  let slotsShown = '';
+  const useSlot = i => { if (!H || H.phase !== 'play' || !me) return; const bag = kong() ? H.gorilla.inv : me.inv; if (!bag || i >= bag.length) return; wake(); if (online) session.use(i); else Heist.use(H, me.id, i); };
+  /* the gorilla's time at the bananas, in words, with a bar: filling red inside, emptying green while he stays out */
+  function ringBar() {
+    const box = $('ring'), g = H.gorilla, on = started && !inMenu && !cine && H.phase === 'play' && g.camp > 0.05 && g.state !== 'flung';
+    box.style.display = on ? 'block' : 'none'; if (!on) return;
+    const inside = Math.hypot(g.pos[0], g.pos[2]) < Heist.RING.r, left = Math.max(0, Math.ceil(Heist.RING.stay - g.camp)), away = Math.max(0, Math.ceil(Heist.RING.away - g.outside));
+    const text = inside ? tr(kong() ? 'GET OUT OF THE YELLOW CIRCLE! LAUNCH IN {0}' : 'GORILLA GETS LAUNCHED IN {0}', left) : tr(kong() ? 'STAY OUT {0} MORE SECONDS TO RESET' : 'GORILLA MUST STAY OUT {0} MORE SECONDS', away);
+    if (box.firstChild.textContent !== text) box.firstChild.textContent = text;
+    box.lastChild.firstChild.style.width = Math.round((inside ? g.camp / Heist.RING.stay : 1 - g.outside / Heist.RING.away) * 100) + '%';
+    box.className = inside ? (left <= 3 ? 'in hot' : 'in') : 'out';
+  }
+  function slots() {
+    const show = started && !inMenu && !cine && H && H.phase === 'play' && (kong() || me.state === 'alive'), box = $('inv'); box.style.display = show ? 'flex' : 'none'; if (!show) return;
+    const holder = kong() ? H.gorilla : me, bag = holder.inv || [], rounds = holder.ammo || {}, key = bag.map(id => id + ':' + (rounds[id] || '')).join() + '|' + I18N.lang; if (key === slotsShown) return; slotsShown = key;
+    box.innerHTML = [0, 1, 2, 3].map(i => { const it = Items.ITEMS[bag[i]]; return it ? '<button class="t' + it.tier + '" data-s="' + i + '" title="' + esc(it.name) + '"><u>' + (i + 3) + '</u>' + (it.ammo ? '<em>×' + (rounds[bag[i]] === undefined ? it.ammo : rounds[bag[i]]) + '</em>' : '') + '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i><b>' + esc(itemDoes(bag[i])) + '</b></button>' : '<button class="empty" data-s="' + i + '"><u>' + (i + 3) + '</u></button>'; }).join('');
+  }
+
+  /* ---------- what kind of thing a tool is: its colour, word and flourish ---------- */
+  const KINDS = {
+    move: { word: 'MOVE', css: '#2fd8ff', rgb: [0.2, 0.85, 1] }, guard: { word: 'GUARD', css: '#7dff9a', rgb: [0.45, 1, 0.6] }, attack: { word: 'ATTACK', css: '#ff5a3a', rgb: [1, 0.32, 0.18] },
+    build: { word: 'BUILD', css: '#ffc61a', rgb: [1, 0.76, 0.1] }, trick: { word: 'TRICK', css: '#c77dff', rgb: [0.78, 0.45, 1] }
+  };
+  const GROUP = { move: 'rush pounce jet speed jump float blink launch climb air slide turbo spring breath', guard: 'second share den calm shield ghost escape steady', attack: 'gale claw giant daze blind quake suck freeze drop rage reach force stomp' };
+  const kindOf = key => KINDS[key.startsWith('gun_') ? 'attack' : key.startsWith('make_') ? 'build' : Object.keys(GROUP).find(k => GROUP[k].split(' ').includes(key)) || 'trick'];
+  const bursts = [];          /* rings and pillars in the world where a tool went off */
+  function toolUsed(e) {
+    const it = Items.ITEMS[e.item]; if (!it) return; const key = it.fx[0][0], k = kindOf(key), mine = e.id === -1 ? kong() : e.id === me.id;
+    const who = e.id === -1 ? H.gorilla.name : (H.chimps[e.id] || {}).name, loud = near(e.pos);
+    bursts.push({ pos: e.pos.slice(), t: 0, rgb: k, big: e.id === -1 ? 2.6 : 1, key }); if (bursts.length > 12) bursts.shift();
+    burst([e.pos[0], e.pos[1] + 1, e.pos[2]], mine ? 26 : 12, 'spark', 7, 7, 0.6); burst(e.pos, 10, 'dust', 6, 2, 0.6);
+    const tune = { move: [320, 1500, 'sawtooth'], guard: [500, 1000, 'triangle'], attack: [260, 60, 'square'], build: [140, 420, 'square'], trick: [900, 300, 'triangle'] }[Object.keys(KINDS).find(n => KINDS[n] === k)];
+    beep(tune[0], tune[1], 0.28, tune[2], mine ? 0.16 : 0.09 * loud + 0.01); if (mine) { setTimeout(() => beep(tune[1], tune[1] * 1.5, 0.12, 'square', 0.08), 130); }
+    if (!mine) { if (loud > 0.35) tagUse(who, it, k); return; }
+    shake = Math.max(shake, k === KINDS.attack ? 0.8 : 0.4); boom(k === KINDS.attack || k === KINDS.build ? 0.3 : 0.12);
+    const card = $('used'); card.style.setProperty('--k', k.css); card.innerHTML = toolFace(e.item) + '<div><small>' + tr('YOU USED') + '</small><b>' + esc(it.name) + '</b><span>' + esc(itemDoes(e.item)) + '</span></div>';
+    card.classList.remove('go'); void card.offsetWidth; card.classList.add('go');
+    const edge = $('edge'); edge.style.setProperty('--k', k.css); edge.classList.remove('go'); void edge.offsetWidth; edge.classList.add('go');
+    const b = $('tools').querySelector('button[data-n="' + e.n + '"]'); if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+  }
+  /* somebody near you used one: a short line says who and what */
+  function tagUse(who, it, k) { const box = $('left'), line = document.createElement('div'); line.textContent = label(who) + ' · ' + it.name; line.style.borderRightColor = k.css; box.appendChild(line); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => line.remove(), 2600); }
+
+  /* ---------- choosing two tools before the round ---------- */
+  let chosen = [], pickShown = '';
+  const toolFace = id => { const it = Items.ITEMS[id]; return '<i style="-webkit-mask-image:var(--ic-' + pic(it.fx[0][0]) + ');mask-image:var(--ic-' + pic(it.fx[0][0]) + ')"></i>'; };
+  const lastPick = side => { try { const v = JSON.parse(localStorage.getItem('bh_tools_' + side)); return Array.isArray(v) && v.length === 2 && v.every(id => Heist.TOOLS[side].includes(id)) ? v : null; } catch (e) { return null; } };
+  function pickTool(id) {
+    if (!(H && H.hold > 0)) return; const at = chosen.indexOf(id);
+    if (at >= 0) chosen.splice(at, 1); else { chosen.push(id); if (chosen.length > 2) chosen.shift(); }
+    wake(); beep(500 + chosen.length * 220, 800 + chosen.length * 220, 0.08, 'square', 0.08);
+    if (chosen.length === 2) try { localStorage.setItem('bh_tools_' + (kong() ? 'g' : 'c'), JSON.stringify(chosen)); } catch (e) { /* storage blocked */ }
+    if (online) session.pick(chosen.slice()); else Heist.choose(H, me.id, chosen.slice());
+    for (const b of $('loadout').querySelectorAll('button[data-id]')) { const n = chosen.indexOf(+b.dataset.id); b.classList.toggle('mine', n >= 0); b.querySelector('em').textContent = n >= 0 ? n + 1 : ''; }
+    showPicked();
+  }
+  /* the two places at the bottom that your picks drop into */
+  function showPicked() {
+    const box = $('loadout').querySelector('.picked'); if (!box) return;
+    box.innerHTML = [0, 1].map(n => { const it = Items.ITEMS[chosen[n]]; return it ? '<div style="--k:' + kindOf(it.fx[0][0]).css + '"><u>' + (n + 1) + '</u>' + toolFace(chosen[n]) + '<b>' + esc(it.name) + '</b></div>' : '<div class="none"><u>' + (n + 1) + '</u><b>?</b></div>'; }).join('');
+  }
+  const awardName = a => tr(a.name) + (a.tier ? ' ' + a.tier : '');
+  const awardSay = a => notice(tr('AWARD: {0}', awardName(a)) + '  +' + Rewards.PRIZE, true);
+  function awardNow(id) { const a = Rewards.award(id); if (a) awardSay(a); }
+  const counted = (key, n, how) => { for (const a of Rewards.count(key, n, how)) awardSay(a); };
+  /* every find you have ever held, kept on this device */
+  const bookGet = () => { try { const v = JSON.parse(localStorage.getItem('bh_book')); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  function found(id) { const list = bookGet(); if (!Items.ITEMS[id] || list.includes(id)) return; list.push(id); try { localStorage.setItem('bh_book', JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
+  function loadout() {
+    const box = $('loadout'), on = started && !inMenu && !cine && H && H.phase === 'play' && H.hold > 0;
+    if (!on) { if (box.style.display !== 'none') { box.style.display = 'none'; pickShown = ''; } return; }
+    const side = kong() ? 'g' : 'c', key = side + H.seed + I18N.lang;
+    if (pickShown !== key) {
+      pickShown = key; chosen = []; box.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock();
+      box.innerHTML = '<h2></h2><p class="drain"><i></i></p><div class="tools">' + Heist.TOOLS[side].map((id, i) => { const it = Items.ITEMS[id], k = kindOf(it.fx[0][0]); return '<button data-id="' + id + '" style="--k:' + k.css + ';animation-delay:' + i * 12 + 'ms"><em></em><small>' + tr(k.word) + '</small>' + toolFace(id) + '<b>' + esc(it.name) + '</b><span>' + esc(itemDoes(id)) + '</span></button>'; }).join('') + '</div><div class="under"><div class="picked"></div></div>';
+      const last = lastPick(side); if (last) { const q = document.createElement('button'); q.className = 'same'; q.textContent = tr('SAME AS LAST TIME'); box.querySelector('.under').appendChild(q); q.addEventListener('click', () => { chosen = []; last.forEach(pickTool); }); }
+      showPicked();
+      for (const b of box.querySelectorAll('button[data-id]')) b.addEventListener('click', () => { pickTool(+b.dataset.id); });
+    }
+    const title = chosen.length === 2 && H.hold < Heist.PICK - 1 && online ? tr('READY! WAITING FOR THE OTHERS') : tr('PICK 2 TOOLS') + ' · ' + Math.ceil(H.hold), h = box.querySelector('h2');
+    if (h.textContent !== title) h.textContent = title;
+    box.querySelector('.drain i').style.width = Math.max(0, H.hold / Heist.PICK * 100) + '%';
+  }
+  const useTool = n => { if (!H || H.phase !== 'play' || !me || H.hold > 0) return; wake(); if (online) session.tool(n); else Heist.useTool(H, me.id, n); };
+  let beltShown = '';
+  function belt() {
+    const show = started && !inMenu && !cine && H && H.phase === 'play' && !(H.hold > 0) && (kong() || me.state === 'alive'), box = $('tools'); box.style.display = show ? 'flex' : 'none'; if (!show) return;
+    const holder = kong() ? H.gorilla : me, ids = holder.tools || [], key = ids.join() + I18N.lang;
+    if (key !== beltShown) { beltShown = key; box.innerHTML = [0, 1].map(n => (Items.ITEMS[ids[n]] ? '<button data-n="' + n + '" title="' + esc(Items.ITEMS[ids[n]].name) + '"><u>' + (n + 1) + '</u>' + toolFace(ids[n]) + '<b>' + esc(itemDoes(ids[n])) + '</b><s></s></button>' : '')).join(''); }
+    box.querySelectorAll('button').forEach(b => { const n = +b.dataset.n; if (Items.ITEMS[ids[n]]) { b.style.setProperty('--k', kindOf(Items.ITEMS[ids[n]].fx[0][0]).css); b.classList.toggle('ready', !((holder.toolCd || [])[n] > 0)); } });
+    box.querySelectorAll('button').forEach(b => { const n = +b.dataset.n, it = Items.ITEMS[ids[n]], left = Math.max(0, (holder.toolCd || [])[n] || 0); b.lastChild.style.height = Math.round(Math.min(1, left / it.cd) * 100) + '%'; });
+  }
+
+  function init() {
+    document.body.classList.add('heist');
+    $('chat').addEventListener('pointerdown', e => { const d = e.target.closest('div[data-who]'); if (!d || !online) return; e.preventDefault(); e.stopPropagation(); if (Social.mute(d.dataset.who)) notice(tr('{0} is muted', d.dataset.who), true); chatShown = -1; });
+    for (const id of ['score', 'team', 'tags', 'mid', 'chat', 'say', 'screen', 'chatbtn', 'throw', 'banner', 'wipe']) el[id] = $(id);
+    el.roll = $('rolldraw'); el.vote = $('votemap');
+    /* which full-screen card is up, as a class on the page. (Asking the style sheet to work it out, with :has, made an old
+       phone redo its styles on every small change) */
+    const watching = new MutationObserver(() => { const up = id => { const e = $(id); return !!e && e.style.display === 'flex'; }; const c = document.body.classList; c.toggle('ov-vote', up('votemap')); c.toggle('ov-roll', up('rolldraw')); c.toggle('ov-tools', up('loadout')); c.toggle('stick-on', $('stick').style.display === 'block'); });
+    for (const id of ['votemap', 'rolldraw', 'loadout', 'stick']) watching.observe($(id), { attributes: true, attributeFilter: ['style'] });
+    $('tools').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); useTool(+b.dataset.n); } });
+    $('inv').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); e.stopPropagation(); useSlot(+b.dataset.s); } });
+    icons(); queueMicrotask(relabel); el.breath = $('breath');
+    for (const [id, key] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); wake(); if (kong()) tapped['g_' + key] = true; });
+    const banana = part(s => { const P = [[-0.34, 0.14], [-0.2, 0], [0, -0.05], [0.2, 0], [0.34, 0.16]]; for (let i = 0; i < 4; i++) s.limb([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], [0.05, 0.1, 0.11, 0.09][i], [0.1, 0.11, 0.09, 0.04][i], [1, 0.82, 0.08], 5, 6); s.box([0.37, 0.19, 0], [0.08, 0.09, 0.07], [0.35, 0.22, 0.05], 0); });
+    const fan = (half, inner) => part(s => { for (let i = 0; i < 28; i++) { const a = -half + i * half * 2 / 28, b = a + half * 2 / 28, at = (q, r) => [-Math.sin(q) * r, 0, -Math.cos(q) * r]; s.quad(at(a, inner), at(a, 1), at(b, 1), at(b, inner), [1, 0.16, 0.08], 4); } });
+    const beamOf = col => part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], col, 4); } });
+    const redRing = part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, y) => [Math.cos(q), y, Math.sin(q)]; s.quad(at(a, 0), at(b, 0), at(b, 0.09), at(a, 0.09), [1, 0.2, 0.08], 4); } });
+    const rock = part(s => { const R = Arena.rng(4); s.blob([0, 0, 0], [1.3, 1.15, 1.25], [0.45, 0.42, 0.46], 0, 7, 5, 0.28, R); });
+    wardrobe = makeWardrobe();
+    const circle = part(s => { for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283, b = (i + 0.7) / 48 * 6.283, at = (q, r) => [Math.cos(q) * r, 0, Math.sin(q) * r]; s.quad(at(a, 0.95), at(a, 1), at(b, 1), at(b, 0.95), [1, 0.86, 0.2], 4); } });
+    const crateOf = (wood, band, mark) => part(s => { s.box([0, 0.8, 0], [1.6, 1.6, 1.6], wood, 2); for (const y of [0.12, 1.48]) s.box([0, y, 0], [1.72, 0.22, 1.72], band, 0); for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const at = (a, y) => [x * 0.82 + (x ? 0 : a), y, z * 0.82 + (z ? 0 : a)], box = (a, y, w, h) => s.box(at(a, y), [x ? 0.05 : w, h, z ? 0.05 : w], mark, 4); box(0, 1.18, 0.6, 0.16); box(0.24, 1.0, 0.16, 0.2); box(0, 0.82, 0.34, 0.16); box(0, 0.66, 0.16, 0.18); box(0, 0.38, 0.18, 0.18); } });
+    const crateL = crateOf([1, 0.78, 0.12], [1, 0.95, 0.5], [1, 1, 0.8]), crateC = crateOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1], [1, 0.9, 0.2]), crateG = crateOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04], [1, 0.3, 0.2]);
+    const chute = part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r], col = i % 2 ? [1, 0.95, 0.85] : [0.95, 0.25, 0.2]; s.quad(at(a, 2, 3.4), at(b, 2, 3.4), at(b, 0.3, 4.4), at(a, 0.3, 4.4), col, 0, [0, 2, 0]); s.limb(at(a, 1.9, 3.4), at(a, 0.6, 1.6), 0.03, 0.03, [0.2, 0.15, 0.1], 0, 4); } });
+    const peel = part(s => { for (let i = 0; i < 4; i++) { const a = i * 1.571; s.limb([0, 0.12, 0], [Math.cos(a) * 0.75, 0.05, Math.sin(a) * 0.75], 0.2, 0.05, [1, 0.84, 0.1], 0, 5); } s.blob([0, 0.18, 0], [0.22, 0.2, 0.22], [1, 0.92, 0.35], 0, 6, 4); });
+    const trap = part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, at = q => [Math.cos(q) * 1.05, 0.1, Math.sin(q) * 1.05]; s.limb(at(a), at(a + 0.52), 0.1, 0.1, [0.35, 0.35, 0.4], 0, 5); s.limb(at(a), [Math.cos(a) * 0.8, 0.55, Math.sin(a) * 0.8], 0.09, 0.01, [0.8, 0.82, 0.88], 0, 4); } s.blob([0, 0.06, 0], [0.7, 0.08, 0.7], [0.45, 0.9, 0.2], 4, 8, 3); });
+    const bubble = part(s => s.blob([0, 0, 0], [1.25, 1.35, 1.25], [0.4, 0.85, 1], 4, 10, 7));
+    const lidOf = (wood, band) => part(s => { s.box([0, 0, 0], [1.72, 0.24, 1.72], band, 0); s.box([0, 0.16, 0], [1.4, 0.14, 1.4], wood, 2); });
+    /* one little model for each thing that can be built */
+    const disc = (col, rim, deco) => part(s => { for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, b = (i + 1) / 18 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.tri([0, 0.14, 0], at(b, 0.9, 0.12), at(a, 0.9, 0.12), col, 0, [0, -5, 0]); s.quad(at(a, 0.9, 0.12), at(b, 0.9, 0.12), at(b, 1, 0.02), at(a, 1, 0.02), rim, 0, [0, -5, 0]); } if (deco) deco(s); });
+    const spread = (n, f) => { for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.25 + (i % 4) * 0.2; f(Math.cos(a) * r, Math.sin(a) * r, i); } };
+    const THINGS = {
+      bounce: disc([0.9, 0.15, 0.25], [0.15, 0.1, 0.2], s => s.blob([0, 0.14, 0], [0.45, 0.12, 0.45], [1, 0.85, 0.1], 0, 10, 4)),
+      pad: disc([0.1, 0.55, 0.9], [0.05, 0.2, 0.4], s => { for (const z of [-0.4, 0.1, 0.6]) for (const x of [-1, 1]) s.limb([0, 0.18, z - 0.35], [x * 0.4, 0.18, z], 0.07, 0.07, [1, 0.95, 0.3], 0, 5); }),
+      tar: disc([0.04, 0.03, 0.05], [0.12, 0.09, 0.1], s => spread(6, (x, z) => s.blob([x, 0.15, z], [0.14, 0.09, 0.14], [0.09, 0.07, 0.09], 0, 6, 3))),
+      ice: disc([0.75, 0.92, 1], [0.4, 0.7, 0.95], s => spread(7, (x, z) => s.limb([x, 0.1, z], [x, 0.34, z], 0.07, 0.005, [0.95, 0.98, 1], 0, 4))),
+      net: disc([0.35, 0.25, 0.12], [0.25, 0.18, 0.08], s => { for (let k = -0.6; k <= 0.6; k += 0.3) { s.box([k, 0.17, 0], [0.05, 0.04, 1.5], [0.85, 0.72, 0.45], 0); s.box([0, 0.19, k], [1.5, 0.04, 0.05], [0.85, 0.72, 0.45], 0); } }),
+      mine: disc([0.3, 0.25, 0.1], [0.15, 0.12, 0.05], s => { s.blob([0, 0.2, 0], [0.4, 0.22, 0.4], [1, 0.82, 0.08], 0, 8, 4); s.box([0, 0.46, 0], [0.1, 0.14, 0.1], [0.9, 0.1, 0.05], 4); }),
+      turret: part(s => { s.box([0, 0.3, 0], [1.6, 0.6, 1.6], [0.4, 0.26, 0.12], 2); s.limb([0, 0.5, 0], [0, 2, 0], 0.22, 0.18, [0.5, 0.33, 0.16], 0, 6); s.limb([0, 2, 0], [0.9, 2.6, 0], 0.14, 0.12, [0.5, 0.33, 0.16], 0, 6); s.blob([1, 2.75, 0], [0.34, 0.34, 0.34], [0.25, 0.14, 0.06], 0, 8, 5); }),
+      smoke: part(s => spread(11, (x, z, i) => s.blob([x * 0.85, 0.18 + (i % 3) * 0.16, z * 0.85], [0.3, 0.24, 0.3], [0.78, 0.8, 0.86], 0, 7, 4))),
+      dome: part(s => s.blob([0, 0, 0], [1, 0.75, 1], [0.5, 1, 0.75], 4, 12, 7)),
+      spikes: disc([0.25, 0.22, 0.24], [0.15, 0.12, 0.14], s => spread(16, (x, z) => s.limb([x, 0.05, z], [x * 1.05, 0.55, z * 1.05], 0.09, 0.004, [0.82, 0.84, 0.9], 0, 4))),
+      swamp: disc([0.16, 0.3, 0.1], [0.09, 0.18, 0.06], s => spread(8, (x, z) => s.blob([x, 0.14, z], [0.12, 0.07, 0.12], [0.35, 0.55, 0.15], 0, 6, 3))),
+      eye: part(s => { s.box([0, 1.6, 0], [0.8, 3.2, 0.8], [0.35, 0.22, 0.12], 2); s.blob([0, 3.5, 0], [0.55, 0.45, 0.55], [1, 0.95, 0.85], 4, 10, 6); s.blob([0, 3.5, -0.5], [0.22, 0.22, 0.14], [0.9, 0.1, 0.05], 4, 8, 4); s.blob([0, 3.5, 0.5], [0.22, 0.22, 0.14], [0.9, 0.1, 0.05], 4, 8, 4); }),
+      geyser: disc([0.4, 0.8, 1], [0.35, 0.3, 0.35], s => s.limb([0, 0.1, 0], [0, 0.9, 0], 0.3, 0.1, [0.75, 0.92, 1], 4, 8)),
+      magnet: part(s => { s.limb([0, 0, 0], [0, 1.6, 0], 0.18, 0.16, [0.3, 0.3, 0.35], 0, 6); for (const x of [-1, 1]) { s.box([x * 0.45, 2.1, 0], [0.3, 1, 0.3], [0.85, 0.08, 0.06], 0); s.box([x * 0.45, 2.7, 0], [0.32, 0.25, 0.32], [0.9, 0.9, 0.95], 0); } s.box([0, 1.7, 0], [1.2, 0.3, 0.3], [0.85, 0.08, 0.06], 0); }),
+      cage: part(s => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; s.limb([Math.cos(a) * 0.8, 0, Math.sin(a) * 0.8], [Math.cos(a) * 0.55, 1.1, Math.sin(a) * 0.55], 0.04, 0.04, [0.55, 0.56, 0.62], 0, 5); } s.blob([0, 1.15, 0], [0.55, 0.1, 0.55], [0.35, 0.36, 0.42], 0, 9, 3); }),
+      bomb: part(s => { s.blob([0, 0.22, 0], [0.24, 0.22, 0.24], [0.4, 0.36, 0.4], 0, 8, 6); s.box([0, 0.5, 0], [0.06, 0.12, 0.06], [1, 0.5, 0.1], 4); }),
+      vines: disc([0.1, 0.25, 0.07], [0.07, 0.17, 0.05], s => spread(12, (x, z, i) => s.limb([x, 0.05, z], [x + Math.sin(i) * 0.25, 0.6, z + Math.cos(i) * 0.25], 0.06, 0.01, [0.2, 0.55, 0.12], 0, 5))),
+      fire: part(s => { spread(7, (x, z, i) => s.blob([x * 0.4, 0.2 + (i % 3) * 0.14, z * 0.4], [0.1, 0.24, 0.1], i % 2 ? [1, 0.55, 0.08] : [1, 0.86, 0.3], 4, 6, 4)); s.box([0, 0.08, 0], [0.9, 0.12, 0.18], [0.35, 0.2, 0.1], 2); s.box([0, 0.1, 0], [0.18, 0.12, 0.9], [0.35, 0.2, 0.1], 2); })
+    };
+    const slab = part(s => { s.box([0, 0.5, 0], [2, 1, 2], [0.55, 0.45, 0.35], 2); s.box([0, 1.02, 0], [2.1, 0.08, 2.1], [0.85, 0.7, 0.2], 0); }), stone = part(s => { s.box([0, 0.5, 0], [2, 1, 2], [0.34, 0.31, 0.36], 2); s.box([0, 1.02, 0], [2.1, 0.08, 2.1], [0.7, 0.1, 0.06], 0); });
+    mesh = { THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateL, crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
+      ring: part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 0.09), at(a, 1, 0.09), [1, 0.9, 0.55], 4); s.quad(at(a, 0.93, 0), at(b, 0.93, 0), at(b, 1, 0), at(a, 1, 0), [1, 0.9, 0.55], 4); } }),
+      beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
+      barrel: part(s => { s.limb([0, 0, 0], [0, 0.55, 0], 0.72, 0.86, [0.5, 0.3, 0.13], 2, 10); s.limb([0, 0.55, 0], [0, 1.1, 0], 0.86, 0.72, [0.55, 0.34, 0.15], 2, 10); for (const y of [0.18, 0.92]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.83, 0.83, [0.25, 0.25, 0.3], 0, 10); }),
+      bush: part(s => { for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 0.75 : 0; s.blob([Math.cos(a) * r, 0.55 + (i % 3) * 0.25, Math.sin(a) * r], [0.72, 0.62, 0.72], i % 2 ? [0.1, 0.36, 0.1] : [0.17, 0.46, 0.12], 3, 8, 5); } }),
+      boulder: part(s => { const R = Arena.rng(9); s.blob([0, 0.9, 0], [1.25, 1, 1.2], [0.5, 0.47, 0.5], 2, 8, 6, 0.22, R); }),
+      chunk: part(s => { const R = Arena.rng(31), T = 0.62; for (let x = -2; x <= 2; x++) for (let y = 0; y < 3; y++) for (let z = -2; z <= 2; z++) { if (Math.abs(x) + Math.abs(z) + (2 - y) > 4 + (R() < 0.4 ? 1 : 0)) continue; const k = 0.85 + R() * 0.3, col = y === 2 ? [0.3, 0.55, 0.14] : [0.42, 0.27, 0.15]; s.box([x * T, 0.35 + y * T, z * T], [T * 0.96, T * 0.96, T * 0.96], col.map(v => v * k), 0); } }),
+      hole: part(s => { const R = Arena.rng(77), T = 0.7; for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) { const q = Math.hypot(x, z); if (q > 3.4) continue; if (q < 2.3) s.box([x * T, 0.04, z * T], [T, 0.1, T], [0.14, 0.08, 0.05].map(v => v * (0.7 + R() * 0.6)), 0); else if (R() < 0.75) { const h = 0.25 + R() * 0.6; s.box([x * T, h / 2, z * T], [T * 0.9, h, T * 0.9], [0.42, 0.27, 0.15].map(v => v * (0.8 + R() * 0.4)), 0); s.box([x * T, h + 0.07, z * T], [T * 0.92, 0.14, T * 0.92], [0.3, 0.55, 0.14].map(v => v * (0.85 + R() * 0.3)), 0); } } }),
+      dais: part(s => { const stone = [0.55, 0.52, 0.48], gold = [1, 0.78, 0.12]; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; s.box([Math.cos(a) * 5.4, 0.18, Math.sin(a) * 5.4], [0.9, 0.36, 0.9], stone.map(v => v * (i % 2 ? 1 : 0.78)), 2); } for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + 0.5, x = Math.cos(a) * 6.3, z = Math.sin(a) * 6.3; for (let k = 0; k < 4; k++) s.box([x, 0.5 + k * 0.95, z], [1 - k * 0.1, 0.92, 1 - k * 0.1], stone.map(v => v * (k % 2 ? 0.8 : 1)), 2); s.box([x, 4.35, z], [0.95, 0.6, 0.95], gold, 4); } }),
+      log: part(s => { s.limb([-1.7, 0.5, 0], [1.7, 0.5, 0], 0.5, 0.45, [0.42, 0.26, 0.12], 2, 9); for (const x of [-1.72, 1.72]) s.blob([x, 0.5, 0], [0.06, 0.4, 0.4], [0.82, 0.62, 0.34], 0, 8, 4); }),
+      print: part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; s.tri([0, 0, 0], [Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34], [Math.cos(b) * 0.34, 0, Math.sin(b) * 0.34], [1, 0.75, 0.15], 4, [0, -5, 0]); } }),
+      pad: part(s => { s.limb([0, 0, 0], [0, 0.28, 0], 1.7, 1.55, [0.2, 0.2, 0.26], 0, 14); s.limb([0, 0.28, 0], [0, 0.42, 0], 1.3, 1.25, [1, 0.3, 0.55], 5, 14); s.box([0, 0.46, 0], [0.34, 0.06, 1.1], [1, 0.95, 0.3], 5); s.box([0, 0.47, -0.25], [1, 0.06, 0.3], [1, 0.95, 0.3], 5); }),
+      post: part(s => { s.limb([0, -1, 0], [0, 2.6, 0], 0.2, 0.16, [0.45, 0.3, 0.14], 2, 7); s.blob([0, 2.6, 0], [0.3, 0.3, 0.3], [1, 0.8, 0.12], 5, 7, 4); }),
+      rope: part(s => s.box([0, 0, 0.5], [0.07, 0.07, 1], [0.1, 0.08, 0.07], 4)),
+      vine: part(s => { for (let i = 0; i < 10; i++) { s.limb([Math.sin(i) * 0.12, -i * 0.38, 0], [Math.sin(i + 1) * 0.12, -(i + 1) * 0.38, 0], 0.09, 0.09, [0.12, 0.42, 0.1], 3, 5); if (i % 2) s.blob([Math.sin(i) * 0.12 + 0.2, -i * 0.38, 0], [0.22, 0.08, 0.14], [0.22, 0.62, 0.16], 3, 6, 3); } s.blob([0, 0.45, 0], [1.1, 0.45, 1.1], [0.1, 0.36, 0.1], 3, 8, 4); }),
+      plank: part(s => { for (let i = -2; i <= 2; i++) s.box([i * 0.5, -0.12, 0], [0.45, 0.2, 2.5], i % 2 ? [0.6, 0.4, 0.2] : [0.5, 0.32, 0.15], 2); }),
+      car: part(s => { s.box([0, 0.75, 0], [2.2, 0.8, 4], [0.9, 0.15, 0.1], 0); s.box([0, 1.4, 0.2], [1.9, 0.65, 2], [0.5, 0.85, 1], 0); for (const x of [-1.1, 1.1]) for (const z of [-1.3, 1.3]) s.blob([x, 0.45, z], [0.2, 0.45, 0.45], [0.05, 0.05, 0.06], 0, 8, 5); for (const x of [-0.7, 0.7]) s.blob([x, 0.8, -2.02], [0.22, 0.18, 0.06], [1, 0.95, 0.5], 5, 6, 4); }),
+      tumble: part(s => { const R = Arena.rng(5); for (let i = 0; i < 26; i++) { const a = R() * 6.28, b = R() * 3.14, p = [Math.cos(a) * Math.sin(b) * 1.3, Math.cos(b) * 1.3, Math.sin(a) * Math.sin(b) * 1.3]; s.limb([-p[0], -p[1], -p[2]], p, 0.05, 0.05, [0.62, 0.45, 0.2], 0, 4); } }),
+      snowball: part(s => { const R = Arena.rng(6); s.blob([0, 0, 0], [1.6, 1.5, 1.6], [0.94, 0.96, 1], 0, 10, 7, 0.14, R); }),
+      prize: part(s => Season.prize(s)),
+      flag: part(s => { s.limb([0, 0, 0], [0, 6, 0], 0.16, 0.12, [0.45, 0.3, 0.16], 0, 6); s.quad([0, 6, 0], [2.6, 5.6, 0], [2.6, 4.3, 0], [0, 4.5, 0], [0.15, 0.85, 0.35], 4); s.quad([0, 6, 0.01], [0, 4.5, 0.01], [2.6, 4.3, 0.01], [2.6, 5.6, 0.01], [0.15, 0.85, 0.35], 4); }) };
+    /* chat: enter to type, or the buttons */
+    const input = el.say.querySelector('input'), quick = el.say.querySelector('.quick');
+    for (const q of ['follow me', 'distract him', 'go go go', 'wait', 'help', 'lol']) { const b = document.createElement('button'); b.textContent = tr(q); b.dataset.t = q; b.addEventListener('pointerdown', e => { e.preventDefault(); sayIt(q); closeSay(); }); quick.appendChild(b); }
+    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { if (!randoms) sayIt(input.value); closeSay(); } if (e.key === 'Escape') closeSay(); });
+    el.chatbtn.addEventListener('click', () => (el.say.classList.contains('open') ? closeSay() : openSay(false)));
+    input.addEventListener('focus', () => { el.say.classList.add('open'); for (const k in keys) keys[k] = false; });
+    input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) el.say.classList.remove('open'); }, 150));
+    const send = document.createElement('button'); send.textContent = tr('SEND'); send.dataset.t = 'SEND'; send.addEventListener('pointerdown', e => { e.preventDefault(); sayIt(input.value); closeSay(); }); el.say.querySelector('.row').appendChild(send);
+    el.throw.addEventListener('pointerdown', e => { e.preventDefault(); wake(); tapped.toss = true; if (!me.carry) doEmote(); });
+    $('mic').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleMic(); });
+    $('splash').addEventListener('pointerdown', e => { e.preventDefault(); doSplash(); });
+    $('peel').addEventListener('pointerdown', e => { e.preventDefault(); doPeel(); });
+    $('ping').addEventListener('pointerdown', e => { e.preventDefault(); doPing(me && me.state !== 'alive' ? 1 : me && me.carry ? 1 : 0); });
+  }
+  function openSay(focus) { focus = focus && !randoms; el.say.classList.add('open'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); if (focus) setTimeout(() => el.say.querySelector('input').focus(), 0); }
+  function closeSay() { const i = el.say.querySelector('input'); i.value = ''; i.blur(); el.say.classList.remove('open'); }
+  /* the chimp's tricks: throw a peel, shout */
+  const canTrick = () => H && H.phase === 'play' && me && me.id >= 0 && !inMenu && !cine;
+  const doPeel = () => { if (!canTrick() || me.state !== 'alive') return; wake(); if (online) session.peel(yaw); else Heist.peel(H, me.id, yaw); };
+  const ballTime = () => !!H && H.game === 'ball';
+  const doSplash = () => { if (!canTrick() || me.state !== 'alive' || !ballTime()) return; wake(); if (online) session.splash(yaw); else Heist.splash(H, me.id, yaw); };
+  const doPing = n => { if (!canTrick()) return; wake(); if (online) session.ping(n); else Heist.ping(H, me.id, n); };
+  let micHint = '', fpsCount = 0, framesAt = 0, fps = 0;
+  /* in an online match, a small line saying how good the connection and the frame rate are */
+  function netInfo() {
+    const box = $('net'), on = started && !inMenu && !cine; box.style.display = on ? 'block' : 'none'; if (!on) return;
+    const text = (online && Party.on ? (Party.host ? 'HOST' : 'PING ' + (Party.rtt || '-') + ' MS') + ' · ' + (Party.allDirect ? 'DIRECT' : 'RELAY') + ' · ' : '') + fps + ' FPS'; if (box.textContent !== text) box.textContent = text;
+  }
+  async function toggleMic() { wake(); const why = await Voice.toggle(); if (why) notice(tr(why), true); }
+  let micAt = 0;
+  function micButton() {
+    if (performance.now() < micAt) return; micAt = performance.now() + 300; Voice.check();
+    const b = $('mic'), show_ = started && !inMenu && online && Party.on && !Party.random;
+    if (show_ && H.phase === 'play' && micHint !== Party.code) { micHint = Party.code; if (Menu.Acc.name) Social.friends().catch(() => {}); notice(tr(matchMedia('(pointer: coarse)').matches ? 'Tap MIC OFF to turn your mic on' : 'Press N to turn your mic on')); }
+    netInfo();
+    if (!started || inMenu || H.phase !== 'play') { const q = $('sure'); if (q.style.display === 'flex') q.style.display = 'none'; }
+    const heard = show_ ? Voice.news() : ''; if (heard) notice(tr(heard.text, heard.name), heard.bad); b.style.display = show_ ? 'block' : 'none';
+    const word = tr(Voice.mic ? 'MIC ON' : 'MIC OFF') + (matchMedia('(pointer: coarse)').matches ? '' : ' [N]'); if (show_ && b.textContent !== word) b.textContent = word; b.classList.toggle('on', Voice.mic);
+  }
+  function key(e, code) {
+    code = code || e.code;
+    if (e.target && e.target.tagName === 'INPUT') return true;
+    if (inMenu) return true;
+    if (code === 'KeyN' && online) { if (!e.repeat) toggleMic(); return true; }
+    if (!kong() && (code === 'KeyB' || code === 'KeyG' || code === 'KeyZ' || code === 'KeyX')) { if (!e.repeat) { if (code === 'KeyB') doSplash(); else if (code === 'KeyG') doPeel(); else doPing(code === 'KeyZ' ? 0 : 1); } return true; }
+    const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (n) { e.preventDefault(); if (!e.repeat) { if (+n[1] <= 2) useTool(+n[1] - 1); else useSlot(+n[1] - 3); } return true; }
+    if (e.code === 'Enter' || e.code === 'KeyT') { e.preventDefault(); if (H.phase !== 'play' && el.screen.style.display !== 'none') { if (!guest()) again(); return true; } openSay(true); return true; }
+    return false;
+  }
+
+  /* ---------- a match ---------- */
+  function match(seed, theme) {
+    { const q = pending && pending.gorilla; gorLook = cleanLook(q && (q.look || (q.local ? myLook() : BOT_LOOKS[q.name]))); }
+    const pending_humans = pending && pending.humans; H = Heist.createMatch(seed, theme, pending ? pending.humans : null, pending ? pending.gorilla : null, pending ? pending.cast : null, pending ? pending.rules : null); const seat = pending ? pending.seat : 0; pending = null;
+    { const people = pending_humans; H.chimps.forEach(c => { const h = people && people.find(q => q.seat === c.id); c.look = h ? cleanLook(h.chimp || (h.local ? myChimp() : null)) : c.player ? myChimp() : c.chimp ? cleanLook(c.chimp) : BOT_CHIMPS[c.name] || cleanLook(); }); }
+    H.chimps.forEach(c => { c.type = (c.look && c.look[5]) || 0; c.G.p.quick = c.type === 1 ? 1.08 : 1; });
+    me = seat >= 0 ? H.chimps[seat] : { id: -1, name: H.gorilla.name, col: '#ff6a4a', state: 'alive', carry: false, pry: 0, mash: 0, G: { L: H.L, t: 0, events: [], p: Arena.newPlayer(H.gorilla.pos) } };
+    const k = seat < 0; document.body.classList.toggle('gor', k); held = {}; reveal = 0; if (k) { yaw = H.gorilla.face; pitch = -0.28; }
+    for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
+    others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
+    gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
+    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; holes.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    camDist = 6; el.screen.style.display = 'none'; skinned = '';
+    return me.G;
+  }
+  /* solo: you and three computer chimps */
+  function begin(strangers) { own = false; wake(); if (online || Party.on) leaveRoom(); randoms = strangers === true; if (randoms && !cast) newCast(); document.body.classList.toggle('randoms', randoms); startRound(); }
+  /* the host of a room starts everyone off */
+  function beginRoom() { if (!Party.host) return; wake(); randoms = Party.random; if (randoms && !cast) newCast(); startRound(); }
+  function leaveRoom() { Voice.stop(); stopVote(); own = false; online = false; randoms = false; cast = null; session.stop(); Party.leave(); }
+  function toMenu() { Voice.stop(); stopVote(); own = false; randoms = false; cast = null; document.body.classList.remove('randoms'); if (rolling) { clearInterval(rolling); clearTimeout(rolling); rolling = null; } if (el.roll) el.roll.style.display = 'none'; if (online || Party.on) leaveRoom(); document.body.classList.remove('gor'); started = false; cine = null; inMenu = true; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); closeSay(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene(); Menu.open(); }
+  function replayButton() {
+    const row = el.screen.querySelector('.row2'); if (!row || !clip || clip.length < 20 || row.querySelector('[data-replay]')) return;
+    const b = document.createElement('button'); b.textContent = tr('REPLAY'); b.dataset.replay = '1'; b.addEventListener('click', e => { e.stopPropagation(); startReplay(); }); row.appendChild(b);
+  }
+  function card(html, button, go) { queueMicrotask(replayButton); el.screen.style.display = 'flex'; el.screen.innerHTML = '<div class="card">' + html + '<div class="row2"><button data-go>' + button + '</button><button data-menu>' + tr('MENU') + '</button></div></div>'; const b = el.screen.querySelector('[data-go]'); if (go) b.addEventListener('click', go); else b.disabled = true; el.screen.querySelector('[data-menu]').addEventListener('click', toMenu); }
+  function results() {
+    const won = (H.phase === 'won') !== kong(); keepBest();
+    if (H.mode && H.mode !== 'double') {
+      const line = Modes.hiding(H) ? (H.mode === 'seek' ? (won ? tr('You found every one of them.') : tr('{0} chimps stayed hidden.', H.score)) : won ? tr('You were never all found.') : tr('He found every chimp.')) : H.mode === 'survival' ? tr('You lasted {0}.', clockText(H.modeT)) : H.mode === 'king' ? tr('You held the pile for {0} seconds.', H.score) : H.mode === 'boss' ? tr(won ? 'The boss is beaten.' : 'He had {0} health left.', H.goal - H.score) : H.mode === 'daily' ? (won ? tr('Done in {0}.', clockText(H.t)) : tr('He kept them: {0} of {1}.', H.score, H.goal)) : H.mode === 'tag' ? tr(won ? (kong() ? 'You caught every chimp.' : 'You got away.') : kong() ? 'Somebody got away.' : 'Everyone was caught.') : H.mode === 'rush' ? tr('You banked {0}.', H.score) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal);
+      const hidden = Modes.hiding(H) ? H.chimps.filter(c => c.state === 'alive') : []; card('<h1 class="' + (H.mode === 'survival' ? 'win' : won ? 'win' : 'lose') + '">' + tr(H.mode === 'survival' ? 'TIME' : won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + line + '</p>' + (hidden.length ? '<p>' + tr('Still hidden: {0}', hidden.map(c => label(c.name)).join(', ')) + '</p>' : '') + earned() + '</div>', tr('AGAIN'), again); if (document.pointerLockElement) document.exitPointerLock(); return;
+    }
+    card('<h1 class="' + (won ? 'win' : 'lose') + '">' + tr(won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + (kong() ? (won ? tr('You kept your bananas. They got {0}.', H.score) : tr('They took all your bananas.')) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal)) + ' · ' + tr('Round {0} · wins {1} · losses {2}', round, wins, losses) + '</p><table><tr><th></th><th>' + tr('bananas') + '</th><th>' + tr('smacked') + '</th><th>' + tr('knocked out') + '</th></tr>'
+      + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + esc(label(c.name)) + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table>' + earned() + '</div>', tr(guest() ? 'WAITING FOR HOST' : 'NEXT ROUND'), guest() ? null : again);
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (randoms && !guest()) { const r = round; setTimeout(() => { if (randoms && !inMenu && round === r) again(); }, 12000); }          /* strangers do not wait on anyone's button */
+  }
+  /* panels painted from the world you are in: its stone for the bricks, its ground for the grass on top */
+  let skinned = '';
+  function skin() {
+    if (!H || skinned === H.L.map) return; skinned = H.L.map;
+    const R = Arena.rng(9), tile = (w, h, paintPx) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const col = paintPx(x, y); if (col) { g.fillStyle = 'rgb(' + col.map(v => Math.round(clamp(v, 0, 1) * 255)).join() + ')'; g.fillRect(x, y, 1, 1); } } return 'url(' + c.toDataURL() + ')'; };
+    const bricks = base => tile(16, 16, (x, y) => { const row = y >> 2, joint = y % 4 === 3 || (x + (row % 2) * 4) % 8 === 7, block = ((x + (row % 2) * 4) >> 3) + row * 3, k = (joint ? 0.55 : 0.9 + (block * 37 % 5) * 0.06) + (R() - 0.5) * 0.14; return base.map(v => v * k); });
+    const grassTop = T.cap, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), stone = mix(T.stone, [0.16, 0.14, 0.24], 0.42);
+    const drip = Array.from({ length: 16 }, () => 2 + ((R() * 4) | 0));
+    const vars = { brick: bricks(stone), brickdark: bricks(stone.map(v => v * 0.68)), wood: tile(16, 16, (x, y) => { const k = (y % 5 === 4 ? 0.6 : 0.92 + ((y / 5) | 0) % 2 * 0.12) + (R() - 0.5) * 0.14; return [0.56 * k, 0.36 * k, 0.17 * k]; }), grass: tile(16, 6, (x, y) => (y < drip[x] ? grassTop.map(v => v * (y === 0 ? 1.45 : 1.1 + (R() - 0.5) * 0.3)) : null)) };
+    for (const k in vars) document.body.style.setProperty('--' + k, vars[k]);
+    document.body.style.setProperty('--trim', 'rgb(' + T.cap.map(v => Math.round(Math.min(1, v * 1.5) * 255)).join() + ')');
+  }
+  const clock2 = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  /* the messages at the top of the screen go one under another, never on top of each other */
+  let stacked = 0;
+  function stack() {
+    if (stacked++ % 6) return;          /* ten times a second is plenty, and it asks the browser to measure things */
+    let y = 0; const top = $('top').getBoundingClientRect(); if (top.height) y = top.bottom + 6;
+    for (const id of ['ring', 'lesson', 'power', 'banner', 'used']) {
+      const e = $(id); if (!e) continue; if (e.style.top) e.style.removeProperty('top');
+      const c = getComputedStyle(e); if (c.display === 'none' || (+c.opacity < 0.05 && !e.getAnimations().some(a => a.playState === 'running'))) continue;
+      const at = e.offsetTop, to = Math.max(at, y); if (to > at) e.style.setProperty('top', to + 'px', 'important'); y = to + e.offsetHeight + 8;
+    }
+  }
+  function show(text) { el.banner.textContent = text; el.banner.style.animation = 'none'; void el.banner.offsetWidth; el.banner.style.animation = ''; }
+
+  /* which song fits this very moment */
+  let heat = 0, ticked = 0;
+  function score(dt) {
+    if (cine) return;
+    if (inMenu || !started || !H || H.phase !== 'play') { if (!H || H.phase === 'play' || inMenu) Music.mood('menu'); return; }
+    if (voting || rolling || shownNow($('loadout'))) { Music.mood('menu'); return; }
+    const g = H.gorilla, apart = p => Math.hypot(p[0] - g.pos[0], p[2] - g.pos[2]);
+    const danger = kong() ? H.chimps.some(c => c.state === 'alive' && (c.carry || apart(c.G.p.pos) < 16)) : me.state === 'held' || me.carry || (me.state === 'alive' && (g.target === me.id && g.state !== 'guard' || apart(me.G.p.pos) < 18));
+    heat = danger ? 4 : Math.max(0, heat - dt);
+    Music.mood(H.final ? 'final' : heat > 0 ? 'chase' : 'play');
+    const left = Math.ceil(H.left); if (left <= 10 && left > 0 && left !== ticked) { ticked = left; beep(1200, 1200, 0.07, 'square', 0.09); }
+  }
+  const shownNow = e => !!e && e.style.display !== 'none' && e.style.display !== '';
+
+  /* one tick of the match; false means nothing moved */
+  function step(dt) {
+    if (replay) { playReplay(dt); return false; }
+    if (!started || halt) return false;
+    if (!online && portrait()) return false;          /* phone held upright: the game waits */
+    for (const o of others) o.prev = o.c.G.p.pos.slice(); gor.prev = H.gorilla.pos.slice();
+    const inp = input(); if (inp.toss) latch = 0.2; else latch = Math.max(0, latch - dt);
+    if (me.id >= 0 && me.state === 'dead' && inp.jump && !watchHeld) nextWatch(); watchHeld = !!inp.jump;
+    let events, keysNow = null, pin = inp;
+    if (kong()) { keysNow = gorillaKeys(inp); for (const k in keysNow) if (typeof keysNow[k] === 'boolean') { held[k] = keysNow[k] ? 0.14 : Math.max(0, (held[k] || 0) - dt); } pin = keysNow; }
+    if (guest() && kong()) events = session.take();
+    else if (guest()) {
+      if (me.state === 'alive' && H.phase === 'play' && !(H.hold > 0)) {
+        if (inp.jump && !me.wasJump) { /* jumping is handled below */ }
+        Arena.step(me.G, inp, dt);
+        const p = me.G.p; if (me.carry && p.grounded && !p.sliding && p.roll <= 0) { const v = Math.hypot(p.vel[0], p.vel[2]), top = Heist.carryTop(me) * (p.boost || 1); if (v > top) { p.vel[0] *= top / v; p.vel[2] *= top / v; } }
+      } else if (me.state === 'held' && inp.jump && !me.wasJump) me.mash++;
+      me.wasJump = !!inp.jump;
+      events = session.take();
+    } else {
+      Heist.step(H, pin, dt); events = H.events.slice(); H.events.length = 0;
+      if (online) session.note(events);
+    }
+    if (online) { session.update(dt, { toss: latch > 0, yaw: inp.yaw, emote: emote ? emote.i : null, keys: keysNow && Object.assign({}, keysNow, Object.fromEntries(Object.keys(held).map(k => [k, held[k] > 0]))) }); if (guest() && H.phase !== 'play' && !overAt && !cine && !me.ended) { me.ended = true; if (!events.some(e => e.k === H.phase)) events.push({ k: H.phase }); } }
+    for (const e of events) { if (e.k === H.phase && guest()) me.ended = true; react2(e); }
+    tape(dt, events);
+    for (const o of others) if (o.c.player && o.c.emote !== o.em) { o.em = o.c.emote; o.shown.emote = o.em === null || o.em === undefined ? null : { i: o.em, at: clock }; }
+    if (kong()) { const q = me.G.p; q.pos = H.gorilla.pos.slice(); q.vel = [0, 0, 0]; q.grounded = false; }          /* ride along: sounds and nearness are measured from him */
+    return true;
+  }
+  const near = pos => clamp(1 - Math.hypot(pos[0] - G.p.pos[0], pos[2] - G.p.pos[2]) / 70, 0, 1);
+  function burst(pos, n, kind, spread, up, life) { const keep = G.p.pos, v = G.p.vel; G.p.pos = pos; G.p.vel = [0, 0, 0]; puff(n, kind, spread, up, life); G.p.pos = keep; G.p.vel = v; }
+  function react2(e) {
+    const g = H.gorilla, who = e.id !== undefined && e.id !== null ? H.chimps[e.id] : null, mineToo = who === me;
+    if (e.k === 'windup') { const loud = 0.25 * near(e.pos) + 0.03; if (e.kind === 'roar') return; if (e.kind === 'slam' || e.kind === 'leap' || e.kind === 'charge' || Math.random() < 0.3) Music.roar(0.5 * near(e.pos) + (kong() ? 0.1 : 0), 0.1); beep(e.kind === 'leap' ? 90 : 150, e.kind === 'slam' ? 340 : 70, 0.4, 'sawtooth', loud * 0.5); }
+    else if (e.k === 'supply') { beep(600, 1200, 0.25, 'triangle', 0.09); setTimeout(() => beep(900, 1500, 0.2, 'triangle', 0.08), 130); show(tr('SUPPLY DROP!')); }
+    else if (e.k === 'got') { if (e.id === -1 ? kong() : mineToo) { found(e.item); const coarse = matchMedia('(pointer: coarse)').matches; show(itemName(e.item) + ' · ' + (coarse ? tr('TAP IT TO USE') : tr('PRESS {0} TO USE', e.slot + 2))); beep(700, 1100, 0.15, 'square', 0.1); } }
+    else if (e.k === 'prying') { const loud = near(e.pos); if (loud > 0.5) { beep(180, 120, 0.12, 'square', 0.07 * loud); setTimeout(() => beep(240, 140, 0.12, 'square', 0.07 * loud), 260); setTimeout(() => beep(320, 160, 0.14, 'square', 0.08 * loud), 520); } }
+    else if (e.k === 'opened') {
+      const tier = (Items.ITEMS[e.item] || {}).tier || 0, got = e.who === 'g' ? kong() : mineToo, _n = got && counted('crates', 1), loud = near(e.pos), top = [e.pos[0], e.pos[1] + 1.5, e.pos[2]];
+      lids.push({ mesh: e.who === 'g' ? mesh.lidG : mesh.lidC, pos: top.slice(), vx: (Math.random() - 0.5) * 9, vy: tier === 2 ? 14 : 8, vz: (Math.random() - 0.5) * 9, t: 0 });
+      beep(220, 90, 0.16, 'square', 0.1 * loud + 0.02);
+      if (tier >= 1) { burst(top, tier === 2 ? 46 : 12, 'spark', tier === 2 ? 12 : 4, tier === 2 ? 12 : 6, tier === 2 ? 1.1 : 0.6); }
+      if (tier === 2) { blasts.push({ pos: e.pos.slice(), t: 0 }); burst(top, 34, 'stone', 11, 10, 0.9); burst(top, 24, 'dust', 14, 3, 0.8); boom(0.2 + 0.45 * loud); shake = Math.max(shake, 0.9 * loud + (got ? 0.5 : 0));
+        if (got) { const f = $('flash'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = 'flash .6s ease-out'; [0, 90, 180, 300].forEach((ms, i) => setTimeout(() => beep(520 + i * 260, 560 + i * 260, 0.22, 'square', 0.1), ms)); } }
+    }
+    else if (e.k === 'power') { const got = e.id === -1 ? kong() : mineToo; burst(e.pos, 18, 'spark', 5, 7, 0.7); if (got) { if (!Items.ITEMS[e.kind].tool) show(itemName(e.kind)); }          /* a tool has its own card */ else beep(500, 700, 0.1, 'square', 0.04 * near(e.pos)); }
+    else if (e.k === 'built') { const loud = near(e.pos); beep(240, 480, 0.18, 'square', 0.1 * loud + 0.02); burst(e.pos, 16, 'dust', 6, 4, 0.7); burst(e.pos, 8, 'spark', 4, 7, 0.6); }
+    else if (e.k === 'boing') { beep(220, 900, 0.22, 'triangle', 0.12 * near(e.pos) + 0.02); burst(e.pos, 10, 'spark', 3, 10, 0.5); }
+    else if (e.k === 'shot' && e.to) { beep(500, 90, 0.2, 'square', 0.1 * near(e.pos) + 0.02); for (let i = 1; i < 8; i++) burst([0, 1, 2].map(n => e.pos[n] + (e.to[n] - e.pos[n]) * i / 8), 2, 'stone', 1, 1, 0.3); }
+    else if (e.k === 'tool') toolUsed(e);
+    else if (e.k === 'lift') { beep(90, 220, 0.3, 'square', 0.14 * near(e.pos) + 0.02); Music.roar(0.4 * near(e.pos), 0.2); burst(e.pos, 14, 'dust', 5, 3, 0.6); if (e.rip) { holes.push(e.pos.slice()); if (holes.length > 14) holes.shift(); burst([e.pos[0], e.pos[1] + 1, e.pos[2]], 40, 'stone', 8, 11, 1.1); shake = Math.max(shake, 0.7 * near(e.pos)); } }
+    else if (e.k === 'smashed') { const l = near(e.pos); boom(0.35 * l); shake = Math.max(shake, 0.8 * l); burst([e.pos[0], e.pos[1] + 2, e.pos[2]], 26, 'stone', 9, 8, 0.9); burst(e.pos, 14, 'dust', 8, 3, 0.8); if (e.tree) burst([e.pos[0], e.pos[1] + 5, e.pos[2]], 30, 'grass', 8, 6, 1); }
+    else if (e.k === 'rage') { show(tr(kong() ? 'SECOND WIND! FULL BREATH, FASTER FEET' : 'HE IS FURIOUS! RUN')); Music.roar(1, 1); shake = Math.max(shake, 0.8); }
+    else if (e.k === 'turned') { me = { id: -1, name: H.gorilla.name, col: '#ff6a4a', state: 'alive', carry: false, pry: 0, mash: 0, G: { L: H.L, t: 0, events: [], p: Arena.newPlayer(H.gorilla.pos) } }; others = H.chimps.map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null })); document.body.classList.add('gor'); relabel(); yaw = H.gorilla.face; pitch = -0.28; show(tr('CAUGHT! NOW YOU ARE A GORILLA')); Music.roar(1, 1); }
+    else if (e.k === 'tagged') { show(tr('{0} IS A GORILLA NOW', H.chimps[e.id].name.toUpperCase())); Music.roar(0.7 * near(e.pos) + 0.2, 0.7); burst(e.pos, 30, 'dust', 9, 5, 0.8); }
+    else if (e.k === 'ouch') { show('-' + e.n); Music.roar(0.6, 0.4); burst(e.pos, 30, 'spark', 9, 8, 0.8); shake = Math.max(shake, 0.4); }
+    else if (e.k === 'weather') { show(tr(e.say)); beep(300, 700, 0.5, 'sawtooth', 0.12); setTimeout(() => beep(300, 700, 0.5, 'sawtooth', 0.12), 550); }
+    else if (e.k === 'impact') { const l = near(e.pos); boom(0.3 * l); shake = Math.max(shake, 0.6 * l); burst(e.pos, 16, 'stone', 8, 8, 0.8); burst(e.pos, 10, 'dust', 6, 2, 0.6); }
+    else if (e.k === 'plank') { beep(200, 60, 0.25, 'square', 0.12 * near(e.pos) + 0.02); burst(e.pos, 14, 'stone', 4, 2, 0.8); }
+    else if (e.k === 'combined') { if (e.id === -1 ? kong() : mineToo) { show(tr('COMBINED INTO {0}', itemName(e.item))); beep(600, 1400, 0.3, 'triangle', 0.12); found(e.item); } }
+    else if (e.k === 'legend') { if (mineToo) { counted('legends', 1); show(tr('LEGENDARY CRATE!')); [0, 120, 240, 360].forEach((ms, i) => setTimeout(() => beep(520 + i * 220, 560 + i * 220, 0.25, 'square', 0.1), ms)); } burst(e.pos, 50, 'spark', 14, 14, 1.2); }
+    else if (e.k === 'splash') { beep(700, 300, 0.12, 'triangle', 0.08 * near(e.pos) + 0.01); }
+    else if (e.k === 'splat') { beep(160, 60, 0.12, 'square', 0.08 * near(e.pos)); burst(e.pos, 14, 'spark', 5, 5, 0.5); burst(e.pos, 8, 'dust', 4, 2, 0.5); }
+    else if (e.k === 'egg') { if (mineToo) { counted('treats', 1); const d = Rewards.load(), prize = e.n >= 10 ? 58 : 8; d.coins += prize; Rewards.save(); show(tr(e.n >= 10 ? 'FOUND THEM ALL!' : 'FOUND ONE') + ' ' + e.n + '/10 · +' + prize); beep(800, 1600, 0.25, 'triangle', 0.12); } burst(e.pos, 20, 'spark', 5, 8, 0.7); }
+    else if (e.k === 'peel') { if (mineToo) counted('peels', 1); beep(500, 200, 0.14, 'triangle', 0.08 * near(e.pos) + 0.02); }
+    else if (e.k === 'ping') { marks.push({ pos: e.pos.slice(), n: e.n, id: e.id, until: performance.now() + 4000 }); if (marks.length > 6) marks.shift(); if (!kong()) { beep(e.n ? 700 : 500, e.n ? 1000 : 800, 0.12, 'square', 0.09); setTimeout(() => beep(e.n ? 1000 : 500, e.n ? 1300 : 800, 0.12, 'square', 0.09), 130); } }
+    else if (e.k === 'golden') { if (mineToo) tally.gold = true; show(mineToo ? tr('GOLDEN BANANA! WORTH 3') : tr('{0} HAS THE GOLDEN BANANA', who.name)); beep(880, 1760, 0.3, 'triangle', 0.12); }
+    else if (e.k === 'hat') { if (mineToo) { awardNow('hat'); counted('hats', 1); } show(mineToo ? tr('YOU STOLE HIS HAT!') : kong() ? tr('THEY STOLE YOUR HAT!') : tr('{0} STOLE HIS HAT', who.name)); Music.roar(0.7, 0.7); Music.screech(0.5, 4); burst(e.pos, 24, 'spark', 7, 7, 0.7); }
+    else if (e.k === 'go') { Music.roar(0.75, 1); show(tr('GO!')); beep(660, 990, 0.25, 'square', 0.12); }
+    else if (e.k === 'far') { if (e.id === -1 ? kong() : mineToo) show(tr('TOO FAR AWAY')); }
+    else if (e.k === 'missed') { if (mineToo) show(tr('MISSED YOU!')); beep(900, 600, 0.12, 'triangle', 0.08); }
+    else if (e.k === 'whistle') { const mine_ = e.id === (me && me.id), loud = mine_ ? 0.16 : 0.16 * near(e.pos); beep(1500, 2300, 0.16, 'sine', loud); setTimeout(() => beep(2300, 1700, 0.22, 'sine', loud), 170); burst(e.pos, 8, 'white', 3, 4, 0.5); }
+    else if (e.k === 'found') { const c = H.chimps[e.id]; boom(0.35); burst(e.pos, 24, 'spark', 8, 7, 0.8); show(e.id === (me && me.id) ? tr('YOU WERE FOUND!') : tr('{0} WAS FOUND!', label(c ? c.name : ''))); }
+    else if (e.k === 'slipped') { boom(0.3); shake = Math.max(shake, near(e.pos)); beep(900, 100, 0.5, 'triangle', 0.14); burst(e.pos, 22, 'spark', 8, 6, 0.8); show(tr('HE SLIPPED!')); Music.roar(0.5, 0.3); Music.screech(0.4, 4); }
+    else if (e.k === 'blocked') { beep(1400, 400, 0.25, 'triangle', 0.12); burst(e.pos, 24, 'spark', 9, 6, 0.6); if (mineToo) show(tr('SHIELD BLOCKED IT')); }
+    else if (e.k === 'trapped') { beep(160, 60, 0.3, 'square', 0.15); if (mineToo) show(tr('STUCK IN A TRAP!')); }
+    else if (e.k === 'popped') { beep(700, 200, 0.2, 'square', 0.08 * near(e.pos) + 0.02); burst(e.pos, 20, 'dust', 6, 4, 0.6); }
+    else if (e.k === 'launched') { beep(200, 900, 0.5, 'sawtooth', 0.2); boom(0.5); shake = Math.max(shake, 0.4 + near(e.pos)); rings.push({ pos: e.pos, r: Heist.RING.r, t: 0 }); burst(e.pos, 40, 'spark', 12, 12, 0.9); burst(e.pos, 30, 'dust', 16, 3, 0.8); show(tr(kong() ? 'LAUNCHED! STAY OUT OF THE CIRCLE' : 'THE GORILLA GOT LAUNCHED!')); Music.roar(0.7, 0.6); Music.screech(0.3, 4); }
+    else if (e.k === 'roar') { reveal = clock + 5; const loud = 0.45 * near(e.pos) + 0.08; beep(130, 45, 1.3, 'sawtooth', loud); beep(97, 38, 1.4, 'square', loud * 0.6); shake = Math.max(shake, near(e.pos)); show(tr(kong() ? 'ROAR! YOU CAN SEE THEM' : 'ROAR! HE CAN SEE YOU')); Music.roar(Math.min(1, loud * 1.8 + 0.25), 1); }
+    else if (e.k === 'slam') { const loud = near(e.pos); beep(90, 28, 0.6, 'sine', 0.6 * loud + 0.05); beep(160, 40, 0.3, 'square', 0.15 * loud); shake = Math.max(shake, 1.3 * loud); rings.push({ pos: e.pos, r: e.r, t: 0 }); burst(e.pos, 30, 'dust', e.r * 1.6, 2, 0.7); burst(e.pos, 14, 'stone', 9, 8, 0.8); }
+    else if (e.k === 'swing') { beep(420, 90, 0.25, 'sawtooth', 0.14 * near(e.pos)); }
+    else if (e.k === 'smack' || e.k === 'thrown') { beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); if (mineToo) { shake = 1; slowT = 0.3; show(tr(e.k === 'thrown' ? 'YEET!' : 'BONK!')); } else if (kong()) show(tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
+    else if (e.k === 'squash') { Music.screech(mineToo ? 0.6 : 0.4 * near(e.pos), 2); Music.roar(0.35 * near(e.pos), 0.2); beep(110, 30, 0.5, 'sine', 0.4 * near(e.pos) + 0.05); burst(e.pos, 22, 'dust', 6, 3, 0.8); burst(e.pos, 8, 'spark', 4, 7, 0.9); if (mineToo) { shake = 1.2; slowT = 0.5; show(H.final ? tr('KNOCKED OUT') : tr('SMASHED! BACK IN {0}', RULES.respawn)); } else show(tr('{0} GOT SMASHED', who.name)); }
+    else if (e.k === 'spotted' && kong()) { /* his own senses */ }
+    else if (e.k === 'spotted' && mineToo) { show(tr('HE SEES YOU!')); Music.roar(0.5, 0.3); beep(880, 660, 0.18, 'square', 0.08); }
+    else if (e.k === 'grabbed' && mineToo) { show(tr('HE GOT YOU!')); Music.roar(0.7, 0.55); Music.screech(0.5, 3); }
+    else if (e.k === 'wriggle') { beep(300, 900, 0.2, 'triangle', 0.1); if (mineToo) show(tr('SLIPPED FREE!')); }
+    else if (e.k === 'pick' && mineToo) { beep(500, 900, 0.12, 'square', 0.1); show(tr('GOT ONE! RUN TO THE FLAG')); Music.screech(0.35, 2); }
+    else if (e.k === 'score') { if (mineToo && tally.gold) { tally.golden = true; tally.gold = false; counted('golden', 1); } Music.screech(0.45, 4); Music.roar(0.3, 0.45); const o = others.find(o => o.c === who); if (o) o.shown.emote = { i: [0, 3, 4, 1][(H.score + e.id) % 4], at: clock }; beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? tr('YOU BANKED ONE!') : tr('{0} BANKED ONE', who.name)) + '  ' + H.score + '/' + H.goal); }
+    else if (e.k === 'returned' && mineToo) show(tr('HE TOOK IT BACK'));
+    else if (e.k === 'revive' && !mineToo && e.saved && me.id >= 0 && who && Math.hypot(who.G.p.pos[0] - G.p.pos[0], who.G.p.pos[2] - G.p.pos[2]) < 4) { awardNow('saver'); counted('saves', 1); }
+    else if (e.k === 'revive' && mineToo) { show(tr(e.saved ? 'A FRIEND SAVED YOU!' : 'BACK IN!')); mine.q = null; }
+    else if (e.k === 'final') { show(tr('NO MORE RESPAWNS')); beep(200, 800, 0.6, 'sawtooth', 0.1); }
+    else if (e.k === 'won' || e.k === 'lost') { overAt = performance.now() + 1700; show(tr(e.k === 'won' ? 'HEIST COMPLETE!' : 'THE GORILLA WINS')); Music.jingle((e.k === 'won') !== kong()); if ((e.k === 'won') !== kong()) { [0, 700, 1500, 2400].forEach((ms, i) => setTimeout(() => Music.screech(0.45, 3 + i % 3), ms)); if (kong()) { Music.roar(0.9, 1); Music.drum(0.5, 10); } } else { Music.roar(0.9, 1); setTimeout(() => Music.drum(0.5, 10), 700); } }
+    else if (e.k === 'chat') { const m = H.chat[H.chat.length - 1]; if (m) { bubbles.set(m.id || 0, { text: said(m), until: performance.now() + 3600 }); beep(1100, 1300, 0.05, 'sine', 0.04); } }
+  }
+
+  /* ---------- the gorilla's body language ---------- */
+  function gorillaPose(q, t) {
+    const g = H.gorilla, k = g.t, W = Heist.WIND, moving = Math.hypot(g.vel[0], g.vel[2]) > 1;
+    Object.assign(q, { twist: 0, bend: 0.1, w: [0, 0], an: [0, 0], roll: q.roll || 0 });
+    if (moving) { const s = Math.sin(g.stride), c = Math.cos(g.stride); q.lean = -0.75 + c * 0.1; q.head = 0.7; q.y = HIP + Math.abs(s) * 0.08; q.twist = s * 0.18; q.roll = c * 0.1; q.a = [[0.6 + s * 0.8, 0.25], [0.6 - s * 0.8, 0.25]]; q.e = [0.2 + Math.max(0, c) * 0.6, 0.2 + Math.max(0, -c) * 0.6]; q.l = [0.5 - s * 0.6, 0.5 + s * 0.6]; q.k = [-0.7 - Math.max(0, -c) * 0.6, -0.7 - Math.max(0, c) * 0.6]; q.w = [-c * 0.5, c * 0.5]; }
+    else { const b = Math.sin(t * 1.7); q.lean = -0.35 + b * 0.05; q.head = 0.25; q.headY = Math.sin(t * 0.8) * 0.6; q.y = HIP + b * 0.015; q.a = [[0.4, 0.3], [0.4, 0.3]]; q.e = [0.15, 0.15]; q.l = [0.45, 0.45]; q.k = [-0.7, -0.7]; }
+    const s = g.state, wind = k < Heist.windOf(g);
+    if (s === 'swat') { if (wind) { q.twist = -0.95; q.lean = -0.2; q.a = [[0.9, 0.3], [1.7, 1.75]]; q.e = [0.5, 0.35]; q.headY = 0.5; } else { q.twist = 1.15; q.lean = -0.55; q.a = [[0.3, 0.9], [1.45, -0.25]]; q.e = [0.3, 0.05]; q.headY = -0.3; } }
+    if (s === 'slam') { if (wind) { q.lean = 0.32; q.head = 0.1; q.y = HIP + 0.14; q.a = [[3.1, 0.25], [3.1, 0.25]]; q.e = [0.5, 0.5]; q.bend = 0.3; } else { q.lean = -1.05; q.head = 0.95; q.y = HIP - 0.2; q.a = [[1.25, 0.12], [1.25, 0.12]]; q.e = [0.05, 0.05]; q.k = [-1.5, -1.5]; q.l = [1.1, 1.1]; q.bend = -0.35; } }
+    if (s === 'grab') { if (wind) { q.lean = -0.25; q.a = [[0.9, 1.3], [0.9, 1.3]]; q.e = [0.7, 0.7]; } else { q.lean = -0.55; q.a = [[1.75, -0.15], [1.75, -0.15]]; q.e = [0.2, 0.2]; } }
+    if (s === 'hold') { q.lean = -0.08; q.head = 0.02; q.headY = Math.sin(t * 7) * 0.12; q.a = [[1.75, -0.32], [1.75, -0.32]]; q.e = [0.55, 0.55]; q.l = [0.45, 0.45]; q.k = [-0.7, -0.7]; }
+    if (s === 'spin') { if (wind) { q.twist = -0.8; q.y = HIP - 0.1; q.a = [[1.2, 1.2], [1.2, 1.2]]; } else { q.lean = -0.5; q.a = [[0.25, 1.65], [0.25, 1.65]]; q.e = [0.05, 0.05]; } }
+    if (s === 'leap') { if (wind) { q.y = HIP - 0.24; q.lean = -0.9; q.l = [1.4, 1.4]; q.k = [-2, -2]; q.a = [[-0.5, 0.4], [-0.5, 0.4]]; } else if (!g.hit) { q.lean = -0.35; q.a = [[3, 0.6], [3, 0.6]]; q.e = [0.4, 0.4]; q.l = [1.5, 1.1]; q.k = [-1.9, -1.6]; } else { q.y = HIP - 0.2; q.lean = -0.95; q.a = [[1.2, 0.2], [1.2, 0.2]]; q.l = [1.1, 1.1]; q.k = [-1.5, -1.5]; } }
+    if (s === 'roar') { const beat = Math.sin(t * 19); q.lean = 0.22; q.head = 0.6; q.headY = beat * 0.08; q.twist = beat * 0.12; q.y = HIP + 0.08; q.a = [[0.95 + Math.max(0, beat) * 0.6, -0.12], [0.95 + Math.max(0, -beat) * 0.6, -0.12]]; q.e = [2.15 - Math.max(0, beat) * 0.6, 2.15 - Math.max(0, -beat) * 0.6]; }
+    if (s === 'rock') { if (wind) { q.lean = 0.25; q.y = HIP + 0.1; q.a = [[3, 0.3], [3, 0.3]]; q.e = [0.7, 0.7]; } else { q.lean = -0.8; q.a = [[1.6, 0.15], [1.6, 0.15]]; q.e = [0.05, 0.05]; } }
+    if (s === 'clap') { if (wind) { q.lean = -0.05; q.head = 0.2; q.a = [[1.6, 1.6], [1.6, 1.6]]; q.e = [0.15, 0.15]; } else { q.lean = -0.55; q.a = [[1.6, -0.28], [1.6, -0.28]]; q.e = [0.2, 0.2]; } }
+    if (s === 'charge' && wind) { q.y = HIP - 0.22; q.lean = -1; q.head = 0.9; q.l = [1.3, 1.3]; q.k = [-1.8, -1.8]; q.a = [[-0.4, 0.5], [-0.4, 0.5]]; }
+    if (s === 'flung') { q.spin = k < Heist.RING.air ? -k * 11 : 0; if (k < Heist.RING.air) { q.a = [[2.4, 1.2], [2.4, 1.2]]; q.l = [1.2, 0.6]; q.k = [-1.2, -0.8]; } else { q.y = 0.34; q.lean = 0.3; q.head = -0.3; q.headY = Math.sin(t * 9) * 0.5; q.l = [1.55, 1.55]; q.k = [-0.5, -0.5]; } }
+    if (s === 'swat' && g.v === 1) { q.a = [q.a[1], q.a[0]]; q.e = [q.e[1], q.e[0]]; q.twist = -q.twist; q.headY = -(q.headY || 0); }          /* the backhand is the swipe the other way round */
+    if (moving && ['swat', 'slam', 'grab', 'rock', 'clap', 'spin'].includes(s)) { const w = Math.sin(g.stride), c = Math.cos(g.stride); q.l = [0.5 - w * 0.6, 0.5 + w * 0.6]; q.k = [-0.7 - Math.max(0, -c) * 0.6, -0.7 - Math.max(0, c) * 0.6]; }          /* legs keep walking under the blow */
+    if (g.opening > 0 && !moving && (s === 'guard' || s === 'chase')) { const yank = Math.pow(Math.max(0, Math.sin(g.opening * 16)), 2); q.lean = -0.95 + yank * 0.75; q.head = 0.8 - yank * 0.6; q.y = HIP - 0.2 + yank * 0.16; q.a = [[1.3 + yank * 0.9, 0.12], [1.3 + yank * 0.9, 0.12]]; q.e = [0.2 + yank * 0.6, 0.2 + yank * 0.6]; q.l = [1.1, 1.1]; q.k = [-1.5, -1.5]; }          /* ripping the lid off */
+    if (s === 'slip') { q.y = 0.34; q.lean = 0.55; q.head = -0.3; q.headY = Math.sin(t * 11) * 0.6; q.l = [1.9, 1.5]; q.k = [-0.3, -0.5]; q.a = [[2.2, 1.3], [-0.6, 1.2]]; }
+    if (s === 'sulk') { q.y = 0.34; q.lean = 0.12; q.head = -0.5; q.headY = Math.sin(t * 1.3) * 0.25; q.l = [1.55, 1.55]; q.k = [-0.5, -0.5]; q.a = [[0.5, 0.35], [0.5, 0.35]]; q.ls = [0.35, 0.35]; }
+    return q;
+  }
+
+  /* ---------- hands: tugging a banana out of the pile, then carrying it ---------- */
+  function dress(p, c) {
+    c = c || me;
+    if (cine || !H || c.state !== 'alive') return p;
+    if (c.opening > 0 && Math.hypot(p.vel[0], p.vel[2]) < 5 && !p.climbing) {          /* both fists under the lid, heaving */
+      const b = H.crates.find(q => q.who === 'c' && Math.hypot(q.pos[0] - p.pos[0], q.pos[2] - p.pos[2]) < 3), k = c.opening, yank = Math.pow(Math.max(0, Math.sin(k * 19)), 3), face = b ? Math.atan2(-(b.pos[0] - p.pos[0]), -(b.pos[2] - p.pos[2])) : p.face;
+      return Object.assign({}, p, { face, poseFn: q => Object.assign(q, { y: HIP - 0.16 + yank * 0.22, lean: -0.75 + yank * 0.6, head: 0.55 - yank * 0.7, headY: 0, twist: Math.sin(k * 40) * 0.1, bend: -0.2 + yank * 0.4, roll: 0, l: [1.15, 1.15], k: [-1.7, -1.7], ls: [0.35, 0.35], w: [0, 0], an: [0.2, 0.2], a: [[1, 0.2], [1, 0.2]], e: [0.2, 0.2], long: [1, 1] }),
+        hands: () => ({ hands: [-1, 1].map(s => [s * (0.3 + yank * 0.12), 0.1 + yank * 0.75, -0.78 + yank * 0.2]), pole: s => [s, -0.1, 0.4], smooth: true }) });
+    }
+    if (c.pry > 0) {
+      const k = c.pry / RULES.pry, yank = Math.pow(Math.max(0, Math.sin(c.pry * 11)), 3), face = Math.atan2(-(H.pile[0] - p.pos[0]), -(H.pile[2] - p.pos[2]));
+      return Object.assign({}, p, { face, prying: k, poseFn: q => Object.assign(q, { y: HIP - 0.2 + yank * 0.1, lean: -0.85 + yank * (0.35 + k * 0.25), head: 0.5 - yank * 0.5, headY: 0, twist: Math.sin(c.pry * 23) * 0.12, bend: -0.25 + yank * 0.4, roll: 0, l: [1.2, 1.2], k: [-1.8, -1.8], ls: [0.35, 0.35], w: [0, 0], an: [0.2, 0.2], a: [[1, 0.2], [1, 0.2]], e: [0.2, 0.2], long: [1, 1] }),
+        hands: () => ({ hands: [-1, 1].map(s => [s * (0.14 + yank * 0.04), -0.12 + yank * (0.22 + k * 0.2), -0.92 + yank * (0.18 + k * 0.18)]), pole: s => [s, -0.1, 0.4], smooth: true }) });
+    }
+    if (c.carry && !p.climbing && !p.mantle && p.roll <= 0 && !p.sliding && !(p.hurt > 0)) return Object.assign({}, p, { hands: () => ({ hands: [null, [0.3, 0.2, -0.56]], pole: s => [s, -0.7, 0.2] }) });
+    return p;
+  }
+  /* the banana sits in the fists (or on the hip when both hands are busy) */
+  function bananaIn(parts, p, c) {
+    const fists = parts.filter(([m]) => m === MONKEY.hand);
+    if (c.pry > 0 && fists.length === 2) { const a = fists[0][1], b = fists[1][1], x = (a[12] + b[12]) / 2, y = (a[13] + b[13]) / 2, z = (a[14] + b[14]) / 2; draw_(mesh.banana, chain(trans(x, y - 0.08, z), ry(p.face), rz(Math.sin(clock * 23) * 0.18), scale(1.5, 1.5, 1.5))); }
+    else if (c.carry) {
+      if (p.hands && fists.length === 2) draw_(mesh.banana, chain(fists[1][1], trans(0, -0.14, -0.2), ry(0.5), rz(1.1), scale(1.35, 1.35, 1.35)));
+      else { const hips = parts.find(([m]) => m === MONKEY.hips); if (hips) draw_(mesh.banana, chain(hips[1], trans(0.36, 0, 0.06), rz(1.4), scale(1.1, 1.1, 1.1))); }
+    }
+  }
+
+  /* ---------- the ending: up on the peak ---------- */
+  const PEAK = 90;
+  function peakMesh() {
+    return part(s => {
+      const R = Arena.rng(H.seed + 5), ring = (y, r) => Array.from({ length: 13 }, (_, i) => { const a = i / 13 * 6.283, q = r * (0.85 + R() * 0.3); return [Math.cos(a) * q, y + (i % 2) * 0.8 - 0.4, Math.sin(a) * q]; });
+      const rows = [[-46, 30], [-30, 20], [-17, 13], [-8, 8.5], [-2.5, 6], [0, 4.6]].map(([y, r]) => ring(y, r));
+      for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < 13; i++) { const a = rows[j][i], b = rows[j][(i + 1) % 13], c = rows[j + 1][(i + 1) % 13], d = rows[j + 1][i], shade = 0.8 + R() * 0.45; s.quad(a, b, c, d, j > 2 ? [0.82 * shade, 0.86 * shade, 0.95 * shade] : [0.3 * shade, 0.25 * shade, 0.28 * shade], 0, [0, (a[1] + c[1]) / 2, 0]); }
+      for (let i = 0; i < 13; i++) s.tri([0, 0, 0], rows[5][i], rows[5][(i + 1) % 13], [0.92, 0.95, 1], 0, [0, -5, 0]);
+      for (let i = 0; i < 26; i++) { const a = R() * 6.283, q = 3 + R() * 3.4; s.blob([Math.cos(a) * q, -0.4 - R() * 1.6, Math.sin(a) * q], [0.5 + R(), 0.4 + R() * 0.7, 0.5 + R()], [0.42, 0.36, 0.4], 0, 6, 3, 0.25, R); }
+    });
+  }
+  function makeMenuScene() {
+    const actors = [], x = H.pile[0], y = H.pile[1], z = H.pile[2], stand = q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] });
+    const add = (dx, dz, face, pants, hands, pose, size) => actors.push({ shown: newShown(), pants, p: { pos: [x + dx, Arena.height(H.L, x + dx, z + dz), z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size, hands, unclipped: true, poseFn: q => Object.assign(stand(q), pose(clock)) } });
+    const pants = H.chimps.map(c => c.pants), front = Math.PI;
+    add(0, -2.6, front, GPANT, () => (clock % 6 < 2.4 ? { hands: beatHands((clock * 3.4) % 4), pole: s => [s, -0.5, 0.05] } : null), t => (t % 6 < 2.4 ? { y: HIP + 0.07, lean: 0.18, head: 0.5, twist: Math.sin(t * 10) * 0.1 } : { lean: -0.32 + Math.sin(t * 1.7) * 0.04, head: 0.3, headY: Math.sin(t * 0.7) * 0.5, a: [[0.45, 0.3], [0.45, 0.3]] }), RULES.size);
+    add(-3.6, 3, front - 0.5, pants[1], () => ({ hands: [-1, 1].map(s => [s * (0.76 - Math.max(0, Math.sin(clock * 6.5)) * 0.18), 1.1, -0.1]), pole: s => [s, -0.55, 0.1], smooth: true }), t => ({ lean: 0.1, twist: Math.sin(t * 3.2) * 0.3 }));
+    add(3.4, 3.4, front + 0.5, pants[0], () => ({ hands: Math.floor(clock * 2.6) % 2 ? [[-0.62, 0.05, -0.3], [1.05, 1.35, -0.25]] : [[-1.05, 1.35, -0.25], [0.62, 0.05, -0.3]], pole: s => [s, -0.4, 0.2], smooth: true }), t => ({ y: HIP + Math.abs(Math.sin(t * 6.5)) * 0.09, twist: Math.floor(t * 2.6) % 2 ? 0.4 : -0.4 }));
+    add(0.2, 4.6, front, pants[3], () => ({ hands: [[-0.42, 0.02, -0.34], [0.34, 0.95, -0.55]], pole: s => [s, -0.6, 0.15], smooth: true }), t => ({ lean: 0.05, headY: Math.sin(t) * 0.3 }));
+    add(0, -2.6, front, pants[0], () => null, t => ({ lean: -0.2 + Math.sin(t * 1.9) * 0.04, head: 0.3, headY: Math.sin(t * 0.8) * 0.4, a: [[0.5, 0.3], [0.5, 0.3]] })); actors[actors.length - 1].model = true;
+    return actors;
+  }
+  function drawMenuScene(dt) {
+    for (const a of menuSet) { shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants); const locker = Menu.page === 'locker', mineChimp = locker && Menu.who === 'chimp'; if (locker ? (mineChimp ? !a.model : !a.p.size) : a.model) continue; if (mineChimp) paintChimp(myChimp(), a.pants); const calm = locker && { face: Math.PI + Math.sin(clock * 0.6) * 0.55, hands: null, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.3, 0.3], long: [1, 1], y: HIP + Math.sin(clock * 2) * 0.012, lean: a.p.size ? -0.28 : -0.12, head: a.p.size ? 0.22 : 0.08, l: [0.4, 0.4], k: [-0.6, -0.6], a: [[0.32, 0.42], [0.32, 0.42]], e: [0.22, 0.22] }) };
+      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }, calm), dance = mineChimp && Menu.tab === 6 ? myChimp()[6] | 0 : 0; if (dance) { delete p.poseFn; delete p.hands; if (!a.shown.emote || a.shown.emote.i !== dance - 1) a.shown.emote = { i: dance - 1, at: clock }; } else if (mineChimp) a.shown.emote = null;
+      const parts = monkeyParts(p, clock, dt); if (mineChimp && myChimp()[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, mineChimp ? myChimp() : null); }
+    shown = mine; eyes = view; paint();
+    /* pets sit by their owners in the menu: by the gorilla, or by the middle chimp */
+    { const onChimp = Menu.page === 'locker' && Menu.who === 'chimp', owner = menuSet.find(a => (onChimp ? a.model : a.p.size)), look = onChimp ? myChimp() : myLook();
+      if (owner && look[7]) drawPet('menu', look[7], owner.p.pos, 0, onChimp ? 1 : 2.3, dt, Math.PI); }          /* in front and to one side, facing you */
+    for (let i = 0; i < (Menu.page === 'locker' ? 0 : 22); i++) { const layer = i < 10 ? 0 : i < 17 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
+  }
+  let paid = null; const tally = { golden: false };
+  /* the last few seconds are always kept; the best thing that happened is saved for the end screen */
+  let frames = [], clip = null, clipRank = 0, clipDue = 0, replay = null, tapeT = 0;
+  const RANK = { score: 1, squash: 2, golden: 3, hat: 4, won: 5, lost: 5 };
+  function tape(dt, events) {
+    if ((tapeT -= dt) <= 0 && H.phase === 'play') { tapeT = 0.05; frames.push({ c: H.chimps.map(c => { const p = c.G.p; return [p.pos[0], p.pos[1], p.pos[2], p.face, p.vel[0], p.vel[2], p.stride, p.grounded ? 1 : 0, p.sliding ? 1 : 0, c.state === 'dead' ? 0 : 1, c.carry ? 1 : 0]; }), g: (q => [q.pos[0], q.pos[1], q.pos[2], q.face, q.vel[0], q.vel[2], q.stride, q.t, q.state, q.v])(H.gorilla) }); if (frames.length > 110) frames.shift(); }
+    for (const e of events) { const r = RANK[e.k]; if (r && r >= clipRank) { clipRank = r; clipDue = e.k === 'won' || e.k === 'lost' ? 0.01 : 1.2; } }
+    if (clipDue > 0 && (clipDue -= dt) <= 0) clip = frames.slice();
+  }
+  function startReplay() {
+    if (!clip || clip.length < 20 || replay) return; replay = { frames: clip, i: 0, t: 0, saved: cine, gor: Object.assign({}, H.gorilla), chimps: H.chimps.map(c => ({ pos: c.G.p.pos.slice(), vel: c.G.p.vel.slice(), face: c.G.p.face, state: c.state, carry: c.carry })) };
+    cine = null; el.screen.style.display = 'none'; document.body.classList.remove('cine'); document.body.classList.add('replaying');
+  }
+  function endReplay() {
+    const r = replay; replay = null; cine = r.saved; Object.assign(H.gorilla, r.gor); H.chimps.forEach((c, i) => { const q = r.chimps[i]; Object.assign(c.G.p, { pos: q.pos, vel: q.vel, face: q.face }); c.state = q.state; c.carry = q.carry; });
+    document.body.classList.add('cine'); document.body.classList.remove('replaying'); el.screen.style.display = 'flex';
+  }
+  function playReplay(dt) {
+    replay.t += dt; const i = Math.floor(replay.t / 0.075); if (i >= replay.frames.length) { endReplay(); return; }          /* two thirds speed */
+    const f = replay.frames[i], q = f.g; Object.assign(H.gorilla, { pos: [q[0], q[1], q[2]], face: q[3], vel: [q[4], 0, q[5]], stride: q[6], t: q[7], state: q[8], v: q[9], hit: true }); gor.prev = [q[0], q[1], q[2]];
+    H.chimps.forEach((c, n) => { const a = f.c[n]; if (!a) return; Object.assign(c.G.p, { pos: [a[0], a[1], a[2]], face: a[3], vel: [a[4], 0, a[5]], stride: a[6], grounded: !!a[7], sliding: !!a[8], climbing: false, mantle: null, roll: 0, hurt: 0 }); c.state = a[9] ? 'alive' : 'dead'; c.carry = !!a[10]; });
+    for (const o of others) o.prev = o.c.G.p.pos.slice();
+  }
+  /* one line under the result: what you earned */
+  const rankLine = () => { const q = paid && paid.rank; if (!q) return ''; const s = Daily.standing(), r = Daily.RANKS[q.rank];
+    return '<div class="ranked" style="--a:' + r.a + ';--b:' + r.b + '">' + Daily.badge(q.rank, 54) + '<span><b>' + tr(r.name) + (q.up ? ' ▲ ' + tr('RANK UP!') : q.down ? ' ▼' : '') + '</b><u><s style="width:' + Math.round(s.part * 100) + '%"></s></u><small>' + (q.delta > 0 ? '+' : '') + q.delta + ' · ' + q.points + '</small></span></div>'; };
+  const questLines = () => (paid && paid.quests || []).map(q => '<p class="paid">✔ ' + tr(q.text, q.n) + ' +' + q.coins + '</p>').join('');
+  const braveLine = () => (paid && paid.brave ? '<p class="paid">♪ ' + tr('Whistling bonus +{0}', paid.brave) + '</p>' : '');
+  const earned = () => rankLine() + questLines() + braveLine() + (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + awardName(a) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
+  function startCinema(won) {
+    cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0 };
+    const x = cine.at[0], z = cine.at[2], actor = (dx, dy, dz, face, pants, hands, pose, size) => cine.actors.push({ shown: newShown(), pants, p: { pos: [x + dx, PEAK + dy, z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: size || undefined, unclipped: true, hands, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] }, pose(clock)) } });
+    const pants = H.chimps.map(c => c.pants), stand = () => ({}), face = Math.PI;          /* facing +z, where the camera starts */
+    if (won) {          /* a chimp totem pole with the golden banana on top */
+      actor(0, 0, 0, face, pants[1], () => ({ hands: [[-0.55, 1.3, 0.1], [0.55, 1.3, 0.1]], pole: s => [s, 0, 0.2], smooth: true }), t => ({ y: HIP + Math.sin(t * 9) * 0.02, ls: [0.55, 0.55], head: 0.15, bend: 0.05 }));
+      actor(0, 1.42, 0, face, pants[2], () => ({ hands: [-1, 1].map(s => [s * (0.76 - Math.max(0, Math.sin(clock * 6.5)) * 0.18), 1.1, -0.1]), pole: s => [s, -0.55, 0.1], smooth: true }), t => ({ lean: 0.1, twist: Math.sin(t * 3.2) * 0.3, ls: [0.5, 0.5] }));
+      actor(0, 2.84, 0, face, pants[3], () => ({ hands: [-1, 1].map(s => [s * (0.72 - Math.max(0, Math.sin(clock * 6.5 + 1.6)) * 0.18), 1.1, -0.1]), pole: s => [s, -0.55, 0.1], smooth: true }), t => ({ lean: 0.1, twist: -Math.sin(t * 3.2) * 0.3, ls: [0.5, 0.5] }));
+      actor(0, 4.26, 0, face, pants[0], () => ({ hands: [[-0.2, 1.62, -0.25], [0.2, 1.62, -0.25]], pole: s => [s, 0.1, 0.2], smooth: true }), t => ({ y: HIP + Math.abs(Math.sin(t * 4)) * 0.14, lean: 0.18, head: 0.5, ls: [0.5, 0.5] }));
+    } else {          /* he stands over all of them */
+      actor(0, 0, -1.2, face, GPANT, () => ({ hands: beatHands((clock * 4.2) % 4), pole: s => [s, -0.5, 0.05] }), t => ({ y: HIP + 0.08, lean: 0.2, head: 0.55, twist: Math.sin(t * 13) * 0.12, ls: [0.3, 0.3] }), RULES.size);
+      [[-2.3, 0, 2.6, 1], [2.3, 0, 2.5, 2], [0.2, 0, 3.4, 3], [-0.9, 0.1, 2.9, 0]].forEach(([dx, dy, dz, i], n) => actor(dx, dy, dz, face + (n - 1.5) * 0.7, pants[i], null, t => ({ y: 0.3, lean: 0.5, head: -0.55 + Math.sin(t * 2 + n) * 0.15, headY: Math.sin(t * 1.4 + n * 2) * 0.4, l: [1.5, 1.4], k: [-0.4, -0.6], a: [[-0.3, 0.7], [-0.3, 0.7]] })));
+    }
+    { const d = myChimp()[6] | 0; if (won && !kong() && d && cine.actors[3]) cine.actors[3].dance = d - 1; }
+    cine.gor = won ? actor(-6.2, -3.2, -1.5, face - 0.8, GPANT, null, () => ({ y: 0.34, lean: 0.12, head: -0.55, l: [1.55, 1.55], k: [-0.5, -0.5], a: [[0.5, 0.35], [0.5, 0.35]], ls: [0.35, 0.35] }), 2.3) : null;
+    document.body.classList.add('cine'); el.screen.style.display = 'none'; if (document.pointerLockElement) document.exitPointerLock();
+    if (won !== kong()) wins++; else losses++;
+    if (H.mode !== 'practice' && H.mode !== 'tutorial') Menu.record(won !== kong());
+    paid = Rewards.match({ won: won !== kong(), mode: H.mode, gorilla: kong(), bananas: kong() ? 0 : me.score | 0, hits: kong() ? 0 : me.hits, hard: H.level === 2, golden: !!tally.golden, seconds: H.modeT || 0, season: Season.id, day: Modes.today() });
+    paid.brave = 0;
+    if (H.mode === 'hide' && me.state === 'alive' && me.whistles) { paid.brave = Math.min(6, me.whistles) * 5; const d = Rewards.load(); d.coins += paid.brave; Rewards.save(); }          /* whistled and lived */
+    paid.quests = Daily.check(Modes.today());
+    paid.rank = randoms && !H.mode ? Daily.ranked(won !== kong() ? 1 : -1) : null;          /* against strangers it counts: up for a win, down for a loss */
+    Menu.upload();
+  }
+  /* the camera: a slow circle, pushing in, looking up at them */
+  function shot() {
+    if (replay) { const g = H.gorilla.pos, a = replay.t * 0.45; return { eye: [g[0] + Math.sin(a) * 19, g[1] + 11, g[2] + Math.cos(a) * 19], at: [g[0], g[1] + 3, g[2]] }; }
+    if (inMenu && Menu.page === 'locker' && Menu.who === 'chimp') { const x = H.pile[0], y = H.pile[1], z = H.pile[2]; return { eye: [x - 0.6, y + 2.2, z + 2.6], at: [x - 1.5, y + 1.2, z - 2.6] }; }
+    if (inMenu && Menu.page === 'locker') { const x = H.pile[0], y = H.pile[1], z = H.pile[2]; return { eye: [x - 1.5, y + 4.6, z + 9.5], at: [x - 3.6, y + 3.4, z - 2.6] }; }
+    if (inMenu) {          /* he stands to the right, leaving the left for the buttons */
+      const a = Math.sin(clock * 0.12) * 0.35, y = H.pile[1], narrow = innerWidth / innerHeight < 1.5 ? 1.5 : 0;
+      return { eye: [Math.sin(a) * (15 + narrow) - 2, y + 4.2, Math.cos(a) * (15 + narrow)], at: [-4.6, y + 3, -1] };
+    }
+    if (!cine && kong() && started) {
+      const g = H.gorilla, d = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], head = [g.pos[0], g.pos[1] + 8.6, g.pos[2]], eye = [head[0] - d[0] * 17, head[1] - d[1] * 17, head[2] - d[2] * 17];
+      let reach = 1; for (let k = 0.2; k <= 1; k += 0.05) if (inSolid(head[0] + (eye[0] - head[0]) * k, head[1] + (eye[1] - head[1]) * k, head[2] + (eye[2] - head[2]) * k, 0.4)) { reach = Math.max(0.2, k - 0.08); break; }          /* a wall behind him brings the camera in */
+      for (let i = 0; i < 3; i++) eye[i] = head[i] + (eye[i] - head[i]) * reach;
+      eye[1] = Math.max(eye[1], Arena.height(H.L, eye[0], eye[2]) + 1); return { eye, at: head };
+    }
+    if (!cine) return null;
+    const t = cine.t, k = 1 - Math.pow(1 - Math.min(1, t / 2.6), 3), a = Math.sin(t * 0.28) * 0.55, r = lerp(cine.won ? 28 : 36, cine.won ? 14.5 : 22, k);
+    return { eye: [cine.at[0] + Math.sin(a) * r, PEAK + lerp(9, cine.won ? 1.2 : 2.2, k), cine.at[2] + Math.cos(a) * r], at: [cine.at[0], PEAK + (cine.won ? 4.3 : 4.4), cine.at[2]] };
+  }
+  function drawCinema(dt) {
+    cine.t += dt; rush = 0.55 + Math.sin(cine.t * 3) * 0.15;
+    draw_(cine.mesh, trans(cine.at[0], PEAK, cine.at[2]));
+    for (const a of cine.actors) {
+      shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants);
+      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }); if (a.dance !== undefined) { delete p.poseFn; delete p.hands; a.shown.emote = a.shown.emote || { i: a.dance, at: clock }; if (clock - a.shown.emote.at > 3.5) a.shown.emote = { i: a.dance, at: clock }; } const parts = monkeyParts(p, clock, dt); for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, null);
+    }
+    shown = mine; eyes = view; paint();
+    const x = cine.at[0], z = cine.at[2];
+    if (cine.won) { draw_(mesh.banana, chain(trans(x, PEAK + 7.0 + Math.sin(clock * 3) * 0.1, z + 0.2), ry(clock * 2.5), scale(3, 3, 3))); for (let i = 0; i < 26; i++) { const q = (clock * 0.45 + i * 0.137) % 1; draw_(mesh.banana, chain(trans(x + Math.sin(i * 7.3) * 7, PEAK + 11 - q * 13, z + Math.cos(i * 5.1) * 5 - 1), ry(i + clock * 3), rz(clock * 4 + i))); } }
+    /* aura: columns of light, rings climbing, sparks */
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    const alpha = v => gl.uniform1f(worldProg.u('uAlpha'), v), glow = cine.won ? mesh.beam : mesh.redBeam, hoop = cine.won ? mesh.ring : mesh.redRing;
+    alpha(0.13 + Math.sin(clock * 8) * 0.03); draw_(glow, chain(trans(x, PEAK - 1, z - (cine.won ? 0 : 1.2)), ry(clock), scale(cine.won ? 1.9 : 4.6, 34, cine.won ? 1.9 : 4.6)));
+    alpha(0.08); draw_(glow, chain(trans(x, PEAK - 1, z - (cine.won ? 0 : 1.2)), ry(-clock * 1.4), scale(cine.won ? 3.4 : 7, 24, cine.won ? 3.4 : 7)));
+    for (let i = 0; i < 6; i++) { const q = (clock * 0.7 + i / 6) % 1, r = (cine.won ? 2.4 : 5.5) * (1.3 - q * 0.6); alpha(0.8 * (1 - q)); draw_(hoop, chain(trans(x, PEAK + q * (cine.won ? 8 : 11), z - (cine.won ? 0 : 1.2)), ry(q * 4), scale(r, 2.5, r))); }
+    alpha(1); gl.disable(gl.BLEND); gl.depthMask(true);
+    for (cine.sparks += dt * 40; cine.sparks >= 1; cine.sparks--) { const a = Math.random() * 6.283, r = 1 + Math.random() * 4; burst([x + Math.cos(a) * r, PEAK + 0.2, z + Math.sin(a) * r], 1, 'spark', 0.5, 14, 1.1); }
+    if (!cine.card && cine.t > 1.7) { cine.card = true; results(); if (!cine.won) boom(0.4); }
+  }
+  /* next round: back to the draw */
+  function again() {
+    if (voting || rolling) return;
+    round++; el.screen.style.display = 'none'; if (mode) beginMode(mode); else if (built) beginBuild(built); else startRound(); }
+
+  /* ---------- drawing ---------- */
+  const lerp3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+  function project(x, y, z) {
+    const m = VP, w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    return { x: ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * innerWidth, y: (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * innerHeight, front: w > 0.1, w };
+  }
+  const ghosts = [], lids = [], blasts = [], prints = [], extras = [];
+  let camEye = [0, 0, 0];
+  function blocked(pos, up, gorillaToo) {
+    const q = [pos[0], pos[1] + up, pos[2]], d = [q[0] - camEye[0], q[1] - camEye[1], q[2] - camEye[2]], len = Math.hypot(...d), g = H.gorilla.pos;
+    for (let t = 0.6; t < len - 0.8; t += 0.7) {
+      const x = camEye[0] + d[0] * t / len, y = camEye[1] + d[1] * t / len, z = camEye[2] + d[2] * t / len;
+      if (inSolid(x, y, z, 0) || (gorillaToo && y > g[1] && y < g[1] + 7 && Math.hypot(x - g[0], z - g[2]) < 2.3)) return true;
+    }
+    return false;
+  }
+  function draw(dt, eye, vp, body) {
+    camEye = eye.slice();
+    VP = vp;
+    const k = clamp(acc / M.tick, 0, 1), g = H.gorilla, T0 = clock;
+    if (cine) { drawCinema(dt); return; }
+    if (inMenu) { drawMenuScene(dt); return; }
+    if (!cine && Modes.hiding(H)) {
+      (H.masks || []).forEach((q, i) => drawProp(q.kind, q.pos, i * 1.7));
+      if (me && me.id >= 0 && me.state === 'alive' && Modes.disguised(me)) drawProp(me.disguise, G.p.pos, me.id * 1.7);
+    }
+    /* everybody's pets (not while someone is hiding from the gorilla) */
+    if (!cine && !Settings.get('lite')) {
+      for (const c of H.chimps) { if (c.state !== 'alive' || !c.look || !c.look[7] || c.hidden || Modes.disguised(c) || c.veil || (kong() && Heist.has(c, 'ghost'))) continue; const p = c === me ? G.p : c.G.p; drawPet('c' + c.id, c.look[7], p.pos, p.face, 1, dt); }
+      if (gorLook && gorLook[7] && H.gorilla.state !== 'flung') drawPet('gor', gorLook[7], H.gorilla.pos, H.gorilla.face, 2.3, dt);
+    }
+    for (const o of others) {
+      if (Modes.hiding(H) && Modes.disguised(o.c)) { if (!cine && o.c.state === 'alive') drawProp(o.c.disguise, o.c.G.p.pos, o.c.id * 1.7); continue; }
+      const c = o.c; if (c.gone || c.state === 'dead' || (kong() && (c.hidden || Heist.has(c, 'ghost') || c.veil))) { o.shown.q = null; continue; }          /* the gorilla cannot see an invisible chimp at all */
+      const p = dress(Object.assign({}, c.G.p, { pos: lerp3(o.prev, c.G.p.pos, k), held: c.state === 'held' }), c);
+      shown = o.shown; eyes = 3; paintChimp(c.look, c.pants);
+      if (Heist.has(c, 'ghost')) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.3); }
+      const parts = monkeyParts(p, T0, dt); if (c.look && c.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); wearChimp(parts, c.look); if (c.hat) crown(parts); if (Heist.has(c, 'ghost')) { gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1); }
+      bananaIn(parts, p, c);
+    }
+    Object.assign(gor.p, { pos: lerp3(gor.prev, g.pos, k), vel: g.vel, face: g.face, stride: g.stride });
+    shown = gor.shown; eyes = 3; paintGor();
+    const bulk = monkeyParts(gor.p, T0, dt), inside = Math.hypot(eye[0] - gor.p.pos[0], eye[2] - gor.p.pos[2]) < 3.4 && eye[1] - gor.p.pos[1] < 8;          /* camera in his belly: see through him */
+    if (inside) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.22); }
+    for (const [m, model] of bulk) draw_(m, model);
+    if (!inside) wear(bulk);
+    if (inside) { gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1); }
+    for (let i = 1; i < H.gorillas.length; i++) {
+      const q = H.gorillas[i]; let x = extras[i]; if (!x || x.of !== q) x = extras[i] = { of: q, p: Object.assign({}, gor.p, { pos: q.pos.slice() }), shown: newShown() };
+      H.gorilla = q; Object.assign(x.p, { pos: q.pos.slice(), vel: q.vel, face: q.face, stride: q.stride }); shown = x.shown; eyes = 3; paintGor();
+      const parts = monkeyParts(x.p, T0, dt); for (const [m, model] of parts) draw_(m, model); wear(parts); H.gorilla = H.gorillas[0];
+    }
+    shown = mine; eyes = view; paint();
+    if (me.state === 'alive') bananaIn(body, dress(G.p), me);
+    /* the pile, loose ones and the hideout */
+    const left = Math.max(3, H.goal + 6 - H.score);
+    for (let i = 0, many = left ? 24 + left * 4 : 0; i < many; i++) { const k = i / many, layer = k < 0.45 ? 0 : k < 0.72 ? 1 : k < 0.9 ? 2 : 3, a = i * 2.4, r = [3.8, 2.6, 1.5, 0.5][layer] * (0.45 + (i % 4) * 0.19); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.3 + layer * 0.7, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.2), scale(2.6, 2.6, 2.6))); }
+    for (const b of H.loose) { const big = b.gold ? 2.2 : 1.4; draw_(mesh.banana, chain(trans(b.pos[0], b.pos[1] + 0.25 + Math.sin(T0 * 5) * 0.1, b.pos[2]), ry(T0 * 4), scale(big, big, big))); if (b.gold && Math.random() < dt * 14) burst(b.pos, 2, 'spark', 2, 4, 0.5); }
+    for (const c of H.chimps) if (c.gold && c.state === 'alive' && Math.random() < dt * 24) burst([c.G.p.pos[0], c.G.p.pos[1] + 1, c.G.p.pos[2]], 2, 'spark', 2, 4, 0.5);
+    for (const h of H.hides) draw_(mesh[h.kind], trans(h.x, h.y, h.z));
+    for (const b of H.balls) draw_(mesh.prize, chain(trans(b.pos[0], b.pos[1], b.pos[2]), ry(T0 * 9)));
+    for (const e of H.eggs) if (!e.got) draw_(mesh.prize, chain(trans(e.x, e.y + Math.abs(Math.sin(T0 * 3 + e.x)) * 0.12, e.z), ry(T0)));
+    for (const q of H.L.pads) draw_(mesh.pad, chain(trans(q.x, q.y, q.z), scale(1, 1 + Math.max(0, Math.sin(T0 * 5)) * 0.25, 1)));
+    for (const z of H.L.zips) { draw_(mesh.post, trans(z.a[0], z.a[1] - 2.2, z.a[2])); draw_(mesh.post, trans(z.b[0], z.b[1] - 2.2, z.b[2])); const d = [z.b[0] - z.a[0], z.b[1] - z.a[1], z.b[2] - z.a[2]], flat_ = Math.hypot(d[0], d[2]); draw_(mesh.rope, chain(trans(z.a[0], z.a[1] + 0.3, z.a[2]), ry(Math.atan2(d[0], d[2])), rx(-Math.atan2(d[1], flat_)), scale(1, 1, Math.hypot(flat_, d[1])))); }
+    for (const q of H.L.vines) draw_(mesh.vine, chain(trans(q.x, q.y, q.z), rz(Math.sin(T0 * 1.6 + q.x) * 0.1)));
+    for (const br of H.bridges) for (const p of br.planks) if (!(p.gone > 0)) draw_(mesh.plank, chain(trans(p.x + (p.t > 0 ? Math.sin(T0 * 60) * 0.06 : 0), p.y - (p.t > 0 ? p.t * 0.12 : 0), p.z), ry(br.planks[0].x === br.planks[1].x ? 1.5708 : 0)));
+    { const e = H.event; if (e && e.t > 0) for (const d of e.drops) { if (d.done) continue;
+        if (e.kind === 'rain' && d.at < 1.6) draw_(mesh.boulder, chain(trans(d.x, Arena.height(H.L, d.x, d.z) + Math.max(0, d.at) * 30, d.z), ry(T0 * 6), rz(T0 * 4), scale(0.9, 0.9, 0.9)));
+        if (e.kind === 'roll' && d.at <= 0 && e.dir) { const kind = H.L.theme === 'city' ? 'car' : H.L.theme === 'snow' ? 'snowball' : 'tumble', x = d.x, z = d.z, y = Arena.height(H.L, x, z); draw_(mesh[kind], kind === 'car' ? chain(trans(x, y, z), ry(Math.atan2(-e.dir[0], -e.dir[1]))) : chain(trans(x, y + 1.3, z), ry(Math.atan2(-e.dir[0], -e.dir[1])), rx(-d.run * 0.7))); } } }
+    for (const o of H.props) if (o.away <= 0) draw_(mesh[o.kind], trans(o.x, o.y, o.z));
+    if (g.prop !== null && H.props[g.prop]) draw_(mesh[H.props[g.prop].kind], chain(trans(g.pos[0], g.pos[1] + 8.2 + Math.sin(T0 * 7) * 0.1, g.pos[2]), ry(g.face), scale(1.15, 1.15, 1.15)));
+    if (g.rageT > 0 && Math.random() < dt * 40) burst([g.pos[0] + (Math.random() - 0.5) * 4, g.pos[1] + 1 + Math.random() * 5, g.pos[2] + (Math.random() - 0.5) * 4], 1, 'spark', 1, 6, 0.5);
+    /* as the gorilla you can see which way they ran */
+    if (kong()) {
+      for (const c of H.chimps) { const p = c.G.p; if (c.state === 'alive' && p.grounded && c.type !== 3 && !c.hidden && Math.hypot(p.vel[0], p.vel[2]) > 4 && T0 - (c.printAt || 0) > 0.28) { c.printAt = T0; prints.push({ pos: p.pos.slice(), t: T0 }); if (prints.length > 120) prints.shift(); } }
+      for (const q of prints) if (T0 - q.t < 6) draw_(mesh.print, chain(trans(q.pos[0], q.pos[1] + 0.12, q.pos[2]), scale(1 - (T0 - q.t) / 8, 1, 1 - (T0 - q.t) / 8)));
+    }
+    if (!Modes.hiding(H)) { const [px, py, pz] = H.pile; draw_(mesh.dais, chain(trans(px, py, pz))); if (H.goal > H.score) { draw_(mesh.banana, chain(trans(px, py + 14 + Math.sin(T0 * 1.6) * 0.45, pz), ry(T0 * 0.9), rz(0.5), scale(3.6, 3.6, 3.6))); if (Math.random() < dt * 14) burst([px + (Math.random() - 0.5) * 6, py + 2 + Math.random() * 6, pz + (Math.random() - 0.5) * 6], 1, 'spark', 1, 2, 0.8); } }
+    for (const q of holes) draw_(mesh.hole, chain(trans(q[0], q[1], q[2])));
+    draw_(mesh.flag, chain(trans(H.home[0], H.home[1], H.home[2])));
+    /* supply drops: crates on parachutes, peels and traps, decoys that look like the real thing */
+    for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : b.gold ? mesh.crateL : mesh.crateC, at); if (b.gold && Math.random() < dt * 12) burst([b.pos[0], b.pos[1] + 1.2, b.pos[2]], 2, 'spark', 2, 5, 0.6); if (k < 1) draw_(mesh.chute, at); }
+    for (const t of H.things) {
+      const grow = Math.min(1, t.age * 3.5), [x, y, z] = t.pos;
+      if (t.k === 'wall' || t.k === 'tower' || t.k === 'rampart') draw_(t.k === 'rampart' ? mesh.stone : mesh.slab, chain(trans(x, y - 0.1, z), scale(t.w, t.h * grow + 0.1, t.d)));
+      else if (mesh.THINGS[t.k] && t.k !== 'dome' && t.k !== 'smoke') { const flat = ['turret', 'eye', 'magnet'].includes(t.k) ? 1 : t.k === 'bomb' ? t.r * 0.4 * (1 + Math.sin(t.age * 22) * 0.07) : t.k === 'cage' ? t.r : t.r; const tall = ['turret', 'eye', 'magnet'].includes(t.k) ? 1 : t.k === 'bomb' || t.k === 'cage' ? flat : 1.6; draw_(mesh.THINGS[t.k], chain(trans(x, y + 0.02, z), ry(t.k === 'turret' ? Math.atan2(-(g.pos[2] - z), g.pos[0] - x) : t.k === 'eye' ? clock : 0), scale(flat * grow, tall * grow, flat * grow))); }
+    }
+    for (const q of H.litter) draw_(q.kind === 'trap' ? mesh.trap : mesh.peel, chain(trans(q.pos[0], q.pos[1], q.pos[2]), ry(q.pos[0] * 3)));
+    for (let i = 0; i < H.decoys.length; i++) {
+      const d = H.decoys[i], by = H.chimps[d.by] || H.chimps[0]; while (ghosts.length <= i) ghosts.push(newShown());
+      shown = ghosts[i]; eyes = 3; paintChimp(by.look, by.pants);
+      const parts = monkeyParts({ pos: d.pos.slice(), vel: [-Math.sin(d.face) * 9, 0, -Math.cos(d.face) * 9], face: d.face, stride: d.stride, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null }, T0, dt);
+      if (by.look && by.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); wearChimp(parts, by.look);
+    }
+    for (let i = lids.length - 1; i >= 0; i--) { const l = lids[i]; l.t += dt; if (l.t > 1.4) { lids.splice(i, 1); continue; } l.vy -= 24 * dt; l.pos[0] += l.vx * dt; l.pos[1] += l.vy * dt; l.pos[2] += l.vz * dt; draw_(l.mesh, chain(trans(l.pos[0], l.pos[1], l.pos[2]), ry(l.t * 5), rz(l.t * 9))); }
+    shown = mine; eyes = view; paint();
+    /* see-through things: warnings, rings, beams */
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    const alpha = a => gl.uniform1f(worldProg.u('uAlpha'), a), ground = (x, z) => Arena.height(H.L, x, z) + 0.14;
+    const under = (pos, r) => { const f = Arena.floorAt(H.L, pos[0], pos[2], pos[1] + 0.2); draw_(shadowDisc, chain(trans(pos[0], f.y + 0.09, pos[2]), scale(r, 1, r))); };
+    alpha(0.35); for (const o of others) if (o.c.state !== 'dead') under(o.c.G.p.pos, clamp(0.8 - (o.c.G.p.pos[1] - Arena.height(H.L, o.c.G.p.pos[0], o.c.G.p.pos[2])) * 0.03, 0.35, 0.8));
+    under(gor.p.pos, 3.3); for (let i = 1; i < H.gorillas.length; i++) under(H.gorillas[i].pos, 3.3); alpha(1);
+    if (H.mode === 'king') { alpha(0.55); draw_(mesh.rim, chain(trans(H.pile[0], H.pile[1] + 0.2, H.pile[2]), scale(Modes.KING_R, 1, Modes.KING_R))); alpha(1); }
+    const flatAt = (m, x, z, r, face, y) => draw_(m, chain(trans(x, y === undefined ? ground(x, z) : y, z), ry(face || 0), scale(r, 1, r)));
+    const winding = g.state === 'flung' || g.state === 'slip' ? 0 : g.state === 'leap' ? Heist.windOf(g) + 0.95 : g.state === 'rock' ? Heist.windOf(g) + Heist.FLIGHT : g.state === 'roar' ? 0 : Heist.windOf(g);
+    if (g.state === 'rock' && g.mark && !g.hit) { const k = clamp((g.t - Heist.windOf(g)) / Heist.FLIGHT, 0, 1); alpha(1); for (const [mx, mz] of [[g.mark.x, g.mark.z], ...(g.mark.more || [])]) { const x = lerp(g.mark.fx, mx, k), z = lerp(g.mark.fz, mz, k), y = lerp(g.pos[1] + 9, g.mark.up !== undefined ? g.mark.up + 1 : Arena.height(H.L, mx, mz) + 0.8, k) + Math.sin(k * Math.PI) * 7; draw_(mesh[g.mark.prop] || mesh.rock, chain(trans(x, y, z), ry(T0 * 5), rz(T0 * 7), scale(g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1, g.mark.more ? 0.75 : 1))); } }
+    if (winding && !g.hit && H.phase === 'play') {
+      const soon = clamp(g.t / winding, 0, 1), flash = 0.22 + soon * 0.3 + (soon > 0.7 ? Math.sin(T0 * 40) * 0.12 : 0);
+      alpha(flash);
+      if (g.mark && g.mark.more) for (const [mx, mz] of g.mark.more) { flatAt(mesh.disc, mx, mz, g.mark.r * (0.35 + soon * 0.65)); flatAt(mesh.rim, mx, mz, g.mark.r); }
+      if (g.mark) { const at = g.mark.up === undefined ? undefined : g.mark.up + 0.1; flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.r * (0.35 + soon * 0.65), 0, at); alpha(0.95); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r, 0, at); flatAt(mesh.rim, g.mark.x, g.mark.z, g.mark.r * (1.03 + Math.sin(T0 * 16) * 0.04), 0, at); if (g.mark.core) { alpha(0.4); flatAt(mesh.disc, g.mark.x, g.mark.z, g.mark.core, 0, ground(g.mark.x, g.mark.z) + 0.05); } }
+      else flatAt(g.state === 'grab' || g.state === 'charge' ? mesh.grab : g.state === 'clap' ? mesh.cone : mesh.swat, g.pos[0], g.pos[2], { grab: 10, clap: 14, charge: 18 }[g.state] || 11, g.face, g.pos[1] + 0.25);
+    }
+    { const e = H.event; if (e && e.t > 0) for (const d of e.drops) { if (d.done) continue; if (e.kind === 'rain' && d.at < 1.6) { alpha(0.35); flatAt(mesh.disc, d.x, d.z, 3.4); alpha(0.9); flatAt(mesh.rim, d.x, d.z, 3.4); }
+        if (e.kind === 'roll' && e.dir) { alpha(0.25 + Math.sin(T0 * 12) * 0.12); for (let k = -40; k <= 40; k += 5) flatAt(mesh.disc, e.dir[0] * k - e.dir[1] * d.off, e.dir[1] * k + e.dir[0] * d.off, 1); } } }
+    for (let i = 1; i < H.gorillas.length; i++) { const q = H.gorillas[i]; if (q.hit || !['swat', 'slam', 'grab', 'leap', 'spin', 'rock', 'clap', 'charge'].includes(q.state)) continue; alpha(0.45); if (q.mark) { flatAt(mesh.disc, q.mark.x, q.mark.z, q.mark.r); alpha(0.95); flatAt(mesh.rim, q.mark.x, q.mark.z, q.mark.r); } else flatAt(q.state === 'grab' || q.state === 'charge' ? mesh.grab : q.state === 'clap' ? mesh.cone : mesh.swat, q.pos[0], q.pos[2], { grab: 10, clap: 14, charge: 18 }[q.state] || 11, q.face, q.pos[1] + 0.25); }
+    for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; if (q.t > 0.45) { rings.splice(i, 1); continue; } const s = q.r * (0.25 + q.t / 0.45 * 0.85); alpha(1 - q.t / 0.45); draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2, q.pos[2]), scale(s, 6 * (1 - q.t / 0.45) + 1, s))); }
+    for (const b of H.crates) { alpha(b.who === 'g' ? (kong() ? 0.3 : 0.1) : (kong() ? 0.1 : 0.28)); draw_(b.who === 'g' ? mesh.redBeam : mesh.beam, chain(trans(b.pos[0], b.pos[1], b.pos[2]), scale(0.45, 26, 0.45))); }
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const q = bursts[i]; q.t += dt; if (q.t > 0.9) { bursts.splice(i, 1); continue; } const k = q.t / 0.9, s = q.big, mat = q.rgb === KINDS.attack ? mesh.redRing : mesh.ring, beam = q.rgb === KINDS.attack ? mesh.redBeam : mesh.beam;
+      alpha(0.9 * (1 - k)); for (let n = 0; n < 3; n++) { const r = (0.6 + k * (5 - n)) * s; draw_(mat, chain(trans(q.pos[0], q.pos[1] + 0.2 + n * 0.8 * s * k, q.pos[2]), ry(q.t * 6 + n), scale(r, 3 * s, r))); }
+      alpha(0.4 * (1 - k)); draw_(beam, chain(trans(q.pos[0], q.pos[1], q.pos[2]), scale((0.5 + k) * s, 14 * s, (0.5 + k) * s)));
+      if (q.rgb === KINDS.guard) { alpha(0.3 * (1 - k)); draw_(mesh.bubble, chain(trans(q.pos[0], q.pos[1] + s, q.pos[2]), scale(s * (1 + k * 2), s * (1 + k * 2), s * (1 + k * 2)))); }
+      if (q.rgb === KINDS.move && Math.random() < dt * 40) burst([q.pos[0], q.pos[1] + 0.6, q.pos[2]], 2, 'spark', 8, 2, 0.35);
+    }
+    for (let i = blasts.length - 1; i >= 0; i--) {          /* a great prize: a pillar of light and rings racing out */
+      const q = blasts[i]; q.t += dt; if (q.t > 1.1) { blasts.splice(i, 1); continue; } const k = q.t / 1.1, at = trans(q.pos[0], q.pos[1], q.pos[2]);
+      alpha(0.55 * (1 - k)); draw_(mesh.beam, chain(at, scale(1 + k * 3, 40, 1 + k * 3))); alpha(0.8 * (1 - k)); for (let n = 0; n < 3; n++) draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2 + n * 0.9, q.pos[2]), scale(1 + k * (12 - n * 2), 3, 1 + k * (12 - n * 2))));
+      alpha(0.5 * (1 - k)); draw_(mesh.bubble, chain(trans(q.pos[0], q.pos[1] + 1, q.pos[2]), scale(1 + k * 5, 1 + k * 4, 1 + k * 5)));
+    }
+    for (const t of H.things) if (t.k === 'smoke' || t.k === 'dome') { const fade = Math.min(1, t.age * 3, (t.life - t.age) * 1.5); alpha((t.k === 'smoke' ? 0.55 : 0.2) * fade); draw_(mesh.THINGS[t.k], chain(trans(t.pos[0], t.pos[1], t.pos[2]), ry(clock * (t.k === 'smoke' ? 0.5 : 0.2)), scale(t.r, t.k === 'smoke' ? t.r * 0.8 : t.r, t.r))); }
+    for (const c of H.chimps) {
+      if (c.state !== 'alive') continue; const p = c === me ? G.p : c.G.p;
+      if (Heist.has(c, 'shield')) { alpha(0.22 + Math.sin(T0 * 5) * 0.05); draw_(mesh.bubble, chain(trans(p.pos[0], p.pos[1] + 0.95, p.pos[2]), ry(T0))); }
+      if (Heist.has(c, 'jet') && !p.grounded && Math.random() < dt * 30) burst([p.pos[0], p.pos[1] + 0.3, p.pos[2]], 2, 'spark', 1.2, -5, 0.35);
+      if (Heist.has(c, 'speed') && Math.hypot(p.vel[0], p.vel[2]) > 8 && Math.random() < dt * 20) burst([p.pos[0], p.pos[1] + 0.1, p.pos[2]], 1, 'spark', 1, 2, 0.3);
+    }
+    { const k = clamp(g.camp / Heist.RING.stay, 0, 1), hot = k > 0.7 && Math.sin(T0 * 18) > 0;
+      if (H.phase === 'play') { alpha(hot ? 0.95 : 0.6); flatAt(mesh.circle, H.pile[0], H.pile[2], Heist.RING.r); if (k > 0) { alpha(0.1 + k * 0.22); flatAt(mesh.disc, H.pile[0], H.pile[2], Heist.RING.r * k); } } }
+    alpha(0.8); flatAt(mesh.rim, H.home[0], H.home[2], RULES.homeR, 0, H.home[1] + 0.12);
+    alpha(me.carry ? 0.3 + Math.sin(T0 * 6) * 0.08 : 0.1); draw_(mesh.beam, chain(trans(H.home[0], H.home[1], H.home[2]), scale(1.4, 40, 1.4)));
+    alpha(me.carry || H.phase !== 'play' ? 0.03 : 0.12); draw_(mesh.beam, chain(trans(H.pile[0], H.pile[1] + 0.3, H.pile[2]), scale(0.6, 43, 0.6)));
+    alpha(1); gl.disable(gl.BLEND); gl.depthMask(true);
+  }
+  const draw_ = (m, model) => window.drawMesh(m, model);
+
+  /* ---------- words on the screen ---------- */
+  function tag(key, cls) { let t = tags.get(key); if (!t) { t = document.createElement('div'); t.className = 'tag'; el.tags.appendChild(t); tags.set(key, t); } return t; }
+  function put(t, pos, up, html, edge) {
+    const s = project(pos[0], pos[1] + up, pos[2]);
+    let x = s.x, y = s.y, top = innerHeight < 430 ? 56 : 100, off = !s.front || x < 30 || x > innerWidth - 30 || y < top || y > innerHeight - 50;
+    if (off && !edge) { t.style.display = 'none'; return; }
+    if (off) { let dx = x - innerWidth / 2, dy = y - innerHeight / 2; if (!s.front) { dx = -dx; dy = Math.abs(dy) + innerHeight; } const k = Math.min((innerWidth / 2 - 70) / (Math.abs(dx) || 1), (innerHeight / 2 - top) / (Math.abs(dy) || 1)); x = innerWidth / 2 + dx * k; y = innerHeight / 2 + dy * k; }
+    x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; if (t.style.display !== 'block') { t.style.display = 'block'; t._w = 0; }
+    t._x = x; t._y = y; const l = x + 'px', u = y + 'px'; if (t._l !== l) t.style.left = t._l = l; if (t.style.top !== u) t.style.top = u; if (t._h !== html) { t._h = html; t.innerHTML = html; t._w = 0; }
+  }
+  const marks = [];
+  /* what the gorilla wants to know at a glance: red is after a banana or has one, black is just running about */
+  const busy = c => c.carry || c.pry > 0;
+  const dotFor = c => '<i class="dot' + (busy(c) ? ' red' : '') + '"></i>';
+  function trickTags(now) {
+    const seen = new Set();
+    if (started && !cine && !inMenu && H.phase === 'play' && !kong()) {
+      for (let i = marks.length - 1; i >= 0; i--) { const m = marks[i]; if (now > m.until) { marks.splice(i, 1); continue; } const key = 'mark' + m.id; if (seen.has(key)) continue; seen.add(key); const who = H.chimps[m.id]; put(tag(key), m.pos, m.n ? 3.2 : 9.5, '<span>' + esc(m.n ? tr('HELP!') : tr('GORILLA HERE!')) + '</span><b style="color:' + (who ? who.col : '#fff') + '">▼</b>', true); }
+      for (const c of H.chimps) if (c.state === 'dead' && c.fell && c !== me) { const key = 'fell' + c.id; seen.add(key); put(tag(key), c.fell, 1.6, '<b style="color:' + c.col + '">✚ ' + esc(label(c.name)) + (c.help > 0 ? ' ' + Math.min(100, Math.round(c.help / Heist.HELP * 100)) + '%' : '') + '</b>', false); }
+    }
+    for (const [k, t] of tags) if (typeof k === 'string' && /^(mark|fell)/.test(k) && !seen.has(k)) t.style.display = 'none';
+    const chimp = started && !inMenu && !cine && H.phase === 'play' && !kong();
+    const peelB = $('peel'), pingB = $('ping'), ballB = $('splash'); peelB.classList.toggle('off', !chimp); pingB.classList.toggle('off', !chimp); ballB.classList.toggle('off', !chimp || !ballTime()); if (chimp && ballTime()) { const word = tr(Season.item === 'snow' ? 'SNOWBALL' : Season.item === 'water' ? 'BALLOON' : 'SPLASH'); if (ballB.textContent !== word) ballB.textContent = word; ballB.style.setProperty('--cd', ((me.ballCd || 0) / Heist.BALL).toFixed(3)); }
+    if (chimp) peelB.style.setProperty('--cd', ((me.peelCd || 0) / Heist.PEEL).toFixed(3));
+  }
+  let miniAt = 0;
+  function mini() {
+    const c = $('mini'), on = started && !inMenu && !cine && H.phase === 'play' && miniOn(); c.style.display = on ? 'block' : 'none';
+    if (!on || performance.now() < miniAt) return; miniAt = performance.now() + 100;
+    const g = c.getContext('2d'), W = 132, k = 1 / 1.05, mine = kong() ? H.gorilla.pos : G.p.pos, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const at = p => { const dx = p[0] - mine[0], dz = p[2] - mine[2], x = dx * cs - dz * sn, z = dx * sn + dz * cs, far = Math.hypot(x, z) * k, clip = far > 60 ? 60 / far : 1; return [W / 2 + x * k * clip, W / 2 + z * k * clip]; };
+    const dot = (p, col, r) => { const q = at(p); g.fillStyle = col; g.fillRect(q[0] - r, q[1] - r, r * 2, r * 2); };
+    g.clearRect(0, 0, W, W);
+    const pile = at(H.pile); g.strokeStyle = '#ffd21a'; g.lineWidth = 1.5; g.beginPath(); g.arc(pile[0], pile[1], Heist.RING.r * k, 0, 7); g.stroke();
+    dot(H.pile, '#ffd21a', 4); dot(H.home, '#5dff7a', 4);
+    for (const q of H.crates) if (q.who === (kong() ? 'g' : 'c')) dot(q.pos, '#c98a40', 2.5);
+    for (const q of H.chimps) { if (q.state !== 'alive' || q === me || (Modes.hiding(H) && kong()) || (kong() && (q.hidden || q.veil || Heist.has(q, 'ghost') || Math.hypot(q.G.p.pos[0] - mine[0], q.G.p.pos[2] - mine[2]) > 45))) continue; if (kong()) { dot(q.G.p.pos, '#fff', 4); dot(q.G.p.pos, busy(q) ? '#ff2b1a' : '#000', 3); } else dot(q.G.p.pos, q.col, 3); }
+    if (!Features.foggy(H)) for (const q of H.gorillas) if (!(kong() && q === H.gorilla)) dot(q.pos, '#ff4a36', 5);
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(W / 2, W / 2 - 6); g.lineTo(W / 2 + 4.5, W / 2 + 5); g.lineTo(W / 2 - 4.5, W / 2 + 5); g.fill();
+  }
+  const miniOn = () => Settings.get('mini') && !Settings.get('lite');
+  let slow3 = 0;
+  function unstack() {
+    const placed = [];
+    const shown = [];
+    for (const t of tags.values()) if (t.style.display === 'block') { if (!t._w) { t._w = t.offsetWidth; t._tall = t.offsetHeight; } shown.push({ t, x: t._x || 0, y: t._y || 0, w: t._w, h: t._tall }); }          /* measuring makes the browser lay the page out, so it is done once */
+    shown.sort((a, b) => b.y - a.y);
+    for (const a of shown) {
+      for (let again = true; again;) { again = false; for (const b of placed) if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && a.y > b.y - b.h - 2 && a.y - a.h < b.y) { a.y = b.y - b.h - 3; again = true; } }
+      placed.push(a); if (a.y !== a.t._y) a.t.style.top = a.y + 'px';
+    }
+  }
+  function inDanger() {
+    const g = H.gorilla, p = G.p.pos; if (g.hit) return false;
+    const d = Math.hypot(p[0] - g.pos[0], p[2] - g.pos[2]), ahead_ = Math.abs(Math.atan2(Math.sin(Math.atan2(-(p[0] - g.pos[0]), -(p[2] - g.pos[2])) - g.face), Math.cos(Math.atan2(-(p[0] - g.pos[0]), -(p[2] - g.pos[2])) - g.face)));
+    if (['slam', 'leap', 'rock', 'spin'].includes(g.state) && g.mark) return [[g.mark.x, g.mark.z], ...(g.mark.more || [])].some(([x, z]) => Math.hypot(p[0] - x, p[2] - z) < g.mark.r);
+    if (g.state === 'clap') return d < 14 && ahead_ < 0.55;
+    if (g.state === 'charge') return d < 22 && ahead_ < 0.25;
+    return (g.state === 'swat' && d < 11 && ahead_ < 1.8) || (g.state === 'grab' && d < 10 && ahead_ < 1.25);
+  }
+  function frame(dt) { fpsCount++; { const t = performance.now(); if (t - framesAt > 1000) { fps = Math.round(fpsCount * 1000 / Math.max(1, t - framesAt)); fpsCount = 0; framesAt = t; } }
+    const g = H.gorilla, now = performance.now(); skin(); score(dt);
+    if (Modes.hiding(H) && started && !inMenu && H.phase === 'play') {
+      const left = Math.ceil(Modes.HIDE - H.modeT);
+      if (left > 0 && left <= 3 && left !== counted3) { counted3 = left; beep(880, 880, 0.12, 'square', 0.1); }
+      if (left <= 0 && counted3 !== -1) { counted3 = -1; show(tr('READY OR NOT, HERE I COME!')); boom(0.4); Music.roar(0.6, 0.5); }
+      if (left > 3) counted3 = 0;
+      if (H.mode === 'hide' && me.state === 'alive' && left <= 0) {          /* your heart, when he is close */
+        const d = Math.hypot(G.p.pos[0] - g.pos[0], G.p.pos[2] - g.pos[2]);
+        if (d < 18 && now > beatAt) { beatAt = now + 260 + d * 45; beep(70, 40, 0.1, 'sine', 0.5 * (1 - d / 22)); setTimeout(() => beep(60, 35, 0.1, 'sine', 0.35 * (1 - d / 22)), 110); }
+      }
+      const roll = $('roll'), word = tr(H.mode === 'hide' && Modes.disguised(me) ? 'WHISTLE' : kong() ? 'SPIN' : 'ROLL'); if (roll.textContent !== word) roll.textContent = word;
+    }
+    document.body.classList.toggle('counting', !inMenu && started && H.mode === 'seek' && H.phase === 'play' && H.modeT < Modes.HIDE);
+    { const label = tr(kong() ? 'GRAB' : H.mode === 'hide' ? 'HIDE' : me.carry ? 'THROW' : 'EMOTE'); if (el.throw.textContent !== label) el.throw.textContent = label; el.throw.classList.toggle('carry', me.carry && !kong()); }
+    el.breath.style.display = kong() && started && H.phase === 'play' && !cine && !inMenu ? 'block' : 'none';
+    if (kong()) {
+      el.breath.firstChild.style.width = Math.round(g.stam) + '%'; el.breath.classList.toggle('low', g.stam < 32 || g.denied > 0);
+      for (const [id, k] of [['jump', 'leap'], ['slide', 'slam'], ['roll', 'spin'], ['throw', 'grab'], ['swat', 'swat'], ['roar', 'roar'], ['rock', 'rock'], ['clap', 'clap'], ['dash', 'charge']]) { const b = $(id), cd = (g.cds[k] / Heist.GKEYS.cd[k]).toFixed(2); if (b._cd !== cd) b.style.setProperty('--cd', b._cd = cd); b.classList.toggle('tired', g.stam < Heist.GKEYS.cost[k]); }
+    }
+    if (overAt && now > overAt) { overAt = 0; startCinema(H.phase === 'won'); }
+    /* his footsteps shake the ground when he is close */
+    const gs = Math.hypot(g.vel[0], g.vel[2]); thump -= dt * gs;
+    if (started && gs > 1 && thump <= 0) { thump = 4.2; const n = near(g.pos); beep(70, 30, 0.18, 'sine', 0.35 * n * n); shake = Math.max(shake, 0.35 * n * n * n); }
+    const s = scoreLine(); if (el.score.textContent !== s) el.score.textContent = s;
+    el.score.style.color = H.final ? '#ff6a4a' : '#ffe14a';
+    const team = H.chimps.map(c => '<span style="color:' + c.col + '">' + label(c.name) + (c.state === 'dead' ? (c.respawn === Infinity ? ' 💀' : ' 💀' + Math.ceil(c.respawn)) : c.state === 'held' ? ' ✊' : c.carry ? ' 🍌' : '') + '</span>').join('');
+    if (team !== stats) { stats = team; el.team.innerHTML = team; }
+    while (bubbles.size) { const [id, b] = bubbles.entries().next().value; if (b.until < now) bubbles.delete(id); else break; }
+    if (VP && started && !cine && !inMenu) {
+      for (const o of others) { const c = o.c, b = bubbles.get(c.id); if (c.state === 'dead' || (Modes.hiding(H) && (Modes.disguised(c) || kong())) || (kong() && (Heist.has(c, 'ghost') || c.veil)) || (kong() && clock > reveal && !Heist.has(g, 'xray') && Math.hypot(c.G.p.pos[0] - g.pos[0], c.G.p.pos[2] - g.pos[2]) > 34)) { tag(c.id).style.display = 'none'; continue; } if (!(kong() && (clock < reveal || Heist.has(g, 'xray'))) && blocked(c.G.p.pos, 1.8, true)) { tag(c.id).style.display = 'none'; continue; } put(tag(c.id), c.G.p.pos, 2.4 + (c.id % 3) * 0.55, (b && b.until > now ? '<span>' + esc(b.text) + '</span>' : '') + '<b style="color:' + c.col + '">' + (kong() ? dotFor(c) : '') + c.name + '</b>', kong() && (clock < reveal || Heist.has(g, 'xray'))); }
+      if (Modes.hiding(H)) { tag('pile').style.display = 'none'; tag('home').style.display = 'none'; } else put(tag('pile'), H.pile, 3.5, '<b style="color:#ffe14a">🍌 ' + tr('BANANAS') + (g.camp > 0.05 && H.phase === 'play' ? ' · <em style="color:#ff6a4a;font-style:normal">⏱' + Math.max(0, Math.ceil(Heist.RING.stay - g.camp)) + '</em>' : '') + '</b>', !me.carry && me.state === 'alive');
+      if (!Modes.hiding(H)) put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
+      if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>', g.target === me.id);
+    }
+    teach(dt); trickTags(now); unstack(); mini(); micButton();
+    if (!Settings.get('lite') || !(slow3++ % 3)) { slots(); belt(); }
+    ringBar(); loadout();
+    { let chip = '';
+      if (started && H.phase === 'play' && !cine && !inMenu) {
+        const who = kong() ? g : me;
+        if (who.power !== null && who.power !== undefined && (kong() || me.state === 'alive')) chip = itemName(who.power) + ': ' + itemDoes(who.power) + '  ' + Math.ceil(who.powerT);
+      }
+      const box = $('power'); if (box.textContent !== chip) box.textContent = chip; box.style.display = chip ? 'block' : 'none'; }
+    let mid = '';
+    if (kong() && started && H.phase === 'play' && H.t < 14 && !cine && !matchMedia('(pointer: coarse)').matches) mid = '<small>' + tr('CLICK combo · RIGHT-CLICK throw combo · E grab · SPACE leap · Q spin · R roar · F rock · C clap · V charge') + '</small>';
+    if (cine) for (const t of tags.values()) t.style.display = 'none';
+    if (started && H.phase === 'play') {
+      if (me.state === 'held') mid = tr(matchMedia('(pointer: coarse)').matches ? 'MASH JUMP!' : 'MASH SPACE!') + '<i><b style="width:' + Math.min(100, me.mash / 7 * 100) + '%"></b></i>';
+      else if (me.state === 'dead') { const f = H.chimps[watch]; mid = (me.respawn === Infinity ? tr('YOU ARE OUT') : tr('BACK IN {0}', Math.ceil(me.respawn))) + (f && f.state !== 'dead' ? '<br><small style="color:' + f.col + '">' + tr('watching {0}', label(f.name)) + ' · ' + tr(matchMedia('(pointer: coarse)').matches ? 'JUMP: next' : 'SPACE: next') + '</small>' : ''); }
+      else if (!kong() && me.opening > 0) mid = '<i><b style="width:' + me.opening * 100 + '%"></b></i>';
+      else if (kong() && g.opening > 0) mid = '<i><b style="width:' + g.opening * 100 + '%"></b></i>';
+      else if (me.pry > 0) mid = '<i><b style="width:' + me.pry / RULES.pry * 100 + '%"></b></i>';
+      else if (!me.carry && H.t < H.ready && Math.hypot(G.p.pos[0] - H.pile[0], G.p.pos[2] - H.pile[2]) < RULES.pileR) mid = tr('STUCK TIGHT… {0}', Math.ceil(H.ready - H.t));
+    }
+    if (!kong() && started && !inMenu && !cine && H.phase === 'play' && me.state === 'alive' && !mid && inDanger()) mid = '<u class="move">' + tr('MOVE!') + '</u>';
+    if (el.mid._h !== mid) { el.mid._h = mid; el.mid.innerHTML = mid; }
+    stack();
+    /* the chat keeps the last few lines, and old ones fade away */
+    /* the messages sit on top of the chat box, however tall it is just now */
+    if (!(sayTick++ % 12) || !sayBox) sayBox = el.say.getBoundingClientRect();
+    const under = matchMedia('(pointer: coarse)').matches || !sayBox.width ? '' : Math.round(innerHeight - sayBox.top + 6) + 'px'; if (el.chat._b !== under) { el.chat._b = under; el.chat.style.bottom = under; }
+    const lines = H.chat.filter(m => !Social.isMuted(m.who)).slice(-6), id = lines.length + ':' + (H.chat.length ? H.chat[H.chat.length - 1].at : 0);
+    if (chatShown !== id) { chatShown = id; el.chat.innerHTML = lines.map(m => '<div data-who="' + esc(m.who) + '"><b style="color:' + m.col + '">' + esc(label(m.who)) + '</b> <bdi>' + esc(said(m)) + '</bdi></div>').join(''); }
+  }
+  let slowT = 0, sayBox = null, sayTick = 0;
+  addEventListener('resize', () => { sayBox = null; for (const t of tags.values()) t._w = 0; });
+  const slow = dt => { if (slowT <= 0 || online) return 1; slowT -= dt; return 0.4; };
+  let watchHeld = false;
+  function nextWatch() { for (let i = 1; i <= H.chimps.length; i++) { const n = (watch + i) % H.chimps.length; if (n !== me.id && H.chimps[n].state !== 'dead') { watch = n; break; } } }
+  /* a ghost watches a friend */
+  function camera(p) {
+    if (me.state !== 'dead') return p;
+    if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % H.chimps.length : i; }
+    const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
+  }
+  return { lights, icon, slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => !!cine || inMenu || kong() || me.state === 'dead' || (!!H && Modes.hiding(H) && Modes.disguised(me)), showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get busy() { return started && !inMenu && !!H && H.phase === 'play'; }, get online() { return online && !inMenu; }, get aiming() { return started && !inMenu && !cine && !voting && !!H && H.phase === 'play' && !(H.hold > 0); }, get foggy() { return !!H && !inMenu && (H.mode === 'blackout' || Features.foggy(H)); }, get dark() { return !!H && !inMenu && H.mode === 'blackout'; }, get H() { return H; }, begin, get started() { return started; } };
+})();
