@@ -18,7 +18,7 @@ function openChest(day, rand) {
     const free = []; Cos.ITEMS.forEach((list, slot) => list.forEach((it, i) => { const n = Cos.BASE[slot] + i; if (it.tier === tier && !R.owns('g', slot, n)) free.push([slot, n]); }));
     if (free.length) { const [slot, n] = free[Math.floor(rand() * free.length)]; d.owned.push('g' + slot + ':' + n); prize = { item: { slot, n }, streak }; }
   }
-  if (!prize) { const coins = 60 + 20 * Math.min(7, streak) + Math.floor(rand() * 9) * 10; d.coins += coins; prize = { coins, streak }; }
+  if (!prize) { const coins = 100 + 50 * (streak - 1); d.coins += coins; prize = { coins, streak }; }
   R.save(); return prize;
 }
 

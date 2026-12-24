@@ -119,7 +119,7 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
     brain(H, chimp);
     H.chimps.push(chimp);
   }
-  if (L.mountain && !(custom && custom.time)) { H.left = Math.min(260, H.left * 1.5); H.lastAt = Math.min(RULES.final, Math.round(H.left * 0.3)); }
+  if (L.mountain && !(custom && custom.time) && !(gorilla.bot && !(custom && custom.goal))) { H.left = Math.min(260, H.left * 1.5); H.lastAt = Math.min(RULES.final, Math.round(H.left * 0.3)); }
   H.boulders = []; H.nextBoulder = 9; H.mud = null; H.mudNext = Infinity; H.hides = hidingPlaces(L, seed, home); H.goldT = 20; H.props = boulders(L, seed, home); H.felled = []; H.gorilla.prop = null; H.gorilla.rageT = 0;
   H.gorilla.name = gorilla.name; H.gorilla.player = !gorilla.bot; H.gorilla.remote = !!gorilla.remote; H.gorilla.input = {}; H.gorilla.was = {}; Object.assign(H.gorilla, { stam: 100, cds: { swat: 0, slam: 0, grab: 0, spin: 0, leap: 0, roar: 0, rock: 0, clap: 0, charge: 0, mud: 0 }, walked: 99, denied: 0, special: 15, camp: 0, outside: 0, leaving: false, tools: [], toolCd: [0, 0], inv: [], useT: 0, power: null, powerT: 0, blind: 0, mud: 1, mudT: 0, v: 0, combo: 0, comboT: 0, heavy: 0, queued: null, queuedT: 0, turbo: 0, rage: 0, xray: 0 });
   H.gorillas = [H.gorilla]; H.season = set.season; H.game = set.game || (set.season === 'winter' || set.season === 'summer' ? 'ball' : set.season === 'spring' ? 'hunt' : null); H.balls = []; Modes.setup(H, A);
@@ -1176,7 +1176,7 @@ function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 /* how good the computer gorilla is, by the difficulty you pick: easy, normal, hard. None of it touches a person playing him */
-const SMART = [{ run: 1.2, quick: 0.96, leap: 2.5, back: true, respawn: 1.3, goal: 10, time: 150 }, { run: 1.34, quick: 1.04, leap: 2, back: true, respawn: 1.5, goal: 15, time: 115 }, { run: 1.48, quick: 1.13, leap: 1.5, back: true, respawn: 1.9, goal: 25, time: 180 }];
+const SMART = [{ run: 1.2, quick: 0.96, leap: 2.5, back: true, respawn: 1.3, goal: 10, time: 120 }, { run: 1.34, quick: 1.04, leap: 2, back: true, respawn: 1.5, goal: 15, time: 180 }, { run: 1.48, quick: 1.13, leap: 1.5, back: true, respawn: 1.9, goal: 25, time: 240 }];
 const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
 const API = { rollStep, SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
