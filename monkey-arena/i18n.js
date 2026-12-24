@@ -438,6 +438,22 @@ MIC OFF|麦克风关|माइक बंद|MICRO NO|MICRO NON|الميكروف�
 Voice chat is only for rooms with friends|语音聊天仅限好友房间|वॉइस चैट सिर्फ़ दोस्तों के कमरे में|La voz es solo para salas con amigos|La voix est réservée aux salons entre amis|الدردشة الصوتية لغرف الأصدقاء فقط|ভয়েস চ্যাট শুধু বন্ধুদের রুমে|Voz só em salas com amigos
 Sign in to use voice chat|登录后才能使用语音|वॉइस चैट के लिए साइन इन करो|Inicia sesión para usar la voz|Connecte-toi pour parler|سجّل الدخول لاستخدام الصوت|ভয়েস চ্যাটের জন্য সাইন ইন করো|Entre para usar a voz
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
+HIDE AND SEEK: HIDE|捉迷藏：躲藏|छुपन-छुपाई: छुपो|ESCONDITE: ESCÓNDETE|CACHE-CACHE : CACHE-TOI|الغميضة: اختبئ|লুকোচুরি: লুকাও|ESCONDE-ESCONDE: ESCONDER
+HIDE AND SEEK: SEEK|捉迷藏：寻找|छुपन-छुपाई: ढूँढो|ESCONDITE: BUSCA|CACHE-CACHE : CHERCHE|الغميضة: ابحث|লুকোচুরি: খোঁজো|ESCONDE-ESCONDE: PROCURAR
+Turn into a barrel, bush or rock. Do not get found.|变成木桶、灌木或石头。别被发现。|पीपा, झाड़ी या पत्थर बनो। पकड़े मत जाओ।|Conviértete en barril, arbusto o roca. Que no te encuentren.|Deviens tonneau, buisson ou rocher. Ne te fais pas trouver.|تحوّل إلى برميل أو شجيرة أو صخرة. لا تدعهم يجدونك.|পিপে, ঝোপ বা পাথর হয়ে যাও। ধরা পড়ো না।|Vire um barril, arbusto ou pedra. Não seja achado.
+Be the gorilla. Find every hiding chimp.|扮演大猩猩，找出所有躲藏的黑猩猩。|गोरिल्ला बनो। हर छुपे चिंपांज़ी को ढूँढो।|Sé el gorila. Encuentra a todos los chimpancés.|Sois le gorille. Trouve tous les chimpanzés.|كن الغوريلا. اعثر على كل شمبانزي مختبئ.|গরিলা হও। সব লুকানো শিম্পাঞ্জি খুঁজে বের করো।|Seja o gorila. Ache todos os chimpanzés.
+COUNTING…|数数中…|गिनती जारी…|CONTANDO…|ON COMPTE…|جارٍ العدّ…|গোনা চলছে…|CONTANDO…
+HIDE!|快躲起来！|छुपो!|¡ESCÓNDETE!|CACHE-TOI !|اختبئ!|লুকাও!|ESCONDA-SE!
+HIDE|躲藏|छुपो|OCULTAR|CACHE|اختبئ|লুকাও|ESCONDER
+No peeking. The chimps are hiding.|不许偷看。黑猩猩正在躲藏。|झाँकना मना है। चिंपांज़ी छुप रहे हैं।|Sin mirar. Se están escondiendo.|Ne triche pas. Les chimpanzés se cachent.|لا تختلس النظر. الشمبانزي يختبئ.|উঁকি দিও না। শিম্পাঞ্জিরা লুকাচ্ছে।|Sem espiar. Os chimpanzés estão se escondendo.
+Tap HIDE to turn into something. Tap again to change. Moving gives you away.|点“躲藏”变成东西，再点换一种。一动就暴露。|कुछ बनने के लिए छुपो दबाओ। बदलने के लिए फिर दबाओ। हिलोगे तो पकड़े जाओगे।|Toca OCULTAR para transformarte. Toca otra vez para cambiar. Si te mueves, te ven.|Touche CACHE pour te transformer. Encore pour changer. Bouger te trahit.|اضغط اختبئ لتتحول. اضغط ثانية للتغيير. الحركة تفضحك.|কিছু হতে লুকাও চাপো। বদলাতে আবার চাপো। নড়লে ধরা পড়বে।|Toque ESCONDER para se transformar. Toque de novo para mudar. Mexer entrega você.
+Press E to turn into something. Press again to change. Moving gives you away.|按 E 变成东西，再按换一种。一动就暴露。|कुछ बनने के लिए E दबाओ। बदलने के लिए फिर दबाओ। हिलोगे तो पकड़े जाओगे।|Pulsa E para transformarte. Otra vez para cambiar. Si te mueves, te ven.|Appuie sur E pour te transformer. Encore pour changer. Bouger te trahit.|اضغط E لتتحول. اضغط ثانية للتغيير. الحركة تفضحك.|কিছু হতে E চাপো। বদলাতে আবার চাপো। নড়লে ধরা পড়বে।|Aperte E para se transformar. De novo para mudar. Mexer entrega você.
+You found every one of them.|你把他们全找出来了。|तुमने सबको ढूँढ लिया।|Los encontraste a todos.|Tu les as tous trouvés.|وجدتهم جميعًا.|তুমি সবাইকে খুঁজে পেয়েছ।|Você achou todos.
+{0} chimps stayed hidden.|还有 {0} 只黑猩猩没被找到。|{0} चिंपांज़ी छुपे रह गए।|{0} chimpancés siguieron escondidos.|{0} chimpanzés sont restés cachés.|بقي {0} من الشمبانزي مختبئًا.|{0}টি শিম্পাঞ্জি লুকিয়ে রইল।|{0} chimpanzés continuaram escondidos.
+You were never all found.|他没能找全。|वह सबको नहीं ढूँढ पाया।|No os encontró a todos.|Il ne vous a pas tous trouvés.|لم يعثر عليكم جميعًا.|সে সবাইকে খুঁজে পায়নি।|Ele não achou todos.
+He found every chimp.|他找到了所有黑猩猩。|उसने हर चिंपांज़ी ढूँढ लिया।|Encontró a todos los chimpancés.|Il a trouvé tous les chimpanzés.|عثر على كل الشمبانزي.|সে সব শিম্পাঞ্জি খুঁজে পেয়েছে।|Ele achou todos os chimpanzés.
+YOU WERE FOUND!|你被发现了！|तुम पकड़े गए!|¡TE ENCONTRARON!|TU ES TROUVÉ !|عُثر عليك!|তুমি ধরা পড়লে!|VOCÊ FOI ACHADO!
+{0} WAS FOUND!|{0} 被发现了！|{0} पकड़ा गया!|¡ENCONTRARON A {0}!|{0} EST TROUVÉ !|عُثر على {0}!|{0} ধরা পড়ল!|{0} FOI ACHADO!
 PET|宠物|पालतू|MASCOTA|COMPAGNON|حيوان أليف|পোষা|MASCOTE
 FLOSS|甩手舞|फ्लॉस|FLOSS|FLOSS|فلوس|ফ্লস|FLOSS
 ROBOT|机器人|रोबोट|ROBOT|ROBOT|الروبوت|রোবট|ROBÔ

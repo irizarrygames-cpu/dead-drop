@@ -689,7 +689,7 @@ function detour(L, from, to, r, low, high) {
 function move(H, to, speed, dt) {
   speed *= H.gorilla.mud;
   const g = H.gorilla;
-  if (!g.player && speed > 1) { const k = RULES.leash / Math.max(RULES.leash, Math.hypot(to[0], to[2])); to = [to[0] * k, 0, to[2] * k]; }          /* never after something beyond where he may go */
+  if (!g.player && speed > 1 && H.mode !== 'hide') { const k = RULES.leash / Math.max(RULES.leash, Math.hypot(to[0], to[2])); to = [to[0] * k, 0, to[2] * k]; }          /* never after something beyond where he may go */
   if (!g.player && speed > 1) to = detour(H.L, g.pos, to, 2.1, g.pos[1] + 1.5, g.pos[1] + 5);          /* a person steers for themselves */
   if (!g.player && speed > 1) {          /* walking and getting nowhere: strike off another way for a moment */
     if (!(H.t < g.strayT)) {
@@ -829,6 +829,8 @@ function stepGorilla(H, dt) {
     }
     else if (g.cool > 0) { const k = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'].find(k => keys[k]); if (k && !g.queued) { g.queued = k; g.queuedT = 1.2; } }          /* pressed during the wait: it goes when the wait is over */
     g.denied = Math.max(0, g.denied - dt);
+  } else if ((g.state === 'guard' || g.state === 'chase') && H.mode === 'hide') {
+    g.pos[1] = gy(); Modes.seek(H, dt, move, attack);
   } else if (g.state === 'guard' || g.state === 'chase') {
     g.pos[1] = gy();
     if (g.camp > RING.stay - 2.5) g.leaving = true;
@@ -1024,7 +1026,7 @@ function keepFeet(H) {
 /* ---------- one step of the match. pin: your buttons (mx mz yaw sprint jump slide roll toss) ---------- */
 /* pin: your buttons. As a chimp they drive your chimp; as the gorilla they drive him */
 function step(H, pin, dt) {
-  if (H.gorilla.player && !H.gorilla.remote) H.gorilla.input = pin;
+  if (H.gorilla.player && !H.gorilla.remote) H.gorilla.input = H.mode === 'seek' && H.modeT < Modes.HIDE ? {} : pin;          /* counting: no peeking and no walking */
   if (H.hold > 0 && H.phase === 'play') { waiting(H, dt); flush(H); return; }          /* nobody moves while the tools are being chosen */
   if (H.phase !== 'play') { for (const c of H.chimps) if (c.state === 'alive') A.step(c.G, { yaw: c.G.p.face }, dt); H.t += dt; flush(H); return; }
   H.t += dt; H.left = Math.max(0, H.left - dt);
@@ -1032,12 +1034,14 @@ function step(H, pin, dt) {
   if (!H.final && H.left <= H.lastAt) { H.final = true; H.events.push({ k: 'final' }); talk(H, bot(H), 'last', 3, 0.6); }
   for (const c of H.chimps) {
     c.immune = Math.max(0, c.immune - dt);
-    c.safe = dist(c.G.p.pos, H.home) < RULES.homeR * val(c, 'den', 1) && c.G.p.pos[1] - H.home[1] < 5;
+    c.safe = !Modes.hiding(H) && dist(c.G.p.pos, H.home) < RULES.homeR * val(c, 'den', 1) && c.G.p.pos[1] - H.home[1] < 5;
     if (c.state === 'dead') { c.respawn -= dt; if (c.respawn <= 0) revive(H, c); continue; }
     let inp;
     if (c.remote) inp = { jump: false, toss: c.wantToss, yaw: c.tossYaw || 0 }; else if (c.player) inp = pin;
     else if (H.gorillas.length > 1) { let near = H.gorillas[0]; for (const g of H.gorillas) if (dist(c.G.p.pos, g.pos) < dist(c.G.p.pos, near.pos)) near = g; H.gorilla = near; inp = think(H, c, dt); H.gorilla = H.gorillas[0]; }
+    else if (Modes.hiding(H)) inp = Modes.hider(H, c, dt);
     else inp = think(H, c, dt);
+    if (Modes.hiding(H) && c.player) inp = Modes.hideInput(H, c, inp);
     if (!c.player && c.bot.roll && H.t >= c.bot.roll.at) { const f = faceTo(H.gorilla.pos, c.G.p.pos) + c.bot.side * 0.7; inp = { mz: 1, yaw: f, roll: !c.bot.roll.jump, jump: c.bot.roll.jump, sprint: true }; if (H.t >= c.bot.roll.at + 0.35) c.bot.roll = null; }
     if (c.state === 'held') { const press = !!inp.jump && !c.grabHeld; c.grabHeld = !!inp.jump; if (c.player && press) c.mash++; continue; }
     if (!c.remote) A.step(c.G, inp, dt); else c.G.p.hurt = Math.max(0, c.G.p.hurt - dt);

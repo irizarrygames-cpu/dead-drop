@@ -427,6 +427,7 @@ const FLOOR = [[1, 0.2, 0.75], [0.15, 0.95, 1], [1, 0.85, 0.2], [0.5, 1, 0.35]].
 let emote = null, emoteNext = 0;
 function doEmote() {
   const p = G.p;
+  if (HUI && HUI.H && !HUI.inMenu && HUI.H.mode === 'hide') return false;          /* E is for hiding here */
   if (!p.grounded || p.sliding || p.climbing || p.roll > 0 || Math.hypot(p.vel[0], p.vel[2]) > 0.6 || p.hurt > 0) return false;
   emote = { i: emoteNext, at: clock }; emoteNext = (emoteNext + 1) % EMOTES.length;
   banner.textContent = tr(EMOTES[emote.i]); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = '';

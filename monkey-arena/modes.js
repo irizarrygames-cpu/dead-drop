@@ -16,10 +16,56 @@ const LIST = [
   { id: 'gold', name: 'ALL GOLD', about: 'Every banana is golden and worth three. Get to 30.' },
   { id: 'blackout', name: 'BLACKOUT', about: 'Pitch dark. He cannot see far, and neither can you.' },
   { id: 'onelife', name: 'ONE LIFE', about: 'No coming back. Eight bananas.' },
-  { id: 'chaos', name: 'CRATE CHAOS', about: 'Crates everywhere, every few seconds.' }
+  { id: 'chaos', name: 'CRATE CHAOS', about: 'Crates everywhere, every few seconds.' },
+  { id: 'hide', name: 'HIDE AND SEEK: HIDE', about: 'Turn into a barrel, bush or rock. Do not get found.' },
+  { id: 'seek', name: 'HIDE AND SEEK: SEEK', about: 'Be the gorilla. Find every hiding chimp.' }
 ];
 const TWISTS = ['LOW GRAVITY', 'GOLDEN RUSH', 'FURIOUS GORILLA', 'BIG HAUL'];
 const KING = 40, KING_R = 7;
+/* hide and seek: seconds to hide, seconds to search, and how many real barrels, bushes and rocks lie about to fool the seeker */
+const HIDE = 20, SEEK = 120, PROPS = 28;
+const hiding = H => H.mode === 'hide' || H.mode === 'seek';
+const disguised = c => c.disguise !== null && c.disguise !== undefined;
+/* a chimp's buttons in this game: E turns you into something (again for the next thing); any move gives you away */
+function hideInput(H, c, inp) {
+  const p = c.G.p, press = !!inp.toss && !c.wasToss; c.wasToss = !!inp.toss;
+  if (press && p.grounded && !p.climbing && Math.hypot(p.vel[0], p.vel[2]) < 4) { c.disguise = disguised(c) ? (c.disguise + 1) % 3 : c.id % 3; p.vel = [0, 0, 0]; }
+  else if (disguised(c) && (inp.mx || inp.mz || inp.jump || inp.roll || p.hurt > 0)) c.disguise = null;
+  return disguised(c) ? { yaw: inp.yaw || 0 } : Object.assign({}, inp, { toss: false });
+}
+/* a computer chimp hiding: off to a spot among the real things, then hold very still */
+function hider(H, c, dt) {
+  const p = c.G.p;
+  if (disguised(c)) return { yaw: p.face };
+  const b = c.hideAt || (c.hideAt = (() => { const q = H.masks[Math.floor(H.rand() * H.masks.length)] || { pos: [0, 0, 20] }, a = H.rand() * 6.283; const x = q.pos[0] + Math.cos(a) * 3, z = q.pos[2] + Math.sin(a) * 3, in_ = 43 / Math.max(43, Math.hypot(x, z)); return { x: x * in_, z: z * in_, since: H.modeT, was: p.pos.slice() }; })());
+  const d = Math.hypot(b.x - p.pos[0], b.z - p.pos[2]);
+  if ((d < 2 || H.modeT - b.since > 14) && p.grounded) { c.disguise = Math.floor(H.rand() * 3); p.vel = [0, 0, 0]; return { yaw: p.face }; }
+  let yaw = Math.atan2(-(b.x - p.pos[0]), -(b.z - p.pos[2]));
+  b.t = (b.t || 0) + dt; if (b.t > 0.7) { b.stuck = Math.hypot(p.pos[0] - b.was[0], p.pos[2] - b.was[2]) < 1.5; b.was = p.pos.slice(); b.t = 0; b.side = H.rand() < 0.5 ? -1.3 : 1.3; }
+  return { mz: 1, yaw: yaw + (b.stuck ? b.side : 0), sprint: true, jump: b.stuck && (H.modeT * 3 | 0) % 2 === 0 };
+}
+/* the computer gorilla searching: run down anyone he sees moving, otherwise go and hit one likely thing after another */
+function seek(H, dt, move, attack) {
+  const g = H.gorilla, at = q => Math.hypot(q[0] - g.pos[0], q[2] - g.pos[2]);
+  if (H.modeT < HIDE) { g.state = 'guard'; g.vel = [0, 0, 0]; return; }
+  const seen = H.chimps.filter(c => c.state === 'alive' && !disguised(c) && at(c.G.p.pos) < 32).sort((a, b) => at(a.G.p.pos) - at(b.G.p.pos))[0];
+  let to = null;
+  if (seen) to = seen.G.p.pos;
+  else {
+    if (g.sniff && !g.sniff.done && H.modeT - g.sniff.since > 7) { const t = g.sniff.thing; if (t.chimp) t.chimp.checked = true; else t.checked = true; g.sniff.done = true; }          /* cannot get there: try something else */
+    if (!g.sniff || g.sniff.done) {
+      const all = H.masks.filter(q => !q.checked).concat(H.chimps.filter(c => c.state === 'alive' && disguised(c) && !c.checked).map(c => ({ pos: c.G.p.pos, chimp: c })));
+      if (!all.length) { for (const q of H.masks) q.checked = false; for (const c of H.chimps) c.checked = false; return; }
+      let best = null, score = 1e9; for (const q of all) { const v = (at(q.pos) + 6) * (0.5 + H.rand()) * (q.chimp ? (at(q.pos) < 22 ? 0.3 : 0.65) : 1);          /* something about a chimp in disguise catches his nose */ if (v < score) { score = v; best = q; } }
+      g.sniff = { thing: best, since: H.modeT, done: false };
+    }
+    to = g.sniff.thing.pos;
+  }
+  g.state = 'chase'; const d = at(to);
+  if (d < 8 && g.cool <= 0) { g.face = Math.atan2(-(to[0] - g.pos[0]), -(to[2] - g.pos[2])); if (!seen) { g.sniff.done = true; const t = g.sniff.thing; if (t.chimp) t.chimp.checked = true; else t.checked = true; } attack(H, 'swat', null); }
+  else move(H, to, 14.5, dt);
+}
+
 /* today's date as one number: the same map and twist for everybody */
 const today = d => { d = d || new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 const twistOf = seed => TWISTS[seed % TWISTS.length];
@@ -48,6 +94,12 @@ function setup(H, A) {
   if (m === 'blackout') { H.left = 165; H.lastAt = 45; }
   if (m === 'onelife') { H.goal = 8; H.left = 180; H.lastAt = 0; }
   if (m === 'chaos') { H.goal = 12; H.left = 180; H.lastAt = 40; H.dropT = 3; }
+  if (hiding(H)) {
+    H.left = HIDE + SEEK; H.lastAt = 0; H.ready = 1e9; H.dropT = 1e9; H.goldT = 1e9; H.masks = [];
+    for (let i = 0, tries = 0; i < PROPS && tries < 400; tries++) { const a = H.rand() * 6.283, r = 16 + H.rand() * 24, x = Math.cos(a) * r, z = Math.sin(a) * r, y = A.height(H.L, x, z); if ((H.L.lava !== null && y < H.L.lava + 0.3) || A.floorAt(H.L, x, z, 40).y - y > 0.1) continue; H.masks.push({ pos: [x, y, z], kind: i % 3, checked: false }); i++; }
+    for (const c of H.chimps) { c.disguise = null; c.hideAt = null; c.checked = false; }
+    H.goal = H.chimps.length; H.score = H.goal;
+  }
   if (m === 'daily') {
     H.twist = twistOf(H.seed);
     if (H.twist === 'LOW GRAVITY') H.L.grav *= 0.55;
@@ -66,6 +118,22 @@ function step(H, dt, events, A) {
   if (m === 'tutorial') H.left = 5999;
   if (m === 'daily') { if (H.twist === 'GOLDEN RUSH') H.goldT = Math.min(H.goldT, 8); if (H.twist === 'FURIOUS GORILLA') H.gorilla.rageT = 1; }
   if (m === 'survival') { H.left = 5999; H.gorilla.rageT = H.modeT > 90 ? 1 : 0; for (const c of H.chimps) if (c.state === 'dead') { c.respawn = Infinity; c.fell = null; } }
+  if (hiding(H)) {
+    H.ready = 1e9; H.gorilla.camp = 0; H.dropT = 1e9;
+    for (const e of events) {
+      if (e.k === 'swing' || e.k === 'slam') {          /* a blow flattens the real things it lands on */
+        const g = H.gorilla, mark = e.k === 'slam' ? { x: e.pos[0], z: e.pos[2], r: e.r || 6 } : { x: g.pos[0] - Math.sin(g.face) * 5, z: g.pos[2] - Math.cos(g.face) * 5, r: 5.5 };
+        for (let i = H.masks.length - 1; i >= 0; i--) if (Math.hypot(H.masks[i].pos[0] - mark.x, H.masks[i].pos[2] - mark.z) < mark.r) { H.events.push({ k: 'popped', pos: H.masks[i].pos.slice() }); H.masks.splice(i, 1); }
+      }
+      if (e.k !== 'smack' && e.k !== 'squash' && e.k !== 'grabbed') continue;
+      const c = H.chimps[e.id]; if (!c || c.found) continue;
+      for (const g of H.gorillas) if (g.held === c.id) { g.held = null; g.state = 'chase'; g.cool = 1; }
+      c.found = true; c.disguise = null; Object.assign(c, { state: 'dead', respawn: Infinity, fell: null, carry: false });
+      H.events.push({ k: 'found', id: c.id, pos: c.G.p.pos.slice() });
+    }
+    for (const c of H.chimps) if (c.state === 'dead') { c.respawn = Infinity; c.fell = null; }
+    H.score = H.chimps.filter(c => c.state !== 'dead').length; H.left = Math.max(0, HIDE + SEEK - H.modeT);
+  }
   if (m === 'king') {
     H.ready = 1e9;
     for (const c of H.chimps) if (c.state === 'alive' && Math.hypot(c.G.p.pos[0] - H.pile[0], c.G.p.pos[2] - H.pile[2]) < KING_R) c.score += dt;
@@ -100,6 +168,7 @@ function hurt(H, n, pos) { H.score = Math.min(H.goal, H.score + n); H.events.pus
 function result(H) {
   const m = H.mode, allOut = H.chimps.every(c => c.state === 'dead');
   if (m === 'practice' || m === 'tutorial') return null;
+  if (m === 'hide' || m === 'seek') return allOut ? 'lost' : H.modeT >= HIDE + SEEK ? 'won' : null;
   if (m === 'tag') return H.chimps.every(c => c.gone) ? 'lost' : H.modeT >= 120 ? 'won' : null;
   if (m === 'king') { if (H.chimps[0].score >= KING) return 'won'; return H.chimps.some(c => c.score >= KING) || H.left <= 0 ? 'lost' : null; }
   if (m === 'survival') return H.chimps[0].state === 'dead' ? 'lost' : null;
@@ -108,6 +177,6 @@ function result(H) {
   if (H.score >= H.goal) return 'won';
   return H.left <= 0 || (H.final && allOut) ? 'lost' : null;
 }
-const API = { LIST, TWISTS, KING, KING_R, today, twistOf, setup, step, result, another };
+const API = { HIDE, SEEK, hiding, disguised, hideInput, hider, seek, LIST, TWISTS, KING, KING_R, today, twistOf, setup, step, result, another };
 if (typeof module !== 'undefined') module.exports = API; else root.Modes = API;
 })(typeof window !== 'undefined' ? window : globalThis);
