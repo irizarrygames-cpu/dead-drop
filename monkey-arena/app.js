@@ -69,6 +69,10 @@ void main(){ vec4 w=uModel*vec4(aP,1.0);
   if(aK>5.5){ float b=fract(aP.y*3.0)*0.0+1.0; w.x+=sin(uTime*2.2+w.x*0.6+w.z*0.4)*0.13*aN.y*b; w.z+=cos(uTime*1.7+w.x*0.3+w.z*0.7)*0.09*aN.y*b; }
   vW=w.xyz; vL=aP; vN=mat3(uModel)*aN; vC=aC; vK=aK; gl_Position=uVP*w; }`, `
 in vec3 vN, vC, vL, vW; flat in float vK; uniform vec3 uEye, uFog, uFur, uTan, uPant; uniform float uAlpha, uDen; out vec4 o;
+uniform vec3 uSunDir, uSunCol, uSky, uGnd, uHaze; uniform mat4 uSun; uniform highp sampler2DShadow uShadow; uniform float uShade, uTexel; uniform vec4 uL[8]; uniform vec3 uLc[8]; uniform int uLights;
+/* 1 in the sun, 0 behind something: four looks round the spot, so shadow edges are soft */
+float shade(vec3 n){ if(uShade<0.5) return 1.0; vec3 s=(uSun*vec4(vW+n*0.14,1.0)).xyz*0.5+0.5; if(s.x<0.0||s.x>1.0||s.y<0.0||s.y>1.0) return 1.0; float z=s.z-0.0006, t=uTexel*0.9;
+  return 0.25*(texture(uShadow,vec3(s.xy+vec2(-t,-t),z))+texture(uShadow,vec3(s.xy+vec2(t,-t),z))+texture(uShadow,vec3(s.xy+vec2(-t,t),z))+texture(uShadow,vec3(s.xy+vec2(t,t),z))); }
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
 void main(){
   vec3 n=normalize(vN), c=vC;
@@ -81,14 +85,66 @@ void main(){
   else if(vK<4.5){ o=vec4(c,uAlpha); return; }                                                            /* flat: glints, shadows, glowing things */
   else if(vK>5.5){ float d3=length(vW-uEye); o=vec4(mix(c*1.08,uFog,clamp(1.0-exp(-pow(d3*uDen,1.6)),0.0,0.93)),uAlpha*0.5); return; }
   else if(vK<5.5){ float d2=length(vW-uEye); o=vec4(mix(c,uFog,clamp(1.0-exp(-pow(d2*uDen*0.6,1.6)),0.0,0.8)),uAlpha); return; }   /* neon and lava: glows through the haze */
-  float sun=dot(n,normalize(vec3(-0.45,0.75,0.35)));
-  float light=sun>0.55?1.12:sun>0.05?0.9:0.66;
-  c*=light*mix(vec3(0.8,0.93,1.12),vec3(1.14,1.05,0.9),clamp(sun,0.0,1.0));
-  if(vK<0.5){ float rim=pow(1.0-abs(dot(n,normalize(uEye-vW))),3.0); c+=rim*mix(uFog,vec3(1.0,0.92,0.7),0.55)*0.42; }          /* a bright edge lifts them off the ground */
+  /* the sun in soft steps, light bounced from the sky above and the ground below, and whatever glows nearby */
+  float sun=dot(n,uSunDir), sh=shade(n);
+  float diff=smoothstep(-0.04,0.28,sun)*0.62+smoothstep(0.42,0.66,sun)*0.38;
+  vec3 lit=mix(uGnd,uSky,n.y*0.5+0.5)+uSunCol*diff*sh;
+  for(int i=0;i<uLights;i++){ vec3 to=uL[i].xyz-vW; float far=length(to)+0.001, a=clamp(1.0-far/uL[i].w,0.0,1.0); lit+=uLc[i]*a*a*(0.4+0.6*max(dot(n,to/far),0.0)); }
+  c*=lit;
+  c-=max(c-0.78,0.0)*0.7;          /* bright places roll off instead of going flat white */
+  if(vK<0.5){ float rim=pow(1.0-abs(dot(n,normalize(uEye-vW))),3.0); c+=rim*mix(uFog,vec3(1.0,0.92,0.7),0.55)*(0.3+0.25*sh); }          /* a bright edge lifts them off the ground */
   c*=0.93+0.07*clamp(vW.y*0.25+0.4,0.0,1.0);
   float d=length(vW-uEye), f=1.0-exp(-pow(d*uDen,1.6));
-  o=vec4(mix(c,uFog,clamp(f,0.0,0.93)),abs(vK-1.25)<0.1?uAlpha*0.5:uAlpha);          /* 1.25: the ground itself */
+  vec3 air=uFog+uHaze*pow(max(dot(normalize(vW-uEye),normalize(vec3(uSunDir.x,0.12,uSunDir.z))),0.0),5.0);          /* the haze warms toward the sun */
+  o=vec4(mix(c,air,clamp(f,0.0,0.93)),abs(vK-1.25)<0.1?uAlpha*0.5:uAlpha);          /* 1.25: the ground itself */
 }`);
+/* ---------- sunlight and shadows. The standing world is looked at once from the sun when a map is built ---------- */
+const SUN = norm([-0.5, 0.62, 0.42]);
+/* sun, light from the sky, light off the ground, and the haze toward the sun, for each sort of world */
+const LIGHT = {
+  day: [[0.66, 0.55, 0.36], [0.66, 0.76, 0.94], [0.6, 0.55, 0.5], [0.2, 0.13, 0.04]],
+  desert: [[0.62, 0.48, 0.26], [0.66, 0.68, 0.86], [0.64, 0.52, 0.42], [0.22, 0.11, 0.02]],
+  snow: [[0.46, 0.41, 0.3], [0.6, 0.7, 0.9], [0.5, 0.55, 0.68], [0.12, 0.08, 0.04]],
+  candy: [[0.48, 0.38, 0.32], [0.66, 0.68, 0.88], [0.58, 0.5, 0.56], [0.14, 0.08, 0.08]],
+  night: [[0.38, 0.5, 0.78], [0.64, 0.64, 0.94], [0.5, 0.46, 0.62], [0.05, 0.06, 0.14]],
+  fire: [[0.66, 0.36, 0.22], [0.64, 0.54, 0.62], [0.76, 0.4, 0.26], [0.22, 0.06, 0]]
+};
+const lightFor = th => LIGHT[th === 'haunted' || th === 'space' || th === 'city' ? 'night' : th === 'volcano' ? 'fire' : th === 'desert' || th === 'canyon' ? 'desert' : th === 'snow' ? 'snow' : th === 'candy' ? 'candy' : 'day'];
+/* a flat look straight down the sunbeams, wide enough for the whole arena */
+const sunView = (() => {
+  const f = [-SUN[0], -SUN[1], -SUN[2]], r = norm(cross(f, [0, 1, 0])), u = cross(r, f), S = 150, D = 220;
+  return new Float32Array([r[0] / S, u[0] / S, f[0] / D, 0, r[1] / S, u[1] / S, f[1] / D, 0, r[2] / S, u[2] / S, f[2] / D, 0, 0, 0, 0, 1]);
+})();
+const depthProg = program(`layout(location=0) in vec3 aP; uniform mat4 uSun; void main(){ gl_Position=uSun*vec4(aP,1.0); }`, `void main(){}`);
+let shadow = null, shadowKey = '';
+function shadowMap(size) {
+  const tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+  gl.activeTexture(gl.TEXTURE0); return { tex, fb, size };
+}
+/* old-phone mode has none; phones and low graphics a coarser one. Made again only when the map or that choice changes,
+   or a tree comes down */
+function bakeShadows() {
+  const size = LITE() ? 1 : PHONE || Settings.get('low') ? 1024 : 2048, key = world.stamp + ':' + size + ':' + G.L.cyls.filter(c => c.gone).length;
+  if (key === shadowKey) return; shadowKey = key;
+  if (!shadow || shadow.size !== size) { if (shadow) { gl.deleteFramebuffer(shadow.fb); gl.deleteTexture(shadow.tex); } shadow = shadowMap(size); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.fb); gl.viewport(0, 0, size, size); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT);
+  if (size > 1) {
+    gl.useProgram(depthProg.p); gl.uniformMatrix4fv(depthProg.u('uSun'), false, sunView); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
+    const cast = m => { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); };
+    world.ground.forEach(cast); world.crowns.forEach((m, i) => { if (!G.L.cyls[i] || !G.L.cyls[i].gone) cast(m); }); world.deco[0].forEach(cast);
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(null);
+  }
+}
+/* the eight glows nearest the camera */
+const glowAt = new Float32Array(32), glowCol = new Float32Array(24);
+function glows(eye) {
+  const all = HUI && HUI.lights ? HUI.lights() : [], near = all.sort((a, b) => Math.hypot(a[0] - eye[0], a[2] - eye[2]) - Math.hypot(b[0] - eye[0], b[2] - eye[2])).slice(0, LITE() ? 0 : 8);
+  near.forEach((q, i) => { glowAt.set(q.slice(0, 4), i * 4); glowCol.set(q.slice(4, 7), i * 3); });
+  return near.length;
+}
 const fullVS = `out vec2 vUv; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUv=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`;
 const inkProg = program(fullVS, `
 in vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform vec2 uPx; uniform float uInk, uSpeed, uTime; out vec4 o;
@@ -100,9 +156,9 @@ void main(){
   float ink=smoothstep(0.045,0.09,e)*(1.0-smoothstep(24.0,75.0,m))*step(0.75,texture(uTex,vUv).a);
   c=mix(c,vec3(0.02,0.015,0.03),ink);
   /* bright things glow a little, and the colours get a lift */
-  vec3 glow=vec3(0.0); for(int i=0;i<8;i++){ float a=float(i)*0.785; vec3 s2=texture(uTex,vUv+vec2(cos(a),sin(a))*uPx*(i%2==0?3.5:6.0)).rgb; glow+=max(s2-0.78,0.0); }
-  c+=glow*0.16;
-  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.14); c=(c-0.5)*1.05+0.505;
+  vec3 glow=vec3(0.0); for(int i=0;i<8;i++){ float a=float(i)*0.785; vec3 s2=texture(uTex,vUv+vec2(cos(a),sin(a))*uPx*(i%2==0?3.5:6.0)).rgb; glow+=max(s2-0.76,0.0); }
+  c+=glow*vec3(0.24,0.22,0.19);
+  float lum=dot(c,vec3(0.3,0.6,0.1)); c=mix(vec3(lum),c,1.2); c=(c-0.5)*1.07+0.515;
   vec2 v=vUv-0.5; float r=length(v*vec2(1.0,0.8)), a=atan(v.y,v.x);
   float streak=fract(sin(floor(a*38.0)*91.7+floor(uTime*24.0)*13.1)*4375.5);
   c=mix(c,vec3(0.93,0.98,1.0),step(0.86,streak)*smoothstep(0.27,0.55,r)*uSpeed*0.75);
@@ -600,7 +656,7 @@ function monkeyParts(p, t, dt) {
 }
 
 /* ---------- the arena ---------- */
-let world = null, shadowDisc = null, dust = null;
+let world = null, shadowDisc = null, dust = null, built = 0;
 shadowDisc = part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; s.tri([0, 0, 0], [Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [0, 0.02, 0.01], 4); } });
 dust = part(s => s.blob([0, 0, 0], [0.16, 0.14, 0.16], [0.66, 0.68, 0.42], 4, 5, 3));
 const BITS = { of: {}, dust, grass: part(s => s.box([0, 0, 0], [0.12, 0.05, 0.2], [0.4, 0.66, 0.14], 4)), stone: part(s => s.box([0, 0, 0], [0.1, 0.1, 0.1], [0.62, 0.7, 0.74], 4)), spark: part(s => s.box([0, 0, 0], [0.06, 0.06, 0.34], [1, 0.86, 0.25], 4)), white: part(s => s.box([0, 0, 0], [0.05, 0.05, 0.6], [0.95, 0.98, 1], 4)) };
@@ -810,7 +866,7 @@ const nextWorld = () => Arena.MAPS[(Arena.MAPS.indexOf(G.L.map) + 1) % Arena.MAP
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
 function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.sky(Season.dress(shade(lookOf(theme), s), G.L.theme), HUI && HUI.inMenu ? 0 : s); Season.visit(); if (window.Rewards && HUI && !HUI.inMenu) Rewards.count('seasons', Season.seen().length, 'max'); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
-  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { world.ground.forEach(drop); world.crowns.forEach(drop); world.deco.forEach(t => t.forEach(drop)); } world = buildWorld(G.L); world.deco = seasonMeshes(); yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
+  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { world.ground.forEach(drop); world.crowns.forEach(drop); world.deco.forEach(t => t.forEach(drop)); } world = buildWorld(G.L); world.deco = seasonMeshes(); world.stamp = ++built; yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null, bus = null;
 const sfxOut = () => { if (!bus) { bus = AC.createGain(); bus.gain.value = Settings.get('sfx'); bus.connect(AC.destination); } return bus; };
@@ -1013,12 +1069,18 @@ function render(dt, p) {
   const look = new Float32Array([right[0], up[0], -dir[0], 0, right[1], up[1], -dir[1], 0, right[2], up[2], -dir[2], 0, -(right[0] * eye[0] + right[1] * eye[1] + right[2] * eye[2]), -(up[0] * eye[0] + up[1] * eye[1] + up[2] * eye[2]), dir[0] * eye[0] + dir[1] * eye[1] + dir[2] * eye[2], 1]);
   const VP = mul(persp(fov, asp, 0.06, 400), look);
   lastEye = eye; lookingAt(VP);
+  bakeShadows();
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb); gl.viewport(0, 0, target.w, target.h);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
   const th = Math.tan(fov / 2);
   gl.useProgram(skyProg.p); gl.uniform3fv(skyProg.u('uFog'), T.fog); gl.uniform3fv(skyProg.u('uTop'), T.sky); gl.uniform3fv(skyProg.u('uCloud'), T.cloud); gl.uniform1f(skyProg.u('uStars'), T.stars || 0); gl.uniform1f(skyProg.u('uMoon'), T.moon || 0); gl.uniform1f(skyProg.u('uPlanet'), T.planet || 0); gl.uniform3fv(skyProg.u('uF'), dir); gl.uniform3fv(skyProg.u('uR'), times(right, th * asp)); gl.uniform3fv(skyProg.u('uU'), times(up, th)); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
-  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint(); gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); if (HUI && HUI.dark) gl.uniform3fv(worldProg.u('uFog'), [0.01, 0.01, 0.03]); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
+  gl.useProgram(worldProg.p); gl.uniformMatrix4fv(worldProg.u('uVP'), false, VP); paint();
+  { const [sunCol, sky, gnd, haze] = lightFor(G.L.theme), n = glows(eye);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadow.tex); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(worldProg.u('uShadow'), 2); gl.uniform1f(worldProg.u('uShade'), shadow.size > 1 ? 1 : 0); gl.uniform1f(worldProg.u('uTexel'), 1 / shadow.size); gl.uniformMatrix4fv(worldProg.u('uSun'), false, sunView);
+    gl.uniform3fv(worldProg.u('uSunDir'), SUN); gl.uniform3fv(worldProg.u('uSunCol'), sunCol); gl.uniform3fv(worldProg.u('uSky'), sky); gl.uniform3fv(worldProg.u('uGnd'), gnd); gl.uniform3fv(worldProg.u('uHaze'), haze);
+    gl.uniform1i(worldProg.u('uLights'), n); if (n) { gl.uniform4fv(worldProg.u('uL[0]'), glowAt); gl.uniform3fv(worldProg.u('uLc[0]'), glowCol); } } gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); if (HUI && HUI.dark) gl.uniform3fv(worldProg.u('uFog'), [0.01, 0.01, 0.03]); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
   drawTiles(world.ground);
   if (!LITE()) { drawMotes(eye); drawSeason(eye); drawRain(eye); drawTiles(world.deco[0]); drawTiles(world.deco[1 + (Math.floor(clock * 2.5) & 1)]); }
   emoteFloor();
