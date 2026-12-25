@@ -1261,7 +1261,7 @@ window.HeistUI = (() => {
       const size = id < 0 ? 3.2 : 1, pulse = 1 + Math.sin(T0 * 9) * 0.14;
       draw_(mesh['aura_' + a.kind], chain(trans(p[0], p[1] + 0.05, p[2]), ry(T0 * 2.4), scale(size * pulse, size, size * pulse)));
       draw_(mesh['orb_' + a.kind], chain(trans(p[0], p[1] + (0.9 + Math.sin(T0 * 5) * 0.2) * size, p[2]), ry(-T0 * 5), scale(size, size, size)));
-      if (a.kind === 'guard') { alpha(0.28); draw_(mesh.bubble, chain(trans(p[0], p[1] + 0.95 * size, p[2]), ry(T0), scale(size * pulse, size * pulse, size * pulse))); alpha(1); }
+      if (a.kind === 'guard') { gl.uniform1f(worldProg.u('uAlpha'), 0.28); draw_(mesh.bubble, chain(trans(p[0], p[1] + 0.95 * size, p[2]), ry(T0), scale(size * pulse, size * pulse, size * pulse))); gl.uniform1f(worldProg.u('uAlpha'), 1); }
       if (Math.random() < dt * (a.kind === 'move' ? 34 : 14)) burst([p[0] + (Math.random() - 0.5) * size * 1.6, p[1] + Math.random() * 2 * size, p[2] + (Math.random() - 0.5) * size * 1.6], 1, 'spark', 1, a.kind === 'move' ? 1 : 5, 0.5);
     }
     for (let i = rolling2.length - 1; i >= 0; i--) { const b = rolling2[i]; if (!Heist.rollStep(H.L, b, dt)) { rolling2.splice(i, 1); continue; } draw_(mesh.rock, chain(trans(b.x, b.y - 0.2, b.z), ry(Math.atan2(b.vx, b.vz)), rx(b.t * 11), trans(0, -0.9, 0), scale(1.25, 1.25, 1.25))); if (Math.random() < dt * 25) burst([b.x, b.y - 1, b.z], 2, 'dust', 4, 2, 0.5); }
