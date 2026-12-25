@@ -1058,7 +1058,10 @@ window.HeistUI = (() => {
     add(0, -2.6, front, pants[0], () => null, t => ({ lean: -0.2 + Math.sin(t * 1.9) * 0.04, head: 0.3, headY: Math.sin(t * 0.8) * 0.4, a: [[0.5, 0.3], [0.5, 0.3]] })); actors[actors.length - 1].model = true;
     return actors;
   }
+  let menuFist = 0;
   function drawMenuScene(dt) {
+    /* a boom for each fist, on the frame it lands on the menu gorilla's chest */
+    { const fist = Math.floor(clock * 3.4 + 0.4); if (fist !== menuFist) { menuFist = fist; if (clock % 6 < 2.4 && Menu.page !== 'locker' && !document.hidden) boom(0.3); } }
     for (const a of menuSet) { shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants); const locker = Menu.page === 'locker', mineChimp = locker && Menu.who === 'chimp'; if (locker ? (mineChimp ? !a.model : !a.p.size) : a.model) continue; if (mineChimp) paintChimp(myChimp(), a.pants); const calm = locker && { face: Math.PI + Math.sin(clock * 0.6) * 0.55, hands: null, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.3, 0.3], long: [1, 1], y: HIP + Math.sin(clock * 2) * 0.012, lean: a.p.size ? -0.28 : -0.12, head: a.p.size ? 0.22 : 0.08, l: [0.4, 0.4], k: [-0.6, -0.6], a: [[0.32, 0.42], [0.32, 0.42]], e: [0.22, 0.22] }) };
       const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }, calm), dance = mineChimp && Menu.tab === 6 ? myChimp()[6] | 0 : 0; if (dance) { delete p.poseFn; delete p.hands; if (!a.shown.emote || a.shown.emote.i !== dance - 1) a.shown.emote = { i: dance - 1, at: clock }; } else if (mineChimp) a.shown.emote = null;
       const parts = monkeyParts(p, clock, dt); if (mineChimp && myChimp()[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, mineChimp ? myChimp() : null); }

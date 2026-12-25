@@ -21,6 +21,7 @@ let T = LOOK.jungle;
 /* a layout changes the time of day as well: the same world, lit differently */
 const BRIGHT = {
   jungle: { stars: 0, moon: 0, fog: [0.55, 0.74, 0.92], sky: [0.1, 0.36, 0.82], cloud: [0.92, 0.95, 1], low: [0.14, 0.34, 0.08], high: [0.27, 0.46, 0.1], stone: [0.55, 0.45, 0.34], cap: [0.32, 0.62, 0.12], wall: [0.45, 0.42, 0.34], leaf: [[0.09, 0.42, 0.14], [0.22, 0.58, 0.12]] },
+  volcano: { fog: [0.52, 0.2, 0.12], sky: [0.22, 0.07, 0.08], low: [0.27, 0.16, 0.14], high: [0.52, 0.31, 0.24], wall: [0.34, 0.19, 0.17] },
   desert: { fog: [0.98, 0.82, 0.6] }, snow: { fog: [0.8, 0.9, 1] }, canyon: { fog: [0.95, 0.76, 0.62] }, beach: { fog: [0.7, 0.92, 1] }, candy: { fog: [1, 0.82, 0.92] }
 };
 for (const k in LOOK) { Object.assign(LOOK[k], BRIGHT[k]); LOOK[k].den *= 0.42; }
@@ -410,7 +411,7 @@ function pose(p, t) {
       q.y = HIP + 0.09 - jolt * 0.04; q.lean = 0.16 + jolt * 0.04; q.head = 0.45 + jolt * 0.08; q.headY = 0; q.twist = (Math.floor(k) % 2 ? 1 : -1) * jolt * 0.1;
       shown.beat = k;
       const n = Math.floor(k + 0.4);
-      if (k % 1 >= 0.6 && shown.thump !== Math.floor(k) + Math.floor(idle / 7) * 10) { shown.thump = Math.floor(k) + Math.floor(idle / 7) * 10; if (shown === mine) { boom(0.3); shake = Math.max(shake, 0.18); } }
+      if (k % 1 >= 0.6 && shown.thump !== Math.floor(k) + Math.floor(idle / 7) * 10) { shown.thump = Math.floor(k) + Math.floor(idle / 7) * 10; if (shown === mine && !(HUI && HUI.inMenu)) { boom(0.3); shake = Math.max(shake, 0.18); }          /* in the menu he is not on show: the gorilla there makes his own (heist-ui) */ }
     }
   }
   return q;
@@ -712,6 +713,56 @@ const hash2 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453
 /* where the ground is churned to mud: winding tracks down the mountain, and a few wet patches */
 const muddy = (L, x, z) => { const d = Math.hypot(x, z), a = Math.atan2(z, x), track = Math.abs(Math.sin(a * 2.5 + Math.sin(d * 0.06 + L.seed) * 1.6 + L.seed)); return d > 16 && (track < 0.13 || hash2(Math.floor(x / 7), Math.floor(z / 7)) > 0.9) ? 1 : 0; };
 /* what sits on top of the walls and bushes along their feet, one kind per world */
+/* the hand-made thing in each corner of a stage. It fills the block core.js put there, so what you see is what you bump into */
+function landmark(s, th, x, z, y, b, R, L) {
+  const w = (b.x1 - b.x0) / 2, h = b.y1 - y, winter = Season.id === 'winter', SNOW = [0.93, 0.96, 1];
+  const box = (dx, dy, dz, sx, sy, sz, col, mat) => s.box([x + dx, y + dy, z + dz], [sx, sy, sz], col, mat || 0);
+  const ball = (dx, dy, dz, rx, ry_, rz_, col, mat) => s.blob([x + dx, y + dy, z + dz], [rx, ry_, rz_], col, mat || 0, 10, 7);
+  const rod = (a, c, r0, r1, col, mat) => s.limb([x + a[0], y + a[1], z + a[2]], [x + c[0], y + c[1], z + c[2]], r0, r1, col, mat || 0, 8);
+  const base = (col, mat) => box(0, (b.y0 - y) / 2, 0, w * 2, y - b.y0, w * 2, col, mat);          /* footing down into the slope */
+  const faces = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  let top = h;
+  if (th === 'jungle') {          /* a stepped temple with a golden banana on it */
+    base([0.42, 0.4, 0.32], 2); for (let i = 0; i < 4; i++) { const q = w * 2 - i * 2.4; box(0, i * 1.75 + 0.85, 0, q, 1.75, q, i % 2 ? [0.55, 0.52, 0.4] : [0.46, 0.44, 0.34], 2); box(0, i * 1.75 + 1.76, 0, q + 0.3, 0.16, q + 0.3, [0.26, 0.5, 0.14], 1); }
+    for (const [fx, fz] of faces) for (let i = 0; i < 8; i++) box(fx * (w + 0.1 - i * 0.58), i * 0.87 + 0.4, fz * (w + 0.1 - i * 0.58), fx ? 0.7 : 2, 0.4, fz ? 0.7 : 2, [0.66, 0.62, 0.48], 2);
+    const P = [[-1.6, 9.2], [-0.8, 7.9], [0.2, 7.6], [1.1, 8.2], [1.7, 9.6]]; [0.35, 0.65, 0.65, 0.4].forEach((r, i) => rod([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], r, [0.65, 0.65, 0.4, 0.15][i], [1, 0.82, 0.12], 4)); top = 9.8;
+  } else if (th === 'desert') {          /* a pyramid with a gold cap */
+    base([0.72, 0.52, 0.28], 2); for (let i = 0; i < 9; i++) { const q = w * 2 * (1 - i / 10); box(0, i + 0.5, 0, q, 1, q, i % 2 ? [0.9, 0.7, 0.36] : [0.8, 0.59, 0.29], 2); }
+    rod([0, 9, 0], [0, 11, 0], 1, 0.02, [1, 0.84, 0.2], 4); box(0, 1.3, w - 0.3, 2.2, 2.6, 0.8, [0.16, 0.09, 0.05], 4); top = 11;
+  } else if (th === 'snow') {          /* a great igloo */
+    base([0.78, 0.86, 0.95], 2); ball(0, 0, 0, w, h, w, [0.9, 0.95, 1]); for (let i = 1; i < 5; i++) { const q = Math.cos(i / 5 * 1.5708) * w; for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283; box(Math.cos(a) * (q + 0.02), Math.sin(i / 5 * 1.5708) * h, Math.sin(a) * (q + 0.02), 0.3, 0.14, 0.3, [0.62, 0.76, 0.92]); } }
+    ball(0, 0.4, w - 0.4, 1.7, 2.2, 1.4, [0.82, 0.9, 1]); ball(0, 0.3, w + 0.7, 1, 1.6, 0.5, [0.08, 0.12, 0.22], 4); ball(w * 0.55, h * 0.55, w * 0.55, 0.55, 0.55, 0.2, [1, 0.8, 0.35], 5); top = h;
+  } else if (th === 'space') {          /* a rocket, ready to go */
+    base([0.4, 0.42, 0.5], 2); box(0, 0.3, 0, w * 2, 0.6, w * 2, [0.35, 0.37, 0.46], 2); rod([0, 1.6, 0], [0, 10, 0], 1.7, 1.6, [0.92, 0.93, 0.97]); rod([0, 10, 0], [0, 13.4, 0], 1.6, 0.05, [0.95, 0.24, 0.2]); rod([0, 0.6, 0], [0, 1.6, 0], 1.2, 0.8, [0.3, 0.3, 0.36]);
+    for (const [fx, fz] of faces) { rod([fx * 1.5, 4, fz * 1.5], [fx * 2.6, 0.7, fz * 2.6], 0.5, 0.25, [0.95, 0.24, 0.2]); ball(fx * 1.62, 7.6, fz * 1.62, fx ? 0.15 : 0.55, 0.55, fz ? 0.15 : 0.55, [0.3, 0.95, 1], 5); } top = 13.4;
+  } else if (th === 'volcano') {          /* a little volcano, still going */
+    base([0.16, 0.1, 0.1], 2); for (let i = 0; i < 8; i++) { const q = w * 2 * (1 - i * 0.085); box(0, i * 1.1 + 0.55, 0, q, 1.1, q * (i % 2 ? 0.94 : 1), i % 2 ? [0.24, 0.16, 0.16] : [0.18, 0.12, 0.13], 2); }
+    box(0, 8.9, 0, 3.4, 0.3, 3.4, [1, 0.55, 0.08], 5); for (const [fx, fz] of faces) for (let i = 0; i < 5; i++) box(fx * (2 + i * 0.95) + fz * (i % 2) * 0.5, 8.4 - i * 1.6, fz * (2 + i * 0.95) + fx * (i % 2) * 0.5, 0.55, 1.5, 0.55, [1, 0.42 + i * 0.03, 0.04], 5);
+    for (let i = 0; i < 6; i++) ball((R() - 0.5) * 2, 10.4 + i * 1.3, (R() - 0.5) * 2, 0.8 + i * 0.25, 0.7 + i * 0.2, 0.8 + i * 0.25, [0.22, 0.18, 0.2]); top = 9;
+  } else if (th === 'candy') {          /* a three-tier cake */
+    base([0.6, 0.38, 0.22], 0); [[w * 2, 3.4, [0.93, 0.74, 0.45]], [w * 1.45, 3, [0.98, 0.62, 0.72]], [w * 0.9, 2.6, [0.55, 0.33, 0.2]]].reduce((at, [q, t, col]) => { box(0, at + t / 2, 0, q, t, q, col); box(0, at + t, 0, q + 0.4, 0.4, q + 0.4, [0.99, 0.96, 0.93]); for (const [fx, fz] of faces) for (let k = -2; k <= 2; k++) box(fx * q / 2 + fz * k * q / 5.5, at + t - 0.55 - (k & 1) * 0.3, fz * q / 2 + fx * k * q / 5.5, 0.45, 0.8 + (k & 1) * 0.5, 0.45, [0.99, 0.96, 0.93]); return at + t; }, 0);
+    ball(0, 10, 0, 1, 1, 1, [0.92, 0.1, 0.18]); rod([0, 10.8, 0], [0.7, 12, 0], 0.12, 0.08, [0.2, 0.5, 0.15]); top = 9;
+  } else if (th === 'beach') {          /* a striped lighthouse */
+    base([0.6, 0.55, 0.48], 2); for (let i = 0; i < 5; i++) rod([0, i * 2.2, 0], [0, i * 2.2 + 2.2, 0], w - i * 0.3, w - i * 0.3 - 0.3, i % 2 ? [0.96, 0.94, 0.9] : [0.9, 0.22, 0.18]);
+    box(0, 11.2, 0, 3.8, 0.4, 3.8, [0.2, 0.2, 0.26]); box(0, 12.1, 0, 2, 1.5, 2, [1, 0.9, 0.4], 5); rod([0, 12.8, 0], [0, 14.6, 0], 1.7, 0.05, [0.9, 0.22, 0.18]); box(0, 1.2, w - 0.2, 1.3, 2.4, 0.5, [0.35, 0.2, 0.1]); top = 14.6;
+  } else if (th === 'haunted') {          /* a giant jack-o-lantern on a tomb */
+    base([0.2, 0.19, 0.28], 2); box(0, 1, 0, w * 2, 2, w * 2, [0.34, 0.34, 0.44], 2); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; ball(Math.cos(a) * 2, 4.6, Math.sin(a) * 2, 2.5, 2.9, 2.5, i % 2 ? [0.95, 0.45, 0.05] : [0.85, 0.36, 0.03]); }
+    rod([0, 7, 0], [0.8, 9, 0], 0.6, 0.35, [0.22, 0.34, 0.1]); for (const [fx, fz] of faces) { for (const e of [-1.4, 1.4]) box(fx * 4.45 + fz * e, 5.4, fz * 4.45 + fx * e, fx ? 0.2 : 1, 1, fz ? 0.2 : 1, [1, 0.92, 0.3], 5); for (let k = -3; k <= 3; k++) box(fx * 4.45 + fz * k * 0.55, 3.6 - (k & 1) * 0.35, fz * 4.45 + fx * k * 0.55, fx ? 0.2 : 0.55, 0.55, fz ? 0.2 : 0.55, [1, 0.92, 0.3], 5); } top = 9;
+  } else if (th === 'canyon') {          /* a tall banded stack of red rock */
+    base([0.55, 0.22, 0.12], 2); for (let i = 0; i < 10; i++) { const q = w * 2 * (0.95 - (i % 3) * 0.1); box(0, i * 1.1 + 0.55, 0, q, 1.1, q, i % 2 ? [0.82, 0.42, 0.18] : [0.64, 0.25, 0.13], 2); }
+    rod([0, 11, 0], [0, 14, 0], 0.55, 0.45, [0.3, 0.5, 0.18]); for (const e of [-1, 1]) { rod([0, 12 + e * 0.3, 0], [e * 1.5, 12 + e * 0.3, 0], 0.35, 0.35, [0.3, 0.5, 0.18]); rod([e * 1.5, 12 + e * 0.3, 0], [e * 1.5, 13.4 + e * 0.3, 0], 0.35, 0.3, [0.3, 0.5, 0.18]); } top = 11;
+  } else {          /* a neon tower */
+    base([0.12, 0.1, 0.2], 0); box(0, h / 2, 0, w * 2, h, w * 2, [0.16, 0.13, 0.3]); for (let f = 2; f < h - 1; f += 2.2) for (const [fx, fz] of faces) for (let k = -1; k <= 1; k++) box(fx * (w + 0.02) + fz * k * 2.2, f, fz * (w + 0.02) + fx * k * 2.2, fx ? 0.06 : 1.3, 1.1, fz ? 0.06 : 1.3, R() < 0.6 ? [1, 0.86, 0.45] : [0.15, 0.95, 1], 5);
+    for (const e of [-1, 1]) { box(0, h + 0.1, e * w, w * 2 + 0.3, 0.2, 0.2, [1, 0.2, 0.75], 5); box(e * w, h + 0.1, 0, 0.2, 0.2, w * 2 + 0.3, [1, 0.2, 0.75], 5); } rod([0, h, 0], [0, h + 4, 0], 0.18, 0.08, [0.6, 0.6, 0.7]); ball(0, h + 4.2, 0, 0.35, 0.35, 0.35, [1, 0.2, 0.3], 5); top = h + 4;
+  }
+  if (!winter) return;
+  /* dressed for Christmas: a star on the top, a string of coloured lights round the foot, and presents */
+  const star = th === 'space' || th === 'city' || th === 'beach' ? top + 0.8 : top + 1.1;
+  for (const [sx, sy] of [[1.7, 0.45], [0.45, 1.7], [0.95, 0.95]]) box(0, star, 0, sx, sy, 0.35, [1, 0.86, 0.15], 5);
+  const LAMPS = [[1, 0.15, 0.15], [0.2, 0.9, 0.25], [1, 0.85, 0.2], [0.25, 0.55, 1]];
+  for (let i = 0; i < 32; i++) { const a = i / 32 * 6.283, q = w + 0.9; const px = clamp(Math.cos(a) * q * 1.5, -q, q), pz = clamp(Math.sin(a) * q * 1.5, -q, q); box(px, 0.9 + Math.sin(i * 1.6) * 0.3, pz, 0.36, 0.36, 0.36, LAMPS[i % 4], 5); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5, px = Math.cos(a) * (w + 2), pz = Math.sin(a) * (w + 2), g = Arena.height(L, x + px, z + pz); const t = 0.8 + R() * 0.6, col = LAMPS[(i + 1) % 4]; s.box([x + px, g + t / 2, z + pz], [t, t, t], col, 0); s.box([x + px, g + t / 2, z + pz], [t + 0.06, t + 0.06, 0.18], [1, 0.95, 0.8], 0); s.box([x + px, g + t + 0.12, z + pz], [0.45, 0.24, 0.2], [1, 0.95, 0.8], 0); }
+}
 function buildWorld(L) {
   const s = new Shape(), R = Arena.rng(L.seed + 77), H = (i, j) => L.hills[j * (N + 1) + i], th = L.theme;
   const shade = (col, k) => col.map(v => Math.min(1, v * k)), pick = a => a[(R() * a.length) | 0];
@@ -730,6 +781,10 @@ function buildWorld(L) {
       if (th === 'canyon' && Math.max(tri[0][1], tri[1][1], tri[2][1]) - Math.min(tri[0][1], tri[1][1], tri[2][1]) > 0.8) { col = T.stone; kind = 2; }          /* bare rock on the steep drops */
       if (th === 'candy') col = [[0.55, 0.88, 0.62], [0.98, 0.66, 0.78], [0.72, 0.68, 0.96], [0.99, 0.88, 0.55]][(Math.floor((x + 100) / 18) + Math.floor((z + 100) / 18) * 3) % 4].map(v => v * (0.9 + y * 0.015) * k);
       if (th === 'city') { const road = Math.abs(((x + 1) % 21 + 21) % 21 - 10.5) < 2.5 || Math.abs(((z + 1) % 21 + 21) % 21 - 10.5) < 2.5; col = road ? [0.07, 0.07, 0.1] : T.low; }
+      if (Season.id === 'winter' && kind !== 2 && th !== 'volcano') {          /* drifts of snow lying over whatever the ground is */
+        const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3, drift = Math.sin(cx * 0.11 + Math.sin(cz * 0.07) * 2) + Math.sin(cz * 0.13 + L.seed) + hash2(Math.floor(cx / 2), Math.floor(cz / 2)) * 0.9;
+        if (drift > 1.05) col = col.map((v, n) => lerp(v, [0.9, 0.93, 1][n], drift > 1.45 ? 0.95 : 0.55));
+      }
       s.tri(tri[0], tri[1], tri[2], col, kind, [x, -99, z]);
     }
   }
@@ -742,6 +797,8 @@ function buildWorld(L) {
     if (b.plank || b.made) return;          /* these come and go: drawn as they are, each frame */
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, k = b.kind;
     const body = (col, mat, lid) => { s.box([cx, (b.y0 + b.y1 - lid) / 2, cz], [w, b.y1 - lid - b.y0, d], col, mat); };
+    if (k === 'mark') { landmark(s, th, cx, cz, Arena.height(L, cx, cz), b, R, L); return; }
+    if (Season.id === 'winter' && th !== 'volcano' && k !== 'house' && k !== 'roof') { const white = [0.93, 0.96, 1]; s.box([cx, b.y1 + 0.04, cz], [w * 0.82, 0.1, d * 0.82], white, 0); for (let i = 0; i < 5; i++) s.blob([cx + (R() - 0.5) * w * 0.7, b.y1 + 0.05, cz + (R() - 0.5) * d * 0.7], [0.5 + R() * 0.5, 0.16 + R() * 0.14, 0.5 + R() * 0.5], white, 0, 7, 4); }
     const cap = (col, mat, thick, lip) => s.box([cx, b.y1 - thick / 2, cz], [w + lip, thick, d + lip], col, mat);
     if (k === 'grave') { body(T.stone, 2, 0.15); cap(shade(T.stone, 1.25), 2, 0.16, 0.12); if (n % 3 === 0) { s.box([cx, b.y1 + 0.35, cz], [0.14, 0.7, 0.14], T.stone, 0); s.box([cx, b.y1 + 0.45, cz], [0.6, 0.14, 0.14], T.stone, 0); } }
     else if (k === 'building') {

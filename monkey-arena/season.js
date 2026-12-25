@@ -102,7 +102,8 @@ const mix = (c, to, k) => c.map((v, i) => v + (to[i] - v) * k);
 function dress(look, theme, which) {
   const q = which === undefined ? cur : THEMES[which], t = Object.assign({}, look), hot = theme === 'volcano' || theme === 'space', gk = q.period === 'winter' ? 0 : Math.min(0.8, q.gk * (hot ? 0.8 : 1.15));
   const turn = (keys, to, k) => { for (const n of keys) if (t[n]) t[n] = mix(t[n], to, k); };
-  turn(['low', 'high', 'cap', 'tuft'], q.ground, gk); turn(['stone', 'wall', 'rock'], q.ground, gk * 0.3); turn(['sky'], q.sky, Math.min(0.78, q.sk * 1.5)); turn(['fog', 'cloud'], q.sky, Math.min(0.55, q.sk * 1.05)); turn(['bit'], q.ground, 0.7);
+  turn(['low', 'high', 'cap', 'tuft'], q.ground, gk); turn(['stone', 'wall', 'rock'], q.ground, gk * 0.3); const own = theme === 'jungle' || theme === 'snow' ? 1 : 0.25;          /* a desert sunset or a haunted night stays itself */
+  turn(['sky'], q.sky, Math.min(0.78, q.sk * 1.5) * own); turn(['fog', 'cloud'], q.sky, Math.min(0.55, q.sk * 1.05) * own); turn(['bit'], q.ground, 0.7);
   if (!hot && t.leaf) t.leaf = q.period === 'winter' ? t.leaf : q.period === 'autumn' ? [mix(q.lamps[0], [0.8, 0.35, 0.05], 0.6), mix(q.ground, [0.6, 0.12, 0.05], 0.4)] : [mix(t.leaf[0], q.ground, 0.4), mix(t.leaf[1], q.lamps[0], q.period === 'spring' ? 0.75 : 0.2)];
   return t;
 }
@@ -118,7 +119,7 @@ const AIRS = {
   butterfly: { col: [[1, 0.65, 0.1], [0.6, 0.4, 1]], fall: 0.05, size: 0.13, n: 45, spin: 0, shape: 'wings' }, ghost: { col: [[0.9, 0.95, 1], [0.75, 0.85, 0.9]], fall: 0.25, size: 0.17, n: 28, spin: 0, shape: 'ghost' },
   drizzle: { col: [[0.65, 0.78, 0.95], [0.8, 0.9, 1]], fall: -12, size: 0.11, n: 220, spin: 0, shape: 'drop' }, dust: { col: [[0.9, 0.7, 0.4], [0.75, 0.55, 0.3]], fall: -0.2, size: 0.05, n: 150, spin: 1 }
 };
-const air = AIRS[cur.air === 'snow' || cur.air === 'blizzard' ? 'glow' : cur.air];
+const air = AIRS[cur.period === 'winter' ? (cur.air === 'blizzard' ? 'blizzard' : 'snow') : cur.air];          /* all winter it snows */
 /* one mote of it, built on a Shape (s) at size 1 */
 function mote(s, col) {
   if (air.shape === 'heart') { for (const k of [-1, 1]) s.box([k * 0.28, 0.2, 0], [0.55, 0.55, 0.3], col, 6); s.box([0, -0.2, 0], [0.6, 0.6, 0.3], col, 6); }

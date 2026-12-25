@@ -57,13 +57,15 @@ const STAGES = [
   k => { k.stairs(0, 70, 24, 10); k.stairs(180, 70, 24, 10); for (const a of [40, -40, 140, -140]) { k.tower(a, 40, 12); k.block(a, 52, 3, 4); } k.grove(90, 56, 5); k.grove(-90, 56, 5); },          /* 19 THE LAST LADDER */
   k => { for (const a of [45, 135, 225, 315]) { k.pyramid(a, 32, 5, 3); k.tower(a, 56, 15); k.bridge(a, 40, 56, 8); } k.arc(68, -30, 30, 3); k.arc(68, 150, 210, 3); k.grove(90, 68, 4); k.grove(-90, 68, 4); }          /* 20 THE KING SUMMIT */
 ];
-const BEST = STAGES.map((s, i) => 'jungle~h' + (i + 1));
+/* what each stage is made of: two to every world */
+const STAGE_WORLD = ['jungle', 'snow', 'candy', 'desert', 'city', 'beach', 'volcano', 'haunted', 'desert', 'canyon', 'jungle', 'space', 'beach', 'canyon', 'candy', 'snow', 'volcano', 'space', 'haunted', 'city'];
+const BEST = STAGES.map((s, i) => STAGE_WORLD[i] + '~h' + (i + 1));
+/* the big thing standing in each corner of a stage: half its width, and its height. What you see is drawn by app.js */
+const CORNER = 84, LANDMARK = { jungle: [6, 9], desert: [7, 9], snow: [5, 6], space: [2.6, 13], volcano: [6, 9], candy: [5, 9], beach: [3, 13], haunted: [5, 7], canyon: [5, 11], city: [4, 16] };
 function makeMap(seed, theme, clear) {
   const map = MAPS.includes(theme) ? theme : 'jungle'; theme = worldOf(map);
   const stage = /~h\d+$/.test(map) ? +map.split('~h')[1] - 1 : -1, Rn = rng(stage >= 0 ? 4111 + stage * 131 : seed * 2654435761 + MAPS.indexOf(map) * 7919 + 3), rand = (a, b) => a + Rn() * (b - a);
   const L = { seed, theme, map, mountain: true, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null, shape: 'mountain', marks: [], wonders: [], sights: [] };
-  if (theme === 'space') L.grav = 0.5;
-  if (theme === 'snow') L.drag = 0.45;
   const house = clear && clear[1];
   const lumps = Array.from({ length: 46 }, () => { const a = rand(0, 6.283), q = rand(22, 92); return { x: Math.cos(a) * q, z: Math.sin(a) * q, r: rand(7, 15), h: rand(-2.2, 2.6) }; });
   const g1 = rand(0, 6.283), g2 = rand(0, 6.283), gn = 3 + (Rn() * 3 | 0);
@@ -97,6 +99,8 @@ function makeMap(seed, theme, clear) {
       grove: (a, r, n) => { for (let i = 0; i < n; i++) kit.tree(a + (i % 2 ? 1 : -1) * (i * 4), r + ((i * 7) % 9) - 4); }
     };
     STAGES[stage](kit);
+    const [w, h] = LANDMARK[theme];
+    for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const x = sx * CORNER, z = sz * CORNER; if (house && Math.hypot(x - house.x, z - house.z) < 16) continue; const g = height(L, x, z); L.boxes.push({ x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: Math.min(g, height(L, x - w, z - w), height(L, x + w, z + w), height(L, x - w, z + w), height(L, x + w, z - w)) - 3, y1: g + h, kind: 'mark' }); }
     return L;
   }
   const K = STONE[theme], low = (x, z, w, d) => Math.min(height(L, x, z), height(L, x - w, z - d), height(L, x + w, z - d), height(L, x - w, z + d), height(L, x + w, z + d));
