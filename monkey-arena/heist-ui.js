@@ -346,9 +346,11 @@ window.HeistUI = (() => {
     if (Party.on) online = true;
     /* the owner of a room may have picked the map: then there is nothing to vote on */
     const set = custom();
-    if (Party.on && Party.members().length < 2) { tooFew(); return; }
+    if (Party.on && Party.members().length < 2 && !botsFill()) { tooFew(); return; }
     if (set && set.build) drawLots('jungle'); else if (set && Arena.MAPS.includes(set.map)) drawLots(set.map); else vote(theme => drawLots(theme));
   }
+  /* with strangers, computer players make up the numbers. Never in ranked */
+  const botsFill = () => randoms && !Menu.ranked;
   /* the room owner's choices, only in your own room (or your own custom game) */
   let own = false;
   const custom = () => (!randoms && ((Party.on && Party.host) || own) ? Menu.rules() : null);
@@ -427,14 +429,15 @@ window.HeistUI = (() => {
     const computer = w => !!(w.bot || (randoms && !w.id && !w.me));
     const names = list => (randoms ? cast.map(c => ({ name: c.name, chimp: c.chimp })) : null);
     if (online) {
-      /* online there are only real people: at least two, one of them the gorilla */
+      /* friends and ranked are real people only, at least two. With strangers the computer fills the empty places */
       const members = Party.members().slice(0, 5), list = members.map(m => ({ name: m.name, id: m.id, look: m.look, since: saved[m.name] || 0 }));
-      if (members.length < 2) { tooFew(); return; }
-      const rules = Object.assign({}, custom() || (randoms ? { goal: 15, power: 2 } : {}), { fill: 0, pick: 1, lively: 1, season: Season.id, game: Season.game });
+      if (members.length < 2 && !botsFill()) { tooFew(); return; }
+      if (botsFill()) for (const c of cast) if (list.length < 5 && !list.some(e => e.name === c.name)) list.push({ name: c.name, id: '', look: c.look, since: c.since });
+      const rules = Object.assign({}, custom() || (randoms ? { goal: 15, power: 2 } : {}), { fill: botsFill() ? 1 : 0, pick: 1, lively: 1, season: Season.id, game: Season.game });
       const o = Heist.odds(list), w = Heist.pickGorilla(list); list.forEach((e, i) => { e.odds = o[i]; if (e.id) saved[e.name] = i === w ? 0 : (e.since || 0) + 1; }); keepPity(saved);
       const shown = list.map(e => ({ name: e.name, odds: e.odds, look: e.look }));
       Party.send({ t: 'roll', list: shown, winner: w });
-      showRoll(shown, w, () => { pending = null; if (list[w].id && !Party.members().some(m => m.id === list[w].id)) { gone({ name: list[w].name, gorilla: true }); Party.send({ t: 'gone', name: list[w].name, gorilla: true }); drawLots(theme); return; } session.start(seed, theme, { id: list[w].id, name: list[w].name, look: list[w].look }, null, rules); });
+      showRoll(shown, w, () => { pending = null; if (list[w].id && !Party.members().some(m => m.id === list[w].id)) { gone({ name: list[w].name, gorilla: true }); Party.send({ t: 'gone', name: list[w].name, gorilla: true }); drawLots(theme); return; } session.start(seed, theme, { id: list[w].id, name: list[w].name, look: list[w].look }, botsFill() ? cast.map(c => ({ name: c.name, chimp: c.chimp })) : null, rules); });
       return;
     }
     const list = [{ name: randoms ? Party.nick || nickFor(myId) : 'you', me: true, since: saved.you || 0, look: myLook() }].concat(bots(4)), o = Heist.odds(list), w = Heist.pickGorilla(list);
@@ -442,7 +445,7 @@ window.HeistUI = (() => {
     showRoll(list, w, () => {
       pending = w === 0 ? { humans: [], seat: -1, gorilla: { name: list[0].name, local: true, look: list[0].look }, cast: names(list) }
         : { humans: [{ seat: 0, name: list[0].name, local: true }], seat: 0, gorilla: { name: list[w].name, bot: computer(list[w]), look: list[w].look }, cast: names(list) };
-      pending.rules = Object.assign({ level: Menu.level() }, custom() || {}, { pick: 1, lively: 1, season: Season.id, game: Season.game }); go(seed, theme);
+      pending.rules = Object.assign({ level: randoms ? 1 : Menu.level() }, custom() || {}, { pick: 1, lively: 1, season: Season.id, game: Season.game }); go(seed, theme);
     });
   }
   /* four players to fill a match with strangers: they stay the same people from round to round */
@@ -565,7 +568,7 @@ window.HeistUI = (() => {
   /* the gorilla's time at the bananas, in words, with a bar: filling red inside, emptying green while he stays out */
   function ringBar() {
     const box = $('ring'), g = H.gorilla, on = started && !inMenu && !cine && H.phase === 'play' && g.camp > 0.05 && g.state !== 'flung';
-    box.style.display = text ? 'block' : 'none'; if (!on) return;
+    box.style.display = on ? 'block' : 'none'; if (!on) return;
     const inside = Math.hypot(g.pos[0], g.pos[2]) < Heist.RING.r, left = Math.max(0, Math.ceil(Heist.RING.stay - g.camp)), away = Math.max(0, Math.ceil(Heist.RING.away - g.outside));
     const text = inside ? tr(kong() ? 'GET OUT OF THE YELLOW CIRCLE! LAUNCH IN {0}' : 'GORILLA GETS LAUNCHED IN {0}', left) : tr(kong() ? 'STAY OUT {0} MORE SECONDS TO RESET' : 'GORILLA MUST STAY OUT {0} MORE SECONDS', away);
     if (box.firstChild.textContent !== text) box.firstChild.textContent = text;
@@ -793,7 +796,7 @@ window.HeistUI = (() => {
     attackBar(on && kong());
     let text = '';
     if (on && kong()) text = HOW_KONG.map(([k, what, cd]) => { const left = cd ? Math.ceil(H.gorilla.cds[cd]) : 0; return '<div' + (left > 0 ? ' class="wait"' : '') + '><span>' + tr(what) + (left > 0 ? ' ' + left + 's' : '') + '</span><b>' + k + '</b></div>'; }).join('');
-    if (text === howText) return; howText = text; box.innerHTML = text; box.style.display = on ? 'block' : 'none';
+    if (text === howText) return; howText = text; box.innerHTML = text; box.style.display = text ? 'block' : 'none';
     $('left').style.bottom = text ? box.offsetHeight + 16 + 'px' : '';
   }
   function key(e, code) {
@@ -1128,7 +1131,7 @@ window.HeistUI = (() => {
     paid.brave = 0;
     if (H.mode === 'hide' && me.state === 'alive' && me.whistles) { paid.brave = Math.min(6, me.whistles) * 5; const d = Rewards.load(); d.coins += paid.brave; Rewards.save(); }          /* whistled and lived */
     paid.quests = Daily.check(Modes.today());
-    paid.rank = randoms && !H.mode ? Daily.ranked(won !== kong() ? 1 : -1) : null;          /* against strangers it counts: up for a win, down for a loss */
+    paid.rank = randoms && Menu.ranked && online && !H.mode ? Daily.ranked(won !== kong() ? 1 : -1) : null;          /* against strangers it counts: up for a win, down for a loss */
     Menu.upload();
   }
   /* the camera: a slow circle, pushing in, looking up at them */

@@ -205,7 +205,7 @@ window.Menu = (() => {
       const s = Daily.standing(), r = Daily.RANKS[s.rank];
       h += '<p>' + T('YOUR RANK') + '</p><div class="myrank" style="--a:' + r.a + ';--b:' + r.b + '">' + Daily.badge(s.rank, 96) + '<b>' + T(r.name) + '</b><u><s style="width:' + Math.round(s.part * 100) + '%"></s></u><small>' + (s.next === null ? T('{0} points', s.points) : s.points + ' / ' + s.next) + '</small></div>'
         + '<p class="record">' + T('Wins {0} · Losses {1}', s.wins, s.losses) + '</p><div class="ladder">' + Daily.RANKS.map((q, i) => '<div' + (i === s.rank ? ' class="on"' : '') + '>' + Daily.badge(i, 34) + '<span>' + T(q.name) + '</span><small>' + q.at + '</small></div>').reverse().join('') + '</div>'
-        + '<p>' + T('Ranks move in matches with randoms: a win goes up, a loss goes down.') + '</p><button class="big" data-a="random">' + T('PLAY WITH RANDOMS') + '</button><button data-a="main">' + T('BACK') + '</button>';
+        + '<p>' + T('Ranks move only in ranked matches, against real players: a win goes up, a loss goes down.') + '</p><button class="big" data-a="rankfind">' + T('PLAY RANKED') + '</button><button data-a="main">' + T('BACK') + '</button>';
     } else if (page === 'locker') {
       h += shopPage();
     } else if (page === 'friends') {
@@ -245,11 +245,17 @@ window.Menu = (() => {
   }
   /* strangers: look until at least one other person turns up, gather in a room, start when everyone is in */
   let hunt = 0, found = 1;
-  function stopFinding() { clearInterval(hunt); hunt = 0; Match.stop(); }
+  let ranked = false, joins = [], filled = 0;          /* filled: the pretend joining while nobody else is searching */
+  function stopFinding() { clearInterval(hunt); hunt = 0; joins.forEach(clearTimeout); joins = []; Match.stop(); }
+  /* nobody else turned up: the match goes ahead with computer players who look like anybody. It never counts for rank */
+  function withBots() { stopFinding(); found = 5; page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.begin(true); }
   function find() {
-    stopFinding(); page = 'random'; msg = ''; found = 1; Party.nick = nickFor(Math.random()); render();
+    stopFinding(); page = 'random'; msg = ''; found = 1; filled = 1; Party.nick = nickFor(Math.random()); render();
+    const show = n => { if (n !== found && page === 'random') { found = n; beep(600 + n * 90, 900 + n * 90, 0.08, 'square', 0.05); render(); } };
+    if (!ranked) { let at = 2500; joins = [2, 3, 4, 5].map(n => { at += 1800 + Math.random() * 1600; return setTimeout(() => { filled = n; show(n); }, at); }); }
     Match.start({
-      count: n => { if (n !== found && page === 'random') { found = n; beep(600 + n * 90, 900 + n * 90, 0.08, 'square', 0.05); render(); } },
+      ranked, count: n => show(Math.max(n, filled)),
+      alone: () => { show(5); joins.push(setTimeout(withBots, 900)); },
       failed: why => { msg = why; page = 'main'; render(); },
       found: async (code, host, others) => {
         found = others + 1; render();
@@ -261,7 +267,7 @@ window.Menu = (() => {
           const n = Party.members().length, waited = Date.now() - t0;
           if (n > others) full = full || Date.now();
           if ((full && Date.now() - full > 1500) || (waited > 9000 && n > 1)) { stopFinding(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginRoom(); }
-          else if (waited > 9000) { HeistUI.leaveRoom(); find(); }
+          else if (waited > 9000) { HeistUI.leaveRoom(); if (ranked) find(); else withBots(); }
         }, 300);
       }
     });
@@ -269,7 +275,7 @@ window.Menu = (() => {
   function leave() { HeistUI.leaveRoom(); busy = false; msg = ''; }
   async function click(a) {
     msg = '';
-    if (a === 'random') { fill(); return find(); }
+    if (a === 'random' || a === 'rankfind') { ranked = a === 'rankfind'; fill(); return find(); }
     if (a === 'music') { Music.toggle(); return render(); }
     if (a === 'modes') { page = 'modes'; return render(); }
     if (a === 'book') { page = 'book'; return render(); }
@@ -384,7 +390,7 @@ window.Menu = (() => {
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (invite.length === 5) { if (locked()) invited = invite; else { code = invite; page = 'friends'; room(false); } }          /* asked in by a friend: sign in first, then in you go */
   });
-  return { get tab() { return part_; }, tryOn, upload, level, key: newKey, get waiting() { return page === 'keys' && HeistUI.inMenu ? waiting : null; }, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
+  return { get tab() { return part_; }, get ranked() { return ranked; }, tryOn, upload, level, key: newKey, get waiting() { return page === 'keys' && HeistUI.inMenu ? waiting : null; }, open, close, record, Acc, rules, search: () => find(), room: () => { page = 'friends'; render(); }, get page() { return page; }, get who() { return who; } };
 })();
 
 /* drag the phone's buttons to where your thumbs are */

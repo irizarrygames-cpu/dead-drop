@@ -216,9 +216,9 @@ const Match = {
   on: false, board: null, id: '', run: 0, timer: 0, seen: new Map(), channel: (name, got, lost) => channel(name, got, lost), wait: 18000,
   region() { try { return String(Intl.DateTimeFormat().resolvedOptions().timeZone).split('/')[0].replace(/[^A-Za-z]/g, '') || 'world'; } catch (e) { return 'world'; } },
   zone() { return new Date().getTimezoneOffset(); },
-  async start(h) {          /* h: { count(n), found(code, host, others), alone(), failed(message) } */
-    this.stop(); this.on = true; this.h = h; this.id = Math.random().toString(36).slice(2, 10); this.since = Date.now(); this.wait = 15500 + Math.random() * 4000; const run = ++this.run;
-    let board; try { board = await this.channel('find-v1-' + this.region(), d => this.hear(d), () => {}); } catch (e) { if (run === this.run && this.on) { this.stop(); h.failed(e.message); } return; }
+  async start(h) {          /* h: { ranked, count(n), found(code, host, others), alone(), failed(message) } */
+    this.stop(); this.on = true; this.h = h; this.ranked = !!h.ranked; this.id = Math.random().toString(36).slice(2, 10); this.since = Date.now(); this.wait = 15500 + Math.random() * 4000; const run = ++this.run;
+    let board; try { board = await this.channel('find-v1-' + (this.ranked ? 'ranked-' : '') + this.region(), d => this.hear(d), () => {}); } catch (e) { if (run === this.run && this.on) { this.stop(); h.failed(e.message); } return; }
     if (run !== this.run || !this.on) { board.close(); return; }
     this.board = board; this.since = Date.now(); this.timer = setInterval(() => this.tick(), 1000); this.tick();
   },
@@ -231,6 +231,7 @@ const Match = {
     this.h.count(Math.min(5, others.length + 1));
     /* both sides compare the same two numbers, so exactly one of any two thinks it has waited longer */
     const eldest = others.every(o => this.since < o.since || (this.since === o.since && this.id < o.id));
+    if (!others.length && !this.ranked && age >= this.wait && this.h.alone) { const h = this.h; this.stop(); h.alone(); return; }          /* nobody about: the computer fills the match */
     if (others.length && eldest && ((others.length >= 4 && age >= 3000) || age >= this.wait)) this.pick(others);          /* a full game starts soon, but only after listening long enough to know who has waited longer */
       },
   /* closest first: the quickest answer, and a little extra for every hour of time zones between us */

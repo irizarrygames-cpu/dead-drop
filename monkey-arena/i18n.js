@@ -807,6 +807,8 @@ WITCHING HOUR|午夜魔法|जादुई घड़ी|HORA DE BRUJAS|HEURE DES
 HARVEST MOON|丰收之月|फ़सल का चाँद|LUNA DE COSECHA|LUNE DES MOISSONS|قمر الحصاد|ফসলের চাঁদ|LUA DA COLHEITA
 FOGGY HOLLOW|雾谷|धुंध घाटी|VALLE BRUMOSO|VALLON BRUMEUX|وادي الضباب|কুয়াশা উপত্যকা|VALE DA NÉVOA
 MONSTER MASH|怪兽狂欢|राक्षस धमाल|BAILE DE MONSTRUOS|BAL DES MONSTRES|حفلة الوحوش|দানব নাচ|BAILE DOS MONSTROS
+PLAY RANKED|排位赛|रैंक मैच खेलें|JUGAR CLASIFICATORIA|JOUER CLASSÉ|العب المصنفة|র‍্যাঙ্ক ম্যাচ খেলুন|JOGAR RANQUEADA
+Ranks move only in ranked matches, against real players: a win goes up, a loss goes down.|段位只在对战真人的排位赛中变化：赢了上升，输了下降。|रैंक सिर्फ़ असली खिलाड़ियों के रैंक मैच में बदलती है: जीत पर ऊपर, हार पर नीचे।|El rango solo cambia en partidas clasificatorias contra jugadores reales: ganas y subes, pierdes y bajas.|Le rang ne change que dans les parties classées contre de vrais joueurs : une victoire monte, une défaite descend.|تتغير الرتبة فقط في المباريات المصنفة ضد لاعبين حقيقيين: الفوز يرفعها والخسارة تخفضها.|র‍্যাঙ্ক শুধু আসল খেলোয়াড়দের র‍্যাঙ্ক ম্যাচে বদলায়: জিতলে ওঠে, হারলে নামে।|A posição só muda em partidas ranqueadas contra jogadores reais: vencer sobe, perder desce.
 No friends from your list are in this match|这局没有你的好友|इस मैच में तुम्हारा कोई दोस्त नहीं|No hay amigos tuyos en esta partida|Aucun ami de ta liste dans ce match|لا يوجد أصدقاء من قائمتك في هذه المباراة|এই ম্যাচে তোমার কোনো বন্ধু নেই|Nenhum amigo seu nesta partida
 FREEZING|冰冷|बहुत ठंडा|HELADO|GLACIAL|متجمد|হিমশীতল|GELADO
 COLD|冷|ठंडा|FRÍO|FROID|بارد|ঠান্ডা|FRIO
