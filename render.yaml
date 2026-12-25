@@ -4,7 +4,7 @@ services:
   - type: web
     name: dead-drop-zombies
     runtime: static
-    buildCommand: rm -rf site && mkdir -p site && cp zombie.html site/index.html && cp duel.html site/duel.html && cp patient.html site/patient.html && cp patient3d.html site/patient3d.html && cp sky-heist.html site/sky-heist.html && cp hush.html site/hush.html && cp -r monkey site/monkey && cp -r monkey-arena site/monkey-arena && cp -r monkey-arena site/silverback-snatch && cp lanternline.html site/lanternline.html && cp privacy.html site/privacy.html && cp -r fonts site/fonts && cp app/* site/ && mkdir -p site/.well-known && cp app/.well-known/* site/.well-known/
+    buildCommand: rm -rf site && mkdir -p site && cp zombie.html site/index.html && cp duel.html site/duel.html && cp patient.html site/patient.html && cp patient3d.html site/patient3d.html && cp sky-heist.html site/sky-heist.html && cp hush.html site/hush.html && cp hush-privacy.html site/hush-privacy.html && cp -r monkey site/monkey && cp -r monkey-arena site/monkey-arena && cp -r monkey-arena site/silverback-snatch && cp lanternline.html site/lanternline.html && cp privacy.html site/privacy.html && cp -r fonts site/fonts && cp app/* site/ && mkdir -p site/.well-known && cp app/.well-known/* site/.well-known/
     staticPublishPath: ./site
     headers:
       - path: /*
@@ -37,6 +37,17 @@ services:
     runtime: static
     buildCommand: rm -rf bb-site && mkdir -p bb-site && cp monkey-arena/* bb-site/ && cp -r bandits-simple bb-site/simple && cp -r snowbound bb-site/mud
     staticPublishPath: ./bb-site
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+
+  # Hush on its own address
+  - type: web
+    name: hush-temple
+    runtime: static
+    buildCommand: rm -rf hush-site && mkdir -p hush-site && cp hush.html hush-site/index.html && cp hush-privacy.html hush-site/hush-privacy.html
+    staticPublishPath: ./hush-site
     headers:
       - path: /*
         name: Cache-Control
