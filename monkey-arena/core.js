@@ -62,6 +62,21 @@ const STAGE_WORLD = ['jungle', 'snow', 'candy', 'desert', 'city', 'beach', 'volc
 const BEST = STAGES.map((s, i) => STAGE_WORLD[i] + '~h' + (i + 1));
 /* the big thing standing in each corner of a stage: half its width, and its height. What you see is drawn by app.js */
 const CORNER = 84, LANDMARK = { jungle: [6, 9], desert: [7, 9], snow: [5, 6], space: [2.6, 13], volcano: [6, 9], candy: [5, 9], beach: [3, 13], haunted: [5, 7], canyon: [5, 11], city: [4, 16] };
+/* the solid blocks of each landmark above its footing: [half width, half depth, bottom, top], following app.js landmark() */
+function solid(theme) {
+  const out = [], sq = (hw, y0, y1) => out.push([hw, hw, y0, y1]), round = (r, y0, y1) => out.push([r * 0.93, r * 0.38, y0, y1], [r * 0.38, r * 0.93, y0, y1], [r * 0.72, r * 0.72, y0, y1]);
+  if (theme === 'jungle') for (let i = 0; i < 4; i++) sq(6 - i * 1.2, i * 1.75, (i + 1) * 1.75);
+  else if (theme === 'desert') for (let i = 0; i < 9; i++) sq(7 * (1 - i / 10), i, i + 1);
+  else if (theme === 'snow') for (let i = 0; i < 5; i++) round(5 * Math.sqrt(1 - Math.pow((i + 0.6) / 5, 2)), i * 1.2, (i + 1) * 1.2);
+  else if (theme === 'space') { sq(2.6, 0, 0.6); round(1.65, 0.6, 10); round(0.8, 10, 11.7); }
+  else if (theme === 'volcano') for (let i = 0; i < 8; i++) sq(6 * (1 - i * 0.085), i * 1.1, (i + 1) * 1.1);
+  else if (theme === 'candy') { sq(5, 0, 3.4); sq(3.63, 3.4, 6.4); sq(2.25, 6.4, 9); round(0.9, 9, 10.8); }
+  else if (theme === 'beach') { for (let i = 0; i < 5; i++) round(2.85 - i * 0.3, i * 2.2, (i + 1) * 2.2); sq(1.9, 11, 11.4); round(1, 11.4, 12.9); }
+  else if (theme === 'haunted') { sq(5, 0, 2); round(4.3, 2, 6.8); }
+  else if (theme === 'canyon') for (let i = 0; i < 10; i++) sq(5 * (0.95 - (i % 3) * 0.1), i * 1.1, (i + 1) * 1.1);
+  else sq(4, 0, 16);
+  return out;
+}
 function makeMap(seed, theme, clear) {
   const map = MAPS.includes(theme) ? theme : 'jungle'; theme = worldOf(map);
   const stage = /~h\d+$/.test(map) ? +map.split('~h')[1] - 1 : -1, Rn = rng(stage >= 0 ? 4111 + stage * 131 : seed * 2654435761 + MAPS.indexOf(map) * 7919 + 3), rand = (a, b) => a + Rn() * (b - a);
@@ -100,7 +115,12 @@ function makeMap(seed, theme, clear) {
     };
     STAGES[stage](kit);
     const [w, h] = LANDMARK[theme];
-    for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const x = sx * CORNER, z = sz * CORNER; if (house && Math.hypot(x - house.x, z - house.z) < 16) continue; const g = height(L, x, z); L.boxes.push({ x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: Math.min(g, height(L, x - w, z - w), height(L, x + w, z + w), height(L, x - w, z + w), height(L, x + w, z - w)) - 3, y1: g + h, kind: 'mark' }); }
+    for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+      const x = sx * CORNER, z = sz * CORNER; if (house && Math.hypot(x - house.x, z - house.z) < 16) continue;
+      const g = height(L, x, z), low = Math.min(g, height(L, x - w, z - w), height(L, x + w, z + w), height(L, x - w, z + w), height(L, x + w, z - w)) - 3;
+      L.boxes.push({ x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: low, y1: g, kind: 'mark', mw: w, mh: h });          /* the footing: this one is drawn */
+      for (const [hw, hd, y0, y1] of solid(theme)) L.boxes.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: g + y0, y1: g + y1, kind: 'hidden' });
+    }
     return L;
   }
   const K = STONE[theme], low = (x, z, w, d) => Math.min(height(L, x, z), height(L, x - w, z - d), height(L, x + w, z - d), height(L, x - w, z + d), height(L, x + w, z + d));

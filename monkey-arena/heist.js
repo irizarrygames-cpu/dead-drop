@@ -1176,7 +1176,7 @@ function flush(H) { for (let i = 0; i < H.queue.length; i++) if (H.queue[i].at <
 
 function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 /* how good the computer gorilla is, by the difficulty you pick: easy, normal, hard. None of it touches a person playing him */
-const SMART = [{ run: 1.2, quick: 0.96, leap: 2.5, back: true, respawn: 1.3, goal: 10, time: 120 }, { run: 1.34, quick: 1.04, leap: 2, back: true, respawn: 1.5, goal: 15, time: 180 }, { run: 1.48, quick: 1.13, leap: 1.5, back: true, respawn: 1.9, goal: 25, time: 240 }];
+const SMART = [{ run: 1.2, quick: 0.96, leap: 2.5, back: true, respawn: 1.3, goal: 10, time: 120 }, { run: 1.5, quick: 1.16, leap: 2, back: true, respawn: 1.5, goal: 15, time: 180 }, { run: 1.48, quick: 1.13, leap: 1.5, back: true, respawn: 1.9, goal: 25, time: 240 }];
 const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
 const API = { rollStep, SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };

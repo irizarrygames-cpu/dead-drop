@@ -324,12 +324,19 @@ window.HeistUI = (() => {
     const n = list.length; if (rolling) clearInterval(rolling);
     stopVote(); el.screen.style.display = 'none'; el.roll.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock();
     el.roll.classList.remove('done');
-    el.roll.innerHTML = '<u></u><h2>' + tr('EVERYONE IS IN') + '</h2><img class="star" src="' + face(list[0].look) + '" alt=""><div class="cards">' + list.map(e => '<div class="who"><img src="' + face(e.look) + '" alt=""><b>' + esc(label(e.name)) + '</b><span>' + Math.round(e.odds * 100) + '%</span></div>').join('') + '</div><p>' + tr('Who is the gorilla?') + '</p>';
-    const cards = el.roll.querySelectorAll('.who'), steps = n * 5 + winner, t0 = performance.now(), length = 3600; let last = -1;
+    el.roll.innerHTML = '<u></u><s class="vig"></s><h2>' + tr('Who is the gorilla?') + '</h2><div class="stage"><img class="beast" src="icon-512.png" alt=""><img class="star" src="' + face(list[0].look) + '" alt=""><i class="ring"></i><i class="ring two"></i></div><div class="cards">' + list.map(e => '<div class="who"><img src="' + face(e.look) + '" alt=""><b>' + esc(label(e.name)) + '</b><span>' + Math.round(e.odds * 100) + '%</span></div>').join('') + '</div><p>' + tr('EVERYONE IS IN') + '</p><div class="rain">' + Array.from({ length: 36 }, (_, i) => '<em style="left:' + (i * 137 % 100) + '%;animation-delay:' + (i % 9) * 0.11 + 's;font-size:' + (18 + i * 7 % 30) + 'px">🍌</em>').join('') + '</div><b class="flash"></b>';
+    const cards = el.roll.querySelectorAll('.who'), star = el.roll.querySelector('.star'), stage = el.roll.querySelector('.stage'), steps = n * 6 + winner, t0 = performance.now(), length = 4800; let last = -1;
+    wake(); Music.drum(0.5, 8);
     rolling = setInterval(() => {
       const k = Math.min(1, (performance.now() - t0) / length), at = Math.floor((1 - Math.pow(1 - k, 3)) * steps);
-      if (at !== last) { last = at; cards.forEach((c, i) => c.classList.toggle('lit', i === at % n)); el.roll.querySelector('.star').src = face(list[at % n].look); wake(); beep(500 + (at % n) * 70, 520 + (at % n) * 70, 0.05, 'square', 0.06); }
-      if (k >= 1) { clearInterval(rolling); cards[winner].classList.add('won'); el.roll.classList.add('done'); el.roll.querySelector('.star').src = face(list[winner].look); for (let i = 0; i < 3; i++) setTimeout(() => beep(300 + i * 220, 320 + i * 220, 0.16, 'square', 0.09), i * 120); el.roll.querySelector('p').textContent = list[winner].name === 'you' || list[winner].me || (Party.on && list[winner].name === Party.myName()) ? tr('YOU ARE THE GORILLA') : tr('{0} IS THE GORILLA', label(list[winner].name).toUpperCase()); boom(0.4); rolling = setTimeout(() => { rolling = null; if (done) done(); }, 2100); }
+      el.roll.style.setProperty('--k', k.toFixed(2));          /* the dark closes in and the shape behind grows as it slows */
+      if (at !== last) { last = at; cards.forEach((c, i) => c.classList.toggle('lit', i === at % n)); star.src = face(list[at % n].look); stage.classList.remove('tick'); void stage.offsetWidth; stage.classList.add('tick'); wake();
+        beep(420 + k * 500, 300 + k * 300, 0.07, 'square', 0.07); if (k > 0.6) boom(0.1 + (k - 0.6) * 0.5); }          /* each step heavier than the last */
+      if (k >= 1) { clearInterval(rolling); cards[winner].classList.add('won'); el.roll.classList.add('done'); star.src = face(list[winner].look);
+        const mine2 = list[winner].name === 'you' || list[winner].me || (Party.on && list[winner].name === Party.myName());
+        el.roll.querySelector('h2').textContent = mine2 ? tr('YOU ARE THE GORILLA') : tr('{0} IS THE GORILLA', label(list[winner].name).toUpperCase()); el.roll.querySelector('p').textContent = '';
+        boom(0.8); setTimeout(() => boom(0.5), 260); setTimeout(() => boom(0.6), 520); Music.roar(1, 1.1); for (let i = 0; i < 4; i++) setTimeout(() => beep(260 + i * 180, 300 + i * 180, 0.2, 'square', 0.08), 700 + i * 110);
+        rolling = setTimeout(() => { rolling = null; if (done) done(); }, 2900); }
     }, 40);
   }
   /* work out who is in, draw the gorilla, then start. Solo: you and four computer players, all here already */

@@ -715,7 +715,7 @@ const muddy = (L, x, z) => { const d = Math.hypot(x, z), a = Math.atan2(z, x), t
 /* what sits on top of the walls and bushes along their feet, one kind per world */
 /* the hand-made thing in each corner of a stage. It fills the block core.js put there, so what you see is what you bump into */
 function landmark(s, th, x, z, y, b, R, L) {
-  const w = (b.x1 - b.x0) / 2, h = b.y1 - y, winter = Season.id === 'winter', SNOW = [0.93, 0.96, 1];
+  const w = b.mw, h = b.mh, winter = Season.id === 'winter', SNOW = [0.93, 0.96, 1];
   const box = (dx, dy, dz, sx, sy, sz, col, mat) => s.box([x + dx, y + dy, z + dz], [sx, sy, sz], col, mat || 0);
   const ball = (dx, dy, dz, rx, ry_, rz_, col, mat) => s.blob([x + dx, y + dy, z + dz], [rx, ry_, rz_], col, mat || 0, 10, 7);
   const rod = (a, c, r0, r1, col, mat) => s.limb([x + a[0], y + a[1], z + a[2]], [x + c[0], y + c[1], z + c[2]], r0, r1, col, mat || 0, 8);
@@ -797,6 +797,7 @@ function buildWorld(L) {
     if (b.plank || b.made) return;          /* these come and go: drawn as they are, each frame */
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, k = b.kind;
     const body = (col, mat, lid) => { s.box([cx, (b.y0 + b.y1 - lid) / 2, cz], [w, b.y1 - lid - b.y0, d], col, mat); };
+    if (k === 'hidden') return;          /* solid, drawn as part of something else */
     if (k === 'mark') { landmark(s, th, cx, cz, Arena.height(L, cx, cz), b, R, L); return; }
     if (Season.id === 'winter' && th !== 'volcano' && k !== 'house' && k !== 'roof') { const white = [0.93, 0.96, 1]; s.box([cx, b.y1 + 0.04, cz], [w * 0.82, 0.1, d * 0.82], white, 0); for (let i = 0; i < 5; i++) s.blob([cx + (R() - 0.5) * w * 0.7, b.y1 + 0.05, cz + (R() - 0.5) * d * 0.7], [0.5 + R() * 0.5, 0.16 + R() * 0.14, 0.5 + R() * 0.5], white, 0, 7, 4); }
     const cap = (col, mat, thick, lip) => s.box([cx, b.y1 - thick / 2, cz], [w + lip, thick, d + lip], col, mat);
@@ -1202,6 +1203,18 @@ function pad(dt) {
     if (is) { if (HUI && HUI.key({ code, preventDefault() {}, repeat: false, target: null }, code)) continue; keys[code] = tapped[code] = true; if (code === 'KeyE') doEmote(); } else keys[code] = false;
   }
 }
+/* one thing going wrong must never stop the picture: note it (small red line, and kept for later) and carry on */
+const seenBroken = new Set();
+function crashed(where, e) {
+  const m = where + ': ' + (e && e.message || e); if (seenBroken.has(m)) return; seenBroken.add(m); console.error(e);
+  const at = String(e && e.stack || '').split('\n').slice(0, 3).join(' ').replace(/https?:\/\/[^ )]*\//g, '');
+  try { localStorage.setItem('bh_err', m + ' | ' + at); } catch (x) { /* storage blocked */ }
+  let box = document.getElementById('err'); if (!box) { box = document.createElement('div'); box.id = 'err'; box.style.cssText = 'position:fixed;left:6px;bottom:2px;z-index:99;max-width:70vw;font:10px monospace;color:#ff8a7a;background:#000b;padding:2px 5px;pointer-events:none'; document.body.appendChild(box); }
+  box.textContent = m + ' | ' + at;
+}
+const safe = (where, fn) => { try { fn(); } catch (e) { crashed(where, e); } };
+/* if the graphics card drops us, start again rather than sit on a dead picture */
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); try { localStorage.setItem('bh_err', 'graphics lost'); if (Date.now() - (+sessionStorage.getItem('bh_lost') || 0) < 60000) return; sessionStorage.setItem('bh_lost', Date.now()); } catch (x) { /* storage blocked */ } setTimeout(() => location.reload(), 800); });
 function tick(dt, quiet) {
   pad(dt); if (HUI) dt *= HUI.slow(dt);
   { const boot = document.getElementById('boot'); if (boot) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 500); } }
@@ -1212,15 +1225,15 @@ function tick(dt, quiet) {
     const v = G.p.vel, s = Math.hypot(v[0], v[2]);
     if (s > 4) { const behind = Math.atan2(-v[0], -v[2]), gap = Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)); if (Math.abs(gap) < 2.4) yaw += gap * (1 - Math.exp(-(G.p.sliding ? 2.6 : 1.3) * dt)); pitch = lerp(pitch, G.p.sliding ? -0.34 : -0.24, 1 - Math.exp(-1.2 * dt)); }
   }
-  while (acc >= M.tick) { acc -= M.tick; prev = G.p.pos.slice(); if (HUI) { if (!HUI.step(M.tick)) { tapped = {}; continue; } } else Arena.step(G, input(), M.tick);
+  acc = Math.min(acc, 0.25); while (acc >= M.tick) { acc -= M.tick; try { prev = G.p.pos.slice(); if (HUI) { if (!HUI.step(M.tick)) { tapped = {}; continue; } } else Arena.step(G, input(), M.tick);
     /* a sudden nudge (a step up, a corner) is drawn as a quick glide, never a blink */
     { const d = G.p.pos.map((v, i) => v - prev[i] - G.p.vel[i] * M.tick);
       if (G.p.grounded && Math.abs(G.p.pos[1] - Arena.height(G.L, G.p.pos[0], G.p.pos[2])) < 0.05) d[1] = 0;          /* walking up a hill is not a nudge, however steep */
       if (Math.hypot(d[0], d[2]) > 0.18 || d[1] > 0.18) { for (let i = 0; i < 3; i++) glide[i] = clamp(glide[i] - (i === 1 ? Math.max(0, d[i]) : d[i]), -1.2, 1.2); prev = G.p.pos.slice(); } }
-    for (let i = 0; i < 3; i++) glide[i] *= Math.exp(-14 * M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; }
+    for (let i = 0; i < 3; i++) glide[i] *= Math.exp(-14 * M.tick); tapped = {}; for (const e of G.events) react(e); G.events.length = 0; } catch (e) { crashed('step', e); G.events.length = 0; tapped = {}; prev = null; } }
   if (quiet) return;          /* catching up: the match moves on, nothing is drawn */
-  slideFx(dt);
-  emoteFx();
+  safe('slide', () => slideFx(dt));
+  safe('emote', emoteFx);
   /* the camera comes round to the front to watch, unless you are steering it */
   if (emote && view === 3 && looked > 0.5) { const front = shown.face + Math.PI, gap = Math.atan2(Math.sin(front - yaw), Math.cos(front - yaw)), k = 1 - Math.exp(-3 * dt); yaw += gap * k; pitch = lerp(pitch, -0.12, k); }
   { const q = G.p, fastNow = Math.hypot(q.vel[0], q.vel[2]), beat = Math.floor(q.stride / Math.PI);
@@ -1234,12 +1247,13 @@ function tick(dt, quiet) {
   for (let i = trail.length - 1; i >= 0; i--) if ((trail[i].t += dt) > 2.2) trail.splice(i, 1);
   for (let i = fx.length - 1; i >= 0; i--) { const q = fx[i]; q.t += dt; if (q.t > q.life) { fx.splice(i, 1); continue; } q.v[1] -= (q.kind === 'dust' ? 2 : 14) * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; }
   const a = acc / M.tick, p = prev ? Object.assign({}, G.p, { pos: G.p.pos.map((v, i) => lerp(prev[i], v, a) + glide[i]) }) : G.p;
-  if (HUI) HUI.frame(dt);
+  if (HUI) safe('screen', () => HUI.frame(dt));
   if (HUI && !HUI.aiming && document.pointerLockElement === canvas) document.exitPointerLock();          /* menus and results need the mouse back */
-  render(dt, HUI ? HUI.camera(p) : p);
+  safe('draw', () => render(dt, HUI ? HUI.camera(p) : p));
 }
-function frame(now) { if (((PHONE && HUI && HUI.inMenu) || LITE()) && now - last < 31) { requestAnimationFrame(frame); return; }          /* the menu runs at half rate and a smaller picture on a phone */
-  advance(now); pace(now); requestAnimationFrame(frame); }
+function frame(now) { requestAnimationFrame(frame);          /* asked for first: whatever happens below, the next one still comes */
+  if (((PHONE && HUI && HUI.inMenu) || LITE()) && now - last < 31) return;          /* the menu runs at half rate and a smaller picture on a phone */
+  safe('frame', () => { advance(now); pace(now); }); }
 /* a device that cannot keep up in a match draws a smaller picture until it can, and sharpens again when there is room */
 let ease = 1, paced = 0, paceAt = 0, spare = 0;
 function pace(now) {
