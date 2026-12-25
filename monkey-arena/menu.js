@@ -223,14 +223,13 @@ window.Menu = (() => {
     } else {
       h += '<p>' + T('One player is drawn as the giant gorilla. The chimps steal 10 bananas and carry them to their flag. The longer you go without being the gorilla, the better your odds.') + '</p><p>' + T('Red on the ground means move. Roll to dodge, jump a shockwave, slide between his legs.') + '</p><p>' + T('The bananas are at the top of the mountain. Climb up, then slide home. Watch out for rolling boulders and the mudslide.') + '</p><p>' + T('Every 20 seconds crates drop near the players. Walk into one for its power. Chimps take the wooden ones, the gorilla takes the dark ones.') + '</p><p>' + T('Before each round you pick 2 tools out of 50. Use them with keys 1 and 2 or by tapping them. They recharge.') + '</p><p>' + T('Chimps can stand by a knocked-out friend to get them up, jump on the gorilla from behind to steal his hat, hide in barrels and bushes, and throw peels (G). Z shouts where the gorilla is, X shouts for help.') + '</p><p>' + T('As the gorilla you can grab boulders and logs and throw them, flatten walls and thin trees with heavy blows, and follow footprints. When most bananas are gone you get a short second wind.') + '</p><p>' + T('There are 60 seasons, a new one every week. Each has its own game: throw things with B, or find ten hidden treats for coins.') + '</p><p>' + T('There are 400 different finds: 250 for chimps and 150 for the gorilla. Some give you a power, others are weapons or build things like walls, bounce pads and traps. They go into your 4 slots. Use one with keys 3-6 or by tapping it.') + '</p><p>' + T('As the gorilla, keep clicking for a three-hit combo. Right click cycles rock, triple rock and great slam. You can walk while you attack.') + '</p><p>' + T(PHONE ? 'Left thumb moves (push all the way to sprint). Right thumb looks. Buttons jump, slide, roll and emote.' : 'WASD move · SHIFT sprint · SPACE jump · CTRL slide · Q roll · E throw or emote · ENTER chat') + '</p><button data-a="main">' + T('BACK') + '</button>';
     }
-    const asked = window.Social && Social.invite;
     const typing = document.activeElement && document.activeElement.id === 'dm';
     if (page !== 'locker') { preview = {}; picked = null; }
     el.classList.toggle('shop', page === 'locker');
     const grid = el.querySelector('.shopgrid'), was = grid && [grid.dataset.k, grid.scrollTop];
     const at = shownPage === page ? el.scrollTop : 0; if (shownPage !== page) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }          /* a new page eases in; the same page redrawn stays still */
     shownPage = page;
-    el.innerHTML = (asked && !Party.on ? '<div class="invite"><b>' + T('{0} INVITED YOU', asked.from) + '</b><div class="line"><button data-a="yes">' + T('JOIN') + '</button><button data-a="no">' + T('DECLINE') + '</button></div></div>' : '') + h + (msg ? '<p class="warn">' + T(msg) + '</p>' : '');
+    el.innerHTML = h + (msg ? '<p class="warn">' + T(msg) + '</p>' : '');
     el.scrollTop = at; const after = el.querySelector('.shopgrid'); if (after && was && after.dataset.k === was[0]) after.scrollTop = was[1]; if (after) paintCards(after); const box_ = el.querySelector('.talk'); if (box_) box_.scrollTop = box_.scrollHeight; if (typing) { const i = el.querySelector('#dm'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   }
   /* on a phone: go full screen and stay sideways, where the phone allows it (iPhones do not) */
@@ -299,7 +298,6 @@ window.Menu = (() => {
       const note = msg; await pals(); msg = note; return render();
     }
     if (a.startsWith('pinv:')) { try { await Social.send(a.slice(5), Party.code); msg = 'Invite sent'; } catch (e) { msg = e.message; } return render(); }
-    if (a === 'yes' || a === 'no') { const q = Social.invite; Social.clearInvite(); if (a === 'yes' && q) { code = q.code; page = 'friends'; fill(); return room(false); } return render(); }
     if (a === 'rooms') { page = 'rooms'; render(); try { await Social.look(); } catch (e) { msg = e.message; } return render(); }
     if (a.startsWith('rjoin:')) { Social.stopLooking(); page = 'friends'; busy = true; msg = ''; render(); fill(); try { await Party.open(a.slice(6), false, true); busy = false; } catch (e) { Party.leave(); busy = false; msg = e.message; } return render(); }
     if (a === 'public') { Party.random = !Party.random; Party.nick = Party.nick || nickFor(Party.me); document.body.classList.toggle('randoms', Party.random); try { await Social.open(Party.random); } catch (e) { msg = e.message; } Party.roster(); return render(); }
@@ -348,6 +346,24 @@ window.Menu = (() => {
     render();
   }
   function close() { stopFinding(); msg = ''; busy = false; }
+  /* a friend's invite: asked wherever you are, in the menu or in the middle of a match */
+  let invbox = null, invShown = null, heardAt = 0;
+  function invitePop() {
+    if (!window.Social) return;
+    if (Acc.name && Date.now() > heardAt) { heardAt = Date.now() + 15000; Social.listen(); }          /* (does nothing while the line is up) */
+    const q = Social.invite, want = q && !(Party.on && Party.code === q.code) ? q : null;
+    if (want === invShown) return; invShown = want;
+    if (!want) { if (invbox) invbox.style.display = 'none'; return; }
+    if (!invbox) { invbox = document.createElement('div'); invbox.id = 'invitebox'; document.body.appendChild(invbox); invbox.addEventListener('pointerdown', e => e.stopPropagation()); invbox.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button'); if (b) answerInvite(b.dataset.y === '1'); }); }
+    invbox.innerHTML = '<b>' + T('{0} INVITED YOU', want.from) + '</b>' + (!HeistUI.inMenu || Party.on ? '<small>' + T('Joining leaves what you are doing now.') + '</small>' : '') + '<div><button data-y="1">' + T('YES') + '</button><button data-y="0">' + T('NO') + '</button></div>';
+    invbox.style.display = 'flex'; if (document.pointerLockElement) document.exitPointerLock(); beep(900, 1400, 0.2, 'square', 0.09);
+  }
+  function answerInvite(yes) {
+    const q = invShown; Social.clearInvite(); invitePop(); if (!yes || !q) return;
+    stopFinding(); if (!HeistUI.inMenu) HeistUI.toMenu(); else if (Party.on) HeistUI.leaveRoom();
+    open(); code = q.code; page = 'friends'; fill(); room(false);
+  }
+  setInterval(invitePop, 500);
   addEventListener('DOMContentLoaded', () => {
     const el = box();
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.a) { wake(); beep(520, 700, 0.07, 'square', 0.04); click(b.dataset.a); } });

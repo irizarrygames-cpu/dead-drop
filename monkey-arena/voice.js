@@ -1,18 +1,18 @@
 'use strict';
-/* voice chat: only between people on each other's friend list, only while they are in a match together, never in a room
-   open to strangers. The microphone stays off until you press the button. Sound goes straight from one device to the
-   other and is not recorded. The messages that set it up go through the room like everything else. */
+/* voice chat: only in a private room (one you get into with its code or an invite), only while in a match, never with
+   randoms and never in a room open to anyone. The microphone stays off until you press the button, and anyone can be
+   muted. Sound goes straight from one device to the other and is not recorded. The messages that set it up go through
+   the room like everything else. */
 window.Voice = (() => {
   const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
   let stream = null, mic = false, asking = false;
   const peers = new Map();          /* id -> { pc, audio } */
   const tidings = [];          /* what the player should be told */
 
-  const friendNames = () => (window.Social ? Social.list.filter(f => f.status === 'accepted').map(f => f.name.toLowerCase()) : []);
   const inMatch = () => typeof HeistUI !== 'undefined' && !HeistUI.inMenu && HeistUI.started;
   const roomOk = () => Party.on && !Party.random && inMatch() && !!(window.Menu && Menu.Acc.name);
   const nameOf = id => (Party.members().find(m => m.id === id) || Party.others.find(m => m.id === id) || { name: Party.nameOf(id) }).name;
-  const allowed = id => { if (!roomOk() || id === Party.me) return false; const n = String(nameOf(id) || '').toLowerCase(); return friendNames().includes(n); };
+  const allowed = id => roomOk() && id !== Party.me && everyone().includes(id);          /* in this room with you */
   const everyone = () => (Party.host || !Party.others.length ? Party.members() : Party.others).map(m => m.id);
   const friendsHere = () => (roomOk() ? everyone().filter(allowed) : []);
   const tell = (to, more) => { const d = Object.assign({ t: 'vc', to, who: Party.me }, more); if (Party.host) Party.send(d, to); else Party.send(d); };
@@ -68,9 +68,9 @@ window.Voice = (() => {
   /* the mic button. Returns a word on what went wrong, or '' */
   async function toggle() {
     if (mic) { mic = false; if (stream) stream.getAudioTracks().forEach(t => { t.enabled = false; }); return ''; }
-    if (!Party.on || Party.random) return 'Voice chat is only for rooms with friends';
+    if (!Party.on || Party.random) return 'Voice chat is only for rooms with a code';
     if (!Menu.Acc.name) return 'Sign in to use voice chat';
-    if (!friendsHere().length) return 'No friends from your list are in this match';
+    if (!friendsHere().length) return 'Nobody else is in this room';
     if (asking) return '';
     try { ears = ears || new AudioContext(); ears.resume(); if (!guard) guard = setInterval(hush, 40); for (const p of peers.values()) if (!p.ear && p.audio) listenTo(p, p.audio.srcObject); } catch (e) { /* no guard here */ }
     if (!stream) {
