@@ -565,7 +565,7 @@ window.HeistUI = (() => {
   /* the gorilla's time at the bananas, in words, with a bar: filling red inside, emptying green while he stays out */
   function ringBar() {
     const box = $('ring'), g = H.gorilla, on = started && !inMenu && !cine && H.phase === 'play' && g.camp > 0.05 && g.state !== 'flung';
-    box.style.display = on ? 'block' : 'none'; if (!on) return;
+    box.style.display = text ? 'block' : 'none'; if (!on) return;
     const inside = Math.hypot(g.pos[0], g.pos[2]) < Heist.RING.r, left = Math.max(0, Math.ceil(Heist.RING.stay - g.camp)), away = Math.max(0, Math.ceil(Heist.RING.away - g.outside));
     const text = inside ? tr(kong() ? 'GET OUT OF THE YELLOW CIRCLE! LAUNCH IN {0}' : 'GORILLA GETS LAUNCHED IN {0}', left) : tr(kong() ? 'STAY OUT {0} MORE SECONDS TO RESET' : 'GORILLA MUST STAY OUT {0} MORE SECONDS', away);
     if (box.firstChild.textContent !== text) box.firstChild.textContent = text;
@@ -786,16 +786,15 @@ window.HeistUI = (() => {
       return '<button data-k="' + k + '"' + (left > 0 || g.stam < (Heist.GKEYS.cost[k] || 0) ? ' class="wait"' : '') + '><s style="height:' + Math.min(100, part) + '%"></s><u>' + (i + 1) + '</u><i style="--ic:var(--ic-' + ic + ')"></i><b>' + tr(name) + '</b>' + (left > 0 ? '<em>' + left + '</em>' : '') + '</button>'; }).join('');
     if (text === barText) return; barText = text; box.innerHTML = text; box.style.display = on ? 'flex' : 'none'; document.body.classList.toggle('barred', !!on);
   }
-  const HOW_CHIMP = [['WASD', 'MOVE'], ['SPACE', 'JUMP'], ['SHIFT', 'SPRINT'], ['C', 'SLIDE'], ['Q', 'ROLL'], ['E', 'EMOTE'], ['CLICK', 'THROW'], ['G', 'PEEL'], ['B', 'SPLASH'], ['Z', 'GORILLA HERE!'], ['X', 'HELP!'], ['1 2', 'TOOLS'], ['3-6', 'CRATE FINDS'], ['T', 'CHAT']];
   let howText = '', fine = null;
   function howto() {
     const box = $('howto'); if (!fine) fine = matchMedia('(pointer: coarse)');
     const on = started && H.phase === 'play' && !cine && !inMenu && !fine.matches;
     attackBar(on && kong());
     let text = '';
-    if (on) text = (kong() ? HOW_KONG : HOW_CHIMP).map(([k, what, cd]) => { const left = cd && kong() ? Math.ceil(H.gorilla.cds[cd]) : 0; return '<div' + (left > 0 ? ' class="wait"' : '') + '><span>' + tr(what) + (left > 0 ? ' ' + left + 's' : '') + '</span><b>' + k + '</b></div>'; }).join('');
+    if (on && kong()) text = HOW_KONG.map(([k, what, cd]) => { const left = cd ? Math.ceil(H.gorilla.cds[cd]) : 0; return '<div' + (left > 0 ? ' class="wait"' : '') + '><span>' + tr(what) + (left > 0 ? ' ' + left + 's' : '') + '</span><b>' + k + '</b></div>'; }).join('');
     if (text === howText) return; howText = text; box.innerHTML = text; box.style.display = on ? 'block' : 'none';
-    $('left').style.bottom = on ? box.offsetHeight + 16 + 'px' : '';
+    $('left').style.bottom = text ? box.offsetHeight + 16 + 'px' : '';
   }
   function key(e, code) {
     code = code || e.code;
