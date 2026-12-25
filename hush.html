@@ -36,14 +36,28 @@ var HUSH = (function () {
     { name: 'The Drowned Cells', half: [
       '###############', '#......#......U', '#......#.......', '#..U...#...B...', '#......#.......', '###..#####..###', '#..............',
       '#..~~~.........', '#..~~~..##..##.', '#.......#U.....', '#..B....#......', '#.......#......', '#..~~~..#U.....', '#..~~~..##..##.',
-      '#..............', '###..#####..###', '#......#.......', '#..U...#...B...', '#......#.......', '#......#......U', '#..............', '###############'] }
+      '#..............', '###..#####..###', '#......#.......', '#..U...#...B...', '#......#.......', '#......#......U', '#..............', '###############'] },
+    { name: 'The Keepers\' Library', half: [
+      '###############', '#..............', '#.###.###.###..', '#..U...........', '#.###.###.###..', '#.............B', '#.###.###.###..',
+      '#..............', '#..B......U....', '#.####.####....', '#..............', '#.####.####..##', '#..B......U....', '#..............',
+      '#.###.###.###..', '#.............B', '#.###.###.###..', '#..U...........', '#.###.###.###..', '#..............', '#..............', '###############'] },
+    { name: 'The Bell Roots', half: [
+      '###############', '#.....#........', '#..U..#...##...', '#.........##...', '###............', '#....P....~~~..', '#..........~~..',
+      '#..###..B......', '#..#U......P...', '#..#...........', '#.......###...B', '#.......###....', '#..#...........', '#..#U......P...',
+      '#..###..B......', '#..........~~..', '#....P....~~~..', '###............', '#.........##...', '#.....#...##..U', '#..............', '###############'] },
+    { name: 'The Drowned Village', half: [
+      '###############', '#~~............', '#~..####...###.', '#...#..#...#U..', '#...#U.....#...', '#...##.#...###.', '#..............',
+      '#.~~~.....B....', '#.~~~..###...~~', '#......#U#...~~', '#..B...#.....~~', '#............~~', '#.####....##...', '#.#..#....#U...',
+      '#.#U......#....', '#.##.#....##...', '#........B.....', '#..~~~.........', '#..~~~....~~~..', '#.........~~~..', '#..............', '###############'] }
   ];
   var RULES = [
     { id: 'still', name: 'A still night', text: 'Nothing strange. Keep your voice down.' },
     { id: 'flood', name: 'The water is up', text: 'Every splash carries far.' },
     { id: 'twins', name: 'It brought its young', text: 'A second, smaller listener.' },
     { id: 'keen', name: 'No wind at all', text: 'It hears much further tonight.' },
-    { id: 'gusts', name: 'A storm outside', text: 'The lantern keeps guttering.' }
+    { id: 'gusts', name: 'A storm outside', text: 'The lantern keeps guttering.' },
+    { id: 'toll', name: 'The bells are loose', text: 'Bells ring by themselves. It goes to them.' },
+    { id: 'thick', name: 'A heavy mist', text: 'Your light does not reach far.' }
   ];
   var TREASURE = {
     piece: { v: 1 }, coins: { v: 6 }, gem: { v: 10 }, idol: { v: 24, curse: 'ticks' }, mask: { v: 30, curse: 'giggles' }, crown: { v: 36, curse: 'shines' }
@@ -56,7 +70,15 @@ var HUSH = (function () {
     { temple: 1, rule: 'keen',  quota: 90,  pace: .96, piece: 'key' },
     { temple: 2, rule: 'twins', quota: 90,  pace: .96, piece: 'lid' },
     { temple: 2, rule: 'flood', quota: 100, pace: 1,   piece: 'dancer' },
-    { temple: 0, rule: 'still', quota: 100, pace: 1,   piece: null }
+    { temple: 0, rule: 'still', quota: 100, pace: 1,   piece: null, final: true },
+    // act two: the warden
+    { temple: 3, rule: 'still', quota: 80,  pace: .92, piece: 'shoe', warden: true },
+    { temple: 3, rule: 'toll',  quota: 90,  pace: .96, piece: 'drawing', warden: true },
+    { temple: 4, rule: 'thick', quota: 90,  pace: .98, piece: 'horse', warden: true },
+    { temple: 4, rule: 'toll',  quota: 100, pace: 1,   piece: 'ribbon', warden: true },
+    { temple: 5, rule: 'flood', quota: 100, pace: 1.02, piece: 'candle', warden: true },
+    { temple: 5, rule: 'thick', quota: 110, pace: 1.02, piece: 'rope', warden: true },
+    { temple: 4, rule: 'twins', quota: 100, pace: 1,   piece: null, final: true, warden: true }
   ];
   function ready(G) { return G.banked >= G.quota && (!G.night || G.final || G.pieceHome); }
   var NAMES = ['Moth', 'Bramble', 'Wick', 'Pip', 'Vesper', 'Nettle', 'Quill', 'Soot'];
@@ -148,7 +170,7 @@ var HUSH = (function () {
       banked: 0, quota: 0, gust: 0, gustTimer: 20, R: rand, traitor: -1, noiseId: 0, noises: [],
       exit: center(2, 20)
     };
-    G.night = night ? opts.night : 0; G.final = G.night === NIGHTS.length; G.pieceHome = false; G.pace = night ? night.pace : 1; G.ending = '';
+    G.night = night ? opts.night : 0; G.final = !!(night && night.final); G.pieceHome = false; G.pace = night ? night.pace : 1; G.ending = '';
     var n = humans.length + bots, names = NAMES.slice().sort(function () { return rand() - .5; });
     for (var i = 0; i < n; i++) {
       var p = center(2 + i % 3, 20 - (i / 3 | 0));
@@ -179,6 +201,8 @@ var HUSH = (function () {
     var far = m.floor.map(function (f) { return center(f[0], f[1]); }).filter(function (c) { return dist(c, G.exit) > 1500; });
     G.monsters.push(beast(far[(rand() * far.length) | 0], 1));
     if (rule === 'twins') G.monsters.push(beast(far[(rand() * far.length) | 0], .62));
+    if (night && night.warden) { G.monsters[0].warden = true; G.monsters[0].size = 1.14; }
+    G.tollTimer = 12;
     var roll = opts.traitor == null ? (n >= 3 && rand() < .34) : opts.traitor;
     if (roll) G.traitor = (rand() * n) | 0;
     return G;
@@ -378,6 +402,10 @@ var HUSH = (function () {
     if (G.over) return;
     G.t += dt;
     G.gust = Math.max(0, G.gust - dt);
+    if (G.rule === 'toll') { // a bell somewhere rings on its own and drags it across the temple
+      G.tollTimer -= dt;
+      if (G.tollTimer <= 0) { G.tollTimer = 14 + G.R() * 12; var f = G.m.floor[(G.R() * G.m.floor.length) | 0], at = center(f[0], f[1]); G.noises.length = 0; G.toys.push({ kind: 'bell', x: at.x, y: at.y, vx: 0, vy: 0, fly: 0, t: 3.4, next: .1, who: -1 }); ev(G, { e: 'toll', x: at.x, y: at.y }); }
+    }
     if (G.rule === 'gusts') { G.gustTimer -= dt; if (G.gustTimer <= 0) { G.gustTimer = 18 + G.R() * 14; G.gust = 4; ev(G, { e: 'gust' }); } }
     G.noises.length = 0;
     var i, p;
@@ -1025,7 +1053,6 @@ function drawPeek(q, x, y, a) {
 }
 
 function label(t, x, y, col, size, align) {
-  if (pixelPass) { words.push({ args: [t, x, y, col, size, align], m: X.getTransform(), al: X.globalAlpha }); return; }
   X.font = 'bold ' + size + 'px ' + FONT; X.textAlign = align || 'center'; X.textBaseline = 'middle';
   X.lineJoin = 'round'; X.lineWidth = Math.max(3, size * .2); X.strokeStyle = 'rgba(4,6,14,.92)';
   X.strokeText(t, x, y); X.fillStyle = col; X.fillText(t, x, y);
@@ -1538,7 +1565,7 @@ function startNight(game) {
 function announce() {
   var r = HUSH.RULES.filter(function (q) { return q.id === G.rule; })[0];
   banner = { text: G.m.name, sub: r.name + '. ' + r.text, t: 4, col: '#ffd58a' };
-  if (G.night) banner = { text: 'Night ' + G.night + ': ' + TALES[G.night - 1].name, sub: G.final ? 'Let her hear it, or take the gold' : r.text, t: 4, col: '#ffd58a' };
+  if (G.night) banner = { text: 'Night ' + G.night + ': ' + TALES[G.night - 1].name, sub: G.final ? (G.night > 7 ? 'Say his name, or leave' : 'Let her hear it, or take the gold') : r.text, t: 4, col: '#ffd58a' };
   if (G.traitor === me) pops.push({ x: mine().x, y: mine().y - 120, text: 'You are the TRAITOR', col: '#ff6b7d', t: 5, size: 26 });
 }
 function play() { wake(); if (Net.on) Net.leave(); roomStory = true; startNight(HUSH.create({ bots: friendsN })); if (seenHelp()) { mode = 'play'; announce(); } else mode = 'help'; }
@@ -1614,13 +1641,14 @@ function events(list) {
       spray(e.x, e.y, 26, 280, '#c08a60', 6, 620, .8); spray(e.x, e.y, 12, 120, 'rgba(200,190,180,.6)', 8, 0, .7); decals.push({ x: e.x, y: e.y, t: 20, kind: 'shards' });
       if (playing) { hiss(.35, .6 * v, 5000, 'highpass'); tone(180, .2, 'square', .2 * v, .4); shake = Math.max(shake, .25 * v); }
     } else if (e.e === 'lamp' || e.e === 'drop') { spray(e.x, e.y - 20, 14, 130, '#ffc766', 3.5, 0, .5, 1); if (playing) { tone(e.e === 'lamp' ? 420 : 300, .25, 'triangle', .14 * v, e.e === 'lamp' ? 1.8 : .6); hiss(.2, .1 * v, 3000, 'highpass'); } }
+    else if (e.e === 'toll') { if (playing) { var tv = .2 + .8 * vol(e.x, e.y, 1600); [196, 392, 587].forEach(function (f, n) { tone(f, 2.4 - n * .5, 'sine', tv * (.3 - n * .08), .99); }); pops.push({ x: e.x, y: e.y - 60, text: 'DONG', col: '#ffd58a', t: 1.6, size: 30 }); } }
     else if (e.e === 'gust') { if (playing) { hiss(3.5, .3, 300, 'bandpass', 1100); banner = { text: 'THE WIND', sub: 'The flame shrinks', t: 2, col: '#bfe6ff' }; } }
     else if (e.e === 'out') { flyers.push({ kind: 'out', i: e.i, x: e.x, y: e.y, t: 1.1, max: 1.1 }); spray(e.x, e.y - 20, 30, 200, '#8fffcf', 4, -60, 1, 1); if (self) { SFX.bank(); banner = { text: 'YOU ARE OUT', sub: 'Watch the others', t: 3, col: '#8fffcf' }; } }
-    else if (e.e === 'piece') { if (playing) { pops.push({ x: e.x, y: e.y - 90, text: 'MUSIC BOX PART SAFE', col: '#9fe8ff', t: 2.5, size: 22 }); [1047, 1319, 1568, 2093].forEach(function (f, n) { tone(f, .5, 'sine', .14, 1, n * .22); }); } }
+    else if (e.e === 'piece') { if (playing) { pops.push({ x: e.x, y: e.y - 90, text: G.night > 7 ? 'KEEPSAKE SAFE' : 'MUSIC BOX PART SAFE', col: '#9fe8ff', t: 2.5, size: 22 }); [1047, 1319, 1568, 2093].forEach(function (f, n) { tone(f, .5, 'sine', .14, 1, n * .22); }); } }
     else if (e.e === 'lullaby') { [784, 988, 1175, 988, 784, 880, 1047, 880, 659, 784].forEach(function (f, n) { tone(f, .9, 'sine', .2, 1, n * .42); tone(f / 2, 1.1, 'triangle', .06, 1, n * .42); }); }
     else if (e.e === 'over' && (playing || mode === 'help')) {
       mode = 'over';
-      if (Net.on && !Net.host() && G.night && G.result === 'win' && !G.final) { storyNight = Math.min(7, G.night + 1); saveStory(); }
+      if (Net.on && !Net.host() && G.night && G.result === 'win' && !G.final) { storyNight = Math.min(14, G.night + 1); saveStory(); }
       var won = G.traitor === me ? G.result === 'lose' : G.result === 'win';
       if (won) { wins++; try { localStorage.setItem('hush_wins', wins); } catch (x) {} SFX.bank(); } else SFX.die();
     }
@@ -1699,6 +1727,10 @@ function drawBeast(b, fit) {
   var hx2 = b.fx * (30 + reach) + (close ? 0 : Math.sin(clock * 1.3) * 4), hy2 = -30 + b.fy * 14 + sniff + (b.eat > 0 && !close ? Math.abs(Math.sin(clock * 9)) * 7 : 0);
   X.translate(hx2, hy2);
   if (!close) X.rotate(b.state === 'listen' ? Math.sin(clock * 1.9) * .28 : Math.sin(clock * 1.1) * .07);
+  if (b.warden) { // the elder keeper's crown of candles
+    for (k = -3; k <= 3; k++) { var chx = k * 11, chy = -38 - (3 - Math.abs(k)) * 3; X.fillStyle = '#d8ceb4'; X.strokeStyle = '#010406'; X.lineWidth = 2; X.fillRect(chx - 3.5, chy - 20, 7, 20); X.strokeRect(chx - 3.5, chy - 20, 7, 20); flame(chx, chy - 22, 4, k + 7); }
+    X.fillStyle = '#8a2430'; X.fillRect(-36, -40, 72, 7); X.strokeRect(-36, -40, 72, 7);
+  }
   // whiskers that taste the air
   X.strokeStyle = 'rgba(236,231,218,.55)'; X.lineWidth = 2;
   for (side = -1; side <= 1; side += 2) for (k = 0; k < 3; k++) { X.beginPath(); X.moveTo(side * 18, 12 + k * 6); X.quadraticCurveTo(side * 46, 8 + k * 12 + Math.sin(clock * 5 + k + side) * 7, side * (64 - k * 4), 20 + k * 15 + Math.sin(clock * 4 + k * 2) * 9); X.stroke(); }
@@ -1725,7 +1757,10 @@ function drawBeast(b, fit) {
 var PAL = [
   { floor: '#12322a', deep: '#04100c', leaf: ['#0d2f20', '#1a4f2e', '#2f7a3c', '#62ad4c', '#a9dc72'], stone: ['#2c5a48', '#16362c', '#081c16'], glow: '#a6ffa0', dark: '3,14,10' },
   { floor: '#38241a', deep: '#140a06', leaf: ['#341810', '#5e2a14', '#94481a', '#cd7c28', '#f4c060'], stone: ['#73503a', '#452c22', '#22130f'], glow: '#ffc46a', dark: '17,8,6' },
-  { floor: '#122a46', deep: '#040b18', leaf: ['#0a1d36', '#123858', '#1d5c7e', '#38919f', '#8fdcd2'], stone: ['#2f5578', '#183252', '#0a182c'], glow: '#8fe4ff', dark: '4,10,24' }
+  { floor: '#122a46', deep: '#040b18', leaf: ['#0a1d36', '#123858', '#1d5c7e', '#38919f', '#8fdcd2'], stone: ['#2f5578', '#183252', '#0a182c'], glow: '#8fe4ff', dark: '4,10,24' },
+  { floor: '#2c1e3a', deep: '#0e0716', leaf: ['#22102f', '#3d1d52', '#62327a', '#9a5caa', '#e0a8e8'], stone: ['#5d477a', '#362850', '#1a1028'], glow: '#d9a6ff', dark: '13,6,20' },
+  { floor: '#341a20', deep: '#12060a', leaf: ['#2c0c14', '#52141f', '#862430', '#c44a48', '#f29a80'], stone: ['#70424a', '#43262e', '#200f15'], glow: '#ff9a86', dark: '18,5,9' },
+  { floor: '#22303a', deep: '#0a1116', leaf: ['#1c2a2c', '#334a48', '#547068', '#8aa598', '#d2e2cc'], stone: ['#5c6e7c', '#364550', '#1a232b'], glow: '#d8f0ff', dark: '9,14,20' }
 ];
 var PGLOW = PAL.map(function (p) { return glowSprite(p.glow); });
 // a clump of small leaves, lit from above: stamped thousands of times
@@ -1797,6 +1832,12 @@ function decorate(x, m, props) {
     for (k = 0; k < 16; k++) { x.rotate(TAU / 16); poly(x, [44, -20, 190 + (k % 2) * 50, 0, 44, 20], k % 2 ? 'rgba(214,166,70,.3)' : 'rgba(214,166,70,.18)'); }
     x.strokeStyle = 'rgba(232,192,110,.55)'; x.lineWidth = 6; [46, 120, 250].forEach(function (r) { x.beginPath(); x.arc(0, 0, r, 0, TAU); x.stroke(); });
     x.restore();
+  } else if (m.index === 3) { // library: fallen books
+    for (i = 0; i < 46; i++) { var bk = m.floor[(R() * m.floor.length) | 0]; x.save(); x.translate((bk[0] + R()) * T, (bk[1] + R()) * T); x.rotate(R() * 6); x.fillStyle = ['#7a3450', '#3d5a7a', '#6a5a30', '#4a7060'][(R() * 4) | 0]; x.fillRect(-13, -9, 26, 18); x.strokeStyle = INK; x.lineWidth = 2; x.strokeRect(-13, -9, 26, 18); x.fillStyle = '#d8d0b8'; x.fillRect(-10, 5, 22, 3); x.restore(); }
+  } else if (m.index === 4) { // bell roots: thick roots across the floor
+    for (i = 0; i < 26; i++) { var rx = R() * W * T, ry = R() * H * T; x.beginPath(); x.moveTo(rx, ry); x.bezierCurveTo(rx + (R() - .5) * 260, ry + (R() - .5) * 260, rx + (R() - .5) * 260, ry + (R() - .5) * 260, rx + (R() - .5) * 380, ry + (R() - .5) * 380); x.strokeStyle = INK; x.lineWidth = 12 + R() * 8; x.stroke(); x.strokeStyle = '#4a2a30'; x.lineWidth = x.lineWidth - 6; x.stroke(); }
+  } else if (m.index === 5) { // village: broken floorboards of drowned houses
+    for (i = 0; i < 70; i++) { var pl = m.floor[(R() * m.floor.length) | 0]; x.save(); x.translate((pl[0] + R()) * T, (pl[1] + R()) * T); x.rotate((R() - .5) * 1.6); x.fillStyle = '#3f342c'; x.fillRect(-34, -6, 68, 12); x.strokeStyle = INK; x.lineWidth = 2; x.strokeRect(-34, -6, 68, 12); x.restore(); }
   } else { // cells: iron grates in the floor
     [[-200, -200], [200, -200], [-200, 200], [200, 200], [0, 0]].forEach(function (q) {
       var gx = mx + q[0], gy = my + q[1];
@@ -1810,7 +1851,7 @@ function decorate(x, m, props) {
     if (wall(cx, cy) && !HUSH.solid(m, cx, cy + 1) && cy < H - 1) { // the face of a wall can carry things
       k = R();
       if (k < .1) { // a torn banner
-        var bc = ['#8a2a48', '#4f7040', '#2f4f8a'][m.index];
+        var bc = ['#8a2a48', '#4f7040', '#2f4f8a', '#6a3a8a', '#8a2a2a', '#5a7080'][m.index];
         poly(x, [px2 + 24, py2 + 34, px2 + 56, py2 + 34, px2 + 56, py2 + 92, px2 + 48, py2 + 82, px2 + 40, py2 + 98, px2 + 32, py2 + 80, px2 + 24, py2 + 90], bc, 4);
         line([px2 + 18, py2 + 34, px2 + 62, py2 + 34], 6, INK); line([px2 + 18, py2 + 34, px2 + 62, py2 + 34], 3, '#d9a441');
         x.strokeStyle = 'rgba(236,231,218,.65)'; x.lineWidth = 3; x.beginPath(); x.arc(px2 + 40, py2 + 56, 9, 0, TAU); x.stroke(); line([px2 + 40, py2 + 47, px2 + 40, py2 + 70], 3, 'rgba(236,231,218,.65)');
@@ -1908,7 +1949,7 @@ function paintTemple(m) {
   }
   if (m.index === 0) { x.fillStyle = 'rgba(128,34,58,.42)'; x.fillRect(MW / 2 - 60, T, 120, MH - 2 * T); x.strokeStyle = 'rgba(222,176,96,.45)'; x.lineWidth = 3; x.strokeRect(MW / 2 - 50, T + 10, 100, MH - 2 * T - 20); }
   x.globalAlpha = .34;
-  x.drawImage(RUINS[[3, 0, 2][m.index]], MW / 2 - 260, 10.5 * T - 270, 520, 520);
+  x.drawImage(RUINS[[3, 0, 2, 1, 3, 0][m.index]], MW / 2 - 260, 10.5 * T - 270, 520, 520);
   x.globalAlpha = 1;
   // water: the tiles melt into one dark pool with a stony, overgrown bank
   if (m.water.length) {
@@ -2011,7 +2052,7 @@ function canopy() {
   }
   return (temple.over = list);
 }
-var BOUGHS = [0, 1, 2].map(function (ti) {
+var BOUGHS = PAL.map(function (unused, ti) {
   return [0, 1, 2].map(function (n) {
     var c = mk(160, 160), x = c.getContext('2d'), R = seeded(900 + ti * 20 + n), i, CL = clumps(ti);
     for (i = 0; i < 22; i++) { var a = R() * TAU, d = Math.sqrt(R()) * 48, sz = 34 + R() * 34; x.drawImage(CL[(R() * CL.length) | 0], 80 + Math.cos(a) * d - sz / 2, 80 + Math.sin(a) * d * .8 - sz / 2, sz, sz); }
@@ -2093,6 +2134,7 @@ var lamp = { x: 0, y: 0, r: 0, poly: null }, self = { x: 0, y: 0, r: 0, poly: nu
 function path(c, pts) { c.beginPath(); c.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); }
 function lightUp() {
   var p = mine(), r = G.gust > 0 ? 150 : 430 + Math.sin(clock * 9) * 8 + Math.sin(clock * 23) * 4, f = fear();
+  if (G.rule === 'thick') r *= .62;
   if (flick > 0) r *= .28 + .25 * Math.abs(Math.sin(clock * 9));
   else if (f > .45) r *= 1 - (f - .45) * (.35 + .35 * Math.abs(Math.sin(clock * 6.5)));
   lamp.x = G.lantern.x; lamp.y = G.lantern.y; lamp.r = r; lamp.poly = polygon(lamp.x, lamp.y, r, 240);
@@ -2132,26 +2174,10 @@ function canSee(q) {
 }
 
 // ================= DRAWING =================
-var pix = mk(2, 2), PX = pix.getContext('2d'), MAIN = X, pixelPass = false, words = [];
-function pixelSize() { return Math.min(VW, VH) < 500 ? 2 : 3; }          // screen pixels per game pixel
-// draw something through the small canvas
-function pixelated(fn) {
-  var n = pixelSize(), w = Math.ceil(VW / n), h = Math.ceil(VH / n);
-  if (pix.width !== w || pix.height !== h) { pix.width = w; pix.height = h; }
-  PX.setTransform(1, 0, 0, 1, 0, 0); PX.clearRect(0, 0, w, h); PX.setTransform(1 / n, 0, 0, 1 / n, 0, 0);
-  words = []; pixelPass = true; X = PX;
-  fn(1 / n);
-  X = MAIN; pixelPass = false;
-  X.save(); X.setTransform(1, 0, 0, 1, 0, 0); X.imageSmoothingEnabled = false;
-  X.drawImage(pix, 0, 0, w, h, 0, 0, Math.round(w * n * DPR), Math.round(h * n * DPR)); X.restore();
-  words.forEach(function (q) { X.save(); X.setTransform(q.m.a * n * DPR, q.m.b * n * DPR, q.m.c * n * DPR, q.m.d * n * DPR, q.m.e * n * DPR, q.m.f * n * DPR); X.globalAlpha = q.al; label.apply(null, q.args); X.restore(); });
-  X.setTransform(DPR, 0, 0, DPR, 0, 0);          // whatever is drawn next is in screen units again
-}
-function render() { pixelated(paintWorld); }
-function paintWorld(res) {
+function render() {
   var p = mine(), ghost = !p.alive || p.out;
   hits.length = 0;
-  X.setTransform(res, 0, 0, res, 0, 0);
+  X.setTransform(DPR, 0, 0, DPR, 0, 0);
   X.fillStyle = '#05070f'; X.fillRect(0, 0, VW, VH);
   var sx = shake > 0 ? (Math.random() - .5) * shake * 26 : 0, sy = shake > 0 ? (Math.random() - .5) * shake * 26 : 0;
   var ox = VW / 2 - camX * zoom + sx, oy = VH / 2 - camY * zoom + sy;
@@ -2271,7 +2297,7 @@ var bloomA = mk(2, 2), bloomB = mk(2, 2), BA = bloomA.getContext('2d'), BB = blo
 function bloom() {
   var w = Math.max(2, Math.ceil(VW / 4)), h = Math.max(2, Math.ceil(VH / 4));
   if (bloomA.width !== w || bloomA.height !== h) { bloomA.width = w; bloomA.height = h; bloomB.width = Math.ceil(w / 3); bloomB.height = Math.ceil(h / 3); }
-  BA.globalCompositeOperation = 'copy'; BA.drawImage(X.canvas, 0, 0, w, h);
+  BA.globalCompositeOperation = 'copy'; BA.drawImage(cv, 0, 0, w, h);
   BA.globalCompositeOperation = 'multiply'; BA.drawImage(bloomA, 0, 0); BA.drawImage(bloomA, 0, 0);
   BB.globalCompositeOperation = 'copy'; BB.drawImage(bloomA, 0, 0, bloomB.width, bloomB.height);
   X.save(); X.globalCompositeOperation = 'lighter';
@@ -2327,14 +2353,29 @@ var TALES = [
     page: '"My eyes are no use down here. I have put them away. I will find him by his voice. Any voice. Call to me."' },
   { name: 'The Cells', intro: 'Here the keepers locked up whoever broke the silence. One door is scratched from the inside.', part: 'the little dancer',
     page: 'The last page is not in her writing. It is scratched low on a cell door, where a child could reach: MAMA I AM BEING QUIET.' },
-  { name: 'The Lullaby', intro: 'The music box is whole. You can take the gold and run. Or you can walk up to Ysolde, the one who listens, and let her hear it.', part: '' }
+  { name: 'The Lullaby', intro: 'The music box is whole. You can take the gold and run. Or you can walk up to Ysolde, the one who listens, and let her hear it.', part: '' },
+  { name: 'The Voice Below', intro: 'Three nights later, a child is singing under the temple. Something else has woken to stop it: a tall keeper with candles on its head.', part: 'a small shoe',
+    page: 'From the elder\'s ledger: "A keeper who makes noise is corrected. A keeper\'s child is no different. I have the only key to the lower cells."' },
+  { name: 'The Loose Bells', intro: 'The bells have started ringing on their own, as if someone small is pulling every rope.', part: 'a chalk drawing',
+    page: 'A chalk drawing: a woman, a boy, a bell. Under it, in a child\'s letters: ME AND MAMA RING IT TOGETHER.' },
+  { name: 'The Reading Dark', intro: 'Mist fills the library. The Warden can recite every rule, and it is reciting them now.', part: 'a wooden horse',
+    page: '"Silence keeps the river asleep. That is what I told them. I did not believe it. I simply could not bear the noise."' },
+  { name: 'Roots', intro: 'The bell tower grew down as well as up. Its roots are full of little hiding places. Someone has been living in them.', part: 'a blue ribbon',
+    page: '"The night of the river I had the key in my hand. I ran uphill. I did not stop at the cells."' },
+  { name: 'The Old Village', intro: 'The path leads out under the drowned village. Your own house is down here somewhere.', part: 'a candle stub',
+    page: 'Scratched on a doorframe, with heights marked beside it: the names of every child the flood made an orphan. One of them is yours.' },
+  { name: 'The Rope', intro: 'One last thing is missing: the rope of the dusk bell. The singing is very close now.', part: 'the bell rope',
+    page: '"If the bell is rung by the one who was silenced, the keepers\' vow is broken for good." The elder has crossed this line out, hard.' },
+  { name: 'Say His Name', intro: 'Tam is here, a small light behind the Warden. Walk up to the Warden and break the vow out loud. Or take what you can and leave them all down here.', part: '' }
 ];
 var ENDINGS = {
   lullaby: { title: 'SHE SLEEPS', text: 'The little tune starts, thin and wrong, and then right. She stops. She folds all those legs beneath her and lays her head beside the box. Above you, for the first time in twelve winters, the bell rings. You leave the gold where it is.' },
+  tam: { title: 'THE BELL RINGS TWICE', text: 'You say his name, loud, in the one place nobody may. The Warden breaks like old wax. A small cold hand takes the rope beside yours, and this time the bell rings at dusk. Ysolde hears it, and at last she is not searching.' },
+  left: { title: 'THE VOW HOLDS', text: 'You climb out with full pockets. Far below, the singing goes on for a while. Then someone tells it to be quiet, and it is.' },
   gold: { title: 'RICH, AND FOLLOWED', text: 'You climb into the morning richer than anyone in the valley. Behind you, muffled by stone, a voice is still calling. It sounds exactly like yours.' }
 };
 var storyNight = 1, furthest = 1, roomStory = true, tale = null, page = 0;
-try { storyNight = Math.max(1, Math.min(7, +localStorage.getItem('hush_night') || 1)); furthest = Math.max(storyNight, Math.min(7, +localStorage.getItem('hush_far') || 1)); } catch (e) {}
+try { storyNight = Math.max(1, Math.min(14, +localStorage.getItem('hush_night') || 1)); furthest = Math.max(storyNight, Math.min(14, +localStorage.getItem('hush_far') || 1)); } catch (e) {}
 function saveStory() { furthest = Math.max(furthest, storyNight); try { localStorage.setItem('hush_night', storyNight); localStorage.setItem('hush_far', furthest); } catch (e) {} }
 // a run of story pages, then something happens
 function tell(pages, then) { tale = { pages: pages, then: then, at: clock }; page = 0; mode = 'story'; }
@@ -2343,7 +2384,7 @@ function turnPage() {
   if ((clock - tale.at) * 46 < pg.text.length) { tale.at = -999; return; }   // first press finishes the line
   if (++page >= tale.pages.length) { var f = tale.then; tale = null; f(); } else tale.at = clock;
 }
-function nightPage(n) { return { head: 'Night ' + n + ' of 7: ' + TALES[n - 1].name, text: TALES[n - 1].intro + (n < 7 ? ' Tonight you also need ' + TALES[n - 1].part + ' of a broken music box.' : '') }; }
+function nightPage(n) { return { head: 'Night ' + n + ' of 14: ' + TALES[n - 1].name, text: TALES[n - 1].intro + (HUSH.NIGHTS[n - 1].piece ? ' Tonight you also need ' + TALES[n - 1].part + (n < 7 ? ' of a broken music box.' : '.') : '') }; }
 function playStory() {
   wake(); if (Net.on) Net.leave();
   var pages = [nightPage(storyNight)];
@@ -2353,8 +2394,10 @@ function playStory() {
 }
 // after winning a night: move the story on
 function nextChapter() {
-  if (G.final) { var e = ENDINGS[G.ending] || ENDINGS.gold; storyNight = 1; saveStory(); tell([{ head: e.title, text: e.text }, { head: 'The End', text: 'Thank you for keeping quiet. You can walk the seven nights again, and choose differently.' }], toMenu); return; }
-  storyNight = Math.min(7, G.night + 1); saveStory();
+  if (G.final) {  var act2 = G.night > 7, e = ENDINGS[act2 ? (G.ending === 'lullaby' ? 'tam' : 'left') : G.ending] || ENDINGS.gold;
+    if (!act2) { storyNight = 8; saveStory(); tell([{ head: e.title, text: e.text }, { head: 'Act Two', text: 'It is not over. Under the temple, a child has started to sing.' }], function () { if (Net.on) Net.startNight(); else playStory(); }); if (Net.on) { tale = null; Net.startNight(); } return; }
+    storyNight = 1; saveStory(); tell([{ head: e.title, text: e.text }, { head: 'The End', text: 'Thank you for playing. You can walk the fourteen nights again, and choose differently.' }], toMenu); return; }
+  storyNight = Math.min(14, G.night + 1); saveStory();
   if (Net.on) Net.startNight(); else playStory();
 }
 function wrapText(text, w) {
@@ -2382,7 +2425,7 @@ function storyScreen() {
 function openJournal() { wake(); page = 0; mode = 'journal'; }
 function journalPages() {
   var list = [{ head: 'Aumry', text: PROLOGUE.join(' ') }];
-  for (var i = 0; i < furthest - 1 && i < 6; i++) list.push({ head: 'Page ' + (i + 1) + ': ' + TALES[i].name, text: TALES[i].page });
+  for (var i = 0; i < furthest - 1 && i < TALES.length; i++) if (TALES[i].page) list.push({ head: 'Page ' + list.length + ': ' + TALES[i].name, text: TALES[i].page });
   return list;
 }
 function journalScreen() {
@@ -2412,11 +2455,11 @@ function objective() {
   if (p.out) return { text: 'You escaped! Watch' };
   if (!p.alive) return { text: 'Ghost: whisper with ' + (touch.on ? 'CALL' : 'V') };
   if (G.traitor === me) return { text: 'Secretly make them fail' };
-  if (G.final && G.monsters.some(function (b) { return HUSH.dist(p, b) < 190 && HUSH.los(G.m, p, b); })) return { text: 'Press ' + use + ': play it' };
-  if (G.final && G.banked < G.quota && bd > 260) return { text: 'Go to her, or take gold', at: G.monsters[0], name: 'YSOLDE' };
+  if (G.final && G.monsters.some(function (b) { return HUSH.dist(p, b) < 190 && HUSH.los(G.m, p, b); })) return { text: 'Press ' + use + (G.night > 7 ? ': say his name' : ': play it') };
+  if (G.final && G.banked < G.quota && bd > 260) return { text: 'Face it, or take gold', at: G.monsters[0], name: G.night > 7 ? 'WARDEN' : 'YSOLDE' };
   if (G.night && !G.final && !G.pieceHome) {
     var piece = G.loot.filter(function (l) { return l.kind === 'piece'; })[0];
-    if (piece && !piece.gone) return { text: 'Find the music box part', at: piece, name: 'MUSIC BOX' };
+    if (piece && !piece.gone) return { text: G.night > 7 ? 'Find ' + TALES[G.night - 1].part : 'Find the music box part', at: piece, name: G.night > 7 ? 'KEEPSAKE' : 'MUSIC BOX' };
     if (p.items.indexOf(piece && piece.id) >= 0) return { text: 'Take the part to STAIRS', at: G.exit, name: 'STAIRS' };
   }
   if (HUSH.ready(G)) return HUSH.dist(p, G.exit) < 90 ? { text: 'Press ' + use + ' to climb out' } : { text: 'Escape up the STAIRS', at: G.exit, name: 'STAIRS' };
@@ -2488,7 +2531,7 @@ function hud() {
     if (G.lantern.holder === me) use = 'Set lantern down';
     else if (G.lantern.holder < 0 && HUSH.dist(p, G.lantern) < 70) use = 'Take lantern';
     else if (HUSH.dist(p, G.exit) < 90) use = HUSH.ready(G) ? 'Climb out' : '';
-    if (G.final && G.monsters.some(function (b) { return HUSH.dist(p, b) < 190; })) use = 'Play the music box';
+    if (G.final && G.monsters.some(function (b) { return HUSH.dist(p, b) < 190; })) use = G.night > 7 ? 'Say his name' : 'Play the music box';
   }
   if (use && !touch.on) label('E:  ' + use, VW / 2, VH - (small ? 112 : 140), '#fff', 17);
   var r = touch.on ? (small ? 30 : 34) : 24, by = VH - r - 26, names = { pot: 'POT', bell: 'BELL', jar: 'JAR' };
@@ -2528,7 +2571,7 @@ function screens() {
     bigTitle(cx, ty, ts);
     label('Rob the temple. It cannot see you. It can hear you.', cx, ty + ts * .95, '#ffd58a', Math.max(12, Math.min(18, VW / 40)));
     var y = ty + ts * 1.25, gap = Math.max(34, Math.min(56, (VH - y - 62) / 4)), bh = gap - 8;
-    button(cx - 124, y, 248, bh, '#a8702e', 'STORY: NIGHT ' + storyNight + ' / 7', Math.min(19, bh * .46), playStory);
+    button(cx - 124, y, 248, bh, '#a8702e', 'STORY: NIGHT ' + storyNight + ' / 14', Math.min(19, bh * .46), playStory);
     button(cx - 124, y + gap, 112, bh, '#3f7a80', 'MAKE ROOM', 12, function () { Net.create(); });
     button(cx + 12, y + gap, 112, bh, '#3f7a80', 'JOIN ROOM', 12, showJoin);
     button(cx - 124, y + gap * 2, 112, bh, '#46607c', 'FREE PLAY', 12, play);
@@ -2574,14 +2617,14 @@ function screens() {
   } else if (mode === 'over') {
     X.fillStyle = 'rgba(3,6,16,.86)'; X.fillRect(0, 0, VW, VH); hits.length = 0; touch.btn = [];
     var won = G.result === 'win', traitor = G.traitor >= 0 ? G.players[G.traitor] : null;
-    var head = G.ending ? ENDINGS[G.ending].title : won ? (G.night ? 'NIGHT ' + G.night + ' SURVIVED' : 'THE THIEVES GOT AWAY') : 'THE TEMPLE KEEPS IT';
+    var head = G.ending ? ENDINGS[G.night > 7 ? (G.ending === 'lullaby' ? 'tam' : 'left') : G.ending].title : won ? (G.night ? 'NIGHT ' + G.night + ' SURVIVED' : 'THE THIEVES GOT AWAY') : 'THE TEMPLE KEEPS IT';
     label(head, cx, VH * .12, won ? '#8fffcf' : '#ff8fa0', Math.min(36, VW / 21));
     label(G.banked + ' of ' + G.quota + ' treasure carried out', cx, VH * .12 + 34, '#ffd58a', 15);
     var won2 = won && G.night;
-    if (won2 && !G.final) { // the diary page you found
+    if (won2 && !G.final && TALES[G.night - 1].page) { // the diary page you found
       var pw = Math.min(560, VW - 24), ph = Math.min(190, VH * .48), py = VH * .24;
       glass(cx - pw / 2, py, pw, ph);
-      label('A diary page, and ' + TALES[G.night - 1].part, cx, py + 22, '#ffd58a', Math.min(15, pw / 30));
+      label((G.night > 7 ? 'You found ' : 'A diary page, and ') + TALES[G.night - 1].part, cx, py + 22, '#ffd58a', Math.min(15, pw / 30));
       paragraph(TALES[G.night - 1].page, cx, py + 52, pw - 36, ph - 62, '#ece7da');
     } else {
     var n = G.players.length, sp = Math.min(130, VW / (n + .5));
@@ -2593,7 +2636,7 @@ function screens() {
       if (traitor === q) label('TRAITOR', x, y - 70 * s, '#ff6b7d', 15);
     });
     }
-    if (!Net.on || Net.host()) button(cx - 200, VH * .82, 185, 46, '#a8702e', G.night ? (won ? (G.final ? 'THE END' : 'NEXT NIGHT') : 'TRY AGAIN') : 'PLAY AGAIN', 17, function () {
+    if (!Net.on || Net.host()) button(cx - 200, VH * .82, 185, 46, '#a8702e', G.night ? (won ? (G.night === 14 ? 'THE END' : G.final ? 'ACT TWO' : 'NEXT NIGHT') : 'TRY AGAIN') : 'PLAY AGAIN', 17, function () {
       if (G.night && won) nextChapter(); else if (Net.on) Net.startNight(); else if (G.night) playStory(); else play();
     });
     else label('Waiting for the host...', cx - 108, VH * .82 + 23, '#fff', 14);
@@ -2806,12 +2849,12 @@ function drawScare() {
   X.save(); X.translate(VW / 2 + jx, VH / 2 - 14 * u + jy + rush * -40 * u); X.rotate(Math.sin(t * 23) * .045 * (1 - k) + (ease - 1) * .5); X.scale(1, 1 + (1 - ease) * .5); scareFace(u, gape, t); X.restore();
   scareClaws(base, (t - .22) * 1.5);
   // torn slices of the picture, sliding sideways
-  if (t > .3) for (i = 0; i < 4; i++) { var sy = Math.random() * VH, sh = 4 + Math.random() * 16; X.drawImage(X.canvas, 0, sy / pixelSize(), X.canvas.width, sh / pixelSize(), (Math.random() - .5) * 46, sy, VW, sh); }
+  if (t > .3) for (i = 0; i < 4; i++) { var sy = Math.random() * VH, sh = 4 + Math.random() * 16; X.drawImage(cv, 0, sy * DPR, cv.width, sh * DPR, (Math.random() - .5) * 46, sy, VW, sh); }
   X.drawImage(VIGNETTE, 0, 0, VW, VH); X.drawImage(VIGNETTE, 0, 0, VW, VH);
   if (k > .93) { X.fillStyle = 'rgba(0,0,0,' + ((k - .93) / .07) + ')'; X.fillRect(0, 0, VW, VH); }
   X.restore();
 }
-function draw() { render(); if (mode === 'play') hud(); if (scare) pixelated(function (res) { X.setTransform(res, 0, 0, res, 0, 0); drawScare(); }); screens(); if (mode === 'help') helpCard(); if (mode === 'story' && tale) storyScreen(); if (mode === 'journal') journalScreen(); }
+function draw() { render(); if (mode === 'play') hud(); drawScare(); screens(); if (mode === 'help') helpCard(); if (mode === 'story' && tale) storyScreen(); if (mode === 'journal') journalScreen(); }
 function frame(now) { requestAnimationFrame(frame); var raw = (now - last) / 1000; if (!LOW && !document.hidden && raw > .034 && raw < .3) { if (++slow > 120) LOW = true; } else slow = Math.max(0, slow - 1); var dt = Math.min(.05, raw || 0); last = now; update(dt); draw(); }
 demo();
 window.HG = { story: playStory, journal: openJournal, night: function (n) { storyNight = n; }, scare: jumpScare, get G() { return G; }, get mode() { return mode; }, get me() { return me; }, set mode(v) { mode = v; }, play: play, toMenu: toMenu, update: update, draw: draw, Net: Net, Party: Party };
