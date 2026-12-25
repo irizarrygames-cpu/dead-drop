@@ -46,8 +46,19 @@ var HUSH = (function () {
     { id: 'gusts', name: 'A storm outside', text: 'The lantern keeps guttering.' }
   ];
   var TREASURE = {
-    coins: { v: 6 }, gem: { v: 10 }, idol: { v: 24, curse: 'ticks' }, mask: { v: 30, curse: 'giggles' }, crown: { v: 36, curse: 'shines' }
+    piece: { v: 1 }, coins: { v: 6 }, gem: { v: 10 }, idol: { v: 24, curse: 'ticks' }, mask: { v: 30, curse: 'giggles' }, crown: { v: 36, curse: 'shines' }
   };
+  // the seven nights of the story
+  var NIGHTS = [
+    { temple: 0, rule: 'still', quota: 60,  pace: .8,  piece: 'crank' },
+    { temple: 0, rule: 'flood', quota: 70,  pace: .86, piece: 'drum' },
+    { temple: 1, rule: 'gusts', quota: 80,  pace: .92, piece: 'comb' },
+    { temple: 1, rule: 'keen',  quota: 90,  pace: .96, piece: 'key' },
+    { temple: 2, rule: 'twins', quota: 90,  pace: .96, piece: 'lid' },
+    { temple: 2, rule: 'flood', quota: 100, pace: 1,   piece: 'dancer' },
+    { temple: 0, rule: 'still', quota: 100, pace: 1,   piece: null }
+  ];
+  function ready(G) { return G.banked >= G.quota && (!G.night || G.final || G.pieceHome); }
   var NAMES = ['Moth', 'Bramble', 'Wick', 'Pip', 'Vesper', 'Nettle', 'Quill', 'Soot'];
 
   function rng(seed) {
@@ -127,6 +138,8 @@ var HUSH = (function () {
     var seed = opts.seed == null ? (Math.random() * 1e9) | 0 : opts.seed, rand = rng(seed);
     var humans = opts.humans || (opts.bots >= 3 ? [] : [{ id: 'me', name: 'YOU' }]);
     var bots = opts.bots == null ? Math.max(0, 3 - humans.length) : opts.bots;
+    var night = opts.night ? NIGHTS[opts.night - 1] : null;
+    if (night) opts = Object.assign({}, opts, { temple: night.temple, rule: night.rule, traitor: false });
     var rule = opts.rule == null ? RULES[(rand() * RULES.length) | 0].id : opts.rule;
     var ti = opts.temple == null ? (rand() * TEMPLES.length) | 0 : opts.temple;
     var m = temple(ti, rule === 'flood');
@@ -135,6 +148,7 @@ var HUSH = (function () {
       banked: 0, quota: 0, gust: 0, gustTimer: 20, R: rand, traitor: -1, noiseId: 0, noises: [],
       exit: center(2, 20)
     };
+    G.night = night ? opts.night : 0; G.final = G.night === NIGHTS.length; G.pieceHome = false; G.pace = night ? night.pace : 1; G.ending = '';
     var n = humans.length + bots, names = NAMES.slice().sort(function () { return rand() - .5; });
     for (var i = 0; i < n; i++) {
       var p = center(2 + i % 3, 20 - (i / 3 | 0));
@@ -146,7 +160,7 @@ var HUSH = (function () {
     }
     G.lantern = { x: G.players[0].x + 90, y: G.players[0].y - 40, holder: -1 };
     if (solid(m, Math.floor(G.lantern.x / T), Math.floor(G.lantern.y / T))) { G.lantern.x = G.players[0].x; G.lantern.y = G.players[0].y; }
-    G.quota = 40 + n * 20;
+    G.quota = night ? night.quota : 40 + n * 20;
     // treasure: better things further from the stairs
     var spots = m.floor.filter(function (f) { var c = center(f[0], f[1]); return dist(c, G.exit) > 500 && m.map[f[1]][f[0]] === '.'; });
     spots.sort(function () { return rand() - .5; });
@@ -154,6 +168,13 @@ var HUSH = (function () {
     for (i = 0; i < bag.length + n * 2 && i < spots.length; i++) {
       var c = center(spots[i][0], spots[i][1]);
       G.loot.push({ id: i, kind: bag[i % bag.length], x: c.x, y: c.y, gone: false });
+    }
+    if (night && night.piece) {
+      var ps = spots.filter(function (f) { return dist(center(f[0], f[1]), G.exit) > 1100; }), pf = ps[(rand() * ps.length) | 0] || spots[0];
+      var pc = center(pf[0], pf[1]);
+      G.loot = G.loot.filter(function (l) { return dist(l, pc) > 10; });
+      G.loot.forEach(function (l, k) { l.id = k; });
+      G.loot.push({ id: G.loot.length, kind: 'piece', x: pc.x, y: pc.y, gone: false });
     }
     var far = m.floor.map(function (f) { return center(f[0], f[1]); }).filter(function (c) { return dist(c, G.exit) > 1500; });
     G.monsters.push(beast(far[(rand() * far.length) | 0], 1));
@@ -191,10 +212,15 @@ var HUSH = (function () {
   function interact(G, p) {
     if (!p.alive || p.out) return;
     var L = G.lantern;
-    if (dist(p, G.exit) < 90 && G.banked >= G.quota && L.holder !== p.i) { p.out = true; ev(G, { e: 'out', i: p.i, x: p.x, y: p.y }); return; }
+    if (G.final && p.alive && G.monsters.some(function (b) { return dist(p, b) < 190 && los(G.m, p, b); })) { // the lullaby
+      G.over = true; G.result = 'win'; G.ending = 'lullaby';
+      ev(G, { e: 'lullaby', i: p.i, x: p.x, y: p.y }); ev(G, { e: 'over' });
+      return;
+    }
+    if (dist(p, G.exit) < 90 && ready(G) && L.holder !== p.i) { p.out = true; ev(G, { e: 'out', i: p.i, x: p.x, y: p.y }); return; }
     if (L.holder === p.i) { L.holder = -1; L.x = p.x; L.y = p.y; ev(G, { e: 'drop', i: p.i, x: p.x, y: p.y }); }
     else if (L.holder < 0 && dist(p, L) < 70) { L.holder = p.i; ev(G, { e: 'lamp', i: p.i, x: p.x, y: p.y }); }
-    else if (dist(p, G.exit) < 90 && G.banked >= G.quota) { L.holder = -1; L.x = p.x; L.y = p.y; p.out = true; ev(G, { e: 'out', i: p.i, x: p.x, y: p.y }); }
+    else if (dist(p, G.exit) < 90 && ready(G)) { L.holder = -1; L.x = p.x; L.y = p.y; p.out = true; ev(G, { e: 'out', i: p.i, x: p.x, y: p.y }); }
   }
   // SPACE: use your gadget, or the traitor's secret chime
   function gadget(G, p) {
@@ -241,8 +267,8 @@ var HUSH = (function () {
     }
     if (G.traitor === p.i && G.R() < .02 && p.charges > 0) gadget(G, p);
     var goal = null;
-    if (G.banked >= G.quota) goal = G.exit;
-    else if (p.carry >= 16 || (p.carry > 0 && G.banked + p.carry >= G.quota)) goal = G.exit;
+    if (ready(G)) goal = G.exit;
+    else if (p.items.some(function (id) { return G.loot[id].kind === 'piece'; }) || p.carry >= 16 || (p.carry > 0 && G.banked + p.carry >= G.quota)) goal = G.exit;
     else {
       // one friend carries the light if nobody does, walking with the leader
       if (L.holder === p.i) {
@@ -253,13 +279,13 @@ var HUSH = (function () {
         G.loot.forEach(function (l) {
           if (l.gone) return;
           var taken = G.players.some(function (o) { return o !== p && !o.human && o.goal === l; });
-          var d = dist(p, l) + (taken ? 700 : 0) - TREASURE[l.kind].v * 8;
+          var d = dist(p, l) + (taken ? 700 : 0) - TREASURE[l.kind].v * 8 - (l.kind === 'piece' ? 500 : 0);
           if (d < bd) { bd = d; goal = l; }
         });
       }
     }
     p.goal = goal;
-    if (goal === G.exit && dist(p, G.exit) < 60) { p.path = []; if (G.banked >= G.quota) interact(G, p); return; }
+    if (goal === G.exit && dist(p, G.exit) < 60) { p.path = []; if (ready(G)) interact(G, p); return; }
     p.path = goal ? route(m, p, goal).concat([goal]) : [];
     if (G.R() < .004 && p.voice <= 0) { p.say = 'shh...'; p.sayT = 1.5; }
   }
@@ -317,7 +343,7 @@ var HUSH = (function () {
         b.path = route(G.m, b, pick);
       }
     }
-    var speed = (b.state === 'hunt' ? 236 : b.state === 'seek' ? 164 : b.state === 'wander' ? 90 : 0) * (b.size < 1 ? 1.08 : 1) * (G.banked >= G.quota ? 1.12 : 1);
+    var speed = (b.state === 'hunt' ? 236 : b.state === 'seek' ? 164 : b.state === 'wander' ? 90 : 0) * (b.size < 1 ? 1.08 : 1) * (ready(G) ? 1.12 : 1) * G.pace;
     if (b.path.length && speed) {
       var q = b.path[0], dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy) || 1, go = Math.min(d, speed * dt);
       b.fx = dx / d; b.fy = dy / d;
@@ -408,14 +434,15 @@ var HUSH = (function () {
       // pick treasure up (not with the lantern in your hand)
       if (G.lantern.holder !== i) for (var k = 0; k < G.loot.length; k++) {
         var l = G.loot[k];
-        if (l.gone || dist(p, l) > 34 || p.items.length >= 5) continue;
+        if (l.gone || dist(p, l) > 34 || (p.items.length >= 5 && l.kind !== 'piece')) continue;
         var t = TREASURE[l.kind];
         l.gone = true; p.items.push(l.id); p.carry += t.v; if (t.curse) p.cursed.push(t.curse);
         ev(G, { e: 'loot', i: i, x: l.x, y: l.y, v: t.v, kind: l.kind });
       }
       if (p.carry > 0 && dist(p, G.exit) < 80) {
+        if (p.items.some(function (id) { return G.loot[id].kind === 'piece'; })) { G.pieceHome = true; ev(G, { e: 'piece', i: i, x: p.x, y: p.y }); }
         G.banked += p.carry; ev(G, { e: 'bank', i: i, x: p.x, y: p.y, v: p.carry });
-        if (G.banked >= G.quota && G.banked - p.carry < G.quota) ev(G, { e: 'quota' });
+        if (ready(G) && !G.told) { G.told = true; ev(G, { e: 'quota' }); }
         p.carry = 0; p.items = []; p.cursed = [];
       }
     }
@@ -448,13 +475,14 @@ var HUSH = (function () {
     if (!inside || G.t >= DAWN) {
       G.over = true;
       var escaped = G.players.filter(function (q) { return q.out; });
-      var won = G.banked >= G.quota && escaped.some(function (q) { return q.i !== G.traitor; });
+      var won = ready(G) && escaped.some(function (q) { return q.i !== G.traitor; });
       G.result = won ? 'win' : 'lose';
+      if (won && G.final) G.ending = 'gold';
       ev(G, { e: 'over' });
     }
   }
 
-  return { BODY: BODY, create: create, step: step, temple: temple, route: route, ray: ray, los: los, solid: solid, center: center, dist: dist, TEMPLES: TEMPLES, RULES: RULES, TREASURE: TREASURE, T: T, COLS: COLS, ROWS: ROWS, R: R, DAWN: DAWN };
+  return { NIGHTS: NIGHTS, ready: ready, BODY: BODY, create: create, step: step, temple: temple, route: route, ray: ray, los: los, solid: solid, center: center, dist: dist, TEMPLES: TEMPLES, RULES: RULES, TREASURE: TREASURE, T: T, COLS: COLS, ROWS: ROWS, R: R, DAWN: DAWN };
 })();
 </script>
 
@@ -1379,14 +1407,14 @@ var Net = (function () {
       return;
     }
     if (m.t === 'night') {
-      var g = HUSH.create({ seed: m.seed, humans: m.humans, bots: m.bots, temple: m.temple, rule: m.rule, traitor: false });
+      var g = HUSH.create({ seed: m.seed, humans: m.humans, bots: m.bots, temple: m.temple, rule: m.rule, night: m.night, traitor: false });
       g.traitor = m.traitor;
       startNight(g); mode = 'play'; announce(); pend = [];
     } else if (m.t === 'snap' && G && mode !== 'lobby') apply(m);
   };
   N.startNight = function () {
     var list = N.members(), humans = list.map(function (m) { return { id: m.id, name: m.name }; });
-    var spec = { seed: (Math.random() * 1e9) | 0, humans: humans, bots: Math.max(0, 3 - humans.length), temple: (Math.random() * HUSH.TEMPLES.length) | 0, rule: HUSH.RULES[(Math.random() * HUSH.RULES.length) | 0].id };
+    var spec = { seed: (Math.random() * 1e9) | 0, humans: humans, bots: Math.max(0, 3 - humans.length), temple: (Math.random() * HUSH.TEMPLES.length) | 0, rule: HUSH.RULES[(Math.random() * HUSH.RULES.length) | 0].id, night: roomStory ? storyNight : 0 };
     var game = HUSH.create(spec);
     remote = {}; pend = [];
     Party.send(Object.assign({ t: 'night', traitor: game.traitor }, spec));
@@ -1404,7 +1432,7 @@ var Net = (function () {
   };
   function snap() {
     var s = {
-      t: 'snap', tm: round(G.t), bank: G.banked, gust: round(G.gust), over: G.over ? G.result : '',
+      t: 'snap', tm: round(G.t), ph: G.pieceHome ? 1 : 0, end: G.ending, bank: G.banked, gust: round(G.gust), over: G.over ? G.result : '',
       p: G.players.map(function (p) { return [round(p.x), round(p.y), round(p.fx), round(p.fy), (p.moving ? 1 : 0) | (p.sneak ? 2 : 0) | (p.alive ? 4 : 0) | (p.out ? 8 : 0) | (p.hidden ? 16 : 0) | (p.human ? 32 : 0), p.carry, p.charges, p.say, round(p.sayT), p.cursed.indexOf('shines') >= 0 ? 1 : 0]; }),
       b: G.monsters.map(function (b) { return [round(b.x), round(b.y), round(b.fx), round(b.fy), b.state, round(b.walk), round(b.eat), round(b.ear), round(b.wind)]; }),
       l: G.loot.map(function (l) { return l.gone ? 0 : [l.x | 0, l.y | 0]; }),
@@ -1416,7 +1444,7 @@ var Net = (function () {
     return s;
   }
   function apply(s) {
-    G.t = s.tm; G.banked = s.bank; G.gust = s.gust;
+    G.t = s.tm; G.pieceHome = !!s.ph; G.ending = String(s.end || ''); G.banked = s.bank; G.gust = s.gust;
     s.p.forEach(function (a, i) {
       var p = G.players[i]; if (!p) return;
       p.tx = a[0]; p.ty = a[1]; if (Math.hypot(p.x - p.tx, p.y - p.ty) > 250) { p.x = p.tx; p.y = p.ty; }
@@ -1500,9 +1528,10 @@ function startNight(game) {
 function announce() {
   var r = HUSH.RULES.filter(function (q) { return q.id === G.rule; })[0];
   banner = { text: G.m.name, sub: r.name + '. ' + r.text, t: 4, col: '#ffd58a' };
+  if (G.night) banner = { text: 'Night ' + G.night + ': ' + TALES[G.night - 1].name, sub: G.final ? 'Let her hear it, or take the gold' : r.text, t: 4, col: '#ffd58a' };
   if (G.traitor === me) pops.push({ x: mine().x, y: mine().y - 120, text: 'You are the TRAITOR', col: '#ff6b7d', t: 5, size: 26 });
 }
-function play() { wake(); if (Net.on) Net.leave(); startNight(HUSH.create({ bots: friendsN })); if (seenHelp()) { mode = 'play'; announce(); } else mode = 'help'; }
+function play() { wake(); if (Net.on) Net.leave(); roomStory = true; startNight(HUSH.create({ bots: friendsN })); if (seenHelp()) { mode = 'play'; announce(); } else mode = 'help'; }
 function howTo() { wake(); startNight(HUSH.create({ bots: friendsN })); mode = 'help'; }
 function demo() { startNight(HUSH.create({ bots: 4, traitor: false })); }
 function toMenu() { if (Net.on) Net.leave(); hideJoin(); mode = 'title'; demo(); }
@@ -1577,8 +1606,11 @@ function events(list) {
     } else if (e.e === 'lamp' || e.e === 'drop') { spray(e.x, e.y - 20, 14, 130, '#ffc766', 3.5, 0, .5, 1); if (playing) { tone(e.e === 'lamp' ? 420 : 300, .25, 'triangle', .14 * v, e.e === 'lamp' ? 1.8 : .6); hiss(.2, .1 * v, 3000, 'highpass'); } }
     else if (e.e === 'gust') { if (playing) { hiss(3.5, .3, 300, 'bandpass', 1100); banner = { text: 'THE WIND', sub: 'The flame shrinks', t: 2, col: '#bfe6ff' }; } }
     else if (e.e === 'out') { flyers.push({ kind: 'out', i: e.i, x: e.x, y: e.y, t: 1.1, max: 1.1 }); spray(e.x, e.y - 20, 30, 200, '#8fffcf', 4, -60, 1, 1); if (self) { SFX.bank(); banner = { text: 'YOU ARE OUT', sub: 'Watch the others', t: 3, col: '#8fffcf' }; } }
-    else if (e.e === 'over' && playing) {
+    else if (e.e === 'piece') { if (playing) { pops.push({ x: e.x, y: e.y - 90, text: 'MUSIC BOX PART SAFE', col: '#9fe8ff', t: 2.5, size: 22 }); [1047, 1319, 1568, 2093].forEach(function (f, n) { tone(f, .5, 'sine', .14, 1, n * .22); }); } }
+    else if (e.e === 'lullaby') { [784, 988, 1175, 988, 784, 880, 1047, 880, 659, 784].forEach(function (f, n) { tone(f, .9, 'sine', .2, 1, n * .42); tone(f / 2, 1.1, 'triangle', .06, 1, n * .42); }); }
+    else if (e.e === 'over' && (playing || mode === 'help')) {
       mode = 'over';
+      if (Net.on && !Net.host() && G.night && G.result === 'win' && !G.final) { storyNight = Math.min(7, G.night + 1); saveStory(); }
       var won = G.traitor === me ? G.result === 'lose' : G.result === 'win';
       if (won) { wins++; try { localStorage.setItem('hush_wins', wins); } catch (x) {} SFX.bank(); } else SFX.die();
     }
@@ -1847,7 +1879,7 @@ function paintTemple(m) {
   return c;
 }
 function drawExit() {
-  var e = G.exit, ready = G.banked >= G.quota, k;
+  var e = G.exit, ready = HUSH.ready(G), k;
   X.save(); X.translate(e.x, e.y);
   for (k = 0; k < 4; k++) { var w = 120 - k * 16; X.fillStyle = ['#2c3a50', '#3d5066', '#546b82', '#728ca0'][k]; X.strokeStyle = INK; X.lineWidth = 4; X.fillRect(-w / 2, 40 - k * 24, w, 22); X.strokeRect(-w / 2, 40 - k * 24, w, 22); }
   X.globalAlpha = .5 + Math.sin(clock * 3) * .2; X.strokeStyle = ready ? '#8fffcf' : '#ffd58a'; X.lineWidth = 5; X.beginPath(); X.ellipse(0, 8, 78, 58, 0, 0, TAU); X.stroke(); X.globalAlpha = 1;
@@ -1855,7 +1887,12 @@ function drawExit() {
 }
 function drawLoot(l) {
   var bob = Math.sin(clock * 3 + l.id) * 3, x = l.x, y = l.y + bob;
-  if (l.kind === 'coins') { X.drawImage(LOOTSPR.coin, x - 28, y - 24, 40, 40); X.drawImage(LOOTSPR.coin, x - 8, y - 30, 40, 40); X.drawImage(LOOTSPR.coin, x - 18, y - 14, 40, 40); }
+  if (l.kind === 'piece') {
+    X.drawImage(SHADOW, x - 28, l.y, 56, 30);
+    poly(X, [x - 20, y - 4, x + 20, y - 4, x + 17, y + 14, x - 17, y + 14], '#7a4a3a', 5);
+    poly(X, [x - 20, y - 4, x - 12, y - 24, x + 26, y - 20, x + 20, y - 4], '#a86a4a', 5);
+    paintSphere(X, x, y - 6, 7, '#e0b24c'); paintSphere(X, x + 20, y + 4, 4, '#e0b24c');
+  } else if (l.kind === 'coins') { X.drawImage(LOOTSPR.coin, x - 28, y - 24, 40, 40); X.drawImage(LOOTSPR.coin, x - 8, y - 30, 40, 40); X.drawImage(LOOTSPR.coin, x - 18, y - 14, 40, 40); }
   else if (l.kind === 'gem') X.drawImage(LOOTSPR.gem[l.id % 3], x - 30, y - 32, 60, 60);
   else if (l.kind === 'idol') X.drawImage(LOOTSPR.bar, x - 34, y - 38, 68, 68);
   else if (l.kind === 'crown') X.drawImage(LOOTSPR.crown, x - 34, y - 36, 68, 68);
@@ -1915,6 +1952,7 @@ function darkness(ox, oy) {
   G.m.braziers.forEach(function (b) { if (!b.poly) b.poly = polygon(b.x, b.y, 280, 170); punch({ x: b.x, y: b.y, r: 280, poly: b.poly }, .8); });
   hole(G.exit.x, G.exit.y, 190, .8);
   temple.props.candles.forEach(function (c) { hole(c.x, c.y - 10, 105, .7); });
+  G.loot.forEach(function (l) { if (!l.gone && l.kind === 'piece') hole(l.x, l.y, 150, .9); });
   G.loot.forEach(function (l) { if (!l.gone && l.kind === 'crown') hole(l.x, l.y, 150, .9); });
   G.players.forEach(function (q) { if (q.alive && !q.out && q.cursed.indexOf('shines') >= 0) hole(q.x, q.y, 260, 1); });
   rings.forEach(function (r) { if (r.w > 3) hole(r.x, r.y, 110, r.t * .7); });
@@ -2004,6 +2042,7 @@ function render() {
     if (l.gone || !onScreen(l.x, l.y, 40)) return;
     var tw = Math.max(0, Math.sin(clock * 2.2 + l.id * 3)), curse = HUSH.TREASURE[l.kind].curse;
     X.globalAlpha = .12 + tw * .28; img(curse ? G_RED : G_GOLD, l.x, l.y - 6, 34);
+    if (l.kind === 'piece') { X.globalAlpha = .7; img(G_CYAN, l.x, l.y - 6, 80 + Math.sin(clock * 3) * 12); }
     if (tw > .95) { X.globalAlpha = (tw - .95) * 16; img(G_WHITE, l.x - 8, l.y - 14, 14); }
   });
   rings.forEach(function (r) { var k = 1 - r.t / .7, rad = 8 + k * r.max; X.globalAlpha = 1; X.strokeStyle = 'rgba(' + r.col + ',' + (r.t * .8) + ')'; X.lineWidth = r.w; X.beginPath(); X.ellipse(r.x, r.y, rad, rad * .68, 0, 0, TAU); X.stroke(); });
@@ -2061,6 +2100,96 @@ function atmosphere(ghost) {
   if (pulse > .03) { var rg = X.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * .24, VW / 2, VH / 2, Math.max(VW, VH) * .68); rg.addColorStop(0, 'rgba(160,0,26,0)'); rg.addColorStop(1, 'rgba(160,0,26,' + Math.min(.85, pulse * .75) + ')'); X.fillStyle = rg; X.fillRect(0, 0, VW, VH); }
 }
 
+// ================= THE STORY =================
+var PROLOGUE = [
+  'In the valley of Aumry stands a temple where no one may speak. Its keepers rang one bell at dusk. Otherwise they lived in silence.',
+  'Twelve winters ago the river rose in the night. The bell never rang. The village below drowned in its sleep.',
+  'You are one of the orphans that flood made. Small, hungry, and very good at being quiet. They say the keepers left their gold down there.',
+  'They also say something else is down there. It has no eyes. Do not let it hear you.'
+];
+var TALES = [
+  { name: 'The Shut Door', intro: 'Only coins, you promise each other. In and out. Somewhere far below, a woman is humming.', part: 'the crank',
+    page: '"Dusk. I rang the bell. Tam held the rope with me. He is five, and thinks the bell is ours." Signed: Ysolde, bell-keeper.' },
+  { name: 'The Water Remembers', intro: 'The lower floor has flooded. The humming has stopped. Something says "over here" in a voice you know.', part: 'the drum',
+    page: '"Tam will not stop singing. The elders say a keeper\'s child must learn quiet. I wind his music box under the blanket, so only we can hear."' },
+  { name: 'The Hall of Vows', intro: 'The keepers swore their silence in this hall. One of them kept a diary anyway.', part: 'the comb',
+    page: '"They heard. For singing, they locked him in the lower cells for one night. I was told to keep my vow. I kept it."' },
+  { name: 'Nothing Stirs', intro: 'No wind. No drip. She can hear your heart from across the hall.', part: 'the key',
+    page: '"The river rose. I could not hear him over the water, and I was not allowed to call. I did not ring the bell. I went looking in the dark."' },
+  { name: 'The Little One', intro: 'Something smaller follows her now, wearing her shape.', part: 'the lid',
+    page: '"My eyes are no use down here. I have put them away. I will find him by his voice. Any voice. Call to me."' },
+  { name: 'The Cells', intro: 'Here the keepers locked up whoever broke the silence. One door is scratched from the inside.', part: 'the little dancer',
+    page: 'The last page is not in her writing. It is scratched low on a cell door, where a child could reach: MAMA I AM BEING QUIET.' },
+  { name: 'The Lullaby', intro: 'The music box is whole. You can take the gold and run. Or you can walk up to Ysolde, the one who listens, and let her hear it.', part: '' }
+];
+var ENDINGS = {
+  lullaby: { title: 'SHE SLEEPS', text: 'The little tune starts, thin and wrong, and then right. She stops. She folds all those legs beneath her and lays her head beside the box. Above you, for the first time in twelve winters, the bell rings. You leave the gold where it is.' },
+  gold: { title: 'RICH, AND FOLLOWED', text: 'You climb into the morning richer than anyone in the valley. Behind you, muffled by stone, a voice is still calling. It sounds exactly like yours.' }
+};
+var storyNight = 1, furthest = 1, roomStory = true, tale = null, page = 0;
+try { storyNight = Math.max(1, Math.min(7, +localStorage.getItem('hush_night') || 1)); furthest = Math.max(storyNight, Math.min(7, +localStorage.getItem('hush_far') || 1)); } catch (e) {}
+function saveStory() { furthest = Math.max(furthest, storyNight); try { localStorage.setItem('hush_night', storyNight); localStorage.setItem('hush_far', furthest); } catch (e) {} }
+// a run of story pages, then something happens
+function tell(pages, then) { tale = { pages: pages, then: then, at: clock }; page = 0; mode = 'story'; }
+function turnPage() {
+  var pg = tale.pages[page];
+  if ((clock - tale.at) * 46 < pg.text.length) { tale.at = -999; return; }   // first press finishes the line
+  if (++page >= tale.pages.length) { var f = tale.then; tale = null; f(); } else tale.at = clock;
+}
+function nightPage(n) { return { head: 'Night ' + n + ' of 7: ' + TALES[n - 1].name, text: TALES[n - 1].intro + (n < 7 ? ' Tonight you also need ' + TALES[n - 1].part + ' of a broken music box.' : '') }; }
+function playStory() {
+  wake(); if (Net.on) Net.leave();
+  var pages = [nightPage(storyNight)];
+  if (storyNight === 1) pages = PROLOGUE.map(function (t, i) { return { head: i ? '' : 'Aumry', text: t }; }).concat([{ head: 'Your goal', text: 'Six nights, six pieces of a music box. On the seventh night, you will decide what it was all for.' }], pages);
+  startNight(HUSH.create({ night: storyNight, bots: Math.max(1, friendsN) }));
+  tell(pages, function () { if (seenHelp()) { mode = 'play'; announce(); } else mode = 'help'; });
+}
+// after winning a night: move the story on
+function nextChapter() {
+  if (G.final) { var e = ENDINGS[G.ending] || ENDINGS.gold; storyNight = 1; saveStory(); tell([{ head: e.title, text: e.text }, { head: 'The End', text: 'Thank you for keeping quiet. You can walk the seven nights again, and choose differently.' }], toMenu); return; }
+  storyNight = Math.min(7, G.night + 1); saveStory();
+  if (Net.on) Net.startNight(); else playStory();
+}
+function wrapText(text, w) {
+  var words = text.split(' '), lines = [], line = '';
+  words.forEach(function (word) { if (line && X.measureText(line + ' ' + word).width > w) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word; });
+  lines.push(line); return lines;
+}
+// text that shrinks until it fits its box
+function paragraph(text, cx, y, w, h, col, shown) {
+  var size = 19, lines;
+  for (; size > 9; size--) { X.font = 'bold ' + size + 'px ' + FONT; lines = wrapText(text, w); if (lines.length * size * 1.55 <= h) break; }
+  var left = shown == null ? 1e9 : shown;
+  lines.forEach(function (l, i) { if (left > 0) label(l.slice(0, Math.ceil(left)), cx, y + i * size * 1.55, col, size); left -= l.length; });
+}
+function storyScreen() {
+  var pg = tale.pages[page], cx = VW / 2, w = Math.min(620, VW - 24), h = Math.min(380, VH - 20), y = (VH - h) / 2;
+  X.fillStyle = 'rgba(2,3,9,.93)'; X.fillRect(0, 0, VW, VH); hits.length = 0; touch.btn = [];
+  glass(cx - w / 2, y, w, h);
+  var head = Math.min(24, w / 22);
+  if (pg.head) { label(pg.head, cx, y + 34, '#ffd58a', head); flourish(cx, y + 62, Math.min(150, w * .34), BONE); }
+  paragraph(pg.text, cx, y + 96, w - 44, h - 170, '#ece7da', (clock - tale.at) * 46);
+  button(cx + w / 2 - 134, y + h - 52, 116, 36, '#a8702e', page === tale.pages.length - 1 ? 'BEGIN' : 'NEXT', 15, turnPage);
+  button(cx - w / 2 + 18, y + h - 52, 92, 36, '#46607c', 'SKIP', 13, function () { var f = tale.then; tale = null; f(); });
+}
+function openJournal() { wake(); page = 0; mode = 'journal'; }
+function journalPages() {
+  var list = [{ head: 'Aumry', text: PROLOGUE.join(' ') }];
+  for (var i = 0; i < furthest - 1 && i < 6; i++) list.push({ head: 'Page ' + (i + 1) + ': ' + TALES[i].name, text: TALES[i].page });
+  return list;
+}
+function journalScreen() {
+  var list = journalPages(), pg = list[page = Math.min(page, list.length - 1)], cx = VW / 2, w = Math.min(620, VW - 24), h = Math.min(380, VH - 20), y = (VH - h) / 2;
+  X.fillStyle = 'rgba(2,3,9,.93)'; X.fillRect(0, 0, VW, VH); hits.length = 0;
+  glass(cx - w / 2, y, w, h);
+  label(pg.head, cx, y + 34, '#ffd58a', Math.min(22, w / 24)); flourish(cx, y + 62, Math.min(150, w * .34), BONE);
+  paragraph(pg.text, cx, y + 96, w - 44, h - 170, '#ece7da');
+  button(cx - w / 2 + 18, y + h - 52, 84, 36, '#46607c', 'BACK', 13, function () { mode = 'title'; });
+  if (page > 0) button(cx - 50, y + h - 52, 44, 36, '#46607c', '<', 16, function () { page--; });
+  if (page < list.length - 1) button(cx + 10, y + h - 52, 44, 36, '#46607c', '>', 16, function () { page++; });
+  label((page + 1) + ' / ' + list.length, cx + w / 2 - 46, y + h - 34, '#c6cede', 13);
+}
+
 // ================= SCREENS =================
 function roundBtn(x, y, r, col, text, sub, fn) {
   paintSphere(X, x, y, r, col); label(text, x, y, '#fff', Math.max(11, r * .36));
@@ -2074,10 +2203,17 @@ function objective() {
   if (p.out) return { text: 'You escaped! Watch' };
   if (!p.alive) return { text: 'Ghost: whisper with ' + (touch.on ? 'CALL' : 'V') };
   if (G.traitor === me) return { text: 'Secretly make them fail' };
-  if (G.banked >= G.quota) return HUSH.dist(p, G.exit) < 90 ? { text: 'Press ' + use + ' to climb out' } : { text: 'Escape up the STAIRS', at: G.exit, name: 'STAIRS' };
-  if (p.carry > 0 && (p.carry >= 30 || p.items.length >= 5 || G.banked + p.carry >= G.quota)) return { text: 'Bring it to the STAIRS', at: G.exit, name: 'STAIRS' };
+  if (G.final && G.monsters.some(function (b) { return HUSH.dist(p, b) < 190 && HUSH.los(G.m, p, b); })) return { text: 'Press ' + use + ': play it' };
+  if (G.final && G.banked < G.quota && bd > 260) return { text: 'Go to her, or take gold', at: G.monsters[0], name: 'YSOLDE' };
+  if (G.night && !G.final && !G.pieceHome) {
+    var piece = G.loot.filter(function (l) { return l.kind === 'piece'; })[0];
+    if (piece && !piece.gone) return { text: 'Find the music box part', at: piece, name: 'MUSIC BOX' };
+    if (p.items.indexOf(piece && piece.id) >= 0) return { text: 'Take the part to STAIRS', at: G.exit, name: 'STAIRS' };
+  }
+  if (HUSH.ready(G)) return HUSH.dist(p, G.exit) < 90 ? { text: 'Press ' + use + ' to climb out' } : { text: 'Escape up the STAIRS', at: G.exit, name: 'STAIRS' };
+  if (p.carry > 0 && (p.carry >= 30 || p.items.length >= 5 || (G.banked < G.quota && G.banked + p.carry >= G.quota))) return { text: 'Bring it to the STAIRS', at: G.exit, name: 'STAIRS' };
   if (G.lantern.holder === me && bd < 200) return { text: 'Press ' + use + ': free your hands', at: best, name: 'TREASURE' };
-  return { text: 'Grab treasure (' + (G.quota - G.banked) + ' left)', at: best, name: 'TREASURE' };
+  return { text: 'Grab treasure (' + Math.max(0, G.quota - G.banked) + ' left)', at: best, name: 'TREASURE' };
 }
 function helpCard() {
   var cx = VW / 2, w = Math.min(520, VW - 24), h = Math.min(330, VH - 20), x = cx - w / 2, y = (VH - h) / 2;
@@ -2142,7 +2278,8 @@ function hud() {
   if (p.alive && !p.out) {
     if (G.lantern.holder === me) use = 'Set lantern down';
     else if (G.lantern.holder < 0 && HUSH.dist(p, G.lantern) < 70) use = 'Take lantern';
-    else if (HUSH.dist(p, G.exit) < 90) use = G.banked >= G.quota ? 'Climb out' : '';
+    else if (HUSH.dist(p, G.exit) < 90) use = HUSH.ready(G) ? 'Climb out' : '';
+    if (G.final && G.monsters.some(function (b) { return HUSH.dist(p, b) < 190; })) use = 'Play the music box';
   }
   if (use && !touch.on) label('E:  ' + use, VW / 2, VH - (small ? 112 : 140), '#fff', 17);
   var r = small ? 30 : 34, by = VH - r - 26, names = { pot: 'POT', bell: 'BELL', jar: 'JAR' };
@@ -2181,15 +2318,17 @@ function screens() {
     var ts = Math.min(VW / 7, VH / 5, 108), ty = Math.max(VH * .17, ts * .8);
     bigTitle(cx, ty, ts);
     label('Rob the temple. It cannot see you. It can hear you.', cx, ty + ts * .95, '#ffd58a', Math.max(12, Math.min(18, VW / 40)));
-    var y = ty + ts * 1.3, bh = short ? 38 : 50, gap = short ? 46 : 62;
-    button(cx - 120, y, 240, bh, '#a8702e', 'PLAY', short ? 22 : 28, play);
-    button(cx - 124, y + gap, 112, bh - 6, '#3f7a80', 'MAKE ROOM', 13, function () { Net.create(); });
-    button(cx + 12, y + gap, 112, bh - 6, '#3f7a80', 'JOIN ROOM', 13, showJoin);
-    button(cx - 124, y + gap * 2 - 6, 112, bh - 12, '#46607c', 'FRIENDS: ' + friendsN, 12, function () { friendsN = (friendsN + 1) % 4; });
-    button(cx + 12, y + gap * 2 - 6, 112, bh - 12, mic.on ? '#a8702e' : '#46607c', mic.on ? 'MIC ON' : 'TURN MIC ON', 12, micStart);
-    var fs = Math.max(11, Math.min(14, VW / 50)), ly = y + gap * 3 - 8;
+    var y = ty + ts * 1.25, gap = Math.max(34, Math.min(56, (VH - y - 62) / 4)), bh = gap - 8;
+    button(cx - 124, y, 248, bh, '#a8702e', 'STORY: NIGHT ' + storyNight + ' / 7', Math.min(19, bh * .46), playStory);
+    button(cx - 124, y + gap, 112, bh, '#3f7a80', 'MAKE ROOM', 12, function () { Net.create(); });
+    button(cx + 12, y + gap, 112, bh, '#3f7a80', 'JOIN ROOM', 12, showJoin);
+    button(cx - 124, y + gap * 2, 112, bh, '#46607c', 'FREE PLAY', 12, play);
+    button(cx + 12, y + gap * 2, 112, bh, '#46607c', 'FRIENDS: ' + friendsN, 12, function () { friendsN = (friendsN + 1) % 4; });
+    button(cx - 124, y + gap * 3, 112, bh, mic.on ? '#a8702e' : '#46607c', mic.on ? 'MIC ON' : 'TURN MIC ON', 11, micStart);
+    button(cx + 12, y + gap * 3, 112, bh, '#46607c', 'JOURNAL', 12, openJournal);
+    var fs = Math.max(10, Math.min(14, VW / 50)), ly = y + gap * 4 + 8;
     label('With your mic on, IT hears your real voice. Whisper.', cx, ly, '#fff', fs);
-    label(mic.why || 'Sounds are never saved or sent anywhere except to friends in your room.', cx, ly + fs * 1.7, mic.why ? '#ff8fa0' : '#9fb0c8', fs - 1);
+    label(mic.why || 'Sounds are never saved. Only friends in your room hear you.', cx, ly + fs * 1.7, mic.why ? '#ff8fa0' : '#9fb0c8', fs - 1);
     button(VW - 100, 12, 84, 30, '#46607c', muted ? 'SOUND OFF' : 'SOUND ON', 10, toggleMute);
     button(12, 12, 130, 30, '#46607c', copy ? 'VOICE COPY: ON' : 'VOICE COPY: OFF', 9, toggleCopy);
     button(12, 50, 130, 30, '#46607c', scares ? 'JUMP SCARES: ON' : 'JUMP SCARES: OFF', 9, toggleScares);
@@ -2207,7 +2346,10 @@ function screens() {
       else label('empty (a computer friend if needed)', cx, yy, '#7d8aa4', 11);
     }
     var bt = Math.min(VH - 108, VH * .14 + 240);
-    if (Net.host()) button(cx - 120, bt, 240, 46, '#a8702e', 'GO IN', 22, function () { Net.startNight(); });
+    if (Net.host()) {
+      button(cx - 124, bt, 112, 46, '#46607c', roomStory ? 'NIGHT ' + storyNight : 'FREE PLAY', 13, function () { roomStory = !roomStory; });
+      button(cx + 12, bt, 112, 46, '#a8702e', 'GO IN', 20, function () { Net.startNight(); });
+    }
     else label(Net.note || 'Waiting for the host...', cx, bt + 22, '#fff', 15);
     button(cx - 124, bt + 56, 112, 36, mic.on ? '#a8702e' : '#46607c', mic.on ? 'MIC ON' : 'TURN MIC ON', 11, micStart);
     button(cx + 12, bt + 56, 112, 36, '#8f3a52', 'LEAVE', 13, toMenu);
@@ -2223,9 +2365,16 @@ function screens() {
   } else if (mode === 'over') {
     X.fillStyle = 'rgba(3,6,16,.86)'; X.fillRect(0, 0, VW, VH); hits.length = 0; touch.btn = [];
     var won = G.result === 'win', traitor = G.traitor >= 0 ? G.players[G.traitor] : null;
-    var head = won ? 'THE THIEVES GOT AWAY' : 'THE TEMPLE KEEPS IT';
+    var head = G.ending ? ENDINGS[G.ending].title : won ? (G.night ? 'NIGHT ' + G.night + ' SURVIVED' : 'THE THIEVES GOT AWAY') : 'THE TEMPLE KEEPS IT';
     label(head, cx, VH * .12, won ? '#8fffcf' : '#ff8fa0', Math.min(36, VW / 21));
     label(G.banked + ' of ' + G.quota + ' treasure carried out', cx, VH * .12 + 34, '#ffd58a', 15);
+    var won2 = won && G.night;
+    if (won2 && !G.final) { // the diary page you found
+      var pw = Math.min(560, VW - 24), ph = Math.min(190, VH * .48), py = VH * .24;
+      glass(cx - pw / 2, py, pw, ph);
+      label('A diary page, and ' + TALES[G.night - 1].part, cx, py + 22, '#ffd58a', Math.min(15, pw / 30));
+      paragraph(TALES[G.night - 1].page, cx, py + 52, pw - 36, ph - 62, '#ece7da');
+    } else {
     var n = G.players.length, sp = Math.min(130, VW / (n + .5));
     G.players.forEach(function (q, j) {
       var x = cx + (j - (n - 1) / 2) * sp, y = VH * .52, s = Math.min(1.5, VH / 430);
@@ -2234,8 +2383,11 @@ function screens() {
       label(q.out ? 'escaped' : q.alive ? 'left inside' : 'taken', x, y + 60, q.out ? '#8fffcf' : '#ff8fa0', 12);
       if (traitor === q) label('TRAITOR', x, y - 70 * s, '#ff6b7d', 15);
     });
-    if (!Net.on || Net.host()) button(cx - 200, VH * .82, 185, 46, '#a8702e', 'NEXT NIGHT', 18, function () { if (Net.on) Net.startNight(); else play(); });
-    else label('Waiting for the host...', cx - 102, VH * .82 + 23, '#fff', 14);
+    }
+    if (!Net.on || Net.host()) button(cx - 200, VH * .82, 185, 46, '#a8702e', G.night ? (won ? (G.final ? 'THE END' : 'NEXT NIGHT') : 'TRY AGAIN') : 'PLAY AGAIN', 17, function () {
+      if (G.night && won) nextChapter(); else if (Net.on) Net.startNight(); else if (G.night) playStory(); else play();
+    });
+    else label('Waiting for the host...', cx - 108, VH * .82 + 23, '#fff', 14);
     button(cx + 15, VH * .82, 185, 46, '#46607c', 'MENU', 18, toMenu);
   }
 }
@@ -2256,7 +2408,8 @@ window.addEventListener('keydown', function (e) {
   if (e.code === 'KeyV' && !e.repeat) pressV = true;
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyP' || e.code === 'Escape') { if (mode === 'play') mode = 'pause'; else if (mode === 'pause') mode = 'play'; }
-  if (e.code === 'Enter' && mode === 'title') play();
+  if (e.code === 'Enter' && mode === 'title') playStory();
+  else if ((e.code === 'Enter' || e.code === 'Space') && mode === 'story' && !e.repeat) { turnPage(); pressSpace = false; }
   else if ((e.code === 'Enter' || e.code === 'Space') && mode === 'help') { goIn(); pressSpace = false; }
 });
 window.addEventListener('keyup', function (e) { keys[e.code] = false; });
@@ -2298,19 +2451,19 @@ function update(dt) {
   clock += dt;
   micRead(dt);
   Net.frame(dt);
-  if (!Net.on && (mode === 'pause' || mode === 'over' || mode === 'help')) { pressE = pressSpace = pressV = false; return; }
+  if (!Net.on && (mode === 'pause' || mode === 'over' || mode === 'help' || mode === 'story')) { pressE = pressSpace = pressV = false; return; }
   if (mode !== 'over') {
     var inp = mode === 'play' || mode === 'pause' ? readInput() : null;
     pressE = pressSpace = pressV = false;
     if (Net.on && !Net.host() && mode !== 'lobby') Net.clientStep(dt, inp);
-    else if (mode !== 'lobby') {
+    else if (mode !== 'lobby' && mode !== 'story') {
       var inputs = Net.on ? Net.inputs() : {};
       if (inp) inputs[myKey()] = inp;
       var n = Math.max(1, Math.ceil(dt / .025)), evs = [];
       for (var k = 0; k < n; k++) { HUSH.step(G, dt / n, inputs); evs = evs.concat(G.ev); for (var key in inputs) { inputs[key].use = inputs[key].act = inputs[key].call = false; } }
       if (Net.on) Net.afterStep(evs);
       events(evs);
-      if (mode === 'title' && G.over) demo();
+      if ((mode === 'title' || mode === 'journal') && G.over) demo();
     }
   }
   var p = mine(), f = p, ai;
@@ -2322,7 +2475,7 @@ function update(dt) {
     if (q0.alive && !q0.out && !q0.sneak && an.sp > .6) { an.dust -= dt; if (an.dust <= 0) { an.dust = .16; spray(q0.x - an.fx * 14, q0.y + 18, 1, 26, 'rgba(160,180,195,.35)', 3.5, 0, .4); } }
   }
   for (ai = flyers.length - 1; ai >= 0; ai--) { flyers[ai].t -= dt; if (flyers[ai].t <= 0) flyers.splice(ai, 1); }
-  if (mode === 'title' || mode === 'lobby') f = G.monsters[0];
+  if (mode === 'title' || mode === 'lobby' || mode === 'journal') f = G.monsters[0];
   else if (p.out || !p.alive && p.out) f = G.players.filter(function (q) { return q.alive && !q.out; })[0] || p;
   var base = Math.max(.6, Math.min(1.25, Math.min(VW, VH) / 640)) * (p.alive ? 1 : .82);
   zoom += (base - zoom) * Math.min(1, dt * 3);
@@ -2422,7 +2575,7 @@ function scareClaws(u, k) {
   }
 }
 function drawScare() {
-  if (!scare || mode === 'title' || mode === 'lobby' || mode === 'help') return;
+  if (!scare || mode === 'title' || mode === 'lobby' || mode === 'help' || mode === 'story' || mode === 'journal') return;
   var t = scare.max - scare.t, k = t / scare.max, base = Math.min(VW, VH) / 215, i;
   X.save();
   if (!scare.big) { // a glimpse: half a face, very close, at the edge of your sight
@@ -2449,10 +2602,10 @@ function drawScare() {
   if (k > .93) { X.fillStyle = 'rgba(0,0,0,' + ((k - .93) / .07) + ')'; X.fillRect(0, 0, VW, VH); }
   X.restore();
 }
-function draw() { render(); if (mode === 'play') hud(); drawScare(); screens(); if (mode === 'help') helpCard(); }
+function draw() { render(); if (mode === 'play') hud(); drawScare(); screens(); if (mode === 'help') helpCard(); if (mode === 'story' && tale) storyScreen(); if (mode === 'journal') journalScreen(); }
 function frame(now) { requestAnimationFrame(frame); var dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); draw(); }
 demo();
-window.HG = { scare: jumpScare, get G() { return G; }, get mode() { return mode; }, get me() { return me; }, set mode(v) { mode = v; }, play: play, toMenu: toMenu, update: update, draw: draw, Net: Net, Party: Party };
+window.HG = { story: playStory, journal: openJournal, night: function (n) { storyNight = n; }, scare: jumpScare, get G() { return G; }, get mode() { return mode; }, get me() { return me; }, set mode(v) { mode = v; }, play: play, toMenu: toMenu, update: update, draw: draw, Net: Net, Party: Party };
 requestAnimationFrame(frame);
 })();
 </script>
