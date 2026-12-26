@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Double-Cross County</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#050610;font-family:'Trebuchet MS',system-ui,sans-serif;color:#f2ecdf;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;z-index:2;text-shadow:2px 2px 0 #000;pointer-events:none;display:none}
+.playing .hud{display:block}
+.box{background:#0b0a14cc;border:2px solid #4a3d5c;border-radius:10px;padding:8px 14px}
+#top{top:10px;left:50%;transform:translateX(-50%);width:min(440px,70vw);text-align:center;font-size:12px;letter-spacing:2px}
+.bar{height:9px;background:#000b;border-radius:5px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;width:0}
+#stats{left:12px;bottom:12px;width:190px;font-size:12px;letter-spacing:2px}
+#ammo{right:16px;bottom:14px;font-size:30px;letter-spacing:4px;color:#ffc65a}
+#msg{top:68px;left:50%;transform:translateX(-50%);width:80%;text-align:center;font-size:19px;font-weight:bold}
+#her{bottom:140px;left:50%;transform:translateX(-50%);color:#ff4a3a;font-weight:bold;letter-spacing:3px;white-space:nowrap}
+#broke{bottom:58px;left:50%;transform:translateX(-50%);color:#ffb03a;font-size:13px;letter-spacing:2px;white-space:nowrap}
+#hint{display:none}
+#hint{bottom:96px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:15px}
+#cross{left:50%;top:50%;width:6px;height:6px;margin:-5px;border-radius:50%;border:2px solid #f2ecdfcc;box-shadow:0 0 3px #000}
+#cross.hit{border-color:#ff3a2a;transform:scale(2.2)}
+.screen{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px;background:radial-gradient(ellipse 54% 64% at 50% 50%,#07060fb0 30%,#07060f10 100%)}
+.screen h1{margin:0;font-family:Georgia,serif;font-size:clamp(28px,7vw,68px);color:#ffcf6a;text-shadow:0 0 22px #ff5a1a88,4px 4px 0 #000;letter-spacing:4px;line-height:1.02}
+.screen h2{margin:0;font-family:Georgia,serif;font-size:clamp(22px,4vw,38px);color:#ffcf6a;text-shadow:3px 3px 0 #000}
+.screen p{max-width:560px;margin:8px;font-size:16px;line-height:1.5;text-shadow:2px 2px 0 #000}
+.keys{font-size:13px!important;color:#b9b2c8}
+button{font:bold 18px 'Trebuchet MS',sans-serif;color:#fff;background:#8a1c22;border:3px solid #000;border-radius:10px;padding:11px 26px;margin:8px 6px 0;cursor:pointer;box-shadow:0 0 18px #ff2a2a44}
+button:hover{background:#b0262c}button.calm{background:#2c3a5a}
+#verdict{font-size:24px;font-weight:bold;min-height:34px;margin-top:12px}
+#paused{position:fixed;inset:0;z-index:4;display:none;align-items:center;justify-content:center;background:#000a;font-size:24px;pointer-events:none}
+@media (max-height:520px){.screen p{font-size:12px;margin:3px}.keys{display:none}button{padding:7px 16px;font-size:14px;margin-top:4px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud box" id="top">THE ROAD TO DAWN<div class="bar"><i id="road" style="background:#ffcf6a"></i></div></div>
+<div class="hud" id="msg"></div><div class="hud" id="her"></div><div class="hud" id="broke"></div>
+<div class="hud box" id="hint"></div><div class="hud" id="cross"></div>
+<div class="hud box" id="stats">TRUCK<div class="bar"><i id="truck"></i></div>YOU<div class="bar" style="margin-bottom:0"><i id="you" style="background:#e8556a"></i></div></div>
+<div class="hud" id="ammo"></div>
+<div id="paused">PAUSED · click to carry on</div>
+<div class="screen" id="menu" style="display:flex">
+  <h1>DOUBLE-CROSS<br>COUNTY</h1>
+  <p>You are hauling a warm egg to the chapel before dawn. Its mother wants it back. Her children are faster than your truck.</p>
+  <p><b style="color:#ff6a5a">One of your crew is paid to make sure you never arrive.</b></p>
+  <p class="keys">Mouse look · click shoot · R reload · WASD walk · E take the wheel · hold F fix · M mute</p>
+  <button id="play">START THE ENGINE</button>
+</div>
+<div class="screen" id="stop"><h2 id="stopname"></h2><p id="stoptext"></p><div id="votes"></div><div id="verdict"></div><button id="onward">DRIVE ON</button></div>
+<div class="screen" id="end"><h1 id="endtitle"></h1><p id="endtext"></p><p id="endstats"></p><button id="again">ONE MORE NIGHT</button></div>
+<script id="core">
+/* rules only, no screen. The truck stays at the middle and faces -z; the world comes toward you (+z) */
+const NIGHT = (() => {
+  const BED = { x: 1.55, z0: -2.1, z1: 4.1, y: 1.45 }, LEG = 800, LEGS = 3, TOP = 15;
+  const STATIONS = { wheel: { x: -0.85, z: -1.85, label: 'steering linkage' }, engine: { x: 0.85, z: -1.85, label: 'engine' }, ammo: { x: -1.15, z: 3.65, label: 'ammo chest' }, lamp: { x: 1.15, z: 3.65, label: 'searchlight' } };
+  const EGG = { x: 0, z: 1.15, r: 0.75 };
+  const PLACES = ['Gas Station "Last Chance"', 'The Drowned Diner'];
+  const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+  function create(seed) {
+    const R = rng(seed || 1);
+    const S = { R, t: 0, phase: 'drive', leg: 1, dist: 0, speed: 0, x: 0, vx: 0, hp: 100, me: 100, mother: 55, motherStun: 0,
+      broken: { wheel: false, engine: false, lamp: false, ammo: false }, monsters: [], obstacles: [], events: [], crew: [], nextId: 1, spawn: 7, rock: 9, sab: 14 + R() * 6,
+      ammo: 6, reload: 0, cool: 0, driving: false, fixing: 0, fixWhat: null, kills: 0, over: null, won: false, traitor: 1 + (R() * 3 | 0), voted: [], verdict: null, watched: 0, suspicion: {} };
+    const names = ['You', 'Pip', 'Mo', 'Dot'], at = [[0, 2.6], [-0.9, -0.6], [0.9, 0.4], [-0.6, 3]];
+    for (let i = 0; i < 4; i++) S.crew.push({ name: names[i], i, x: at[i][0], z: at[i][1], face: Math.PI, aboard: true, job: 'guard', goal: null, t: 0, shot: 1 + R(), flash: 0, moving: false, step: 0 });
+    return S;
+  }
+  const say = (S, text, kind, extra) => S.events.push(Object.assign({ text, kind }, extra || {}));
+
+  /* keep a walker on the truck bed and out of the egg */
+  function keepOn(p) {
+    p.x = clamp(p.x, -BED.x, BED.x); p.z = clamp(p.z, BED.z0, BED.z1);
+    const dx = p.x - EGG.x, dz = p.z - EGG.z, d = Math.hypot(dx, dz), min = EGG.r + 0.25;
+    if (d < min) { const ux = d > 0.001 ? dx / d : 1, uz = d > 0.001 ? dz / d : 0; p.x = EGG.x + ux * min; p.z = EGG.z + uz * min; }
+  }
+  const near = (S, p) => Object.keys(STATIONS).find(k => dist(p, STATIONS[k]) < 1.45) || null;
+
+  function hurtTruck(S, n) { S.hp = Math.max(0, S.hp - n); }
+  function breakIt(S, k) {
+    S.broken[k] = true;
+    say(S, { wheel: 'The steering is loose!', engine: 'The engine is choking!', lamp: 'The searchlight went out!', ammo: 'The ammo chest jammed!' }[k], 'break');
+  }
+
+  /* a shot from an eye along a direction: the first thing it passes through */
+  function ray(S, o, d) {
+    let best = null, at = 1e9;
+    const test = (c, r, what) => { const v = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], along = v[0] * d[0] + v[1] * d[1] + v[2] * d[2]; if (along < 0 || along > 70) return; const off = Math.hypot(v[0] - d[0] * along, v[1] - d[1] * along, v[2] - d[2] * along); if (off < r && along < at) { at = along; best = what; } };
+    for (const m of S.monsters) if (m.state !== 'dead') test([m.x, m.y + 0.75, m.z], 0.85, m);
+    test([-S.x * 0.6, 4.2, S.mother], 2.4, 'mother');
+    return { hit: best, at };
+  }
+  function strike(S, hit, power) {
+    if (!hit) return;
+    if (hit === 'mother') { S.motherStun = Math.min(2.5, S.motherStun + 0.9 * power); say(S, '', 'mothercry'); return; }
+    hit.hp -= power; hit.flinch = 0.25;
+    if (hit.hp <= 0 && hit.state !== 'dead') { hit.state = 'dead'; hit.t = 0; S.kills++; say(S, '', 'die', { x: hit.x, y: hit.y + 0.7, z: hit.z }); } else say(S, '', 'hit', { x: hit.x, y: hit.y + 0.8, z: hit.z });
+  }
+  function shoot(S, o, d) {
+    if (S.phase !== 'drive' || S.over || S.cool > 0 || S.reload > 0 || S.driving) return false;
+    if (S.ammo <= 0) { reload(S); return false; }
+    S.ammo--; S.cool = 0.32;
+    const r = ray(S, o, d); say(S, '', 'shot', { from: o.slice(), dir: d.slice(), at: Math.min(r.at, 45) }); strike(S, r.hit, 1);
+    if (S.ammo === 0) reload(S);
+    return true;
+  }
+  function reload(S) { if (S.reload <= 0 && S.ammo < 6) { S.reload = S.broken.ammo ? 3.2 : 1.25; say(S, '', 'reload'); } }
+
+  function spawnMonster(S) {
+    const side = S.R() < 0.5 ? -1 : 1, back = S.R() < 0.55;
+    S.monsters.push({ id: S.nextId++, x: back ? (S.R() - 0.5) * 8 : side * (7 + S.R() * 4), z: back ? 24 + S.R() * 8 : -6 + S.R() * 14, y: 0, hp: 1 + (S.R() < 0.2 * S.leg ? 1 : 0), state: 'run', t: 0, flinch: 0, to: null, bite: 1 });
+    say(S, '', 'screech');
+  }
+  function monsters(S, dt) {
+    const dark = S.broken.lamp ? 1.35 : 1;
+    for (let i = S.monsters.length - 1; i >= 0; i--) {
+      const m = S.monsters[i]; m.t += dt; m.flinch = Math.max(0, m.flinch - dt);
+      if (m.state === 'dead') { m.z += S.speed * dt * 0.8; m.y = Math.max(0, m.y - 6 * dt); if (m.t > 1.4) S.monsters.splice(i, 1); continue; }
+      if (m.state === 'run') {
+        const tx = clamp(m.x, -2.4, 2.4), tz = clamp(m.z, -1, 4.6), dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz);
+        const v = (5.2 + S.leg * 0.5) * dark * (m.flinch > 0 ? 0.3 : 1); if (d > 0.05) { m.x += dx / d * v * dt; m.z += dz / d * v * dt; }
+        if (d < 1.6) { m.state = 'leap'; m.t = 0; m.from = [m.x, m.z]; m.to = { x: (S.R() - 0.5) * 2.4, z: clamp(m.z, -1.6, 3.8) }; keepOn(m.to); say(S, '', 'leap'); }
+      } else if (m.state === 'leap') {
+        const k = Math.min(1, m.t / 0.75); m.x = m.from[0] + (m.to.x - m.from[0]) * k; m.z = m.from[1] + (m.to.z - m.from[1]) * k; m.y = BED.y * k + Math.sin(k * Math.PI) * 1.6;
+        if (k >= 1) { m.state = 'on'; m.t = 0; m.bite = 0.9; say(S, '', 'thud'); }
+      } else {
+        const prey = S.crew.filter(c => c.aboard).sort((a, b) => dist(a, m) - dist(b, m))[0], d = dist(prey, m);
+        if (d > 0.9) { m.x += (prey.x - m.x) / d * 1.5 * dt; m.z += (prey.z - m.z) / d * 1.5 * dt; keepOn(m); }
+        else { m.bite -= dt; if (m.bite <= 0) { m.bite = 1.3; if (prey.i === 0) { S.me = Math.max(0, S.me - 10); say(S, '', 'bitten'); } else { hurtTruck(S, 3); prey.flash = 0.4; say(S, '', 'bite'); } } }
+        hurtTruck(S, 1.5 * dt);
+      }
+    }
+  }
+
+  function walkTo(p, g, dt, speed) {
+    const d = dist(p, g); p.moving = d > 0.22;
+    if (!p.moving) return true;
+    let dx = (g.x - p.x) / d, dz = (g.z - p.z) / d;
+    const ex = p.x - EGG.x, ez = p.z - EGG.z, e = Math.hypot(ex, ez);
+    if (e < EGG.r + 0.6 && dx * ex + dz * ez < 0) { const side = ex * dz - ez * dx > 0 ? 1 : -1; dx = -ez / e * side; dz = ex / e * side; }          /* round the egg, not through it */
+    p.x += dx * speed * dt; p.z += dz * speed * dt; p.face = Math.atan2(dx, dz); p.step += dt * speed * 3; keepOn(p); return false;
+  }
+  function crew(S, dt, look) {
+    for (const p of S.crew) {
+      if (p.i === 0 || !p.aboard) continue;
+      p.flash = Math.max(0, p.flash - dt);
+      const traitor = p.i === S.traitor, danger = S.monsters.filter(m => m.state === 'on' || m.state === 'leap');
+      { const me = S.crew[0], d = dist(p, me); if (d < 0.95 && d > 0.001 && !S.driving) { p.x += (p.x - me.x) / d * (0.95 - d); p.z += (p.z - me.z) / d * (0.95 - d); keepOn(p); } }
+      if (p.job === 'walk') { if (walkTo(p, p.goal, dt, 2.1)) { p.job = p.next; p.t = 0; } continue; }
+      p.moving = false;
+      if (p.job === 'fix' || p.job === 'check' || p.job === 'tamper') {
+        const st = STATIONS[p.what]; p.face = Math.atan2(0, st.z < 0 ? -1 : 1); p.t += dt;
+        if (p.t >= 3) { if (p.job === 'fix') { S.broken[p.what] = false; say(S, p.name + ' fixed the ' + st.label + '.', 'ok'); } else if (p.job === 'tamper') breakIt(S, p.what); p.job = 'guard'; p.t = 0; }
+        else if (p.job === 'tamper' && look && Math.floor(p.t * 6) !== Math.floor((p.t - dt) * 6)) say(S, '', 'sparks', { x: (p.x + st.x) / 2, y: BED.y + 0.8, z: (p.z + st.z) / 2 });
+        continue;
+      }
+      /* guarding: watch the nearest trouble and shoot at it */
+      const target = (danger.length ? danger : S.monsters.filter(m => m.state === 'run' && Math.hypot(m.x, m.z) < 14)).sort((a, b) => dist(a, p) - dist(b, p))[0];
+      if (target) {
+        p.face = Math.atan2(target.x - p.x, target.z - p.z); p.shot -= dt;
+        if (p.shot <= 0) { p.shot = 2.3 + S.R() * 1.4; const hits = S.R() < (traitor ? 0.08 : 0.45); say(S, '', 'mateshot', { from: [p.x, BED.y + 1.25, p.z], to: [target.x + (hits ? 0 : (S.R() - 0.5) * 3), target.y + 0.8, target.z] }); if (hits) strike(S, target, 1); }
+      }
+      p.t += dt;
+      const jobs = p.t > 1.5;
+      if (!jobs) continue;
+      const bad = Object.keys(S.broken).find(k => S.broken[k] && !S.crew.some(c => c !== p && c.aboard && c.what === k && (c.job === 'fix' || c.next === 'fix' && c.job === 'walk')));
+      const go = (what, next) => { p.what = what; p.next = next; p.job = 'walk'; const st = STATIONS[what]; p.goal = { x: st.x * 0.75, z: st.z + (st.z < 0 ? 0.55 : -0.55) }; };
+      if (traitor && S.sab <= 0) { const free = Object.keys(S.broken).filter(k => !S.broken[k]); if (free.length) { go(free[S.R() * free.length | 0], 'tamper'); S.sab = 17 + S.R() * 9 - S.leg * 2; } }
+      else if (bad && !traitor && p.t > 2.5) go(bad, 'fix');
+      else if (S.R() < dt * 0.09) go(Object.keys(STATIONS)[S.R() * 4 | 0], 'check');          /* honest people look things over too */
+    }
+  }
+
+  /* input: mx, mz (walk, in world axes), steer, fix (held), eye, dir */
+  function step(S, input, dt) {
+    if (S.over || S.phase !== 'drive') return;
+    S.t += dt; S.cool -= dt; S.motherStun = Math.max(0, S.motherStun - dt); S.sab -= dt;
+    if (S.reload > 0) { S.reload -= dt; if (S.reload <= 0) { S.ammo = 6; say(S, '', 'loaded'); } }
+    const me = S.crew[0];
+    if (S.driving) {
+      me.x = STATIONS.wheel.x; me.z = STATIONS.wheel.z; me.moving = false;
+      S.vx += ((input.steer || 0) * (S.broken.wheel ? 2.2 : 5.5) - S.vx) * (1 - Math.exp(-6 * dt));
+    } else {
+      const mx = input.mx || 0, mz = input.mz || 0, l = Math.hypot(mx, mz);
+      me.moving = l > 0.1; if (me.moving) { me.x += mx / Math.max(1, l) * 3.4 * dt; me.z += mz / Math.max(1, l) * 3.4 * dt; me.step += dt * 9; keepOn(me); }
+      /* someone else has the wheel: they steer round what is coming */
+      const hazard = S.obstacles.filter(o => o.z < 0 && o.z > -30 && Math.abs(o.x - S.x) < 2.6).sort((a, b) => b.z - a.z)[0];
+      const want = hazard ? (hazard.x > S.x ? -1 : 1) * 3.2 : -S.x * 0.8;
+      S.vx += ((S.broken.wheel ? want * 0.45 : want) - S.vx) * (1 - Math.exp(-4 * dt));
+    }
+    if (S.broken.wheel) S.vx += Math.sin(S.t * 2.1) * 5 * dt;
+    S.x = clamp(S.x + S.vx * dt, -4.2, 4.2); if (Math.abs(S.x) > 3.7) { hurtTruck(S, 3.5 * dt); say(S, '', 'scrape'); }
+
+    const top = TOP * (S.broken.engine ? 0.55 : 1) * (S.hp < 25 ? 0.85 : 1);
+    S.speed += (top - S.speed) * (1 - Math.exp(-0.9 * dt)); S.dist += S.speed * dt;
+
+    if (!S.driving && input.fix) {
+      const k = near(S, me);
+      if (k && S.broken[k]) { S.fixWhat = k; S.fixing += dt / 2.4; if (S.fixing >= 1) { S.broken[k] = false; S.fixing = 0; say(S, 'You fixed the ' + STATIONS[k].label + '.', 'ok'); } } else S.fixing = 0;
+    } else S.fixing = 0;
+
+    S.spawn -= dt; const alive = S.monsters.filter(m => m.state !== 'dead').length;
+    if (S.spawn <= 0 && alive < 2 + S.leg) { spawnMonster(S); if (S.leg === 3 && S.R() < 0.3) spawnMonster(S); S.spawn = 5.6 - S.leg * 0.8 + S.R() * 2.2; }
+    monsters(S, dt); crew(S, dt, !!input.look);
+
+    S.rock -= dt; if (S.rock <= 0 && S.dist < LEG - 90) { S.obstacles.push({ x: clamp(S.x + (S.R() - 0.5) * 2.5, -3, 3), z: -75, kind: S.R() * 3 | 0, hit: false }); S.rock = 6 + S.R() * 5; }
+    for (let i = S.obstacles.length - 1; i >= 0; i--) { const o = S.obstacles[i]; o.z += S.speed * dt; if (!o.hit && o.z > -4.6 && o.z < 2 && Math.abs(o.x - S.x) < 1.9) { o.hit = true; hurtTruck(S, 9); S.speed *= 0.55; say(S, 'CRUNCH!', 'crash'); } if (o.z > 40) S.obstacles.splice(i, 1); }
+
+    /* she gains when you are slow, and drops back when you are fast */
+    const gain = S.motherStun > 0 ? -7 : (TOP * 0.96 - S.speed) * 1.05 + (S.broken.lamp ? 0.55 : -0.05);
+    S.mother = clamp(S.mother - gain * dt, 4, 60);
+    if (S.mother < 9) { hurtTruck(S, 6 * dt); if (Math.floor(S.t * 1.2) !== Math.floor((S.t - dt) * 1.2)) say(S, 'SHE HAS THE TRUCK! Shoot her!', 'grabbed'); }
+
+    if (S.hp <= 0) { S.over = 'The truck was torn apart.'; say(S, '', 'lose'); }
+    else if (S.me <= 0) { S.over = 'Something dragged you into the dark.'; say(S, '', 'lose'); }
+    else if (S.dist >= LEG) {
+      if (S.leg >= LEGS) { S.over = 'Dawn. The chapel bells are ringing.'; S.won = true; say(S, '', 'win'); }
+      else { S.phase = 'station'; S.verdict = null; S.monsters.length = 0; S.obstacles.length = 0; S.driving = false; say(S, '', 'station'); }
+    }
+  }
+
+  /* at a stop: leave somebody behind, or nobody (0) */
+  function vote(S, i) {
+    if (S.phase !== 'station' || S.verdict) return false;
+    const p = S.crew[i];
+    if (!i) S.verdict = { out: null, text: 'Nobody gets left behind.' };
+    else { if (!p || !p.aboard) return false; p.aboard = false; S.voted.push(i); S.verdict = { out: i, guilty: i === S.traitor, text: i === S.traitor ? p.name + ' was the traitor!' : p.name + ' was innocent...' }; }
+    return true;
+  }
+  function drive(S) {
+    if (S.phase !== 'station' || !S.verdict) return false;
+    S.leg++; S.dist = 0; S.phase = 'drive'; S.hp = Math.min(100, S.hp + 35); S.me = 100; S.ammo = 6; S.reload = 0; S.mother = 55; S.x = S.vx = 0; S.spawn = 6; S.rock = 8; S.sab = 12; S.speed = 6;
+    for (const k in S.broken) S.broken[k] = false;
+    for (const p of S.crew) { p.job = 'guard'; p.what = p.next = null; p.t = 0; }
+    say(S, 'Back on the road. Something followed you.', 'go');
+    return true;
+  }
+  return { create, step, shoot, reload, ray, vote, drive, near, keepOn, breakIt, STATIONS, BED, EGG, LEG, LEGS, TOP, PLACES };
+})();
+if (typeof module !== 'undefined') module.exports = NIGHT;
+</script>
+<script id="app">
+(() => {
+const canvas = document.getElementById('c'), gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+if (!gl) { document.querySelector('#menu p').textContent = 'This game needs WebGL2. Try a newer browser.'; return; }
+/* ---------- little matrix kit ---------- */
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
+const I = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+const T = (x, y, z) => { const m = I(); m[12] = x; m[13] = y; m[14] = z; return m; };
+const S3 = (x, y, z) => { const m = I(); m[0] = x; m[5] = y; m[10] = z; return m; };
+const RX = a => { const m = I(), c = Math.cos(a), s = Math.sin(a); m[5] = c; m[6] = s; m[9] = -s; m[10] = c; return m; };
+const RY = a => { const m = I(), c = Math.cos(a), s = Math.sin(a); m[0] = c; m[2] = -s; m[8] = s; m[10] = c; return m; };
+const RZ = a => { const m = I(), c = Math.cos(a), s = Math.sin(a); m[0] = c; m[1] = s; m[4] = -s; m[5] = c; return m; };
+const chain = (...m) => m.reduce(mul);
+const persp = (f, asp, n, far) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + n) / (n - far), -1, 0, 0, 2 * far * n / (n - far), 0]); };
+const look = (e, a) => { let z = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]; let l = Math.hypot(...z); z = z.map(v => v / l); let x = [z[2], 0, -z[0]]; l = Math.hypot(...x) || 1; x = x.map(v => v / l); const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]); };
+
+/* ---------- drawing: sun with real shadows, soft sky light, painted materials, rounded edges ---------- */
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function program(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u }; }
+/* a box is made from the eight corners of a ball pulled apart, so its edges stay round at any size */
+const PLACE = `layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in mat4 m; layout(location=6) in vec4 szb; layout(location=7) in vec4 colm; layout(location=8) in vec2 extra;
+  uniform float box, grow;
+  vec3 local(){ vec3 size = szb.xyz + grow * extra.x; if(box < 0.5) return p * size; float r = min(szb.w + grow * extra.x * 0.5, min(size.x, min(size.y, size.z)) * 0.48); return p * (size * 0.5 - r) + n * r; }`;
+const main = program(`#version 300 es
+${PLACE} uniform mat4 vp, sunVP; out vec3 vn, vw, vl; out vec4 vs; flat out vec3 col; flat out float mat;
+void main(){ vl = local(); col = colm.rgb; mat = colm.a; vec4 w = m * vec4(vl, 1.0); vw = w.xyz; vn = normalize(mat3(m) * (box < 0.5 ? n / szb.xyz : n)); vs = sunVP * vec4(w.xyz + vn * 0.07, 1.0); gl_Position = vp * w;
+  if(grow > 0.0 && extra.x <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`, `#version 300 es
+precision highp float; precision highp sampler2DShadow;
+in vec3 vn, vw, vl; in vec4 vs; flat in vec3 col; flat in float mat; uniform vec3 eye, fog, sunDir, sunCol, skyCol, gndCol; uniform float ink; uniform sampler2DShadow shadow; uniform vec4 lamps[8]; uniform float lampPow; uniform vec4 spotP[3], spotD[3]; uniform vec2 slide; out vec4 o;
+vec3 wp; float h(vec3 q){ return fract(sin(dot(q, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float noise(vec3 q){ vec3 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+void main(){
+  wp = vw + vec3(slide.x, 0.0, -slide.y);
+  if(ink > 0.5){ o = vec4(mix(vec3(0.02, 0.015, 0.03), fog, clamp(1.0 - exp(-pow(max(length(vw - eye) - 8.0, 0.0) / 48.0, 1.5)), 0.0, 0.97)), 1.0); return; }
+  vec3 N = normalize(vn), V = normalize(eye - vw), c = col; float gloss = 0.08, sharp = 12.0, wrap = 0.0, glow = 0.0, rimK = 0.22;
+  if(mat > 0.5 && mat < 1.5){ float g = noise(vl * vec3(1.6, 9.0, 9.0)) * 0.6 + noise(vl * vec3(5.0, 30.0, 30.0)) * 0.4; c *= 0.82 + g * 0.34 + (noise(vl * 0.7) - 0.5) * 0.16; gloss = 0.14; }                          /* wood grain */
+  else if(mat < 2.5 && mat > 1.5){ float row = floor(vl.y / 0.42 + 0.5), u = (abs(N.x) > abs(N.z) ? vw.z : vw.x) / 0.85 + mod(row, 2.0) * 0.5;
+    float line = max(step(fract(u), 0.07), step(fract(vl.y / 0.42 + 0.5), 0.12)) * step(abs(N.y), 0.7); c *= (0.86 + h(vec3(floor(u), row, 1.0)) * 0.24) * (0.93 + noise(vl * 7.0) * 0.14) * (1.0 - line * 0.3); }          /* stone blocks */
+  else if(mat < 3.5 && mat > 2.5){ vec3 g = abs(vw.y) < 0.2 ? wp : vw; c *= 0.74 + noise(g * 1.3) * 0.34 + noise(g * 7.0) * 0.2; c = mix(c, c * vec3(1.3, 1.1, 0.7), smoothstep(0.55, 0.8, noise(g * 0.45))); gloss = 0.0; }                              /* grass */
+  else if(mat < 4.5 && mat > 3.5){ float a = atan(vl.z, vl.x); c = mix(c, vec3(1.0, 0.93, 0.78), step(0.0, sin(a * 8.0)) * 0.85); c *= 0.96 + 0.04 * step(0.93, fract(a * 2.546)); gloss = 0.45; sharp = 30.0; wrap = 0.35; rimK = 0.5; }   /* striped silk */
+  else if(mat < 5.5 && mat > 4.5){ vec3 R = reflect(-V, N); c = mix(c * 0.7, c * 1.25, smoothstep(-0.3, 0.6, R.y)); c += vec3(0.5, 0.42, 0.2) * pow(max(noise(R * 3.0), 0.0), 4.0); gloss = 0.9; sharp = 40.0; rimK = 0.5; }       /* gold */
+  else if(mat < 6.5 && mat > 5.5){ glow = 1.0; }                                                                        /* lamps and windows */
+  else if(mat < 7.5 && mat > 6.5){ float band = noise(vec3(vw.x * 0.25, vl.y * 1.7, vw.z * 0.25)); c *= 0.7 + band * 0.55 + noise(vw * 3.0) * 0.12; gloss = 0.0; }          /* layered rock */
+  else if(mat < 8.5 && mat > 7.5){ wrap = 0.9; gloss = 0.0; rimK = 0.35; }                                              /* cloud */
+  else if(mat < 9.5 && mat > 8.5){ gloss = 0.55; sharp = 50.0; }
+  else if(mat > 9.5){ c *= 0.8 + noise(wp * 9.0) * 0.3 + noise(wp * 0.8) * 0.22; float wet = smoothstep(0.55, 0.75, noise(wp * 0.35)); gloss = wet * 0.7; sharp = 60.0; c *= 1.0 - wet * 0.3; }                                                       /* glossy paint, eyes */
+  else { c *= 0.94 + noise(vl * 11.0) * 0.12; }                                                                        /* cloth and skin */
+  float nd = dot(N, sunDir), lit = smoothstep(-0.12 - wrap, 0.42, nd);
+  vec3 s = vs.xyz / vs.w * 0.5 + 0.5; float shade = 1.0;
+  if(s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0 && s.z < 1.0){ shade = 0.0; float turn = h(vec3(gl_FragCoord.xy, 1.0)) * 6.283;
+    for(int i = 0; i < 6; i++){ float a = turn + float(i) * 2.39996, rr = sqrt((float(i) + 0.5) / 6.0) * 2.6 / 2048.0; shade += texture(shadow, vec3(s.xy + vec2(cos(a), sin(a)) * rr, s.z - 0.0012)); } shade /= 6.0; }
+  shade = mix(shade, 1.0, wrap * 0.8);
+  vec3 amb = mix(gndCol, skyCol, N.y * 0.5 + 0.5);
+  vec3 light = amb + sunCol * lit * shade;
+  vec3 r = c * light + sunCol * pow(max(dot(N, normalize(V + sunDir)), 0.0), sharp) * gloss * shade;
+  r += skyCol * pow(1.0 - max(dot(N, V), 0.0), 3.0) * rimK;
+  for(int i = 0; i < 8; i++){ vec3 L = lamps[i].xyz - vw; float d = length(L), fall = max(1.0 - d / max(lamps[i].w, 0.001), 0.0); r += col * vec3(1.0, 0.62, 0.25) * fall * fall * max(dot(N, L / max(d, 0.001)) * 0.7 + 0.3, 0.0) * lampPow; }
+  for(int i = 0; i < 3; i++){ if(spotP[i].w <= 0.0) continue; vec3 L = spotP[i].xyz - vw; float d = length(L); vec3 to = L / max(d, 0.001);
+    float cone = smoothstep(spotD[i].w, spotD[i].w + (1.0 - spotD[i].w) * 0.6, dot(-to, spotD[i].xyz)), fall = max(1.0 - d / spotP[i].w, 0.0);
+    r += c * vec3(1.0, 0.9, 0.68) * cone * fall * (0.3 + 0.7 * fall) * max(dot(N, to) * 0.75 + 0.25, 0.0) * 0.8 * smoothstep(0.3, 4.0, d); }
+  r = mix(r, col * 1.75, glow);
+  o = vec4(mix(r, fog, clamp(1.0 - exp(-pow(max(length(vw - eye) - 8.0, 0.0) / 48.0, 1.5)), 0.0, 0.97)), 1.0); }`);
+const depth = program(`#version 300 es
+${PLACE} uniform mat4 sunVP; void main(){ gl_Position = extra.y > 0.5 ? sunVP * m * vec4(local(), 1.0) : vec4(2.0, 2.0, 2.0, 1.0); }`, `#version 300 es
+precision highp float; void main(){}`);
+const sky = program(`#version 300 es
+out vec2 v; void main(){ v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0; gl_Position = vec4(v, 0.999, 1.0); }`, `#version 300 es
+precision highp float; in vec2 v; uniform vec3 fwd, right, up, sunDir, low, high; uniform float t; out vec4 o;
+float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
+void main(){ vec3 d = normalize(fwd + right * v.x + up * v.y);
+  vec3 c = mix(low, high, smoothstep(-0.15, 0.75, d.y)); c = mix(c, low * vec3(0.86, 0.9, 1.02), smoothstep(-0.1, -0.7, d.y));
+  float s = max(dot(d, sunDir), 0.0); c += vec3(0.35, 0.45, 0.75) * (pow(s, 24.0) * 0.35 + pow(s, 200.0) * 0.6);
+  if(s > 0.9993){ vec2 m = d.xy - sunDir.xy; c = vec3(1.25, 1.28, 1.35) * (0.82 + noise(m * 190.0) * 0.3); }
+  vec2 st = vec2(atan(d.x, d.z) * 130.0, d.y * 130.0); float k = h(floor(st)); if(d.y > 0.03 && k > 0.993) c += vec3(0.7) * smoothstep(0.5, 0.1, length(fract(st) - 0.5)) * (0.5 + 0.5 * sin(t * 2.0 + k * 700.0));
+  vec2 q = d.xz / (abs(d.y) + 0.22) * 1.6 + vec2(t * 0.03, 0.0); float n = noise(q) * 0.55 + noise(q * 2.3) * 0.3 + noise(q * 5.1) * 0.15;
+  c = mix(c, vec3(0.09, 0.11, 0.2) + vec3(0.2, 0.25, 0.4) * pow(s, 8.0), smoothstep(0.5, 0.85, n) * 0.75 * smoothstep(0.0, 0.25, d.y));
+  if(d.y < 0.02) c = mix(c, low, smoothstep(0.02, -0.02, d.y));
+  o = vec4(c, 1.0); }`);
+
+const shapes = [];
+function mesh(tris) {          /* six numbers a corner: where, and which way it faces */
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tris), gl.STATIC_DRAW);
+  for (const [i, off] of [[0, 0], [1, 12]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, off); }
+  const inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, inst);          /* one row per copy: where (16), size and bevel (4), colour and material (4), outline and shadow (2) */
+  for (const [i, n, off] of [[2, 4, 0], [3, 4, 4], [4, 4, 8], [5, 4, 12], [6, 4, 16], [7, 4, 20], [8, 2, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 104, off * 4); gl.vertexAttribDivisor(i, 1); }
+  const shape = { vao, inst, count: tris.length / 6, data: new Float32Array(26 * 256), n: 0 }; shapes.push(shape); return shape;
+}
+/* the rounded box: each of the six faces is a little grid on a ball, sorted into the corner it belongs to */
+const CUBE = mesh((() => {
+  const out = [], K = 3, steps = [];          /* round part, then the flat middle */
+  for (let i = 0; i <= K; i++) steps.push([-1, -1 + i / K]); for (let i = 0; i <= K; i++) steps.push([1, i / K]);
+  for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) {
+    const u = (ax + 1) % 3, v = (ax + 2) % 3;
+    const at = (i, j) => { const n = [0, 0, 0], c = [0, 0, 0]; c[ax] = s; c[u] = steps[i][0]; c[v] = steps[j][0]; n[ax] = s; n[u] = Math.tan(steps[i][1] * Math.PI / 4); n[v] = Math.tan(steps[j][1] * Math.PI / 4); const l = Math.hypot(...n); return [...c, n[0] / l, n[1] / l, n[2] / l]; };
+    for (let i = 0; i < steps.length - 1; i++) for (let j = 0; j < steps.length - 1; j++) { const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); if (s > 0) out.push(...a, ...b, ...c, ...a, ...c, ...d); else out.push(...a, ...c, ...b, ...a, ...d, ...c); }
+  }
+  return out;
+})());
+function lathe(profile, seg, smooth) {          /* spin a side view round the middle */
+  const out = [];
+  const normals = profile.map((_, k) => { const seg2 = i => { if (i < 0 || i >= profile.length - 1) return null; const dr = profile[i + 1][0] - profile[i][0], dy = profile[i + 1][1] - profile[i][1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; }; return { a: seg2(k - 1), b: seg2(k) }; });
+  const pick = (k, mine) => { const { a, b } = normals[k], other = mine === a ? b : a; if (!smooth || !other || a === null || b === null) return mine; if (a[0] * b[0] + a[1] * b[1] < 0.6) return mine; const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2, b = (i + 1) / seg * Math.PI * 2;
+    for (let k = 0; k < profile.length - 1; k++) { const [r0, y0] = profile[k], [r1, y1] = profile[k + 1], n0 = pick(k, normals[k].b), n1 = pick(k + 1, normals[k + 1].a);
+      const v = (ang, r, y, n) => [Math.cos(ang) * r, y, Math.sin(ang) * r, Math.cos(ang) * n[0], n[1], Math.sin(ang) * n[0]];
+      out.push(...v(a, r0, y0, n0), ...v(b, r1, y1, n1), ...v(b, r0, y0, n0), ...v(a, r0, y0, n0), ...v(a, r1, y1, n1), ...v(b, r1, y1, n1)); } }
+  return mesh(out);
+}
+const CYL = lathe([[0, -0.5], [0.46, -0.5], [0.5, -0.46], [0.5, 0.46], [0.46, 0.5], [0, 0.5]], 24, false);
+const BALL = lathe(Array.from({ length: 17 }, (_, i) => { const a = -Math.PI / 2 + i / 16 * Math.PI; return [Math.cos(a) * 0.5, Math.sin(a) * 0.5]; }), 24, true);
+const CONE = lathe([[0, -0.5], [0.47, -0.5], [0.5, -0.46], [0.02, 0.48], [0, 0.5]], 22, false);
+const ROCK = lathe([[0, -0.5], [0.1, -0.42], [0.2, -0.3], [0.24, -0.14], [0.38, 0], [0.36, 0.12], [0.47, 0.26], [0.45, 0.38], [0.5, 0.45], [0.48, 0.5], [0, 0.5]], 11, false);
+const DROP = lathe([[0, -0.5], [0.09, -0.47], [0.24, -0.34], [0.39, -0.15], [0.48, 0.06], [0.5, 0.18], [0.46, 0.32], [0.36, 0.42], [0.2, 0.485], [0, 0.5]], 24, true);          /* a balloon */
+
+/* everything drawn this frame is noted down, then drawn twice: once from the sun for shadows, once for the eye */
+let lights = [], eye = [0, 10, 20];
+const NONE = {};
+/* a shape of size w,h,d at x,y,z inside a frame. o: rot, mat, line (outline width), bevel, cast (false: throws no shadow), ghost */
+function put(shape, frame, x, y, z, w, h, d, col, o) {
+  o = o || NONE;
+  const m = o.rot ? chain(frame, T(x, y, z), o.rot) : mul(frame, T(x, y, z));
+  if (o.light) lights.push([m[12], m[13], m[14], o.light]);
+  if (shape.n * 26 >= shape.data.length) { const more = new Float32Array(shape.data.length * 2); more.set(shape.data); shape.data = more; }
+  const a = shape.data, i = shape.n++ * 26;
+  a.set(m, i); a[i + 16] = w; a[i + 17] = h; a[i + 18] = d; a[i + 19] = o.bevel === undefined ? 0.09 : o.bevel; a[i + 20] = col[0]; a[i + 21] = col[1]; a[i + 22] = col[2]; a[i + 23] = o.mat || 0;
+  a[i + 24] = o.line === undefined ? 0.055 : o.line; a[i + 25] = o.cast !== false ? 1 : 0;
+}
+function sweep(U, grow) {
+  gl.uniform1f(U.grow, grow);
+  for (const s of shapes) if (s.n) { gl.uniform1f(U.box, s === CUBE ? 1 : 0); gl.bindVertexArray(s.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, s.count, s.n); }
+}
+const SUN = (() => { const v = [-0.4, 0.62, -0.68], l = Math.hypot(...v); return v.map(a => a / l); })();
+const SM = 2048, shadowTex = gl.createTexture(), shadowFB = gl.createFramebuffer();
+gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SM, SM, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+const ortho = (s, n, f) => new Float32Array([1 / s, 0, 0, 0, 0, 1 / s, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]);
+const emptyVAO = gl.createVertexArray();
+/* ---------- after the scene: contact shade in the corners, a glow round bright things, and a gentle grade ---------- */
+const HDR = !!gl.getExtension('EXT_color_buffer_float');
+const FULL = `#version 300 es
+out vec2 uv; void main(){ uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
+const aoProg = program(FULL, `#version 300 es
+precision highp float; in vec2 uv; uniform highp sampler2D depthTex; uniform vec2 px; uniform float tanF, aspect; out vec4 o;
+float Z(vec2 p){ float d = texture(depthTex, p).r * 2.0 - 1.0; return 2.0 * 0.08 * 400.0 / (400.08 - d * 399.92); }
+void main(){ float z = Z(uv); if(z > 60.0 || z < 1.3){ o = vec4(1.0); return; }
+  float rad = clamp(0.75 / (z * tanF) * 0.5, 0.006, 0.07), spin = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) * 6.283, occ = 0.0;
+  for(int i = 0; i < 8; i++){ float a = spin + float(i) * 0.785, r = rad * (0.35 + 0.65 * fract(float(i) * 0.618)); vec2 off = vec2(cos(a) / aspect, sin(a)) * r;
+    float d1 = z - Z(uv + off), d2 = z - Z(uv - off);          /* both sides: a slope cancels, a corner does not */
+    float both = d1 + d2; occ += smoothstep(0.02, 0.45, both) * (1.0 - smoothstep(0.8, 2.6, both)); }
+  o = vec4(vec3(1.0 - clamp(occ / 8.0 * 1.15, 0.0, 0.72)), 1.0); }`);
+const brightProg = program(FULL, `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D tex; uniform float cut; out vec4 o;
+void main(){ vec3 c = texture(tex, uv).rgb; float l = max(c.r, max(c.g, c.b)); o = vec4(c * max(l - cut, 0.0) / max(l, 0.001), 1.0); }`);
+const blurProg = program(FULL, `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D tex; uniform vec2 dir; out vec4 o;
+void main(){ vec3 c = texture(tex, uv).rgb * 0.227; c += (texture(tex, uv + dir * 1.385).rgb + texture(tex, uv - dir * 1.385).rgb) * 0.316; c += (texture(tex, uv + dir * 3.23).rgb + texture(tex, uv - dir * 3.23).rgb) * 0.0705; o = vec4(c, 1.0); }`);
+const finalProg = program(FULL, `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D tex, ao, bloom, bloom2; uniform float glow, hurt, time; out vec4 o;
+void main(){ vec3 c = texture(tex, uv).rgb; float a = texture(ao, uv).r;
+  c *= mix(vec3(0.56, 0.5, 0.72), vec3(1.0), a);          /* shade in the corners leans blue, never black */
+  c += (texture(bloom, uv).rgb * 0.55 + texture(bloom2, uv).rgb * 0.75) * glow;
+  vec3 over = max(c - 0.8, 0.0); c = min(c, vec3(0.8)) + over / (1.0 + over * 2.6) * 0.75;
+  float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, 1.1); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16);
+  vec2 q = uv - 0.5; c *= 1.0 - dot(q, q) * 0.85;
+  c = mix(c, vec3(0.45, 0.0, 0.02), hurt * smoothstep(0.08, 0.42, dot(q, q)));
+  c += (fract(sin(dot(gl_FragCoord.xy + time * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.028;
+  o = vec4(c, 1.0); }`);
+let targets = null;
+function makeTex(w, h, fmt, linear) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, linear ? gl.LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, linear ? gl.LINEAR : gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; }
+function makeFB(tex, depthTex) { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); if (depthTex) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0); return f; }
+let quality = 1, slow = 0, smoothMs = 16;
+function resize(w, h) {
+  if (targets && targets.w === w && targets.h === h && targets.q === quality) return targets;
+  if (targets) { targets.all.forEach(x => gl.deleteTexture(x.tex)); targets.all.forEach(x => gl.deleteFramebuffer(x.fb)); gl.deleteTexture(targets.depth); gl.deleteFramebuffer(targets.ms); targets.rbs.forEach(r => gl.deleteRenderbuffer(r)); }
+  const fmt = HDR ? gl.R11F_G11F_B10F : gl.RGBA8, samples = Math.min(quality > 0 ? 2 : 1, gl.getParameter(gl.MAX_SAMPLES));
+  const rb = f => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, f, w, h); return r; };
+  const rbs = [rb(fmt), rb(gl.DEPTH_COMPONENT24)], ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, ms); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rbs[0]); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rbs[1]);
+  const depthTex = makeTex(w, h, gl.DEPTH_COMPONENT24, false), all = [];
+  const t = (tw, th, format, withDepth) => { const o = { w: Math.max(2, tw | 0), h: Math.max(2, th | 0) }; o.tex = makeTex(o.w, o.h, format, true); o.fb = makeFB(o.tex, withDepth); all.push(o); return o; };
+  targets = { q: quality, w, h, ms, rbs, depth: depthTex, all, scene: t(w, h, fmt, depthTex), ao: t(w / 2, h / 2, gl.RGBA8), aoB: t(w / 2, h / 2, gl.RGBA8), a: t(w / 4, h / 4, fmt), b: t(w / 4, h / 4, fmt), c: t(w / 8, h / 8, fmt), d: t(w / 8, h / 8, fmt) };
+  return targets;
+}
+function pass(prog, to, inputs, set) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); gl.viewport(0, 0, to ? to.w : targets.w, to ? to.h : targets.h); gl.useProgram(prog.p);
+  Object.entries(inputs).forEach(([name, tex], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(prog.u[name], i); });
+  if (set) set(prog.u); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+let hurtNow = 0;
+function finishFrame(w, h) {
+  const T_ = targets;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T_.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T_.scene.fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(emptyVAO);
+  pass(aoProg, T_.ao, { depthTex: T_.depth }, u => { gl.uniform2f(u.px, 1 / w, 1 / h); gl.uniform1f(u.tanF, Math.tan(1.15 / 2)); gl.uniform1f(u.aspect, w / h); });
+  const blur = (from, to, x, y) => pass(blurProg, to, { tex: from.tex }, u => gl.uniform2f(u.dir, x / from.w, y / from.h));
+  blur(T_.ao, T_.aoB, 1, 0); blur(T_.aoB, T_.ao, 0, 1);
+  pass(brightProg, T_.a, { tex: T_.scene.tex }, u => gl.uniform1f(u.cut, HDR ? 0.92 : 0.82));
+  blur(T_.a, T_.b, 1, 0); blur(T_.b, T_.a, 0, 1); blur(T_.a, T_.c, 1, 0); blur(T_.c, T_.d, 0, 1); blur(T_.d, T_.c, 1.6, 0); blur(T_.c, T_.d, 0, 1.6);
+  pass(finalProg, null, { tex: T_.scene.tex, ao: T_.ao.tex, bloom: T_.a.tex, bloom2: T_.d.tex }, u => { gl.uniform1f(u.glow, 1.15); gl.uniform1f(u.hurt, hurtNow); gl.uniform1f(u.time, performance.now() % 100000 / 1000); });
+  for (let i = 3; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }          /* nothing may still be reading what the next frame writes */
+}
+function render(camAt, w, h, mood, t) {
+  const vp = mul(persp(1.15, w / h, 0.08, 400), look(eye, camAt));
+  const mid = [0, 2, 2], sunVP = mul(ortho(20, 1, 110), look([mid[0] + SUN[0] * 55, mid[1] + SUN[1] * 55, mid[2] + SUN[2] * 55], mid));
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+  /* from the sun */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFB); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(depth.p); gl.uniformMatrix4fv(depth.u.sunVP, false, sunVP); gl.cullFace(gl.BACK);
+  for (const s of shapes) if (s.n) { gl.bindBuffer(gl.ARRAY_BUFFER, s.inst); gl.bufferData(gl.ARRAY_BUFFER, s.data.subarray(0, s.n * 26), gl.STREAM_DRAW); }
+  sweep(depth.u, 0);
+  /* for the eye */
+  resize(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, targets.ms); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  let f = [camAt[0] - eye[0], camAt[1] - eye[1], camAt[2] - eye[2]]; const l = Math.hypot(...f); f = f.map(v => v / l);
+  let r = [-f[2], 0, f[0]]; const rl = Math.hypot(...r) || 1; r = r.map(v => v / rl); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], tan = Math.tan(1.15 / 2);
+  gl.useProgram(sky.p); gl.bindVertexArray(emptyVAO); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+  gl.uniform3fv(sky.u.fwd, f); gl.uniform3fv(sky.u.right, r.map(v => v * tan * w / h)); gl.uniform3fv(sky.u.up, u.map(v => v * tan)); gl.uniform3fv(sky.u.sunDir, SUN); gl.uniform3fv(sky.u.low, mood.low); gl.uniform3fv(sky.u.high, mood.high); gl.uniform1f(sky.u.t, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.depthMask(true); gl.enable(gl.CULL_FACE);
+  const U = main.u; gl.useProgram(main.p); gl.uniformMatrix4fv(U.vp, false, vp); gl.uniformMatrix4fv(U.sunVP, false, sunVP); gl.uniform3fv(U.eye, eye); gl.uniform3fv(U.fog, mood.low);
+  gl.uniform3fv(U.sunDir, SUN); gl.uniform3fv(U.sunCol, mood.sun); gl.uniform3fv(U.skyCol, mood.sky); gl.uniform3fv(U.gndCol, mood.gnd); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(U.shadow, 0);
+  gl.cullFace(gl.BACK); gl.uniform1f(U.ink, 0);
+  { const near = lights.sort((a, b) => Math.hypot(a[0] - eye[0], a[2] - eye[2]) - a[3] - (Math.hypot(b[0] - eye[0], b[2] - eye[2]) - b[3])).slice(0, 8), data = new Float32Array(32); near.forEach((q, i) => data.set(q, i * 4)); gl.uniform4fv(U.lamps, data); gl.uniform1f(U.lampPow, mood.lamp);
+    const P = new Float32Array(12), D = new Float32Array(12); mood.spots.forEach((q, i) => { const l = Math.hypot(q[4], q[5], q[6]) || 1; P.set(q.slice(0, 4), i * 4); D.set([q[4] / l, q[5] / l, q[6] / l, q[7]], i * 4); }); gl.uniform4fv(U.spotP, P); gl.uniform4fv(U.spotD, D); gl.uniform2f(U.slide, mood.side, mood.scroll); }
+  sweep(U, 0);
+  gl.cullFace(gl.FRONT); gl.uniform1f(U.ink, 1); sweep(U, 0.45);
+  for (const sh of shapes) sh.n = 0; lights = [];
+  hurtNow = mood.hurt; finishFrame(w, h);
+}
+
+
+/* ---------- the picture, the sound and the controls ---------- */
+const BED = NIGHT.BED, ST = NIGHT.STATIONS;
+const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+const tint = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const RUST = [0.42, 0.19, 0.12], RUST2 = [0.3, 0.13, 0.1], PAINT = [0.2, 0.36, 0.38], PAINT2 = [0.13, 0.24, 0.27], IRON = [0.2, 0.2, 0.25], CHROME = [0.55, 0.56, 0.62], BLACK = [0.05, 0.04, 0.07], WOOD = [0.46, 0.3, 0.17], WOOD2 = [0.3, 0.19, 0.12], HAY = [0.78, 0.6, 0.24], LAMPC = [1, 0.78, 0.42], RED = [0.85, 0.08, 0.08], WHITE = [0.9, 0.9, 0.86], BONE = [0.72, 0.68, 0.66], FLESH = [0.5, 0.45, 0.5], HIDE = [0.14, 0.1, 0.17], SKIN = [0.86, 0.62, 0.46], PINE = [0.07, 0.17, 0.13], BARK = [0.19, 0.13, 0.12], STONE = [0.4, 0.4, 0.46], DIRT = [0.17, 0.14, 0.13], ROAD = [0.13, 0.13, 0.16], GRASS = [0.1, 0.17, 0.12], EGGC = [0.95, 0.78, 0.5], ROPE = [0.62, 0.5, 0.3];
+const GLOW = { mat: 6, line: 0, cast: false }, GLOSS = { mat: 9 }, METAL = { mat: 5 }, WOODEN = { mat: 1 }, FLAT = { line: 0 }, FAR = { line: 0, cast: false };
+function rod(frame, a, b, thick, col, o) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz) || 0.001;
+  put(CYL, frame, a[0] + dx / 2, a[1] + dy / 2, a[2] + dz / 2, thick, len, thick, col, Object.assign({}, o || FLAT, { rot: chain(RY(Math.atan2(dx, dz)), RX(Math.acos(Math.max(-1, Math.min(1, dy / len))))) }));
+}
+const W = I();
+
+/* ---------- the truck ---------- */
+function truck(S) {
+  const y = BED.y, shake = Math.sin(clock * 31) * 0.006 * Math.min(1, S.speed / 8), f = T(0, shake, 0), spin = RX(-S.dist / 0.62);
+  /* the bed: planks, low sides with iron corners */
+  put(CUBE, f, 0, y - 0.22, 1, 3.9, 0.22, 6.7, RUST2, { bevel: 0.08 });
+  for (let i = 0; i < 9; i++) put(CUBE, f, -1.68 + i * 0.42, y - 0.07, 1.05, 0.4, 0.1, 6.45, tint(WOOD, 0.75 + rnd(i, 1) * 0.45), { mat: 1, bevel: 0.025, cast: false });
+  for (const s of [-1, 1]) {
+    put(CUBE, f, s * 1.88, y + 0.27, 1.05, 0.16, 0.56, 6.5, PAINT, { bevel: 0.05 });
+    put(CUBE, f, s * 1.9, y + 0.58, 1.05, 0.24, 0.1, 6.6, CHROME, METAL);
+    for (let i = 0; i < 6; i++) { put(CUBE, f, s * 1.98, y + 0.25, -1.9 + i * 1.2, 0.08, 0.66, 0.14, IRON, GLOSS); for (const e of [0.05, 0.46]) put(BALL, f, s * 2.03, y + e, -1.9 + i * 1.2, 0.08, 0.08, 0.08, CHROME, METAL); }
+    for (let i = 0; i < 7; i++) put(CUBE, f, s * (1.975 + rnd(i, s + 4) * 0.01), y + 0.1 + rnd(i, s + 5) * 0.3, -1.6 + rnd(i, s + 6) * 5.6, 0.02, 0.12 + rnd(i, 7) * 0.2, 0.2 + rnd(i, 8) * 0.5, RUST, FAR);
+  }
+  put(CUBE, f, 0, y + 0.27, 4.36, 3.9, 0.56, 0.16, PAINT, { bevel: 0.05 }); put(CUBE, f, 0, y + 0.58, 4.38, 3.95, 0.1, 0.24, CHROME, METAL);
+  for (const s of [-1, 1]) { put(CUBE, f, s * 1.45, y + 0.2, 4.47, 0.34, 0.18, 0.06, RED, GLOW); }
+  /* the cab */
+  put(CUBE, f, 0, y + 0.45, -2.75, 3.7, 1.3, 0.3, PAINT2, { bevel: 0.1 });          /* back wall */
+  put(CUBE, f, 0, y + 2.02, -3.45, 3.55, 0.22, 1.75, PAINT, { bevel: 0.11 });          /* roof */
+  for (const s of [-1, 1]) for (const z of [-2.72, -4.18]) put(CUBE, f, s * 1.66, y + 1.5, z, 0.18, 0.95, 0.18, PAINT2);
+  put(CUBE, f, 0, y + 1.06, -2.72, 3.5, 0.12, 0.2, CHROME, METAL);
+  for (const s of [-1, 1]) put(CUBE, f, s * 1.78, y + 0.2, -3.45, 0.22, 1.75, 1.7, PAINT, { bevel: 0.1 });
+  put(CUBE, f, 0, y - 0.18, -3.5, 3.6, 0.9, 1.75, PAINT2, { bevel: 0.18 });
+  for (let i = -2; i <= 2; i++) put(BALL, f, i * 0.55, y + 2.19, -2.75, 0.22, 0.2, 0.16, [1, 0.55, 0.12], GLOW);
+  put(CYL, f, 0.9, y + 2.3, -3.3, 0.2, 0.3, 0.2, IRON, GLOSS);
+  /* the driver: whoever has it */
+  if (!S.driving) { const d = chain(f, T(-0.85, y + 0.5, -3.3)); put(BALL, d, 0, 0, 0, 0.7, 0.8, 0.55, [0.34, 0.3, 0.2]); put(BALL, d, 0, 0.6, 0, 0.55, 0.52, 0.52, SKIN); put(CYL, d, 0, 0.9, 0, 0.66, 0.16, 0.66, BARK); put(CYL, d, 0, 1.02, 0, 0.44, 0.26, 0.44, BARK); }
+  const wh = mul(f, mul(T(-0.85, y + 0.62, -2.95), RZ(-S.vx * 0.22)));
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = a + 0.524; rod(wh, [Math.cos(a) * 0.38, Math.sin(a) * 0.38, 0], [Math.cos(b) * 0.38, Math.sin(b) * 0.38, 0], 0.08, WOOD2, WOODEN); if (i % 4 === 0) rod(wh, [0, 0, 0], [Math.cos(a) * 0.38, Math.sin(a) * 0.38, 0], 0.06, CHROME, METAL); }
+  /* the nose, headlights, exhaust */
+  put(CUBE, f, 0, y - 0.05, -5.05, 2.7, 1.2, 1.55, PAINT, { bevel: 0.34 });
+  put(CUBE, f, 0, y + 0.57, -5.0, 0.28, 0.1, 1.45, CHROME, METAL);
+  put(CUBE, f, 0, y - 0.15, -5.86, 1.7, 0.75, 0.1, IRON, GLOSS); for (let i = -3; i <= 3; i++) put(CUBE, f, i * 0.23, y - 0.15, -5.93, 0.07, 0.68, 0.05, CHROME, METAL);
+  put(CUBE, f, 0, y - 0.75, -5.95, 3.4, 0.26, 0.24, CHROME, { mat: 5, bevel: 0.11 });
+  for (const s of [-1, 1]) {
+    put(CYL, f, s * 1.3, y - 0.05, -5.82, 0.55, 0.24, 0.55, CHROME, { rot: RX(Math.PI / 2), mat: 5 }); put(BALL, f, s * 1.3, y - 0.05, -5.95, 0.4, 0.4, 0.16, [1, 0.95, 0.75], GLOW);
+    rod(f, [s * 1.95, y - 0.3, -2.45], [s * 1.95, y + 2.6, -2.45], 0.22, CHROME, METAL); put(CYL, f, s * 1.95, y + 2.62, -2.45, 0.3, 0.1, 0.3, IRON, GLOSS);
+    if (S.speed > 2) for (let i = 0; i < 6; i++) { const k = (clock * 1.3 + i / 6 + (s > 0 ? 0.08 : 0)) % 1; put(BALL, f, s * (1.95 + k * 1.2) + Math.sin(k * 7 + i) * 0.1, y + 2.75 + k * 0.5, -2.45 + k * S.speed * 0.12, 0.14 * (1 - k) + 0.04, 0.12 * (1 - k) + 0.04, 0.14 * (1 - k) + 0.04, [0.26, 0.25, 0.31], FAR); }
+  }
+  /* wheels and mudguards */
+  for (const s of [-1, 1]) for (const z of [-4.75, 0.4, 3.2]) {
+    const wf = chain(f, T(s * 1.85, 0.64, z), spin);
+    put(CYL, wf, 0, 0, 0, 1.28, 0.52, 1.28, BLACK, { rot: RZ(Math.PI / 2), line: 0.06 });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; put(CUBE, wf, 0, Math.cos(a) * 0.64, Math.sin(a) * 0.64, 0.56, 0.1, 0.2, BLACK, { rot: RX(a), line: 0, bevel: 0.04 }); }
+    put(CYL, wf, s * 0.27, 0, 0, 0.66, 0.06, 0.66, CHROME, { rot: RZ(Math.PI / 2), mat: 5 }); put(CYL, wf, s * 0.32, 0, 0, 0.24, 0.1, 0.24, IRON, { rot: RZ(Math.PI / 2), mat: 9 });
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; put(BALL, wf, s * 0.3, Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0.09, 0.09, 0.09, IRON, GLOSS); }
+    put(CUBE, f, s * 1.9, 1.34, z, 0.62, 0.1, 1.15, PAINT2, { bevel: 0.05 }); for (const e of [-1, 1]) put(CUBE, f, s * 1.9, 1.12, z + e * 0.68, 0.62, 0.1, 0.55, PAINT2, { rot: RX(e * 0.85), bevel: 0.05 });
+  }
+  /* the cargo: an egg that should not be that warm, strapped down in straw */
+  const egg = chain(f, T(NIGHT.EGG.x, y, NIGHT.EGG.z), S3(0.66, 0.62, 0.66)), beat = Math.pow(Math.max(0, Math.sin(clock * (S.mother < 20 ? 7 : 2.6))), 6);
+  put(CUBE, egg, 0, 0.12, 0, 1.35, 0.26, 1.35, WOOD2, WOODEN);
+  for (let i = 0; i < 60; i++) { const a = rnd(i, 3) * 6.283, r = 0.3 + rnd(i, 4) * 0.34; rod(egg, [Math.cos(a) * r, 0.24 + rnd(i, 5) * 0.14, Math.sin(a) * r], [Math.cos(a + 0.9) * r, 0.24 + rnd(i, 6) * 0.18, Math.sin(a + 0.9) * r], 0.045, tint(HAY, 0.6 + rnd(i, 7) * 0.6), { line: 0, cast: false }); }
+  put(DROP, egg, 0, 0.88, 0, 1.06 + beat * 0.04, 1.35 + beat * 0.05, 1.06 + beat * 0.04, tint(EGGC, 0.62 + beat * 0.3), { rot: RX(Math.PI), mat: 9 });
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, h = 0.55 + i * 0.09, r = 0.5 * Math.sin((h - 0.18) / 1.4 * Math.PI); put(BALL, egg, Math.cos(a) * r, h, Math.sin(a) * r, 0.12, 0.16, 0.12, [0.9, 0.3, 0.14], { mat: 6, line: 0, cast: false }); }
+  lights.push([NIGHT.EGG.x, y + 1.25, NIGHT.EGG.z, 2 + beat]);
+  for (const s of [-1, 1]) for (const z of [-0.55, 0.55]) rod(egg, [s * 0.95, 0.02, z * 1.5], [0, 1.6, z * 0.35], 0.05, ROPE);
+  /* the four things that can be broken */
+  const e = ST.engine; put(CUBE, f, e.x, y + 0.34, e.z - 0.22, 0.8, 0.62, 0.42, IRON, { bevel: 0.1 }); for (let i = 0; i < 4; i++) { put(CYL, f, e.x - 0.27 + i * 0.18, y + 0.76, e.z - 0.22, 0.12, 0.24, 0.12, CHROME, METAL); rod(f, [e.x - 0.27 + i * 0.18, y + 0.88, e.z - 0.22], [e.x - 0.1, y + 1.05, e.z - 0.55], 0.04, RED); } put(CYL, f, e.x + 0.2, y + 0.36, e.z + 0.02, 0.36, 0.08, 0.36, RUST, { rot: chain(RX(Math.PI / 2), RY(clock * (S.broken.engine ? 2 : 14))), mat: 9 });
+  const w = ST.wheel; put(CYL, f, w.x, y + 0.35, w.z - 0.28, 0.18, 0.7, 0.18, CHROME, METAL); put(CYL, f, w.x, y + 0.75, w.z - 0.2, 0.5, 0.09, 0.5, WOOD, { rot: RX(1.15), mat: 1 });
+  const a = ST.ammo; put(CUBE, f, a.x - 0.15, y + 0.28, a.z + 0.25, 0.72, 0.52, 0.5, [0.2, 0.3, 0.16], { bevel: 0.07 }); put(CUBE, f, a.x - 0.15, y + 0.56, a.z + 0.25, 0.76, 0.1, 0.54, [0.15, 0.22, 0.12]); for (const s of [-0.2, 0.2]) put(CUBE, f, a.x - 0.15 + s, y + 0.3, a.z + 0.01, 0.08, 0.5, 0.03, CHROME, METAL); for (let i = 0; i < 5; i++) put(CYL, f, a.x - 0.4 + i * 0.12, y + 0.68, a.z + 0.25, 0.08, 0.18, 0.08, [1, 0.68, 0.2], METAL);
+  const l = ST.lamp; rod(f, [l.x + 0.25, y, l.z + 0.3], [l.x + 0.25, y + 1.5, l.z + 0.3], 0.12, IRON, GLOSS); put(CYL, f, l.x + 0.25, y + 1.68, l.z + 0.3, 0.55, 0.4, 0.55, CHROME, { rot: RX(Math.PI / 2), mat: 5 }); put(BALL, f, l.x + 0.25, y + 1.68, l.z + 0.52, 0.42, 0.42, 0.14, S.broken.lamp ? BLACK : [1, 0.93, 0.7], S.broken.lamp ? GLOSS : GLOW);
+  if (!S.broken.lamp) lights.push([l.x + 0.25, y + 1.7, l.z + 0.7, 8]);
+  for (const s of [-1, 1]) { put(CYL, f, s * 1.88, y + 0.82, -2.35, 0.07, 0.45, 0.07, IRON); put(CUBE, f, s * 1.88, y + 1.12, -2.35, 0.2, 0.26, 0.2, LAMPC, GLOW); put(CONE, f, s * 1.88, y + 1.34, -2.35, 0.34, 0.18, 0.34, IRON); lights.push([s * 1.8, y + 1.1, -2.3, 4.2]); }
+  /* what is broken spits sparks and smoke */
+  for (const k in S.broken) if (S.broken[k]) { const st = ST[k]; for (let i = 0; i < 9; i++) { const q = (clock * 2.6 + i / 9) % 1; put(BALL, f, st.x + Math.sin(i * 7 + clock * 9) * 0.3 * q, y + 0.6 + q * 0.9, st.z + Math.cos(i * 5) * 0.3 * q, 0.07 * (1 - q) + 0.02, 0.1 * (1 - q) + 0.02, 0.07 * (1 - q) + 0.02, i % 3 ? [1, 0.6, 0.15] : [1, 0.25, 0.1], GLOW); put(BALL, f, st.x + Math.sin(i * 3) * 0.2, y + 0.9 + q * 1.6, st.z + q * 0.7, 0.16 + q * 0.5, 0.16 + q * 0.5, 0.16 + q * 0.5, [0.2, 0.2, 0.24], FAR); } }
+}
+
+/* ---------- the crew ---------- */
+const anim = new WeakMap();
+function person(S, p) {
+  let a = anim.get(p); if (!a) anim.set(p, a = { walk: 0, face: p.face, aim: 0 });
+  a.walk += ((p.moving ? 1 : 0) - a.walk) * (1 - Math.exp(-10 * fdt)); a.face += Math.atan2(Math.sin(p.face - a.face), Math.cos(p.face - a.face)) * (1 - Math.exp(-9 * fdt));
+  const busy = p.job === 'fix' || p.job === 'check' || p.job === 'tamper', guard = p.job === 'guard' && S.monsters.some(m => m.state !== 'dead' && Math.hypot(m.x, m.z) < 14);
+  a.aim += ((guard ? 1 : 0) - a.aim) * (1 - Math.exp(-8 * fdt));
+  const coat = [null, [0.62, 0.42, 0.1], [0.2, 0.34, 0.56], [0.48, 0.14, 0.2]][p.i], pants = [0.17, 0.15, 0.22], hair = [null, [0.6, 0.34, 0.12], [0.1, 0.08, 0.1], [0.66, 0.62, 0.58]][p.i];
+  const w = a.walk, run = p.step, swing = Math.sin(run) * 0.6 * w, bob = Math.abs(Math.sin(run)) * 0.06 * w + Math.sin(clock * 2.2 + p.i * 2) * 0.012 - (busy ? 0.3 : 0);
+  const m = chain(T(p.x, BED.y, p.z), RY(a.face));
+  for (const s of [-1, 1]) {
+    const hip = chain(m, T(s * 0.16, 0.66 + (busy ? -0.2 : 0), 0), RX(busy ? -1.1 : swing * s)); put(CYL, hip, 0, -0.16, 0, 0.23, 0.34, 0.23, pants);
+    const knee = chain(hip, T(0, -0.31, 0), RX(busy ? 1.7 : Math.max(0, -Math.cos(run) * s) * w)); put(CYL, knee, 0, -0.13, 0, 0.19, 0.28, 0.19, pants); put(CUBE, knee, 0, -0.3, 0.07, 0.26, 0.2, 0.42, [0.2, 0.11, 0.07], { bevel: 0.1 });
+  }
+  const t = chain(m, T(0, bob, 0), RX(busy ? 0.45 : 0.05 + 0.08 * w));
+  put(DROP, t, 0, 1.0, 0, 0.74, 0.8, 0.6, coat, { rot: RX(Math.PI) }); put(CYL, t, 0, 0.76, 0, 0.7, 0.1, 0.56, [0.2, 0.11, 0.07]); put(CUBE, t, 0, 0.76, 0.29, 0.14, 0.12, 0.05, [1, 0.75, 0.3], METAL);
+  for (const s of [-1, 1]) put(CUBE, t, s * 0.14, 1.14, 0.29, 0.1, 0.42, 0.05, tint(coat, 0.55), { rot: RZ(s * 0.2), line: 0, bevel: 0.02 });
+  put(CUBE, t, 0, 1.05, -0.33, 0.42, 0.46, 0.22, WOOD2, { bevel: 0.1 }); put(CYL, t, 0, 1.32, -0.34, 0.16, 0.5, 0.16, [0.34, 0.36, 0.22], { rot: RZ(Math.PI / 2) });
+  for (const s of [-1, 1]) {
+    const gun = s > 0 ? a.aim : a.aim * 0.8, work = busy ? Math.sin(clock * 11 + s) * 0.35 - 1.2 : 0;
+    const arm = chain(t, T(s * 0.38, 1.24, 0), RZ(s * 0.2 * (1 - gun)), RX(busy ? work : -swing * s * (1 - gun) - gun * 1.45));
+    put(BALL, arm, 0, 0, 0, 0.22, 0.22, 0.22, coat); put(CYL, arm, 0, -0.14, 0, 0.17, 0.3, 0.17, coat);
+    const el = chain(arm, T(0, -0.29, 0), RX(-0.25 - w * 0.5 + gun * 0.15)); put(CYL, el, 0, -0.11, 0, 0.16, 0.25, 0.16, coat); put(CYL, el, 0, -0.22, 0, 0.2, 0.08, 0.2, tint(coat, 0.55)); put(BALL, el, 0, -0.31, 0, 0.19, 0.2, 0.17, SKIN);
+    if (s > 0 && busy) { rod(el, [0, -0.32, 0], [0, -0.32, 0.36], 0.07, CHROME, METAL); put(BALL, el, 0, -0.32, 0.4, 0.15, 0.1, 0.12, CHROME, METAL); }
+    else if (s > 0) { rod(el, [0, -0.3, 0], [0, -0.74, 0], 0.11, IRON, GLOSS); put(CUBE, el, 0, -0.33, -0.07, 0.11, 0.2, 0.14, WOOD, WOODEN); }
+  }
+  const hd = chain(t, T(0, 1.68, 0.02), RY(Math.sin(clock * 0.8 + p.i * 3) * (guard || busy ? 0 : 0.5)));
+  put(BALL, hd, 0, 0, 0, 0.62, 0.58, 0.57, SKIN);
+  for (const s of [-1, 1]) { put(BALL, hd, s * 0.31, -0.02, 0, 0.11, 0.16, 0.1, SKIN); put(BALL, hd, s * 0.12, 0.03, 0.25, 0.13, 0.14, 0.08, WHITE, { mat: 9, line: 0.025 }); put(BALL, hd, s * 0.115, 0.025, 0.29, 0.065, 0.075, 0.035, BLACK, { mat: 9, line: 0 }); put(CUBE, hd, s * 0.13, 0.14, 0.27, 0.16, 0.04, 0.04, hair, { rot: RZ(s * -0.2), line: 0, bevel: 0.015 }); }
+  put(BALL, hd, 0, -0.06, 0.3, 0.1, 0.09, 0.1, tint(SKIN, 0.88)); put(CUBE, hd, 0, -0.16, 0.27, 0.15, 0.045, 0.04, [0.4, 0.1, 0.12], { line: 0, bevel: 0.02 });
+  put(BALL, hd, 0, 0.09, -0.07, 0.64, 0.52, 0.56, hair);
+  if (p.i === 1) { put(BALL, hd, 0, 0.24, 0, 0.66, 0.36, 0.62, [0.75, 0.18, 0.12]); put(BALL, hd, 0, 0.45, 0, 0.17, 0.17, 0.17, WHITE); put(CYL, hd, 0, 0.18, 0, 0.68, 0.1, 0.64, WHITE); }
+  else if (p.i === 2) { put(BALL, hd, 0, 0.21, -0.02, 0.66, 0.34, 0.62, [0.16, 0.3, 0.2]); put(CUBE, hd, 0, 0.19, 0.31, 0.36, 0.06, 0.24, [0.12, 0.22, 0.15], { bevel: 0.03 }); put(BALL, hd, 0, -0.2, 0.17, 0.4, 0.22, 0.26, hair); }
+  else { put(CYL, hd, 0, 0.26, 0, 0.9, 0.07, 0.86, [0.14, 0.11, 0.1]); put(CYL, hd, 0, 0.4, 0, 0.5, 0.3, 0.48, [0.14, 0.11, 0.1]); put(CYL, hd, 0, 0.3, 0, 0.53, 0.07, 0.51, RED); for (const s of [-1, 1]) put(CYL, hd, s * 0.13, 0.03, 0.31, 0.19, 0.03, 0.19, CHROME, { rot: RX(Math.PI / 2), mat: 5, line: 0 }); for (const s of [-1, 1]) put(BALL, hd, s * 0.13, 0.03, 0.315, 0.14, 0.14, 0.02, [0.55, 0.75, 0.85], { mat: 9, line: 0 }); }
+  if (p.flash > 0) put(BALL, t, 0, 1.3, 0.35, 0.2, 0.2, 0.2, RED, GLOW);
+}
+
+/* ---------- the things in the dark ---------- */
+function crawler(S, m) {
+  const dead = m.state === 'dead', ground = m.state === 'run', ox = ground || dead ? -S.x * 0 : 0;
+  const tx = m.state === 'on' ? (S.crew.filter(c => c.aboard).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]) : { x: m.state === 'leap' ? m.to.x : 0, z: m.state === 'leap' ? m.to.z : 1 };
+  const face = Math.atan2(tx.x - m.x, tx.z - m.z), run = m.t * 17 + m.id, hurt = m.flinch > 0, skin = hurt ? [0.95, 0.3, 0.3] : FLESH, dk = hurt ? [0.7, 0.15, 0.15] : HIDE;
+  const f = chain(T(m.x + ox, m.y, m.z), RY(face), RX(dead ? -Math.min(1.5, m.t * 6) : m.state === 'leap' ? -0.5 : 0), S3(1.05, 1.05, 1.05));
+  const bob = dead ? 0 : Math.abs(Math.sin(run)) * 0.1;
+  put(DROP, f, 0, 0.82 + bob, -0.05, 0.72, 1.15, 0.6, skin, { rot: RX(1.25) });
+  for (let i = 0; i < 6; i++) put(CONE, f, 0, 1.14 + bob - i * 0.03, 0.38 - i * 0.2, 0.12, 0.34 - i * 0.02, 0.12, BONE, { rot: RX(-0.5) });
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) rod(f, [s * 0.05, 1.02 + bob, 0.28 - i * 0.17], [s * 0.34, 0.72 + bob, 0.3 - i * 0.17], 0.055, BONE);
+  const h = chain(f, T(0, 1.02 + bob, 0.62), RX(Math.sin(run * 0.5) * 0.12), RZ(Math.sin(m.t * 5 + m.id) * 0.18));
+  put(BALL, h, 0, 0.04, 0, 0.5, 0.44, 0.52, BONE); put(BALL, h, 0, 0.0, 0.2, 0.34, 0.22, 0.34, BONE);
+  const jaw = 0.25 + Math.max(0, Math.sin(m.t * (m.state === 'on' ? 14 : 6))) * 0.45, j = chain(h, T(0, -0.1, 0.06), RX(jaw)); put(BALL, j, 0, -0.04, 0.16, 0.36, 0.1, 0.36, BONE);
+  for (let i = -2; i <= 2; i++) { put(CONE, h, i * 0.06, -0.12, 0.34 - Math.abs(i) * 0.03, 0.045, 0.14, 0.045, WHITE, { rot: RX(Math.PI), line: 0 }); put(CONE, j, i * 0.06, 0.04, 0.31 - Math.abs(i) * 0.03, 0.045, 0.12, 0.045, WHITE, { line: 0 }); }
+  put(BALL, h, 0, -0.1, 0.18, 0.24, 0.1, 0.24, [0.25, 0.02, 0.05]);
+  for (const s of [-1, 1]) { put(BALL, h, s * 0.13, 0.08, 0.22, 0.14, 0.11, 0.08, BLACK, FLAT); put(BALL, h, s * 0.13, 0.08, 0.26, 0.07, 0.06, 0.04, dead ? HIDE : [1, 0.16, 0.08], GLOW); rod(h, [s * 0.18, 0.16, -0.02], [s * 0.42, 0.52, -0.26], 0.06, BARK); rod(h, [s * 0.36, 0.42, -0.2], [s * 0.34, 0.62, -0.08], 0.04, BARK); }
+  for (const s of [-1, 1]) {
+    const sw = dead ? 0.6 : Math.sin(run + (s > 0 ? 0 : Math.PI));
+    const el = [s * 0.66, 0.9 + bob + Math.max(0, sw) * 0.2, 0.46 + sw * 0.34], paw = [s * 0.56, 0.06 + Math.max(0, sw) * 0.34, 0.74 + sw * 0.55];
+    rod(f, [s * 0.28, 0.98 + bob, 0.3], el, 0.15, skin); rod(f, el, paw, 0.11, dk); put(BALL, f, el[0], el[1], el[2], 0.17, 0.17, 0.17, dk, FLAT);
+    for (let i = -1; i <= 1; i++) rod(f, paw, [paw[0] + i * 0.13, Math.max(0.01, paw[1] - 0.08), paw[2] + 0.26], 0.05, BONE);
+    const knee = [s * 0.56, 0.78 + bob, -0.46 - sw * 0.2], foot = [s * 0.42, 0.06 + Math.max(0, -sw) * 0.28, -0.42 - sw * 0.5];
+    rod(f, [s * 0.22, 0.8 + bob, -0.42], knee, 0.18, skin); rod(f, knee, foot, 0.11, dk); put(CUBE, f, foot[0], foot[1], foot[2] + 0.12, 0.18, 0.1, 0.36, dk, { bevel: 0.05 });
+  }
+  rod(f, [0, 0.82 + bob, -0.6], [Math.sin(run * 0.6) * 0.3, 0.62, -1.15], 0.12, dk); rod(f, [Math.sin(run * 0.6) * 0.3, 0.62, -1.15], [Math.sin(run * 0.6 + 1) * 0.55, 0.5, -1.65], 0.06, dk);
+}
+function mother(S) {
+  const z = Math.max(11, S.mother), f = chain(T(-S.x * 0.6 + Math.sin(clock * 1.1) * 0.7, 0, z), RY(Math.PI)), step = clock * 5.2, stun = S.motherStun > 0, bob = Math.abs(Math.sin(step)) * 0.3, skin = stun ? [0.5, 0.16, 0.18] : [0.1, 0.07, 0.13];
+  put(DROP, f, 0, 4.0 + bob, -0.3, 2.3, 3.3, 1.9, skin, { rot: RX(0.8) });
+  for (let i = 0; i < 7; i++) put(CONE, f, 0, 5.3 + bob - i * 0.24, 0.55 - i * 0.42, 0.3, 1.0 - i * 0.07, 0.3, BONE, { rot: RX(-0.7) });
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) rod(f, [s * 0.15, 4.6 + bob - i * 0.34, 0.5 - i * 0.14], [s * 1.02, 3.7 + bob - i * 0.34, 0.75 - i * 0.14], 0.14, BONE);
+  const h = chain(f, T(0, 4.9 + bob, 1.5), RX(0.15 + Math.sin(clock * 2.3) * 0.08), RZ(Math.sin(clock * 1.7) * 0.14));
+  put(BALL, h, 0, 0, 0, 1.3, 1.25, 1.25, BONE); put(BALL, h, 0, -0.3, 0.6, 0.72, 0.55, 1.1, BONE);
+  const j = chain(h, T(0, -0.6, 0.3), RX(0.3 + Math.max(0, Math.sin(clock * 3)) * 0.4)); put(BALL, j, 0, -0.1, 0.45, 0.68, 0.22, 1.05, BONE);
+  for (let i = -3; i <= 3; i++) { put(CONE, h, i * 0.11, -0.66, 1.0 - Math.abs(i) * 0.07, 0.1, 0.34, 0.1, WHITE, { rot: RX(Math.PI), line: 0 }); put(CONE, j, i * 0.11, 0.08, 0.86 - Math.abs(i) * 0.07, 0.1, 0.3, 0.1, WHITE, { line: 0 }); }
+  for (const s of [-1, 1]) {
+    put(BALL, h, s * 0.34, 0.12, 0.52, 0.42, 0.36, 0.24, BLACK, FLAT); put(BALL, h, s * 0.34, 0.12, 0.64, 0.2, 0.17, 0.1, [1, 0.1, 0.05], GLOW);
+    rod(h, [s * 0.4, 0.45, -0.1], [s * 1.35, 1.5, -0.35], 0.24, BARK); rod(h, [s * 1.35, 1.5, -0.35], [s * 1.55, 2.6, -0.2], 0.16, BARK); rod(h, [s * 1.0, 1.1, -0.26], [s * 1.95, 1.45, 0.05], 0.14, BARK); rod(h, [s * 1.46, 2.1, -0.25], [s * 2.2, 2.55, -0.45], 0.1, BARK); rod(h, [s * 0.8, 0.9, -0.2], [s * 0.6, 1.8, 0.1], 0.1, BARK);
+    const sw = Math.sin(step + (s > 0 ? 0 : Math.PI)), el = [s * 2.3, 3.2 + bob + Math.max(0, sw) * 0.6, 1.0 + sw], paw = [s * 2.0, 0.25 + Math.max(0, sw) * 1.3, 2.0 + sw * 1.8];
+    rod(f, [s * 0.95, 4.5 + bob, 0.3], el, 0.5, skin); rod(f, el, paw, 0.34, skin); put(BALL, f, el[0], el[1], el[2], 0.55, 0.55, 0.55, BONE);
+    for (let i = -1; i <= 1; i++) rod(f, paw, [paw[0] + i * 0.45, Math.max(0.02, paw[1] - 0.25), paw[2] + 0.85], 0.15, BONE);
+    const knee = [s * 1.45, 2.6 + bob, -1.7 - sw * 0.5], foot = [s * 1.15, 0.2 + Math.max(0, -sw) * 0.9, -1.4 - sw * 1.5];
+    rod(f, [s * 0.7, 3.0 + bob, -1.1], knee, 0.55, skin); rod(f, knee, foot, 0.34, skin); put(CUBE, f, foot[0], foot[1], foot[2] + 0.4, 0.6, 0.3, 1.2, skin, { bevel: 0.15 });
+  }
+  for (let i = 0; i < 9; i++) { const sway = Math.sin(clock * 2 + i) * 0.25; rod(f, [(i - 4) * 0.22, 4.3 + bob - Math.abs(i - 4) * 0.12, -0.2], [(i - 4) * 0.34 + sway, 1.8 + rnd(i, 2), -1.4], 0.09, HIDE); }
+  lights.push([-S.x * 0.6, 4.9, z - 2.2, 3.5]);
+}
+
+/* ---------- the county ---------- */
+function pine(x, z, s, k) {
+  put(CYL, W, x, s * 0.8, z, 0.4 * s, s * 1.8, 0.4 * s, BARK, { cast: Math.abs(x) < 14, line: 0 });
+  for (let i = 0; i < 4; i++) put(CONE, W, x + Math.sin(clock + k + i) * 0.03, s * (1.9 + i * 0.95), z, s * (2.7 - i * 0.55), s * 1.7, s * (2.7 - i * 0.55), tint(PINE, 0.8 + rnd(k, i) * 0.5), { line: Math.abs(x) < 16 ? 0.07 : 0, cast: Math.abs(x) < 14, mat: 3 });
+}
+function deadTree(x, z, s, k) {
+  const base = [x, 0, z], top = [x + (rnd(k, 1) - 0.5) * s, s * 4.4, z + (rnd(k, 2) - 0.5) * s]; rod(W, base, top, 0.34 * s, BARK, { line: 0.06 });
+  for (let i = 0; i < 6; i++) { const t = 0.35 + i * 0.11, p = base.map((v, n) => v + (top[n] - v) * t), a = i * 2.4 + k, q = [p[0] + Math.cos(a) * s * 1.4, p[1] + s * (0.4 + rnd(k, i + 3)), p[2] + Math.sin(a) * s * 1.4]; rod(W, p, q, 0.13 * s, BARK); rod(W, q, [q[0] + Math.cos(a + 0.9) * s * 0.7, q[1] + s * 0.5, q[2] + Math.sin(a + 0.9) * s * 0.7], 0.07 * s, BARK); }
+}
+function house(x, z, k) {
+  const side = x > 0 ? -1 : 1, f = chain(T(x, 0, z), RY((rnd(k, 8) - 0.5) * 0.4));
+  put(CUBE, f, 0, 1.7, 0, 4.2, 3.4, 5, [0.19, 0.17, 0.22], { mat: 1, bevel: 0.08 });
+  for (const s of [-1, 1]) put(CUBE, f, s * 1.18, 4.12, 0, 2.95, 0.22, 5.5, [0.11, 0.09, 0.14], { rot: RZ(s * -0.68), mat: 2 });
+  put(CUBE, f, 0, 3.75, 0, 2.2, 0.8, 4.9, [0.19, 0.17, 0.22], { mat: 1 }); put(CUBE, f, 1.2, 4.8, 1.3, 0.55, 1.5, 0.55, STONE, { mat: 2 });
+  put(CUBE, f, side * 2.12, 1.1, 0, 0.1, 2.1, 1.1, WOOD2, WOODEN);
+  for (const dz of [-1.6, 1.6]) { const lit = rnd(k, dz + 3) > 0.45; put(CUBE, f, side * 2.12, 1.9, dz, 0.08, 1.1, 0.95, lit ? [1, 0.7, 0.3] : BLACK, lit ? GLOW : FLAT); put(CUBE, f, side * 2.18, 1.9, dz, 0.06, 1.1, 0.09, BARK, FLAT); put(CUBE, f, side * 2.18, 1.9, dz, 0.06, 0.09, 0.95, BARK, FLAT); if (lit) lights.push([x + side * 2.8, 1.9, z + dz, 4.5]); }
+}
+function county(S, dist, ox) {
+  put(CUBE, W, ox, -0.55, -30, 12, 1, 200, ROAD, { mat: 10, bevel: 0.05, line: 0, cast: false });
+  for (const s of [-1, 1]) { put(CUBE, W, ox + s * 6.6, -0.53, -30, 1.3, 1, 200, DIRT, { mat: 10, line: 0, cast: false }); put(CUBE, W, ox + s * 57, -0.6, -30, 100, 1, 200, GRASS, { mat: 3, line: 0, cast: false }); put(CUBE, W, ox + s * 5.45, -0.035, -30, 0.14, 0.02, 200, [0.6, 0.58, 0.5], { line: 0, cast: false }); }
+  const each = (gap, lo, hi, fn) => { for (let k = Math.floor((dist + lo) / gap); k <= Math.floor((dist + hi) / gap); k++) fn(k, -(k * gap - dist)); };
+  each(5, -34, 80, (k, z) => { put(CUBE, W, ox, -0.04, z, 0.22, 0.02, 2.4, [0.75, 0.6, 0.18], { line: 0, cast: false }); });
+  each(3.6, -34, 92, (k, z) => { for (const s of [-1, 1]) { const q = k * 2 + (s > 0 ? 1 : 0), near = ox + s * (8.5 + rnd(q, 1) * 5); if (rnd(q, 2) < 0.62) pine(near, z + rnd(q, 3) * 2, 0.8 + rnd(q, 4) * 0.8, q); else if (rnd(q, 2) < 0.8) deadTree(near, z, 0.8 + rnd(q, 5) * 0.6, q); pine(ox + s * (17 + rnd(q, 6) * 8), z + 1.5, 1.2 + rnd(q, 7), q + 999); if (rnd(q, 8) < 0.3) { const tx = ox + s * (7.4 + rnd(q, 9)); for (let i = 0; i < 5; i++) put(CONE, W, tx + (rnd(q, i + 10) - 0.5), 0.25, z + (rnd(q, i + 20) - 0.5), 0.14, 0.6, 0.14, [0.2, 0.3, 0.16], { line: 0, cast: false, rot: RZ((rnd(q, i + 30) - 0.5) * 0.9) }); } if (rnd(q, 40) < 0.14) put(ROCK, W, ox + s * (7.8 + rnd(q, 41) * 2), 0.3, z, 1.4, 0.9, 1.2, STONE, { mat: 7, rot: RX(Math.PI) }); } });
+  each(2.6, -30, 70, (k, z) => { for (const s of [-1, 1]) { put(CUBE, W, ox + s * 7.6, 0.45, z, 0.16, 1, 0.16, WOOD2, { rot: RZ((rnd(k, s) - 0.5) * 0.3), mat: 1, line: 0.04 }); put(CUBE, W, ox + s * 7.6, 0.68, z - 1.3, 0.07, 0.12, 2.6, WOOD2, { mat: 1, line: 0 }); } });
+  each(26, -40, 70, (k, z) => { const s = k % 2 ? 1 : -1, x = ox + s * 6.9; rod(W, [x, 0, z], [x, 6.2, z], 0.24, BARK, { line: 0.05 }); rod(W, [x, 5.9, z], [x - s * 1.7, 5.9, z], 0.12, BARK); put(CONE, W, x - s * 1.7, 5.78, z, 0.7, 0.34, 0.7, IRON); const on = rnd(k, 5) > 0.2 && !(rnd(k, 6) > 0.6 && Math.sin(clock * 23 + k) > 0.7); put(BALL, W, x - s * 1.7, 5.58, z, 0.34, 0.24, 0.34, on ? [1, 0.82, 0.45] : BLACK, on ? GLOW : GLOSS); if (on) lights.push([x - s * 1.7, 4.9, z, 9]); });
+  each(34, -40, 80, (k, z) => { const s = rnd(k, 11) > 0.5 ? 1 : -1; if (rnd(k, 12) < 0.55) house(ox + s * (12.5 + rnd(k, 13) * 2), z, k); else for (let i = 0; i < 9; i++) { const gx = ox + s * (8.6 + (i % 3) * 1.3), gz = z + Math.floor(i / 3) * 1.6, f = chain(T(gx, 0, gz), RZ((rnd(k, i) - 0.5) * 0.35), RY((rnd(k, i + 9) - 0.5) * 0.6)); if (rnd(k, i + 20) < 0.6) { put(CUBE, f, 0, 0.45, 0, 0.66, 0.9, 0.16, STONE, { mat: 2 }); put(CYL, f, 0, 0.9, 0, 0.66, 0.16, 0.66, STONE, { rot: RX(Math.PI / 2), mat: 2 }); } else { put(CUBE, f, 0, 0.62, 0, 0.14, 1.25, 0.14, STONE, { mat: 2 }); put(CUBE, f, 0, 0.9, 0, 0.66, 0.14, 0.14, STONE, { mat: 2 }); } } });
+  each(61, -30, 80, (k, z) => { const x = ox + (k % 2 ? 6.8 : -6.8), words = k % 3; rod(W, [x, 0, z], [x, 2.2, z], 0.14, CHROME, METAL); put(CUBE, W, x, 2.6, z, 1.5, 1, 0.09, words ? [0.72, 0.6, 0.14] : [0.12, 0.34, 0.22], { rot: RZ((rnd(k, 3) - 0.5) * 0.16) }); for (let i = 0; i < 3; i++) put(CUBE, W, x, 2.85 - i * 0.24, z + 0.06, 1.05 - i * 0.2, 0.09, 0.02, words ? BLACK : WHITE, FLAT); });
+}
+function obstacle(S, o) {
+  const x = o.x - S.x, z = o.z;
+  if (o.kind === 0) { rod(W, [x - 1.7, 0.45, z - 0.3], [x + 1.7, 0.65, z + 0.3], 0.85, BARK, { line: 0.07 }); for (let i = 0; i < 5; i++) rod(W, [x - 1.2 + i * 0.6, 0.6, z], [x - 1.4 + i * 0.7, 1.5 + rnd(i, 4) * 0.6, z + (i % 2 ? 0.5 : -0.5)], 0.11, BARK); }
+  else if (o.kind === 1) { put(ROCK, W, x, 0.7, z, 2.4, 1.6, 2, STONE, { mat: 7, rot: RX(Math.PI) }); put(ROCK, W, x + 1.1, 0.3, z + 0.5, 1, 0.7, 1, STONE, { mat: 7, rot: RX(Math.PI) }); }
+  else { const f = chain(T(x, 0, z), RY(0.7)); put(CUBE, f, 0, 0.75, 0, 3, 0.8, 1.5, RUST, { bevel: 0.3 }); put(CUBE, f, -0.2, 1.4, 0, 1.6, 0.7, 1.35, RUST2, { bevel: 0.3 }); for (const s of [-1, 1]) for (const e of [-1, 1]) put(CYL, f, e * 1, 0.35, s * 0.78, 0.7, 0.3, 0.7, BLACK, { rot: RX(Math.PI / 2) }); put(BALL, f, 1.5, 0.8, 0.4, 0.18, 0.18, 0.18, [1, 0.6, 0.2], Math.sin(clock * 6) > 0 ? GLOW : FLAT); }
+  put(BALL, W, x, 0.2, z + 1.9, 0.3, 0.3, 0.3, [1, 0.45, 0.1], GLOW); lights.push([x, 1.6, z + 1.6, 4]);
+}
+function gasStation() {
+  const f = T(0, 0, 0);
+  for (const x of [-8.5, 8.5]) for (const z of [-4, 6]) put(CYL, f, x, 2.6, z, 0.42, 5.2, 0.42, CHROME, METAL);
+  put(CUBE, f, 0, 5.4, 1, 19, 0.55, 12.5, [0.5, 0.12, 0.12], { bevel: 0.2 }); put(CUBE, f, 0, 5.02, 1, 18, 0.2, 11.5, WHITE, { bevel: 0.08 });
+  for (const x of [-5, 0, 5]) { put(CUBE, f, x, 4.89, 1, 1.6, 0.08, 1.6, [1, 0.93, 0.75], GLOW); lights.push([x, 4.4, 1, 12]); }
+  for (const x of [-6, 6]) { put(CUBE, f, x, 1, 0.5, 0.8, 2, 0.9, [0.6, 0.14, 0.12], { bevel: 0.16 }); put(CUBE, f, x, 1.45, 0.98, 0.56, 0.5, 0.04, [0.6, 0.95, 0.8], GLOW); put(BALL, f, x, 2.3, 0.5, 0.6, 0.6, 0.6, WHITE, GLOW); rod(f, [x - 0.4, 1.3, 0.8], [x - 0.75, 0.6, 1.3], 0.09, BLACK); rod(f, [x - 0.75, 0.6, 1.3], [x - 0.45, 1.1, 1.5], 0.09, BLACK); }
+  put(CUBE, f, -15, 2.6, -2, 6, 5.2, 11, [0.3, 0.25, 0.24], { mat: 2, bevel: 0.1 }); for (const z of [-5, -2, 1]) { put(CUBE, f, -11.95, 2, z, 0.08, 2.2, 2.2, [1, 0.72, 0.34], GLOW); put(CUBE, f, -11.9, 2, z, 0.06, 2.2, 0.14, BARK, FLAT); lights.push([-11, 2, z, 5]); }
+  put(CUBE, f, -11.9, 4.3, -2, 0.2, 0.9, 6, BARK); for (let i = 0; i < 9; i++) if (Math.sin(clock * 9 + i * 3) > -0.92) put(CUBE, f, -11.76, 4.3, -4.4 + i * 0.6, 0.05, 0.55, 0.3, [1, 0.2, 0.3], GLOW);
+  rod(f, [11, 0, -8], [11, 8, -8], 0.4, CHROME, METAL); put(CUBE, f, 11, 8.6, -8, 3.6, 2, 0.4, [0.6, 0.12, 0.14], { bevel: 0.2 }); put(CUBE, f, 11, 8.6, -7.76, 3, 1.4, 0.05, [1, 0.86, 0.4], GLOW); for (let i = 0; i < 3; i++) put(CUBE, f, 11, 9 - i * 0.4, -7.7, 2.3 - i * 0.5, 0.18, 0.03, BLACK, FLAT); lights.push([11, 8, -6, 8]);
+}
+
+/* ---------- your flare revolver ---------- */
+function hands(S, look) {
+  const me = S.crew[0], bob = me.moving ? Math.sin(me.step) * 0.012 : Math.sin(clock * 1.7) * 0.004, kick = recoil, turn = S.reload > 0 ? Math.sin(Math.min(1, S.reload) * Math.PI) : 0;
+  const f = chain(T(eye[0], eye[1], eye[2]), RY(look.yaw), RX(look.pitch));
+  if (S.driving) return;
+  if (S.fixing > 0) { const g = chain(f, T(0.14, -0.3 + Math.sin(clock * 16) * 0.03, -0.55), RX(-0.5), RZ(Math.sin(clock * 16) * 0.35)); rod(g, [0, -0.2, 0], [0, 0.14, 0], 0.035, CHROME, METAL); put(BALL, g, 0, 0.17, 0, 0.1, 0.08, 0.05, CHROME, METAL); put(BALL, g, 0, -0.16, 0, 0.1, 0.11, 0.1, SKIN, { line: 0.012, cast: false }); rod(g, [0, -0.2, 0], [0.16, -0.42, 0.22], 0.13, [0.55, 0.12, 0.16]); return; }
+  const g = chain(f, T(0.25, -0.22 + bob - turn * 0.14, -0.62 + kick * 0.09), RX(kick * 0.55 - turn * 0.8), RY(0.04));
+  const o = { line: 0.01, cast: false }, steel = { line: 0.01, cast: false, mat: 9 }, brass = { line: 0.008, cast: false, mat: 5 };
+  put(CYL, g, 0, 0.035, -0.2, 0.075, 0.28, 0.075, IRON, Object.assign({ rot: RX(Math.PI / 2) }, steel)); put(CYL, g, 0, 0.035, -0.34, 0.098, 0.035, 0.098, [1, 0.7, 0.25], Object.assign({ rot: RX(Math.PI / 2) }, brass));
+  put(CUBE, g, 0, 0.082, -0.2, 0.018, 0.02, 0.26, [1, 0.7, 0.25], brass); put(CUBE, g, 0, 0.104, -0.32, 0.012, 0.03, 0.02, RED, GLOW);
+  put(CYL, g, 0, 0.012, -0.03, 0.11, 0.1, 0.11, CHROME, Object.assign({ rot: chain(RX(Math.PI / 2), RY(S.ammo * 1.047)) }, brass)); put(CUBE, g, 0, 0.025, 0.04, 0.05, 0.085, 0.07, IRON, steel);
+  put(CUBE, g, 0, -0.07, 0.085, 0.055, 0.15, 0.08, WOOD, { line: 0.01, cast: false, mat: 1, rot: RX(0.4), bevel: 0.025 }); put(CUBE, g, 0, -0.04, 0.02, 0.012, 0.05, 0.08, [1, 0.7, 0.25], brass);
+  put(BALL, g, 0.005, -0.085, 0.08, 0.1, 0.115, 0.12, SKIN, o); put(BALL, g, -0.038, -0.035, 0.07, 0.035, 0.035, 0.1, SKIN, o); for (let i = 0; i < 3; i++) put(BALL, g, -0.012, -0.055 - i * 0.032, 0.035 + i * 0.008, 0.085, 0.03, 0.045, tint(SKIN, 0.95), o);
+  rod(g, [0.01, -0.12, 0.12], [0.13, -0.3, 0.38], 0.12, [0.55, 0.12, 0.16], o); rod(g, [0.008, -0.11, 0.11], [0.035, -0.15, 0.17], 0.135, [0.38, 0.08, 0.12], o);
+  if (flash > 0) { put(BALL, g, 0, 0.035, -0.4, 0.14 * (0.6 + Math.random()), 0.14 * (0.6 + Math.random()), 0.12, [1, 0.75, 0.3], GLOW); for (let i = 0; i < 6; i++) { const a = i * 1.047 + clock * 40; put(CONE, g, Math.cos(a) * 0.07, 0.035 + Math.sin(a) * 0.07, -0.38, 0.035, 0.16, 0.035, [1, 0.55, 0.15], { mat: 6, line: 0, cast: false, rot: RZ(a - Math.PI / 2) }); } }
+}
+
+/* ---------- sound, all made here ---------- */
+let AC = null, muted = false, master = null, engine = null, noiseBuf = null;
+function audio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  master = AC.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(AC.destination);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const o = AC.createOscillator(), o2 = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 180; g.gain.value = 0; o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(master); o.start(); o2.start();
+  const wind = AC.createBufferSource(), bp = AC.createBiquadFilter(), wg = AC.createGain(); wind.buffer = noiseBuf; wind.loop = true; bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.6; wg.gain.value = 0; wind.connect(bp); bp.connect(wg); wg.connect(master); wind.start();
+  engine = { o, o2, g, wg, bp };
+}
+function tone(f0, f1, dur, type, vol, when) { if (!AC) return; const t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur); }
+function noise(dur, freq, vol, type, when) { if (!AC) return; const t = AC.currentTime + (when || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noiseBuf; f.type = type || 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.25), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur); }
+function sound(k) {
+  if (k === 'shot') { noise(0.28, 4200, 0.55); tone(190, 45, 0.18, 'square', 0.22); noise(0.6, 900, 0.12, 'lowpass', 0.05); }
+  else if (k === 'mateshot') { noise(0.22, 2400, 0.14); tone(150, 50, 0.12, 'square', 0.05); }
+  else if (k === 'reload') { for (let i = 0; i < 3; i++) noise(0.05, 3000, 0.2, 'highpass', i * 0.16); }
+  else if (k === 'loaded') { tone(900, 500, 0.06, 'square', 0.08); noise(0.08, 2000, 0.2, 'highpass', 0.05); }
+  else if (k === 'hit') noise(0.14, 1200, 0.3); else if (k === 'die') { tone(520, 60, 0.6, 'sawtooth', 0.16); noise(0.3, 800, 0.25); }
+  else if (k === 'screech') { tone(1300 + Math.random() * 500, 300, 0.7, 'sawtooth', 0.045); tone(1750, 420, 0.55, 'square', 0.022, 0.08); }
+  else if (k === 'leap') tone(300, 900, 0.35, 'sawtooth', 0.09); else if (k === 'thud') { tone(90, 35, 0.3, 'sine', 0.5); noise(0.2, 300, 0.3); }
+  else if (k === 'bitten') { tone(160, 50, 0.35, 'sawtooth', 0.3); noise(0.25, 1500, 0.35); } else if (k === 'bite') noise(0.1, 900, 0.14);
+  else if (k === 'break') { noise(0.5, 2600, 0.3, 'bandpass'); tone(400, 60, 0.7, 'sawtooth', 0.12); } else if (k === 'ok') { tone(520, 520, 0.1, 'triangle', 0.12); tone(780, 780, 0.18, 'triangle', 0.12, 0.1); }
+  else if (k === 'crash') { noise(0.7, 1400, 0.6); tone(120, 30, 0.6, 'square', 0.3); } else if (k === 'mothercry' || k === 'grabbed') { tone(210, 55, 1.3, 'sawtooth', 0.22); tone(317, 90, 1.1, 'sawtooth', 0.11, 0.05); noise(1, 700, 0.16); }
+  else if (k === 'station' || k === 'go') { tone(330, 328, 1.4, 'sine', 0.2); tone(495, 492, 1.1, 'sine', 0.1); }
+  else if (k === 'lose') { tone(140, 30, 2.2, 'sawtooth', 0.3); noise(1.8, 500, 0.3); } else if (k === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 1.2, 'sine', 0.15, i * 0.22));
+}
+let beatAt = 0, growlAt = 0;
+function ambience(S) {
+  if (!AC || !engine) return; const on = S && S.phase === 'drive' && !S.over && !paused, t = AC.currentTime, sp = on ? S.speed : 0;
+  engine.g.gain.setTargetAtTime(on ? (S.broken.engine ? 0.05 + Math.max(0, Math.sin(clock * 9)) * 0.08 : 0.09) : 0, t, 0.1); engine.o.frequency.setTargetAtTime(30 + sp * 3.2, t, 0.1); engine.o2.frequency.setTargetAtTime(15.2 + sp * 1.6, t, 0.1); engine.wg.gain.setTargetAtTime(on ? 0.02 + sp * 0.0055 : 0.015, t, 0.3); engine.bp.frequency.setTargetAtTime(350 + sp * 30 + Math.sin(clock * 0.7) * 120, t, 0.3);
+  if (on && S.mother < 30 && clock > beatAt) { beatAt = clock + 0.35 + S.mother / 45; tone(70, 40, 0.16, 'sine', 0.55); tone(60, 36, 0.18, 'sine', 0.4, 0.17); }
+  if (on && clock > growlAt) { growlAt = clock + 6 + Math.random() * 9; tone(90 + Math.random() * 40, 45, 1.6, 'sawtooth', 0.04); }
+}
+
+/* ---------- controls and screens ---------- */
+const $ = id => document.getElementById(id);
+const keys = {}; let taps = {}, firing = false, drag = null, paused = false, hadLock = false;
+let S = null, clock = 0, fdt = 1 / 60, yaw = 0, pitch = -0.08, recoil = 0, flash = 0, shake = 0, hurt = 0, msgT = 0, hitT = 0;
+const fx = [];          /* tracers and bursts, drawn for a moment */
+addEventListener('keydown', e => { if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat) taps[e.code] = true; keys[e.code] = true; if (e.code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.8; } });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; firing = false; });
+function lock() { if (canvas.requestPointerLock) { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } }
+canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; if (!S || S.phase !== 'drive' || S.over) return; if (paused) { paused = false; $('paused').style.display = 'none'; lock(); return; } if (document.pointerLockElement === canvas) { firing = true; taps.fire = true; } else { if (e.pointerType === 'mouse') lock(); taps.fire = true; } });
+addEventListener('pointerup', () => { drag = null; firing = false; });
+addEventListener('pointermove', e => {
+  const locked = document.pointerLockElement === canvas; if (!locked && !drag) return;
+  const dx = locked ? e.movementX : e.clientX - drag[0], dy = locked ? e.movementY : e.clientY - drag[1]; if (!locked) drag = [e.clientX, e.clientY];
+  yaw -= dx * 0.0026; pitch = Math.max(-1.25, Math.min(1.1, pitch - dy * 0.0026));
+});
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) hadLock = true; else if (hadLock && S && S.phase === 'drive' && !S.over) { paused = true; $('paused').style.display = 'flex'; } });
+function show(id) { for (const k of ['menu', 'stop', 'end']) $(k).style.display = k === id ? 'flex' : 'none'; document.body.classList.toggle('playing', !id); }
+function start() { audio(); S = NIGHT.create(1 + (Math.random() * 1e6 | 0)); yaw = 0; pitch = -0.1; paused = false; hadLock = false; fx.length = 0; recoil = flash = shake = hurt = 0; show(null); say('Get the egg to the chapel by dawn. One of your crew does not want it to arrive.', 6); lock(); }
+function say(text, secs) { $('msg').textContent = text; msgT = secs || 3; }
+$('play').addEventListener('click', start); $('again').addEventListener('click', start);
+function toStop() {
+  if (document.pointerLockElement) document.exitPointerLock(); show('stop'); $('stopname').textContent = NIGHT.PLACES[S.leg - 1];
+  $('stoptext').textContent = 'Somebody has been breaking things. Leave one of the crew behind, or trust them all.'; $('verdict').textContent = '';
+  const box = $('votes'); box.innerHTML = '';
+  for (const p of S.crew.slice(1)) if (p.aboard) { const b = document.createElement('button'); b.textContent = 'Leave ' + p.name; b.onclick = () => choose(p.i); box.appendChild(b); }
+  const skip = document.createElement('button'); skip.textContent = 'Keep everyone'; skip.className = 'calm'; skip.onclick = () => choose(0); box.appendChild(skip);
+  $('onward').style.display = 'none';
+}
+function choose(i) { if (!NIGHT.vote(S, i)) return; $('votes').innerHTML = ''; $('verdict').textContent = S.verdict.text; $('verdict').style.color = S.verdict.out ? (S.verdict.guilty ? '#8ff08a' : '#ff6a5a') : '#ffd84a'; sound(S.verdict.guilty ? 'win' : S.verdict.out ? 'lose' : 'ok'); $('onward').style.display = 'inline-block'; }
+$('onward').addEventListener('click', () => { if (!NIGHT.drive(S)) return; show(null); yaw = 0; pitch = -0.1; paused = false; hadLock = false; for (const e of S.events.splice(0)) { sound(e.kind); if (e.text) say(e.text, 4); } lock(); });
+function toEnd() {
+  if (document.pointerLockElement) document.exitPointerLock(); show('end'); $('endtitle').textContent = S.won ? 'DAWN' : 'THE NIGHT WINS'; $('endtitle').style.color = S.won ? '#ffd84a' : '#ff5a4a';
+  $('endtext').textContent = S.over + ' The traitor was ' + S.crew[S.traitor].name + (S.voted.includes(S.traitor) ? ', and you caught them.' : '.'); $('endstats').textContent = 'Creatures put down: ' + S.kills;
+}
+
+function handle(e) {
+  if (e.kind !== 'sparks') sound(e.kind);
+  if (e.text) say(e.text, 3.2);
+  if (e.kind === 'shot') { recoil = 1; flash = 0.07; shake = Math.max(shake, 0.05); const o = [e.from[0], e.from[1] - 0.12, e.from[2]]; fx.push({ k: 'trace', a: o.map((v, i) => v + e.dir[i] * 1.2), b: e.from.map((v, i) => v + e.dir[i] * e.at), t: 0, life: 0.09 }); }
+  else if (e.kind === 'mateshot') fx.push({ k: 'trace', a: e.from, b: e.to, t: 0, life: 0.09 }, { k: 'flash', p: e.from, t: 0, life: 0.07 });
+  else if (e.kind === 'hit' || e.kind === 'die') { hitT = 0.14; for (let i = 0; i < (e.kind === 'die' ? 22 : 7); i++) fx.push({ k: 'bit', p: [e.x, e.y, e.z], v: [(Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6], t: 0, life: 0.4 + Math.random() * 0.4, col: [0.55, 0.02, 0.1] }); }
+  else if (e.kind === 'sparks') for (let i = 0; i < 3; i++) fx.push({ k: 'bit', p: [e.x, e.y, e.z], v: [(Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3], t: 0, life: 0.35, col: [1, 0.6, 0.15], glow: true });
+  else if (e.kind === 'bitten') { hurt = 1; shake = 0.35; } else if (e.kind === 'crash') { shake = 0.6; hurt = 0.4; } else if (e.kind === 'scrape') shake = Math.max(shake, 0.06); else if (e.kind === 'thud' || e.kind === 'grabbed') shake = Math.max(shake, 0.22);
+}
+const lookDir = () => [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+function update(dt) {
+  if (!S || S.over || S.phase !== 'drive' || paused) { taps = {}; return; }
+  const me = S.crew[0], by = NIGHT.near(S, me);
+  if (taps.KeyE) { if (S.driving) { S.driving = false; me.x = ST.wheel.x; me.z = ST.wheel.z + 0.3; } else if (by === 'wheel' && !S.broken.wheel) { S.driving = true; yaw = 0; say('You have the wheel. A and D to steer. E to get up.', 3); } }
+  if (taps.KeyR) NIGHT.reload(S);
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  if ((taps.fire || firing) && NIGHT.shoot(S, [me.x, BED.y + 1.62, me.z], lookDir())) { /* fired */ }
+  taps = {};
+  NIGHT.step(S, { mx: -Math.sin(yaw) * f + Math.cos(yaw) * r, mz: -Math.cos(yaw) * f - Math.sin(yaw) * r, steer: r, fix: !!keys.KeyF, look: true }, dt);
+  for (const e of S.events.splice(0)) handle(e);
+  if (S.over) toEnd(); else if (S.phase === 'station') toStop();
+}
+function hud() {
+  if (!S) return;
+  $('truck').style.width = S.hp + '%'; $('truck').style.background = S.hp < 35 ? '#ff4a3a' : '#7be06a'; $('you').style.width = S.me + '%';
+  $('road').style.width = ((S.leg - 1 + Math.min(1, S.dist / NIGHT.LEG)) / NIGHT.LEGS * 100) + '%';
+  const ammo = S.reload > 0 ? 'RELOADING' : '●'.repeat(S.ammo) + '○'.repeat(6 - S.ammo); if ($('ammo').textContent !== ammo) $('ammo').textContent = ammo;
+  const her = S.mother < 14 ? 'SHE IS RIGHT BEHIND YOU' : S.mother < 28 ? 'She is getting closer' : ''; if ($('her').textContent !== her) $('her').textContent = her;
+  const broke = Object.keys(S.broken).filter(k => S.broken[k]).map(k => ST[k].label + (k === 'ammo' ? ' jammed' : k === 'lamp' ? ' out' : ' broken')).join(' · ').toUpperCase(); if ($('broke').textContent !== broke) $('broke').textContent = broke;
+  const by = NIGHT.near(S, S.crew[0]);
+  let hint = S.driving ? 'A / D steer · E get up' : by && S.broken[by] ? 'Hold F: fix the ' + ST[by].label + (S.fixing > 0 ? ' ' + Math.round(S.fixing * 100) + '%' : '') : by === 'wheel' ? 'E: take the wheel' : '';
+  $('hint').style.display = hint ? 'block' : 'none'; if ($('hint').textContent !== hint) $('hint').textContent = hint;
+  $('cross').style.display = S.driving ? 'none' : 'block'; $('cross').classList.toggle('hit', hitT > 0);
+}
+
+/* ---------- one frame ---------- */
+const MOOD = { low: [0.09, 0.12, 0.22], high: [0.015, 0.025, 0.08], sun: [0.52, 0.66, 1.05], sky: [0.19, 0.23, 0.42], gnd: [0.13, 0.1, 0.15], lamp: 1.45 };
+const INN = { low: [0.1, 0.11, 0.18], high: [0.015, 0.02, 0.06], sun: [0.34, 0.42, 0.66], sky: [0.16, 0.17, 0.28], gnd: [0.13, 0.1, 0.11], lamp: 1.25 };
+function draw() {
+  const dpr = Math.min(quality > 0 ? 1.25 : 1, devicePixelRatio || 1) * (quality < 0 ? 0.8 : 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const V = S || (draw.idle = draw.idle || NIGHT.create(5));
+  const menu = !S || V.over, stop = S && V.phase === 'station';
+  if (!S) { V.dist += fdt * 9; V.speed = 9; V.mother = 15; }
+  let at;
+  const shx = (Math.random() - 0.5) * shake, shy = (Math.random() - 0.5) * shake;
+  if (menu) { const a = clock * 0.11; eye = [Math.sin(a) * 6 + 6, 5.2 + Math.sin(clock * 0.2), -10.5 + Math.cos(a) * 3]; at = [0, 2.6, 2]; }
+  else if (stop) { eye = [Math.sin(clock * 0.12) * 2 + 5.5, 4.4, 9.5]; at = [-1, 1.9, 0]; }
+  else {
+    const me = V.crew[0], walk = me.moving ? Math.abs(Math.sin(me.step)) * 0.045 : 0;
+    eye = V.driving ? [-0.85 + shx, BED.y + 1.45 + shy, -3.0] : [me.x + shx, BED.y + 1.62 + walk + shy + Math.sin(clock * 31) * 0.004, me.z];
+    const d = lookDir(); at = [eye[0] + d[0] * 10, eye[1] + d[1] * 10, eye[2] + d[2] * 10];
+  }
+  const ox = stop ? 0 : -V.x;
+  county(V, V.dist, ox);
+  if (stop) gasStation();
+  truck(V);
+  for (const p of V.crew) if (p.i && p.aboard) { if (stop) { const k = p.i; person(V, Object.assign({}, p, { x: p.x, z: p.z, moving: false, job: 'guard', face: Math.atan2(5.5 - p.x, 9.5 - p.z) })); } else person(V, p); }
+  if (!stop) { for (const m of V.monsters) crawler(V, m); for (const o of V.obstacles) obstacle(V, o); mother(V); }
+  for (const q of fx) {
+    if (q.k === 'trace') rod(W, q.a, q.b, 0.025, [1, 0.72, 0.3], GLOW);
+    else if (q.k === 'flash') { put(BALL, W, q.p[0], q.p[1], q.p[2], 0.35, 0.35, 0.35, [1, 0.7, 0.3], GLOW); lights.push([q.p[0], q.p[1], q.p[2], 6]); }
+    else put(BALL, W, q.p[0], q.p[1], q.p[2], 0.11, 0.11, 0.11, q.col, q.glow ? GLOW : GLOSS);
+  }
+  if (flash > 0) lights.push([eye[0], eye[1] - 0.2, eye[2] - 0.8, 11]);
+  if (!menu && !stop) hands(V, { yaw, pitch });
+  /* light beams: the two headlights, and your torch */
+  const d = lookDir(), spots = [[-1.3, BED.y - 0.05, -6.1, 38, 0, -0.1, -1, 0.86], [1.3, BED.y - 0.05, -6.1, 38, 0, -0.1, -1, 0.86]];
+  if (!menu && !stop && !V.driving) spots.push([eye[0], eye[1] - 0.1, eye[2], V.broken.lamp ? 20 : 26, d[0], d[1], d[2], 0.9]);
+  const mood = Object.assign({}, stop ? INN : MOOD); mood.scroll = stop ? 0 : V.dist; mood.side = stop ? 0 : V.x; mood.hurt = Math.max(hurt, S && V.me < 35 && !V.over ? 0.35 + Math.sin(clock * 5) * 0.12 : 0); mood.spots = spots;
+  if (!S || (V.phase === 'drive' && V.broken.lamp)) { if (S && V.broken.lamp) mood.sun = mood.sun.map(v => v * 0.6); }
+  render(at, w, h, mood, clock);
+}
+let last = 0;
+function tick(dt) {
+  clock += dt; fdt = dt;
+  for (let left = dt; left > 0.0001; left -= 1 / 60) update(Math.min(1 / 60, left));
+  recoil *= Math.exp(-11 * dt); flash -= dt; hurt *= Math.exp(-3 * dt); shake *= Math.exp(-7 * dt); hitT -= dt; msgT -= dt; if (msgT <= 0 && $('msg').textContent) $('msg').textContent = '';
+  for (let i = fx.length - 1; i >= 0; i--) { const q = fx[i]; q.t += dt; if (q.k === 'bit') { q.v[1] -= 14 * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; q.p[2] += (S ? S.speed : 0) * dt * 0.35; } if (q.t > q.life) fx.splice(i, 1); }
+  hud(); ambience(S); draw();
+}
+function frame(now) { requestAnimationFrame(frame); const ms = now - last || 16, dt = Math.min(0.05, ms / 1000); last = now; tick(dt);
+  smoothMs += (Math.min(ms, 100) - smoothMs) * 0.05; slow = smoothMs > 22 && !document.hidden ? slow + dt : 0; if (slow > 2 && quality > -1) { quality--; slow = 0; smoothMs = 16; } }
+window.DCC = { tick, start, keys, tap: k => { taps[k] = true; }, choose, look: (y, p) => { yaw = y; pitch = p; }, get S() { return S; } };
+requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>
