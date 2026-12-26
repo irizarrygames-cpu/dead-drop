@@ -1102,7 +1102,7 @@ function keepFeet(H) {
 /* a heavy blow leaves a hole in the hill. Never on the summit or by the house, never under anything standing, and only so
    deep, so nobody can be trapped. Whatever was lying there goes down with the ground */
 const DENT = { deep: 1.1, most: 1.5 };
-function dent(H, x, z, r) {
+function dent(H, x, z, r, deep) {
   const L = H.L; if (!L.mountain || Math.hypot(x, z) < 19 || Math.hypot(x - H.home[0], z - H.home[2]) < 16) return false;
   L.base = L.base || L.hills.slice();
   const low = H.crates.concat(H.litter).map(q => q.pos).concat((H.hides || []).map(q => q), (H.props || []).map(q => q)).filter(q => q && Math.hypot((q[0] !== undefined ? q[0] : q.x) - x, (q[2] !== undefined ? q[2] : q.z) - z) < r + 2);
@@ -1112,7 +1112,8 @@ function dent(H, x, z, r) {
     if (i < 1 || j < 1 || i >= A.N || j >= A.N) continue;
     const nx = i * A.CELL - A.HALF, nz = j * A.CELL - A.HALF, d = Math.hypot(nx - x, nz - z); if (d >= r) continue;
     if (L.boxes.some(b => nx > b.x0 - A.CELL && nx < b.x1 + A.CELL && nz > b.z0 - A.CELL && nz < b.z1 + A.CELL) || L.cyls.some(c => !c.gone && Math.hypot(nx - c.x, nz - c.z) < c.r + A.CELL)) continue;
-    const k = j * (A.N + 1) + i, to = Math.max(L.base[k] - DENT.most, L.hills[k] - DENT.deep * (1 - (d / r) * (d / r)));
+    if (L.keep && L.keep.some(q => Math.abs(nx - q[0]) < A.CELL && Math.abs(nz - q[1]) < A.CELL)) continue;
+    const k = j * (A.N + 1) + i, to = Math.max(L.base[k] - DENT.most, L.hills[k] - (deep || DENT.deep) * (1 - (d / r) * (d / r)));
     if (to < L.hills[k] - 0.02) { L.hills[k] = to; changed = true; }
   }
   if (!changed) return false;
@@ -1121,7 +1122,9 @@ function dent(H, x, z, r) {
   return true;
 }
 /* every slam in the list digs its hole once */
-function crater(H) { for (const e of H.events) if (e.k === 'slam' && !e.dug && e.r >= 4) { e.dug = true; dent(H, e.pos[0], e.pos[2], Math.min(6, e.r * 0.65)); } }
+function crater(H) { for (const e of H.events) if (e.k === 'slam' && !e.dug) { e.dug = true; const h = holeOf(e); dent(H, e.pos[0], e.pos[2], h.r, h.deep); } }
+/* how wide and deep a blow digs: a thrown rock makes a little pit, a leap or a slam a real crater */
+function holeOf(e) { return e.r >= 4 ? { r: Math.min(6.5, e.r * 0.7), deep: e.r >= 6 ? 1.4 : 1.1 } : { r: Math.max(2.2, e.r), deep: 0.55 }; }
 function step(H, pin, dt) {
   if (H.gorilla.player && !H.gorilla.remote) H.gorilla.input = H.mode === 'seek' && H.modeT < Modes.HIDE ? {} : pin;          /* counting: no peeking and no walking */
   if (H.hold > 0 && H.phase === 'play') { waiting(H, dt); flush(H); return; }          /* nobody moves while the tools are being chosen */
@@ -1203,6 +1206,6 @@ function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 const SMART = [{ run: 1.2, quick: 0.96, leap: 2.5, back: true, respawn: 1.3, goal: 10, time: 120 }, { run: 1.5, quick: 1.16, leap: 2, back: true, respawn: 1.5, goal: 15, time: 180 }, { run: 1.48, quick: 1.13, leap: 1.5, back: true, respawn: 1.9, goal: 25, time: 240 }];
 const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
-const API = { dent, rollStep, SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { dent, holeOf, rollStep, SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);

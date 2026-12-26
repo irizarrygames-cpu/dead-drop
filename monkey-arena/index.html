@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612260628">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612261226">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -252,6 +252,16 @@ body.sys .btn{font-size:8px!important}
 @keyframes rshake{0%,100%{transform:translate(0,0)}10%{transform:translate(-14px,8px)}22%{transform:translate(13px,-9px)}36%{transform:translate(-9px,-6px)}52%{transform:translate(8px,6px)}70%{transform:translate(-4px,3px)}}
 @media (max-height:520px){#rolldraw{gap:3px}#rolldraw .stage{width:30vh;height:30vh}#rolldraw h2{font-size:clamp(12px,7vh,30px)}#rolldraw .who{width:64px}#rolldraw .who img{width:32px;height:32px}}
 .lite #rolldraw :is(.rain,.flash,.ring){display:none!important}
+/* the draw is played out in the world behind: keep the middle clear, and everything else out of the way */
+#rolldraw{justify-content:space-between;gap:8px;padding:14px 10px 16px;background:linear-gradient(#0b0810f2 0,#0b081000 26%,#0b081000 60%,#0b0810f2 100%)}
+#rolldraw .gap{flex:1;min-height:0}
+#rolldraw .who{width:clamp(66px,11vw,104px);padding:6px 3px;gap:4px}
+@media (max-height:520px){#rolldraw .who{width:62px}#rolldraw .who img{width:30px;height:30px}}
+#rolldraw.done{background:linear-gradient(#1a0505f2 0,#1a050500 26%,#1a050500 62%,#1a0505f2 100%)}
+#rolldraw .vig{background:radial-gradient(circle at 50% 46%,#0000 34%,#000a 92%)}
+#rolldraw p{min-height:1.2em}
+#rolldraw .rain em{font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif!important}
+body.ov-roll>:not(#rolldraw,#c,#rotate,#invitebox,#err,#cb,svg){visibility:hidden!important}
 /* looking for players */
 #menu .radar{width:54px;height:54px;margin:0 auto;border:4px solid #0b0810;background:var(--brickdark) top left/48px 48px;position:relative;overflow:hidden;flex:none}
 #menu .radar i{position:absolute;inset:-20px;background:conic-gradient(#8dff9acc,#0000 100deg);animation:rays 1.3s linear infinite}

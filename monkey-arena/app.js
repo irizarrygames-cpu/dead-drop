@@ -132,8 +132,10 @@ function shadowMap(size) {
 }
 /* old-phone mode has none; phones and low graphics a coarser one. Made again only when the map or that choice changes,
    or a tree comes down */
+let dugSeen = 0, dugAt = 0;
+function shadowDug() { if (G.L.dug !== dugSeen && clock - dugAt > 1.2) { dugSeen = G.L.dug; dugAt = clock; } return dugSeen; }          /* new holes are relit, but not more than about once a second */
 function bakeShadows() {
-  const size = LITE() ? 1 : PHONE || Settings.get('low') ? 1024 : 2048, key = world.stamp + ':' + size + ':' + G.L.cyls.filter(c => c.gone).length;
+  const size = LITE() ? 1 : PHONE || Settings.get('low') ? 1024 : 2048, key = world.stamp + ':' + size + ':' + G.L.cyls.filter(c => c.gone).length + ':' + shadowDug();
   if (key === shadowKey) return; shadowKey = key;
   if (!shadow || shadow.size !== size) { if (shadow) { gl.deleteFramebuffer(shadow.fb); gl.deleteTexture(shadow.tex); } shadow = shadowMap(size); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.fb); gl.viewport(0, 0, size, size); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -198,7 +200,6 @@ Shape.prototype.tri = function (a, b, c, col, k, mid) {
 Shape.prototype.blade = function (a, b, tip, col) { for (const [p, w, k] of [[a, 0, 0.8], [b, 0, 0.8], [tip, 1, 1.35]]) this.v.push(p[0], p[1], p[2], 0, w, 0, col[0] * k, col[1] * k, col[2] * k, 6); };
 Shape.prototype.quad = function (a, b, c, d, col, k, mid) { this.tri(a, b, c, col, k, mid); this.tri(a, c, d, col, k, mid); };
 Shape.prototype.blob = function (c, r, col, k, seg, rows, lump, rand) {
-  if (VOX) { if (lump && rand) rand(); cubes(this, [c[0] - r[0], c[1] - r[1], c[2] - r[2]], [c[0] + r[0], c[1] + r[1], c[2] + r[2]], clamp(Math.max(r[0], r[1], r[2]) / 2.6, 0.22, VOX), (x, y, z) => ((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2 <= 1.12, col, k); return this; }
   seg = seg || 8; rows = rows || 5; const g = [];
   for (let i = 0; i <= rows; i++) { g.push([]); const v = i / rows * Math.PI; for (let j = 0; j < seg; j++) { const u = (j + (i % 2) * 0.5) / seg * 6.283, m = lump && i && i < rows ? 1 - lump + rand() * lump * 2 : 1; g[i].push([c[0] + Math.sin(v) * Math.cos(u) * r[0] * m, c[1] - Math.cos(v) * r[1] * m, c[2] + Math.sin(v) * Math.sin(u) * r[2] * m]); } }
   for (let i = 0; i < rows; i++) for (let j = 0; j < seg; j++) { const a = g[i][j], b = g[i][(j + 1) % seg], d = g[i + 1][j], e = g[i + 1][(j + 1) % seg]; if (i) this.tri(a, b, e, col, k, c); if (i < rows - 1) this.tri(a, e, d, col, k, c); else this.tri(a, b, d, col, k, c); }
@@ -206,12 +207,6 @@ Shape.prototype.blob = function (c, r, col, k, seg, rows, lump, rand) {
 };
 /* a tapered limb from a to b, with rounded-off ends */
 Shape.prototype.limb = function (a, b, r0, r1, col, k, sides) {
-  if (VOX) {
-    const w = Math.max(r0, r1);
-    if (w >= 0.2) { const ab = sub(b, a), l2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2] || 1, c = clamp(w * 0.95, 0.3, VOX);
-      cubes(this, [0, 1, 2].map(i => Math.min(a[i], b[i]) - w), [0, 1, 2].map(i => Math.max(a[i], b[i]) + w), c, (x, y, z, cell) => { const t = clamp(((x - a[0]) * ab[0] + (y - a[1]) * ab[1] + (z - a[2]) * ab[2]) / l2, 0, 1); return Math.hypot(x - a[0] - ab[0] * t, y - a[1] - ab[1] * t, z - a[2] - ab[2] * t) <= r0 + (r1 - r0) * t + cell[0] * 0.18; }, col, k); return this; }
-    sides = 4;
-  }
   sides = sides || 7; const d = norm(sub(b, a)), s = norm(cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), t = cross(d, s), mid = times(add(a, b), 0.5);
   const ring = (p, r) => Array.from({ length: sides }, (_, i) => { const q = i / sides * 6.283; return add(p, add(times(s, Math.cos(q) * r), times(t, Math.sin(q) * r))); });
   const rings = [ring(add(a, times(d, -r0 * 0.5)), r0 * 0.55), ring(a, r0), ring(b, r1), ring(add(b, times(d, r1 * 0.5)), r1 * 0.55)];
@@ -219,57 +214,10 @@ Shape.prototype.limb = function (a, b, r0, r1, col, k, sides) {
   return this;
 };
 Shape.prototype.box = function (c, s, col, k) {
-  if (VOX && Math.max(s[0], s[1], s[2]) > 1.7) { tiled(this, c, s, col, k); return this; }
   const p = i => [c[0] + (i & 1 ? s[0] : -s[0]) / 2, c[1] + (i & 2 ? s[1] : -s[1]) / 2, c[2] + (i & 4 ? s[2] : -s[2]) / 2];
   for (const f of [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]) this.quad(p(f[0]), p(f[1]), p(f[2]), p(f[3]), col, k, c);
   return this;
 };
-/* ---------- the world in blocks. While it is being built (VOX > 0) every round or tapered thing comes out as little cubes
-   and every big flat face as tiles. Only the standing world: the chimps and the gorilla keep their own shapes ---------- */
-let VOX = 0;
-const vhash = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
-const tint = (col, x, y, z, k) => { const q = 1 - k / 2 + vhash(Math.round(x * 4) / 4, Math.round(y * 4) / 4, Math.round(z * 4) / 4) * k; return [Math.min(1, col[0] * q), Math.min(1, col[1] * q), Math.min(1, col[2] * q)]; };
-/* fill the space between lo and hi with cubes of about size c wherever inside() says so, drawing only the faces that show */
-function cubes(s, lo, hi, c, inside, col, k) {
-  let n;
-  for (;;) { n = [0, 1, 2].map(a => Math.max(1, Math.round((hi[a] - lo[a]) / c))); if (n[0] * n[1] * n[2] <= 5000) break; c *= 1.25; }
-  const d = [0, 1, 2].map(a => (hi[a] - lo[a]) / n[a]), full = new Uint8Array(n[0] * n[1] * n[2]), at = (i, j, m) => (i < 0 || j < 0 || m < 0 || i >= n[0] || j >= n[1] || m >= n[2] ? 0 : full[(i * n[1] + j) * n[2] + m]);
-  let any = false;
-  for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let m = 0; m < n[2]; m++) if (inside(lo[0] + (i + 0.5) * d[0], lo[1] + (j + 0.5) * d[1], lo[2] + (m + 0.5) * d[2], d)) { full[(i * n[1] + j) * n[2] + m] = 1; any = true; }
-  if (!any) full[((n[0] >> 1) * n[1] + (n[1] >> 1)) * n[2] + (n[2] >> 1)] = 1;
-  for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let m = 0; m < n[2]; m++) {
-    if (!at(i, j, m)) continue;
-    const x0 = lo[0] + i * d[0], y0 = lo[1] + j * d[1], z0 = lo[2] + m * d[2], x1 = x0 + d[0], y1 = y0 + d[1], z1 = z0 + d[2], mid = [x0 + d[0] / 2, y0 + d[1] / 2, z0 + d[2] / 2], q = tint(col, mid[0], mid[1], mid[2], 0.2);
-    if (!at(i + 1, j, m)) s.quad([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], q, k, mid);
-    if (!at(i - 1, j, m)) s.quad([x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], q, k, mid);
-    if (!at(i, j + 1, m)) s.quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], q, k, mid);
-    if (!at(i, j - 1, m)) s.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], q, k, mid);
-    if (!at(i, j, m + 1)) s.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], q, k, mid);
-    if (!at(i, j, m - 1)) s.quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], q, k, mid);
-  }
-}
-/* a big box as blocks: each face cut into tiles, each tile its own shade */
-function tiled(s, c, size, col, k) {
-  const lo = [0, 1, 2].map(a => c[a] - size[a] / 2), n = size.map(v => Math.max(1, Math.round(v / (VOX * 1.1))));
-  for (let a = 0; a < 3; a++) { const u = (a + 1) % 3, v = (a + 2) % 3;
-    for (const side of [0, 1]) for (let i = 0; i < n[u]; i++) for (let j = 0; j < n[v]; j++) {
-      const p = (du, dv) => { const q = [0, 0, 0]; q[a] = lo[a] + side * size[a]; q[u] = lo[u] + (i + du) * size[u] / n[u]; q[v] = lo[v] + (j + dv) * size[v] / n[v]; return q; };
-      const m = p(0.5, 0.5); s.quad(p(0, 0), p(1, 0), p(1, 1), p(0, 1), tint(col, m[0], m[1], m[2], 0.17), k, c);
-    } }
-}
-/* the ground, as columns of blocks. Its physics stays the smooth hill underneath; what stands on it is lifted to the block */
-const VSTEP = 0.5;
-const blockTop = (L, x, z) => { const B = L.vox; return Math.round(Arena.height(L, (Math.floor((x + HALF) / B) + 0.5) * B - HALF, (Math.floor((z + HALF) / B) + 0.5) * B - HALF) / VSTEP) * VSTEP; };
-const surf = (L, x, z) => (L.vox ? blockTop(L, x, z) : Arena.height(L, x, z));
-/* how far to move the picture of something at p so it sits on the blocks: all the way on the ground, not at all on a rock or high in the air */
-function voxLift(L, p) {
-  if (!L.vox) return 0;
-  const h = Arena.height(L, p[0], p[2]), off = p[1] - h;
-  if (off > 2) return 0;
-  if (off > 0.3 && Arena.floorAt(L, p[0], p[2], p[1] + 0.1).flat) return 0;
-  return (blockTop(L, p[0], p[2]) - h) * (off <= 0.3 ? 1 : 1 - (off - 0.3) / 1.7);
-}
-window.voxLift = voxLift; window.voxSurf = surf;
 function mesh(shape) {
   const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shape.v), gl.STATIC_DRAW);
   [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 1, 9]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o * 4); });
@@ -712,9 +660,7 @@ function monkeyParts(p, t, dt) {
     const k = 1 - p.roll / M.rollT, contact = Math.min(1, k / 0.15, (1 - k) / 0.2), lift = (p.pos[1] + 0.03 - low) * contact;
     for (const [, m] of out) m[13] += lift;
   }
-  const done = unclip(out, p);
-  if (G && G.L.vox) { const want = voxLift(G.L, p.pos); shown.vox = shown.vox === undefined || Math.abs(want - shown.vox) > 1.5 ? want : shown.vox + (want - shown.vox) * Math.min(1, (dt || 0.016) * 28); for (const [, m] of done) m[13] += shown.vox; }          /* a quick little hop up each step */
-  return done;
+  return unclip(out, p);
 }
 
 /* ---------- the arena ---------- */
@@ -734,6 +680,15 @@ function tree(s, x, y, z, r, top, leaf, R, crown, kind) {
     c.blob([x, top - 0.45, z], [leaf, 1.05, leaf], G1, 3, 10, 5, 0.1, R);
     for (let i = 0; i < 5; i++) { const a = i * 1.26 + R(); c.blob([x + Math.cos(a) * leaf * 0.68, top - 0.55 - R() * 0.4, z + Math.sin(a) * leaf * 0.68], [leaf * 0.5, Math.min(0.75, leaf * 0.3), leaf * 0.5], i % 2 ? G1 : G2, 3, 7, 4, 0.16, R); }
     c.blob([x, top - 0.1, z], [leaf * 0.62, 0.6, leaf * 0.62], G2, 3, 8, 4, 0.12, R);
+    if (!LITE()) {
+      const lit = (col, k) => col.map(v => Math.min(1, v * k)), DARK = lit(G1, 0.66), LIGHT = lit(G2, 1.3), BARK = lit(trunk, 0.66);
+      c.blob([x, top - 1.05, z], [leaf * 0.78, 0.55, leaf * 0.78], DARK, 3, 9, 4, 0.16, R);          /* shade underneath */
+      for (let i = 0; i < 9; i++) { const a = i * 0.698 + R() * 0.4, q = leaf * (0.86 + R() * 0.16); c.blob([x + Math.cos(a) * q, top - 0.5 - R() * 0.55, z + Math.sin(a) * q], [leaf * 0.24, 0.34, leaf * 0.24], i % 3 === 0 ? DARK : i % 3 === 1 ? G1 : G2, 3, 6, 3, 0.22, R); }
+      for (let i = 0; i < 5; i++) { const a = i * 1.26 + R(), q = leaf * (0.18 + R() * 0.4); c.blob([x + Math.cos(a) * q, top + 0.18, z + Math.sin(a) * q], [leaf * 0.22, 0.24, leaf * 0.22], LIGHT, 3, 6, 3, 0.2, R); }          /* sunlit tips */
+      for (let i = 0; i < 5; i++) { const a = R() * 6.283, q = leaf * (0.55 + R() * 0.4), vx = x + Math.cos(a) * q, vz = z + Math.sin(a) * q, long = 0.7 + R() * 1.3; c.limb([vx, top - 0.9, vz], [vx, top - 0.9 - long, vz], 0.035, 0.025, DARK, 0, 4); c.blob([vx, top - 0.9 - long, vz], [0.14, 0.18, 0.14], G2, 3, 5, 3); if (i === 0) c.blob([vx, top - 0.95 - long * 0.5, vz], [0.13, 0.13, 0.13], [1, 0.3, 0.5], 0, 6, 4); }
+      if (R() < 0.45) { const a = R() * 6.283, bx = x + Math.cos(a) * (r + 0.35), bz = z + Math.sin(a) * (r + 0.35); for (let i = 0; i < 4; i++) c.limb([bx, top - 1.35, bz], [bx + Math.cos(a + i * 0.7 - 1) * 0.35, top - 1.85, bz + Math.sin(a + i * 0.7 - 1) * 0.35], 0.1, 0.04, [1, 0.83, 0.12], 0, 5); }          /* a bunch of bananas */
+      for (let i = 0; i < 6; i++) { const a = i * 1.047 + R() * 0.5; stem(x + Math.cos(a) * r * 1.03, y - 0.1, z + Math.sin(a) * r * 1.03, x + Math.cos(a) * r * 0.82, top - 1.1 - R(), z + Math.sin(a) * r * 0.82, 0.07, 0.045, BARK); }
+    }
   } else if (kind === 'pine') {
     stem(x, y - 0.5, z, x, top, z, r, r * 0.7);
     for (let i = 0; i < 4; i++) { const w = leaf * 2.1 - i * leaf * 0.36, b = top - 5.6 + i * 1.45, tip = [x, b + 2.1, z]; for (let k = 0; k < 9; k++) { const a = k * 0.698 + i, a2 = a + 0.698, p1 = [x + Math.cos(a) * w, b, z + Math.sin(a) * w], p2 = [x + Math.cos(a2) * w, b, z + Math.sin(a2) * w]; c.tri(p1, p2, tip, k % 2 ? G1 : G2, 3, [x, b + 0.5, z]); c.tri(p1, p2, [x, b + 0.3, z], G1, 3, [x, b + 1, z]); } }
@@ -746,6 +701,7 @@ function tree(s, x, y, z, r, top, leaf, R, crown, kind) {
     const lean = R() * 6.28; stem(x, y - 0.5, z, x + Math.cos(lean) * 0.25, (y + top) / 2, z + Math.sin(lean) * 0.25, r * 1.1, r * 0.9); stem(x + Math.cos(lean) * 0.25, (y + top) / 2, z + Math.sin(lean) * 0.25, x, top, z, r * 0.9, r * 0.75);
     for (let i = 0; i < 7; i++) { const a = i * 0.9 + R(), w = leaf * 1.7, mid = [x + Math.cos(a) * w * 0.55, top + 0.7, z + Math.sin(a) * w * 0.55], end = [x + Math.cos(a) * w, top - 0.6, z + Math.sin(a) * w], sx = -Math.sin(a) * 0.55, sz = Math.cos(a) * 0.55; c.tri([x, top + 0.4, z], [mid[0] + sx, mid[1], mid[2] + sz], [mid[0] - sx, mid[1], mid[2] - sz], G2, 3, [x, top - 3, z]); c.tri([mid[0] + sx, mid[1], mid[2] + sz], end, [mid[0] - sx, mid[1], mid[2] - sz], G1, 3, [x, top - 3, z]); }
     for (let i = 0; i < 3; i++) c.blob([x + Math.cos(i * 2.1) * 0.35, top - 0.05, z + Math.sin(i * 2.1) * 0.35], [0.26, 0.3, 0.26], [0.35, 0.2, 0.08], 0, 6, 4);
+    for (let k = 1; k < 7; k++) { const h = y + (top - y) * k / 7, off = k < 4 ? k / 3.5 * 0.25 : (7 - k) / 3.5 * 0.25; stem(x + Math.cos(lean) * off, h, z + Math.sin(lean) * off, x + Math.cos(lean) * off, h + 0.14, z + Math.sin(lean) * off, r * 1.14, r * 1.14, [0.3, 0.17, 0.07]); }
   } else if (kind === 'lolly') {
     stem(x, y - 0.5, z, x, top - leaf, z, r, r, G2);
     for (let i = 0; i < 6; i++) s.limb([x, y + i * (top - y - leaf * 2) / 6, z], [x, y + i * (top - y - leaf * 2) / 6 + 0.5, z], r * 1.06, r * 1.06, G1, 0, 7);
@@ -817,57 +773,120 @@ function landmark(s, th, x, z, y, b, R, L) {
   for (const [sx, sy] of [[1.7, 0.45], [0.45, 1.7], [0.95, 0.95]]) box(0, star, 0, sx, sy, 0.35, [1, 0.86, 0.15], 5);
   const LAMPS = [[1, 0.15, 0.15], [0.2, 0.9, 0.25], [1, 0.85, 0.2], [0.25, 0.55, 1]];
   for (let i = 0; i < 32; i++) { const a = i / 32 * 6.283, q = w + 0.9; const px = clamp(Math.cos(a) * q * 1.5, -q, q), pz = clamp(Math.sin(a) * q * 1.5, -q, q); box(px, 0.9 + Math.sin(i * 1.6) * 0.3, pz, 0.36, 0.36, 0.36, LAMPS[i % 4], 5); }
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5, px = Math.cos(a) * (w + 2), pz = Math.sin(a) * (w + 2), g = surf(L, x + px, z + pz); const t = 0.8 + R() * 0.6, col = LAMPS[(i + 1) % 4]; s.box([x + px, g + t / 2, z + pz], [t, t, t], col, 0); s.box([x + px, g + t / 2, z + pz], [t + 0.06, t + 0.06, 0.18], [1, 0.95, 0.8], 0); s.box([x + px, g + t + 0.12, z + pz], [0.45, 0.24, 0.2], [1, 0.95, 0.8], 0); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5, px = Math.cos(a) * (w + 2), pz = Math.sin(a) * (w + 2), g = (L.keep.push([x + px, z + pz]), Arena.height(L, x + px, z + pz)); const t = 0.8 + R() * 0.6, col = LAMPS[(i + 1) % 4]; s.box([x + px, g + t / 2, z + pz], [t, t, t], col, 0); s.box([x + px, g + t / 2, z + pz], [t + 0.06, t + 0.06, 0.18], [1, 0.95, 0.8], 0); s.box([x + px, g + t + 0.12, z + pz], [0.45, 0.24, 0.2], [1, 0.95, 0.8], 0); }
 }
-/* ---------- the ground in blocks, in squares so a crater redraws only its own ---------- */
-const CHUNK = 20;
-/* what colour the ground is here */
-function groundColor(L, cx, cz, y, steep) {
-  const th = L.theme, k = th === 'city' ? 1 : L.discs.reduce((m, d) => Math.min(m, 0.6 + 0.4 * clamp(Math.hypot(cx - d.x, cz - d.z) / (d.r + 1), 0, 1)), 1);
-  let col = [0, 1, 2].map(n => lerp(T.low[n], T.high[n], clamp(y / (L.mountain ? 30 : 9), 0, 1)) * k), stony = false;
-  if (L.mountain) { if (muddy(L, cx, cz) > 0.5 && th !== 'snow' && th !== 'candy') col = [0.4, 0.25, 0.12]; if (steep > 1.65) { col = T.stone.slice(); stony = true; } }
+/* ---------- the ground, in squares, so a blow redraws only what it broke ---------- */
+const SIDE = 10, SPAN = SIDE * CELL, SQUARES = Math.ceil(N / SIDE);
+const squareOf = v => clamp(Math.floor((v + HALF) / SPAN), 0, SQUARES - 1);
+const groundY = (L, x, z) => Arena.height(L, x, z);
+/* the colour of one facet of untouched ground */
+function facet(L, tri) {
+  const th = L.theme, cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3, y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+  const k = th === 'city' ? 1 : L.discs.reduce((m, d) => Math.min(m, 0.55 + 0.45 * clamp(Math.hypot(cx - d.x, cz - d.z) / (d.r + 1), 0, 1)), 1);
+  let col = [0, 1, 2].map(n => lerp(T.low[n], T.high[n], clamp(y / (L.mountain ? 30 : 9), 0, 1)) * k), kind = 1.25;
+  const steep = Math.max(tri[0][1], tri[1][1], tri[2][1]) - Math.min(tri[0][1], tri[1][1], tri[2][1]);
+  if (L.mountain) {
+    const patch = muddy(L, cx, cz), tone = 0.86 + hash2(Math.floor(cx / 3), Math.floor(cz / 3)) * 0.3;
+    col = col.map((v, n) => (patch > 0.5 && th !== 'snow' && th !== 'candy' ? [0.36, 0.22, 0.11][n] * (0.9 + hash2(cx, cz) * 0.2) : v * tone));
+    if (steep > 1.65) { col = T.stone.map(v => v * tone); kind = 2; }
+  }
+  if (th === 'canyon' && steep > 0.8) { col = T.stone; kind = 2; }          /* bare rock on the steep drops */
   if (th === 'candy') col = [[0.55, 0.88, 0.62], [0.98, 0.66, 0.78], [0.72, 0.68, 0.96], [0.99, 0.88, 0.55]][(Math.floor((cx + 100) / 18) + Math.floor((cz + 100) / 18) * 3) % 4].map(v => v * (0.9 + y * 0.015) * k);
-  if (th === 'city') { const road = Math.abs(((cx + 1) % 21 + 21) % 21 - 10.5) < 2.5 || Math.abs(((cz + 1) % 21 + 21) % 21 - 10.5) < 2.5; col = road ? [0.07, 0.07, 0.1] : T.low.slice(); }
-  if (Season.id === 'winter' && !stony && th !== 'volcano') { const drift = Math.sin(cx * 0.11 + Math.sin(cz * 0.07) * 2) + Math.sin(cz * 0.13 + L.seed) + vhash(Math.floor(cx / 2.5), 0, Math.floor(cz / 2.5)) * 0.9; if (drift > 1.05) col = col.map((v, n) => lerp(v, [0.9, 0.93, 1][n], drift > 1.45 ? 0.95 : 0.55)); }
+  if (th === 'city') { const road = Math.abs(((cx + 1) % 21 + 21) % 21 - 10.5) < 2.5 || Math.abs(((cz + 1) % 21 + 21) % 21 - 10.5) < 2.5; col = road ? [0.07, 0.07, 0.1] : T.low; }
+  if (Season.id === 'winter' && kind !== 2 && th !== 'volcano') {          /* drifts of snow lying over whatever the ground is */
+    const drift = Math.sin(cx * 0.11 + Math.sin(cz * 0.07) * 2) + Math.sin(cz * 0.13 + L.seed) + hash2(Math.floor(cx / 2), Math.floor(cz / 2)) * 0.9;
+    if (drift > 1.05) col = col.map((v, n) => lerp(v, [0.9, 0.93, 1][n], drift > 1.45 ? 0.95 : 0.55));
+  }
+  return { col, kind };
+}
+/* what shows where the ground has been torn open: [deep in it, the earth, the soil thrown up round it] */
+const soil = th => th === 'snow' ? [[0.42, 0.48, 0.66], [0.66, 0.73, 0.88], [0.9, 0.94, 1]] : th === 'space' ? [[0.1, 0.09, 0.14], [0.24, 0.22, 0.3], [0.46, 0.43, 0.54]] : th === 'city' ? [[0.04, 0.04, 0.05], [0.19, 0.15, 0.12], [0.36, 0.35, 0.37]] : th === 'volcano' ? [[0.95, 0.36, 0.05], [0.2, 0.09, 0.06], [0.34, 0.2, 0.15]] : th === 'candy' ? [[0.3, 0.14, 0.08], [0.52, 0.29, 0.14], [0.9, 0.72, 0.5]] : [[0.17, 0.085, 0.035], [0.34, 0.19, 0.08], [0.52, 0.34, 0.15]];
+const BROKEN = { hole: 1.25, groove: 1, mud: 1.1 };          /* how far past its radius each kind of damage shows */
+/* the colour at one spot of broken ground; the edge is ragged, never a neat circle */
+function torn(L, marks, x, z, col) {
+  const [deep, earth, thrown] = soil(L.theme);
+  for (const m of marks) {
+    const a = Math.atan2(z - m.z, x - m.x), jag = 1 + Math.sin(a * 5 + m.x) * 0.13 + Math.sin(a * 9 + m.z) * 0.09 + (hash2(Math.floor(x * 1.7), Math.floor(z * 1.7)) - 0.5) * 0.3, d = Math.hypot(x - m.x, z - m.z) / (m.r * jag);
+    if (d >= BROKEN[m.kind]) continue;
+    if (m.kind === 'hole') col = d < 0.38 ? deep : d < 0.82 ? earth.map((v, n) => lerp(deep[n], v, clamp((d - 0.38) / 0.3, 0, 1))) : d < 1 ? earth : col.map((v, n) => lerp(thrown[n], v, clamp((d - 1) / 0.25, 0, 0.75)));
+    else if (m.kind === 'groove') col = col.map((v, n) => lerp(v, d < 0.45 ? deep[n] : earth[n], d < 0.7 ? 0.92 : 0.55));
+    else col = col.map((v, n) => lerp(v, [0.34, 0.19, 0.07][n] * (0.85 + hash2(x * 0.7, z * 0.7) * 0.3), d < 0.8 ? 0.95 : 0.6));
+  }
   return col;
 }
-function landChunk(L, ci, cj) {
-  const s = new Shape(), B = L.vox, per = Math.round(CHUNK / B), wide = Math.round(HALF * 2 / B);
-  const top = (i, j) => blockTop(L, (i + 0.5) * B - HALF, (j + 0.5) * B - HALF);
-  for (let i = ci * per; i < Math.min(wide, (ci + 1) * per); i++) for (let j = cj * per; j < Math.min(wide, (cj + 1) * per); j++) {
-    const x = -HALF + i * B, z = -HALF + j * B, cx = x + B / 2, cz = z + B / 2, y = top(i, j), steep = Math.max(Math.abs(Arena.height(L, cx + 1, cz) - Arena.height(L, cx - 1, cz)), Math.abs(Arena.height(L, cx, cz + 1) - Arena.height(L, cx, cz - 1)));
-    const base = groundColor(L, cx, cz, y, steep), shine = ((i + j) & 1 ? 1.045 : 0.965) * (0.96 + vhash(i, 1, j) * 0.08), col = base.map(v => Math.min(1, v * shine));
-    s.quad([x, y, z], [x + B, y, z], [x + B, y, z + B], [x, y, z + B], col, 1.25, [cx, y - 9, cz]);
-    for (const [di, dj, ax, az, bx, bz] of [[1, 0, 1, 0, 1, 1], [-1, 0, 0, 0, 0, 1], [0, 1, 0, 1, 1, 1], [0, -1, 0, 0, 1, 0]]) {
-      const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= wide || nj >= wide) continue;
-      const low = top(ni, nj); if (low >= y) continue;
-      const p = [x + ax * B, z + az * B], q = [x + bx * B, z + bz * B], mid = [cx, y - 9, cz], lip = Math.max(low, y - 0.16);
-      const face = (y0, y1, c) => s.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], c, 1.25, [cx, (y0 + y1) / 2, cz]);
-      face(lip, y, col.map(v => v * 0.9));
-      if (lip > low) face(low, lip, y - low > 1.1 ? T.stone.map(v => v * 0.8) : col.map((v, n) => Math.min(1, lerp(v * 0.68, [0.36, 0.22, 0.12][n], 0.4))));
+/* a flat shape pressed on the ground, following every bump of it */
+function patch(s, L, cx, cz, rx2, rz2, turn, col, up, sides) {
+  const c = Math.cos(turn), n = Math.sin(turn), at = (u, v) => { const x = cx + u * c + v * n, z = cz - u * n + v * c; return [x, groundY(L, x, z) + up, z]; };
+  for (let i = 0; i < sides; i++) { const a = i / sides * 6.283, b = (i + 1) / sides * 6.283; s.tri(at(0, 0), at(Math.cos(a) * rx2, Math.sin(a) * rz2), at(Math.cos(b) * rx2, Math.sin(b) * rz2), col, 1.25, [cx, -99, cz]); }
+}
+/* the details of one mark: cracks and thrown clods round a hole, loose stones along a groove, a footprint */
+function debris(s, L, m, mine) {
+  const [deep, , thrown] = soil(L.theme), R = Arena.rng((Math.round(m.x * 31) * 977 + Math.round(m.z * 31)) | 0);
+  if (m.kind === 'foot') { if (!mine(m.x, m.z)) return; const col = deep.map(v => v * 1.15), c = Math.cos(m.turn), n = Math.sin(m.turn), at = (u, v) => [m.x + u * c + v * n, m.z - u * n + v * c];
+    patch(s, L, m.x, m.z, 0.62, 0.78, m.turn, col, 0.07, 9); for (let i = -2; i <= 2; i++) { const [x, z] = at(i * 0.34, -1.02 + Math.abs(i) * 0.14); patch(s, L, x, z, 0.17, 0.2, m.turn, col, 0.08, 6); } return; }
+  const lump = (x, z, w, col) => { if (!mine(x, z)) return; const y = groundY(L, x, z); s.blob([x, y + w * 0.35, z], [w, w * (0.55 + R() * 0.5), w * (0.7 + R() * 0.5)], col, 1.25, 5, 3, 0.3, R); };
+  if (m.kind === 'hole') {
+    const cracks = m.r > 3 ? 8 : 5;
+    for (let i = 0; i < cracks; i++) { let a = i / cracks * 6.283 + R() * 0.6, d = m.r * 0.82, w = 0.17 + R() * 0.1; const legs = 3 + (R() * 2 | 0), step2 = m.r * (0.15 + R() * 0.11);
+      let x = m.x + Math.cos(a) * d, z = m.z + Math.sin(a) * d;
+      for (let k = 0; k < legs; k++) { a += (R() - 0.5) * 1.1; const nx = x + Math.cos(a) * step2, nz = z + Math.sin(a) * step2, w2 = w * 0.62, sx = -Math.sin(a), sz = Math.cos(a);
+        if (mine((x + nx) / 2, (z + nz) / 2)) { const p = (px, pz, q) => [px + sx * q, groundY(L, px + sx * q, pz + sz * q) + 0.1, pz + sz * q]; s.quad(p(x, z, w), p(x, z, -w), p(nx, nz, -w2), p(nx, nz, w2), deep, 1.25, [x, -99, z]); }
+        x = nx; z = nz; w = w2; } }
+    for (let i = 0, many = Math.round(m.r * 3); i < many; i++) { const a = R() * 6.283, d = m.r * (0.95 + R() * 0.55), w = 0.14 + R() * R() * 0.5; lump(m.x + Math.cos(a) * d, m.z + Math.sin(a) * d, w, i % 3 === 0 ? T.stone : i % 3 === 1 ? thrown : T.tuft); }
+    for (let i = 0; i < 3; i++) { const a = R() * 6.283, d = m.r * R() * 0.6; lump(m.x + Math.cos(a) * d, m.z + Math.sin(a) * d, 0.18 + R() * 0.2, thrown); }
+  } else for (let i = 0; i < 3; i++) { const a = R() * 6.283, d = m.r * (0.6 + R() * 0.6); lump(m.x + Math.cos(a) * d, m.z + Math.sin(a) * d, 0.13 + R() * 0.22, i ? thrown : T.stone); }
+}
+function landSquare(L, ci, cj) {
+  const s = new Shape(), H = (i, j) => L.hills[j * (N + 1) + i], x0 = -HALF + ci * SPAN, z0 = -HALF + cj * SPAN;
+  const near = L.scars.filter(m => m.x > x0 - m.r * 3 - 2 && m.x < x0 + SPAN + m.r * 3 + 2 && m.z > z0 - m.r * 3 - 2 && m.z < z0 + SPAN + m.r * 3 + 2), stains = near.filter(m => BROKEN[m.kind]);
+  for (let j = cj * SIDE; j < Math.min(N, (cj + 1) * SIDE); j++) for (let i = ci * SIDE; i < Math.min(N, (ci + 1) * SIDE); i++) {
+    const x = -HALF + i * CELL, z = -HALF + j * CELL, a = [x, H(i, j), z], b = [x + CELL, H(i + 1, j), z], c = [x + CELL, H(i + 1, j + 1), z + CELL], d = [x, H(i, j + 1), z + CELL];
+    const here = stains.filter(m => Math.hypot(m.x - x - CELL / 2, m.z - z - CELL / 2) < m.r * 1.8 + CELL * 0.71);
+    for (const tri of [[a, d, b], [b, d, c]]) {
+      const f = facet(L, tri);
+      if (!here.length) { s.tri(tri[0], tri[1], tri[2], f.col, f.kind, [x, -99, z]); continue; }
+      const cut = LITE() ? 3 : 5, [p, q, r] = tri, pt = (u, v) => [0, 1, 2].map(n => p[n] + (q[n] - p[n]) * u / cut + (r[n] - p[n]) * v / cut);
+      for (let u = 0; u < cut; u++) for (let v = 0; u + v < cut; v++) {
+        const small = [[pt(u, v), pt(u + 1, v), pt(u, v + 1)]]; if (u + v < cut - 1) small.push([pt(u + 1, v), pt(u + 1, v + 1), pt(u, v + 1)]);
+        for (const t of small) { const mx = (t[0][0] + t[1][0] + t[2][0]) / 3, mz = (t[0][2] + t[1][2] + t[2][2]) / 3, col = torn(L, here, mx, mz, f.col); s.tri(t[0], t[1], t[2], col, col === f.col ? f.kind : 1.25, [x, -99, z]); }
+      }
     }
+  }
+  const mine = (x, z) => squareOf(x) === ci && squareOf(z) === cj;
+  for (const m of near) debris(s, L, m, mine);
+  /* what was growing or lying here: gone inside a hole, otherwise down with the ground */
+  for (const q of (L.bits.get(ci * SQUARES + cj) || [])) {
+    if (!q.stays && near.some(m => m.kind !== 'foot' && Math.hypot(q.x - m.x, q.z - m.z) < m.r * 0.95)) continue;
+    if (!q.stays && near.some(m => m.kind === 'foot' && Math.hypot(q.x - m.x, q.z - m.z) < 0.9)) continue;
+    const dy = groundY(L, q.x, q.z) - q.y, v = q.v;
+    for (let n = 0; n < v.length; n += 10) s.v.push(v[n], v[n + 1] + dy, v[n + 2], v[n + 3], v[n + 4], v[n + 5], v[n + 6], v[n + 7], v[n + 8], v[n + 9]);
   }
   return tiles(s);
 }
-function buildLand(L) {
-  L.vox = LITE() ? 2 : 1.25; L.dents = L.dents || [];
-  const n = Math.ceil(HALF * 2 / CHUNK), land = [];
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) land.push(landChunk(L, i, j));
-  return land;
-}
-/* the gorilla has knocked a hole in the hill: redraw just the squares it touched */
+/* redraw the squares that have been damaged, a few each frame so that nothing stutters */
+const dirty = new Set();
+function smudge(x, z, r) { for (let i = squareOf(x - r); i <= squareOf(x + r); i++) for (let j = squareOf(z - r); j <= squareOf(z + r); j++) dirty.add(i * SQUARES + j); }
 function mendLand() {
-  const L = G.L; if (!world || !L.dents || !L.dents.length) return;
-  const n = Math.ceil(HALF * 2 / CHUNK), dirty = new Set();
-  for (const [x, z, r] of L.dents.splice(0)) for (let i = Math.floor((x - r - 3 + HALF) / CHUNK); i <= Math.floor((x + r + 3 + HALF) / CHUNK); i++) for (let j = Math.floor((z - r - 3 + HALF) / CHUNK); j <= Math.floor((z + r + 3 + HALF) / CHUNK); j++) if (i >= 0 && j >= 0 && i < n && j < n) dirty.add(i * n + j);
-  for (const key of dirty) { world.land[key].forEach(drop); world.land[key] = landChunk(L, Math.floor(key / n), key % n); }
+  const L = G.L; if (!world || !L.scars) return;
+  if (L.dents.length) { for (const [x, z, r] of L.dents.splice(0)) smudge(x, z, r + 3); L.dug++; }
+  let n = 0;
+  for (const key of dirty) { dirty.delete(key); world.land[key].forEach(drop); world.land[key] = landSquare(L, Math.floor(key / SQUARES), key % SQUARES); if (++n >= (LITE() ? 1 : 3)) break; }
 }
+/* something has marked the ground here. Footprints fade from the far past, so the list never grows without end */
+window.scar = (x, z, r, kind, turn) => {
+  const L = G && G.L; if (!L || !L.scars) return;
+  if (L.scars.some(m => m.kind === kind && Math.hypot(m.x - x, m.z - z) < r * 0.3)) return;
+  L.scars.push({ x, z, r, kind, turn: turn || 0 }); smudge(x, z, r * 2.6 + 1);
+  const most = kind === 'foot' ? 90 : 260, of = L.scars.filter(m => m.kind === kind);
+  if (of.length > most) { const old = of[0]; L.scars.splice(L.scars.indexOf(old), 1); smudge(old.x, old.z, old.r * 2.6 + 1); }
+};
 function buildWorld(L) {
-  VOX = LITE() ? 1.8 : 1.15;
-  const land = buildLand(L);
   const s = new Shape(), R = Arena.rng(L.seed + 77), H = (i, j) => L.hills[j * (N + 1) + i], th = L.theme;
   const shade = (col, k) => col.map(v => Math.min(1, v * k)), pick = a => a[(R() * a.length) | 0];
   const nearTree = (x, z) => L.discs.reduce((k, d) => Math.min(k, 0.55 + 0.45 * clamp(Math.hypot(x - d.x, z - d.z) / (d.r + 1), 0, 1)), 1);
+  L.scars = []; L.dents = []; L.keep = []; L.dug = 0;
+  const bits = new Map();          /* grass, stones, bushes: kept by square, so a hole can take them away */
+  const bit = (x, z, y, draw2, stays) => { const c = new Shape(); draw2(c); const key = squareOf(x) * SQUARES + squareOf(z); let list = bits.get(key); if (!list) bits.set(key, list = []); list.push({ x, z, y, v: c.v, stays }); };
   const flat = (y, col) => s.quad([-HALF, y, -HALF], [HALF, y, -HALF], [HALF, y, HALF], [-HALF, y, HALF], col, 5, [0, -99, 0]);
   if (L.lava !== null) { flat(L.lava, T.lava); for (let i = 0; i < 500; i++) { const x = (R() - 0.5) * HALF * 2, z = (R() - 0.5) * HALF * 2; if (Arena.height(L, x, z) < L.lava - 0.3) s.box([x, L.lava, z], [0.6 + R() * 2, 0.06, 0.6 + R() * 2], pick([[1, 0.62, 0.08], [1, 0.8, 0.2], [0.75, 0.2, 0.03]]), 5); } }
   if (L.water !== null) { flat(L.water, T.water); for (let i = 0; i < 900; i++) { const x = (R() - 0.5) * HALF * 2, z = (R() - 0.5) * HALF * 2; if (Arena.height(L, x, z) < L.water - 0.2) s.box([x, L.water + 0.01, z], [0.5 + R() * 2.2, 0.02, 0.14], [0.6, 0.88, 0.94], 4); } }
@@ -926,28 +945,33 @@ function buildWorld(L) {
   const crowns = L.cyls.map((c, i) => { const crown = new Shape(); tree(c.r < 0.95 && L.heist ? crown : s, c.x, c.y0 + 1, c.z, c.r, c.y1, L.discs[i].r, R, crown); return mesh(crown); });
 
   if (L.heist) {
-    const at = (x, z) => surf(L, x, z), STONE = shade(T.stone, 1.1), WOOD = [0.5, 0.32, 0.15], FIRE = [1, 0.55, 0.08], GOLD = [1, 0.8, 0.15];
+    const at = (x, z) => Arena.height(L, x, z), STONE = shade(T.stone, 1.1), WOOD = [0.5, 0.32, 0.15], FIRE = [1, 0.55, 0.08], GOLD = [1, 0.8, 0.15];
     const torch = (x, z, h) => { const y = at(x, z); s.limb([x, y - 0.2, z], [x, y + h, z], 0.16, 0.12, WOOD, 0, 6); s.box([x, y + h + 0.1, z], [0.5, 0.2, 0.5], STONE, 2); s.blob([x, y + h + 0.5, z], [0.22, 0.42, 0.22], FIRE, 5, 6, 4); s.blob([x, y + h + 0.42, z], [0.12, 0.26, 0.12], [1, 0.9, 0.35], 5, 5, 3); };
     for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, x = Math.cos(a) * 4.7, z = Math.sin(a) * 4.7; s.box([x, at(x, z) + 0.08, z], [1, 0.34, 1], i % 2 ? STONE : shade(STONE, 0.8), 2); }
     for (let r = 0; r < 3; r++) for (let i = 0; i < 14 + r * 8; i++) { const a = i / (14 + r * 8) * 6.283 + r, q = 1.2 + r * 1.15, x = Math.cos(a) * q, z = Math.sin(a) * q; s.box([x, at(x, z) + 0.02, z], [0.85, 0.08, 0.85], (i + r) % 2 ? T.cap : shade(GOLD, 0.75), 1); }
     for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; torch(Math.cos(a) * 9, Math.sin(a) * 9, 3.2); }
     for (let i = 0; i < 8; i++) { const a = i * 0.785, x = Math.cos(a) * 15, z = Math.sin(a) * 15, y = at(x, z); s.box([x, y + 0.9, z], [1.1, 2.2, 1.1], STONE, 2); s.box([x, y + 2.15, z], [1.35, 0.3, 1.35], shade(STONE, 1.2), 2); s.box([x, y + 2.55, z], [0.45, 0.5, 0.45], GOLD, 0); }
     const [hx, , hz] = L.heist, d = Math.hypot(hx, hz), ux = hx / d, uz = hz / d;
-    for (let q = 7; q < d - 8; q += 2.1) { const side = Math.sin(q * 1.3) * 0.8, x = ux * q - uz * side, z = uz * q + ux * side; s.blob([x, at(x, z) + 0.02, z], [0.75, 0.12, 0.6], shade(STONE, 0.85 + R() * 0.3), 0, 7, 3, 0.18, R); }
-    for (const q of [14, 28, 40]) for (const side of [-2.6, 2.6]) torch(ux * q - uz * side, uz * q + ux * side, 1.6);
+    for (let q = 7; q < d - 8; q += 2.1) { const side = Math.sin(q * 1.3) * 0.8, x = ux * q - uz * side, z = uz * q + ux * side; const y = at(x, z); bit(x, z, y, c => c.blob([x, y + 0.02, z], [0.75, 0.12, 0.6], shade(STONE, 0.85 + R() * 0.3), 0, 7, 3, 0.18, R)); }
+    for (const q of [14, 28, 40]) for (const side of [-2.6, 2.6]) { const x = ux * q - uz * side, z = uz * q + ux * side; L.keep.push([x, z]); torch(x, z, 1.6); }
   }
   /* bushes and toadstools */
   for (let i = 0; i < 260; i++) {
-    const x = (R() - 0.5) * (E * 2 - 6), z = (R() - 0.5) * (E * 2 - 6), y = surf(L, x, z);
+    const x = (R() - 0.5) * (E * 2 - 6), z = (R() - 0.5) * (E * 2 - 6), y = Arena.height(L, x, z);
     if ((L.lava !== null && y < L.lava + 0.4) || (L.water !== null && y < L.water + 0.2) || Math.hypot(x, z) < 17 || th === 'city' || th === 'space') continue;
-    if (th === 'jungle' || th === 'haunted' || th === 'candy') { if (i % 2) { const h = 0.3 + R() * 0.45, cap = th === 'haunted' ? [0.55, 0.95, 0.75] : th === 'candy' ? [0.98, 0.35, 0.55] : [0.86, 0.2, 0.12]; s.limb([x, y - 0.1, z], [x, y + h, z], 0.09, 0.07, [0.92, 0.88, 0.76], 0, 5); s.blob([x, y + h + 0.06, z], [0.28 + h * 0.3, 0.17, 0.28 + h * 0.3], cap, th === 'haunted' ? 5 : 0, 7, 4); } else s.blob([x, y + 0.2, z], [0.6 + R() * 0.6, 0.45 + R() * 0.3, 0.6 + R() * 0.6], T.leaf[i % 4 ? 0 : 1], 3, 7, 4, 0.2, R); }
-    else s.blob([x, y + 0.1, z], [0.45 + R() * 0.7, 0.3 + R() * 0.45, 0.45 + R() * 0.7], i % 3 ? T.rock : T.tuft, 0, 6, 4, 0.25, R);
+    bit(x, z, y, s => {
+    if (th === 'jungle' || th === 'haunted' || th === 'candy') { if (i % 2) { const h = 0.3 + R() * 0.45, cap = th === 'haunted' ? [0.55, 0.95, 0.75] : th === 'candy' ? [0.98, 0.35, 0.55] : [0.86, 0.2, 0.12]; s.limb([x, y - 0.1, z], [x, y + h, z], 0.09, 0.07, [0.92, 0.88, 0.76], 0, 5); s.blob([x, y + h + 0.06, z], [0.28 + h * 0.3, 0.17, 0.28 + h * 0.3], cap, th === 'haunted' ? 5 : 0, 7, 4); } else s.blob([x, y + 0.2, z], [0.6 + R() * 0.6, 0.45 + R() * 0.3, 0.6 + R() * 0.6], T.leaf[i % 4 ? 0 : 1], 3, 7, 4, 0.2, R);
+      for (let k = 0; k < 3; k++) { const a = k * 2.1 + R(); s.blob([x + Math.cos(a) * 0.65, y + 0.12, z + Math.sin(a) * 0.65], [0.38 + R() * 0.2, 0.32 + R() * 0.18, 0.38 + R() * 0.2], T.leaf[k % 2].map(v => Math.min(1, v * (k === 2 ? 1.25 : 0.85))), 3, 6, 3, 0.22, R); }
+      if (i % 8 === 0) for (let k = 0; k < 6; k++) { const a = k * 1.05 + R(); s.blob([x + Math.cos(a) * 0.6, y + 0.45 + R() * 0.25, z + Math.sin(a) * 0.6], [0.09, 0.09, 0.09], [0.95, 0.15, 0.25], 0, 5, 3); } }
+    else { const w = 0.45 + R() * 0.7, h = 0.3 + R() * 0.45; s.blob([x, y + 0.1, z], [w, h, 0.45 + R() * 0.7], i % 3 ? T.rock : T.tuft, 0, 6, 4, 0.25, R); if (i % 3) { s.blob([x + w * 0.8, y + 0.05, z + 0.3], [w * 0.4, h * 0.5, w * 0.45], T.rock.map(v => v * 0.82), 0, 5, 3, 0.25, R); if (th === 'jungle' || th === 'haunted') s.blob([x, y + 0.1 + h * 0.72, z], [w * 0.6, h * 0.34, w * 0.6], T.leaf[0], 3, 6, 3, 0.2, R); } }
+    });
   }
 
   /* small things lying about */
   for (let i = 0; i < (LITE() ? 0 : Settings.get('low') ? 600 : PHONE ? 1500 : 3200); i++) {
-    const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = surf(L, x, z);
+    const x = (R() - 0.5) * (E * 2 - 3), z = (R() - 0.5) * (E * 2 - 3), y = Arena.height(L, x, z);
     if ((L.lava !== null && y < L.lava + 0.2) || (L.water !== null && y < L.water)) continue;
+    bit(x, z, y, s => {
     if (i % 9 === 0) s.blob([x, y + 0.05, z], [0.2 + R() * 0.3, 0.16 + R() * 0.2, 0.2 + R() * 0.3], T.rock, 0, 6, 3, 0.2, R);
     else if (th === 'space') { if (i % 23 === 1) s.limb([x, y - 0.1, z], [x + R() * 0.3, y + 0.5 + R() * 0.7, z + R() * 0.3], 0.16, 0.02, pick(T.leaf), 5, 5); }
     else if (th === 'city') { if (i % 15 === 1) s.box([x, y + 0.35, z], [0.7, 0.7, 0.7], [0.3, 0.22, 0.18], 2); }
@@ -956,14 +980,20 @@ function buildWorld(L) {
     else if (th === 'beach' && i % 41 === 1) s.blob([x, y + 0.08, z], [0.24, 0.1, 0.24], pick([[0.98, 0.5, 0.35], [0.98, 0.85, 0.75]]), 0, 5, 3);
     else if (i % 31 === 1 && (th === 'jungle' || th === 'beach')) { s.box([x, y + 0.34, z], [0.2, 0.12, 0.2], R() < 0.5 ? [1, 0.82, 0.15] : [1, 0.45, 0.55], 4); s.box([x, y + 0.16, z], [0.05, 0.3, 0.05], T.tuft); }
     else for (let k = 0; k < (th === 'desert' || th === 'canyon' ? 2 : 5); k++) { const a = k * 1.3 + R(), bx = x + Math.cos(a) * 0.14, bz = z + Math.sin(a) * 0.14; s.blade([bx - 0.06, y, bz], [bx + 0.06, y, bz], [bx + Math.cos(a) * 0.18, y + 0.3 + R() * 0.4, bz + Math.sin(a) * 0.18], T.tuft); }
+    });
   }
   if (L.mountain && !['city', 'space', 'volcano', 'candy', 'snow'].includes(th)) {          /* long grass all over it */
     const many = LITE() ? 0 : Settings.get('low') ? 1400 : PHONE ? 3200 : 7500;
-    for (let i = 0; i < many; i++) { const x = (R() - 0.5) * (HALF * 2 - 4), z = (R() - 0.5) * (HALF * 2 - 4); if (muddy(L, x, z) || Math.hypot(x, z) < 6) continue; const y = surf(L, x, z), col = pick([[0.24, 0.46, 0.09], [0.34, 0.54, 0.1], [0.18, 0.38, 0.08], [0.48, 0.56, 0.15]]);
+    for (let i = 0; i < many; i++) { const x = (R() - 0.5) * (HALF * 2 - 4), z = (R() - 0.5) * (HALF * 2 - 4); if (muddy(L, x, z) || Math.hypot(x, z) < 6) continue; const y = Arena.height(L, x, z), col = pick([[0.24, 0.46, 0.09], [0.34, 0.54, 0.1], [0.18, 0.38, 0.08], [0.48, 0.56, 0.15]]);
+      bit(x, z, y, s => {
       for (let n = 0; n < 5; n++) { const a = n * 1.3 + R() * 6, bx = x + Math.cos(a) * 0.22, bz = z + Math.sin(a) * 0.22; s.blade([bx - 0.07, y - 0.03, bz], [bx + 0.07, y - 0.03, bz], [bx + Math.cos(a) * 0.2, y + 0.35 + R() * 0.4, bz + Math.sin(a) * 0.2], col); }
-      if (i % 23 === 0) s.box([x, y + 0.45, z], [0.16, 0.12, 0.16], pick([[1, 1, 0.94], [1, 0.82, 0.1], [0.96, 0.4, 0.5]]), 4); }
+      if (i % 23 === 0) { const col = pick([[1, 1, 0.94], [1, 0.82, 0.1], [0.96, 0.4, 0.5], [0.6, 0.55, 1]]); for (const [fx2, fz, h] of [[0, 0, 0.55], [0.42, 0.2, 0.4], [-0.25, 0.38, 0.33]]) { s.box([x + fx2, y + h / 2, z + fz], [0.045, h, 0.045], T.tuft); for (const [px, pz] of [[0.09, 0], [-0.09, 0], [0, 0.09], [0, -0.09]]) s.box([x + fx2 + px, y + h, z + fz + pz], [0.11, 0.05, 0.11], col, 4); s.box([x + fx2, y + h + 0.03, z + fz], [0.08, 0.06, 0.08], [1, 0.75, 0.05], 4); } }
+      }); }
   }
-  VOX = 0;
+  L.bits = bits;
+  const land = [];
+  for (let i = 0; i < SQUARES; i++) for (let j = 0; j < SQUARES; j++) land.push(landSquare(L, i, j));
+  dirty.clear();
   return { ground: tiles(s), crowns, land };
 }
 
@@ -972,7 +1002,7 @@ const MOTES = { jungle: [[0.55, 0.85, 0.2], -0.5, 0.11], desert: [[0.98, 0.8, 0.
 const motes = {};
 /* the season's decorations, built once for each map */
 function seasonMeshes() {
-  const still = new Shape(), a = new Shape(), b = new Shape(); VOX = LITE() ? 1.8 : 1.15; Season.decorate(still, a, b, (x, z) => surf(G.L, x, z), HUI && HUI.H && HUI.H.home); VOX = 0;
+  const still = new Shape(), a = new Shape(), b = new Shape(); Season.decorate(still, a, b, (x, z) => { G.L.keep.push([x, z]); return Arena.height(G.L, x, z); }, HUI && HUI.H && HUI.H.home);          /* nothing is dug out from under a decoration */
   return [tiles(still), tiles(a), tiles(b)];
 }
 /* snow, petals, fireflies or falling leaves, all round the camera */
@@ -1027,7 +1057,7 @@ const nextWorld = () => 'jungle';
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
 function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.sky(Season.dress(shade(lookOf(theme), s), G.L.theme), HUI && HUI.inMenu ? 0 : s); Season.visit(); if (window.Rewards && HUI && !HUI.inMenu) Rewards.count('seasons', Season.seen().length, 'max'); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
-  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; if (world) { world.land.forEach(t => t.forEach(drop)); world.ground.forEach(drop); world.crowns.forEach(drop); world.deco.forEach(t => t.forEach(drop)); } world = buildWorld(G.L); world.deco = seasonMeshes(); world.stamp = ++built; yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
+  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; dugSeen = 0; dugAt = -9; if (world) { world.land.forEach(t => t.forEach(drop)); world.ground.forEach(drop); world.crowns.forEach(drop); world.deco.forEach(t => t.forEach(drop)); } world = buildWorld(G.L); world.deco = seasonMeshes(); world.stamp = ++built; yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null, bus = null;
 const sfxOut = () => { if (!bus) { bus = AC.createGain(); bus.gain.value = Settings.get('sfx'); bus.connect(AC.destination); } return bus; };
