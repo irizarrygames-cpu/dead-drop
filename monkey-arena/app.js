@@ -142,7 +142,7 @@ function bakeShadows() {
   if (size > 1) {
     gl.useProgram(depthProg.p); gl.uniformMatrix4fv(depthProg.u('uSun'), false, sunView); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
     const cast = m => { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); };
-    world.ground.forEach(cast); world.land.forEach(t => t.forEach(cast)); world.crowns.forEach((m, i) => { if (!G.L.cyls[i] || !G.L.cyls[i].gone) cast(m); }); world.deco[0].forEach(cast);
+    world.ground.forEach(cast); world.land.forEach(t => t.forEach(cast)); world.walls.forEach(q => q.mesh.forEach(cast)); world.crowns.forEach((m, i) => { if (!G.L.cyls[i] || !G.L.cyls[i].gone) cast(m); }); world.deco[0].forEach(cast);
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(null);
   }
 }
@@ -870,8 +870,32 @@ function mendLand() {
   const L = G.L; if (!world || !L.scars) return;
   if (L.dents.length) { for (const [x, z, r] of L.dents.splice(0)) smudge(x, z, r + 3); L.dug++; }
   let n = 0;
-  for (const key of dirty) { dirty.delete(key); world.land[key].forEach(drop); world.land[key] = landSquare(L, Math.floor(key / SQUARES), key % SQUARES); if (++n >= (LITE() ? 1 : 3)) break; }
+  for (const key of dirty) { dirty.delete(key); world.land[key].forEach(drop); world.land[key] = landSquare(L, Math.floor(key / SQUARES), key % SQUARES); if (L.tracks.has(key)) stale.add(key); if (++n >= (LITE() ? 1 : 3)) break; }
 }
+/* the prints of running feet. They stay all round, so each square keeps its own thin mesh of them, cheap to draw again */
+const stale = new Set();
+function printMesh(L, key) {
+  const s = new Shape(), [deep, earth, thrown] = soil(L.theme);
+  for (const m of L.tracks.get(key) || []) {
+    const dx = m.x1 - m.x, dz = m.z1 - m.z, len = Math.hypot(dx, dz) || 1, sx = -dz / len, sz = dx / len, ux = dx / len * 0.12, uz = dz / len * 0.12;
+    const at = (x, z, q, up) => { const px = x + sx * q, pz = z + sz * q; return [px, groundY(L, px, pz) + up, pz]; };
+    const band = (half, col, up) => { const w0 = half * (0.8 + hash2(m.x * 3, m.z * 3) * 0.45), w1 = half * (0.8 + hash2(m.x1 * 3, m.z1 * 3) * 0.45), mx = (m.x + m.x1) / 2, mz = (m.z + m.z1) / 2;
+      for (const [ax, az, aw, bx, bz, bw] of [[m.x - ux, m.z - uz, w0, mx, mz, (w0 + w1) / 2], [mx, mz, (w0 + w1) / 2, m.x1 + ux, m.z1 + uz, w1]]) s.quad(at(ax, az, aw, up), at(ax, az, -aw, up), at(bx, bz, -bw, up), at(bx, bz, bw, up), col, 1.25, [ax, -99, az]); };
+    band(0.62, earth, 0.06); band(0.3, deep, 0.085);
+    const h = hash2(m.x1 * 5, m.z1 * 5); if (h < 0.7) { const q = (h < 0.35 ? 1 : -1) * (0.65 + h * 0.4), p = at(m.x1, m.z1, q, 0.07), w = 0.09 + h * 0.12; s.box(p, [w, w * 0.8, w], h < 0.5 ? thrown : T.stone, 1.25); }
+  }
+  return s.v.length ? tiles(s) : [];
+}
+let printsAt = 0;
+function mendPrints() {
+  if (!world || !G.L.tracks || !stale.size || clock - printsAt < 0.08) return; printsAt = clock; let n = 0;
+  for (const key of stale) { stale.delete(key); (world.tracks.get(key) || []).forEach(drop); world.tracks.set(key, printMesh(G.L, key)); if (++n >= 3) break; }
+}
+window.track = (x, z, x1, z1) => {
+  const L = G && G.L; if (!L || !L.tracks) return;
+  const key = squareOf(x) * SQUARES + squareOf(z); let list = L.tracks.get(key); if (!list) L.tracks.set(key, list = []);
+  list.push({ x, z, x1, z1 }); if (list.length > (LITE() ? 120 : 320)) list.shift(); stale.add(key);
+};
 /* something has marked the ground here. Footprints fade from the far past, so the list never grows without end */
 window.scar = (x, z, r, kind, turn) => {
   const L = G && G.L; if (!L || !L.scars) return;
@@ -880,23 +904,16 @@ window.scar = (x, z, r, kind, turn) => {
   const most = kind === 'foot' ? 90 : 260, of = L.scars.filter(m => m.kind === kind);
   if (of.length > most) { const old = of[0]; L.scars.splice(L.scars.indexOf(old), 1); smudge(old.x, old.z, old.r * 2.6 + 1); }
 };
-function buildWorld(L) {
-  const s = new Shape(), R = Arena.rng(L.seed + 77), H = (i, j) => L.hills[j * (N + 1) + i], th = L.theme;
-  const shade = (col, k) => col.map(v => Math.min(1, v * k)), pick = a => a[(R() * a.length) | 0];
-  const nearTree = (x, z) => L.discs.reduce((k, d) => Math.min(k, 0.55 + 0.45 * clamp(Math.hypot(x - d.x, z - d.z) / (d.r + 1), 0, 1)), 1);
-  L.scars = []; L.dents = []; L.keep = []; L.dug = 0;
-  const bits = new Map();          /* grass, stones, bushes: kept by square, so a hole can take them away */
-  const bit = (x, z, y, draw2, stays) => { const c = new Shape(); draw2(c); const key = squareOf(x) * SQUARES + squareOf(z); let list = bits.get(key); if (!list) bits.set(key, list = []); list.push({ x, z, y, v: c.v, stays }); };
-  const flat = (y, col) => s.quad([-HALF, y, -HALF], [HALF, y, -HALF], [HALF, y, HALF], [-HALF, y, HALF], col, 5, [0, -99, 0]);
-  if (L.lava !== null) { flat(L.lava, T.lava); for (let i = 0; i < 500; i++) { const x = (R() - 0.5) * HALF * 2, z = (R() - 0.5) * HALF * 2; if (Arena.height(L, x, z) < L.lava - 0.3) s.box([x, L.lava, z], [0.6 + R() * 2, 0.06, 0.6 + R() * 2], pick([[1, 0.62, 0.08], [1, 0.8, 0.2], [0.75, 0.2, 0.03]]), 5); } }
-  if (L.water !== null) { flat(L.water, T.water); for (let i = 0; i < 900; i++) { const x = (R() - 0.5) * HALF * 2, z = (R() - 0.5) * HALF * 2; if (Arena.height(L, x, z) < L.water - 0.2) s.box([x, L.water + 0.01, z], [0.5 + R() * 2.2, 0.02, 0.14], [0.6, 0.88, 0.94], 4); } }
-
-  /* the things to climb */
-  L.boxes.forEach((b, n) => {
-    if (b.plank || b.made) return;          /* these come and go: drawn as they are, each frame */
-    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, k = b.kind;
+/* ---------- walls and buildings: each drawn on its own, and drawn again when something has hit it ---------- */
+const wallSig = b => b.x0 + '|' + b.x1 + '|' + b.z0 + '|' + b.z1 + '|' + b.y0 + '|' + b.y1 + '|' + (b.hits || 0) + '|' + (b.gone ? 1 : 0);
+/* the same dice for every column of one wall, so they match each other */
+const wallSeed = (L, b) => L.seed * 13 + Math.round((b.whole || b).x0 * 71 + (b.whole || b).z0 * 1931) + 7;
+/* what a broken one is made of */
+const rubbleCol = (L, k) => k === 'hut' || k === 'wafer' ? [0.6, 0.4, 0.2] : k === 'cake' ? [0.93, 0.72, 0.45] : k === 'ice' ? [0.82, 0.9, 1] : T.stone;
+function wallShape(s, L, b, R) {
+  const th = L.theme, shade = (col, k) => col.map(v => Math.min(1, v * k)), pick = a => a[(R() * a.length) | 0];
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, k = b.kind, n = Math.abs(Math.round(b.x0 * 7 + b.z0 * 13));
     const body = (col, mat, lid) => { s.box([cx, (b.y0 + b.y1 - lid) / 2, cz], [w, b.y1 - lid - b.y0, d], col, mat); };
-    if (k === 'hidden') return;          /* solid, drawn as part of something else */
     if (k === 'mark') { landmark(s, th, cx, cz, Arena.height(L, cx, cz), b, R, L); return; }
     if (Season.id === 'winter' && th !== 'volcano' && k !== 'house' && k !== 'roof') { const white = [0.93, 0.96, 1]; s.box([cx, b.y1 + 0.04, cz], [w * 0.82, 0.1, d * 0.82], white, 0); for (let i = 0; i < 5; i++) s.blob([cx + (R() - 0.5) * w * 0.7, b.y1 + 0.05, cz + (R() - 0.5) * d * 0.7], [0.5 + R() * 0.5, 0.16 + R() * 0.14, 0.5 + R() * 0.5], white, 0, 7, 4); }
     const cap = (col, mat, thick, lip) => s.box([cx, b.y1 - thick / 2, cz], [w + lip, thick, d + lip], col, mat);
@@ -918,7 +935,56 @@ function buildWorld(L) {
     else if (k === 'crypt') { body(T.stone, 2, 0.35); cap(T.cap, 1, 0.35, 0.5); s.box([cx, Arena.height(L, cx, b.z1) + 1.1, b.z1 + 0.03], [1.3, 2.2, 0.05], [0.03, 0.02, 0.06], 4); for (const side of [-1, 1]) s.box([cx + side * 1.1, Arena.height(L, cx, b.z1) + 1.9, b.z1 + 0.12], [0.22, 0.3, 0.22], [0.5, 1, 0.55], 5); }
     else if (k === 'mesa') { body(T.stone, 2, 0.35); cap(T.cap, 1, 0.35, 0.35); for (let y = b.y0 + 2.5; y < b.y1 - 1; y += 2.6) s.box([cx, y, cz], [w + 0.08, 0.35, d + 0.08], [0.9, 0.62, 0.36], 2); }
     else { body(T.stone, 2, 0.35); s.box([cx, b.y1 - 0.18, cz], [w + 0.3, 0.36, d + 0.3], T.cap, 1); for (let i = 0; i < (w + d) * 1.2; i++) { const side = R() < 0.5, e = R() < 0.5; s.box([side ? (e ? b.x0 : b.x1) : b.x0 + R() * w, b.y1 - 0.45 - R() * 0.5, side ? b.z0 + R() * d : (e ? b.z0 : b.z1)], [0.5, 0.3 + R() * 0.7, 0.5], T.leaf[1], 3); } }
-  });
+}
+function wallMesh(L, b) {
+  const s = new Shape(), R = Arena.rng(wallSeed(L, b)), now = { y0: b.y0, y1: b.y1 }, was = b.was || now, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, col = rubbleCol(L, b.kind);
+  const ground = Arena.height(L, cx, cz), dark = col.map(v => v * 0.32), shade = q => col.map(v => Math.min(1, v * q)), hurt = b.hits > 0;
+  if (!b.gone) {
+    wallShape(s, L, b, R);
+    if (hurt) {
+      if (b.kind !== 'mark' && b.y1 < was.y1 - 0.1) {          /* the top has been torn off: a ragged crown of what is left, and the dark inside showing */
+        s.box([cx, b.y1 + 0.03, cz], [w * 0.86, 0.14, d * 0.86], dark, 0);
+        for (let i = 0, many = Math.round((w + d) * 1.6); i < many; i++) { const side = i % 4, t = R() - 0.5, x = side < 2 ? cx + t * w * 0.9 : side === 2 ? b.x0 + 0.25 : b.x1 - 0.25, z = side < 2 ? (side ? b.z1 - 0.25 : b.z0 + 0.25) : cz + t * d * 0.9, h = 0.2 + R() * R() * 1.3; s.box([x, b.y1 + h / 2 - 0.05, z], [0.35 + R() * 0.7, h, 0.35 + R() * 0.7], shade(0.75 + R() * 0.45), 2); }
+        for (let i = 0; i < 4; i++) s.blob([cx + (R() - 0.5) * w * 0.6, b.y1 + 0.12, cz + (R() - 0.5) * d * 0.6], [0.25 + R() * 0.4, 0.2 + R() * 0.25, 0.25 + R() * 0.4], shade(0.6 + R() * 0.3), 0, 5, 3, 0.3, R);
+      }
+      const top = b.kind === 'mark' ? ground + Math.min(9, b.mh || 9) : b.y1, low = Math.max(b.y0, ground - 0.5), pad = b.kind === 'mark' ? 0.08 : 0.06;
+      for (let i = 0, many = Math.min(12, b.hits * (b.kind === 'mark' ? 4 : 2)); i < many; i++) {          /* cracks running down the faces */
+        const side = (i + (R() * 4 | 0)) % 4, along = side < 2 ? w : d; let t = (R() - 0.5) * along * 0.8, y = top - R() * 0.4;
+        for (let j = 0; j < 4 && y > low + 0.3; j++) { const nt = clamp(t + (R() - 0.5) * 1.1, -along / 2 + 0.1, along / 2 - 0.1), ny = Math.max(low, y - 0.4 - R() * 0.6), q = 0.1 - j * 0.018, p = (u, yy) => side < 2 ? [cx + u, yy, side ? b.z1 + pad : b.z0 - pad] : [side === 2 ? b.x0 - pad : b.x1 + pad, yy, cz + u]; s.quad(p(t - q, y), p(t + q, y), p(nt + q, ny), p(nt - q, ny), dark, 1.25, [cx, (y + ny) / 2, cz]); t = nt; y = ny; }
+      }
+    }
+  }
+  if (hurt) {          /* what has come off lies round the foot of it */
+    const heap = b.gone, many = heap ? Math.min(26, Math.round((was.y1 - Math.max(was.y0, ground) + 2) * 1.6 + (w + d))) : Math.min(16, b.hits * 4);
+    for (let i = 0; i < many; i++) {
+      let x, z; if (heap) { x = cx + (R() - 0.5) * w * 1.3; z = cz + (R() - 0.5) * d * 1.3; } else { const a = R() * 6.283; x = cx + Math.cos(a) * (w / 2 + 0.4 + R() * 1.6); z = cz + Math.sin(a) * (d / 2 + 0.4 + R() * 1.6); }
+      const size = 0.25 + R() * R() * (heap ? 1.1 : 0.7), y = Arena.height(L, x, z), h = size * (0.5 + R() * 0.5);
+      if (i % 3) s.box([x, y + h * 0.4, z], [size, h, size * (0.6 + R() * 0.7)], shade(0.65 + R() * 0.55), 2); else s.blob([x, y + h * 0.3, z], [size * 0.7, h * 0.6, size * 0.6], shade(0.7 + R() * 0.3), 0, 5, 3, 0.35, R);
+    }
+  }
+  return tiles(s);
+}
+/* draw again whatever has changed, a couple each frame */
+function mendWalls() {
+  const L = G.L; if (!world || !world.walls) return;
+  if (L.boxes.length !== world.boxes) { world.boxes = L.boxes.length; const known = new Set(world.walls.map(q => q.b)); for (const b of L.boxes) if (b.of !== undefined && !known.has(b)) world.walls.push({ b, sig: '', mesh: [] }); }          /* a wall has just been cut into columns */
+  let done = 0, lit = false;
+  for (const q of world.walls) { const sig = wallSig(q.b); if (sig === q.sig) continue; q.sig = sig; q.mesh.forEach(drop); q.mesh = wallMesh(L, q.b); lit = true; if (++done >= (LITE() ? 6 : 14)) break; }
+  if (lit) L.dug++;
+}
+function buildWorld(L) {
+  const s = new Shape(), R = Arena.rng(L.seed + 77), H = (i, j) => L.hills[j * (N + 1) + i], th = L.theme;
+  const shade = (col, k) => col.map(v => Math.min(1, v * k)), pick = a => a[(R() * a.length) | 0];
+  const nearTree = (x, z) => L.discs.reduce((k, d) => Math.min(k, 0.55 + 0.45 * clamp(Math.hypot(x - d.x, z - d.z) / (d.r + 1), 0, 1)), 1);
+  L.scars = []; L.dents = []; L.keep = []; L.dug = 0; L.tracks = new Map(); stale.clear();
+  const bits = new Map();          /* grass, stones, bushes: kept by square, so a hole can take them away */
+  const bit = (x, z, y, draw2, stays) => { const c = new Shape(); draw2(c); const key = squareOf(x) * SQUARES + squareOf(z); let list = bits.get(key); if (!list) bits.set(key, list = []); list.push({ x, z, y, v: c.v, stays }); };
+  const flat = (y, col) => s.quad([-HALF, y, -HALF], [HALF, y, -HALF], [HALF, y, HALF], [-HALF, y, HALF], col, 5, [0, -99, 0]);
+  if (L.lava !== null) { flat(L.lava, T.lava); for (let i = 0; i < 500; i++) { const x = (R() - 0.5) * HALF * 2, z = (R() - 0.5) * HALF * 2; if (Arena.height(L, x, z) < L.lava - 0.3) s.box([x, L.lava, z], [0.6 + R() * 2, 0.06, 0.6 + R() * 2], pick([[1, 0.62, 0.08], [1, 0.8, 0.2], [0.75, 0.2, 0.03]]), 5); } }
+  if (L.water !== null) { flat(L.water, T.water); for (let i = 0; i < 900; i++) { const x = (R() - 0.5) * HALF * 2, z = (R() - 0.5) * HALF * 2; if (Arena.height(L, x, z) < L.water - 0.2) s.box([x, L.water + 0.01, z], [0.5 + R() * 2.2, 0.02, 0.14], [0.6, 0.88, 0.94], 4); } }
+
+  /* the things to climb */
+  const walls = L.boxes.filter(b => !b.plank && !b.made && b.kind !== 'hidden').map(b => ({ b, sig: wallSig(b), mesh: wallMesh(L, b) }));          /* each on its own, so it can be broken */
 
   /* the walls all round, and what stands on them */
   const E = HALF;
@@ -994,7 +1060,7 @@ function buildWorld(L) {
   const land = [];
   for (let i = 0; i < SQUARES; i++) for (let j = 0; j < SQUARES; j++) land.push(landSquare(L, i, j));
   dirty.clear();
-  return { ground: tiles(s), crowns, land };
+  return { ground: tiles(s), crowns, land, walls, boxes: L.boxes.length, tracks: new Map() };
 }
 
 /* leaves, snow, embers, fireflies... drifting round the camera */
@@ -1057,7 +1123,7 @@ const nextWorld = () => 'jungle';
 const H_roaring = () => !!(HUI && HUI.H && HUI.H.gorilla.state === 'roar');
 function newMap(s, theme) { emote = null; seed = s; theme = theme || (G ? nextWorld() : freshWorld()); G = HUI ? HUI.match(seed, theme) : Arena.createGame(seed, theme); T = Season.sky(Season.dress(shade(lookOf(theme), s), G.L.theme), HUI && HUI.inMenu ? 0 : s); Season.visit(); if (window.Rewards && HUI && !HUI.inMenu) Rewards.count('seasons', Season.seen().length, 'max'); try { localStorage.setItem('arena_world', theme); } catch (e) { /* storage blocked */ }
   BITS.grass = BITS.of[theme] || (BITS.of[theme] = part(s2 => s2.box([0, 0, 0], [0.12, 0.05, 0.2], T.bit, 4)));
-  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; dugSeen = 0; dugAt = -9; if (world) { world.land.forEach(t => t.forEach(drop)); world.ground.forEach(drop); world.crowns.forEach(drop); world.deco.forEach(t => t.forEach(drop)); } world = buildWorld(G.L); world.deco = seasonMeshes(); world.stamp = ++built; yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
+  banner.textContent = mapName(theme); banner.style.animation = 'none'; void banner.offsetWidth; banner.style.animation = ''; dugSeen = 0; dugAt = -9; if (world) { world.tracks.forEach(t => t.forEach(drop)); world.walls.forEach(q => q.mesh.forEach(drop)); world.land.forEach(t => t.forEach(drop)); world.ground.forEach(drop); world.crowns.forEach(drop); world.deco.forEach(t => t.forEach(drop)); } world = buildWorld(G.L); world.deco = seasonMeshes(); world.stamp = ++built; yaw = 0; pitch = -0.22; camY = G.p.pos[1]; prev = null; fx.length = 0; trail.length = 0; mine.q = null; glide.fill(0); }
 newMap(seed);
 let AC = null, bus = null;
 const sfxOut = () => { if (!bus) { bus = AC.createGain(); bus.gain.value = Settings.get('sfx'); bus.connect(AC.destination); } return bus; };
@@ -1272,7 +1338,7 @@ function render(dt, p) {
     gl.uniform1i(worldProg.u('uShadow'), 2); gl.uniform1f(worldProg.u('uShade'), shadow.size > 1 ? 1 : 0); gl.uniform1f(worldProg.u('uTexel'), 1 / shadow.size); gl.uniformMatrix4fv(worldProg.u('uSun'), false, sunView);
     gl.uniform3fv(worldProg.u('uSunDir'), SUN); gl.uniform3fv(worldProg.u('uSunCol'), sunCol); gl.uniform3fv(worldProg.u('uSky'), sky); gl.uniform3fv(worldProg.u('uGnd'), gnd); gl.uniform3fv(worldProg.u('uHaze'), haze);
     gl.uniform1i(worldProg.u('uLights'), n); if (n) { gl.uniform4fv(worldProg.u('uL[0]'), glowAt); gl.uniform3fv(worldProg.u('uLc[0]'), glowCol); } } gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); if (HUI && HUI.dark) gl.uniform3fv(worldProg.u('uFog'), [0.01, 0.01, 0.03]); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
-  mendLand(); world.land.forEach(drawTiles);
+  mendLand(); world.land.forEach(drawTiles); mendPrints(); world.tracks.forEach(drawTiles); mendWalls(); world.walls.forEach(q => drawTiles(q.mesh));
   drawTiles(world.ground);
   if (!LITE()) { drawMotes(eye); drawSeason(eye); drawRain(eye); drawTiles(world.deco[0]); drawTiles(world.deco[1 + (Math.floor(clock * 2.5) & 1)]); }
   emoteFloor();

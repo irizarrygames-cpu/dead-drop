@@ -4,6 +4,7 @@
 window.HeistUI = (() => {
   const rolling2 = []; let mudAt = 0;          /* the boulders and mud this screen is showing */
   let slides = 0, lanes = [], carved = 0;          /* where the mudslide digs */
+  const lumps = []; let lump = null;          /* big pieces flying off a broken wall */
   const trails = new Map(), steps = new Map(); let streak = null, stage = null;          /* sprint trails, gorilla footprints, the draw stage */
   const $ = id => document.getElementById(id), RULES = Heist.RULES;
   const GPANT = [0.07, 0.065, 0.085];
@@ -828,7 +829,7 @@ window.HeistUI = (() => {
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
     others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; trails.clear(); steps.clear(); chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
     camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
@@ -974,6 +975,8 @@ window.HeistUI = (() => {
     else if (e.k === 'popped') { beep(700, 200, 0.2, 'square', 0.08 * near(e.pos) + 0.02); burst(e.pos, 20, 'dust', 6, 4, 0.6); }
     else if (e.k === 'launched') { beep(200, 900, 0.5, 'sawtooth', 0.2); boom(0.5); shake = Math.max(shake, 0.4 + near(e.pos)); rings.push({ pos: e.pos, r: Heist.RING.r, t: 0 }); burst(e.pos, 40, 'spark', 12, 12, 0.9); burst(e.pos, 30, 'dust', 16, 3, 0.8); show(tr(kong() ? 'LAUNCHED! STAY OUT OF THE CIRCLE' : 'THE GORILLA GOT LAUNCHED!')); Music.roar(0.7, 0.6); Music.screech(0.3, 4); }
     else if (e.k === 'roar') { reveal = clock + 5; const loud = 0.45 * near(e.pos) + 0.08; beep(130, 45, 1.3, 'sawtooth', loud); beep(97, 38, 1.4, 'square', loud * 0.6); shake = Math.max(shake, near(e.pos)); show(tr(kong() ? 'ROAR! YOU CAN SEE THEM' : 'ROAR! HE CAN SEE YOU')); Music.roar(Math.min(1, loud * 1.8 + 0.25), 1); }
+    else if (e.k === 'wrecked') { const loud = near(e.pos); beep(75, 30, 0.45, 'square', 0.14 * loud + 0.02); boom(0.3 * loud + 0.03); shake = Math.max(shake, 0.7 * loud); burst(e.pos, 16, 'stone', 7, 7, 1); burst(e.pos, 14, 'dust', 9, 2, 0.9);
+      for (let i = 0; i < 14 && lumps.length < 90; i++) { const a = Math.random() * 6.283, out = 3 + Math.random() * 7; lumps.push({ p: [e.pos[0] + Math.cos(a) * e.w * Math.random(), e.pos[1] - Math.random(), e.pos[2] + Math.sin(a) * e.d * Math.random()], v: [Math.cos(a) * out, 3 + Math.random() * 9, Math.sin(a) * out], s: 0.25 + Math.random() * Math.random() * 0.8, t: 0, spin: Math.random() * 6 }); } }
     else if (e.k === 'slam') { const loud = near(e.pos), dug = Heist.holeOf(e); if (guest()) Heist.dent(H, e.pos[0], e.pos[2], dug.r, dug.deep); window.scar(e.pos[0], e.pos[2], dug.r, 'hole'); if (loud > 0.45 && e.r >= 4) slowT = Math.max(slowT, 0.09); burst(e.pos, Math.round(dug.r * 4), 'grass', dug.r * 2, 10, 0.9); burst(e.pos, Math.round(dug.r * 3), 'stone', dug.r * 2, 12, 1);          /* the ground flies up, and for a blink everything holds */ beep(90, 28, 0.6, 'sine', 0.6 * loud + 0.05); beep(160, 40, 0.3, 'square', 0.15 * loud); shake = Math.max(shake, 1.3 * loud); rings.push({ pos: e.pos, r: e.r, t: 0 }); burst(e.pos, 30, 'dust', e.r * 1.6, 2, 0.7); burst(e.pos, 14, 'stone', 9, 8, 0.8); }
     else if (e.k === 'swing') { beep(420, 90, 0.25, 'sawtooth', 0.14 * near(e.pos)); }
     else if (e.k === 'smack' || e.k === 'thrown') { beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); if (mineToo) { shake = 1; slowT = 0.3; show(tr(e.k === 'thrown' ? 'YEET!' : 'BONK!')); } else if (kong()) show(tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
@@ -1206,6 +1209,10 @@ window.HeistUI = (() => {
       let q = trails.get(c.id); if (!q) trails.set(c.id, q = { pts: [], dust: 0 });
       const p = c === me ? G.p : c.G.p, unseen_ = c.state !== 'alive' || c.gone || c.hidden || Modes.disguised(c) || (kong() && (c.veil || Heist.has(c, 'ghost')));
       const fast = !unseen_ && p.grounded && !p.sliding && !p.climbing && Math.hypot(p.vel[0], p.vel[2]) > 13;
+      if (fast && p.pos[1] - Arena.height(H.L, p.pos[0], p.pos[2]) < 0.3) {          /* and his feet tear a narrow groove in the dirt */
+        const w = q.was, far = w ? Math.hypot(p.pos[0] - w[0], p.pos[2] - w[1]) : 9;
+        if (far > 3) q.was = [p.pos[0], p.pos[2]]; else if (far > 0.8) { window.track(w[0], w[1], p.pos[0], p.pos[2]); q.was = [p.pos[0], p.pos[2]]; }
+      } else q.was = null;          /* a jump breaks the line */
       if (fast) { const l = q.pts[q.pts.length - 1]; if (!l || Math.hypot(p.pos[0] - l.p[0], p.pos[2] - l.p[2]) > 0.45) q.pts.push({ p: p.pos.slice(), t: now }); if ((q.dust -= dt) <= 0) { q.dust = 0.09; burst([p.pos[0] - p.vel[0] * 0.05, p.pos[1] + 0.1, p.pos[2] - p.vel[2] * 0.05], 1, 'dust', 1.2, 1.2, 0.4); } }
       while (q.pts.length && now - q.pts[0].t > LAST) q.pts.shift();
       if (unseen_) q.pts.length = 0;
@@ -1317,6 +1324,15 @@ window.HeistUI = (() => {
       draw_(mesh['orb_' + a.kind], chain(trans(p[0], p[1] + (0.9 + Math.sin(T0 * 5) * 0.2) * size, p[2]), ry(-T0 * 5), scale(size, size, size)));
       if (a.kind === 'guard') { gl.uniform1f(worldProg.u('uAlpha'), 0.28); draw_(mesh.bubble, chain(trans(p[0], p[1] + 0.95 * size, p[2]), ry(T0), scale(size * pulse, size * pulse, size * pulse))); gl.uniform1f(worldProg.u('uAlpha'), 1); }
       if (Math.random() < dt * (a.kind === 'move' ? 34 : 14)) burst([p[0] + (Math.random() - 0.5) * size * 1.6, p[1] + Math.random() * 2 * size, p[2] + (Math.random() - 0.5) * size * 1.6], 1, 'spark', 1, a.kind === 'move' ? 1 : 5, 0.5);
+    }
+    for (let i = lumps.length - 1; i >= 0; i--) {          /* they tumble, bounce, and crumble away */
+      const q = lumps[i]; q.t += dt; if (q.t > 2.6) { lumps.splice(i, 1); continue; }
+      const floor = Arena.height(H.L, q.p[0], q.p[2]) + q.s * 0.4;
+      q.v[1] -= 28 * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt;
+      if (q.p[1] < floor) { q.p[1] = floor; q.v = [q.v[0] * 0.55, Math.abs(q.v[1]) * 0.3, q.v[2] * 0.55]; }
+      const rest = q.p[1] - floor < 0.05 && Math.abs(q.v[1]) < 2, size = q.s * Math.min(1, (2.6 - q.t) * 2);
+      lump = lump || part(s => s.box([0, 0, 0], [1, 1, 1], [0.62, 0.55, 0.47], 2));
+      draw_(lump, chain(trans(q.p[0], q.p[1], q.p[2]), ry(q.spin), rx(rest ? 0 : q.t * 9 + q.spin), scale(size, size, size)));
     }
     for (let i = rolling2.length - 1; i >= 0; i--) { const b = rolling2[i]; if (!Heist.rollStep(H.L, b, dt)) { rolling2.splice(i, 1); continue; } if (b.y - Arena.height(H.L, b.x, b.z) < 2 && (b.gx === undefined || Math.hypot(b.x - b.gx, b.z - b.gz) > 1.6)) { b.gx = b.x; b.gz = b.z; Heist.dent(H, b.x, b.z, 2.6, 0.2); window.scar(b.x, b.z, 1.5, 'groove'); } draw_(mesh.rock, chain(trans(b.x, b.y - 0.2, b.z), ry(Math.atan2(b.vx, b.vz)), rx(b.t * 11), trans(0, -0.9, 0), scale(1.25, 1.25, 1.25))); if (Math.random() < dt * 25) burst([b.x, b.y - 1, b.z], 2, 'dust', 4, 2, 0.5); }
     if (mudAt > 0) { mudAt += 11 * dt; while (carved < Math.min(88, mudAt)) { for (const q of lanes) { const a = q.a + Math.sin(carved * 0.11 + q.w) * 0.16, x = Math.cos(a) * carved, z = Math.sin(a) * carved; if (Math.abs(x) > 96 || Math.abs(z) > 96) continue; Heist.dent(H, x, z, 3.6, 0.5); window.scar(x, z, 2.6, 'mud'); } const s = carved * 2.4 + slides; window.scar(Math.cos(s) * carved, Math.sin(s) * carved, 1.8, 'mud'); carved += 2.2; } for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283 + Math.sin(i * 7) * 0.04, q = mudAt + Math.sin(i * 3.7 + T0 * 9) * 0.7, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(x) > 98 || Math.abs(z) > 98) continue; draw_(mesh.mud, chain(trans(x, Arena.height(H.L, x, z) - 0.1, z), ry(-a + i), scale(1, 0.8 + Math.sin(T0 * 12 + i) * 0.25, 1))); } if (mudAt > 88) mudAt = 0; }

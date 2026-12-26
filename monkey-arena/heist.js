@@ -1121,8 +1121,81 @@ function dent(H, x, z, r, deep) {
   (L.dents = L.dents || []).push([x, z, r]);
   return true;
 }
+/* ---------- walls and buildings come apart, only where they are hit. A box is cut into columns the first time something
+   strikes it; a blow takes down the columns it reaches, from the top to about where it landed, and the rest stands. Only ever
+   lower or gone, never bigger, so nobody can be shut in. The chimps' house always stands; landmarks crack but stay ---------- */
+const unbreakable = b => b.gone || b.plank || b.made || b.kind === 'house' || b.kind === 'roof';
+const PART = 2.2;          /* about how wide one column is */
+function split(H, i) {
+  const B = H.L.boxes, b = B[i]; if (!b || b.of !== undefined || b.kind === 'hidden' || b.kind === 'mark' || unbreakable(b)) return;
+  const nx = Math.max(1, Math.min(5, Math.round((b.x1 - b.x0) / PART))), nz = Math.max(1, Math.min(5, Math.round((b.z1 - b.z0) / PART)));
+  const whole = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: b.y0, y1: b.y1 }, w = (b.x1 - b.x0) / nx, d = (b.z1 - b.z0) / nz;
+  b.of = i; b.whole = whole;
+  for (let u = nx - 1; u >= 0; u--) for (let v = nz - 1; v >= 0; v--) {          /* the box itself becomes the first column, the rest join the end */
+    const q = u || v ? { y0: whole.y0, y1: whole.y1, kind: b.kind, of: i, whole } : b;
+    q.x0 = whole.x0 + u * w; q.x1 = u === nx - 1 ? whole.x1 : whole.x0 + (u + 1) * w; q.z0 = whole.z0 + v * d; q.z1 = v === nz - 1 ? whole.z1 : whole.z0 + (v + 1) * d;
+    if (q !== b) B.push(q);
+  }
+}
+const columns = (H, i) => H.L.boxes.filter(q => q.of === i);
+const gap = (b, x, z) => Math.hypot(x - Math.max(b.x0, Math.min(b.x1, x)), z - Math.max(b.z0, Math.min(b.z1, z)));
+function wreck(H, x, y, z, r) {
+  const B = H.L.boxes, reach = Math.max(1.2, Math.min(2.6, r * 0.3)), chunk = r >= 6 ? 3.2 : r >= 4 ? 2.4 : 1.2, many = B.length;
+  for (let i = 0; i < many; i++) {          /* cut up whatever this blow touches */
+    const b = B[i]; if (b.of === undefined && !unbreakable(b) && b.y1 >= y - 2 && b.y0 <= y + 9 && gap(b, x, z) <= reach) split(H, i);
+  }
+  const hit = [], marks = new Set();
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i]; if (unbreakable(b) || b.y1 < y - 2 || b.y0 > y + 9 || gap(b, x, z) > reach) continue;
+    if (b.kind === 'hidden' || b.kind === 'mark') { let k = i; while (k > 0 && B[k].kind !== 'mark') k--; marks.add(k); } else hit.push(b);
+  }
+  for (const b of hit) breakBox(H, b, y, chunk);
+  for (const k of marks) { const b = B[k]; if ((b.hits || 0) < 4) { b.hits = (b.hits || 0) + 1; (H.broke = H.broke || new Set()).add(k); H.events.push({ k: 'wrecked', pos: [(b.x0 + b.x1) / 2, Math.max(y, b.y1) + 2, (b.z0 + b.z1) / 2], w: 2, d: 2 }); } }
+}
+function breakBox(H, b, y, chunk) {
+  if (b.gone) return;
+  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, ground = A.height(H.L, cx, cz), was = b.y1;
+  b.was = b.was || { y0: b.y0, y1: b.y1 }; (H.broke = H.broke || new Set()).add(b.of === undefined ? H.L.boxes.indexOf(b) : b.of); b.hits = (b.hits || 0) + 1;
+  H.events.push({ k: 'wrecked', pos: [cx, Math.max(ground + 0.5, was), cz], w: (b.x1 - b.x0) / 2, d: (b.z1 - b.z0) / 2 });
+  const raze = () => { b.gone = true; b.y0 = b.y1 = -99; };
+  if (b.y0 > ground + 0.8) { if (b.hits >= 2 || was - b.y0 <= chunk * 0.5) raze(); }          /* something hanging in the air cracks, then falls */
+  else { const to = Math.min(was - chunk, Math.max(y + 1.2, was - 9)); if (to - ground < 0.9) raze(); else b.y1 = to; }          /* all above the blow comes down */
+  if (b.gone || b.y1 < was) { const at = { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }; unprop(H, at, was, 0); settleOn(H, at); }
+}
+/* whatever rested on it falls once nothing at all is left underneath */
+function unprop(H, under, top, depth) {
+  if (depth > 6) return;
+  const over = (a, c) => a.x1 > c.x0 + 0.2 && a.x0 < c.x1 - 0.2 && a.z1 > c.z0 + 0.2 && a.z0 < c.z1 - 0.2;
+  for (const c of H.L.boxes) {
+    if (unbreakable(c) || c.kind === 'hidden' || c.kind === 'mark' || !over(under, c) || c.y0 < top - 0.6 || c.y0 > top + 0.6) continue;
+    if (H.L.boxes.some(q => q !== c && !q.gone && over(q, c) && q.y1 >= c.y0 - 0.1 && q.y0 < c.y0 - 0.1)) continue;          /* still held up somewhere */
+    const was = c.y1; c.was = c.was || { y0: c.y0, y1: c.y1 }; (H.broke = H.broke || new Set()).add(c.of === undefined ? H.L.boxes.indexOf(c) : c.of); c.gone = true; c.y0 = c.y1 = -99; unprop(H, c, was, depth + 1); settleOn(H, c);
+  }
+}
+/* things that were lying on it come down with it */
+function settleOn(H, b) {
+  const over = (x, z) => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1;
+  for (const q of H.crates.concat(H.litter)) if (over(q.pos[0], q.pos[2])) q.pos[1] = A.floorAt(H.L, q.pos[0], q.pos[2], q.pos[1]).y;
+  for (const q of (H.hides || []).concat(H.props || [], H.eggs || [])) if (over(q.x, q.z)) q.y = A.floorAt(H.L, q.x, q.z, q.y).y;
+}
+/* how the broken walls stand, for a friend: which box, and each of its columns in turn */
+const r2_ = v => Math.round(v * 100) / 100;
+const wallState = H => [...(H.broke || [])].map(i => { const b = H.L.boxes[i], parts = b.of === undefined ? [b] : columns(H, i); return [i, parts.map(q => [r2_(q.y0), r2_(q.y1), q.hits || 0, q.gone ? 1 : 0])]; });
+function walls(H, list) {
+  for (const [i, parts] of list) {
+    const b = H.L.boxes[i]; if (!b) continue;
+    if (parts.length > 1) split(H, i);
+    const mine = b.of === undefined ? [b] : columns(H, i);
+    parts.forEach((p, n) => { const q = mine[n]; if (!q) return; if (!q.was && (p[1] !== r2_(q.y1) || p[2])) q.was = { y0: q.y0, y1: q.y1 }; q.y0 = p[0]; q.y1 = p[1]; q.hits = p[2]; q.gone = !!p[3]; });
+  }
+}
 /* every slam in the list digs its hole once */
-function crater(H) { for (const e of H.events) if (e.k === 'slam' && !e.dug) { e.dug = true; const h = holeOf(e); dent(H, e.pos[0], e.pos[2], h.r, h.deep); } }
+function crater(H) {
+  const many = H.events.length;          /* what breaks adds to the list as we go */
+  for (let n = 0; n < many; n++) { const e = H.events[n]; if (e.dug || (e.k !== 'slam' && e.k !== 'swing')) continue; e.dug = true;
+    if (e.k === 'slam') { const h = holeOf(e); dent(H, e.pos[0], e.pos[2], h.r, h.deep); wreck(H, e.pos[0], e.pos[1], e.pos[2], e.r); }
+    else { const f = ahead(H.gorilla.face, 5); wreck(H, e.pos[0] + f[0], e.pos[1] + 2, e.pos[2] + f[1], 4); } }          /* a punch goes through masonry too */
+}
 /* how wide and deep a blow digs: a thrown rock makes a little pit, a leap or a slam a real crater */
 function holeOf(e) { return e.r >= 4 ? { r: Math.min(6.5, e.r * 0.7), deep: e.r >= 6 ? 1.4 : 1.1 } : { r: Math.max(2.2, e.r), deep: 0.55 }; }
 function step(H, pin, dt) {
@@ -1206,6 +1279,6 @@ function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 const SMART = [{ run: 1.2, quick: 0.96, leap: 2.5, back: true, respawn: 1.3, goal: 10, time: 120 }, { run: 1.5, quick: 1.16, leap: 2, back: true, respawn: 1.5, goal: 15, time: 180 }, { run: 1.48, quick: 1.13, leap: 1.5, back: true, respawn: 1.9, goal: 25, time: 240 }];
 const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
-const API = { dent, holeOf, rollStep, SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { wreck, walls, wallState, split, dent, holeOf, rollStep, SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);
