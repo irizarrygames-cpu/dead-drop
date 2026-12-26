@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Banana Bandits</title>
 <link rel="stylesheet" href="pixel.css">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612261409">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0b0810"><meta name="build" content="202612261731">
 <meta property="og:title" content="Banana Bandits"><meta property="og:description" content="A giant gorilla guards the bananas. Steal them, or be the gorilla."><meta property="og:image" content="https://banana-bandits.onrender.com/cover.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -274,7 +274,7 @@ body.ov-roll>:not(#rolldraw,#c,#rotate,#invitebox,#err,#cb,svg){visibility:hidde
 #votemap button{position:relative;flex:1;max-width:220px;min-width:0;padding:6px;border-radius:0!important;border:4px solid #0b0810;background:var(--brickdark) top left/48px 48px;color:#fff;box-shadow:0 6px 0 #0b0810;cursor:pointer;display:flex;flex-direction:column;gap:6px;align-items:center;animation:deal .45s cubic-bezier(.2,1.4,.4,1) both;transition:transform .12s}
 #votemap button:nth-child(2){animation-delay:.09s}#votemap button:nth-child(3){animation-delay:.18s}
 @keyframes deal{0%{transform:translateY(60vh) rotate(8deg)}100%{transform:none}}
-#votemap img{width:100%;aspect-ratio:8/5;image-rendering:pixelated;display:block;border:3px solid #0b0810;box-sizing:border-box}
+#votemap img{width:100%;aspect-ratio:16/9;object-fit:cover;image-rendering:auto;display:block;border:3px solid #0b0810;box-sizing:border-box}
 #votemap b{font-weight:400;font-size:clamp(8px,1.4vw,13px);line-height:1.5;text-shadow:2px 2px 0 #000;min-height:3em;display:flex;align-items:center}
 #votemap span{display:flex;gap:4px;height:12px}#votemap s{width:10px;height:10px;background:#ffe14a;border:2px solid #0b0810;animation:slam .3s both}
 #votemap em{position:absolute;right:-6px;top:-10px;font-style:normal;font-size:16px;background:#ff3b2b;border:3px solid #0b0810;padding:3px 7px;text-shadow:2px 2px 0 #000}
@@ -450,16 +450,16 @@ body.lite #votemap p i{animation:drain linear forwards!important}
 #menu .daily button b{font-size:12px;font-weight:400;color:#ffe14a}#menu .daily .badge{margin:-3px 0}
 #menu .daily button.ready{box-shadow:0 0 0 2px #ffe14a,0 0 16px #ffe14a!important;animation:ready 1.1s ease-in-out infinite}
 @keyframes ready{50%{transform:translateY(-3px)}}
-.mini-chest{width:22px;height:18px;background:linear-gradient(#a85c26 0 40%,#14101f 40% 48%,#8a4b1f 48%);border:2px solid #14101f;border-radius:5px 5px 2px 2px;position:relative}.mini-chest::after{content:'';position:absolute;left:8px;top:5px;width:5px;height:7px;background:#ffe14a}
+.mini-chest{width:22px;height:18px;background:linear-gradient(#b56a2c 0 30%,#0b0810 30% 42%,#8a4b1f 42%);border:2px solid #0b0810;position:relative;box-shadow:inset 3px 0 0 #ffd21a,inset -3px 0 0 #ffd21a}.mini-chest::after{content:'';position:absolute;left:6px;top:4px;width:6px;height:7px;background:#ffd21a;border:1px solid #0b0810}
 #menu .chestbox{display:flex;flex-direction:column;align-items:center;min-height:130px;overflow:hidden;flex:none}
-.chest .rays{opacity:0;transform-origin:60px 52px}.chest.open .rays{opacity:1;animation:rays 7s linear infinite}
-.chest .lid{transform-origin:22px 50px;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}.chest.open .lid{transform:rotate(-24deg) translateY(-8px);animation:lid .45s cubic-bezier(.3,1.7,.5,1)}
-@keyframes lid{0%{transform:none}35%{transform:rotate(3deg)}}
+#menu .chestbox{justify-content:center;gap:6px;padding:8px 14px;background:var(--brickdark,#2a2740) top left/48px 48px;border:4px solid #0b0810;box-shadow:inset 0 0 0 3px #ffffff22,0 5px 0 #0b0810;align-self:center;min-width:220px}
+.chest{image-rendering:pixelated;display:block}.chest .lid{transition:transform .3s steps(4)}.chest.open .lid{transform:translateY(-11px)}.chest .spark{animation:spark 1s steps(2) infinite}@keyframes spark{50%{opacity:0}}
+#menu button[data-a="openchest"]{animation:openme .9s steps(3) infinite alternate}@keyframes openme{to{transform:translateY(-3px)}}
 #menu .prize{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;background:#0b0810e8;border:4px solid var(--tier);box-shadow:0 0 24px var(--tier);animation:pop .5s cubic-bezier(.2,1.7,.4,1) .2s both}
 #menu .prize img{width:56px;height:56px;image-rendering:pixelated}#menu .prize b{font-weight:400;font-size:11px}#menu .prize b.big{font-size:30px;color:#ffe14a}#menu .prize small{font-size:8px;color:var(--tier)}
 @keyframes pop{from{opacity:0;transform:scale(.3) translateY(30px)}}
-#menu .days{display:flex;gap:4px;justify-content:center}#menu .days i{width:24px;height:24px;line-height:24px;font-style:normal;font-size:9px;text-align:center;background:#1b1530;border:2px solid #0b0810;color:#ffffff66}
-#menu .days i.got{background:#1f9a4a;color:#fff}#menu .days i.now{background:#ffe14a;color:#14101f}
+#menu .days{display:flex;gap:4px;justify-content:center}#menu .days i{width:26px;height:26px;line-height:22px;font-style:normal;font-size:9px;text-align:center;background:var(--brickdark,#1b1530) top left/32px 32px;border:3px solid #0b0810;color:#ffffffaa;box-shadow:0 3px 0 #0b0810;text-shadow:1px 1px 0 #000}
+#menu .days i.got{background:linear-gradient(#7ed64a 0 5px,#2f8f2a 5px);color:#fff}#menu .days i.now{background:linear-gradient(#ffef9a 0 5px,#ffd21a 5px);color:#14101f;text-shadow:none}
 #menu .quest{display:grid;grid-template-columns:1fr auto;gap:5px 8px;background:#0b0810d8;border:3px solid #5a4a8a;padding:8px;text-align:left}
 #menu .quest b{font-weight:400;font-size:8.5px;line-height:1.5}#menu .quest em{font-style:normal;font-size:10px;color:#ffe14a}
 #menu .quest u,.ranked u,#menu .myrank u{display:block;height:9px;background:#000;border:2px solid #000;text-decoration:none;align-self:center}
@@ -472,7 +472,7 @@ body.lite #votemap p i{animation:drain linear forwards!important}
 #menu .ladder div{display:flex;align-items:center;gap:8px;background:#1b1530;border:2px solid #0b0810;padding:2px 8px;font-size:8px;flex:none}#menu .ladder span{flex:1;text-align:left}#menu .ladder small{font-size:7px;color:#ffffff88}#menu .ladder div.on{border-color:#ffe14a;background:#3a2b63}
 .ranked{display:flex;align-items:center;gap:10px;justify-content:center;margin:6px auto;padding:6px 12px;background:#0b0810d8;border:3px solid var(--a);max-width:340px;animation:pop .5s cubic-bezier(.2,1.7,.4,1) .3s both}
 .ranked span{display:flex;flex-direction:column;gap:4px;min-width:150px;text-align:left}.ranked b{font-weight:400;font-size:11px;color:var(--a)}.ranked small{font-size:8px}
-@media (max-height:500px){#menu .daily button{padding:3px 1px!important;font-size:6.5px!important}#menu .daily .badge{width:22px;height:22px}.mini-chest{width:18px;height:13px}.mini-chest::after{left:6px;top:3px;height:5px}#menu .chestbox{min-height:96px}#menu .chestbox>.chest{width:96px;height:80px}#menu .prize img{width:34px;height:34px}#menu .myrank{padding:5px}#menu .myrank .badge{width:56px;height:56px}#menu .quest{padding:5px}.ranked{margin:2px auto;padding:3px 8px}.ranked .badge{width:36px;height:36px}}
+@media (max-height:500px){#menu .daily button{padding:3px 1px!important;font-size:6.5px!important}#menu .daily .badge{width:22px;height:22px}.mini-chest{width:18px;height:13px}.mini-chest::after{left:6px;top:3px;height:5px}#menu .chestbox{min-height:96px}#menu .chestbox>.chest{width:92px;height:92px}#menu .prize img{width:34px;height:34px}#menu .myrank{padding:5px}#menu .myrank .badge{width:56px;height:56px}#menu .quest{padding:5px}.ranked{margin:2px auto;padding:3px 8px}.ranked .badge{width:36px;height:36px}}
 body.counting #c{filter:brightness(0)}body.counting #mini,body.counting #tags{visibility:hidden}
 #lesson b.warm{font-size:22px;margin:0}#lesson b.w0{color:#8fd8ff}#lesson b.w1{color:#c4ecff}#lesson b.w2{color:#fff}#lesson b.w3{color:#ffb21a}#lesson b.w4{color:#ff4a3a;animation:move .3s steps(2) infinite}
 #votemap .again{flex:none;align-self:center;margin-top:8px;padding:9px 18px;font:400 11px 'ArenaPixel',monospace;color:#fff;background:#3a2b63;border:3px solid #0b0810;cursor:pointer}body.sys #votemap .again{font-family:'ArenaPixel',system-ui,sans-serif}
@@ -587,6 +587,7 @@ img.drawn{image-rendering:pixelated;animation:alive .8s steps(3) infinite!import
 <script src="music.js"></script>
 <script src="builder.js"></script>
 <script src="drawn.js"></script>
+<script src="mapshots.js"></script>
 <script src="heist-ui.js"></script>
 <script src="app.js"></script>
 </body></html>

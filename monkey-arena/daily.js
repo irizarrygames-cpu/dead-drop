@@ -98,12 +98,20 @@ function badge(i, size) {
     + Array.from({ length: stars }, (_, k) => star(50 + (k - (stars - 1) / 2) * 15, i >= 6 ? 74 : 72, 6)).join('')
     + '</svg>';
 }
+/* the chest in the game's own blocks: square pixels, black edges, wood, gold and a banana on the lock */
 function chest(open) {
-  return '<svg class="chest' + (open ? ' open' : '') + '" viewBox="0 0 120 100" width="150" height="125" aria-hidden="true">'
-    + '<g class="rays">' + Array.from({ length: 10 }, (_, i) => '<path d="M60 52 L' + (60 + Math.cos(i * 0.628) * 70) + ' ' + (52 + Math.sin(i * 0.628) * 70) + ' L' + (60 + Math.cos(i * 0.628 + 0.22) * 70) + ' ' + (52 + Math.sin(i * 0.628 + 0.22) * 70) + ' Z" fill="#ffe14a" opacity=".35"/>').join('') + '</g>'
-    + '<rect x="20" y="50" width="80" height="40" rx="4" fill="#8a4b1f" stroke="#14101f" stroke-width="4"/><rect x="26" y="50" width="10" height="40" fill="#ffd21a" stroke="#14101f" stroke-width="2"/><rect x="84" y="50" width="10" height="40" fill="#ffd21a" stroke="#14101f" stroke-width="2"/>'
-    + '<g class="lid"><path d="M20 52 V40 C20 24 38 20 60 20 C82 20 100 24 100 40 V52 Z" fill="#a85c26" stroke="#14101f" stroke-width="4"/><rect x="26" y="25" width="10" height="27" fill="#ffd21a" stroke="#14101f" stroke-width="2"/><rect x="84" y="25" width="10" height="27" fill="#ffd21a" stroke="#14101f" stroke-width="2"/></g>'
-    + '<rect x="52" y="46" width="16" height="18" rx="3" fill="#ffe14a" stroke="#14101f" stroke-width="3"/><rect x="58" y="51" width="4" height="8" fill="#14101f"/></svg>';
+  const O = '#0b0810', GOLD = '#ffd21a', SHINE = '#ffef9a', DEEP = '#b98600', WOOD = '#8a4b1f', LIT = '#b56a2c', DARK = '#5e3013';
+  const r = (x, y, w, h, c) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>';
+  const planks = (y, h) => r(4, y, 32, h, WOOD) + Array.from({ length: Math.ceil(h / 3) }, (_, i) => r(4, y + i * 3, 32, 1, LIT) + (i * 3 + 2 < h ? r(4, y + i * 3 + 2, 32, 1, DARK) : '')).join('');
+  const straps = (y, h) => [7, 30].map(x => r(x, y, 3, h, GOLD) + r(x, y, 1, h, SHINE) + r(x + 2, y, 1, h, DEEP) + r(x + 1, y + 1, 1, 1, O) + r(x + 1, y + h - 2, 1, 1, O)).join('');
+  const lid = r(5, 6, 30, 1, O) + r(4, 7, 32, 1, O) + r(3, 8, 34, 10, O) + planks(9, 8) + r(4, 8, 32, 1, LIT) + r(5, 7, 30, 1, SHINE.replace(SHINE, '#d98a3e')) + straps(7, 10) + r(4, 16, 32, 1, DEEP);
+  const body = r(3, 18, 34, 15, O) + planks(19, 13) + straps(19, 13) + r(4, 19, 32, 2, GOLD) + r(4, 19, 32, 1, SHINE) + r(4, 30, 32, 2, DEEP)
+    + r(14, 20, 12, 11, O) + r(15, 21, 10, 9, GOLD) + r(15, 21, 10, 1, SHINE) + r(15, 29, 10, 1, DEEP)
+    + r(22, 22, 2, 3, O) + r(21, 24, 3, 2, O) + r(20, 25, 3, 2, O) + r(16, 26, 6, 1, O) + r(17, 27, 4, 1, O) + r(16, 25, 1, 1, O) + r(22, 21, 2, 1, '#5e3013');          /* a little banana */
+  const hoard = open ? r(4, 14, 32, 5, O) + [[7, 14], [11, 12], [16, 13], [21, 11], [26, 13], [30, 14], [14, 15], [24, 15]].map(([x, y], i) => i % 3 === 2 ? r(x, y, 4, 4, DEEP) + r(x + 1, y + 1, 2, 2, GOLD) : r(x, y + 2, 4, 2, GOLD) + r(x + 3, y, 2, 3, GOLD) + r(x + 4, y - 1, 1, 1, DARK) + r(x, y + 2, 3, 1, SHINE)).join('') : '';
+  const sparks = open ? [[2, 4, 0], [36, 2, 1], [8, -3, 2], [30, -5, 0], [19, -7, 1], [39, 12, 2], [-2, 13, 1]].map(([x, y, d]) => '<g class="spark" style="animation-delay:' + d * 0.3 + 's">' + r(x, y - 1, 1, 3, SHINE) + r(x - 1, y, 3, 1, SHINE) + '</g>').join('') : '';
+  const grass = r(0, 33, 40, 4, O) + r(1, 34, 38, 2, '#3f9b2e') + r(1, 34, 38, 1, '#7ed64a') + [3, 9, 14, 22, 27, 33].map(x => r(x, 36, 2, 1, '#3f9b2e')).join('');
+  return '<svg class="chest' + (open ? ' open' : '') + '" viewBox="-4 -10 48 48" width="156" height="156" shape-rendering="crispEdges" aria-hidden="true">' + grass + body + hoard + '<g class="lid">' + lid + '</g>' + sparks + '</svg>';
 }
 const API = { badge, chest, chestReady, chestStreak, openChest, dayBefore, POOL, pick, quests, check, RANKS, WIN, LOSS, rankOf, ranked, standing };
 if (typeof module !== 'undefined') module.exports = API; else root.Daily = API;

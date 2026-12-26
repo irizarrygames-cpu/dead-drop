@@ -463,6 +463,7 @@ window.HeistUI = (() => {
   /* ---------- everyone votes for the map ---------- */
   const VOTE_MS = 9000;
   function paintMap(theme) {
+    if (window.MAPSHOTS && MAPSHOTS[theme]) return MAPSHOTS[theme];          /* the real place; the sketch below is only for maps without a picture */
     const L = lookOf(theme), lay = Arena.layoutOf(theme), c = document.createElement('canvas'); c.width = 48; c.height = 30; const g = c.getContext('2d'), R = Arena.rng(Arena.MAPS.indexOf(theme) * 71 + 3);
     const box = (col, x, y, w, h, k) => { g.fillStyle = 'rgb(' + col.map(v => Math.round(Math.min(1, v * (k || 1)) * 255)).join() + ')'; g.fillRect(x, y, w, h); };
     box(L.sky, 0, 0, 48, 12); box(L.fog, 0, 12, 48, 8); for (let i = 0; i < 5; i++) box(L.cloud, R() * 40 | 0, 2 + (R() * 7 | 0), 4 + (R() * 8 | 0), 2);
