@@ -800,11 +800,11 @@ function facet(L, tri) {
   return { col, kind };
 }
 /* what shows where the ground has been torn open: [deep in it, the earth, the soil thrown up round it] */
-const soil = th => th === 'snow' ? [[0.42, 0.48, 0.66], [0.66, 0.73, 0.88], [0.9, 0.94, 1]] : th === 'space' ? [[0.1, 0.09, 0.14], [0.24, 0.22, 0.3], [0.46, 0.43, 0.54]] : th === 'city' ? [[0.04, 0.04, 0.05], [0.19, 0.15, 0.12], [0.36, 0.35, 0.37]] : th === 'volcano' ? [[0.95, 0.36, 0.05], [0.2, 0.09, 0.06], [0.34, 0.2, 0.15]] : th === 'candy' ? [[0.3, 0.14, 0.08], [0.52, 0.29, 0.14], [0.9, 0.72, 0.5]] : [[0.17, 0.085, 0.035], [0.34, 0.19, 0.08], [0.52, 0.34, 0.15]];
+const soil = th => th === 'snow' ? [[0.42, 0.48, 0.66], [0.66, 0.73, 0.88], [0.9, 0.94, 1]] : th === 'space' ? [[0.1, 0.09, 0.14], [0.24, 0.22, 0.3], [0.46, 0.43, 0.54]] : th === 'city' ? [[0.13, 0.09, 0.07], [0.3, 0.21, 0.14], [0.46, 0.4, 0.36]] : th === 'volcano' ? [[0.95, 0.36, 0.05], [0.2, 0.09, 0.06], [0.34, 0.2, 0.15]] : th === 'candy' ? [[0.3, 0.14, 0.08], [0.52, 0.29, 0.14], [0.9, 0.72, 0.5]] : [[0.17, 0.085, 0.035], [0.34, 0.19, 0.08], [0.52, 0.34, 0.15]];
 const BROKEN = { hole: 1.25, groove: 1, mud: 1.1 };          /* how far past its radius each kind of damage shows */
 /* the colour at one spot of broken ground; the edge is ragged, never a neat circle */
 function torn(L, marks, x, z, col) {
-  const [deep, earth, thrown] = soil(L.theme);
+  const snowy = col[0] > 0.7 && col[1] > 0.75 && col[2] > 0.8, [deep, earth, thrown] = soil(snowy ? 'snow' : L.theme);
   for (const m of marks) {
     const a = Math.atan2(z - m.z, x - m.x), jag = 1 + Math.sin(a * 5 + m.x) * 0.13 + Math.sin(a * 9 + m.z) * 0.09 + (hash2(Math.floor(x * 1.7), Math.floor(z * 1.7)) - 0.5) * 0.3, d = Math.hypot(x - m.x, z - m.z) / (m.r * jag);
     if (d >= BROKEN[m.kind]) continue;
@@ -874,27 +874,48 @@ function mendLand() {
 }
 /* the prints of running feet. They stay all round, so each square keeps its own thin mesh of them, cheap to draw again */
 const stale = new Set();
+/* a runner's track is made the way a boulder's groove is: the ground itself torn to earth, with a ragged edge, a dark
+   middle and stones thrown beside it. Only narrower. It is drawn just over the ground, and only where the feet went */
+const RUN = 1.05;          /* a boulder's is 1.5 */
 function printMesh(L, key) {
-  const s = new Shape(), [deep, earth, thrown] = soil(L.theme);
-  for (const m of L.tracks.get(key) || []) {
-    const dx = m.x1 - m.x, dz = m.z1 - m.z, len = Math.hypot(dx, dz) || 1, sx = -dz / len, sz = dx / len, ux = dx / len * 0.12, uz = dz / len * 0.12;
-    const at = (x, z, q, up) => { const px = x + sx * q, pz = z + sz * q; return [px, groundY(L, px, pz) + up, pz]; };
-    const band = (half, col, up) => { const w0 = half * (0.8 + hash2(m.x * 3, m.z * 3) * 0.45), w1 = half * (0.8 + hash2(m.x1 * 3, m.z1 * 3) * 0.45), mx = (m.x + m.x1) / 2, mz = (m.z + m.z1) / 2;
-      for (const [ax, az, aw, bx, bz, bw] of [[m.x - ux, m.z - uz, w0, mx, mz, (w0 + w1) / 2], [mx, mz, (w0 + w1) / 2, m.x1 + ux, m.z1 + uz, w1]]) s.quad(at(ax, az, aw, up), at(ax, az, -aw, up), at(bx, bz, -bw, up), at(bx, bz, bw, up), col, 1.25, [ax, -99, az]); };
-    band(0.62, earth, 0.06); band(0.3, deep, 0.085);
-    const h = hash2(m.x1 * 5, m.z1 * 5); if (h < 0.7) { const q = (h < 0.35 ? 1 : -1) * (0.65 + h * 0.4), p = at(m.x1, m.z1, q, 0.07), w = 0.09 + h * 0.12; s.box(p, [w, w * 0.8, w], h < 0.5 ? thrown : T.stone, 1.25); }
+  const ci = Math.floor(key / SQUARES), cj = key % SQUARES, s = new Shape(), marks = [];
+  for (let a = ci - 1; a <= ci + 1; a++) for (let b = cj - 1; b <= cj + 1; b++) if (a >= 0 && b >= 0 && a < SQUARES && b < SQUARES) for (const m of L.tracks.get(a * SQUARES + b) || []) {
+    for (const k of [0.5, 1]) marks.push({ x: m.x + (m.x1 - m.x) * k, z: m.z + (m.z1 - m.z) * k, r: RUN, kind: 'groove', end: k === 1 });
   }
+  if (!marks.length) return [];
+  const H = (i, j) => L.hills[j * (N + 1) + i], cut = LITE() ? 3 : 4, x0 = -HALF + ci * SPAN, z0 = -HALF + cj * SPAN;
+  const local = marks.filter(m => m.x > x0 - 2 && m.x < x0 + SPAN + 2 && m.z > z0 - 2 && m.z < z0 + SPAN + 2);
+  for (let j = cj * SIDE; j < Math.min(N, (cj + 1) * SIDE); j++) for (let i = ci * SIDE; i < Math.min(N, (ci + 1) * SIDE); i++) {
+    const x = -HALF + i * CELL, z = -HALF + j * CELL, here = local.filter(m => Math.abs(m.x - x - CELL / 2) < CELL / 2 + RUN * 1.6 && Math.abs(m.z - z - CELL / 2) < CELL / 2 + RUN * 1.6);
+    if (!here.length) continue;
+    const a = [x, H(i, j), z], b = [x + CELL, H(i + 1, j), z], c = [x + CELL, H(i + 1, j + 1), z + CELL], d = [x, H(i, j + 1), z + CELL];
+    for (const tri of [[a, d, b], [b, d, c]]) {
+      const f = facet(L, tri), [p, q, r] = tri, pt = (u, v) => [0, 1, 2].map(n => p[n] + (q[n] - p[n]) * u / cut + (r[n] - p[n]) * v / cut + (n === 1 ? 0.045 : 0));
+      for (let u = 0; u < cut; u++) for (let v = 0; u + v < cut; v++) {
+        const small = [[pt(u, v), pt(u + 1, v), pt(u, v + 1)]]; if (u + v < cut - 1) small.push([pt(u + 1, v), pt(u + 1, v + 1), pt(u, v + 1)]);
+        for (const t of small) {
+          const mx = (t[0][0] + t[1][0] + t[2][0]) / 3, mz = (t[0][2] + t[1][2] + t[2][2]) / 3, close = here.filter(m => Math.abs(m.x - mx) < 1.6 && Math.abs(m.z - mz) < 1.6); if (!close.length) continue;
+          /* many marks lie on top of each other along a path: the nearest one alone decides, so the edges stay soft */
+          let best = close[0], bd = 1e9; for (const m of close) { const q2 = (m.x - mx) ** 2 + (m.z - mz) ** 2; if (q2 < bd) { bd = q2; best = m; } }
+          const col = torn(L, [best], mx, mz, f.col); if (col !== f.col) s.tri(t[0], t[1], t[2], col, 1.25, [x, -99, z]);
+        }
+      }
+    }
+  }
+  const mine = (px, pz) => squareOf(px) === ci && squareOf(pz) === cj;
+  marks.forEach((m, n) => { if (m.end && n % 4 === 1) debris(s, L, { x: m.x, z: m.z, r: RUN, kind: 'groove' }, mine); });          /* the loose stones, as beside a boulder's */
   return s.v.length ? tiles(s) : [];
 }
-let printsAt = 0;
+const printed = new Map();
 function mendPrints() {
-  if (!world || !G.L.tracks || !stale.size || clock - printsAt < 0.08) return; printsAt = clock; let n = 0;
-  for (const key of stale) { stale.delete(key); (world.tracks.get(key) || []).forEach(drop); world.tracks.set(key, printMesh(G.L, key)); if (++n >= 3) break; }
+  if (!world || !G.L.tracks || !stale.size) return; let n = 0;
+  for (const key of stale) { if (clock - (printed.get(key) || -9) < (LITE() ? 0.6 : 0.3) && clock >= printed.get(key)) continue; stale.delete(key); printed.set(key, clock); (world.tracks.get(key) || []).forEach(drop); world.tracks.set(key, printMesh(G.L, key)); if (++n >= (LITE() ? 1 : 2)) break; }
 }
 window.track = (x, z, x1, z1) => {
   const L = G && G.L; if (!L || !L.tracks) return;
   const key = squareOf(x) * SQUARES + squareOf(z); let list = L.tracks.get(key); if (!list) L.tracks.set(key, list = []);
-  list.push({ x, z, x1, z1 }); if (list.length > (LITE() ? 120 : 320)) list.shift(); stale.add(key);
+  list.push({ x, z, x1, z1 }); if (list.length > (LITE() ? 90 : 220)) list.shift(); stale.add(key);
+  for (const [dx, dz] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { const near = squareOf(x1 + dx) * SQUARES + squareOf(z1 + dz); if (near !== key) stale.add(near); }
 };
 /* something has marked the ground here. Footprints fade from the far past, so the list never grows without end */
 window.scar = (x, z, r, kind, turn) => {
