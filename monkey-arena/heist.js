@@ -1099,6 +1099,29 @@ function keepFeet(H) {
 }
 /* ---------- one step of the match. pin: your buttons (mx mz yaw sprint jump slide roll toss) ---------- */
 /* pin: your buttons. As a chimp they drive your chimp; as the gorilla they drive him */
+/* a heavy blow leaves a hole in the hill. Never on the summit or by the house, never under anything standing, and only so
+   deep, so nobody can be trapped. Whatever was lying there goes down with the ground */
+const DENT = { deep: 1.1, most: 1.5 };
+function dent(H, x, z, r) {
+  const L = H.L; if (!L.mountain || Math.hypot(x, z) < 19 || Math.hypot(x - H.home[0], z - H.home[2]) < 16) return false;
+  L.base = L.base || L.hills.slice();
+  const low = H.crates.concat(H.litter).map(q => q.pos).concat((H.hides || []).map(q => q), (H.props || []).map(q => q)).filter(q => q && Math.hypot((q[0] !== undefined ? q[0] : q.x) - x, (q[2] !== undefined ? q[2] : q.z) - z) < r + 2);
+  const at = q => A.height(L, q[0] !== undefined ? q[0] : q.x, q[2] !== undefined ? q[2] : q.z), was = low.map(at);
+  let changed = false;
+  for (let j = Math.ceil((z - r + A.HALF) / A.CELL); j <= (z + r + A.HALF) / A.CELL; j++) for (let i = Math.ceil((x - r + A.HALF) / A.CELL); i <= (x + r + A.HALF) / A.CELL; i++) {
+    if (i < 1 || j < 1 || i >= A.N || j >= A.N) continue;
+    const nx = i * A.CELL - A.HALF, nz = j * A.CELL - A.HALF, d = Math.hypot(nx - x, nz - z); if (d >= r) continue;
+    if (L.boxes.some(b => nx > b.x0 - A.CELL && nx < b.x1 + A.CELL && nz > b.z0 - A.CELL && nz < b.z1 + A.CELL) || L.cyls.some(c => !c.gone && Math.hypot(nx - c.x, nz - c.z) < c.r + A.CELL)) continue;
+    const k = j * (A.N + 1) + i, to = Math.max(L.base[k] - DENT.most, L.hills[k] - DENT.deep * (1 - (d / r) * (d / r)));
+    if (to < L.hills[k] - 0.02) { L.hills[k] = to; changed = true; }
+  }
+  if (!changed) return false;
+  low.forEach((q, n) => { const down = at(q) - was[n]; if (Array.isArray(q)) q[1] += down; else q.y += down; });
+  (L.dents = L.dents || []).push([x, z, r]);
+  return true;
+}
+/* every slam in the list digs its hole once */
+function crater(H) { for (const e of H.events) if (e.k === 'slam' && !e.dug && e.r >= 4) { e.dug = true; dent(H, e.pos[0], e.pos[2], Math.min(6, e.r * 0.65)); } }
 function step(H, pin, dt) {
   if (H.gorilla.player && !H.gorilla.remote) H.gorilla.input = H.mode === 'seek' && H.modeT < Modes.HIDE ? {} : pin;          /* counting: no peeking and no walking */
   if (H.hold > 0 && H.phase === 'play') { waiting(H, dt); flush(H); return; }          /* nobody moves while the tools are being chosen */
@@ -1158,6 +1181,7 @@ function step(H, pin, dt) {
     H.gorilla = H.gorillas[0];
   } else { stepTricks(H, dt); stepStrength(H, dt); if (!H.frozen) stepGorilla(H, dt); }
   stepMountain(H, dt);
+  crater(H);
   stepLoose(H, dt); stepSeason(H, dt);
   Features.stepBridges(H, dt);
   Features.stepEvent(H, dt, (c, dx, dz) => smack(H, c, dx, dz, 17, 11), (g, secs) => { if (!(g.sureT > 0) && ['guard', 'chase'].includes(g.state)) { setState(g, 'slip'); g.daze = secs; g.vel = [0, 0, 0]; g.mark = null; } });
@@ -1179,6 +1203,6 @@ function takeGorilla(H) { H.gorilla.player = false; H.gorilla.remote = false; }
 const SMART = [{ run: 1.2, quick: 0.96, leap: 2.5, back: true, respawn: 1.3, goal: 10, time: 120 }, { run: 1.5, quick: 1.16, leap: 2, back: true, respawn: 1.5, goal: 15, time: 180 }, { run: 1.48, quick: 1.13, leap: 1.5, back: true, respawn: 1.9, goal: 25, time: 240 }];
 const BLOWS = ['swat', 'slam', 'grab', 'spin', 'leap', 'rock', 'clap', 'charge'];
 const smart = H => (H.gorilla.player ? null : SMART[H.level]);
-const API = { rollStep, SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
+const API = { dent, rollStep, SMART, splash, BALL, smash, fell, pickUp, peel, ping, carryTop, HELP, PEEL, detour, PICK, TOOLS, choose, useTool, SLOTS, use, syncBoxes, raise, CHOICES, rulesOf, PWIND, windOf, DROP, ITEMS, has, val, give, empower, RING, GKEYS, FLIGHT, LINES, WIND, RULES, CREW, createMatch, step, say, takeOver, takeGorilla, odds, pickGorilla };
 if (typeof module !== 'undefined') module.exports = API; else root.Heist = API;
 })(typeof window !== 'undefined' ? window : globalThis);

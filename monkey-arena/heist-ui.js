@@ -106,7 +106,7 @@ window.HeistUI = (() => {
     let q = pets.get(id); if (!q || Math.hypot(q.x - tx, q.z - tz) > 10) pets.set(id, q = { x: tx, y: pos[1], z: tz, a: face, hop: 0 });
     const k = 1 - Math.exp(-5 * Math.min(0.1, dt)), dx = (tx - q.x) * k, dz = (tz - q.z) * k, going = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
     q.x += dx; q.z += dz;
-    const ground = Arena.floorAt(H.L, q.x, q.z, pos[1] + 1.2).y, want = flies ? pos[1] + 1.35 * size + 0.3 + Math.sin(clock * 4 + q.x) * 0.14 : ground;
+    const floor_ = Arena.floorAt(H.L, q.x, q.z, pos[1] + 1.2), ground = floor_.flat ? floor_.y : window.voxSurf(H.L, q.x, q.z), want = flies ? pos[1] + 1.35 * size + 0.3 + Math.sin(clock * 4 + q.x) * 0.14 : ground;
     q.y += (want - q.y) * (1 - Math.exp(-(flies ? 7 : 14) * Math.min(0.1, dt)));
     q.hop = !flies && going > 1.2 ? q.hop + dt * 11 : 0;
     const to = going > 1.2 ? Math.atan2(-dx, -dz) : look === undefined ? face : look; q.a += Math.atan2(Math.sin(to - q.a), Math.cos(to - q.a)) * k;
@@ -122,7 +122,7 @@ window.HeistUI = (() => {
     part(s => { const W = [0.55, 0.32, 0.1], D = [0.32, 0.17, 0.05]; s.box([0, 0.55, 0], [1.1, 1.1, 1.1], W, 2); for (const y of [0.08, 1.02]) for (const e of [-1, 1]) { s.box([0, y, e * 0.55], [1.16, 0.14, 0.04], D); s.box([e * 0.55, y, 0], [0.04, 0.14, 1.16], D); } for (const e of [-1, 1]) { s.limb([-0.45, 0.14, e * 0.57], [0.45, 0.96, e * 0.57], 0.05, 0.05, D, 0, 4); s.limb([e * 0.57, 0.14, -0.45], [e * 0.57, 0.96, 0.45], 0.05, 0.05, D, 0, 4); } }),
     part(s => { const G3 = [0.06, 0.36, 0.14]; s.limb([0, 0, 0], [0, 1.5, 0], 0.32, 0.3, G3, 0, 9); s.blob([0, 1.5, 0], [0.3, 0.22, 0.3], G3, 0, 9, 5); for (const e of [-1, 1]) { s.limb([e * 0.25, 0.6 + (e > 0 ? 0.2 : 0), 0], [e * 0.6, 0.65 + (e > 0 ? 0.2 : 0), 0], 0.15, 0.14, G3, 0, 7); s.limb([e * 0.6, 0.65 + (e > 0 ? 0.2 : 0), 0], [e * 0.6, 1.15 + (e > 0 ? 0.2 : 0), 0], 0.14, 0.12, G3, 0, 7); } s.blob([0, 1.72, 0], [0.1, 0.09, 0.1], [1, 0.4, 0.6], 0, 7, 4); }),
     part(s => { s.limb([0, 0, 0], [0, 0.8, 0], 0.26, 0.2, [0.93, 0.88, 0.75], 0, 9); s.blob([0, 0.92, 0], [0.8, 0.42, 0.8], [0.85, 0.06, 0.04], 0, 12, 7); for (const [x, y, z] of [[0.35, 1.22, 0.2], [-0.3, 1.24, -0.25], [0.05, 1.33, -0.05], [-0.45, 1.1, 0.35], [0.42, 1.1, -0.38]]) s.blob([x, y, z], [0.11, 0.06, 0.11], [0.97, 0.96, 0.9], 0, 7, 4); })]);
-  const drawProp = (kind, pos, turn) => draw_(propsOf()[kind], chain(trans(pos[0], pos[1], pos[2]), ry(turn || 0)));
+  const drawProp = (kind, pos, turn) => draw_(propsOf()[kind], chain(trans(pos[0], pos[1] + window.voxLift(H.L, pos), pos[2]), ry(turn || 0)));
   /* what gives off light just now: [x, y, z, reach, r, g, b] */
   function lights() {
     if (!H) return [];
@@ -971,7 +971,7 @@ window.HeistUI = (() => {
     else if (e.k === 'popped') { beep(700, 200, 0.2, 'square', 0.08 * near(e.pos) + 0.02); burst(e.pos, 20, 'dust', 6, 4, 0.6); }
     else if (e.k === 'launched') { beep(200, 900, 0.5, 'sawtooth', 0.2); boom(0.5); shake = Math.max(shake, 0.4 + near(e.pos)); rings.push({ pos: e.pos, r: Heist.RING.r, t: 0 }); burst(e.pos, 40, 'spark', 12, 12, 0.9); burst(e.pos, 30, 'dust', 16, 3, 0.8); show(tr(kong() ? 'LAUNCHED! STAY OUT OF THE CIRCLE' : 'THE GORILLA GOT LAUNCHED!')); Music.roar(0.7, 0.6); Music.screech(0.3, 4); }
     else if (e.k === 'roar') { reveal = clock + 5; const loud = 0.45 * near(e.pos) + 0.08; beep(130, 45, 1.3, 'sawtooth', loud); beep(97, 38, 1.4, 'square', loud * 0.6); shake = Math.max(shake, near(e.pos)); show(tr(kong() ? 'ROAR! YOU CAN SEE THEM' : 'ROAR! HE CAN SEE YOU')); Music.roar(Math.min(1, loud * 1.8 + 0.25), 1); }
-    else if (e.k === 'slam') { const loud = near(e.pos); beep(90, 28, 0.6, 'sine', 0.6 * loud + 0.05); beep(160, 40, 0.3, 'square', 0.15 * loud); shake = Math.max(shake, 1.3 * loud); rings.push({ pos: e.pos, r: e.r, t: 0 }); burst(e.pos, 30, 'dust', e.r * 1.6, 2, 0.7); burst(e.pos, 14, 'stone', 9, 8, 0.8); }
+    else if (e.k === 'slam') { const loud = near(e.pos); if (guest() && e.r >= 4) Heist.dent(H, e.pos[0], e.pos[2], Math.min(6, e.r * 0.65)); if (loud > 0.45) slowT = Math.max(slowT, 0.09); burst(e.pos, 16, 'grass', e.r * 1.2, 9, 0.8);          /* the ground flies up, and for a blink everything holds */ beep(90, 28, 0.6, 'sine', 0.6 * loud + 0.05); beep(160, 40, 0.3, 'square', 0.15 * loud); shake = Math.max(shake, 1.3 * loud); rings.push({ pos: e.pos, r: e.r, t: 0 }); burst(e.pos, 30, 'dust', e.r * 1.6, 2, 0.7); burst(e.pos, 14, 'stone', 9, 8, 0.8); }
     else if (e.k === 'swing') { beep(420, 90, 0.25, 'sawtooth', 0.14 * near(e.pos)); }
     else if (e.k === 'smack' || e.k === 'thrown') { beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); if (mineToo) { shake = 1; slowT = 0.3; show(tr(e.k === 'thrown' ? 'YEET!' : 'BONK!')); } else if (kong()) show(tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
     else if (e.k === 'squash') { Music.screech(mineToo ? 0.6 : 0.4 * near(e.pos), 2); Music.roar(0.35 * near(e.pos), 0.2); beep(110, 30, 0.5, 'sine', 0.4 * near(e.pos) + 0.05); burst(e.pos, 22, 'dust', 6, 3, 0.8); burst(e.pos, 8, 'spark', 4, 7, 0.9); if (mineToo) { shake = 1.2; slowT = 0.5; show(H.final ? tr('KNOCKED OUT') : tr('SMASHED! BACK IN {0}', RULES.respawn)); } else show(tr('{0} GOT SMASHED', who.name)); }
@@ -981,7 +981,7 @@ window.HeistUI = (() => {
     else if (e.k === 'wriggle') { beep(300, 900, 0.2, 'triangle', 0.1); if (mineToo) show(tr('SLIPPED FREE!')); }
     else if (e.k === 'roll') { const b = e.b; rolling2.push({ x: b[0], y: b[1], z: b[2], vx: b[3], vy: b[4], vz: b[5], t: 0 }); const l = near([b[0], b[1], b[2]]); boom(0.25 * l + 0.05); }
     else if (e.k === 'mudslide') { mudAt = 14; show(tr('MUDSLIDE! JUMP IT!')); boom(0.6); beep(120, 40, 1.4, 'sawtooth', 0.22); shake = Math.max(shake, 0.9); Music.roar(1, 0.9); }
-    else if (e.k === 'pick' && mineToo) { beep(500, 900, 0.12, 'square', 0.1); show(tr('GOT ONE! RUN TO THE FLAG')); Music.screech(0.35, 2); }
+    else if (e.k === 'pick' && mineToo) { burst([me.G.p.pos[0], me.G.p.pos[1] + 1.4, me.G.p.pos[2]], 22, 'spark', 5, 8, 0.7); slowT = Math.max(slowT, 0.08); beep(500, 900, 0.12, 'square', 0.1); show(tr('GOT ONE! RUN TO THE FLAG')); Music.screech(0.35, 2); }
     else if (e.k === 'score') { if (mineToo && tally.gold) { tally.golden = true; tally.gold = false; counted('golden', 1); } Music.screech(0.45, 4); Music.roar(0.3, 0.45); const o = others.find(o => o.c === who); if (o) o.shown.emote = { i: [0, 3, 4, 1][(H.score + e.id) % 4], at: clock }; beep(660, 660, 0.1, 'square', 0.1); setTimeout(() => beep(990, 990, 0.18, 'square', 0.1), 90); burst(e.pos, 16, 'spark', 4, 8, 0.8); show((mineToo ? tr('YOU BANKED ONE!') : tr('{0} BANKED ONE', who.name)) + '  ' + H.score + '/' + H.goal); }
     else if (e.k === 'returned' && mineToo) show(tr('HE TOOK IT BACK'));
     else if (e.k === 'revive' && !mineToo && e.saved && me.id >= 0 && who && Math.hypot(who.G.p.pos[0] - G.p.pos[0], who.G.p.pos[2] - G.p.pos[2]) < 4) { awardNow('saver'); counted('saves', 1); }
@@ -1194,6 +1194,7 @@ window.HeistUI = (() => {
     }
     return false;
   }
+  const up = p => [p[0], p[1] + window.voxLift(H.L, p), p[2]];          /* on top of the blocks */
   function draw(dt, eye, vp, body) {
     camEye = eye.slice();
     VP = vp;
@@ -1235,25 +1236,25 @@ window.HeistUI = (() => {
     /* the pile, loose ones and the hideout */
     const left = Math.max(3, H.goal + 6 - H.score);
     for (let i = 0; i < (Modes.hiding(H) ? 0 : left); i++) { const layer = i < 9 ? 0 : i < 14 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
-    for (const b of H.loose) { const big = b.gold ? 2.2 : 1.4; draw_(mesh.banana, chain(trans(b.pos[0], b.pos[1] + 0.25 + Math.sin(T0 * 5) * 0.1, b.pos[2]), ry(T0 * 4), scale(big, big, big))); if (b.gold && Math.random() < dt * 14) burst(b.pos, 2, 'spark', 2, 4, 0.5); }
+    for (const b of H.loose) { const big = b.gold ? 2.2 : 1.4; draw_(mesh.banana, chain(trans(b.pos[0], up(b.pos)[1] + 0.25 + Math.sin(T0 * 5) * 0.1, b.pos[2]), ry(T0 * 4), scale(big, big, big))); if (b.gold && Math.random() < dt * 14) burst(b.pos, 2, 'spark', 2, 4, 0.5); }
     for (const c of H.chimps) if (c.gold && c.state === 'alive' && Math.random() < dt * 24) burst([c.G.p.pos[0], c.G.p.pos[1] + 1, c.G.p.pos[2]], 2, 'spark', 2, 4, 0.5);
-    for (const h of H.hides) draw_(mesh[h.kind], trans(h.x, h.y, h.z));
+    for (const h of H.hides) draw_(mesh[h.kind], trans(...up([h.x, h.y, h.z])));
     for (const b of H.balls) draw_(mesh.prize, chain(trans(b.pos[0], b.pos[1], b.pos[2]), ry(T0 * 9)));
-    for (const e of H.eggs) if (!e.got) draw_(mesh.prize, chain(trans(e.x, e.y + Math.abs(Math.sin(T0 * 3 + e.x)) * 0.12, e.z), ry(T0)));
+    for (const e of H.eggs) if (!e.got) draw_(mesh.prize, chain(trans(e.x, up([e.x, e.y, e.z])[1] + Math.abs(Math.sin(T0 * 3 + e.x)) * 0.12, e.z), ry(T0)));
     for (const q of H.L.pads) draw_(mesh.pad, chain(trans(q.x, q.y, q.z), scale(1, 1 + Math.max(0, Math.sin(T0 * 5)) * 0.25, 1)));
     for (const z of H.L.zips) { draw_(mesh.post, trans(z.a[0], z.a[1] - 2.2, z.a[2])); draw_(mesh.post, trans(z.b[0], z.b[1] - 2.2, z.b[2])); const d = [z.b[0] - z.a[0], z.b[1] - z.a[1], z.b[2] - z.a[2]], flat_ = Math.hypot(d[0], d[2]); draw_(mesh.rope, chain(trans(z.a[0], z.a[1] + 0.3, z.a[2]), ry(Math.atan2(d[0], d[2])), rx(-Math.atan2(d[1], flat_)), scale(1, 1, Math.hypot(flat_, d[1])))); }
     for (const q of H.L.vines) draw_(mesh.vine, chain(trans(q.x, q.y, q.z), rz(Math.sin(T0 * 1.6 + q.x) * 0.1)));
     for (const br of H.bridges) for (const p of br.planks) if (!(p.gone > 0)) draw_(mesh.plank, chain(trans(p.x + (p.t > 0 ? Math.sin(T0 * 60) * 0.06 : 0), p.y - (p.t > 0 ? p.t * 0.12 : 0), p.z), ry(br.planks[0].x === br.planks[1].x ? 1.5708 : 0)));
     { const e = H.event; if (e && e.t > 0) for (const d of e.drops) { if (d.done) continue;
-        if (e.kind === 'rain' && d.at < 1.6) draw_(mesh.boulder, chain(trans(d.x, Arena.height(H.L, d.x, d.z) + Math.max(0, d.at) * 30, d.z), ry(T0 * 6), rz(T0 * 4), scale(0.9, 0.9, 0.9)));
-        if (e.kind === 'roll' && d.at <= 0 && e.dir) { const kind = H.L.theme === 'city' ? 'car' : H.L.theme === 'snow' ? 'snowball' : 'tumble', x = d.x, z = d.z, y = Arena.height(H.L, x, z); draw_(mesh[kind], kind === 'car' ? chain(trans(x, y, z), ry(Math.atan2(-e.dir[0], -e.dir[1]))) : chain(trans(x, y + 1.3, z), ry(Math.atan2(-e.dir[0], -e.dir[1])), rx(-d.run * 0.7))); } } }
-    for (const o of H.props) if (o.away <= 0) draw_(mesh[o.kind], trans(o.x, o.y, o.z));
+        if (e.kind === 'rain' && d.at < 1.6) draw_(mesh.boulder, chain(trans(d.x, window.voxSurf(H.L, d.x, d.z) + Math.max(0, d.at) * 30, d.z), ry(T0 * 6), rz(T0 * 4), scale(0.9, 0.9, 0.9)));
+        if (e.kind === 'roll' && d.at <= 0 && e.dir) { const kind = H.L.theme === 'city' ? 'car' : H.L.theme === 'snow' ? 'snowball' : 'tumble', x = d.x, z = d.z, y = window.voxSurf(H.L, x, z); draw_(mesh[kind], kind === 'car' ? chain(trans(x, y, z), ry(Math.atan2(-e.dir[0], -e.dir[1]))) : chain(trans(x, y + 1.3, z), ry(Math.atan2(-e.dir[0], -e.dir[1])), rx(-d.run * 0.7))); } } }
+    for (const o of H.props) if (o.away <= 0) draw_(mesh[o.kind], trans(...up([o.x, o.y, o.z])));
     if (g.prop !== null && H.props[g.prop]) draw_(mesh[H.props[g.prop].kind], chain(trans(g.pos[0], g.pos[1] + 8.2 + Math.sin(T0 * 7) * 0.1, g.pos[2]), ry(g.face), scale(1.15, 1.15, 1.15)));
     if (g.rageT > 0 && Math.random() < dt * 40) burst([g.pos[0] + (Math.random() - 0.5) * 4, g.pos[1] + 1 + Math.random() * 5, g.pos[2] + (Math.random() - 0.5) * 4], 1, 'spark', 1, 6, 0.5);
     /* as the gorilla you can see which way they ran */
     if (kong()) {
       for (const c of H.chimps) { const p = c.G.p; if (c.state === 'alive' && p.grounded && c.type !== 3 && !c.hidden && Math.hypot(p.vel[0], p.vel[2]) > 4 && T0 - (c.printAt || 0) > 0.28) { c.printAt = T0; prints.push({ pos: p.pos.slice(), t: T0 }); if (prints.length > 120) prints.shift(); } }
-      for (const q of prints) if (T0 - q.t < 6) draw_(mesh.print, chain(trans(q.pos[0], q.pos[1] + 0.12, q.pos[2]), scale(1 - (T0 - q.t) / 8, 1, 1 - (T0 - q.t) / 8)));
+      for (const q of prints) if (T0 - q.t < 6) draw_(mesh.print, chain(trans(q.pos[0], up(q.pos)[1] + 0.12, q.pos[2]), scale(1 - (T0 - q.t) / 8, 1, 1 - (T0 - q.t) / 8)));
     }
     for (const [id, a] of active) {          /* somebody's tool is working: a ring, spinning blocks, and a bubble or a trail */
       if (performance.now() > a.until) continue;
@@ -1265,16 +1266,16 @@ window.HeistUI = (() => {
       if (Math.random() < dt * (a.kind === 'move' ? 34 : 14)) burst([p[0] + (Math.random() - 0.5) * size * 1.6, p[1] + Math.random() * 2 * size, p[2] + (Math.random() - 0.5) * size * 1.6], 1, 'spark', 1, a.kind === 'move' ? 1 : 5, 0.5);
     }
     for (let i = rolling2.length - 1; i >= 0; i--) { const b = rolling2[i]; if (!Heist.rollStep(H.L, b, dt)) { rolling2.splice(i, 1); continue; } draw_(mesh.rock, chain(trans(b.x, b.y - 0.2, b.z), ry(Math.atan2(b.vx, b.vz)), rx(b.t * 11), trans(0, -0.9, 0), scale(1.25, 1.25, 1.25))); if (Math.random() < dt * 25) burst([b.x, b.y - 1, b.z], 2, 'dust', 4, 2, 0.5); }
-    if (mudAt > 0) { mudAt += 11 * dt; for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283 + Math.sin(i * 7) * 0.04, q = mudAt + Math.sin(i * 3.7 + T0 * 9) * 0.7, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(x) > 98 || Math.abs(z) > 98) continue; draw_(mesh.mud, chain(trans(x, Arena.height(H.L, x, z) - 0.1, z), ry(-a + i), scale(1, 0.8 + Math.sin(T0 * 12 + i) * 0.25, 1))); } if (mudAt > 88) mudAt = 0; }
+    if (mudAt > 0) { mudAt += 11 * dt; for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283 + Math.sin(i * 7) * 0.04, q = mudAt + Math.sin(i * 3.7 + T0 * 9) * 0.7, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(x) > 98 || Math.abs(z) > 98) continue; draw_(mesh.mud, chain(trans(x, window.voxSurf(H.L, x, z) - 0.1, z), ry(-a + i), scale(1, 0.8 + Math.sin(T0 * 12 + i) * 0.25, 1))); } if (mudAt > 88) mudAt = 0; }
     draw_(mesh.flag, chain(trans(H.home[0], H.home[1], H.home[2])));
     /* supply drops: crates on parachutes, peels and traps, decoys that look like the real thing */
-    for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : b.gold ? mesh.crateL : mesh.crateC, at); if (b.gold && Math.random() < dt * 12) burst([b.pos[0], b.pos[1] + 1.2, b.pos[2]], 2, 'spark', 2, 5, 0.6); if (k < 1) draw_(mesh.chute, at); }
+    for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = (k >= 1 ? up(b.pos)[1] : b.pos[1]) + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : b.gold ? mesh.crateL : mesh.crateC, at); if (b.gold && Math.random() < dt * 12) burst([b.pos[0], b.pos[1] + 1.2, b.pos[2]], 2, 'spark', 2, 5, 0.6); if (k < 1) draw_(mesh.chute, at); }
     for (const t of H.things) {
-      const grow = Math.min(1, t.age * 3.5), [x, y, z] = t.pos;
+      const grow = Math.min(1, t.age * 3.5), [x, y, z] = up(t.pos);
       if (t.k === 'wall' || t.k === 'tower' || t.k === 'rampart') draw_(t.k === 'rampart' ? mesh.stone : mesh.slab, chain(trans(x, y - 0.1, z), scale(t.w, t.h * grow + 0.1, t.d)));
       else if (mesh.THINGS[t.k] && t.k !== 'dome' && t.k !== 'smoke') { const flat = ['turret', 'eye', 'magnet'].includes(t.k) ? 1 : t.k === 'bomb' ? t.r * 0.4 * (1 + Math.sin(t.age * 22) * 0.07) : t.k === 'cage' ? t.r : t.r; const tall = ['turret', 'eye', 'magnet'].includes(t.k) ? 1 : t.k === 'bomb' || t.k === 'cage' ? flat : 1.6; draw_(mesh.THINGS[t.k], chain(trans(x, y + 0.02, z), ry(t.k === 'turret' ? Math.atan2(-(g.pos[2] - z), g.pos[0] - x) : t.k === 'eye' ? clock : 0), scale(flat * grow, tall * grow, flat * grow))); }
     }
-    for (const q of H.litter) draw_(q.kind === 'trap' ? mesh.trap : mesh.peel, chain(trans(q.pos[0], q.pos[1], q.pos[2]), ry(q.pos[0] * 3)));
+    for (const q of H.litter) draw_(q.kind === 'trap' ? mesh.trap : mesh.peel, chain(trans(...up(q.pos)), ry(q.pos[0] * 3)));
     for (let i = 0; i < H.decoys.length; i++) {
       const d = H.decoys[i], by = H.chimps[d.by] || H.chimps[0]; while (ghosts.length <= i) ghosts.push(newShown());
       shown = ghosts[i]; eyes = 3; paintChimp(by.look, by.pants);
@@ -1285,8 +1286,8 @@ window.HeistUI = (() => {
     shown = mine; eyes = view; paint();
     /* see-through things: warnings, rings, beams */
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    const alpha = a => gl.uniform1f(worldProg.u('uAlpha'), a), ground = (x, z) => Arena.height(H.L, x, z) + 0.14;
-    const under = (pos, r) => { const f = Arena.floorAt(H.L, pos[0], pos[2], pos[1] + 0.2); draw_(shadowDisc, chain(trans(pos[0], f.y + 0.09, pos[2]), scale(r, 1, r))); };
+    const alpha = a => gl.uniform1f(worldProg.u('uAlpha'), a), ground = (x, z) => Math.max(Arena.height(H.L, x, z), window.voxSurf(H.L, x, z)) + 0.14;
+    const under = (pos, r) => { const f = Arena.floorAt(H.L, pos[0], pos[2], pos[1] + 0.2); draw_(shadowDisc, chain(trans(pos[0], (f.flat ? f.y : Math.max(f.y, window.voxSurf(H.L, pos[0], pos[2]))) + 0.09, pos[2]), scale(r, 1, r))); };
     alpha(0.35); for (const o of others) if (o.c.state !== 'dead') under(o.c.G.p.pos, clamp(0.8 - (o.c.G.p.pos[1] - Arena.height(H.L, o.c.G.p.pos[0], o.c.G.p.pos[2])) * 0.03, 0.35, 0.8));
     under(gor.p.pos, 3.3); for (let i = 1; i < H.gorillas.length; i++) under(H.gorillas[i].pos, 3.3); alpha(1);
     if (H.mode === 'king') { alpha(0.55); draw_(mesh.rim, chain(trans(H.pile[0], H.pile[1] + 0.2, H.pile[2]), scale(Modes.KING_R, 1, Modes.KING_R))); alpha(1); }
