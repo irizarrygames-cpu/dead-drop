@@ -71,10 +71,15 @@ window.GAME = (() => {
       for (let k = 1; k < T.length; k++) {
         const y0 = T[k - 1].y - (k > 1 ? 0.4 : 3), y1 = T[k].y, rows = Math.max(2, Math.ceil((y1 - y0) / (fine < 1 ? 5 : 3))), rings = [], tint = Array.from({ length: seg }, () => 0.9 + R() * 0.2);
         for (let n = 0; n <= rows; n++) { const y = y0 + (y1 - y0) * n / rows; rings.push(Array.from({ length: seg }, (_, j) => { const q = wall(k, j) - 0.04 - (n === rows || n === 0 ? 0 : R() * 0.5); return [Math.cos(ang(j)) * q, y + (n && n < rows ? (R() - 0.5) * 1.2 : 0), Math.sin(ang(j)) * q]; })); }
-        skin(t, rings, (p, i, j) => shade(rockCol(p[1] + Math.sin(p[0] * 0.13) * 3 + Math.sin(p[2] * 0.11) * 3), tint[j] * (0.86 + 0.2 * Math.abs(Math.sin(k * 2.3 + i * 1.3)))), 2.2, p => [0, p[1], 0]);
+        skin(t, rings, (p, i, j) => shade(rockCol(p[1] + Math.sin(p[0] * 0.13) * 3 + Math.sin(p[2] * 0.11) * 3), tint[j] * (0.86 + 0.2 * Math.abs(Math.sin(k * 2.3 + i * 1.3))) * (Math.floor((p[1] + Math.sin(j * 0.35) * 1.3) / 2.7) % 2 ? 1.08 : 0.83)), 2.2, p => [0, p[1], 0]);
         /* the shelf on top, out to the lip */
         const inner = j => (k + 1 < T.length ? Math.max(1, wall(k + 1, j) - 0.6) : 0.5), shelf = [0, 0.5, 1].map(u => Array.from({ length: seg }, (_, j) => { const q = inner(j) + (wall(k, j) - 0.04 - inner(j)) * u; return [Math.cos(ang(j)) * q, y1, Math.sin(ang(j)) * q]; }));
         skin(t, shelf, p => shade(zones[zoneOf(y1 - 4)].top, 0.95 + R() * 0.1), 2.2, p => [p[0], p[1] - 5, p[2]]);
+        /* cracks down the face, bushes clinging to it and growth spilling over the lip */
+        { const at = (a, y, out) => { const q = Arena.wallAt(T[k], a) + out; return [Math.cos(a) * q, y, Math.sin(a) * q]; };
+          for (let i = 0; i < of(30); i++) { let a = R() * 6.283, y = y1 - 1 - R() * 3; const q = Math.max(12, Arena.wallAt(T[k], a)); for (let n = 0; n < 4; n++) { const b = a + (R() - 0.5) * 1.6 / q, h = Math.max(y0 + 1, y - 1.5 - R() * 2); t.limb(at(a, y, 0.02), at(b, h, 0.02), 0.13 - n * 0.02, 0.11 - n * 0.02, shade(rockCol(y), 0.45), 0, 4); a = b; y = h; } }
+          for (let i = 0; i < of(16); i++) { const a = R() * 6.283, y = y0 + 2 + R() * Math.max(1, y1 - y0 - 4), c = at(a, y, 0.15); for (let n = 0; n < 3; n++) t.blob([c[0] + R() - 0.5, c[1] + R() * 0.5, c[2] + R() - 0.5], [0.55, 0.34, 0.55], leafAt(y, n % 2), 3, 6, 4, 0.3, R); }
+          if (y1 < Arena.ZONES[1]) for (let i = 0; i < of(18); i++) { const a = R() * 6.283; let y = y1 + 0.1; for (let n = 0, many = 2 + R() * 4; n < many; n++, y -= 0.75) t.blob(at(a + Math.sin(n * 2) * 0.004, y, 0.12), [0.34 - n * 0.03, 0.46, 0.2], leafAt(y1 - 4, n % 2), 3, 5, 4); } }
         /* tufts, pebbles and icicles about the lip */
         for (let i = 0; i < of(34); i++) { const a = R() * 6.283, q = Arena.wallAt(T[k], a) - 0.4 - R() * 1.6, x = Math.cos(a) * q, z = Math.sin(a) * q;
           if (i % 3 === 0 && y1 > Arena.ZONES[2]) t.limb([x + Math.cos(a) * 0.9, y1 - 0.2, z + Math.sin(a) * 0.9], [x + Math.cos(a) * 0.9, y1 - 1.6 - R() * 2.5, z + Math.sin(a) * 0.9], 0.3, 0.03, [0.78, 0.9, 1], 0, 6);
@@ -162,6 +167,26 @@ window.GAME = (() => {
   const chestLid = part(s => { s.box([0, 0.14, -0.425], [1.3, 0.28, 0.85], [0.62, 0.38, 0.15], 0); s.box([0, 0.34, -0.425], [1.3, 0.14, 0.55], [0.66, 0.41, 0.17], 0); for (const x of [-0.46, 0.46]) { s.box([x, 0.15, -0.425], [0.16, 0.32, 0.9], [1, 0.76, 0.12], 0); s.box([x, 0.36, -0.425], [0.16, 0.13, 0.6], [1, 0.76, 0.12], 0); } });
   const gleam = part(s => s.box([0, 0, 0], [1.05, 0.05, 0.6], [1, 0.9, 0.35], 4));
   const opened = new Map();
+  /* special rock: glowing gold holds, green moss to race up, cracked slabs that give way */
+  const goldHold = part(s => { for (const [x, y, q] of [[-0.55, 0.5, 0.3], [0.45, 0.95, 0.34], [-0.15, 1.45, 0.26], [0.55, 0.15, 0.22]]) { s.blob([x, y, 0.1], [q, q * 0.75, q], [1, 0.82, 0.12], 5, 7, 5); s.blob([x - 0.08, y + 0.08, 0.3], [q * 0.35, q * 0.3, q * 0.2], [1, 0.98, 0.7], 5, 6, 4); } });
+  const mossBit = part(s => { for (let i = 0; i < 14; i++) { const x = Math.sin(i * 12.9) * 1.25, y = (i / 14) * 2, q = 0.34 + Math.abs(Math.sin(i * 7.7)) * 0.3; s.blob([x, y, 0], [q, q * 0.8, 0.2], i % 3 ? [0.3, 0.72, 0.16] : [0.55, 0.9, 0.2], 3, 6, 4); } for (const x of [-0.7, 0.2, 0.9]) s.limb([x, 0, 0.08], [x + 0.2, 2, 0.08], 0.07, 0.07, [0.18, 0.45, 0.12], 0, 5); });
+  const crackBit = part(s => { const dark = [0.06, 0.03, 0.04], pale = [1, 0.9, 0.66];
+    /* loose lumps of pale rotten stone, with splits running every way between them */
+    for (const [x, y, w, h] of [[-1.15, 0.45, 0.75, 0.55], [0.05, 0.3, 0.62, 0.42], [1.1, 0.55, 0.7, 0.6], [-0.55, 1.25, 0.8, 0.5], [0.7, 1.4, 0.72, 0.5], [-1.35, 1.65, 0.45, 0.4], [0.05, 1.85, 0.6, 0.36], [1.4, 1.7, 0.42, 0.38]]) s.blob([x, y, -0.02], [w, h, 0.2], [0.27 + x * 0.025, 0.25 + x * 0.02, 0.27], 2, 6, 4);
+    const run = pts => pts.slice(1).forEach((b, i) => { const a = pts[i], q = 0.085 - i * 0.012; s.limb([a[0], a[1], 0.22], [b[0], b[1], 0.22], q, q - 0.015, dark, 0, 5); s.limb([a[0] + 0.07, a[1] - 0.05, 0.19], [b[0] + 0.07, b[1] - 0.05, 0.19], 0.045, 0.032, pale, 4, 4); });
+    run([[0, 1.05], [-0.5, 0.75], [-0.6, 0.3], [-1.1, 0.02]]); run([[0, 1.05], [0.55, 0.85], [0.6, 0.35], [1.0, 0.0]]); run([[0, 1.05], [0.12, 1.45], [-0.25, 1.7], [-0.15, 2.05]]);
+    run([[-0.5, 0.75], [-1.05, 0.95], [-1.65, 0.85]]); run([[0.55, 0.85], [1.15, 1.15], [1.75, 1.05]]); run([[0.12, 1.45], [0.65, 1.95]]);
+    for (const [x, y, q] of [[-0.3, 0.05, 0.16], [0.35, 1.15, 0.13], [-1.0, 1.35, 0.14], [1.2, 0.15, 0.17]]) s.blob([x, y, 0.22], [q, q * 0.7, q * 0.6], [0.3, 0.22, 0.2], 2, 5, 4); });
+  function patches(eye) {
+    const L = G.L;
+    for (const q of L.patches || []) {
+      const r = Arena.wallAt(L.tiers[q.k], q.a), x = Math.cos(q.a) * r, z = Math.sin(q.a) * r; if (Math.hypot(x - eye[0], (q.y0 + q.y1) / 2 - eye[1], z - eye[2]) > 110 || q.gone > G.t) continue;
+      const put = (mesh, y, sx, sy) => window.drawMesh(mesh, chain(trans(Math.cos(q.a) * (r + 0.12), y, Math.sin(q.a) * (r + 0.12)), ry(Math.atan2(Math.cos(q.a), Math.sin(q.a))), scale(sx, sy, 1)));
+      if (q.kind === 'gold') { const beat = 1 + Math.sin(clockNow * 5 + q.a * 9) * 0.08; put(goldHold, q.y0, beat, beat); }
+      else if (q.kind === 'moss') for (let y = q.y0; y < q.y1 - 0.5; y += 2) put(mossBit, y, 1, Math.min(1, (q.y1 - y) / 2));
+      else { const shaking = G.p.crackQ === q ? Math.sin(clockNow * 70) * 0.06 : 0; for (let y = q.y0, n = 0; y < q.y1 - 0.5; y += 2, n++) put(crackBit, y + shaking, n % 2 ? -1.1 : 0.95, Math.min(1, (q.y1 - y) / 2)); }
+    }
+  }
   function loot(eye) {
     for (const it of M.items) { if (Math.hypot(it.x - eye[0], it.y - eye[1], it.z - eye[2]) > 130) continue; const key = it.x + ',' + it.z, at = chain(trans(it.x, it.y, it.z), ry(Math.atan2(-it.x, -it.z) + Math.sin(it.x * 3) * 0.5));
       if (it.back > 0) { if (!opened.has(key)) opened.set(key, clockNow); } else opened.delete(key);
@@ -388,6 +413,12 @@ window.GAME = (() => {
     if (!M || meG !== G) return;
     if (playing && G.events.some(e => e.k === 'pad')) sound('boing');
     const me = M.chimps[0], p = me.p;
+    if (!attract && playing) for (const e of G.events) {
+      if (e.k === 'lunge') { if (!net || net.host) Scramble.shake(M); sound('boing'); burstAt([p.pos[0], p.pos[1] + 0.4, p.pos[2]], 8, 'dust', 3, 1, 0.35); }
+      else if (e.k === 'hold') { sound('got'); message('GOLD HOLD: BREATH BACK!', 1.3); burstAt([p.pos[0], p.pos[1] + 1.2, p.pos[2]], 18, 'spark', 4, 5, 0.6); }
+      else if (e.k === 'creak') { sound('rock'); message('IT IS CRACKING! JUMP!', 0.9); }
+      else if (e.k === 'crumble') { sound('boom'); shake = Math.max(shake, 0.6); message('THE ROCK GAVE WAY!', 1.4); burstAt([p.pos[0], p.pos[1] + 1, p.pos[2]], 30, 'dust', 7, 3, 0.7); }
+    }
     if (attract) { p.vel[0] = p.vel[1] = p.vel[2] = 0; p.pos[0] = 185; p.pos[1] = 0; p.pos[2] = 0; G.events.length = 0; me.safe = 1e9; Scramble.step(M, dt); M.events.length = 0; if (M.over) { M.over = false; M.winner = -1; for (const c of M.chimps) if (c.i && c.p.pos[1] > Arena.TOP - 8) { const a = c.i * 0.7, q = Arena.wallAt(G.L.tiers[1], a) + 12; c.p.pos = [Math.cos(a) * q, 0, Math.sin(a) * q]; c.p.grounded = true; c.at = 0; c.seg = null; } } return; }
     if (!net && paused || !playing && !scene) return;
     if (intro && !scene) {          /* a swoop from the tip of the mountain down to you, while everyone waits for the start */
@@ -411,8 +442,11 @@ window.GAME = (() => {
       if (net && !net.host) { if (e.k === 'camp' && e.who === 0) { p.grip = 100; } if (e.k === 'camp' && e.who !== 0) continue; if (e.k === 'win') { M.winner = e.who; M.over = true; } }
       BS.on(e, M); if (window.Music && M.chimps[M.leader].p.pos[1] > 385) Music.mood('final');
       const who = e.who >= 0 ? M.chimps[e.who] : null, mine = e.who === 0, at = who ? who.p.pos : null, close = at ? Math.max(0, 1 - Math.hypot(at[0] - p.pos[0], at[1] - p.pos[1], at[2] - p.pos[2]) / 45) : 0;
-      if (e.k === 'go') { sound('go'); message('GO! FIRST TO THE BANANA', 2.5); }
-      else if (e.k === 'bonk') { if (mine) { sound('bonk'); shake = Math.max(shake, 0.6); message(e.by >= 0 ? M.chimps[e.by].name.toUpperCase() + ' GOT YOU!' : e.by === -2 ? 'HOT! HOT!' : 'ROCK!', 1.4); } else if (e.by === 0) { sound('bonk'); shake = Math.max(shake, 0.3); feed('You pushed ' + who.name + ' off!'); } else if (close > 0.7 && Math.random() < 0.3) sound('bonk'); if (at && close > 0.2) burstAt(at, 8, 'spark', 4, 5, 0.4); }
+      if (e.k === 'grabbed') { sound('bonk'); shake = Math.max(shake, 0.5); message(M.chimps[e.who].name.toUpperCase() + ' HAS YOUR LEG! JUMP TWICE OR PUSH!', 3); }
+      else if (e.k === 'letgo') { if (e.kicked) { sound('push'); message('SHOOK THEM OFF!', 1.2); } }
+      else if (e.k === 'throw') { if (e.who === 0) { sound('count'); message('COCONUT! MOVE!', 1.1); } }
+      else if (e.k === 'go') { sound('go'); message('GO! FIRST TO THE BANANA', 2.5); }
+      else if (e.k === 'bonk') { if (mine) { sound('bonk'); shake = Math.max(shake, 0.6); message(e.by >= 0 ? M.chimps[e.by].name.toUpperCase() + ' GOT YOU!' : e.by === -2 ? 'HOT! HOT!' : 'ROCK!', 1.4); } else if (e.by === 0) { sound('bonk'); shake = Math.max(shake, 0.3); message('BONK!', 0.8); feed('You pushed ' + who.name + ' off!'); } else if (close > 0.7 && Math.random() < 0.3) sound('bonk'); if (at && close > 0.2) burstAt(at, 8, 'spark', 4, 5, 0.4); }
       else if (e.k === 'push') { if (mine) { sound('push'); burstAt([p.pos[0] - Math.sin(yaw) * 2, p.pos[1] + 1, p.pos[2] - Math.cos(yaw) * 2], 14, 'white', 6, 2, 0.35); } }
       else if (e.k === 'rock') { if (Math.hypot(e.at[0] - p.pos[0], e.at[1] - p.pos[1], e.at[2] - p.pos[2]) < 30) sound('rock'); }
       else if (e.k === 'fell') { if (mine) { sound('fell'); message('YOU FELL ' + e.metres + ' m!', 2.5); shake = Math.max(shake, 0.7); } else if (e.metres > 120) feed(who.name + ' fell ' + e.metres + ' m'); }
@@ -467,7 +501,7 @@ window.GAME = (() => {
       }
     });
     shown = mine; eyes = view; paint();
-    loot(eye);
+    loot(eye); patches(eye);
     weather(eye);
     /* a long way down: streaks past your eyes and the air roaring */
     if (playing && !paused) { const q = G.p, fast = !q.grounded && !q.zip && !(M.chimps[0].balloon > 0) ? Math.max(0, Math.min(1, (-q.vel[1] - 22) / 22)) : 0; if (fast > 0) { rush = Math.max(rush, fast * 0.6); if (clockNow - whooshAt > 0.22) { whooshAt = clockNow; noise(0.34, 500 + fast * 900, 0.05 + fast * 0.09); } } ambience(q.pos[1]); }
@@ -551,7 +585,8 @@ window.GAME = (() => {
     if (!window.BS || BS.data.stats.matches >= 2 || M.t <= 0 || tipT > -1.2) return;
     const p = me.p, touch = document.body.classList.contains('touch'), say1 = (id, text) => { if (taught[id]) return false; taught[id] = 1; el.textContent = text; el.style.display = 'block'; tipT = 4.5; return true; };
     if (say1('go', touch ? 'Push the stick to run. Follow the yellow arrow and the gem.' : 'WASD to run, SHIFT to sprint. Follow the yellow arrow and the gem.')) return;
-    if (Math.hypot(p.pos[0], p.pos[2]) - G.L.spire.rad(p.pos[1], Math.atan2(p.pos[2], p.pos[0])) < 5 && say1('climb', 'Walk into the cliff and hold forward to climb. You can climb ANY rock.')) return;
+    if (Math.hypot(p.pos[0], p.pos[2]) - G.L.spire.rad(p.pos[1], Math.atan2(p.pos[2], p.pos[0])) < 5 && say1('climb', 'Walk into the cliff and hold forward to climb. While climbing, press JUMP to LUNGE.')) return;
+    if (p.climbing && say1('rock', 'GOLD rock gives your breath back. MOSS is fast. CRACKED rock breaks!')) return;
     if (p.pos[1] > 12 && say1('chest', 'Walk up to a chest to open it')) return;
     if (p.climbing && say1('grip', 'Climbing uses stamina (bottom left). Stand on a rock to get it back.')) return;
     if ((p.gripMax || 100) < 90 && say1('hurt', 'That fall hurt: less stamina until a MEDKIT or a campfire')) return;

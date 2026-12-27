@@ -1357,12 +1357,13 @@ function chaseCam(dt, p, dir, far) {
   const d = lookAlong(tilt); dir[0] = d[0]; dir[1] = d[1]; dir[2] = d[2];
   return { head, want: clearDist(head, times(d, -1), far) };
 }
+let climbBack = 0;
 function render(dt, p) {
   resize();
   const speed = Math.hypot(p.vel[0], p.vel[2]), dir = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
   camY = lerp(camY, p.pos[1], 1 - Math.exp(-(p.grounded ? 18 : p.climbing || p.mantle ? 6 : 10) * dt));
   let eye;
-  if (view === 3) { low = lerp(low, p.sliding ? 0.55 : 0, 1 - Math.exp(-7 * dt)); const chase = chaseCam(dt, p, dir, zoom + clamp((speed - 11) * 0.12, 0, 2.2)); camDist = chase.want < camDist ? chase.want : lerp(camDist, chase.want, 1 - Math.exp(-6 * dt)); eye = add(chase.head, times(dir, -camDist)); }
+  if (view === 3) { low = lerp(low, p.sliding ? 0.55 : 0, 1 - Math.exp(-7 * dt)); climbBack = lerp(climbBack, p.climbing || p.mantle ? 2.8 : 0, 1 - Math.exp(-3 * dt)); const chase = chaseCam(dt, p, dir, zoom + climbBack + clamp((speed - 11) * 0.12, 0, 2.2)); camDist = chase.want < camDist ? chase.want : lerp(camDist, chase.want, 1 - Math.exp(-6 * dt)); eye = add(chase.head, times(dir, -camDist)); }
   else {
     camDist = 0; eye = [p.pos[0], p.pos[1] + (p.sliding ? 1.3 : 1.75), p.pos[2]];
     const n = p.climbing && p.wall ? p.wall.n : [0, 0]; fpBack = lerp(fpBack, p.climbing ? 0.55 : 0, 1 - Math.exp(-10 * dt));

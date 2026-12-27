@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const HALF = 270, CELL = 3, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 2.4, reach: 1.35, pulls: 2.3, grip: 100, drain: 5.5, hang: 3, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.56, rollV: 18, rollCool: 0.22, slideTurn: 3.2, tick: 1 / 120 };
+const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 2.4, reach: 1.35, pulls: 2.3, grip: 100, drain: 5.5, hang: 3, kickCost: 10, lungeT: 0.3, lungeCost: 20, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.56, rollV: 18, rollCool: 0.22, slideTurn: 3.2, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
@@ -331,6 +331,7 @@ function fling(G, vx, vy, vz, time) { const p = G.p; p.vel = [vx, vy, vz]; p.hur
    at tiers[k].y and it stands out tiers[k].r[...] metres, by bearing. tiers[0] is the ground */
 const TOP = 300, CAP = 14, TIERS = 15, WIDE = 150, SEG = 144, ZONES = [80, 160, 240];
 const base = y => CAP + (WIDE - CAP) * clamp(1 - y / TOP, 0, 1);
+function patchAt(L, k, pos, t) { const a = Math.atan2(pos[2], pos[0]), r = Math.hypot(pos[0], pos[2]), y = pos[1] + 0.9; return L.patches.find(q => q.k === k && q.gone <= t && y > q.y0 && y < q.y1 && Math.abs(Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a))) * r < q.w) || null; }
 function wallAt(tier, a) { const t = ((a / 6.283185307 % 1) + 1) % 1 * SEG, i = t | 0, f = t - i; return tier.r[i % SEG] * (1 - f) + tier.r[(i + 1) % SEG] * f; }
 /* the cliff that is beside you at this height (none once you are above the summit) */
 function tierOf(L, y) { const T = L.tiers; for (let k = 1; k < T.length; k++) if (T[k].y > y + 0.45) return k; return 0; }
@@ -389,6 +390,11 @@ function peakMap(seed) {
   for (let k = 1; k <= TIERS; k++) for (let i = 0; i < (k > 11 ? 2 : 4); i++) L.vines.push({ k, a: rand(0, 6.283) });
   for (let k = 1; k < TIERS - 1; k++) { if (T[k].y > ZONES[1] + 4 && T[k].y < ZONES[2] - 4) for (let i = 0, made = 0; i < 30 && made < 4; i++) { const a = rand(0, 6.283), lo = at(k + 1, a) + 1.6, hi = at(k, a) - 1.6; if (hi <= lo) continue; const q = rand(lo, hi), x = snap(Math.cos(a) * q), z = snap(Math.sin(a) * q); if (nearCamp(x, T[k].y, z)) continue; L.vents.push({ x, y: T[k].y, z, at: snap(rand(0, 7)) }); made++; }
     if (T[k].y < ZONES[0] - 10) for (let i = 0, made = 0; i < 30 && made < 2; i++) { const a = rand(0, 6.283), gap = at(k, a) - at(k + 1, a); if (gap < 4) continue; const q = at(k + 1, a) + Math.min(2.6, gap - 1.4), up = at(k + 1, a) - 1.6, x = snap(Math.cos(a) * q), z = snap(Math.sin(a) * q); L.pads.push({ x, y: T[k].y, z, to: [snap(Math.cos(a) * up), T[k + 1].y, snap(Math.sin(a) * up)] }); made++; } }
+  /* special rock on the cliffs: gold holds give your breath back, moss is quick going, cracked rock gives way */
+  { const Q = rng((seed || 1) + 77); L.patches = [];
+    for (let k = 1; k < TIERS; k++) { const lo = T[k - 1].y, hi = T[k].y, many = Math.max(8, Math.round(6.283 * at(k, 0) / 9)), s = Q() * 6.283;
+      for (let i = 0; i < many; i++) { const kind = ['gold', 'crack', 'moss', 'crack', 'gold'][(i + k) % 5], a = snap(s + i / many * 6.283 + (Q() - 0.5) * 0.04), high = hi - lo, tall = kind === 'moss' ? high * (0.55 + Q() * 0.3) : kind === 'crack' ? 3.5 + Q() * 2.5 : 1.8, y0 = snap(lo + 2 + Q() * Math.max(0.5, high - tall - 3));
+        L.patches.push({ k, a, kind, y0, y1: snap(Math.min(hi - 0.5, y0 + tall)), w: kind === 'gold' ? 1.1 : kind === 'moss' ? 1.5 : 2.1, gone: 0 }); } } }
   /* jungle round the foot */
   for (let i = 0; i < 300; i++) { const t = rand(0, 6.283), q = rand(196, 262), x = Math.cos(t) * q, z = Math.sin(t) * q, gy = height(L, x, z), giant = i % 23 === 0, h = giant ? rand(16, 24) : rand(5, 10), r = giant ? rand(1.4, 1.9) : rand(0.5, 0.85); L.cyls.push({ x, z, r, y0: gy - 2, y1: gy + h }); L.discs.push({ x, z, r: giant ? rand(6, 8) : rand(2, 3.4), y: gy + h + 0.6, depth: 1.4 }); }
   return L;
@@ -431,6 +437,7 @@ function step(G, inp, dt) {
   const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0);
   let wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0); let wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; wl = 1; }
   p.buffer = jumpP ? M.buffer : Math.max(0, p.buffer - dt);
+  p.lungeCool = Math.max(0, (p.lungeCool || 0) - dt); if (!p.climbing) p.lunge = 0;
   p.noGrab = Math.max(0, p.noGrab - dt); p.lock = Math.max(0, p.lock - dt); p.boostCool = Math.max(0, p.boostCool - dt); p.turn = 0; p.flip = Math.max(0, p.flip - dt);
 
   /* hauling yourself over the edge: up on your arms, then a knee over */
@@ -474,12 +481,13 @@ function step(G, inp, dt) {
       const was = p.pull % 1; p.pull += M.pulls * (tired ? 0.65 : 1) * (inp.sprint ? 1.35 : 1) * dt; const k = p.pull % 1;
       if (was < 0.35 && k >= 0.35) say('pull', { tired });
       const heave = 0.35 + (k < 0.35 ? 0 : Math.sin((k - 0.35) / 0.65 * Math.PI) * 1.57);      /* surges with each pull, never stops dead; averages 1 */
-      if (into > 0.25) v[1] = M.climb * heave * (tired ? 0.8 : 1) * (inp.sprint ? 1.3 : 1) * (p.climbMul || 1) * (w.spire ? 1.4 : 1);          /* a great cliff goes quicker, and tires you less */
+      if (into > 0.25) v[1] = M.climb * (p.moss ? 1.8 : 1) * (p.grabbed ? 0.4 : 1) * heave * (tired ? 0.8 : 1) * (inp.sprint ? 1.3 : 1) * (p.climbMul || 1) * (w.spire ? 1.4 : 1);          /* a great cliff goes quicker, and tires you less */
       v[0] += -w.n[1] * along * 3 * heave; v[2] += w.n[0] * along * 3 * heave;
     } else if (into < -0.6) v[1] = -4;
-    const before = p.grip; p.grip -= (moving ? M.drain * (inp.sprint ? 1.7 : 1) : into < -0.6 ? 2 : M.hang) * (w.spire ? 0.72 : 1) * dt;
+    const before = p.grip; p.grip -= (moving ? M.drain * (inp.sprint ? 1.7 : 1) : into < -0.6 ? 2 : M.hang) * (w.spire ? 0.72 : 1) * (p.moss ? 0.2 : 1) * (p.grabbed ? 2 : 1) * dt;
     if (before >= 28 && p.grip < 28) say('tired');
     p.face = Math.atan2(w.n[0], w.n[1]);
+    if (p.lunge > 0) { p.lunge -= dt; const k = Math.max(0, p.lunge / M.lungeT); v[1] = 3 + 12 * k; v[0] += -w.n[1] * p.lungeSide * 11 * k; v[2] += w.n[0] * p.lungeSide * 11 * k; p.pull += dt * 3.5; }
     if (p.grip <= 0 || slideP) { if (p.grip <= 0) { p.grip = 0; p.spent = true; say('slip'); } p.climbing = false; p.noGrab = 0.4; v[0] = w.n[0] * 2; v[2] = w.n[1] * 2; }
   } else if (p.roll > 0) {
     p.rollV = Math.max(M.run, p.rollV - 14 * dt); v[0] = p.rollDir[0] * p.rollV; v[2] = p.rollDir[1] * p.rollV;
@@ -507,7 +515,9 @@ function step(G, inp, dt) {
   }
 
   if (p.buffer > 0) {
-    if (p.climbing) {          /* kick off the wall */
+    if (p.climbing && (inp.mz || 0) >= 0) {          /* LUNGE: throw yourself up (or sideways) to the next hold. It costs breath */
+      if (p.lungeCool <= 0 && p.grip >= M.lungeCost) { p.lunge = M.lungeT; p.lungeCool = 0.9; p.grip -= M.lungeCost; p.lungeSide = inp.mx || 0; p.buffer = 0; p.crackT = 0; say('lunge'); }
+    } else if (p.climbing) {          /* holding back: kick off the wall */
       const n = p.wall.n; v[0] = n[0] * M.kickOut; v[2] = n[1] * M.kickOut; v[1] = M.kickUp; p.climbing = false; p.noGrab = 0.18; p.lock = 0.22; p.grip = Math.max(0, p.grip - M.kickCost); p.face = Math.atan2(-n[0], -n[1]); p.flip = 0.45; p.buffer = 0; say('kick');
     } else if (p.grounded || p.coyote > 0) { v[1] = (M.jump + (p.sliding ? 1.5 : 0)) * (p.jumpMul || 1); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; p.roll = 0; say('jump'); }
     else if (p.airT2 > 0 && !p.again) { v[1] = M.jump * (p.jumpMul || 1); p.again = true; p.buffer = 0; p.flip = 0.45; say('jump'); }
@@ -556,6 +566,13 @@ function step(G, inp, dt) {
   /* on the bare mountain your hands follow its shape, in and out */
   if (p.climbing && p.wall && p.wall.spire && L.tiers) { const a = Math.atan2(p.pos[2], p.pos[0]), want = wallAt(L.tiers[p.wall.k], a) + R - 0.02; p.pos[0] = Math.cos(a) * want; p.pos[2] = Math.sin(a) * want; const tier = L.tiers[p.wall.k], lean = (wallAt(tier, a + 0.02) - wallAt(tier, a - 0.02)) / (0.04 * want), ox = Math.cos(a) + Math.sin(a) * lean, oz = Math.sin(a) - Math.cos(a) * lean, m = Math.hypot(ox, oz) || 1; p.wall.n = [ox / m, oz / m]; }          /* square on to the rock as it really lies, bays and headlands included */
   if (p.climbing && p.wall) p.face = Math.atan2(p.wall.n[0], p.wall.n[1]);
+  /* what the rock under your hands is like */
+  { const q = p.climbing && p.wall && p.wall.spire && L.patches ? patchAt(L, p.wall.k, p.pos, G.t) : null;
+    p.moss = !!q && q.kind === 'moss';
+    if (q && q.kind === 'gold') { q.gone = G.t + 25; p.grip = p.gripMax || M.grip; p.lungeCool = 0; say('hold'); }
+    if (q && q.kind === 'crack') { if (p.crackQ !== q) { p.crackQ = q; p.crackT = 0; say('creak'); } p.crackT += dt;
+      if (p.crackT > 0.9) { q.gone = G.t + 16; p.crackQ = null; p.climbing = false; p.noGrab = 0.7; p.lunge = 0; v[0] = p.wall.n[0] * 4; v[2] = p.wall.n[1] * 4; v[1] = -2; say('crumble'); } }
+    else p.crackQ = null; }
   /* rising ground or a fresh hand-hold must not put your head up inside a ledge: you stop short of it instead */
   if (inp.hands && headIn(L, p.pos[0], p.pos[1], p.pos[2]) && !headIn(L, fromX, fromY, fromZ) && height(L, p.pos[0], p.pos[2]) >= height(L, fromX, fromZ)) {          /* downhill is always open: it is the way out */ noHigher(L, p.pos, fromX, fromZ); p.pos[1] = Math.max(fromY, height(L, p.pos[0], p.pos[2])); if (v[1] > 0) v[1] = 0; if (floorAt(L, fromX, fromZ, fromY).y > fromY - 0.05) p.grounded = true; }
 }

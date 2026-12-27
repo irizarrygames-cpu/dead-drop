@@ -100,10 +100,10 @@ function things(M, dt) {
   }
   for (let i = M.shots.length - 1; i >= 0; i--) {
     const s = M.shots[i]; s.t += dt; s.vy -= (s.kind === 'bomb' ? 24 : 7) * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-    const d = Math.hypot(s.x, s.z), wall = d < M.L.spire.rad(Math.max(0, s.y), Math.atan2(s.z, s.x)), floor = s.y < A.height(M.L, s.x, s.z) || M.L.boxes.some(b => s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1 && s.y > b.y0 && s.y < b.y1);
+    const d = Math.hypot(s.x, s.z), wall = (!s.soft || s.t > 0.5) && d < M.L.spire.rad(Math.max(0, s.y), Math.atan2(s.z, s.x)), floor = s.y < A.height(M.L, s.x, s.z) || M.L.boxes.some(b => s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1 && s.y > b.y0 && s.y < b.y1);
     const hit = M.chimps.find(o => o.i !== s.by && o.safe <= 0 && Math.abs(o.p.pos[0] - s.x) < 1.3 && Math.abs(o.p.pos[2] - s.z) < 1.3 && Math.abs(o.p.pos[1] + 1 - s.y) < 1.5);
     if (s.kind === 'bomb') { if (hit || s.t > 1.5 || wall || floor) { boom(M, s); M.shots.splice(i, 1); } continue; }
-    if (hit) { const v = Math.hypot(s.vx, s.vz) || 1; knock(M, hit, s.vx / v, s.vz / v, 13, 15, 9); say(M, 'bonk', { who: hit.i, by: s.by }); }
+    if (hit) { const v = Math.hypot(s.vx, s.vz) || 1; knock(M, hit, s.vx / v, s.vz / v, s.soft ? 5 : 13, s.soft ? 7 : 15, s.soft ? 6 : 9); say(M, 'bonk', { who: hit.i, by: s.by }); }
     if (hit || wall || floor || s.t > 2.5) M.shots.splice(i, 1);
   }
   for (let i = M.peels.length - 1; i >= 0; i--) {
@@ -136,7 +136,9 @@ function facing(tier, a, q) { const lean = (A.wallAt(tier, a + 0.02) - A.wallAt(
 function plan(M, c) {
   const L = M.L, T = L.tiers, p = c.p.pos, k = c.at = shelfAt(M, p), n = k + 1, have = Math.atan2(p[2], p[0]), r = Math.hypot(p[0], p[2]);
   if (n >= T.length) { const d = Math.hypot(p[0], p[2]); c.seg = { kind: 'hop', a: p.slice(), b: [0, A.TOP, 0], t: 0, dur: Math.max(0.2, d / c.speed), up: 0.8 }; return; }          /* up there: straight for the banana */
-  const a = have + (M.R() - 0.5) * 0.5, wall = A.wallAt(T[n], a) + A.R - 0.02, foot = around(wall, a, T[k].y), high = T[n].y - p[1];
+  /* every fourth one sticks near you: there is always somebody to shove */
+  const mine = M.chimps[0].p.pos, toward = c.i % 4 === 0 && mine[1] > 6 ? Math.atan2(Math.sin(Math.atan2(mine[2], mine[0]) - have), Math.cos(Math.atan2(mine[2], mine[0]) - have)) : 0;
+  const a = have + clamp(toward, -0.45, 0.45) + (M.R() - 0.5) * (toward ? 0.12 : 0.5), wall = A.wallAt(T[n], a) + A.R - 0.02, foot = around(wall, a, T[k].y), high = T[n].y - p[1];
   const top = { kind: 'over', a: around(wall, a, T[n].y - 0.6), b: around(Math.max(2, wall - 1.9), a, T[n].y), t: 0, dur: 0.4, land: n };
   const up = { kind: 'climb', a: foot, b: around(wall, a, T[n].y - 0.6), n: facing(T[n], a, wall), top: T[n].y, t: 0, dur: Math.max(0.4, high / c.climb), next: top };
   c.seg = { kind: 'run', from: [have, r, p[1]], to: [a, wall, T[k].y], tier: n, a: p.slice(), b: foot, t: 0, dur: Math.max(0.2, Math.hypot(foot[0] - p[0], foot[2] - p[2]) / c.speed), next: up };
@@ -159,8 +161,11 @@ function fallen(M, c) { const d = c.from - c.p.pos[1]; if (d > 25) say(M, 'fell'
 function move(M, c, dt) {
   const p = c.p;
   if (c.remote) { p.hurt = Math.max(0, p.hurt - dt); return; }
+  if (M.grab && M.grab.by === c.i) return;
   if (!p.grounded && !c.seg) return tumble(M, c, dt);
   if (M.t < 0) return;
+  /* once you are really climbing, the race stays round you: the ones far ahead dawdle, the ones far behind hurry */
+  { const me = M.chimps[0]; if (me.high > 12) { const gap = p.pos[1] - me.p.pos[1]; dt *= gap > 28 ? 0.72 : gap > 12 ? 0.9 : gap < -30 ? 3.8 : gap < -14 ? 3 : gap < -4 ? 2.2 : c.i % 4 === 0 && gap < 4 ? 1.6 : 1; } }
   if (!c.seg) { c.wait -= dt; if (c.wait > 0) { p.vel = [0, 0, 0]; return; } plan(M, c); }
   const s = c.seg; s.t += dt; const k = Math.min(1, s.t / s.dur), was = p.pos.slice();
   p.climbing = s.kind === 'climb';
@@ -255,6 +260,39 @@ function rocks(M, dt) {
   }
 }
 
+/* one of them jumps on your legs while you climb. Jump (lunge) twice or push to shake them off */
+function release(M, kicked) {
+  const g = M.grab; if (!g) return; M.grab = null; M.grabCool = 9; const me = M.chimps[0], c = M.chimps[g.by]; me.p.grabbed = false;
+  if (c.seg !== null || c.p.hurt <= 0) { const d = Math.hypot(c.p.pos[0], c.p.pos[2]) || 1; c.seg = null; c.safe = 4; c.p.climbing = false; c.p.grounded = false; c.p.hurt = 1; c.p.vel = [c.p.pos[0] / d * 7, kicked ? 4 : 0, c.p.pos[2] / d * 7]; c.from = c.p.pos[1]; }
+  say(M, 'letgo', { who: g.by, kicked: !!kicked });
+}
+function shake(M) { if (M.grab && ++M.grab.kicks >= 2) release(M, true); }
+function grabs(M, dt) {
+  const me = M.chimps[0], p = me.p; M.grabCool = Math.max(0, (M.grabCool === undefined ? 8 : M.grabCool) - dt);
+  if (M.grab) {
+    const c = M.chimps[M.grab.by], g = M.grab; g.t += dt;
+    if (!p.climbing && !p.mantle || me.shield > 0 || p.hurt > 0 || c.p.hurt > 0 || g.t > 4.5) return release(M, false);
+    const n = p.wall ? p.wall.n : [0, 0], k = Math.min(1, g.t / 0.3), want = [p.pos[0] + n[0] * 0.35, p.pos[1] - 1.25, p.pos[2] + n[1] * 0.35];
+    c.p.pos = g.from.map((v, i) => v + (want[i] - v) * k); c.p.vel = [0, 0, 0]; c.p.face = p.face; c.p.climbing = true; c.p.grounded = false; c.p.wall = p.wall; c.p.pull = (c.p.pull || 0) + dt * 4; c.seg = null; p.grabbed = true;
+    return;
+  }
+  if (M.t < 15 || M.grabCool > 0 || !p.climbing || me.shield > 0 || me.safe > 0 || p.pos[1] < 8 || M.R() > dt * 1.6) return;
+  const c = M.chimps.find(o => o.i && !o.remote && o.p.hurt <= 0 && Math.abs(o.p.pos[1] - p.pos[1]) < 7 && Math.hypot(o.p.pos[0] - p.pos[0], o.p.pos[2] - p.pos[2]) < 8);
+  if (!c) return;
+  M.grab = { by: c.i, t: 0, kicks: 0, from: c.p.pos.slice() }; c.seg = null; say(M, 'grabbed', { who: c.i });
+}
+/* somebody up above takes aim with a coconut: you can see it coming, so move */
+function throwers(M, dt) {
+  M.nextThrow = (M.nextThrow === undefined ? 14 : M.nextThrow) - dt; if (M.nextThrow > 0 || M.t < 0) return;
+  M.nextThrow = 3.5 + M.R() * 4;
+  const people = M.chimps.filter(c => (!c.i || c.remote) && c.p.pos[1] > 8 && c.safe <= 0 && c.p.hurt <= 0); if (!people.length) return;
+  const to = people[M.R() * people.length | 0], q = to.p.pos;
+  const by = M.chimps.find(o => o.i && !o.remote && o.p.hurt <= 0 && o.p.pos[1] - q[1] > 3 && o.p.pos[1] - q[1] < 40 && Math.hypot(o.p.pos[0] - q[0], o.p.pos[2] - q[2]) < 34); if (!by) return;
+  const d = Math.hypot(q[0], q[2]) || 1, out = Math.max(d + 3, Math.hypot(by.p.pos[0], by.p.pos[2])), ba = Math.atan2(by.p.pos[2], by.p.pos[0]), from = [Math.cos(ba) * out, by.p.pos[1] + 1.4, Math.sin(ba) * out];
+  const aim = [q[0] + q[0] / d * 0.3 + (M.R() - 0.5) * 2, q[1] + 1, q[2] + q[2] / d * 0.3 + (M.R() - 0.5) * 2], t = clamp(Math.hypot(aim[0] - from[0], aim[1] - from[1], aim[2] - from[2]) / 22, 0.7, 1.8);
+  M.shots.push({ kind: 'coconut', soft: true, by: by.i, x: from[0], y: from[1], z: from[2], vx: (aim[0] - from[0]) / t, vy: (aim[1] - from[1]) / t + 3.5 * t, vz: (aim[2] - from[2]) / t, t: 0 });
+  say(M, 'throw', { who: to.i, by: by.i });
+}
 function win(M, i) { M.winner = i; M.over = true; say(M, 'win', { who: i }); }
 /* one step. Your own chimp has already been moved by the movement core */
 function step(M, dt) {
@@ -274,6 +312,8 @@ function step(M, dt) {
     if (o && M.R() < KEEN * M.keen) { const d = Math.hypot(o.p.pos[0] - q[0], o.p.pos[2] - q[2]) || 1; push(M, c, (o.p.pos[0] - q[0]) / d, (o.p.pos[2] - q[2]) / d); }
   }
   things(M, dt);
+  grabs(M, dt);
+  throwers(M, dt);
   hazards(M, dt);
   rocks(M, dt);
   let top = 0, most = -1e9; for (const c of M.chimps) { const h = c.p.pos[1]; if (h > most) { most = h; top = c.i; } } M.leader = top;
@@ -282,6 +322,6 @@ function step(M, dt) {
   if (M.t >= LIMIT) win(M, top);
 }
 
-const API = { mineOnly, tune: (k, r) => { KEEN = k; ROCKS = r; }, create, step, push, knock, use, target, ITEMS, shelfAt, COUNT, LIMIT, PUSH, REACH };
+const API = { shake, release, mineOnly, tune: (k, r) => { KEEN = k; ROCKS = r; }, create, step, push, knock, use, target, ITEMS, shelfAt, COUNT, LIMIT, PUSH, REACH };
 if (typeof module !== 'undefined') module.exports = API; else root.Scramble = API;
 })(typeof window !== 'undefined' ? window : globalThis);

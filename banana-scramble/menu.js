@@ -138,7 +138,7 @@ const PAGES = {
   },
   how: m => {
     const p = panel(m, 'HOW TO PLAY'), touch = document.body.classList.contains('touch');
-    for (const t of ['100 chimps. One mountain. One banana on the very tip. First one up eats it.', 'Cliffs, shelves and boulders in four zones, with campfires where each begins. Go up any way you like.', 'Climb ANYTHING: push into any rock, tree or the mountain itself. Watch your stamina: stand somewhere to get it back.', 'PUSH every 15 seconds. Grab items on the way and use them on whoever is ahead.', 'There is no net. Fall off and you can go all the way to the bottom.']) p.appendChild(el('p', '', t));
+    for (const t of ['100 chimps. One mountain. One banana on the very tip. First one up eats it.', 'Cliffs, shelves and boulders in four zones. Gold rock gives your breath back, moss is fast, cracked rock breaks. Chimps will grab your legs and throw coconuts.', 'Climb ANYTHING: push into any rock, tree or the mountain itself. Watch your stamina: stand somewhere to get it back.', 'PUSH every 15 seconds. Grab items on the way and use them on whoever is ahead.', 'There is no net. Fall off and you can go all the way to the bottom.']) p.appendChild(el('p', '', t));
     p.appendChild(el('p', 'keys', touch ? 'Stick to move (push far to sprint) · JUMP · PUSH · USE · drag to look' : 'WASD move · SHIFT sprint · SPACE jump · CLICK or F push · E use item · T show off · mouse to look · V camera · ESC pause. A game controller works too.'));
     p.appendChild(button("LET'S GO", 'go big', () => { if (Party.on) show('friends'); else play(); })); back(p);
   },
