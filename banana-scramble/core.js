@@ -270,6 +270,7 @@ const slopeAt = (L, x, z) => [(height(L, x + 0.6, z) - height(L, x - 0.6, z)) / 
 function floorAt(L, x, z, y) {
   let f = height(L, x, z), flat = false;
   for (const b of L.boxes) if (x > b.x0 - R * 0.6 && x < b.x1 + R * 0.6 && z > b.z0 - R * 0.6 && z < b.z1 + R * 0.6 && b.y1 <= y + 0.45 && b.y1 > f) { f = b.y1; flat = true; }
+  if (L.tiers) { const q = Math.hypot(x, z), b = Math.atan2(z, x); for (let k = L.tiers.length - 1; k > 0; k--) { const t = L.tiers[k]; if (t.y <= y + 0.45 && t.y > f && q < wallAt(t, b) + R * 0.6) { f = t.y; flat = true; break; } } }
   for (const d of L.discs) if (d.y <= y + 0.45 && d.y > f && Math.hypot(x - d.x, z - d.z) < d.r) { f = d.y; flat = true; }
   return { y: f, flat };
 }
@@ -283,11 +284,11 @@ function noHigher(L, p, x, z) {
 const roomAbove = (L, x, top, z) => !L.boxes.some(b => x > b.x0 - R + 0.05 && x < b.x1 + R - 0.05 && z > b.z0 - R + 0.05 && z < b.z1 + R - 0.05 && b.y0 < top + H && b.y1 > top + 0.45);
 /* push out of everything solid sideways; remembers the wall touched: normal and how high it goes */
 function pushOut(L, p, was) {          /* was: where he was an instant ago */
-  let wall = null; const [x, y, z] = p, hit = (nx, nz, top, arena) => { if (!wall || top > wall.top) wall = { n: [nx, nz], top, arena: !!arena }; };
+  let wall = null; const [x, y, z] = p, hit = (nx, nz, top, arena, spire, k) => { if (!wall || wall.spire && !spire || !spire && top > wall.top) wall = { n: [nx, nz], top, arena: !!arena, spire: !!spire, k }; };          /* a rock face beats the bare mountain */
   const lim = HALF - R;
   if (p[0] > lim) { p[0] = lim; hit(-1, 0, WALL, true); } if (p[0] < -lim) { p[0] = -lim; hit(1, 0, WALL, true); }
   if (p[2] > lim) { p[2] = lim; hit(0, -1, WALL, true); } if (p[2] < -lim) { p[2] = -lim; hit(0, 1, WALL, true); }
-  if (L.spire && y < L.spire.top - 6) {          /* (above that the summit cap is solid by itself) */ const d = Math.hypot(p[0], p[2]), min = L.spire.rad(y, Math.atan2(p[2], p[0])) + R; if (d < min) { const k = d > 1e-4 ? min / d : 1; p[0] = d > 1e-4 ? p[0] * k : min; p[2] *= k; } }
+  if (L.tiers) { const k = tierOf(L, y); if (k) { const d = Math.hypot(p[0], p[2]), ang = Math.atan2(p[2], p[0]), min = wallAt(L.tiers[k], ang) + R; if (d < min) { const nx = d > 1e-4 ? p[0] / d : 1, nz = d > 1e-4 ? p[2] / d : 0; p[0] = nx * min; p[2] = nz * min; hit(nx, nz, L.tiers[k].y, false, true, k); } } }
   for (const b of L.boxes) {
     if (y >= b.y1 - 0.05 || y + H <= b.y0) continue;
     /* dipping a little into the top you are landing on: that is a landing, not a reason to be thrown off the side */
@@ -325,123 +326,76 @@ function pushOut(L, p, was) {          /* was: where he was an instant ago */
 function newPlayer(pos) { return { pos: pos.slice(), vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, roll: 0, rollCool: 0, rollV: 0, rollDir: [0, -1], airRolled: false, rollHeld: false, hurt: 0 }; }
 /* knocked flying: no control for a moment */
 function fling(G, vx, vy, vz, time) { const p = G.p; p.vel = [vx, vy, vz]; p.hurt = time; p.grounded = false; p.coyote = 0; p.climbing = false; p.mantle = null; p.sliding = false; p.roll = 0; p.noGrab = time; p.pos[1] += 0.15; p.face = Math.atan2(vx, vz); }
-/* THE PEAK: a great crag of rock hundreds of metres high. Its sides bulge and bite in as they please, and three rough
-   ways of loose rocks wander up it, turning back on themselves. No safety net. rad(y, a) is how thick it is at a height
-   and a bearing */
-const TOP = 460, CAP = 12, WAYS = 3, ZONES = [115, 230, 345], WIDE = 0.48;          /* WIDE: how far to each side of its face a way strays (radians) */
-const base = y => CAP + 56 * Math.pow(clamp(1 - y / TOP, 0, 1), 0.92);
-function crag(R) {
-  const p = Array.from({ length: 6 }, () => R() * 6.283);
-  return (y, a) => { const k = clamp((TOP - 8 - y) / 40, 0, 1) * (3 + 5 * clamp(1 - y / TOP, 0, 1)); return base(y) + k * (Math.sin(a * 3 + p[0] + Math.sin(y * 0.021 + p[1]) * 1.6) * 0.62 + Math.sin(a * 5 + p[2] - y * 0.034) * 0.34 + Math.sin(a * 8 + p[3] + y * 0.09) * 0.14 + Math.sin(y * 0.055 + p[4] + a * 2) * 0.3); };
-}
-/* a mountain with no blocked face anywhere: roll until one comes up clean */
+/* THE MOUNTAIN: a broad pile of great cliffs, one on another, each with a flat shelf on top to walk about on, strewn
+   with boulders. No paths: you climb whatever you like, wherever you like. tiers[k] is the k-th cliff up: its top is
+   at tiers[k].y and it stands out tiers[k].r[...] metres, by bearing. tiers[0] is the ground */
+const TOP = 300, CAP = 14, TIERS = 15, WIDE = 150, SEG = 144, ZONES = [80, 160, 240];
+const base = y => CAP + (WIDE - CAP) * clamp(1 - y / TOP, 0, 1);
+function wallAt(tier, a) { const t = ((a / 6.283185307 % 1) + 1) % 1 * SEG, i = t | 0, f = t - i; return tier.r[i % SEG] * (1 - f) + tier.r[(i + 1) % SEG] * f; }
+/* the cliff that is beside you at this height (none once you are above the summit) */
+function tierOf(L, y) { const T = L.tiers; for (let k = 1; k < T.length; k++) if (T[k].y > y + 0.45) return k; return 0; }
 function peakMap(seed) {
-  let best = null;
-  for (let k = 0; k < 40; k++) { const L = rollPeak(seed + k * 7919, k === 39); if (L && (!best || L.blocked < best.blocked)) best = L; if (best && !best.blocked) break; }
-  best.seed = seed; return best;
-}
-function rollPeak(seed, last) {
-  const R = rng(seed * 7919 + 17), rand = (a, b) => a + R() * (b - a);
-  /* three great shoulders stand out between the climbing faces, each rising to a peak of its own, so it is a mountain
-     and not a chimney. They are part of the rock: rad says where it is, for your feet and for the picture alike */
-  const s0 = R() * 6.283, shoulders = [0, 1, 2].map(k => ({ a: s0 + (k + 0.5) * 6.283 / 3 + (R() - 0.5) * 0.2, out: 28 + R() * 26, high: 190 + R() * 190, wide: 0.45 + R() * 0.12 }));
-  const rough = crag(R), rad = (y, a) => { let r = rough(y, a); for (const q of shoulders) { if (y >= q.high) continue; const d = Math.abs(Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a))) / q.wide; if (d < 1) { const k = 1 - y / q.high; r += q.out * Math.pow(k, 0.55) * Math.pow(1 - d * d, 1.4) * (1 + Math.sin(y * 0.11 + q.a * 7) * 0.12); } } return r; };
-  const L = { seed, theme: 'jungle', map: 'jungle', mountain: true, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null, shape: 'mountain', marks: [], wonders: [], sights: [], pads: [], zips: [], vines: [], spire: { top: TOP, rad, shoulders }, route: [], starts: [] };
-  const lumps = Array.from({ length: 70 }, () => { const a = rand(0, 6.283), q = rand(175, 265); return { x: Math.cos(a) * q, z: Math.sin(a) * q, r: rand(16, 40), h: rand(5, 26) }; });
+  const R = rng(seed * 7919 + 17), rand = (a, b) => a + R() * (b - a), snap = v => Math.round(v * 100) / 100;          /* rounded: every screen builds the same mountain */
+  const L = { seed, theme: 'jungle', map: 'jungle', mountain: true, hills: new Float32Array((N + 1) * (N + 1)), boxes: [], cyls: [], discs: [], grav: 1, drag: 1, lava: null, water: null, shape: 'mountain', marks: [], wonders: [], sights: [], pads: [], zips: [], vines: [], tiers: [{ y: 0, r: null }], camps: [], vents: [], chests: [], trees: [] };
+  L.spire = { top: TOP, rad: (y, a) => { const k = tierOf(L, y); return k ? wallAt(L.tiers[k], a) : 0; } };
+  const lumps = Array.from({ length: 60 }, () => { const a = rand(0, 6.283), q = rand(215, 265); return { x: Math.cos(a) * q, z: Math.sin(a) * q, r: rand(16, 34), h: rand(6, 24) }; });
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-    const x = -HALF + i * CELL, z = -HALF + j * CELL, out = clamp((Math.hypot(x, z) - 150) / 30, 0, 1); let y = 0;
+    const x = -HALF + i * CELL, z = -HALF + j * CELL, out = clamp((Math.hypot(x, z) - 190) / 30, 0, 1); let y = 0;
     for (const b of lumps) { const q = Math.hypot(x - b.x, z - b.z) / b.r; if (q < 1) { const s = 1 - q * q; y += b.h * s * s; } }
     L.hills[j * (N + 1) + i] = clamp(y * out, 0, 60);
   }
   ease(L.hills);
-  /* would a rock here sit in another one's headroom? Level with it is fine, far above or below is fine */
-  /* rocks and climbing spaces are filed by height, so each new rock is only checked against its neighbours */
-  const file = () => { const bins = []; return { add(o, n) { const k = Math.max(0, o.y1 / 16 | 0); (bins[k] || (bins[k] = [])).push([o, n]); }, cut(n) { for (const l of bins) if (l) while (l.length && l[l.length - 1][1] >= n) l.pop(); }, some(y0, y1, test) { for (let k = Math.max(0, (y0 - 14) / 16 | 0), end = Math.max(0, (y1 + 14) / 16 | 0); k <= end; k++) { const l = bins[k]; if (l) for (let i = 0; i < l.length; i++) if (test(l[i][0], l[i][1])) return true; } return false; } }; };
-  const rocksBy = file(), colsBy = file();
-  const clash = (b, but, but2) => rocksBy.some(b.y0, b.y1, o => o !== but && o !== but2 && b.x0 < o.x1 + 0.7 && b.x1 > o.x0 - 0.7 && b.z0 < o.z1 + 0.7 && b.z1 > o.z0 - 0.7 && Math.abs(b.y1 - o.y1) > 0.45 && b.y0 < o.y1 + 3.7 && o.y0 < b.y1 + 3.7);
-  const cols = [], meets = (b, c) => b.x0 < c.x1 && b.x1 > c.x0 && b.z0 < c.z1 && b.z1 > c.z0 && b.y0 < c.y1 && b.y1 > c.y0 + 0.6;
-  /* a face to climb starts a step out from where you stand, or you would walk underneath it */
-  const apart = (c, p) => Math.max(Math.abs(c.x - p.x), Math.abs(c.z - p.z)) > c.half + p.half + 0.9;
-  /* near enough to make it from one to the other */
-  const within = (c, p) => Math.hypot(c.x - p.x, c.z - p.z) <= c.half + p.half + (c.kind === 'wall' || c.kind === 'gap' ? 6.5 : 5.3);
-  const column = (c, p) => { if (!p || c.y - p.y < 2.2) return null; const dx = p.x - c.x, dz = p.z - c.z, onX = Math.abs(dx) > Math.abs(dz), e = c.half + 1.1, x = c.x + (onX ? Math.sign(dx) * e : clamp(dx, -c.half * 0.5, c.half * 0.5)), z = c.z + (onX ? clamp(dz, -c.half * 0.5, c.half * 0.5) : Math.sign(dz) * e); return { x0: x - 1.3, x1: x + 1.3, z0: z - 1.3, z1: z + 1.3, y0: p.y, y1: c.y + 0.4 }; };
-  /* how far out a rock must sit so the mountain does not swallow the top of it */
-  const reachAt = (y, a, half, below) => { let m = 0; const w = (half + 2) / base(y); for (let i = -1; i <= 1; i += 0.5) for (const h of [-below, -below * 0.66, -below * 0.33, 0, 1.5, 3]) m = Math.max(m, rad(y + h, a + i * w)); return m; };
-  /* every screen must build the very same mountain, and their sums differ in the last decimal places: so round */
-  const snap = v => Math.round(v * 100) / 100;
-  const rock = (x, z, half, y, deep, kind) => ({ x0: x - half, x1: x + half, z0: z - half, z1: z + half, y0: y - deep, y1: y, kind: 'hidden', rock: kind });
-  const first = R() < 0.5 ? -1 : 1;
-  for (let way = 0; way < WAYS; way++) {
-    /* build it, look it over, and throw it away if any face on it is blocked */
-    const r0 = L.route.length, b0 = L.boxes.length, c0 = cols.length, starts0 = L.starts.length; let kept = null;
-    for (let attempt = 0; attempt < 30; attempt++) {
-    L.route.length = r0; L.boxes.length = b0; cols.length = c0; L.starts.length = starts0; rocksBy.cut(b0); colsBy.cut(c0);
-    let a = s0 + way * 6.283 / WAYS, y = 0, dir = first, prev = null, prevBox = null, n = 0; L.starts.push(a);
-    const add = (cand) => { const col = column(cand, prev); if (col) { colsBy.add(col, cols.length); cols.push(col); } const node = { x: cand.x, y: cand.y, z: cand.z, half: cand.half, kind: cand.kind, way, next: -1 }; if (prev) prev.next = L.route.length; else L.starts[way] = L.route.length; L.route.push(node); rocksBy.add(cand.box, L.boxes.length); L.boxes.push(cand.box); prev = node; prevBox = cand.box; a = cand.a; y = cand.y; n++; };
-    const make = (kind, rise, step, d, out) => {
-      const half = snap(kind === 'rest' ? 3.8 : kind === 'wall' ? rand(2.4, 2.8) : rand(2.1, 3)), y2 = snap(y + rise);
-      const a2 = a + d * (step + (prev && prev.half > 3.5 ? 1.5 : 0)) / (base(y2) + 4), q = snap(reachAt(y2, a2, half, Math.max(1, rise)) + half + 0.4 + out), x = snap(Math.cos(a2) * q), z = snap(Math.sin(a2) * q);
-      return { x, y: y2, z, a: a2, half, kind, step, box: rock(x, z, half, y2, kind === 'wall' ? Math.max(1.8, rise - 0.8) : rand(1.6, 2.1), kind) };
-    };
-    const off = c => !prev ? 0 : Math.hypot(c.x - prev.x, c.z - prev.z);
-    add(make('hop', 1.3, 0, dir, 0));
-    /* each way runs across its own face of the mountain, climbs a tall rock, and runs back over itself. Near the top all
-       three wind round the same way, which keeps them clear of each other */
-    /* each way keeps to its own face of the mountain and goes UP it, zigzagging as it likes: a few rocks to one side,
-       then back. Nothing ever goes round. A turn comes only off the top of a climb, and starts with another, so the
-       way back never hangs over the way there */
-    const home = a, lean = () => (a - home) * dir;
-    let run = 0, len = 1 + (R() * 3 | 0), camp = 0;
-    while (y < TOP - 16) {
-      const want = run >= len || lean() > WIDE, turn = want && prev.kind === 'wall';
-      if (turn) { dir = -dir; run = 0; len = 1 + (R() * 4 | 0); }
-      let got = null, spare = null;
-      for (let t = 0; t < 70 && !got; t++) {
-        const rest = (ZONES[camp] && y > ZONES[camp] - 3 || n % 19 === 18) && run > 0 && !want && t < 20;
-        const k = rest ? 'rest' : turn || (want && t < 50) || run === 0 ? 'wall' : R() < 0.45 ? 'wall' : R() < 0.2 ? 'gap' : 'hop';
-        const c = make(k, k === 'wall' ? rand(4.6, 7.4) : k === 'gap' ? rand(0.2, 0.7) : k === 'rest' ? 1 : rand(1, 1.8), k === 'wall' ? rand(6.6, 8.4) : k === 'gap' ? rand(8.4, 9.8) : k === 'rest' ? 7.4 : rand(6, 8), dir, t > 6 ? rand(0, 3.2) : R() * R() * 2.2);
-        const d = off(c), good = (k === 'wall' ? apart(c, prev) : d > c.half + prev.half - 0.8) && within(c, prev);
-        if (!spare || (good && !spare.good)) { spare = c; spare.good = good; }
-        const col = column(c, prev);
-        if (good && !clash(c.box, prevBox) && !colsBy.some(c.box.y0, c.box.y1, o => meets(c.box, o)) && !(col && rocksBy.some(col.y0, col.y1, o => o !== prevBox && meets(o, col)))) got = c;
-      }
-      add(got || spare); if (ZONES[camp] && y >= ZONES[camp] - 2) { prev.camp = true; camp++; } if (!got) L.tight = (L.tight || 0) + 1;
-      run++;
+  /* the cliffs: uneven heights, each outline pushed about into bays and headlands, and always set back from the one below */
+  const tall = Array.from({ length: TIERS }, () => rand(0.75, 1.3)), sum = tall.reduce((p, q) => p + q, 0); let y = 0, under = null;
+  for (let k = 0; k < TIERS; k++) {
+    y = k === TIERS - 1 ? TOP : snap(y + tall[k] / sum * TOP);
+    const mean = base(y - tall[k] / sum * TOP * 0.5) * (k === TIERS - 1 ? 1 : rand(0.92, 1.08)), p = [rand(0, 6.283), rand(0, 6.283), rand(0, 6.283), rand(0, 6.283)], rough = k === TIERS - 1 ? 0.04 : 0.17, r = new Float32Array(SEG);
+    for (let i = 0; i < SEG; i++) {
+      const a = i / SEG * 6.283185307, n = Math.sin(a * 2 + p[0]) * 0.5 + Math.sin(a * 3 + p[1]) * 0.35 + Math.sin(a * 5 + p[2]) * 0.25 + Math.sin(a * 9 + p[3]) * 0.12;
+      let q = k === TIERS - 1 ? CAP * (1 + n * rough) : mean * (1 + n * rough);
+      if (under) q = Math.min(q, under[i] - (k === TIERS - 1 ? 2.5 : 2.8));
+      r[i] = snap(Math.max(k === TIERS - 1 ? 11 : CAP + (TIERS - 1 - k) * 2.6, q));
     }
-    /* the last pitch: round to its own face of the summit, then straight up it */
-    const face = Math.round(home / 1.5708) * 1.5708, near = () => face + (a < face ? -0.36 : 0.36);
-    for (let guard = 0; (Math.abs(near() - a) > 0.1 || y < TOP - 12) && guard < 14; guard++) { const tall = y < TOP - 12, d = Math.sign(near() - a) || 1; add(make(tall ? 'wall' : 'hop', tall ? Math.min(6, TOP - 10 - y) : clamp(TOP - 10 - y, 0, 1.6), tall ? 7.6 : Math.max(5.6, Math.min(7, Math.abs(near() - a) * (base(y) + 4))), d, 0)); }
-    const q = CAP + 3.1, x = Math.round(Math.cos(face)) * q, z = Math.round(Math.sin(face)) * q, py = TOP - 4.6;
-    add({ x, y: py, z, a: face, half: 2.6, kind: 'wall', box: rock(x, z, 2.6, py, Math.max(3.5, py - y + 3), 'wall') });          /* reaches well down: no sailing underneath it */
-    let bad = 0;
-    for (let i = r0; i < L.route.length; i++) { const box = L.boxes[i], under = i > r0 ? L.boxes[i - 1] : null, col = i > r0 ? column(L.route[i], L.route[i - 1]) : null; if ((col && rocksBy.some(col.y0, col.y1, o => o !== box && o !== under && meets(o, col))) || clash(box, under, L.boxes[i + 1]) || colsBy.some(box.y0, box.y1, (o, n) => n < c0 && meets(box, o)) || i > r0 && L.route[i].y - L.route[i - 1].y > 2.2 && !apart(L.route[i], L.route[i - 1]) || i > r0 && !within(L.route[i], L.route[i - 1])) bad++; if (kept && bad >= kept.bad && bad > 0 && i > r0 + 60) break; }
-    if (!kept || bad < kept.bad) kept = { bad, route: L.route.slice(r0), boxes: L.boxes.slice(b0), cols: cols.slice(c0), start: L.starts[way] };
-    if (!bad) break;
-    }
-    L.route.length = r0; L.boxes.length = b0; cols.length = c0; rocksBy.cut(b0); colsBy.cut(c0); L.route.push(...kept.route); for (const o of kept.boxes) { rocksBy.add(o, L.boxes.length); L.boxes.push(o); } for (const o of kept.cols) { colsBy.add(o, cols.length); cols.push(o); } L.starts[way] = kept.start; L.blocked = (L.blocked || 0) + kept.bad;
-    if (kept.bad && !last) return null;          /* a way that will not come clean: throw the whole mountain back */
+    L.tiers.push({ y, r }); under = r;
   }
-  const top = L.route.length; for (let way = 0; way < WAYS; way++) { const end = way < WAYS - 1 ? L.starts[way + 1] - 1 : top - 1; L.route[end].next = top; }
-  L.boxes.push({ x0: -CAP, x1: CAP, z0: -CAP, z1: CAP, y0: TOP - 3.8, y1: TOP, kind: 'hidden', rock: 'summit' });
-  L.route.push({ x: 0, y: TOP, z: 0, half: CAP, kind: 'summit', way: 0, next: -1 });
-  /* what each zone has on it. Jungle: bouncy mushrooms under tall faces. Everywhere: some faces have a vine or a rope,
-     which is quicker to climb. Black rock: lava vents. Picked by counting, so they do not disturb the roll of the rocks */
-  L.vents = [];
-  L.route.forEach((w, i) => {
-    const to = L.route[w.next]; if (!to) return;
-    if (to.kind === 'wall' && (i * 7) % 10 < 3) to.vine = true;
-    const from = L.route.find(o => o.next === i), ahead = from && (to.x - w.x) * (w.x - from.x) + (to.z - w.z) * (w.z - from.z) > 0;          /* not where the way doubles back: there is rock overhead */
-    if (w.y < ZONES[0] - 8 && ahead && to.kind === 'wall' && to.y - w.y > 4.4 && i % 2 === 1) { const d = Math.hypot(to.x - w.x, to.z - w.z) || 1, q = Math.max(0, w.half - 1.6); const px = w.x - (to.x - w.x) / d * q * 0.4 - (to.z - w.z) / d * q, pz = w.z - (to.z - w.z) / d * q * 0.4 + (to.x - w.x) / d * q, up = Math.sqrt(72 * (to.y - w.y + 2.2)), air = up / 34 + Math.sqrt(4.4 / 40);
-      const pad = { x: px, y: w.y, z: pz, up, vx: (to.x - px) / air, vz: (to.z - pz) / air, on: i, to: [to.x, to.y, to.z] }; L.pads.push(pad); }          /* sprung up and over onto the top */
-    if (w.y > ZONES[1] + 6 && w.y < ZONES[2] - 6 && !w.camp && i % 6 === 2) { const out = Math.hypot(w.x, w.z) || 1; L.vents.push({ x: w.x + w.x / out * (w.half - 1), y: w.y, z: w.z + w.z / out * (w.half - 1), at: (i * 1.7) % 7 }); }
-  });
+  const T = L.tiers, at = (k, a) => wallAt(T[k], a), put = (x, z, q) => Math.round(q * 100) / 100;
+  const rock = (x, z, half, top, deep, kind) => ({ x0: snap(x - half), x1: snap(x + half), z0: snap(z - half), z1: snap(z + half), y0: snap(top - deep), y1: snap(top), kind: 'hidden', rock: kind });
+  const free = (b, gap) => L.boxes.every(o => b.x0 > o.x1 + gap || b.x1 < o.x0 - gap || b.z0 > o.z1 + gap || b.z1 < o.z0 - gap || b.y0 > o.y1 + 1 || o.y0 > b.y1 + 1);
+  /* campfires where each zone begins: on the first shelf up there, three of them round the mountain */
+  for (const edge of ZONES) { let k = 1; while (k < TIERS - 1 && T[k].y < edge - 6) k++; const s = rand(0, 6.283); for (let n = 0; n < 3; n++) { const a = s + n * 2.094, q = (at(k, a) + Math.max(at(k + 1, a), at(k, a) - 7)) / 2; L.camps.push({ x: snap(Math.cos(a) * q), y: T[k].y, z: snap(Math.sin(a) * q), k }); } }
+  const nearCamp = (x, y, z) => L.camps.some(c => Math.abs(c.y - y) < 8 && Math.hypot(c.x - x, c.z - z) < 7);
+  /* great boulders: heaped on the shelves against the next cliff, poking out of the faces as places to rest, and lying about the foot */
+  const boulder = (a, q, top, half, deep, gap) => { const x = Math.cos(a) * q, z = Math.sin(a) * q; if (nearCamp(x, top, z) || nearCamp(x, top - deep, z)) return null; const b = rock(x, z, half, top, deep, 'boulder'); if (!free(b, gap)) return null; L.boxes.push(b); return b; };
+  for (let k = 0; k < TIERS - 1; k++) {
+    const next = k + 1, high = T[next].y - T[k].y, round = 6.283 * (k ? at(k, 0) : at(1, 0) + 12);
+    for (let i = 0, made = 0, want = Math.round(round / (k ? 17 : 22)); i < want * 6 && made < want; i++) {          /* stepping stones at the foot of the cliff */
+      const a = rand(0, 6.283), half = snap(1.3 + R() * R() * 3.4), q = at(next, a) + half * rand(0.55, 1.15) + (k ? 0 : rand(0, 9)), h = snap(Math.min(high * 0.55, half * rand(0.9, 2)));
+      if (k && q + half > at(k, a) - 0.6) continue;
+      const b = boulder(a, q, T[k].y + h, half, h + 0.8, 1.2); if (!b) continue; made++;
+      if (half > 2.6 && R() < 0.3) tree(a, q, b.y1);
+    }
+    for (let i = 0, made = 0, want = Math.round(round / 34); i < want * 6 && made < want; i++) {          /* knobs on the face, part way up */
+      const a = rand(0, 6.283), half = snap(1.4 + R() * 1.6), q = at(next, a) + half * rand(0.25, 0.55), top = T[k].y + high * rand(0.35, 0.7);
+      if (boulder(a, q, top, half, snap(half * 1.1), 2.4)) made++;
+    }
+  }
+  function tree(a, q, ground) { const x = snap(Math.cos(a) * q), z = snap(Math.sin(a) * q), tall = snap(3 + R() * 4); if (nearCamp(x, ground, z)) return; L.cyls.push({ x, z, r: 0.34, y0: ground - 0.5, y1: ground + tall, mine: true }); L.discs.push({ x, z, r: 1.5, y: ground + tall + 0.4, depth: 1.2 }); L.trees.push({ x, z, y: ground, tall }); }
+  for (let k = 1; k < TIERS - 1; k++) for (let i = 0, made = 0; i < 40 && made < 5; i++) { const a = rand(0, 6.283), gap = at(k, a) - at(k + 1, a); if (gap < 4.5) continue; tree(a, at(k + 1, a) + rand(1.6, gap - 1.6), T[k].y); made++; }
+  /* chests: on the shelves and on top of boulders */
+  for (let k = 0; k < TIERS - 1; k++) { const many = k ? 4 : 10; for (let i = 0, made = 0; i < 80 && made < many; i++) { const a = rand(0, 6.283), lo = at(k + 1, a) + 1.4, hi = k ? at(k, a) - 1.4 : lo + 22; if (hi - lo < 0.6) continue; const q = rand(lo, hi), x = snap(Math.cos(a) * q), z = snap(Math.sin(a) * q); if (L.boxes.some(b => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1 && b.y1 > T[k].y - 0.5 && b.y0 < T[k].y + 2)) continue; L.chests.push({ x, y: T[k].y, z }); made++; } }
+  L.boxes.forEach((b, i) => { if (i % 6 === 3) L.chests.push({ x: (b.x0 + b.x1) / 2, y: b.y1, z: (b.z0 + b.z1) / 2 }); });
+  L.big = L.boxes;
+  /* ropes and vines hanging down some faces, lava vents on the third zone's shelves, springy mushrooms in the first */
+  for (let k = 1; k <= TIERS; k++) for (let i = 0; i < (k > 11 ? 2 : 4); i++) L.vines.push({ k, a: rand(0, 6.283) });
+  for (let k = 1; k < TIERS - 1; k++) { if (T[k].y > ZONES[1] + 4 && T[k].y < ZONES[2] - 4) for (let i = 0, made = 0; i < 30 && made < 4; i++) { const a = rand(0, 6.283), lo = at(k + 1, a) + 1.6, hi = at(k, a) - 1.6; if (hi <= lo) continue; const q = rand(lo, hi), x = snap(Math.cos(a) * q), z = snap(Math.sin(a) * q); if (nearCamp(x, T[k].y, z)) continue; L.vents.push({ x, y: T[k].y, z, at: snap(rand(0, 7)) }); made++; }
+    if (T[k].y < ZONES[0] - 10) for (let i = 0, made = 0; i < 30 && made < 2; i++) { const a = rand(0, 6.283), gap = at(k, a) - at(k + 1, a); if (gap < 4) continue; const q = at(k + 1, a) + Math.min(2.6, gap - 1.4), up = at(k + 1, a) - 1.6, x = snap(Math.cos(a) * q), z = snap(Math.sin(a) * q); L.pads.push({ x, y: T[k].y, z, to: [snap(Math.cos(a) * up), T[k + 1].y, snap(Math.sin(a) * up)] }); made++; } }
   /* jungle round the foot */
-  for (let i = 0; i < 380; i++) { const t = rand(0, 6.283), q = rand(152, 262), x = Math.cos(t) * q, z = Math.sin(t) * q, gy = height(L, x, z), giant = i % 23 === 0, h = giant ? rand(16, 24) : rand(5, 10), r = giant ? rand(1.4, 1.9) : rand(0.5, 0.85); L.cyls.push({ x, z, r, y0: gy - 2, y1: gy + h }); L.discs.push({ x, z, r: giant ? rand(6, 8) : rand(2, 3.4), y: gy + h + 0.6, depth: 1.4 }); }
+  for (let i = 0; i < 300; i++) { const t = rand(0, 6.283), q = rand(196, 262), x = Math.cos(t) * q, z = Math.sin(t) * q, gy = height(L, x, z), giant = i % 23 === 0, h = giant ? rand(16, 24) : rand(5, 10), r = giant ? rand(1.4, 1.9) : rand(0.5, 0.85); L.cyls.push({ x, z, r, y0: gy - 2, y1: gy + h }); L.discs.push({ x, z, r: giant ? rand(6, 8) : rand(2, 3.4), y: gy + h + 0.6, depth: 1.4 }); }
   return L;
 }
 function createGame(seed, theme) {
   const L = peakMap(seed || 1);
-  return { L, t: 0, events: [], p: newPlayer([80, 0, 0]) };
+  return { L, t: 0, events: [], p: newPlayer([WIDE + 25, 0, 0]) };
 }
 /* inp: mx mz (stick, forward is mz), yaw (camera), jump, slide */
 function step(G, inp, dt) {
@@ -520,10 +474,10 @@ function step(G, inp, dt) {
       const was = p.pull % 1; p.pull += M.pulls * (tired ? 0.65 : 1) * (inp.sprint ? 1.35 : 1) * dt; const k = p.pull % 1;
       if (was < 0.35 && k >= 0.35) say('pull', { tired });
       const heave = 0.35 + (k < 0.35 ? 0 : Math.sin((k - 0.35) / 0.65 * Math.PI) * 1.57);      /* surges with each pull, never stops dead; averages 1 */
-      if (into > 0.25) v[1] = M.climb * heave * (tired ? 0.8 : 1) * (inp.sprint ? 1.3 : 1) * (p.climbMul || 1);
+      if (into > 0.25) v[1] = M.climb * heave * (tired ? 0.8 : 1) * (inp.sprint ? 1.3 : 1) * (p.climbMul || 1) * (w.spire ? 1.4 : 1);          /* a great cliff goes quicker, and tires you less */
       v[0] += -w.n[1] * along * 3 * heave; v[2] += w.n[0] * along * 3 * heave;
     } else if (into < -0.6) v[1] = -4;
-    const before = p.grip; p.grip -= (moving ? M.drain * (inp.sprint ? 1.7 : 1) : into < -0.6 ? 2 : M.hang) * dt;
+    const before = p.grip; p.grip -= (moving ? M.drain * (inp.sprint ? 1.7 : 1) : into < -0.6 ? 2 : M.hang) * (w.spire ? 0.72 : 1) * dt;
     if (before >= 28 && p.grip < 28) say('tired');
     p.face = Math.atan2(w.n[0], w.n[1]);
     if (p.grip <= 0 || slideP) { if (p.grip <= 0) { p.grip = 0; p.spent = true; say('slip'); } p.climbing = false; p.noGrab = 0.4; v[0] = w.n[0] * 2; v[2] = w.n[1] * 2; }
@@ -579,26 +533,32 @@ function step(G, inp, dt) {
 
   if (L.lava !== null && p.pos[1] <= L.lava + 0.02 && height(L, p.pos[0], p.pos[2]) < L.lava) { p.pos[1] = L.lava + 0.02; v[1] = 19; p.grounded = false; p.climbing = false; p.sliding = false; p.airRolled = false; say('lava'); }          /* lava flings you back out */
 
-  if (p.grounded) { p.grip = Math.min(M.grip, p.grip + 90 * dt); p.spent = false; p.airRolled = false; if (!was && p.airT > 0.2) say('land', { v: fell }); p.climbing = false; p.coyote = M.coyote; p.airT = 0; }
+  if (p.grounded) { p.grip = Math.min(p.gripMax || M.grip, p.grip + 90 * dt); p.spent = false; p.airRolled = false; if (!was && p.airT > 0.2) say('land', { v: fell }); p.climbing = false; p.coyote = M.coyote; p.airT = 0; }
   else { p.coyote = Math.max(0, p.coyote - dt); p.airT += dt; if (was) p.coyote = M.coyote; }
 
   /* grab walls: jump at one, or run at it and keep pushing */
   if (wall) {
     const into = -(wx * wall.n[0] + wz * wall.n[1]);
     if (!p.climbing && p.roll <= 0 && !p.spent && p.noGrab <= 0 && into > 0.35 && wall.top > p.pos[1] + 1 && (!p.grounded || (p.stick += dt) > 0.08)) { p.climbing = true; p.wall = wall; p.grounded = false; p.sliding = false; v[1] = 0; p.pos[1] = Math.max(p.pos[1], floorAt(L, p.pos[0], p.pos[2], p.pos[1]).y + 0.35); p.pull = Math.floor(p.pull) + 0.02; say('grab'); }
-    else if (p.climbing) p.wall = wall;
+    else if (p.climbing && wall.n[0] * p.wall.n[0] + wall.n[1] * p.wall.n[1] > 0.5) p.wall = wall;          /* never flick round on to a side face */
     if (p.sliding && into <= 0.35) { const d = v[0] * wall.n[0] + v[2] * wall.n[1]; if (d < 0) { v[0] -= wall.n[0] * d; v[2] -= wall.n[1] * d; } }
   } else p.stick = 0;
+  /* a rock jutting out over your head is no dead end: reach up, take its edge and haul yourself on to it */
+  if (p.climbing && p.wall && p.wall.spire && inp.hands && L.big) { const over = L.big.find(b => b.y0 > p.pos[1] && b.y0 < p.pos[1] + H + 0.35 && b.y1 - p.pos[1] < 6 && p.pos[0] > b.x0 - R - 0.1 && p.pos[0] < b.x1 + R + 0.1 && p.pos[2] > b.z0 - R - 0.1 && p.pos[2] < b.z1 + R + 0.1);
+    if (over) { const n = p.wall.n.slice(); p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: 0.25 + 0.12 * (over.y1 - p.pos[1]), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: over.y1, n }; say('over'); } }
   if (p.climbing) {
     /* near the top: haul yourself over. The arena walls have no top you can get onto */
     if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena && inp.hands && !roomAbove(L, p.pos[0] - p.wall.n[0] * 1.15, p.wall.top, p.pos[2] - p.wall.n[1] * 1.15)) v[1] = 0;          /* something hangs over the top: no way up here */
     else if (p.pos[1] > p.wall.top - M.reach && !p.wall.arena) { p.climbing = false; p.noGrab = 0.4; p.mantle = { t: 0, time: 0.2 + 0.07 * clamp(p.wall.top - p.pos[1], 0, 1.4), x0: p.pos[0], y0: p.pos[1], z0: p.pos[2], top: p.wall.top, n: p.wall.n.slice() }; say('over'); }
     else if (p.wall.arena && p.pos[1] > WALL - 1.4) { p.pos[1] = Math.max(WALL - 1.4, p.pos[1] - 5 * dt); v[1] = 0; }          /* eased down, not snapped */
-    else if (!wall) p.climbing = false;
+    else if (!wall && !p.wall.spire) p.climbing = false;
   }
+  /* on the bare mountain your hands follow its shape, in and out */
+  if (p.climbing && p.wall && p.wall.spire && L.tiers) { const a = Math.atan2(p.pos[2], p.pos[0]), want = wallAt(L.tiers[p.wall.k], a) + R - 0.02; p.pos[0] = Math.cos(a) * want; p.pos[2] = Math.sin(a) * want; const tier = L.tiers[p.wall.k], lean = (wallAt(tier, a + 0.02) - wallAt(tier, a - 0.02)) / (0.04 * want), ox = Math.cos(a) + Math.sin(a) * lean, oz = Math.sin(a) - Math.cos(a) * lean, m = Math.hypot(ox, oz) || 1; p.wall.n = [ox / m, oz / m]; }          /* square on to the rock as it really lies, bays and headlands included */
+  if (p.climbing && p.wall) p.face = Math.atan2(p.wall.n[0], p.wall.n[1]);
   /* rising ground or a fresh hand-hold must not put your head up inside a ledge: you stop short of it instead */
   if (inp.hands && headIn(L, p.pos[0], p.pos[1], p.pos[2]) && !headIn(L, fromX, fromY, fromZ) && height(L, p.pos[0], p.pos[2]) >= height(L, fromX, fromZ)) {          /* downhill is always open: it is the way out */ noHigher(L, p.pos, fromX, fromZ); p.pos[1] = Math.max(fromY, height(L, p.pos[0], p.pos[2])); if (v[1] > 0) v[1] = 0; if (floorAt(L, fromX, fromZ, fromY).y > fromY - 0.05) p.grounded = true; }
 }
-const API = { TOP, CAP, WAYS, ZONES, base, BEST, newPlayer, fling, makeMap, SHAPES, MARKS, WONDERS, WORLDS, MAPS, LAYOUTS, worldOf, layoutOf, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
+const API = { TOP, CAP, TIERS, ZONES, wallAt, tierOf, base, BEST, newPlayer, fling, makeMap, SHAPES, MARKS, WONDERS, WORLDS, MAPS, LAYOUTS, worldOf, layoutOf, HALF, CELL, N, WALL, M, R, H, rng, makeMap, height, floorAt, createGame, step };
 if (typeof module !== 'undefined') module.exports = API; else root.Arena = API;
 })(typeof window !== 'undefined' ? window : globalThis);

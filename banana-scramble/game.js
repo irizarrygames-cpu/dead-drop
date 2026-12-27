@@ -28,7 +28,7 @@ window.GAME = (() => {
      rock: colour at the foot and head of the zone; top: what settles on flat places; leaf: its plants */
   const LOOKS = [
     [{ name: 'THE JUNGLE', rock: [[0.34, 0.38, 0.2], [0.4, 0.38, 0.24]], top: [0.36, 0.55, 0.16], leaf: [[0.12, 0.46, 0.14], [0.28, 0.62, 0.12]], meter: '#6fae4a' },
-     { name: 'THE BEACH CLIFFS', rock: [[0.72, 0.6, 0.42], [0.62, 0.5, 0.36]], top: [0.93, 0.82, 0.52], leaf: [[0.06, 0.55, 0.42], [0.3, 0.7, 0.3]], meter: '#e8cf7a' }],
+     { name: 'THE BEACH CLIFFS', rock: [[0.52, 0.42, 0.3], [0.45, 0.35, 0.27]], top: [0.8, 0.68, 0.4], leaf: [[0.06, 0.55, 0.42], [0.3, 0.7, 0.3]], meter: '#e8cf7a' }],
     [{ name: 'THE RED CLIFFS', rock: [[0.62, 0.33, 0.2], [0.56, 0.27, 0.2]], top: [0.86, 0.62, 0.34], leaf: [[0.55, 0.6, 0.15], [0.82, 0.6, 0.16]], meter: '#d9783f' },
      { name: 'THE CANDY LEDGES', rock: [[0.86, 0.46, 0.58], [0.72, 0.42, 0.66]], top: [0.99, 0.9, 0.82], leaf: [[0.2, 0.72, 0.76], [0.95, 0.4, 0.6]], meter: '#ff8fb8' }],
     [{ name: 'THE BLACK ROCK', rock: [[0.23, 0.2, 0.26], [0.28, 0.24, 0.31]], top: [0.36, 0.31, 0.38], leaf: [[1, 0.45, 0.08], [0.85, 0.3, 0.05]], meter: '#6a5578', fire: [1, 0.55, 0.08] },
@@ -39,21 +39,17 @@ window.GAME = (() => {
   const topsNow = new Float32Array(12);
   function pick(seed) {
     zones = LOOKS.map((l, i) => l[(seed >>> (3 + i)) & 1]);
-    const edge = [0, ...Arena.ZONES, 460];
+    const edge = [0, ...Arena.ZONES, Arena.TOP];
     BANDS = []; zones.forEach((z, i) => { topsNow.set(z.top, i * 3); BANDS.push([edge[i] + (i ? 7 : 0), z.rock[0]], [edge[i + 1] - (i < 3 ? 7 : 0), z.rock[1]]); });
   }
   const zoneOf = y => Arena.ZONES.filter(z => y > z - 2).length;
   const rockCol = y => { let i = 0; while (i < BANDS.length - 2 && y > BANDS[i + 1][0]) i++; const [y0, a] = BANDS[i], [y1, b] = BANDS[i + 1], k = Math.max(0, Math.min(1, (y - y0) / (y1 - y0))); return [0, 1, 2].map(n => a[n] + (b[n] - a[n]) * k); };
   const FLAGS = [[0.9, 0.16, 0.12], [1, 0.55, 0.05], [1, 0.85, 0.1], [0.15, 0.6, 0.95], [0.65, 0.2, 0.85]];
   let lamps = [], falls = [], fires = [];
-  /* a skin over rings of points, shaded smoothly. colour(p, i, j) picks each point's colour */
+  /* a skin over rings of points, every face flat, the way everything here is built. colour(p, i, j) picks the colour */
   function skin(t, rings, colour, kind, middle) {
-    const n = rings[0].length, N = rings.map(r => r.map(() => [0, 0, 0]));
-    const face = (a, b, c) => { const p = rings[a[0]][a[1]], q = rings[b[0]][b[1]], r = rings[c[0]][c[1]]; let f = cross(sub(q, p), sub(r, p)); const m = middle(p), out = sub(p, m); if (f[0] * out[0] + f[1] * out[1] + f[2] * out[2] < 0) f = times(f, -1); for (const [i, j] of [a, b, c]) for (let k = 0; k < 3; k++) N[i][j][k] += f[k]; };
-    const tris = [];
-    for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) { const k = (j + 1) % n; tris.push([[i, j], [i, k], [i + 1, k]], [[i, j], [i + 1, k], [i + 1, j]]); }
-    for (const [a, b, c] of tris) face(a, b, c);
-    for (const tri of tris) for (const [i, j] of tri) { const p = rings[i][j], nn = norm(N[i][j]), c = colour(p, i, j); t.v.push(p[0], p[1], p[2], nn[0], nn[1], nn[2], c[0], c[1], c[2], kind); }
+    const n = rings[0].length, face = (a, b, c) => { const p = rings[a[0]][a[1]], col = colour(p, a[0], a[1]); t.tri(p, rings[b[0]][b[1]], rings[c[0]][c[1]], col, kind, middle(p)); };
+    for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++) { const k = (j + 1) % n; face([i, j], [i, k], [i + 1, k]); face([i, j], [i + 1, k], [i + 1, j]); }
   }
   const wobble = R => { const p = [R() * 6.283, R() * 6.283, R() * 6.283]; return (a, y) => Math.sin(a * 2 + p[0] + y * 0.6) * 0.5 + Math.sin(a * 3 + p[1] - y * 1.1) * 0.32 + Math.sin(a * 5 + p[2] + y * 2.3) * 0.18; };
   /* a lumpy round boulder, any size */
@@ -70,80 +66,64 @@ window.GAME = (() => {
     const fine = LITE() || Settings.get('low') && PHONE ? 0.45 : PHONE ? 0.65 : 1, of = n => Math.max(1, Math.round(n * fine));
     const torch = (x, z, y, h) => { t.limb([x, y - 0.3, z], [x, y + h, z], 0.2, 0.15, WOOD, 0, 6); t.box([x, y + h + 0.12, z], [0.6, 0.22, 0.6], STONE2, 2); t.blob([x, y + h + 0.6, z], [0.27, 0.5, 0.27], [1, 0.5, 0.06], 5, 7, 5); t.blob([x, y + h + 0.5, z], [0.14, 0.3, 0.14], [1, 0.9, 0.35], 5, 6, 4); lamps.push([x, y + h + 0.8, z, 9, 1.1, 0.6, 0.2]); };
     const shade = (c, k) => c.map(v => Math.min(1, v * k));
-    /* the needle of rock: a smooth weathered face with gullies running up it and shelves across it, never sticking out past
-       what stops you */
-    { const seg = fine < 0.6 ? 54 : fine < 1 ? 72 : 96, rings = [], w1 = R() * 6.283, w2 = R() * 6.283, w = wobble(R), faces = L.starts.map(i => Math.atan2(L.route[i].z, L.route[i].x));
-      /* away from the three climbing faces the rock is cut much deeper: gullies, buttresses and great broken shelves */
-      const wild = a => Math.max(0, Math.min(1, (Math.min(...faces.map(f => Math.abs(Math.atan2(Math.sin(a - f), Math.cos(a - f))))) - 0.5) / 0.35)), cut = [];
-      for (let y = -3; ; y += fine < 0.6 ? 4.6 : fine < 1 ? 3.6 : 2.6) { const hh = Math.min(y, TOP - 6); rings.push(Array.from({ length: seg }, (_, j) => { const a = j / seg * 6.283, gully = Math.pow(Math.abs(Math.sin(a * 9 + w1 + Math.sin(hh * 0.031) * 2.4)), 0.4), shelf = Math.pow((hh / 11.5 + Math.sin(a * 3 + w2) * 0.6 + 9) % 1, 3), deep = (1 - gully) * 2.6 + shelf * 1.7 + (w(a * 3, hh * 0.21) + 1) * 0.55, far = wild(a), crack = Math.pow(Math.abs(Math.sin(a * 17 + w2 + Math.sin(hh * 0.047 + a * 3) * 1.8)), 0.22), slab = Math.abs(Math.sin(hh * 0.085 + Math.sin(a * 6 + w1) * 2.2)), extra = far * ((1 - crack) * 9 + slab * slab * 5 + (1 - gully) * 4), q = L.spire.rad(Math.max(0, hh), a) - 0.1 - (deep + extra) * (hh > 400 ? 0.3 : 1); cut.push(deep + extra); return [Math.cos(a) * q, hh, Math.sin(a) * q]; })); if (hh >= TOP - 6) break; }
-      skin(t, rings, (p, i, j) => shade(rockCol(p[1] + Math.sin(p[0] * 0.21) * 2.5 + Math.sin(p[2] * 0.17) * 2.5), Math.max(0.68, 1.1 - cut[i * seg + j] * 0.028)), 2.2, p => [0, p[1], 0]); }          /* darker down in the cracks */
-    /* horns of rock standing up off the three shoulders */
-    for (const sh of L.spire.shoulders) for (let k = 0; k < 7; k++) { const a = sh.a + (R() - 0.5) * 0.5, y = sh.high * (0.25 + R() * 0.6), q = L.spire.rad(y, a) - 9, x = Math.cos(a) * q, z = Math.sin(a) * q, tall = 16 + R() * 30, wide = 5 + R() * 6, out = 9 + R() * 8, col = shade(rockCol(y + tall * 0.6), 0.8 + R() * 0.3), w = wobble(R);
-      const rings = []; for (let n = 0; n <= 7; n++) { const u = n / 7, cx = x + Math.cos(a) * out * u, cz = z + Math.sin(a) * out * u, r = wide * Math.pow(1 - u, 0.75) + 0.3; rings.push(Array.from({ length: 11 }, (_, j) => { const b = j / 11 * 6.283, m = r * (1 + w(b, n * 1.3) * 0.3); return [cx + Math.cos(b) * m, y - 8 + (tall + 8) * u, cz + Math.sin(b) * m]; })); }
-      skin(t, rings, () => col, 2.2, p => [x + Math.cos(a) * out * (p[1] - y) / tall, p[1], z + Math.sin(a) * out * (p[1] - y) / tall]); }
-    /* each rock you stand on: flat on top, rounded over at the edge, narrowing underneath. Faces to climb are tall columns */
-    const ledgeRock = (b, tall) => {
-      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, hx = (b.x1 - b.x0) / 2, hz = (b.z1 - b.z0) / 2, y = b.y1, deep = y - b.y0, w = wobble(R), col = shade(rockCol(y), 0.92 + R() * 0.24), seg = fine < 0.6 ? 10 : fine < 1 ? 14 : 18;
-      const ring = (h, k, rough) => Array.from({ length: seg }, (_, j) => { const a = j / seg * 6.283, c = Math.cos(a), sn = Math.sin(a), m = Math.pow(c * c * c * c + sn * sn * sn * sn, -0.25) * k * (1 + w(a, h) * rough); return [cx + c * m * hx, h, cz + sn * m * hz]; });
-      const rings = [ring(y, 0.02, 0), ring(y, 0.6, 0), ring(y - 0.02, 0.93, 0.02), ring(y - 0.22, 1.04, 0.04)];
-      if (tall) { const n = Math.ceil((deep - 0.22) / 1.25); for (let i = 1; i <= n; i++) rings.push(ring(y - 0.22 - (deep - 0.22) * i / n, (i % 2 ? 1.0 : 1.05) * (i === n ? 0.9 : 1), 0.07)); }
-      else rings.push(ring(y - 0.62, 1.12, 0.09), ring(y - deep * 0.72, 1.0, 0.14), ring(y - deep, 0.74, 0.18));
-      const d = Math.hypot(cx, cz) || 1, low = b.y0 - 1.2 - R() * 3;
-      rings.push(ring(b.y0 - 0.5, 0.42, 0.25).map(p => [p[0] - cx / d * hx * 0.7, p[1], p[2] - cz / d * hz * 0.7]));
-      rings.push(ring(low, 0.04, 0).map(p => [p[0] - cx / d * hx * 1.3, p[1], p[2] - cz / d * hz * 1.3]));
-      skin(t, rings, p => shade(col, p[1] > y - 0.3 ? 1.1 : 0.82 + 0.22 * Math.max(0, (p[1] - low) / (y - low))), 2.2, p => [cx, Math.min(p[1], y - 0.5), cz]);
-      /* tufts round the rim */
-      if (R() < 0.6) for (let k = 0; k < 3; k++) { const p = rings[3][R() * seg | 0]; if (y < 112) t.blob([p[0], y - 0.12, p[2]], [0.35 + R() * 0.35, 0.2, 0.35 + R() * 0.35], leafAt(y, R() < 0.5 ? 0 : 1), 3, 8, 5, 0.3, R); else if (y < 228) for (let q = 0; q < 4; q++) t.tri([p[0] - 0.1, y - 0.1, p[2]], [p[0] + 0.1, y - 0.1, p[2]], [p[0] + (R() - 0.5) * 0.7, y + 0.3 + R() * 0.3, p[2] + (R() - 0.5) * 0.7], leafAt(y, 1), 3, [p[0], y, p[2] - 1]); }
-    };
-    L.route.forEach((w, i) => { if (w.kind !== 'summit') ledgeRock(L.boxes[i], w.kind === 'wall'); });
-    /* the very top: a broad cap of snowy rock, rounded over at the edge and hung with ice */
-    { const C = Arena.CAP, seg = 64, w = wobble(R), ring = (h, k, rough) => Array.from({ length: seg }, (_, j) => { const a = j / seg * 6.283, c = Math.cos(a), sn = Math.sin(a), m = Math.min(1.42, 1 / Math.max(Math.abs(c), Math.abs(sn))) * k * (1 + w(a * 2, h) * rough) * C; return [c * m, h, sn * m]; });
-      skin(t, [ring(TOP, 0.02, 0), ring(TOP, 0.55, 0), ring(TOP - 0.01, 0.96, 0.01), ring(TOP - 0.45, 1.04, 0.02), ring(TOP - 2, 1.03, 0.05), ring(TOP - 3.8, 0.96, 0.06), ring(TOP - 6.5, 0.7, 0.08)], p => (p[1] > TOP - 0.6 ? [0.86, 0.9, 0.99] : [0.6, 0.72, 0.9]), 2.2, p => [0, p[1] - 1, 0]);
-      for (let i = 0; i < 30; i++) { const a = R() * 6.283, c = Math.cos(a), sn = Math.sin(a), m = Math.min(1.42, 1 / Math.max(Math.abs(c), Math.abs(sn))) * C * 0.99; t.limb([c * m, TOP - 2.6, sn * m], [c * m, TOP - 4 - R() * 2.5, sn * m], 0.3, 0.03, [0.78, 0.9, 1], 0, 6); } }
-    /* boulders, horns and plants all over the faces, kept clear of the ways up */
-    for (let i = 0; i < of(1100); i++) {
-      const y = 1 + R() * 448, a = R() * 6.283, w = 0.9 + R() * R() * 5, q = L.spire.rad(y, a) - w * 0.55, x = Math.cos(a) * q, z = Math.sin(a) * q;
-      if (L.route.some(o => Math.abs(o.y - y) < w + 6 && Math.hypot(o.x - x, o.z - z) < w + o.half + 1.5)) continue;
-      const col = shade(rockCol(y), 0.82 + R() * 0.36);
-      if (i % 7 === 0 && y > 120) { const tip = [x + Math.cos(a) * w * 0.7, y + w * (R() < 0.7 ? 1.6 : -1.2), z + Math.sin(a) * w * 0.7]; t.limb([x, y, z], tip, w * 0.5, 0.06, col, 2.2, 9); }
-      else lump(t, R, x, y, z, w, w * (0.6 + R() * 0.8), w * (0.75 + R() * 0.45), col, fine < 1 ? 5 : 6, fine < 1 ? 7 : 9, 0.26);
-      if (y < 112 && i % 2 === 0) for (let k = 0; k < 3; k++) t.blob([x + (R() - 0.5) * w, y + w * 0.6, z + (R() - 0.5) * w], [w * 0.55, w * 0.34, w * 0.55], leafAt(y, R() < 0.5 ? 0 : 1), 3, 9, 6, 0.22, R);
-      if (y < 228 && y > 115 && i % 9 === 0) { const h = 1.2 + R() * 2; t.limb([x + Math.cos(a) * w * 0.7, y + w * 0.3, z + Math.sin(a) * w * 0.7], [x + Math.cos(a) * w * 0.7, y + w * 0.3 + h, z + Math.sin(a) * w * 0.7], 0.28, 0.24, [0.3, 0.55, 0.24], 0, 7); }
-      if (y > 345 && i % 4 === 0) t.limb([x + Math.cos(a) * w * 0.8, y, z + Math.sin(a) * w * 0.8], [x + Math.cos(a) * w * 0.8, y - 1.5 - R() * 3, z + Math.sin(a) * w * 0.8], 0.35, 0.04, [0.78, 0.9, 1], 0, 6);
+    /* the great cliffs and the shelves on top of them, drawn exactly where your hands and feet find them */
+    { const every = fine < 0.6 ? 3 : fine < 1 ? 2 : 1, seg = 144 / every, T = L.tiers, ang = j => j / seg * 6.283185307, wall = (k, j) => Arena.wallAt(T[k], ang(j));
+      for (let k = 1; k < T.length; k++) {
+        const y0 = T[k - 1].y - (k > 1 ? 0.4 : 3), y1 = T[k].y, rows = Math.max(2, Math.ceil((y1 - y0) / (fine < 1 ? 5 : 3))), rings = [], tint = Array.from({ length: seg }, () => 0.9 + R() * 0.2);
+        for (let n = 0; n <= rows; n++) { const y = y0 + (y1 - y0) * n / rows; rings.push(Array.from({ length: seg }, (_, j) => { const q = wall(k, j) - 0.04 - (n === rows || n === 0 ? 0 : R() * 0.5); return [Math.cos(ang(j)) * q, y + (n && n < rows ? (R() - 0.5) * 1.2 : 0), Math.sin(ang(j)) * q]; })); }
+        skin(t, rings, (p, i, j) => shade(rockCol(p[1] + Math.sin(p[0] * 0.13) * 3 + Math.sin(p[2] * 0.11) * 3), tint[j] * (0.86 + 0.2 * Math.abs(Math.sin(k * 2.3 + i * 1.3)))), 2.2, p => [0, p[1], 0]);
+        /* the shelf on top, out to the lip */
+        const inner = j => (k + 1 < T.length ? Math.max(1, wall(k + 1, j) - 0.6) : 0.5), shelf = [0, 0.5, 1].map(u => Array.from({ length: seg }, (_, j) => { const q = inner(j) + (wall(k, j) - 0.04 - inner(j)) * u; return [Math.cos(ang(j)) * q, y1, Math.sin(ang(j)) * q]; }));
+        skin(t, shelf, p => shade(zones[zoneOf(y1 - 4)].top, 0.95 + R() * 0.1), 2.2, p => [p[0], p[1] - 5, p[2]]);
+        /* tufts, pebbles and icicles about the lip */
+        for (let i = 0; i < of(34); i++) { const a = R() * 6.283, q = Arena.wallAt(T[k], a) - 0.4 - R() * 1.6, x = Math.cos(a) * q, z = Math.sin(a) * q;
+          if (i % 3 === 0 && y1 > Arena.ZONES[2]) t.limb([x + Math.cos(a) * 0.9, y1 - 0.2, z + Math.sin(a) * 0.9], [x + Math.cos(a) * 0.9, y1 - 1.6 - R() * 2.5, z + Math.sin(a) * 0.9], 0.3, 0.03, [0.78, 0.9, 1], 0, 6);
+          else if (i % 3 === 1) t.blob([x, y1 + 0.15, z], [0.3 + R() * 0.4, 0.22, 0.3 + R() * 0.4], shade(rockCol(y1), 1.1), 2.2, 6, 4, 0.35, R);
+          else t.blob([x, y1 + 0.08, z], [0.5 + R() * 0.6, 0.24, 0.5 + R() * 0.6], leafAt(y1 - 4, i % 2), 3, 6, 4, 0.3, R); } } }
+    /* the great boulders: what you see is what you stand on */
+    for (const b of L.big) { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, hx = (b.x1 - b.x0) / 2, hz = (b.z1 - b.z0) / 2, y = b.y1, deep = y - b.y0, w = wobble(R), col = shade(rockCol(y), 0.82 + R() * 0.42), seg = fine < 1 ? 8 : 11;
+      const ring = (h, k, rough) => Array.from({ length: seg }, (_, j) => { const a = j / seg * 6.283 + 0.3, c = Math.cos(a), sn = Math.sin(a), m = Math.pow(c * c * c * c + sn * sn * sn * sn, -0.25) * k * (1 + w(a, h) * rough); return [cx + c * m * hx, h, cz + sn * m * hz]; });
+      const rings = [ring(y, 0.03, 0), ring(y, 0.92, 0.04), ring(y - deep * 0.16, 1.1, 0.09), ring(y - deep * 0.65, 1.08, 0.15), ring(y - deep, 0.82, 0.18), ring(y - deep - 0.6 - R(), 0.2, 0.3)];
+      skin(t, rings, p => shade(col, p[1] > y - 0.3 ? 1.08 : 0.82 + 0.2 * Math.max(0, (p[1] - b.y0) / deep)), 2.2, p => [cx, Math.min(p[1], y - 0.6), cz]);
+      if (R() < 0.2) for (let k = 0; k < 3; k++) { const p = rings[1][R() * seg | 0]; t.blob([p[0], y + 0.05, p[2]], [0.5 + R() * 0.6, 0.3, 0.5 + R() * 0.6], leafAt(y - 4, k % 2), 3, 6, 4, 0.3, R); }
     }
-    if (zones[2].name === 'THE CRYSTAL CAVES') for (let i = 0; i < of(150); i++) { const y = 236 + R() * 102, a = R() * 6.283, q = L.spire.rad(y, a) - 1.2, x = Math.cos(a) * q, z = Math.sin(a) * q; if (L.route.some(o => Math.abs(o.y - y) < 6 && Math.hypot(o.x - x, o.z - z) < o.half + 2.5)) continue; const col = zones[2].leaf[i % 2]; for (let k = 0; k < 3; k++) { const len = 1.5 + R() * 3, lean = (R() - 0.5) * 2; t.limb([x, y, z], [x + Math.cos(a) * len * 0.8 - Math.sin(a) * lean, y + (R() - 0.3) * len, z + Math.sin(a) * len * 0.8 + Math.cos(a) * lean], 0.34, 0.04, col, 5, 6); } }
-    /* rocks heaped round the foot */
-    for (let i = 0; i < 130; i++) { const a = R() * 6.283, w = 1 + R() * R() * 4, q = L.spire.rad(0, a) + R() * 4 - 1, x = Math.cos(a) * q, z = Math.sin(a) * q; if (L.route.some(o => o.y < 12 && Math.hypot(o.x - x, o.z - z) < w + o.half + 3)) continue; lump(t, R, x, w * 0.2, z, w, w * 0.75, w, shade(rockCol(0), 0.9 + R() * 0.5), 6, 10, 0.3); }
-    /* bouncy mushrooms under some tall faces */
-    for (const p of L.pads) { const a = Math.atan2(p.vz, p.vx); t.limb([p.x, p.y - 0.1, p.z], [p.x, p.y + 0.32, p.z], 0.42, 0.34, [0.95, 0.9, 0.78], 0, 12); t.blob([p.x, p.y + 0.38, p.z], [1.15, 0.34, 1.15], [0.95, 0.2, 0.16], 0, 18, 8); for (let k = 0; k < 7; k++) { const b = k * 0.9 + a; t.blob([p.x + Math.cos(b) * 0.66, p.y + 0.63, p.z + Math.sin(b) * 0.66], [0.17, 0.07, 0.17], [1, 0.97, 0.9], 0, 8, 5); } }
-    /* a vine or a knotted rope hanging down some faces: quicker climbing */
-    L.route.forEach((w, i) => { if (!w.vine) return; const prev = L.route.find(o => o.next === i); if (!prev) return; const dx = prev.x - w.x, dz = prev.z - w.z, onX = Math.abs(dx) > Math.abs(dz), e = w.half * 1.1 + 0.12, x = w.x + (onX ? Math.sign(dx) * e : 0), z = w.z + (onX ? 0 : Math.sign(dz) * e), tall = w.y - prev.y + 0.6, green = w.y < Arena.ZONES[0] + 5;
-      for (const side of [-0.45, 0.45]) { const ox = onX ? 0 : side, oz = onX ? side : 0; let last = [x + ox, w.y + 0.1, z + oz]; for (let h = 0.7; h < tall + 0.7; h += 0.7) { const q = [x + ox + Math.sin(h * 2.3 + side * 5) * 0.1, w.y - Math.min(h, tall), z + oz + Math.cos(h * 1.9 + side * 3) * 0.1]; t.limb(last, q, 0.11, 0.11, green ? [0.18, 0.44, 0.14] : [0.72, 0.52, 0.26], 0, 6); if (green) t.blob([q[0] + (onX ? Math.sign(dx) * 0.14 : 0.16), q[1], q[2] + (onX ? 0.16 : Math.sign(dz) * 0.14)], [0.24, 0.1, 0.24], LEAF2, 3, 7, 4); else t.blob(q, [0.18, 0.13, 0.18], [0.6, 0.42, 0.2], 0, 7, 5); last = q; } } });
+    /* trees on the boulders, each zone its own: broad leaves, cactus, bare and crystal, snowy pine */
+    for (const q of L.trees) { const z = zoneOf(q.y), c0 = zones[z].leaf[0], c1 = zones[z].leaf[1], x = q.x, y = q.y, zz = q.z, top = y + q.tall;
+      if (z === 0) { t.limb([x, y - 0.3, zz], [x, top, zz], 0.36, 0.24, WOOD, 0, 6); for (let k = 0; k < 4; k++) t.blob([x + Math.cos(k * 1.7) * 0.9, top + (k % 2) * 0.35, zz + Math.sin(k * 1.7) * 0.9], [1.1, 0.55, 1.1], k % 2 ? c0 : c1, 3, 7, 4, 0.25, R); }
+      else if (z === 1) { t.limb([x, y - 0.3, zz], [x, top, zz], 0.38, 0.32, c0, 0, 7); for (const s of [-1, 1]) { const h = y + q.tall * (s < 0 ? 0.4 : 0.6); t.limb([x, h, zz], [x + s * 0.9, h, zz], 0.2, 0.2, c0, 0, 6); t.limb([x + s * 0.9, h, zz], [x + s * 0.9, h + 1.3, zz], 0.2, 0.16, c0, 0, 6); } t.blob([x, top + 0.3, zz], [0.34, 0.3, 0.34], c1, 3, 6, 4); }
+      else if (z === 2) { t.limb([x, y - 0.3, zz], [x, top, zz], 0.3, 0.16, [0.2, 0.15, 0.16], 0, 6); for (let k = 0; k < 4; k++) { const h = y + q.tall * (0.45 + k * 0.17), a = k * 2.4; t.limb([x, h, zz], [x + Math.cos(a) * 1.3, h + 0.8, zz + Math.sin(a) * 1.3], 0.14, 0.05, [0.2, 0.15, 0.16], 0, 5); t.blob([x + Math.cos(a) * 1.35, h + 0.85, zz + Math.sin(a) * 1.35], [0.24, 0.24, 0.24], k % 2 ? c0 : c1, 5, 6, 4); } }
+      else { t.limb([x, y - 0.3, zz], [x, y + 1.2, zz], 0.3, 0.26, WOOD, 0, 6); for (let k = 0; k < 4; k++) { const h = y + 1 + k * q.tall * 0.23, r = 1.9 - k * 0.4; for (let j = 0; j < 8; j++) { const a = j / 8 * 6.283, b2 = (j + 1) / 8 * 6.283; t.tri([x + Math.cos(a) * r, h, zz + Math.sin(a) * r], [x + Math.cos(b2) * r, h, zz + Math.sin(b2) * r], [x, h + q.tall * 0.36, zz], k % 2 ? [0.1, 0.36, 0.26] : [0.14, 0.44, 0.3], 3, [x, h, zz]); } t.blob([x, h + q.tall * 0.3, zz], [r * 0.3, 0.16, r * 0.3], [0.97, 0.98, 1], 0, 6, 3); } } }
+    if (zones[2].name === 'THE CRYSTAL CAVES') for (let i = 0; i < of(150); i++) { const y = 165 + R() * 70, a = R() * 6.283, q = L.spire.rad(y, a) - 0.6, x = Math.cos(a) * q, z = Math.sin(a) * q; const col = zones[2].leaf[i % 2]; for (let k = 0; k < 3; k++) { const len = 1.5 + R() * 3, lean = (R() - 0.5) * 2; t.limb([x, y, z], [x + Math.cos(a) * len * 0.8 - Math.sin(a) * lean, y + (R() - 0.3) * len, z + Math.sin(a) * len * 0.8 + Math.cos(a) * lean], 0.34, 0.04, col, 5, 6); } }
+    /* springy mushrooms under the first cliffs */
+    for (const p of L.pads) { t.limb([p.x, p.y - 0.1, p.z], [p.x, p.y + 0.32, p.z], 0.42, 0.34, [0.95, 0.9, 0.78], 0, 12); t.blob([p.x, p.y + 0.38, p.z], [1.15, 0.34, 1.15], [0.95, 0.2, 0.16], 0, 18, 8); for (let k = 0; k < 7; k++) { const b = k * 0.9; t.blob([p.x + Math.cos(b) * 0.66, p.y + 0.63, p.z + Math.sin(b) * 0.66], [0.17, 0.07, 0.17], [1, 0.97, 0.9], 0, 8, 5); } }
+    /* vines and knotted ropes hanging down the cliffs: quicker climbing */
+    for (const v of L.vines) { const from = L.tiers[v.k - 1].y, to = L.tiers[v.k].y, green = to < Arena.ZONES[0] + 8;
+      for (const side of [-0.5, 0.5]) { let last = null; for (let h = to + 0.2; h >= from; h -= 1.1) { const a = v.a + (side + Math.sin(h * 1.7) * 0.12) / Math.max(12, Arena.wallAt(L.tiers[v.k], v.a)), q = Arena.wallAt(L.tiers[v.k], a) + 0.14, at = [Math.cos(a) * q, h, Math.sin(a) * q]; if (last) t.limb(last, at, 0.1, 0.1, green ? [0.18, 0.44, 0.14] : [0.72, 0.52, 0.26], 0, 5); if (green && R() < 0.7) t.blob(at, [0.26, 0.12, 0.26], leafAt(h, R() < 0.5 ? 0 : 1), 3, 5, 3); else if (!green && R() < 0.35) t.blob(at, [0.2, 0.14, 0.2], [0.6, 0.42, 0.2], 0, 6, 4); last = at; } } }
     /* lava vents: a ring of black rock with a glow down in it */
     for (const v of L.vents) { for (let k = 0; k < 9; k++) { const b = k * 0.7; lump(t, R, v.x + Math.cos(b) * 0.85, v.y + 0.1, v.z + Math.sin(b) * 0.85, 0.3, 0.26, 0.3, [0.16, 0.13, 0.16], 4, 7, 0.3); } t.blob([v.x, v.y + 0.02, v.z], [0.75, 0.08, 0.75], zones[2].fire, 5, 14, 5); lamps.push([v.x, v.y + 0.9, v.z, 6, ...zones[2].fire.map(c => c * 0.8)]); }
-    /* a camp where each zone begins: a fire, logs to sit on, a flag */
-    L.route.forEach((w, i) => { if (!w.camp && i !== L.starts[0] && i !== L.starts[1] && i !== L.starts[2]) return; const d = Math.hypot(w.x, w.z) || 1, ox = w.x / d, oz = w.z / d, x = w.x + ox * (w.half - 0.7), z = w.z + oz * (w.half - 0.7), col = FLAGS[zoneOf(w.y)];
-      t.limb([x, w.y - 0.3, z], [x, w.y + 5.5, z], 0.16, 0.11, WOOD, 0, 6); t.box([x + 0.9, w.y + 4.6, z], [1.7, 1.3, 0.12], col, 0); t.blob([x, w.y + 5.7, z], [0.26, 0.26, 0.26], GOLD, 0, 7, 5);
-      if (!w.camp) return; const fx = w.x - ox * 0.6 + oz * (w.half - 1), fz = w.z - oz * 0.6 - ox * (w.half - 1);
-      for (let k = 0; k < 7; k++) { const b = k * 0.9; t.blob([fx + Math.cos(b) * 0.7, w.y + 0.12, fz + Math.sin(b) * 0.7], [0.22, 0.18, 0.22], STONE2, 2, 6, 4); }
-      for (let k = 0; k < 3; k++) t.limb([fx + Math.cos(k * 2.1) * 0.55, w.y + 0.12, fz + Math.sin(k * 2.1) * 0.55], [fx, w.y + 0.6, fz], 0.1, 0.07, WOOD, 0, 6);
-      fires.push([fx, w.y, fz, 0.45]); });
+    /* campfires where each zone begins: a fire, logs to sit on, a flag */
+    for (const c of L.camps) { const d = Math.hypot(c.x, c.z) || 1, ox = c.x / d, oz = c.z / d, x = c.x + oz * 2.4, z = c.z - ox * 2.4, col = FLAGS[zoneOf(c.y)];
+      t.limb([x, c.y - 0.3, z], [x, c.y + 6, z], 0.18, 0.12, WOOD, 0, 6); t.box([x + 1, c.y + 5, z], [1.9, 1.5, 0.12], col, 0); t.blob([x, c.y + 6.2, z], [0.28, 0.28, 0.28], GOLD, 0, 7, 5);
+      for (let k = 0; k < 8; k++) { const b = k * 0.79; t.blob([c.x + Math.cos(b) * 0.85, c.y + 0.14, c.z + Math.sin(b) * 0.85], [0.26, 0.22, 0.26], STONE2, 2, 6, 4); }
+      for (let k = 0; k < 3; k++) t.limb([c.x + Math.cos(k * 2.1) * 0.65, c.y + 0.14, c.z + Math.sin(k * 2.1) * 0.65], [c.x, c.y + 0.7, c.z], 0.12, 0.08, WOOD, 0, 6);
+      for (const s of [-1, 1]) t.limb([c.x - oz * s * 1.9 - ox * 0.7, c.y + 0.25, c.z + ox * s * 1.9 - oz * 0.7], [c.x - oz * s * 1.9 + ox * 0.7, c.y + 0.25, c.z + ox * s * 1.9 + oz * 0.7], 0.27, 0.27, WOOD, 0, 8);
+      fires.push([c.x, c.y, c.z, 0.55]); }
     /* the shrine at the very tip: gold underfoot, four pillars and two great golden bananas crossed overhead */
     for (let k = 0; k < 2; k++) { const q = 5.4 - k * 2.6; for (let i = 0; i < 20 - k * 8; i++) { const a = i / (20 - k * 8) * 6.283; t.box([Math.cos(a) * q, TOP + 0.02 + k * 0.02, Math.sin(a) * q], [1.2, 0.12, 1.2], (i + k) % 2 ? STONE : GOLD, 2); } }
     for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const x = sx * 8.1, z = sz * 8.1; t.box([x, TOP + 3, z], [1.1, 6, 1.1], STONE, 2); t.box([x, TOP + 6.2, z], [1.7, 0.45, 1.7], STONE2, 2); t.blob([x, TOP + 6.9, z], [0.55, 0.55, 0.55], GOLD, 0, 9, 6); torch(sx * 6.6, sz * 8.1, TOP, 2.6); }
     for (const [sx, sz] of [[1, 1], [1, -1]]) { const P = [[-8.1, 6.2], [-6, 10.5], [-3, 13], [0, 13.8], [3, 13], [6, 10.5], [8.1, 6.2]]; for (let i = 0; i < 6; i++) { const at = n => [sx * P[n][0] * 1, TOP + P[n][1], sz * P[n][0]], w = n => 0.95 - Math.abs(n - 3) * 0.16; t.limb(at(i), at(i + 1), w(i), w(i + 1), GOLD, 0, 9); } }
     /* great stone heads round the foot */
-    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 0.9, x = Math.cos(a) * 172, z = Math.sin(a) * 172, y = Y(x, z) - 1; t.blob([x, y + 8, z], [6, 9, 6], STONE, 2, 12, 9); t.blob([x * 0.962, y + 12, z * 0.962], [5.6, 1.6, 4], STONE2, 2, 10, 6); for (const e of [-1, 1]) t.blob([x * 0.954 - Math.sin(a) * e * 2.2, y + 10.4, z * 0.954 + Math.cos(a) * e * 2.2], [0.9, 0.7, 0.9], [0.2, 0.95, 0.85], 5, 8, 5); t.limb([x * 0.95, y + 10, z * 0.95], [x * 0.93, y + 5.6, z * 0.93], 0.9, 1.7, STONE, 2, 8); t.blob([x, y + 17, z], [3.4, 1.6, 3.4], LEAF, 3, 9, 5); lamps.push([x * 0.93, y + 10, z * 0.93, 12, 0.1, 0.6, 0.55]); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 0.9, x = Math.cos(a) * 208, z = Math.sin(a) * 208, y = Y(x, z) - 1; t.blob([x, y + 8, z], [6, 9, 6], STONE, 2, 12, 9); t.blob([x * 0.962, y + 12, z * 0.962], [5.6, 1.6, 4], STONE2, 2, 10, 6); for (const e of [-1, 1]) t.blob([x * 0.954 - Math.sin(a) * e * 2.2, y + 10.4, z * 0.954 + Math.cos(a) * e * 2.2], [0.9, 0.7, 0.9], [0.2, 0.95, 0.85], 5, 8, 5); t.limb([x * 0.95, y + 10, z * 0.95], [x * 0.93, y + 5.6, z * 0.93], 0.9, 1.7, STONE, 2, 8); t.blob([x, y + 17, z], [3.4, 1.6, 3.4], LEAF, 3, 9, 5); lamps.push([x * 0.93, y + 10, z * 0.93, 12, 0.1, 0.6, 0.55]); }
     /* giant mushrooms and boulders heaped with moss */
-    for (let i = 0; i < 60; i++) { const a = R() * 6.283, q = 150 + R() * 100, x = Math.cos(a) * q, z = Math.sin(a) * q, y = Y(x, z); if (i % 2) { const h = 2 + R() * 4, w = 1.4 + R() * 2.2, col = [[0.9, 0.14, 0.1], [1, 0.5, 0.1], [0.6, 0.25, 0.85]][i % 3]; t.limb([x, y - 0.3, z], [x, y + h, z], w * 0.3, w * 0.2, [0.95, 0.9, 0.78], 0, 8); t.blob([x, y + h + 0.3, z], [w, w * 0.55, w], col, 0, 12, 7); for (let k = 0; k < 6; k++) { const b = k * 1.05; t.blob([x + Math.cos(b) * w * 0.6, y + h + 0.3 + w * 0.42, z + Math.sin(b) * w * 0.6], [w * 0.13, w * 0.06, w * 0.13], [1, 0.97, 0.9], 0, 7, 4); } } else { const w = 1.6 + R() * 3; t.blob([x, y + w * 0.3, z], [w, w * 0.75, w * 0.9], STONE2, 2, 9, 6, 0.22, R); t.blob([x, y + w * 0.85, z], [w * 0.75, w * 0.3, w * 0.7], LEAF2, 3, 9, 5, 0.2, R); } }
+    for (let i = 0; i < 60; i++) { const a = R() * 6.283, q = 188 + R() * 70, x = Math.cos(a) * q, z = Math.sin(a) * q, y = Y(x, z); if (i % 2) { const h = 2 + R() * 4, w = 1.4 + R() * 2.2, col = [[0.9, 0.14, 0.1], [1, 0.5, 0.1], [0.6, 0.25, 0.85]][i % 3]; t.limb([x, y - 0.3, z], [x, y + h, z], w * 0.3, w * 0.2, [0.95, 0.9, 0.78], 0, 8); t.blob([x, y + h + 0.3, z], [w, w * 0.55, w], col, 0, 12, 7); for (let k = 0; k < 6; k++) { const b = k * 1.05; t.blob([x + Math.cos(b) * w * 0.6, y + h + 0.3 + w * 0.42, z + Math.sin(b) * w * 0.6], [w * 0.13, w * 0.06, w * 0.13], [1, 0.97, 0.9], 0, 7, 4); } } else { const w = 1.6 + R() * 3; t.blob([x, y + w * 0.3, z], [w, w * 0.75, w * 0.9], STONE2, 2, 9, 6, 0.22, R); t.blob([x, y + w * 0.85, z], [w * 0.75, w * 0.3, w * 0.7], LEAF2, 3, 9, 5, 0.2, R); } }
     /* campfires */
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 0.2, q = L.spire.rad(0, a) + (i % 2 ? 16 : 34), x = Math.cos(a) * q, z = Math.sin(a) * q, y = Y(x, z); for (let k = 0; k < 7; k++) { const b = k * 0.9; t.blob([x + Math.cos(b), y + 0.2, z + Math.sin(b)], [0.32, 0.26, 0.32], STONE2, 2, 6, 4); } for (let k = 0; k < 3; k++) t.limb([x + Math.cos(k * 2.1) * 0.8, y + 0.2, z + Math.sin(k * 2.1) * 0.8], [x, y + 0.9, z], 0.14, 0.1, WOOD, 0, 6); fires.push([x, y, z]); }
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 0.2, q = L.spire.rad(0, a) + (i % 2 ? 18 : 34), x = Math.cos(a) * q, z = Math.sin(a) * q, y = Y(x, z); for (let k = 0; k < 7; k++) { const b = k * 0.9; t.blob([x + Math.cos(b), y + 0.2, z + Math.sin(b)], [0.32, 0.26, 0.32], STONE2, 2, 6, 4); } for (let k = 0; k < 3; k++) t.limb([x + Math.cos(k * 2.1) * 0.8, y + 0.2, z + Math.sin(k * 2.1) * 0.8], [x, y + 0.9, z], 0.14, 0.1, WOOD, 0, 6); fires.push([x, y, z]); }
     /* four falls pouring down the face */
-    for (let i = 0; i < 4; i++) falls.push({ a: i * 1.571 + 0.4, from: 150 + i * 62 });
+    for (let i = 0; i < 4; i++) falls.push({ a: i * 1.571 + 0.4, from: 90 + i * 45 });
     if (window.SCENERY) window.SCENERY.forEach(drop); window.SCENERY = tiles(t);
   }
   const water = part(s => { s.quad([-0.5, 0, 0], [-0.17, 0.1, 0], [-0.17, 0.1, 1.04], [-0.5, 0, 1.04], [0.45, 0.74, 0.95], 4); s.quad([-0.17, 0.1, 0], [0.17, 0.1, 0], [0.17, 0.1, 1.04], [-0.17, 0.1, 1.04], [0.66, 0.9, 1], 4); s.quad([0.17, 0.1, 0], [0.5, 0, 0], [0.5, 0, 1.04], [0.17, 0.1, 1.04], [0.45, 0.74, 0.95], 4); }), foam = part(s => s.blob([0, 0, 0], [0.5, 0.2, 0.5], [0.96, 0.99, 1], 4, 9, 6));
-  const coldFlame = part(s => s.blob([0, 0, 0], [0.34, 0.62, 0.34], [0.3, 0.95, 1], 5, 7, 5)), flame = part(s => s.blob([0, 0, 0], [0.34, 0.62, 0.34], [1, 0.55, 0.08], 5, 7, 5)), puffy = part(s => s.blob([0, 0, 0], [1.05, 0.95, 1.05], [0.97, 0.97, 1], 4, 12, 8));
+  const coldFlame = part(s => s.blob([0, 0, 0], [0.34, 0.62, 0.34], [0.3, 0.95, 1], 5, 7, 5)), flame = part(s => s.blob([0, 0, 0], [0.34, 0.62, 0.34], [1, 0.55, 0.08], 5, 7, 5)), puffy = part(s => s.blob([0, 0, 0], [1.05, 0.95, 1.05], [0.97, 0.97, 1], 4, 12, 8)), cube = part(s => s.box([0, 0, 0], [1, 1, 1], [0.97, 0.97, 1], 4));
   const bird = part(s => { s.blob([0, 0, 0], [0.3, 0.26, 0.8], [0.9, 0.25, 0.12], 4, 7, 4); s.tri([0, 0, -1.1], [-0.16, 0, -0.7], [0.16, 0, -0.7], [1, 0.8, 0.1], 4, [0, -1, -0.8]); }), wing = part(s => { s.quad([0, 0, -0.45], [2, 0, 0], [1.9, 0, 0.3], [0, 0, 0.45], [0.95, 0.5, 0.1], 4); });
   const models = {
     bat: part(s => { s.limb([0, -0.6, 0], [0, 0.1, 0], 0.09, 0.12, WOOD, 0, 7); s.limb([0, 0.1, 0], [0, 0.75, 0], 0.18, 0.3, [0.6, 0.38, 0.18], 0, 8); for (let i = 0; i < 5; i++) s.blob([Math.cos(i * 2.2) * 0.3, 0.35 + i * 0.1, Math.sin(i * 2.2) * 0.3], [0.08, 0.08, 0.08], [0.75, 0.77, 0.8], 0, 6, 4); }),
@@ -156,6 +136,8 @@ window.GAME = (() => {
     juice: part(s => { s.limb([0, -0.42, 0], [0, 0.16, 0], 0.26, 0.26, [1, 0.62, 0.08], 0, 12); s.limb([0, 0.16, 0], [0, 0.34, 0], 0.26, 0.11, [1, 0.7, 0.2], 0, 12); s.limb([0, 0.34, 0], [0, 0.46, 0], 0.1, 0.1, [0.2, 0.55, 0.95], 0, 9); s.limb([0, -0.2, 0], [0, -0.02, 0], 0.285, 0.285, [1, 0.95, 0.85], 0, 12); }),
     horn: part(s => { s.limb([0, 0, 0.3], [0, 0, -0.3], 0.08, 0.14, [0.9, 0.16, 0.12], 0, 10); s.limb([0, 0, -0.3], [0, 0, -0.55], 0.14, 0.42, [1, 0.8, 0.1], 0, 12); s.blob([0, 0, 0.36], [0.17, 0.17, 0.14], [0.2, 0.2, 0.24], 0, 9, 6); }),
     rocket: part(s => { s.limb([0, -0.45, 0], [0, 0.3, 0], 0.2, 0.2, [0.92, 0.93, 0.95], 0, 12); s.limb([0, 0.3, 0], [0, 0.66, 0], 0.2, 0.02, [0.9, 0.16, 0.12], 0, 12); s.blob([0, 0.08, -0.19], [0.09, 0.09, 0.05], [0.25, 0.65, 0.95], 0, 9, 6); for (let k = 0; k < 3; k++) { const a = k * 2.094; s.limb([Math.cos(a) * 0.16, -0.25, Math.sin(a) * 0.16], [Math.cos(a) * 0.42, -0.55, Math.sin(a) * 0.42], 0.09, 0.02, [0.9, 0.16, 0.12], 0, 5); } s.blob([0, -0.62, 0], [0.13, 0.22, 0.13], [1, 0.6, 0.1], 5, 8, 6); }),
+    glider: part(s => { for (const k of [-1, 1]) { s.tri([0, 0.2, -0.5], [k * 0.95, 0, 0.3], [0, 0.12, 0.25], [0.95, 0.36, 0.12], 0, [0, -1, 0]); s.tri([0, 0.2, -0.5], [k * 0.5, 0.06, 0], [k * 0.95, 0, 0.3], [1, 0.82, 0.1], 0, [0, -1, 0]); s.limb([0, 0.18, -0.45], [k * 0.9, 0, 0.3], 0.03, 0.03, WOOD, 0, 5); } s.limb([0, 0.12, -0.45], [0, 0.1, 0.3], 0.035, 0.035, WOOD, 0, 5); }),
+    medkit: part(s => { s.box([0, 0, 0], [0.8, 0.6, 0.34], [0.95, 0.95, 0.95], 0); s.box([0, 0, -0.18], [0.14, 0.4, 0.03], [0.9, 0.12, 0.1], 0); s.box([0, 0, -0.18], [0.4, 0.14, 0.03], [0.9, 0.12, 0.1], 0); s.box([0, 0.36, 0], [0.3, 0.12, 0.1], [0.3, 0.3, 0.34], 0); }),
     rope: part(s => { for (let k = 0; k < 3; k++) for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283, r = 0.42 - k * 0.04; s.limb([Math.cos(a) * r, -0.15 + k * 0.14, Math.sin(a) * r], [Math.cos(b) * r, -0.15 + k * 0.14, Math.sin(b) * r], 0.07, 0.07, [0.85, 0.66, 0.35], 0, 5); } s.limb([0.4, 0.25, 0], [0.6, 0.62, 0], 0.07, 0.07, [0.6, 0.62, 0.68], 0, 6); })
   };
   const glowDisc = part(s => { for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, b = (i + 1) / 14 * 6.283, p = (q, r) => [Math.cos(q) * r, 0, Math.sin(q) * r]; s.quad(p(a, 0.75), p(a, 1), p(b, 1), p(b, 0.75), [1, 0.9, 0.3], 4); } });
@@ -175,8 +157,20 @@ window.GAME = (() => {
     if (eye[1] > Arena.ZONES[2] - 8) for (let i = 0; i < 240; i++) { const x = wrap(i * 3.97 + Math.sin(clockNow + i) * 0.8 + clockNow * 1.5, eye[0], 44), y = wrap(i * 1.71 - clockNow * (2.4 + i % 4 * 0.5), eye[1], 30), z = wrap(i * 9.61 + Math.cos(clockNow * 0.7 + i) * 0.8, eye[2], 44); window.drawMesh(flake, trans(x, y, z)); }
   }
   const along = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]; return chain(trans(a[0], a[1], a[2]), ry(Math.atan2(dx, dz)), rx(Math.atan2(-dy, Math.hypot(dx, dz))), scale(1, 1, Math.hypot(dx, dy, dz))); };
+  /* wooden chests bound in gold. Walk up to one and the lid swings back and up comes what was inside */
+  const chestBase = part(s => { s.box([0, 0.36, 0], [1.3, 0.72, 0.85], [0.55, 0.33, 0.13], 0); for (const x of [-0.46, 0.46]) s.box([x, 0.36, 0], [0.16, 0.76, 0.9], [1, 0.76, 0.12], 0); s.box([0, 0.66, 0], [1.34, 0.12, 0.89], [0.36, 0.21, 0.08], 0); s.box([0, 0.5, -0.45], [0.24, 0.28, 0.07], [1, 0.82, 0.18], 0); });
+  const chestLid = part(s => { s.box([0, 0.14, -0.425], [1.3, 0.28, 0.85], [0.62, 0.38, 0.15], 0); s.box([0, 0.34, -0.425], [1.3, 0.14, 0.55], [0.66, 0.41, 0.17], 0); for (const x of [-0.46, 0.46]) { s.box([x, 0.15, -0.425], [0.16, 0.32, 0.9], [1, 0.76, 0.12], 0); s.box([x, 0.36, -0.425], [0.16, 0.13, 0.6], [1, 0.76, 0.12], 0); } });
+  const gleam = part(s => s.box([0, 0, 0], [1.05, 0.05, 0.6], [1, 0.9, 0.35], 4));
+  const opened = new Map();
   function loot(eye) {
-    for (const it of M.items) { if (it.back > 0 || Math.hypot(it.x - eye[0], it.y - eye[1], it.z - eye[2]) > 120) continue; const bob = it.y + 1.15 + Math.sin(clockNow * 3 + it.x) * 0.18; window.drawMesh(models[it.type], chain(trans(it.x, bob, it.z), ry(clockNow * 2), scale(1.15, 1.15, 1.15))); window.drawMesh(glowDisc, chain(trans(it.x, it.y + 0.06, it.z), ry(clockNow), scale(1.1, 1, 1.1))); }
+    for (const it of M.items) { if (Math.hypot(it.x - eye[0], it.y - eye[1], it.z - eye[2]) > 130) continue; const key = it.x + ',' + it.z, at = chain(trans(it.x, it.y, it.z), ry(Math.atan2(-it.x, -it.z) + Math.sin(it.x * 3) * 0.5));
+      if (it.back > 0) { if (!opened.has(key)) opened.set(key, clockNow); } else opened.delete(key);
+      const k = it.back > 0 ? Math.min(1, (clockNow - opened.get(key)) / 0.45) : 0;
+      window.drawMesh(chestBase, at); window.drawMesh(chestLid, chain(at, trans(0, 0.72, 0.425), rx(k * 2.1)));
+      if (it.back > 0) { window.drawMesh(gleam, chain(at, trans(0, 0.73, 0))); if (clockNow - opened.get(key) < 1.6) window.drawMesh(models[it.type], chain(trans(it.x, it.y + 0.8 + (clockNow - opened.get(key)) * 1.3, it.z), ry(clockNow * 5), scale(0.85, 0.85, 0.85))); }
+      else window.drawMesh(glowDisc, chain(trans(it.x, it.y + 0.05, it.z), ry(clockNow), scale(1.2, 1, 1.2))); }
+    /* an open glider over whoever is soaring */
+    for (const c of M.chimps) if (c.gliding) { const p = c.i ? c.p : G.p; window.drawMesh(models.glider, chain(trans(p.pos[0], p.pos[1] + 2.1, p.pos[2]), ry(p.face), rz(Math.sin(clockNow * 2) * 0.08), scale(2.6, 2.2, 2.2))); }
     for (const q of M.shots) window.drawMesh(q.kind === 'bomb' ? models.bomb : coconut, chain(trans(q.x, q.y, q.z), ry(q.t * 6), rx(q.t * 9)));
     for (const q of M.peels) window.drawMesh(models.peel, chain(trans(q.x, q.y, q.z), ry(q.x), scale(1.5, 1.2, 1.5)));
     /* what each of them is carrying, on his back or in his fist */
@@ -217,12 +211,12 @@ window.GAME = (() => {
           gl.uniform1f(worldProg.u('uAlpha'), 0.6); window.drawMesh(water, chain(along(at, [at[0] + (b[0] - a[0]) * 0.5, at[1] + (b[1] - a[1]) * 0.5, at[2] + (b[2] - a[2]) * 0.5]), scale(0.28, 0.9, 1))); } } }
     gl.uniform1f(worldProg.u('uAlpha'), 1); gl.disable(gl.BLEND); gl.depthMask(true);
     for (const [x, y, z, big = 1] of fires) if (high(x, y, z) < 200) for (let i = 0; i < 4; i++) { const k = (clockNow * 1.6 + i / 4) % 1, q = (1.5 - k) * big; window.drawMesh(flame, chain(trans(x + Math.sin(i * 9 + clockNow * 5) * 0.25 * big, y + (0.6 + k * 1.5) * big, z + Math.cos(i * 7) * 0.25 * big), scale(q, q, q))); }
-    for (let i = 0; i < 14; i++) { const a = clockNow * (0.09 + (i % 3) * 0.02) + i * 0.7, y = 40 + i * 33, q = Arena.base(Math.min(y, Arena.TOP)) + 30 + (i * 23) % 40, x = Math.cos(a) * q, z = Math.sin(a) * q, flap = Math.sin(clockNow * 7 + i) * 0.6, body = chain(trans(x, y, z), ry(-a + 3.1416), scale(1.5, 1.5, 1.5));
+    for (let i = 0; i < 14; i++) { const a = clockNow * (0.09 + (i % 3) * 0.02) + i * 0.7, y = 30 + i * 22, q = 190 - y * 0.38 + (i * 23) % 40, x = Math.cos(a) * q, z = Math.sin(a) * q, flap = Math.sin(clockNow * 7 + i) * 0.6, body = chain(trans(x, y, z), ry(-a + 3.1416), scale(1.5, 1.5, 1.5));
       window.drawMesh(bird, body); for (const e of [-1, 1]) window.drawMesh(wing, chain(body, rz(e * flap), scale(e, 1, 1))); }
     /* two belts of cloud: you climb up through them and look down on them */
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), hour === 'night' ? 0.05 : 0.11);
-    for (const [height, ring, many] of [[130, 172, 24], [325, 112, 20]]) for (let i = 0; i < many; i++) { const a = i / many * 6.283 + clockNow * 0.008, q = ring + Math.sin(i * 5) * 30, x = Math.cos(a) * q, z = Math.sin(a) * q, y = height + Math.sin(i * 3) * 9; if (high(x, y, z) < 30) continue;
-      for (let k = 0; k < 9; k++) window.drawMesh(puffy, chain(trans(x + Math.cos(a + 1.57) * (k - 4) * 4.6 + Math.sin(k * 5 + i) * 3, y + Math.sin(k * 3 + i) * 1.3, z + Math.sin(a + 1.57) * (k - 4) * 4.6 + Math.cos(k * 7 + i) * 3), scale(7.5 - Math.abs(k - 4) * 0.9, 2.1 - Math.abs(k - 4) * 0.25, 7 - Math.abs(k - 4) * 0.8))); }
+    for (const [height, ring, many] of [[95, 185, 24], [215, 130, 20]]) for (let i = 0; i < many; i++) { const a = i / many * 6.283 + clockNow * 0.008, q = ring + Math.sin(i * 5) * 30, x = Math.cos(a) * q, z = Math.sin(a) * q, y = height + Math.sin(i * 3) * 9; if (high(x, y, z) < 30) continue;
+      for (let k = 0; k < 9; k++) { const u = (k - 4) * 3.4, ux = x + Math.cos(a + 1.57) * u + Math.sin(k * 5 + i) * 3, uz = z + Math.sin(a + 1.57) * u + Math.cos(k * 7 + i) * 3, w = 5.2 - Math.abs(k - 4) * 0.6, tall = 2.6 - Math.abs(k - 4) * 0.4; window.drawMesh(cube, chain(trans(ux, y + Math.sin(k * 3 + i) * 1.3, uz), ry(-a), scale(w, tall, w * 0.8))); if (k % 2 === 0) window.drawMesh(cube, chain(trans(ux + 1, y + tall * 0.9, uz - 1), ry(-a), scale(w * 0.55, tall * 0.7, w * 0.5))); } }
     gl.uniform1f(worldProg.u('uAlpha'), 1); gl.disable(gl.BLEND); gl.depthMask(true);
   }
   /* ---------- the winner eats the banana, and everyone watches ---------- */
@@ -345,7 +339,7 @@ window.GAME = (() => {
       if (d.t === 'pos') Friends.hear(M, j, d);
       else if (d.t === 'act' && Array.isArray(d.d) && !M.over) { const c = M.chimps[j], v = d.d.map(n => Math.max(-1, Math.min(1.5, +n || 0)));
         if (d.a === 'push') { c.p.hurt = 0; Scramble.push(M, c, v[0], v[2]); }
-        else if (d.a === 'use' && c.item) { const type = c.item.type; if (['shield', 'spring', 'rope', 'balloon', 'juice', 'rocket'].includes(type)) { if (type === 'shield') c.safe = c.shield = 12; M.events.push({ k: 'use', who: j, type, echo: true });          /* they have already done it on their own screen */ if (--c.item.n <= 0) c.item = null; } else { c.p.hurt = 0; c.used = 0; Scramble.use(M, c, v); } } }
+        else if (d.a === 'use' && c.item) { const type = c.item.type; if (['shield', 'spring', 'rope', 'balloon', 'juice', 'rocket', 'glider', 'medkit'].includes(type)) { if (type === 'shield') c.safe = c.shield = 12; M.events.push({ k: 'use', who: j, type, echo: true });          /* they have already done it on their own screen */ if (--c.item.n <= 0) c.item = null; } else { c.p.hurt = 0; c.used = 0; Scramble.use(M, c, v); } } }
     } else {
       if (d.t === 'snap') { Friends.apply(M, net.j, d.s); for (const e of Array.isArray(d.ev) ? d.ev.slice(0, 200) : []) M.events.push(Friends.mine(e, net.j)); }
     }
@@ -362,18 +356,18 @@ window.GAME = (() => {
   }
   function orbit(dt) {
     spin += dt * 0.045;
-    const h = 150 + Math.sin(spin * 1.7) * 90, d = 225 + Math.sin(spin * 0.9) * 32;
-    window.CAM = { eye: [Math.cos(spin) * d, h, Math.sin(spin) * d], at: [Math.cos(spin - 1.15) * 22, h + 18, Math.sin(spin - 1.15) * 22] };
+    const h = 140 + Math.sin(spin * 1.7) * 60, d = 345 + Math.sin(spin * 0.9) * 35;
+    window.CAM = { eye: [Math.cos(spin) * d, h, Math.sin(spin) * d], at: [Math.cos(spin - 1.57) * 62, 140, Math.sin(spin - 1.57) * 62] };
   }
   function useItem() {
     if (!M || !playing || scene || paused) return; const c = M.chimps[0]; if (!c.item) { message('NOTHING TO USE YET', 0.9); return; }
     const look = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
     const aim = c.item.type === 'coconut' || c.item.type === 'bomb' ? Scramble.target(M, c, look, 30, 0.8) : null;          /* a little help with the aim */
     const dir = aim || (c.item.type === 'coconut' || c.item.type === 'bomb' ? [look[0], Math.max(-0.2, look[1] + 0.12), look[2]] : [-Math.sin(yaw), 0, -Math.cos(yaw)]);
-    if (net && !net.host) { const self = ['shield', 'spring', 'rope', 'balloon', 'juice', 'rocket'].includes(c.item.type); if (M.t <= 0 || M.over || c.used > 0 || c.p.hurt > 0) return; Party.send({ t: 'act', a: 'use', d: dir }); if (self) Scramble.use(M, c, dir); else c.used = 0.7; return; }
+    if (net && !net.host) { const self = ['shield', 'spring', 'rope', 'balloon', 'juice', 'rocket', 'glider', 'medkit'].includes(c.item.type); if (M.t <= 0 || M.over || c.used > 0 || c.p.hurt > 0) return; Party.send({ t: 'act', a: 'use', d: dir }); if (self) Scramble.use(M, c, dir); else c.used = 0.7; return; }
     Scramble.use(M, c, dir);
   }
-  function swing() { if (!M || !playing || scene || paused) return; const c = M.chimps[0]; if (M.t > 0 && c.cool > 0) { message('PUSH READY IN ' + Math.ceil(c.cool), 0.9); return; } if (net && !net.host) { if (M.t <= 0 || M.over) return; c.cool = Scramble.PUSH; Party.send({ t: 'act', a: 'push', d: [-Math.sin(yaw), 0, -Math.cos(yaw)] }); sound('push'); burstAt([c.p.pos[0] - Math.sin(yaw) * 2, c.p.pos[1] + 1, c.p.pos[2] - Math.cos(yaw) * 2], 14, 'white', 6, 2, 0.35); return; }
+  function swing() { if (!M || !playing || scene || paused) return; const c = M.chimps[0]; if (M.t > 0 && c.cool > 0) { message('PUSH READY IN ' + Math.ceil(c.cool), 0.9); return; } if (net && !net.host) { if (M.t <= 0 || M.over) return; c.cool = Scramble.PUSH; c.shoveAt = clockNow; Party.send({ t: 'act', a: 'push', d: [-Math.sin(yaw), 0, -Math.cos(yaw)] }); sound('push'); burstAt([c.p.pos[0] - Math.sin(yaw) * 2, c.p.pos[1] + 1, c.p.pos[2] - Math.cos(yaw) * 2], 14, 'white', 6, 2, 0.35); return; }
     Scramble.push(M, c, -Math.sin(yaw), -Math.cos(yaw)); }
   addEventListener('keydown', e => { if (e.repeat || !playing || paused) return; if (e.code === 'KeyF') swing(); else if (e.code === 'KeyE') useItem(); else if (e.code === 'KeyT') doEmote(); });
   canvas.addEventListener('contextmenu', e => { e.preventDefault(); useItem(); });
@@ -394,11 +388,11 @@ window.GAME = (() => {
     if (!M || meG !== G) return;
     if (playing && G.events.some(e => e.k === 'pad')) sound('boing');
     const me = M.chimps[0], p = me.p;
-    if (attract) { p.vel[0] = p.vel[1] = p.vel[2] = 0; p.pos[0] = 92; p.pos[1] = 0; p.pos[2] = 0; G.events.length = 0; me.safe = 1e9; Scramble.step(M, dt); M.events.length = 0; if (M.over) { M.over = false; M.winner = -1; for (const c of M.chimps) if (c.i && c.p.pos[1] > Arena.TOP - 8) { const s = G.L.route[G.L.starts[c.way]]; c.p.pos = [s.x, s.y, s.z]; c.at = G.L.starts[c.way]; c.seg = null; } } return; }
+    if (attract) { p.vel[0] = p.vel[1] = p.vel[2] = 0; p.pos[0] = 185; p.pos[1] = 0; p.pos[2] = 0; G.events.length = 0; me.safe = 1e9; Scramble.step(M, dt); M.events.length = 0; if (M.over) { M.over = false; M.winner = -1; for (const c of M.chimps) if (c.i && c.p.pos[1] > Arena.TOP - 8) { const a = c.i * 0.7, q = Arena.wallAt(G.L.tiers[1], a) + 12; c.p.pos = [Math.cos(a) * q, 0, Math.sin(a) * q]; c.p.grounded = true; c.at = 0; c.seg = null; } } return; }
     if (!net && paused || !playing && !scene) return;
     if (intro && !scene) {          /* a swoop from the tip of the mountain down to you, while everyone waits for the start */
       intro.t += dt; const k = Math.min(1, intro.t / 3.6), e = k * k * (3 - 2 * k), f = intro.from, a0 = Math.atan2(f[2], f[0]);
-      const a = a0 + (1 - e) * 2.4, far = 105 + e * (Math.hypot(f[0], f[2]) + 6 - 105), high = Arena.TOP + 26 - e * (Arena.TOP + 21);
+      const a = a0 + (1 - e) * 2.4, far = 260 + e * (Math.hypot(f[0], f[2]) + 6 - 260), high = Arena.TOP + 26 - e * (Arena.TOP + 21);
       window.CAM = { eye: [Math.cos(a) * far, high, Math.sin(a) * far], at: [Math.cos(a) * far * 0.1 * (1 - e) + f[0] * e * 0.6, (Arena.TOP + 2) * (1 - e) + 6 * e, Math.sin(a) * far * 0.1 * (1 - e) + f[2] * e * 0.6] };
       if (k >= 1) { intro = null; window.CAM = null; }
     }
@@ -454,6 +448,7 @@ window.GAME = (() => {
     names(VP);
     if (!M || meG !== G) return;
     clockNow += dt; lastDt = dt;
+    for (const c of M.chimps) { const p = c.i ? c.p : G.p; p.gliding = !!c.gliding; p.shove = c.shoveAt === undefined ? 0 : Math.max(0, 1 - (clockNow - c.shoveAt) / 0.5); }
     if (attract) { if (window.BS && BS.page === 'chimp') fitting(); else orbit(dt); }
     sights(eye);
     if (attract && window.BS && BS.page === 'chimp') dummy(dt);
@@ -476,7 +471,7 @@ window.GAME = (() => {
     weather(eye);
     /* a long way down: streaks past your eyes and the air roaring */
     if (playing && !paused) { const q = G.p, fast = !q.grounded && !q.zip && !(M.chimps[0].balloon > 0) ? Math.max(0, Math.min(1, (-q.vel[1] - 22) / 22)) : 0; if (fast > 0) { rush = Math.max(rush, fast * 0.6); if (clockNow - whooshAt > 0.22) { whooshAt = clockNow; noise(0.34, 500 + fast * 900, 0.05 + fast * 0.09); } } ambience(q.pos[1]); }
-    const W = G.L.route, me = M.chimps[0];
+    const me = M.chimps[0];
     /* falling rocks, each with a red ring where it will land */
     for (const b of M.rocks) { window.drawMesh(rock, chain(trans(b.x, b.y, b.z), ry(b.x), rx(b.t * 6))); if (b.y > b.ground) { const k = 1.5 + Math.sin(clockNow * 14) * 0.2; window.drawMesh(mark, chain(trans(b.x, b.ground + 0.1, b.z), scale(k, 1, k))); } }
     /* the banana on the tip, under a pillar of light you can see from the bottom */
@@ -484,8 +479,8 @@ window.GAME = (() => {
     const dressing = attract && window.BS && BS.page === 'chimp';
     if (!dressing) window.drawMesh(banana, chain(trans(...at), ry(clockNow * 2), scale(2.6, 2.6, 2.6)));
     /* a bobbing marker over your next ledge */
-    const to = me.at < 0 ? G.L.starts[me.way] : W[me.at].next, next = to >= 0 ? W[to] : null;
-    if (playing && next && next.kind !== 'summit') window.drawMesh(gem, chain(trans(next.x, next.y + 2.6 + Math.sin(clockNow * 4) * 0.25, next.z), ry(clockNow * 3), scale(0.55, 0.8, 0.55)));
+    let next = null; { const q = me.p.pos; let best = 1e9; for (const c of G.L.camps) if (c.y > q[1] + 3) { const s = c.y * 1000 + Math.hypot(c.x - q[0], c.z - q[2]); if (s < best) { best = s; next = c; } } }
+    if (playing && next) window.drawMesh(gem, chain(trans(next.x, next.y + 2.6 + Math.sin(clockNow * 4) * 0.25, next.z), ry(clockNow * 3), scale(0.55, 0.8, 0.55)));
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.17);
     const off = Math.hypot(eye[0], eye[2]), wide = Math.min(1.8, 0.25 + off * 0.014);
     if (!dressing) window.drawMesh(beam, chain(trans(0, Arena.TOP, 0), scale(wide, 90, wide)));
@@ -541,13 +536,13 @@ window.GAME = (() => {
     const W = 108, H = 860, y = v => H - 34 - Math.max(0, Math.min(1, v / Arena.TOP)) * (H - 70);
     alt.clearRect(0, 0, W, H);
     const edge = [0, ...Arena.ZONES, Arena.TOP], col = zones.map(z => z.meter);
-    alt.fillStyle = '#1d1526'; alt.beginPath(); alt.roundRect(36, y(Arena.TOP) - 8, 36, y(0) - y(Arena.TOP) + 16, 18); alt.fill();
+    alt.fillStyle = '#1d1526'; alt.fillRect(36, y(Arena.TOP) - 8, 36, y(0) - y(Arena.TOP) + 16);
     for (let i = 0; i < 4; i++) { alt.fillStyle = col[i]; alt.fillRect(44, y(edge[i + 1]), 20, y(edge[i]) - y(edge[i + 1]) - 3); }
     for (const c of M.chimps) if (c.i) { alt.fillStyle = 'rgba(255,255,255,.55)'; alt.fillRect(46 + (c.i * 7) % 14, y(c.p.pos[1]) - 2, 4, 4); }
-    const dot = (v, fill, r) => { alt.beginPath(); alt.arc(54, y(v), r, 0, 6.283); alt.fillStyle = fill; alt.fill(); alt.lineWidth = 5; alt.strokeStyle = '#1d1526'; alt.stroke(); };
+    const dot = (v, fill, r) => { alt.fillStyle = '#0b0810'; alt.fillRect(54 - r - 4, y(v) - r - 4, r * 2 + 8, r * 2 + 8); alt.fillStyle = fill; alt.fillRect(54 - r, y(v) - r, r * 2, r * 2); };
     if (M.leader) dot(M.chimps[M.leader].p.pos[1], '#ff5a45', 14);
     dot(M.chimps[0].p.pos[1], '#ffd93b', 18);
-    alt.font = '30px Lilita, sans-serif'; alt.textAlign = 'center'; alt.fillStyle = '#ffd93b'; alt.fillText('\u25B2', 54, 24); alt.fillStyle = '#fff'; alt.fillText(Arena.TOP + 'm', 54, H - 4);
+    alt.font = '20px ArenaPixel, monospace'; alt.textAlign = 'center'; alt.fillStyle = '#ffd93b'; alt.fillText('\u25B2', 54, 24); alt.fillStyle = '#fff'; alt.fillText(Arena.TOP + 'm', 54, H - 4);
   }
   /* your first couple of matches: one hint at a time, only when it matters, each shown once */
   let taught = {}, tipT = 0;
@@ -556,9 +551,10 @@ window.GAME = (() => {
     if (!window.BS || BS.data.stats.matches >= 2 || M.t <= 0 || tipT > -1.2) return;
     const p = me.p, touch = document.body.classList.contains('touch'), say1 = (id, text) => { if (taught[id]) return false; taught[id] = 1; el.textContent = text; el.style.display = 'block'; tipT = 4.5; return true; };
     if (say1('go', touch ? 'Push the stick to run. Follow the yellow arrow and the gem.' : 'WASD to run, SHIFT to sprint. Follow the yellow arrow and the gem.')) return;
-    if (next && next.kind !== 'wall' && next.y > p.pos[1] + 0.6 && me.at >= 0 && say1('jump', touch ? 'JUMP across to the next rock' : 'SPACE to jump to the next rock')) return;
-    if (next && next.kind === 'wall' && Math.hypot(next.x - p.pos[0], next.z - p.pos[2]) < 12 && say1('climb', 'Tall rock: jump at it and keep holding forward to climb')) return;
+    if (Math.hypot(p.pos[0], p.pos[2]) - G.L.spire.rad(p.pos[1], Math.atan2(p.pos[2], p.pos[0])) < 5 && say1('climb', 'Walk into the cliff and hold forward to climb. You can climb ANY rock.')) return;
+    if (p.pos[1] > 12 && say1('chest', 'Walk up to a chest to open it')) return;
     if (p.climbing && say1('grip', 'Climbing uses stamina (bottom left). Stand on a rock to get it back.')) return;
+    if ((p.gripMax || 100) < 90 && say1('hurt', 'That fall hurt: less stamina until a MEDKIT or a campfire')) return;
     if (me.item && say1('item', touch ? 'You found something: tap USE' : 'You found something: press E to use it')) return;
     if (me.cool <= 0 && M.chimps.some(o => o.i && Math.hypot(o.p.pos[0] - p.pos[0], o.p.pos[2] - p.pos[2]) < 3.4 && Math.abs(o.p.pos[1] - p.pos[1]) < 2) && me.at >= 3 && say1('push', touch ? 'Somebody close: PUSH them off!' : 'Somebody close: click or F to PUSH them off!')) return;
     if (p.pos[1] > Arena.ZONES[1] - 6 && me.shield <= 0 && say1('vent', 'Black rock: keep away from a vent when it smokes')) return;
@@ -571,10 +567,11 @@ window.GAME = (() => {
     const nums = (lead.i ? lead.name.toUpperCase() + ' leads at ' + high(lead.p.pos[1]) + ' m' : 'you are in the lead') + '  \u00B7  ' + clockText(Math.max(0, M.t)); if ($('nums').textContent !== nums) $('nums').textContent = nums;
     const ready = me.cool <= 0, pt = ready ? 'PUSH' : 'PUSH ' + Math.ceil(me.cool); if ($('push').textContent !== pt) { $('push').textContent = pt; $('push').classList.toggle('ready', ready); $('slotpush').classList.toggle('ready', ready); $('hit').textContent = ready ? 'PUSH' : Math.ceil(me.cool); }
     $('pushbar').style.width = (1 - Math.min(1, me.cool / Scramble.PUSH)) * 100 + '%';
+    $('hurt').style.width = (100 - (me.p.gripMax || 100)) + '%';
     if (++dots % 4 === 0) meter();
     /* the arrow shows the way to the next ledge */
     const t = next || { x: 0, z: 0 }, dx = t.x - p[0], dz = t.z - p[2], d = Math.hypot(dx, dz), turn = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - yaw), Math.cos(Math.atan2(-dx, -dz) - yaw));
-    $('arrow').style.display = d < 2.5 ? 'none' : 'block'; $('arrow').style.transform = 'translateX(-50%) rotate(' + (-turn) + 'rad)'; $('far').textContent = d < 2.5 ? '' : me.at < 0 ? 'THE WAY UP' : next && next.kind === 'wall' ? 'CLIMB' : next && next.kind === 'gap' ? 'BIG JUMP' : 'NEXT';
+    $('arrow').style.display = d < 2.5 ? 'none' : 'block'; $('arrow').style.transform = 'translateX(-50%) rotate(' + (-turn) + 'rad)'; $('far').textContent = d < 2.5 ? '' : next ? 'CAMPFIRE' : 'THE BANANA';
     const it = me.item, label = it ? Scramble.ITEMS[it.type].name + (it.n > 1 ? ' x' + it.n : '') : 'NO ITEM';
     if ($('item').textContent !== label) { $('item').textContent = label; $('slotitem').classList.toggle('full', !!it); }
     /* shout when somebody else breaks into a new zone first, and when one is nearly there */

@@ -9,14 +9,14 @@ const HATS = [['NOTHING', 0], ['SCOUT CAP', 0], ['HEADBAND', 1], ['PARTY HAT', 3
 const LEVELS = [['EASY', 'slow chimps, gentle shoving'], ['NORMAL', 'about five minutes to the top'], ['HARD', 'quick chimps who push a lot']];
 /* id, name, what to do */
 const BADGES = [
-  ['first', 'First Steps', 'Climb 50 m'], ['red', 'Second Camp', 'Reach the second zone'], ['black', 'Third Camp', 'Reach the third zone'], ['frost', 'High Camp', 'Reach the top zone'],
+  ['first', 'First Steps', 'Climb 40 m'], ['red', 'Second Camp', 'Reach the second zone'], ['black', 'Third Camp', 'Reach the third zone'], ['frost', 'High Camp', 'Reach the top zone'],
   ['win', 'Top Banana', 'Eat the banana'], ['fast', 'Lightning Paws', 'Win in under 4 minutes'], ['hard', 'No Mercy', 'Win on hard'], ['daily', 'Early Bird', "Win on today's mountain"], ['clean', 'Sure Footed', 'Win without falling 25 m'],
-  ['push', 'Shover', 'Knock 3 chimps off in one match'], ['bully', 'Public Menace', 'Knock off 50 chimps, all told'], ['fall', 'Long Way Down', 'Fall 100 m'], ['icarus', 'Icarus', 'Fall 300 m'],
+  ['push', 'Shover', 'Knock 3 chimps off in one match'], ['bully', 'Public Menace', 'Knock off 50 chimps, all told'], ['fall', 'Long Way Down', 'Fall 100 m'], ['icarus', 'Icarus', 'Fall 180 m'],
   ['armed', 'Armed and Silly', 'Use 5 items in one match'], ['boom', 'Demolition', 'Knock off 3 with one bomb'], ['peel', 'Slippery Customer', 'Someone slips on your peel'], ['rope', 'Line Dancer', 'Use a rope shot'],
-  ['collect', 'Collector', 'Pick up all 11 kinds of item'], ['regular', 'Regular', 'Play 10 matches'], ['climber', 'Marathon', 'Climb 5,000 m, all told']];
+  ['collect', 'Collector', 'Pick up all 13 kinds of item'], ['regular', 'Regular', 'Play 10 matches'], ['climber', 'Marathon', 'Climb 5,000 m, all told']];
 const FRESH = () => ({ v: 1, who: Math.random() * 25 | 0, fur: 0, pants: 0, hat: 1, level: 1, daily: true, seen: false, badges: {}, found: {}, stats: { matches: 0, wins: 0, best: 0, fastest: 0, pushes: 0, falls: 0, longest: 0, climbed: 0 } });
 let data = FRESH();
-try { const v = JSON.parse(localStorage.getItem('bs_save')); if (v && typeof v === 'object') { const d = FRESH(); for (const k of ['fur', 'pants', 'hat', 'level', 'who']) if (Number.isInteger(v[k]) && v[k] >= 0 && v[k] < 20) d[k] = v[k]; d.daily = v.daily !== false; d.seen = !!v.seen; if (v.badges) for (const [id] of BADGES) if (v.badges[id]) d.badges[id] = 1; if (v.found) for (const k of Object.keys(v.found).slice(0, 14)) d.found[k] = 1; if (v.stats) for (const k in d.stats) if (Number.isFinite(v.stats[k]) && v.stats[k] >= 0) d.stats[k] = v.stats[k]; data = d; } } catch (e) { /* storage blocked */ }
+try { const v = JSON.parse(localStorage.getItem('bs_save')); if (v && typeof v === 'object') { const d = FRESH(); for (const k of ['fur', 'pants', 'hat', 'level', 'who']) if (Number.isInteger(v[k]) && v[k] >= 0 && v[k] < 20) d[k] = v[k]; d.daily = v.daily !== false; d.seen = !!v.seen; if (v.badges) for (const [id] of BADGES) if (v.badges[id]) d.badges[id] = 1; if (v.found) for (const k of Object.keys(v.found).slice(0, 16)) d.found[k] = 1; if (v.stats) for (const k in d.stats) if (Number.isFinite(v.stats[k]) && v.stats[k] >= 0) d.stats[k] = v.stats[k]; data = d; } } catch (e) { /* storage blocked */ }
 data.who %= 25; data.fur %= FURS.length; data.pants %= PANTS.length; data.hat %= HATS.length; data.level %= 3;
 const save = () => { try { localStorage.setItem('bs_save', JSON.stringify(data)); } catch (e) { /* storage blocked */ } };
 const count = () => Object.keys(data.badges).length;
@@ -24,6 +24,15 @@ const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.
 const click = () => { try { wake(); beep(520, 780, 0.07, 'square', 0.05); } catch (e) { /* no sound */ } };
 const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
+/* the stone, grass and wood that the buttons and boards are made of: little squares painted here */
+(() => {
+  const tile = (base, spread, top) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const k = 1 + (R() - 0.5) * spread; g.fillStyle = 'rgb(' + base.map(v => Math.min(255, v * k) | 0).join() + ')'; g.fillRect(x * 4, y * 4, 4, 4); }
+    if (top) for (let x = 0; x < 16; x++) { const h = 2 + (R() * 3 | 0); for (let y = 0; y < h; y++) { const k = 1 + (R() - 0.5) * 0.3; g.fillStyle = 'rgb(' + top.map(v => Math.min(255, v * k) | 0).join() + ')'; g.fillRect(x * 4, y * 4, 4, 4); } }
+    return 'url(' + c.toDataURL() + ')'; };
+  const set = (name, v) => document.documentElement.style.setProperty(name, v);
+  set('--stone', tile([96, 90, 110], 0.34)); set('--wood', tile([172, 108, 30], 0.3)); set('--grass', tile([112, 76, 42], 0.35, [62, 158, 52])); set('--water', tile([38, 100, 150], 0.3)); set('--paper', tile([52, 46, 68], 0.22));
+})();
 /* ---------- this match ---------- */
 let run = null;
 function begin() { $('again').textContent = 'CLIMB AGAIN'; run = { pushes: 0, used: 0, biggest: 0, boomAt: -9, booms: 0, earned: [], best: 0, daily: data.daily, level: data.level }; }
@@ -37,12 +46,12 @@ function award(id) {
 /* what happens in a match comes through here */
 function on(e, M) {
   if (!run) return; const me = M.chimps[0], s = data.stats;
-  if (e.k === 'height') { run.best = Math.max(run.best, e.y); if (e.y >= 50) award('first'); if (e.y >= 115) award('red'); if (e.y >= 230) award('black'); if (e.y >= 345) award('frost'); }
+  if (e.k === 'height') { run.best = Math.max(run.best, e.y); if (e.y >= 40) award('first'); if (e.y >= 80) award('red'); if (e.y >= 160) award('black'); if (e.y >= 240) award('frost'); }
   else if (e.k === 'bonk' && e.by === 0 && e.who !== 0) { run.pushes++; s.pushes++; if (run.pushes >= 3) award('push'); if (s.pushes >= 50) award('bully'); if (M.t - run.boomAt < 0.05) { if (++run.booms >= 3) award('boom'); } if (e.peel) award('peel'); }
   else if (e.k === 'boom' && e.by === 0) { run.boomAt = M.t; run.booms = 0; }
   else if (e.k === 'use' && e.who === 0) { if (++run.used >= 5) award('armed'); if (e.type === 'rope') award('rope'); }
-  else if (e.k === 'got' && e.who === 0) { data.found[e.type] = 1; if (Object.keys(data.found).length >= 11) award('collect'); }
-  else if (e.k === 'fell' && e.who === 0) { s.falls++; run.biggest = Math.max(run.biggest, e.metres); s.longest = Math.max(s.longest, e.metres); if (e.metres >= 100) award('fall'); if (e.metres >= 300) award('icarus'); }
+  else if (e.k === 'got' && e.who === 0) { data.found[e.type] = 1; if (Object.keys(data.found).length >= 13) award('collect'); }
+  else if (e.k === 'fell' && e.who === 0) { s.falls++; run.biggest = Math.max(run.biggest, e.metres); s.longest = Math.max(s.longest, e.metres); if (e.metres >= 100) award('fall'); if (e.metres >= 180) award('icarus'); }
 }
 /* the match is over: put it in the records */
 function end(result) {
@@ -66,7 +75,7 @@ function show(name) {
 }
 const panel = (m, title) => { const p = el('div', 'panel'); p.appendChild(el('h2', '', title)); m.appendChild(p); return p; };
 const back = (p, to) => p.appendChild(button('BACK', 'go small', () => show(to || 'home')));
-const TIPS = ['Vines and ropes climb faster.', 'Hop on a red mushroom to spring up a whole face.', 'A balloon saves you from the longest fall.', 'Rest at a campfire: your push comes back and there is a present.', 'When the wind warns you, get against the rock.', 'Stand clear of a smoking vent.', 'The top is icy. Slow down before the edge.', 'A shield shrugs off pushes, clubs and bombs.', 'Drop banana peels behind you on a narrow ledge.', 'Three ways go up. If one is crowded, you chose it.'];
+const TIPS = ['Vines and ropes climb faster.', 'Open the chests: there is one on many a boulder.', 'You can climb bare rock anywhere. Mind your stamina.', 'Jump off with a glider and fly where you face.', 'Suitcases on far boulders hold good things.', 'Hop on a red mushroom to spring up a whole face.', 'A balloon saves you from the longest fall.', 'Rest at a campfire: your push comes back and there is a present.', 'When the wind warns you, get against the rock.', 'Stand clear of a smoking vent.', 'The top is icy. Slow down before the edge.', 'A shield shrugs off pushes, clubs and bombs.', 'Drop banana peels behind you on a narrow ledge.', 'There is no path. Pick your own way up.'];
 function loading(on) { const b = $('building'); b.style.display = on ? 'flex' : 'none'; if (on) { b.innerHTML = 'BUILDING THE MOUNTAIN...<small></small>'; b.lastChild.textContent = TIPS[Math.random() * TIPS.length | 0]; } }
 function play() {
   show(''); wake(); loading(true);
@@ -129,7 +138,7 @@ const PAGES = {
   },
   how: m => {
     const p = panel(m, 'HOW TO PLAY'), touch = document.body.classList.contains('touch');
-    for (const t of ['100 chimps. One mountain. One banana on the very tip. First one up eats it.', 'Three ways go up through four zones, with a campfire where each begins. Every mountain has its own zones. Follow the arrow.', 'Hold into a tall rock to climb it. Watch your stamina: let go on a ledge to get it back.', 'PUSH every 15 seconds. Grab items on the way and use them on whoever is ahead.', 'There is no net. Fall off and you can go all the way to the bottom.']) p.appendChild(el('p', '', t));
+    for (const t of ['100 chimps. One mountain. One banana on the very tip. First one up eats it.', 'Cliffs, shelves and boulders in four zones, with campfires where each begins. Go up any way you like.', 'Climb ANYTHING: push into any rock, tree or the mountain itself. Watch your stamina: stand somewhere to get it back.', 'PUSH every 15 seconds. Grab items on the way and use them on whoever is ahead.', 'There is no net. Fall off and you can go all the way to the bottom.']) p.appendChild(el('p', '', t));
     p.appendChild(el('p', 'keys', touch ? 'Stick to move (push far to sprint) · JUMP · PUSH · USE · drag to look' : 'WASD move · SHIFT sprint · SPACE jump · CLICK or F push · E use item · T show off · mouse to look · V camera · ESC pause. A game controller works too.'));
     p.appendChild(button("LET'S GO", 'go big', () => { if (Party.on) show('friends'); else play(); })); back(p);
   },

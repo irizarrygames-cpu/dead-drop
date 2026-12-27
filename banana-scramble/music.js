@@ -126,7 +126,7 @@ window.Music = (() => {
     }
   }
   /* fists on the chest: hollow knocks */
-  function drum(vol, n) { if (!ac || vol < 0.02) return; for (let i = 0; i < (n || 6); i++) { const t = ac.currentTime + i * 0.11; osc('sine', i % 2 ? 165 : 190, t, 0.12, env(t, vol * 0.6, 0.002, 0.12, out)).frequency.exponentialRampToValueAtTime(70, t + 0.1); hiss(t, 0.03, 'bandpass', 700, 1, vol * 0.25, out); } }
+  function drum(vol, n) { if (!ac || !(vol >= 0.02)) return; for (let i = 0; i < (n || 6); i++) { const t = ac.currentTime + i * 0.11; osc('sine', i % 2 ? 165 : 190, t, 0.12, env(t, vol * 0.6, 0.002, 0.12, out)).frequency.exponentialRampToValueAtTime(70, t + 0.1); hiss(t, 0.03, 'bandpass', 700, 1, vol * 0.25, out); } }
 
   return {
     use, roar, screech, drum, jingle, mood: m => { want = m; },

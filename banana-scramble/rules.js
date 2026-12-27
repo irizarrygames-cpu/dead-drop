@@ -3,11 +3,11 @@
 (function (root) {
 'use strict';
 const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena;
-const COUNT = 100, LIMIT = 720, G = 34, PUSH = 15, REACH = 4;
-let KEEN = 0.045, ROCKS = 6;
+const COUNT = 100, LIMIT = 720, G = 34, PUSH = 15, REACH = 4.2;
+let KEEN = 0.4, ROCKS = 6;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /* what you can find. n: how many goes it has */
-const ITEMS = { bat: { name: 'BIG CLUB', n: 3 }, coconut: { name: 'COCONUT CANNON', n: 4 }, bomb: { name: 'BOMB', n: 1 }, peel: { name: 'BANANA PEELS', n: 3 }, spring: { name: 'SUPER SPRING', n: 1 }, shield: { name: 'SHIELD', n: 1 }, rope: { name: 'ROPE SHOT', n: 1 }, balloon: { name: 'BALLOON', n: 1 }, juice: { name: 'ZOOM JUICE', n: 1 }, horn: { name: 'AIR HORN', n: 1 }, rocket: { name: 'ROCKET', n: 1 } };
+const ITEMS = { bat: { name: 'BIG CLUB', n: 3 }, coconut: { name: 'COCONUT CANNON', n: 4 }, bomb: { name: 'BOMB', n: 1 }, peel: { name: 'BANANA PEELS', n: 3 }, spring: { name: 'SUPER SPRING', n: 1 }, shield: { name: 'SHIELD', n: 1 }, rope: { name: 'ROPE SHOT', n: 1 }, balloon: { name: 'BALLOON', n: 1 }, juice: { name: 'ZOOM JUICE', n: 1 }, horn: { name: 'AIR HORN', n: 1 }, rocket: { name: 'ROCKET', n: 1 }, glider: { name: 'GLIDER', n: 1 }, medkit: { name: 'MEDKIT', n: 1 } };
 const KINDS = Object.keys(ITEMS);
 const NAMES = ['Mikey', 'Sofia', 'JJ', 'Ava', 'Leo', 'Coco', 'Biscuit', 'Noodle', 'Pickle', 'Tank', 'Peanut', 'Mango', 'Ziggy', 'Bongo', 'Waffle', 'Nacho', 'Pepper', 'Gizmo', 'Scooter', 'Jelly', 'Rocket', 'Pudding', 'Taco', 'Muffin', 'Bubbles'];
 
@@ -18,17 +18,15 @@ function create(L, you, seed, level) {
   const R = A.rng((seed || 1) + 991), M = { L, R, keen, wind: { t: 9, x: 0, z: 0, blow: 0 }, erupting: [], t: -4, chimps: [], rocks: [], items: [], shots: [], peels: [], nextUse: 0, nextRock: 14, events: [], winner: -1, over: false, leader: 0 };
   for (let i = 0; i < COUNT; i++) {
     /* a crowd behind the first ledge */
-    const way = i % A.WAYS, first = L.route[L.starts[way]], a = Math.atan2(first.z, first.x) + (i ? (R() - 0.5) * 0.8 : 0.05), q = L.spire.rad(0, a) + (i ? 8 + R() * 22 : 15), x = Math.cos(a) * q, z = Math.sin(a) * q, pos = [x, A.height(L, x, z), z];
+    const a = i ? (i - 1) / (COUNT - 1) * 6.283 + R() * 0.05 : 0, q = A.wallAt(L.tiers[1], a) + (i ? 14 + R() * 26 : 22), x = Math.cos(a) * q, z = Math.sin(a) * q, pos = [x, A.height(L, x, z), z];
     const p = i ? A.newPlayer(pos) : you; if (!i) { you.pos = pos; you.vel = [0, 0, 0]; }
-    p.face = Math.atan2(-(first.x - x), -(first.z - z));
+    p.face = Math.atan2(x, z);
     M.chimps.push({ i, p, name: i ? NAMES[(i - 1) % NAMES.length] + (i > NAMES.length ? ' ' + (1 + Math.floor((i - 1) / NAMES.length)) : '') : 'YOU',
-      cool: i ? 6 + R() * 10 : 0, safe: 0, shield: 0, balloon: 0, juice: 0, camps: {}, item: null, used: 0, way, speed: (5 + R() * 2.3) * pace, climb: (1.45 + R() * 0.7) * pace, at: -1, seg: null, wait: R() * R() * 14,          /* a few tear off at once, most straggle after: no one great pile */
+      cool: i ? 6 + R() * 10 : 0, safe: 0, shield: 0, glider: 0, balloon: 0, juice: 0, camps: {}, item: null, used: 0, turn: i % 2 ? 1 : -1, speed: (4 + R() * 2) * pace, climb: (0.8 + R() * 0.45) * pace, at: 0, seg: null, wait: R() * R() * 14,          /* a few tear off at once, most straggle after: no one great pile */
       high: pos[1], from: pos[1] });
   }
-  /* things lying about: on every seventh rock or so, and a few on the ground */
-  const lay = (x, y, z) => M.items.push({ x, y, z, type: KINDS[R() * KINDS.length | 0], back: 0 });
-  L.route.forEach((w, i) => { if (w.kind !== 'summit' && i % 7 === 4) lay(w.x + (R() - 0.5) * w.half, w.y, w.z + (R() - 0.5) * w.half); });
-  for (let i = 0; i < 18; i++) { const a = R() * 6.283, q = 66 + R() * 30; lay(Math.cos(a) * q, 0, Math.sin(a) * q); }
+  /* what is in the chests */
+  for (const q of L.chests) M.items.push({ x: q.x, y: q.y, z: q.z, type: KINDS[R() * KINDS.length | 0], back: 0 });
   return M;
 }
 const say = (M, k, more) => M.events.push(Object.assign({ k }, more || {}));
@@ -70,13 +68,14 @@ function use(M, c, d) {
   }
   else if (it.type === 'rope' || it.type === 'rocket') {          /* a line up to three rocks further on, or a rocket up six */
     if (!p.grounded) return false;
-    const W = M.L.route; let k = c.i ? c.at : ledgeAt(M, q), to = -1; for (let n = 0; n < (it.type === 'rocket' ? 6 : 3); n++) { const nx = k < 0 ? M.L.starts[c.way] : W[k].next; if (nx < 0 || !W[nx]) break; to = k = nx; }
-    if (to < 0) return false;
-    const w = W[to], len = Math.hypot(w.x - q[0], w.y - q[1], w.z - q[2]) || 1;
-    if (c.i) c.seg = { kind: 'hop', a: q.slice(), b: [w.x, w.y, w.z], t: 0, dur: len / 20, up: 1.5, land: to };
-    else p.zip = { a: [q[0], q[1] + 1.9, q[2]], b: [w.x, w.y + 3, w.z], t: 0, len, soft: true, arc: it.type === 'rocket' ? 6 : 0, pace: it.type === 'rocket' ? 30 : 24 };          /* sets you down, not off the far side */
+    const T = M.L.tiers, k = Math.min(T.length - 1, shelfAt(M, q) + (it.type === 'rocket' ? 3 : 1)); if (T[k].y <= q[1] + 1) return false;
+    const a = Math.atan2(q[2], q[0]), r = k === T.length - 1 ? 6 : A.wallAt(T[k], a) - 1.6, w = { x: Math.cos(a) * r, y: T[k].y, z: Math.sin(a) * r }, len = Math.hypot(w.x - q[0], w.y - q[1], w.z - q[2]) || 1;
+    if (c.i) c.seg = { kind: 'hop', a: q.slice(), b: [w.x, w.y, w.z], t: 0, dur: len / 20, up: 3 };
+    else p.zip = { a: [q[0], q[1] + 1.9, q[2]], b: [w.x, w.y + 3, w.z], t: 0, len, soft: true, arc: it.type === 'rocket' ? 8 : 4, pace: it.type === 'rocket' ? 30 : 24 };          /* sets you down, not off the far side */
     c.from = q[1]; if (it.type === 'rocket') say(M, 'rocket', { by: c.i }); else say(M, 'rope', { from: q.slice(), to: [w.x, w.y, w.z] });
   }
+  else if (it.type === 'glider') c.glider = 30;          /* jump off anything and soar */
+  else if (it.type === 'medkit') { p.gripMax = 100; p.grip = 100; c.safe = Math.max(c.safe, 3); }
   else if (it.type === 'balloon') c.balloon = 14;          /* you drift down, however far the drop */
   else if (it.type === 'juice') { c.juice = 10; p.grip = 100; p.boost = 1.35; p.boostT = 10; p.climbMul = 1.5; p.climbT = 10; }
   else { c.safe = c.shield = 12; }
@@ -101,7 +100,7 @@ function things(M, dt) {
   }
   for (let i = M.shots.length - 1; i >= 0; i--) {
     const s = M.shots[i]; s.t += dt; s.vy -= (s.kind === 'bomb' ? 24 : 7) * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-    const d = Math.hypot(s.x, s.z), wall = s.y < A.TOP && d < M.L.spire.rad(Math.max(0, s.y), Math.atan2(s.z, s.x)), floor = s.y < A.height(M.L, s.x, s.z) || M.L.boxes.some(b => s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1 && s.y > b.y0 && s.y < b.y1);
+    const d = Math.hypot(s.x, s.z), wall = d < M.L.spire.rad(Math.max(0, s.y), Math.atan2(s.z, s.x)), floor = s.y < A.height(M.L, s.x, s.z) || M.L.boxes.some(b => s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1 && s.y > b.y0 && s.y < b.y1);
     const hit = M.chimps.find(o => o.i !== s.by && o.safe <= 0 && Math.abs(o.p.pos[0] - s.x) < 1.3 && Math.abs(o.p.pos[2] - s.z) < 1.3 && Math.abs(o.p.pos[1] + 1 - s.y) < 1.5);
     if (s.kind === 'bomb') { if (hit || s.t > 1.5 || wall || floor) { boom(M, s); M.shots.splice(i, 1); } continue; }
     if (hit) { const v = Math.hypot(s.vx, s.vz) || 1; knock(M, hit, s.vx / v, s.vz / v, 13, 15, 9); say(M, 'bonk', { who: hit.i, by: s.by }); }
@@ -120,36 +119,27 @@ function things(M, dt) {
     if (type === 'shield') { if (M.R() < 0.02) use(M, c, fwd); }
     else if (type === 'spring' || type === 'rope' || type === 'rocket' || type === 'juice') { if (M.R() < 0.01) use(M, c, fwd); }
     else if (type === 'horn') { if (M.chimps.some(o => o !== c && o.safe <= 0 && Math.abs(o.p.pos[1] - c.p.pos[1]) < 5 && Math.hypot(o.p.pos[0] - c.p.pos[0], o.p.pos[2] - c.p.pos[2]) < 8) && M.R() < 0.03) use(M, c, fwd); }
-    else if (type === 'balloon') { if (M.R() < 0.004) use(M, c, fwd); }
+    else if (type === 'balloon' || type === 'glider') { if (M.R() < 0.004) use(M, c, fwd); }
+    else if (type === 'medkit') { if (M.R() < 0.02) use(M, c, fwd); }
     else if (type === 'peel') { if (M.R() < 0.02) use(M, c, fwd); }
     else { const d = target(M, c, fwd, type === 'bat' ? 4.5 : 20, -1); if (d && M.R() < 0.03) use(M, c, d); }
   }
 }
-/* which ledge he is standing on, -1 for the ground */
-function ledgeAt(M, p) {
-  const W = M.L.route;
-  for (let k = W.length - 1; k >= 0; k--) { const w = W[k]; if (Math.abs(p[1] - w.y) < 0.5 && Math.abs(p[0] - w.x) < w.half + 0.5 && Math.abs(p[2] - w.z) < w.half + 0.5) return k; }
-  return -1;
-}
-/* where on a ledge one of them puts his feet, so they do not all stand in one spot */
-function spot(M, w) { if (w.kind === 'summit') return [0, w.y, 0]; const s = w.half * 0.62; return [w.x + (M.R() * 2 - 1) * s, w.y, w.z + (M.R() * 2 - 1) * s]; }
+/* which shelf you are on: the highest cliff top at or under your feet, 0 down on the ground */
+function shelfAt(M, p) { const T = M.L.tiers; for (let k = T.length - 1; k > 0; k--) if (T[k].y <= p[1] + 0.5) return k; return 0; }
+function place(M, c) { c.at = shelfAt(M, c.p.pos); }
+const around = (q, a, y) => [Math.cos(a) * q, y, Math.sin(a) * q];
 
-/* plan the next stretch: a jump, or a run to the foot of a face, the climb, and over the top */
+/* straight out of the rock at that bearing, following the curve of the cliff */
+function facing(tier, a, q) { const lean = (A.wallAt(tier, a + 0.02) - A.wallAt(tier, a - 0.02)) / (0.04 * q), x = Math.cos(a) + Math.sin(a) * lean, z = Math.sin(a) - Math.cos(a) * lean, m = Math.hypot(x, z) || 1; return [x / m, z / m]; }
+/* plan the next stretch: along the shelf to the foot of the next cliff, up it, and over the top */
 function plan(M, c) {
-  const W = M.L.route, p = c.p.pos;
-  if (c.at < 0) {          /* on the ground: round the foot of the rock to where his way begins */
-    const first = W[M.L.starts[c.way]], want = Math.atan2(first.z, first.x), have = Math.atan2(p[2], p[0]), gap = Math.atan2(Math.sin(want - have), Math.cos(want - have)), r = Math.hypot(p[0], p[2]);
-    if (Math.abs(gap) > 0.09 || r > M.L.spire.rad(0, have) + 16) { const step = clamp(gap, -0.16, 0.16), a = have + step, q = clamp(r, M.L.spire.rad(0, a) + 5, Math.max(M.L.spire.rad(0, a) + 7, r - 8)); c.seg = { kind: 'run', a: p.slice(), b: [Math.cos(a) * q, A.height(M.L, Math.cos(a) * q, Math.sin(a) * q), Math.sin(a) * q], t: 0 }; c.seg.dur = Math.max(0.05, Math.hypot(c.seg.b[0] - p[0], c.seg.b[2] - p[2]) / c.speed); return; }
-  }
-  const to = c.at < 0 ? M.L.starts[c.way] : W[c.at].next, w = W[to];
-  if (!w) { const d = Math.hypot(p[0], p[2]); c.seg = { kind: 'hop', a: p.slice(), b: [0, A.TOP, 0], t: 0, dur: Math.max(0.2, d / c.speed), up: 0.8, land: c.at }; return; }          /* up there: straight for the banana */
-  const b = spot(M, w), a = p.slice(), rise = b[1] - a[1];
-  if (rise > 2.4) {          /* a face: the foot of it is on the side he comes from */
-    const dx = a[0] - w.x, dz = a[2] - w.z, onX = Math.abs(dx) > Math.abs(dz), n = onX ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dz) || 1], e = w.half + 0.5;
-    const lane = (M.R() - 0.5) * w.half * 1.5, foot = [onX ? w.x + n[0] * e : w.x + lane, a[1], onX ? w.z + lane : w.z + n[1] * e];          /* side by side up the face, not one on top of another */
-    const over = [foot[0] - n[0] * 1.5, w.y, foot[2] - n[1] * 1.5];
-    c.seg = { kind: 'hop', a, b: foot, t: 0, dur: Math.max(0.3, Math.hypot(foot[0] - a[0], foot[2] - a[2]) / c.speed), up: 1.2, next: { kind: 'climb', a: foot, b: [foot[0], w.y - 1.2, foot[2]], n, top: w.y, t: 0, dur: Math.max(0.2, (rise - 1.2) / c.climb / (w.vine ? 1.5 : 1)), next: { kind: 'over', a: [foot[0], w.y - 1.2, foot[2]], b: over, t: 0, dur: 0.34, land: to } } };
-  } else c.seg = { kind: 'hop', a, b, t: 0, dur: Math.max(0.35, Math.hypot(b[0] - a[0], b[2] - a[2]) / c.speed), up: 1.5, land: to };
+  const L = M.L, T = L.tiers, p = c.p.pos, k = c.at = shelfAt(M, p), n = k + 1, have = Math.atan2(p[2], p[0]), r = Math.hypot(p[0], p[2]);
+  if (n >= T.length) { const d = Math.hypot(p[0], p[2]); c.seg = { kind: 'hop', a: p.slice(), b: [0, A.TOP, 0], t: 0, dur: Math.max(0.2, d / c.speed), up: 0.8 }; return; }          /* up there: straight for the banana */
+  const a = have + (M.R() - 0.5) * 0.5, wall = A.wallAt(T[n], a) + A.R - 0.02, foot = around(wall, a, T[k].y), high = T[n].y - p[1];
+  const top = { kind: 'over', a: around(wall, a, T[n].y - 0.6), b: around(Math.max(2, wall - 1.9), a, T[n].y), t: 0, dur: 0.4, land: n };
+  const up = { kind: 'climb', a: foot, b: around(wall, a, T[n].y - 0.6), n: facing(T[n], a, wall), top: T[n].y, t: 0, dur: Math.max(0.4, high / c.climb), next: top };
+  c.seg = { kind: 'run', from: [have, r, p[1]], to: [a, wall, T[k].y], tier: n, a: p.slice(), b: foot, t: 0, dur: Math.max(0.2, Math.hypot(foot[0] - p[0], foot[2] - p[2]) / c.speed), next: up };
 }
 
 /* a computer chimp in the air after a push or a slip: falls like you do, onto whatever is under him */
@@ -159,41 +149,38 @@ function tumble(M, c, dt) {
   const was = p.pos[1]; p.pos[0] += v[0] * dt; p.pos[1] += v[1] * dt; p.pos[2] += v[2] * dt; p.airT += dt;
   const k = Math.exp(-0.25 * dt); v[0] *= k; v[2] *= k;
   const lim = A.HALF - 2; p.pos[0] = clamp(p.pos[0], -lim, lim); p.pos[2] = clamp(p.pos[2], -lim, lim);
-  if (p.pos[1] < A.TOP - 6) { const d = Math.hypot(p.pos[0], p.pos[2]), min = L.spire.rad(p.pos[1], Math.atan2(p.pos[2], p.pos[0])) + 0.5; if (d < min) { const s = min / (d || 1); p.pos[0] *= s; p.pos[2] *= s; } }
+  { const k = A.tierOf(L, p.pos[1]); if (k) { const d = Math.hypot(p.pos[0], p.pos[2]), min = A.wallAt(L.tiers[k], Math.atan2(p.pos[2], p.pos[0])) + 0.5; if (d < min) { const s = min / (d || 1); p.pos[0] *= s; p.pos[2] *= s; } } }
   if (v[1] > 0) return;
-  let f = A.height(L, p.pos[0], p.pos[2]), on = -1;
-  const W = L.route;
-  for (let i = 0; i < W.length; i++) { const w = W[i]; if (w.y > f && w.y <= was + 0.05 && w.y >= p.pos[1] - 0.05 && Math.abs(p.pos[0] - w.x) < w.half + 0.3 && Math.abs(p.pos[2] - w.z) < w.half + 0.3) { f = w.y; on = i; } }
-  if (p.pos[1] <= f) { p.pos[1] = f; v[0] = v[1] = v[2] = 0; p.grounded = true; p.airT = 0; c.at = on; c.wait = 0.7 + M.R() * 0.8; if (on >= 0) c.way = W[on].way; fallen(M, c); }
+  const f = A.floorAt(L, p.pos[0], p.pos[2], was + 0.05).y;
+  if (p.pos[1] <= f) { p.pos[1] = f; v[0] = v[1] = v[2] = 0; p.grounded = true; p.airT = 0; c.at = shelfAt(M, p.pos); c.wait = 0.7 + M.R() * 0.8; fallen(M, c); }
 }
-function fallen(M, c) { const d = c.from - c.p.pos[1]; if (d > 25) say(M, 'fell', { who: c.i, metres: Math.round(d) }); c.from = c.p.pos[1]; }
+function fallen(M, c) { const d = c.from - c.p.pos[1]; if (d > 25) say(M, 'fell', { who: c.i, metres: Math.round(d) }); if (d > 18 && !c.i) c.p.gripMax = Math.max(40, (c.p.gripMax || 100) - Math.min(30, d * 0.16)); c.from = c.p.pos[1]; }
 
 function move(M, c, dt) {
   const p = c.p;
   if (c.remote) { p.hurt = Math.max(0, p.hurt - dt); return; }
   if (!p.grounded && !c.seg) return tumble(M, c, dt);
   if (M.t < 0) return;
-  if (!c.seg) { c.wait -= dt; if (c.wait > 0) { p.vel = [0, 0, 0]; return; } plan(M, c); if (!c.seg) return; }
+  if (!c.seg) { c.wait -= dt; if (c.wait > 0) { p.vel = [0, 0, 0]; return; } plan(M, c); }
   const s = c.seg; s.t += dt; const k = Math.min(1, s.t / s.dur), was = p.pos.slice();
   p.climbing = s.kind === 'climb';
   if (s.kind === 'climb') { p.wall = { n: s.n, top: s.top }; p.face = Math.atan2(s.n[0], s.n[1]); p.pull = (p.pull || 0) + dt * 2.3; p.pos = [s.a[0], s.a[1] + (s.b[1] - s.a[1]) * k, s.a[2]]; p.grounded = false; p.grip = 100; }
-  else {
-    const arc = s.kind === 'run' ? 0 : s.kind === 'over' ? 0.5 : s.up, jumping = s.kind === 'hop' && k > 0.2;
-    const j = s.kind === 'hop' ? clamp((k - 0.2) / 0.8, 0, 1) : k;          /* a step along the ledge, then spring */
-    const y = s.kind === 'run' ? A.height(M.L, s.a[0] + (s.b[0] - s.a[0]) * k, s.a[2] + (s.b[2] - s.a[2]) * k) : s.a[1] + (s.b[1] - s.a[1]) * j + Math.sin(j * Math.PI) * arc;
-    p.pos = [s.a[0] + (s.b[0] - s.a[0]) * k, y, s.a[2] + (s.b[2] - s.a[2]) * k];
-    p.grounded = !jumping; p.airT = jumping ? p.airT + dt : 0;
+  else if (s.kind === 'run') {          /* round the shelf, never cutting through the cliff */
+    let da = s.to[0] - s.from[0]; da = Math.atan2(Math.sin(da), Math.cos(da)); const a = s.from[0] + da * k, q = Math.max(A.wallAt(M.L.tiers[s.tier], a) + 0.55, s.from[1] + (s.to[1] - s.from[1]) * k);
+    const y = c.at ? M.L.tiers[c.at].y : A.height(M.L, Math.cos(a) * q, Math.sin(a) * q), drop = Math.max(0, s.from[2] - y) * (1 - k);
+    p.pos = around(q, a, y + drop + Math.abs(Math.sin(k * s.dur * 5)) * 0.5); p.grounded = true; p.airT = 0;
+  } else {
+    const arc = s.kind === 'over' ? 0.5 : s.up;
+    p.pos = [s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k + Math.sin(k * Math.PI) * arc, s.a[2] + (s.b[2] - s.a[2]) * k]; p.grounded = false; p.airT += dt;
   }
   p.vel = [(p.pos[0] - was[0]) / dt, (p.pos[1] - was[1]) / dt, (p.pos[2] - was[2]) / dt];
   if (!p.climbing) { const v = Math.hypot(p.vel[0], p.vel[2]); if (v > 0.5) { p.face = Math.atan2(-p.vel[0], -p.vel[2]); p.stride += v * dt * 1.15; } }
   if (k < 1) return;
   if (s.next) { c.seg = s.next; return; }
-  c.seg = null; p.grounded = true; p.climbing = false; p.airT = 0;
-  if (s.land !== undefined) {
-    c.at = s.land; c.way = M.L.route[s.land].way; c.from = p.pos[1];
-    c.wait = M.R() < 0.12 ? 0.4 + M.R() * 1.2 : 0.02 + M.R() * 0.2;          /* some stop to size up the next one */
-    if (M.L.route[s.land].y > 12 && M.L.route[s.land].next >= 0 && M.R() < 0.0015) { const d = Math.hypot(p.pos[0], p.pos[2]) || 1; p.vel = [p.pos[0] / d * 7, 5, p.pos[2] / d * 7]; p.pos[1] += 0.1; p.grounded = false; p.hurt = 0.6; say(M, 'slip', { who: c.i }); }
-  }
+  c.seg = null; p.grounded = true; p.climbing = false; p.airT = 0; p.pos[1] = s.b[1];
+  c.at = shelfAt(M, p.pos); c.from = p.pos[1];
+  c.wait = M.R() < 0.14 ? 0.5 + M.R() * 2.5 : 0.05 + M.R() * 0.3;          /* some stop to get their breath */
+  if (s.land !== undefined && s.land > 1 && s.land < M.L.tiers.length - 1 && M.R() < 0.012) { const d = Math.hypot(p.pos[0], p.pos[2]) || 1; p.vel = [p.pos[0] / d * 7, 5, p.pos[2] / d * 7]; p.pos[1] += 0.1; p.grounded = false; p.hurt = 0.6; say(M, 'slip', { who: c.i }); }
 }
 
 /* rocks breaking off the peak above somebody: a red mark shows where */
@@ -201,8 +188,9 @@ function move(M, c, dt) {
 function hazards(M, dt) {
   const L = M.L, w = M.wind, Z = A.ZONES, me = M.chimps[0];
   if (M.t <= 0) return;
-  /* campfires: a rest gets your breath and your push back, and there is something lying by the fire for you */
-  for (const c of M.chimps) { if (!c.p.grounded || c.p.hurt > 0 || c.p.pos[1] < Z[0] - 3) continue; const k = c.i && !c.remote ? c.at : ledgeAt(M, c.p.pos), n = k >= 0 ? L.route[k] : null; if (!n || !n.camp || c.camps[k]) continue; c.camps[k] = 1; c.cool = 0; if (c.remote) { if (!c.item) { const type = KINDS[(k * 5) % KINDS.length]; c.item = { type, n: ITEMS[type].n }; say(M, 'got', { who: c.i, type }); } say(M, 'camp', { who: c.i }); } else if (!c.i) { c.p.grip = 100; if (!c.item) { const type = KINDS[(k * 5) % KINDS.length]; c.item = { type, n: ITEMS[type].n }; say(M, 'got', { who: 0, type }); } say(M, 'camp', { who: 0 }); } }
+  /* campfires: a rest gets your breath and your push back, and there is something by the fire for you */
+  for (const c of M.chimps) { if (!c.p.grounded || c.p.hurt > 0 || c.p.pos[1] < Z[0] - 12) continue; const q = c.p.pos, at = L.camps.findIndex(o => Math.abs(o.y - q[1]) < 1.5 && Math.abs(o.x - q[0]) < 4 && Math.abs(o.z - q[2]) < 4); if (at < 0 || c.camps[at]) continue; c.camps[at] = 1; c.cool = 0;
+    if (!c.i || c.remote) { if (!c.remote) { c.p.gripMax = 100; c.p.grip = 100; } if (!c.item) { const type = KINDS[(at * 5 + 3) % KINDS.length]; c.item = { type, n: ITEMS[type].n }; say(M, 'got', { who: c.i, type }); } say(M, 'camp', { who: c.i }); } }
   /* red cliffs: gusts along the face, with a moment's warning */
   w.t -= dt;
   if (w.t <= 0) { if (w.blow > 0) { w.blow = 0; w.t = 7 + M.R() * 6; } else { w.blow = 1; w.t = 3; const s = M.R() < 0.5 ? -1 : 1; w.side = s; say(M, 'wind'); } }
@@ -230,7 +218,7 @@ function hazards(M, dt) {
 function mineOnly(M, dt) {
   const L = M.L, me = M.chimps[0], p = me.p, Z = A.ZONES, w = M.wind;
   me.cool = Math.max(0, me.cool - dt); me.used = Math.max(0, me.used - dt);
-  if (p.grounded) { me.at = ledgeAt(M, p.pos); fallen(M, me); } else me.from = Math.max(me.from, p.pos[1]);
+  if (p.grounded) { place(M, me); fallen(M, me); } else me.from = Math.max(me.from, p.pos[1]);
   me.high = Math.max(me.high, p.pos[1]);
   if (w.blow > 0 && w.t < 2.2 && p.pos[1] > Z[0] && p.pos[1] < Z[1] && me.shield <= 0 && !p.climbing) { const q = p.pos, d = Math.hypot(q[0], q[2]) || 1, push = (p.grounded ? 4.2 : 9) * dt * w.side; q[0] += -q[2] / d * push; q[2] += q[0] / d * push; }
   L.drag = p.pos[1] > Z[2] ? 0.34 : 1;
@@ -238,9 +226,20 @@ function mineOnly(M, dt) {
   if (me.juice > 0) me.juice -= dt;
   vines(M, dt);
 }
+/* the glider: once you are falling it opens, and you fly the way you are facing */
+function soar(me, dt) {
+  if (!(me.glider > 0)) return; const p = me.p; me.glider -= dt; me.gliding = false;
+  if (p.grounded || p.climbing || p.hurt > 0 || p.vel[1] > -3) return;
+  me.gliding = true; p.vel[1] = Math.max(p.vel[1], -3.2); me.from = Math.min(me.from, p.pos[1] + 10);
+  const k = 1 - Math.exp(-3 * dt); p.vel[0] += (-Math.sin(p.face) * 16 - p.vel[0]) * k; p.vel[2] += (-Math.cos(p.face) * 16 - p.vel[2]) * k;
+}
 function vines(M, dt) {
-  const me = M.chimps[0];
-  if (me.p.climbing && me.p.wall) { const k = M.L.route.findIndex(n => n.vine && Math.abs(n.y - me.p.wall.top) < 0.1 && Math.abs(me.p.pos[0] - n.x) < n.half + 1 && Math.abs(me.p.pos[2] - n.z) < n.half + 1); me.vine = k >= 0; if (me.vine) { me.p.climbMul = Math.max(me.juice > 0 ? 1.5 : 1, 1.7); me.p.climbT = 0.15; me.p.grip = Math.min(100, me.p.grip + 3 * dt); } } else me.vine = false;
+  const me = M.chimps[0], p = me.p; me.vine = false;
+  soar(me, dt);
+  if (!p.climbing || !p.wall || !p.wall.spire) return;
+  const a = Math.atan2(p.pos[2], p.pos[0]), r = Math.hypot(p.pos[0], p.pos[2]);
+  me.vine = M.L.vines.some(v => v.k === p.wall.k && Math.abs(Math.atan2(Math.sin(a - v.a), Math.cos(a - v.a))) * r < 1.4);
+  if (me.vine) { p.climbMul = Math.max(me.juice > 0 ? 1.5 : 1, 1.7); p.climbT = 0.15; p.grip = Math.min(p.gripMax || 100, p.grip + 3 * dt); }
 }
 function rocks(M, dt) {
   M.nextRock -= dt;
@@ -262,7 +261,7 @@ function step(M, dt) {
   if (M.over) return;
   const before = M.t; M.t += dt; if (before < 0 && M.t >= 0) say(M, 'go');
   const me = M.chimps[0];
-  if (me.p.grounded) { me.at = ledgeAt(M, me.p.pos); fallen(M, me); } else me.from = Math.max(me.from, me.p.pos[1]);
+  if (me.p.grounded) { place(M, me); fallen(M, me); } else me.from = Math.max(me.from, me.p.pos[1]);
   for (const c of M.chimps) {
     c.cool = Math.max(0, c.cool - dt); c.safe = Math.max(0, c.safe - dt); c.shield = Math.max(0, c.shield - dt); c.used = Math.max(0, c.used - dt);
     if (c.i) move(M, c, dt);
@@ -283,6 +282,6 @@ function step(M, dt) {
   if (M.t >= LIMIT) win(M, top);
 }
 
-const API = { mineOnly, tune: (k, r) => { KEEN = k; ROCKS = r; }, create, step, push, knock, use, target, ITEMS, ledgeAt, COUNT, LIMIT, PUSH, REACH };
+const API = { mineOnly, tune: (k, r) => { KEEN = k; ROCKS = r; }, create, step, push, knock, use, target, ITEMS, shelfAt, COUNT, LIMIT, PUSH, REACH };
 if (typeof module !== 'undefined') module.exports = API; else root.Scramble = API;
 })(typeof window !== 'undefined' ? window : globalThis);

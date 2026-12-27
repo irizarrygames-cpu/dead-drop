@@ -10,12 +10,12 @@ const num = (v, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v))
 const r1 = v => Math.round(v * 10) / 10;
 /* on a friend's screen they are chimp 0 and their own slot holds the host's chimp: the two are swapped */
 const swap = (c, j) => (c === 0 ? j : c === j ? 0 : c);
-const TYPES = ['', 'bat', 'coconut', 'bomb', 'peel', 'spring', 'shield', 'rope', 'balloon', 'juice', 'horn', 'rocket'];
+const TYPES = ['', 'bat', 'coconut', 'bomb', 'peel', 'spring', 'shield', 'rope', 'balloon', 'juice', 'horn', 'rocket', 'glider', 'medkit'];
 
 /* ---------- host ---------- */
 /* one friend's chimp as the host holds it */
 function seat(M, j, name, pos) { const c = M.chimps[j]; c.remote = true; c.name = name; c.seg = null; c.p.pos = pos.slice(); c.p.vel = [0, 0, 0]; c.p.grounded = true; c.cool = 0; }
-function unseat(M, S, j) { const c = M.chimps[j]; if (!c.remote) return; c.remote = false; c.seg = null; c.at = S.ledgeAt(M, c.p.pos); c.wait = 1; c.p.grounded = c.at >= 0 || c.p.pos[1] < 0.6; c.name = PLAIN[j % PLAIN.length]; }
+function unseat(M, S, j) { const c = M.chimps[j]; if (!c.remote) return; c.remote = false; c.seg = null; c.at = S.shelfAt(M, c.p.pos); c.wait = 1; c.p.grounded = false; c.name = PLAIN[j % PLAIN.length]; }
 /* where a friend says they are */
 function hear(M, j, m) {
   const c = M.chimps[j]; if (!c || !c.remote || !Array.isArray(m.p)) return; const p = c.p;

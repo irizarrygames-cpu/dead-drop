@@ -13,11 +13,11 @@
 <meta property="og:title" content="Banana Scramble">
 <meta property="og:description" content="100 chimps, one giant mountain, one banana.">
 <meta property="og:image" content="cover.jpg">
+<link rel="stylesheet" href="pixel.css">
 <style>
-@font-face{font-family:'Lilita';src:url('LilitaOne-latin.woff2') format('woff2')}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#8fa8d8;position:fixed;inset:0;-webkit-user-select:none;user-select:none;touch-action:none;color:#fff;font:400 16px 'Lilita','Trebuchet MS',sans-serif;letter-spacing:.4px}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
 #help,#banner,#speed,#map,#mine,#best,.bar{display:none}
 button{font:inherit;letter-spacing:inherit}
 /* stamina, long and low in the corner */
@@ -101,12 +101,52 @@ button.alt{background:#bfe4ff;font-size:14px}button.friends{background:#8de07a}
 #endrows div{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}#endrows b{font-weight:400;color:#c2571c;text-align:right}
 #end .row{width:min(460px,92vw)}
 @media(max-height:480px){.logo{font-size:38px;margin-bottom:12px}button.big{font-size:24px;padding:6px}button.go{font-size:14px;padding:5px 10px}.col{gap:6px}.grid{grid-template-columns:1fr 1fr 1fr;gap:6px}.grid>*:last-child:nth-child(odd){grid-column:auto}button.big{text-shadow:0 2px 0 #2a1b3a}#menu.p-home .hint{display:none}#endrows div{font-size:12px;padding:1px 0}#end{gap:8px}}
+/* ---------- the old-school look: pixel letters, square blocks, stone and grass ---------- */
+body{font:400 11px 'ArenaPixel',monospace;letter-spacing:0}
+*{border-radius:0!important}
+button,input{font-family:'ArenaPixel',monospace}
+canvas#alt{image-rendering:pixelated}
+#who{font-size:17px}#nums{font-size:9px;margin-top:6px}#far{font-size:9px}#msg{font-size:clamp(13px,2.7vw,28px);line-height:1.5;text-shadow:3px 3px 0 #0b0810}
+#feed{font-size:8px;line-height:2}#keys{font-size:8px;line-height:2}#stamina{font-size:9px}.tag{font-size:8px;padding:3px 7px;background:#0b0810d0}
+#tip{font-size:9px;line-height:1.9;border:4px solid #0b0810;background:var(--wood,#3a2b63);box-shadow:inset 0 0 0 3px #ffffff30}
+#grip{border:4px solid #0b0810;background:#000b;height:22px}
+.slot{font-size:9px;line-height:1.5;border:4px solid #0b0810;background:var(--stone,#4a4658);box-shadow:inset 0 0 0 3px #ffffff30;height:74px;width:112px}.slot small{font-size:7px}
+#slotpush.ready,#slotitem.full{border-color:#ffd93b}#slotpush{right:142px}
+#pausebtn{border:4px solid #0b0810;background:var(--stone,#4a4658);color:#fff;box-shadow:inset 0 0 0 3px #ffffff40;font-size:11px}
+.btn{border:4px solid #0b0810;font-size:9px;box-shadow:inset 0 0 0 4px #ffffff30}
+#stick,#knob{border-radius:0!important}
+.logo{font-size:clamp(24px,4.6vw,62px);line-height:1.25;transform:none}.logo span{-webkit-text-stroke:0;text-shadow:5px 5px 0 #0b0810}.logo span+span{margin-left:0;color:#fff}
+.col{width:min(390px,90vw)}
+button.go{font-size:11px;color:#fff;background:var(--stone,#5a5668);border:4px solid #0b0810;padding:11px 10px;box-shadow:inset 0 0 0 3px #ffffff38,0 5px 0 #0b0810;text-shadow:2px 2px 0 #0b0810;line-height:1.5}
+button.go:hover{background:var(--stone,#5a5668);filter:brightness(1.18)}button.go:active{box-shadow:inset 0 0 0 3px #ffffff38,0 2px 0 #0b0810}
+button.big{font-size:20px;background:var(--wood,#b8790f);padding:14px}button.big:hover{background:var(--wood,#b8790f)}
+button.friends{background:var(--grass,#2f8a3a)}button.alt{font-size:8px;background:var(--water,#2a6a9a)}button.arrow{font-size:12px;padding:6px 12px}
+.hint{font-size:8px;line-height:1.9;text-shadow:2px 2px 0 #0b0810}
+.panel{background:var(--paper,#2e2a3c);color:#fff;border:6px solid #0b0810;box-shadow:inset 0 0 0 4px #ffffff28,0 10px 0 #0b081088;text-shadow:2px 2px 0 #0b0810}
+.panel h2{font-size:18px;color:#ffd93b;text-shadow:3px 3px 0 #0b0810;line-height:1.5}.panel p{font-size:9px;line-height:2}.panel .hint{opacity:.9;text-shadow:2px 2px 0 #0b0810}
+.panel .keys{background:#0b081080;font-size:8px}.panel .note{color:#ff8a6a}
+.pick b{width:150px;font-size:9px}.pick span{font-size:11px}
+.pick input.code{font-size:16px;border:4px solid #0b0810;background:#fff;color:#0b0810;text-shadow:none}
+.roomcode{font-size:30px;color:#ffd93b;background:#0b0810;border:4px solid #ffd93b}
+.line{border-bottom:3px solid #0b081088;font-size:9px}.line b{color:#ffd93b}
+.badges div{border:4px solid #0b0810;background:#0b081060}.badges div.got{background:var(--wood,#8a5a12);border-color:#ffd93b}.badges i{color:#ffd93b;font-size:14px}.badges b{font-size:9px;line-height:1.6}.badges span{font-size:7px;line-height:1.8}
+.panel a.privacy{color:#ffd93b;font-size:8px}
+#toasts div{background:var(--wood,#8a5a12);color:#fff;border:4px solid #0b0810;font-size:8px;line-height:1.8;text-shadow:2px 2px 0 #0b0810}#toasts b{color:#ffd93b}#toasts span{font-size:7px}
+#building{font-size:14px;line-height:2;background:#0b0810ee}#building small{font-size:9px}
+#boot b{font-size:22px}#boot span{font-size:9px}#boot img{image-rendering:pixelated}
+#rotate{font-size:13px;line-height:2}
+#end h1{font-size:clamp(22px,5vw,50px);-webkit-text-stroke:0;text-shadow:5px 5px 0 #0b0810;line-height:1.3}#end p{font-size:9px;line-height:2}
+#endrows{background:var(--paper,#2e2a3c);color:#fff;border:5px solid #0b0810;box-shadow:inset 0 0 0 3px #ffffff28}#endrows div{font-size:8px;padding:5px 0;text-shadow:2px 2px 0 #0b0810}#endrows b{color:#ffd93b}
+.touch #msg{top:38%;font-size:12px}.touch #tip{top:52%!important;bottom:auto!important;max-width:52vw!important;line-height:1.7}.touch #who{font-size:13px}.touch #tip{font-size:8px}.touch #slotitem.full{width:120px;margin-left:-60px}
+@media(max-height:480px){.logo{font-size:19px;line-height:1.55;margin-bottom:8px}.logo span{text-shadow:3px 3px 0 #0b0810}button.big{font-size:14px;padding:8px}button.go{font-size:8px;padding:6px 6px}.col{gap:6px}.panel h2{font-size:13px}.panel p{font-size:8px;line-height:1.7}}
+#hurt{position:absolute;right:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(45deg,#c23a2a 0 6px,#7a1d16 6px 12px)}#grip{overflow:hidden}
+#who{font-size:21px}#nums{font-size:10px}#far{font-size:10px}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="boot"><img src="icon-192.png" alt=""><b>BANANA SCRAMBLE</b><span>Waking up 100 chimps...</span><div id="rotatehint">Turn your phone sideways</div></div>
-<div id="help"></div><div id="banner"></div><div id="speed"></div><div id="grip"><div></div></div><div id="stick"><div id="knob"></div></div><button id="map">map</button>
+<div id="help"></div><div id="banner"></div><div id="speed"></div><div id="grip"><div></div><i id="hurt"></i></div><div id="stick"><div id="knob"></div></div><button id="map">map</button>
 <div class="hud" id="board"><div id="who"></div><div id="nums"></div></div><i id="mine"></i><i id="best"></i>
 <div class="hud" id="tip" style="display:none"></div><div class="hud" id="arrow"></div><div class="hud" id="far"></div><div class="hud" id="msg"></div><div class="hud" id="feed"></div>
 <canvas class="hud" id="alt" width="108" height="860"></canvas>
