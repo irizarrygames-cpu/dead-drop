@@ -723,7 +723,10 @@ window.HeistUI = (() => {
       fire: part(s => { spread(7, (x, z, i) => s.blob([x * 0.4, 0.2 + (i % 3) * 0.14, z * 0.4], [0.1, 0.24, 0.1], i % 2 ? [1, 0.55, 0.08] : [1, 0.86, 0.3], 4, 6, 4)); s.box([0, 0.08, 0], [0.9, 0.12, 0.18], [0.35, 0.2, 0.1], 2); s.box([0, 0.1, 0], [0.18, 0.12, 0.9], [0.35, 0.2, 0.1], 2); })
     };
     const slab = part(s => { s.box([0, 0.5, 0], [2, 1, 2], [0.55, 0.45, 0.35], 2); s.box([0, 1.02, 0], [2.1, 0.08, 2.1], [0.85, 0.7, 0.2], 0); }), stone = part(s => { s.box([0, 0.5, 0], [2, 1, 2], [0.34, 0.31, 0.36], 2); s.box([0, 1.02, 0], [2.1, 0.08, 2.1], [0.7, 0.1, 0.06], 0); });
-    mesh = { THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateL, crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
+    const heap = part(s => s.blob([0, -0.12, 0], [2.15, 1.12, 2.15], [0.5, 0.32, 0.03], 0, 18, 9));
+    /* the ones lying in the pile are lit like everything else (the glowing one turned a heap of them into one yellow cloud) */
+    const fruit = [[1, 0.86, 0.1], [0.96, 0.7, 0.03], [1, 0.93, 0.3]].map(col => part(s => { const P = [[-0.34, 0.17], [-0.2, 0.02], [0, -0.04], [0.2, 0.02], [0.34, 0.19]]; for (let i = 0; i < 4; i++) s.limb([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], [0.04, 0.09, 0.1, 0.085][i], [0.09, 0.1, 0.085, 0.035][i], col, 0, 6); s.box([0.36, 0.22, 0], [0.06, 0.07, 0.06], [0.35, 0.22, 0.05], 0); s.box([-0.35, 0.18, 0], [0.05, 0.05, 0.05], [0.2, 0.12, 0.03], 0); }));
+    mesh = { fruit, heap, THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateL, crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
       ring: part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 0.09), at(a, 1, 0.09), [1, 0.9, 0.55], 4); s.quad(at(a, 0.93, 0), at(b, 0.93, 0), at(b, 1, 0), at(a, 1, 0), [1, 0.9, 0.55], 4); } }),
       beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
       barrel: part(s => { s.limb([0, 0, 0], [0, 0.55, 0], 0.72, 0.86, [0.5, 0.3, 0.13], 2, 10); s.limb([0, 0.55, 0], [0, 1.1, 0], 0.86, 0.72, [0.55, 0.34, 0.15], 2, 10); for (const y of [0.18, 0.92]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.83, 0.83, [0.25, 0.25, 0.3], 0, 10); }),
@@ -1025,6 +1028,16 @@ window.HeistUI = (() => {
     return q;
   }
 
+  /* the pile: a solid mound with bananas lying all over it, so not one hangs in the air. It sinks as they are stolen */
+  function drawHeap(full) {
+    const f = Math.max(0.16, Math.min(1, full)), wide = 0.55 + f * 0.45, tall = 0.3 + f * 0.7, x = H.pile[0], y = H.pile[1], z = H.pile[2], n = Math.round(14 + f * 48);
+    draw_(mesh.heap, chain(trans(x, y, z), scale(wide, tall, wide)));
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, a = i * 2.39996, r = 2.45 * wide * Math.sqrt(u), in_ = Math.min(1, r / (2.15 * wide)), top = Math.max(0, (Math.sqrt(1 - in_ * in_) * 1.12 - 0.12) * tall);
+      const slope = in_ * in_ * 0.85 * (r > 2.15 * wide ? 0 : 1);          /* lies along the side of the mound */
+      draw_(mesh.fruit[i % 3], chain(trans(x + Math.cos(a) * r, y + top + 0.14 + (i % 3) * 0.09, z + Math.sin(a) * r), ry(-a + 1.5708 + Math.sin(i * 7) * 0.7), rx(slope), scale(2.6, 2.6, 2.6)));
+    }
+  }
   /* ---------- hands: tugging a banana out of the pile, then carrying it ---------- */
   function dress(p, c) {
     c = c || me;
@@ -1085,7 +1098,7 @@ window.HeistUI = (() => {
     /* pets sit by their owners in the menu: by the gorilla, or by the middle chimp */
     { const onChimp = Menu.page === 'locker' && Menu.who === 'chimp', owner = menuSet.find(a => (onChimp ? a.model : a.p.size)), look = onChimp ? myChimp() : myLook();
       if (owner && look[7]) drawPet('menu', look[7], owner.p.pos, 0, onChimp ? 1 : 2.3, dt, Math.PI); }          /* in front and to one side, facing you */
-    for (let i = 0; i < (Menu.page === 'locker' ? 0 : 22); i++) { const layer = i < 10 ? 0 : i < 17 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
+    if (Menu.page !== 'locker') drawHeap(1);
   }
   let paid = null; const tally = { golden: false };
   /* the last few seconds are always kept; the best thing that happened is saved for the end screen */
@@ -1296,7 +1309,7 @@ window.HeistUI = (() => {
     if (me.state === 'alive') bananaIn(body, dress(G.p), me);
     /* the pile, loose ones and the hideout */
     const left = Math.max(3, H.goal + 6 - H.score);
-    for (let i = 0; i < (Modes.hiding(H) ? 0 : left); i++) { const layer = i < 9 ? 0 : i < 14 ? 1 : 2, a = i * 2.4, r = [1.9, 1.1, 0.4][layer] * (0.55 + (i % 3) * 0.22); draw_(mesh.banana, chain(trans(H.pile[0] + Math.cos(a) * r, H.pile[1] + 0.22 + layer * 0.36, H.pile[2] + Math.sin(a) * r), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
+    if (!Modes.hiding(H)) drawHeap(left / (H.goal + 6));
     for (const b of H.loose) { const big = b.gold ? 2.2 : 1.4; draw_(mesh.banana, chain(trans(b.pos[0], b.pos[1] + 0.25 + Math.sin(T0 * 5) * 0.1, b.pos[2]), ry(T0 * 4), scale(big, big, big))); if (b.gold && Math.random() < dt * 14) burst(b.pos, 2, 'spark', 2, 4, 0.5); }
     for (const c of H.chimps) if (c.gold && c.state === 'alive' && Math.random() < dt * 24) burst([c.G.p.pos[0], c.G.p.pos[1] + 1, c.G.p.pos[2]], 2, 'spark', 2, 4, 0.5);
     for (const h of H.hides) draw_(mesh[h.kind], trans(h.x, h.y, h.z));

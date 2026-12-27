@@ -863,11 +863,25 @@ function landSquare(L, ci, cj) {
   }
   return tiles(s);
 }
+/* trails do not stay: every groove, print and smear is gone after twenty seconds (the dips in the ground stay) */
+const FADE = 20;
+let swept = 0;
+function sweep(L) {
+  if (Math.abs(clock - swept) < 0.5) return; swept = clock;
+  const old = m => clock - m.at > FADE || m.at > clock + 1;
+  for (let i = L.scars.length - 1; i >= 0; i--) { const m = L.scars[i]; if (old(m)) { L.scars.splice(i, 1); smudge(m.x, m.z, m.r * 2.6 + 1); } }
+  if (L.tracks) for (const [key, list] of L.tracks) {
+    const left = list.filter(m => !old(m)); if (left.length === list.length) continue;
+    L.tracks.set(key, left); stale.add(key);
+    for (const d of [-SQUARES - 1, -SQUARES, -SQUARES + 1, -1, 1, SQUARES - 1, SQUARES, SQUARES + 1]) if (key + d >= 0 && key + d < SQUARES * SQUARES) stale.add(key + d);          /* a neighbour draws the edge of it */
+  }
+}
 /* redraw the squares that have been damaged, a few each frame so that nothing stutters */
 const dirty = new Set();
 function smudge(x, z, r) { for (let i = squareOf(x - r); i <= squareOf(x + r); i++) for (let j = squareOf(z - r); j <= squareOf(z + r); j++) dirty.add(i * SQUARES + j); }
 function mendLand() {
   const L = G.L; if (!world || !L.scars) return;
+  sweep(L);
   if (L.dents.length) { for (const [x, z, r] of L.dents.splice(0)) smudge(x, z, r + 3); L.dug++; }
   let n = 0;
   for (const key of dirty) { dirty.delete(key); world.land[key].forEach(drop); world.land[key] = landSquare(L, Math.floor(key / SQUARES), key % SQUARES); if (L.tracks.has(key)) stale.add(key); if (++n >= (LITE() ? 1 : 3)) break; }
@@ -914,14 +928,14 @@ function mendPrints() {
 window.track = (x, z, x1, z1) => {
   const L = G && G.L; if (!L || !L.tracks) return;
   const key = squareOf(x) * SQUARES + squareOf(z); let list = L.tracks.get(key); if (!list) L.tracks.set(key, list = []);
-  list.push({ x, z, x1, z1 }); if (list.length > (LITE() ? 90 : 220)) list.shift(); stale.add(key);
+  list.push({ x, z, x1, z1, at: clock }); if (list.length > (LITE() ? 90 : 220)) list.shift(); stale.add(key);
   for (const [dx, dz] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { const near = squareOf(x1 + dx) * SQUARES + squareOf(z1 + dz); if (near !== key) stale.add(near); }
 };
 /* something has marked the ground here. Footprints fade from the far past, so the list never grows without end */
 window.scar = (x, z, r, kind, turn) => {
   const L = G && G.L; if (!L || !L.scars) return;
   if (L.scars.some(m => m.kind === kind && Math.hypot(m.x - x, m.z - z) < r * 0.3)) return;
-  L.scars.push({ x, z, r, kind, turn: turn || 0 }); smudge(x, z, r * 2.6 + 1);
+  L.scars.push({ x, z, r, kind, turn: turn || 0, at: clock }); smudge(x, z, r * 2.6 + 1);
   const most = kind === 'foot' ? 90 : 260, of = L.scars.filter(m => m.kind === kind);
   if (of.length > most) { const old = of[0]; L.scars.splice(L.scars.indexOf(old), 1); smudge(old.x, old.z, old.r * 2.6 + 1); }
 };

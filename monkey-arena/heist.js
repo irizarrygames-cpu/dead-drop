@@ -1014,6 +1014,19 @@ function stepGorilla(H, dt) {
 }
 
 /* ---------- a computer chimp's thumbs ---------- */
+/* the house is one room with one door. u: towards the door from the middle of the house, v: across */
+function houseAt(H, q) { const h = H.home, ax = Math.abs(h[0]) > Math.abs(h[2]), s = -Math.sign(ax ? h[0] : h[2]); return { u: (ax ? q[0] - h[0] : q[2] - h[2]) * s, v: ax ? q[2] - h[2] : q[0] - h[0], at: (u, v) => (ax ? [h[0] + u * s, 0, h[2] + v] : [h[0] + v, 0, h[2] + u * s]) }; }
+function indoors(H, q) { const k = houseAt(H, q); return Math.abs(k.u) < HOUSE && Math.abs(k.v) < HOUSE && q[1] - H.home[1] < 5.8; }
+/* where to head first when the way goes through that door (null: walk as usual) */
+function doorway(H, from, to) {
+  const a = houseAt(H, from), inA = indoors(H, from), b = houseAt(H, to), inB = Math.abs(b.u) < HOUSE && Math.abs(b.v) < HOUSE;
+  if (inA === inB) return null;
+  if (inA) return a.u < HOUSE - 1.2 && Math.abs(a.v) > 2 ? a.at(Math.min(a.u, 3), 0) : a.at(HOUSE + 6, 0);
+  if (a.u > HOUSE - 1 && Math.abs(a.v) < 2.8) return a.at(Math.min(2, a.u - 3), 0);          /* in front of it: straight in */
+  if (a.u > HOUSE) return a.at(HOUSE + 2.5, 0);
+  const side = a.v < 0 ? -1 : 1, wide = HOUSE + 3;
+  return Math.abs(a.v) < HOUSE + 1.5 ? a.at(a.u, side * wide) : a.at(HOUSE + 3.5, side * (HOUSE + 1));          /* from the side or behind: round the corner */
+}
 function think(H, c, dt) {
   const b = c.bot, p = c.G.p, g = H.gorilla, me = H.chimps[0], inp = b.input, dg = dist(p.pos, g.pos);
   if (b.order && H.t > b.orderT) b.order = null;
@@ -1061,7 +1074,12 @@ function think(H, c, dt) {
   if (dg < 20 && dg > 6 && (hunted || c.carry) && H.rand() < (g.player ? 0.005 : 0.02)) peel(H, c.id, faceTo(p.pos, g.pos));
   b.mood = mood;
   const out = { mx: 0, mz: 0, yaw: inp.yaw };
-  if (goal && !p.climbing && p.grounded) goal = detour(H.L, p.pos, goal, 0.7, p.pos[1] + 1.2, p.pos[1] + 1.4);
+  let step2;
+  /* landed on their own roof (jumping down the mountain does it): walk off the door side, or they stand up there
+     for ever over the spot they are trying to reach, far from the bananas and out of everyone's sight */
+  if (p.grounded && p.pos[1] - H.home[1] > 4.5 && Math.abs(p.pos[0] - H.home[0]) < HOUSE + 1.4 && Math.abs(p.pos[2] - H.home[2]) < HOUSE + 1.4) { const f = ahead(faceTo(H.home, H.pile), 18); goal = [H.home[0] + f[0], 0, H.home[2] + f[1]]; }
+  else if (goal && (step2 = doorway(H, p.pos, goal))) goal = step2;
+  else if (goal && !p.climbing && p.grounded) goal = detour(H.L, p.pos, goal, 0.7, p.pos[1] + 1.2, p.pos[1] + 1.4);
   if (goal) {
     const d = dist(p.pos, goal);
     if (d > 1.1) { out.mz = 1; out.yaw = faceTo(p.pos, goal) + Math.sin(H.t * 2.3 + c.id * 4) * 0.1; out.sprint = sprint && d > 3; }
@@ -1083,6 +1101,7 @@ function think(H, c, dt) {
     if (H.t < (b.slideFor || 0) && !out.jump) out.slide = true;
   } else out.yaw = faceTo(p.pos, g.pos);
   if (p.climbing && (mood === 'flee' || mood === 'carry') && p.grip < 25) out.jump = true;
+  if (p.climbing && indoors(H, p.pos)) out.jump = true;          /* nobody climbs their own walls from the inside */
   if (p.jet > 0 && dg < 18) out.jump = true;          /* up and over him */
   b.input = out; return out;
 }
