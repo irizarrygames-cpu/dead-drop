@@ -726,7 +726,8 @@ window.HeistUI = (() => {
     const heap = part(s => s.blob([0, -0.12, 0], [2.15, 1.12, 2.15], [0.5, 0.32, 0.03], 0, 18, 9));
     /* the ones lying in the pile are lit like everything else (the glowing one turned a heap of them into one yellow cloud) */
     const fruit = [[1, 0.86, 0.1], [0.96, 0.7, 0.03], [1, 0.93, 0.3]].map(col => part(s => { const P = [[-0.34, 0.17], [-0.2, 0.02], [0, -0.04], [0.2, 0.02], [0.34, 0.19]]; for (let i = 0; i < 4; i++) s.limb([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], [0.04, 0.09, 0.1, 0.085][i], [0.09, 0.1, 0.085, 0.035][i], col, 0, 6); s.box([0.36, 0.22, 0], [0.06, 0.07, 0.06], [0.35, 0.22, 0.05], 0); s.box([-0.35, 0.18, 0], [0.05, 0.05, 0.05], [0.2, 0.12, 0.03], 0); }));
-    mesh = { fruit, heap, THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateL, crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
+    const kingCrown = part(s => { const gold = [1, 0.8, 0.12]; s.limb([0, -0.08, 0], [0, 0.14, 0], 0.34, 0.37, gold, 0, 12); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, x = Math.cos(a) * 0.33, z = Math.sin(a) * 0.33; s.limb([x, 0.12, z], [x * 1.12, 0.46, z * 1.12], 0.11, 0.01, gold, 0, 5); s.blob([x * 1.14, 0.49, z * 1.14], [0.06, 0.06, 0.06], i % 2 ? [1, 0.2, 0.25] : [0.3, 0.75, 1], 5, 6, 4); } s.blob([0, 0.04, -0.36], [0.09, 0.09, 0.05], [1, 0.2, 0.25], 5, 6, 4); });
+    mesh = { kingCrown, fruit, heap, THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateL, crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
       ring: part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 0.09), at(a, 1, 0.09), [1, 0.9, 0.55], 4); s.quad(at(a, 0.93, 0), at(b, 0.93, 0), at(b, 1, 0), at(a, 1, 0), [1, 0.9, 0.55], 4); } }),
       beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
       barrel: part(s => { s.limb([0, 0, 0], [0, 0.55, 0], 0.72, 0.86, [0.5, 0.3, 0.13], 2, 10); s.limb([0, 0.55, 0], [0, 1.1, 0], 0.86, 0.72, [0.55, 0.34, 0.15], 2, 10); for (const y of [0.18, 0.92]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.83, 0.83, [0.25, 0.25, 0.3], 0, 10); }),
@@ -974,6 +975,13 @@ window.HeistUI = (() => {
     else if (e.k === 'whistle') { const mine_ = e.id === (me && me.id), loud = mine_ ? 0.16 : 0.16 * near(e.pos); beep(1500, 2300, 0.16, 'sine', loud); setTimeout(() => beep(2300, 1700, 0.22, 'sine', loud), 170); burst(e.pos, 8, 'white', 3, 4, 0.5); }
     else if (e.k === 'found') { const c = H.chimps[e.id]; boom(0.35); burst(e.pos, 24, 'spark', 8, 7, 0.8); show(e.id === (me && me.id) ? tr('YOU WERE FOUND!') : tr('{0} WAS FOUND!', label(c ? c.name : ''))); }
     else if (e.k === 'slipped') { boom(0.3); shake = Math.max(shake, near(e.pos)); beep(900, 100, 0.5, 'triangle', 0.14); burst(e.pos, 22, 'spark', 8, 6, 0.8); show(tr('HE SLIPPED!')); Music.roar(0.5, 0.3); Music.screech(0.4, 4); }
+    else if (e.k === 'bonked' || e.k === 'oof') {
+      const loud = near(e.pos), yours = e.k === 'oof' ? kong() : mineToo, lift = e.o === 'fan' || e.o === 'geyser';
+      for (const o of H.obs || []) if (o.k === e.o && Math.hypot(o.x - e.pos[0], o.z - e.pos[2]) < 8) o.hit = H.t;
+      if (lift) beep(240, 900, 0.35, 'triangle', yours ? 0.16 : 0.1 * loud);
+      else { beep(e.o === 'bumper' ? 180 : 420, e.o === 'bumper' ? 700 : 70, 0.22, 'square', yours ? 0.2 : 0.1 * loud); burst(e.pos, 14, 'spark', 7, 5, 0.5); if (e.k === 'bonked' && yours) { shake = Math.max(shake, 0.8); Music.screech(0.5, 2); } else if (yours) shake = Math.max(shake, 0.5); }
+      if (yours) show(tr(e.o === 'fan' || e.o === 'geyser' ? 'WHEEE!' : 'BONK!'));
+    }
     else if (e.k === 'blocked') { beep(1400, 400, 0.25, 'triangle', 0.12); burst(e.pos, 24, 'spark', 9, 6, 0.6); if (mineToo) show(tr('SHIELD BLOCKED IT')); }
     else if (e.k === 'trapped') { beep(160, 60, 0.3, 'square', 0.15); if (mineToo) show(tr('STUCK IN A TRAP!')); }
     else if (e.k === 'popped') { beep(700, 200, 0.2, 'square', 0.08 * near(e.pos) + 0.02); burst(e.pos, 20, 'dust', 6, 4, 0.6); }
@@ -1028,6 +1036,50 @@ window.HeistUI = (() => {
     return q;
   }
 
+  /* ---------- the obstacles on the mountain ---------- */
+  let obsMesh = null;
+  function obstacleMeshes() {
+    const WOOD = [0.5, 0.3, 0.12], DARK = [0.16, 0.15, 0.2], STEEL = [0.62, 0.66, 0.74], RED = [0.92, 0.12, 0.1], GOLD = [1, 0.8, 0.12], WHITE = [0.96, 0.95, 0.9], BLUE = [0.2, 0.5, 0.95], STONE = [0.45, 0.42, 0.5];
+    return {
+      hammerPost: part(s => { s.limb([0, -2, 0], [0, 2.2, 0], 0.7, 0.55, DARK, 0, 9); s.blob([0, 2.3, 0], [0.75, 0.5, 0.75], GOLD, 0, 9, 6); }),
+      hammerArm: part(s => { s.limb([0, 0, 0], [4, 0, 0], 0.26, 0.26, WOOD, 0, 7); s.box([4.6, 0, 0], [1.5, 1.9, 2.4], RED, 0); for (const z of [-1.3, 1.3]) s.box([4.6, 0, z], [1.7, 2.1, 0.3], GOLD, 0); }),
+      logBody: part(s => { s.limb([-2.3, 0, 0], [2.3, 0, 0], 0.72, 0.72, WOOD, 0, 10); for (const x of [-2.34, 2.34]) s.blob([x, 0, 0], [0.12, 0.66, 0.66], [0.82, 0.62, 0.34], 0, 10, 6); for (const x of [-1.4, 1.4]) s.limb([x - 0.16, 0, 0], [x + 0.16, 0, 0], 0.8, 0.8, DARK, 0, 10); }),
+      logFrame: part(s => { for (const x of [-3.1, 3.1]) s.limb([x, -2, 0], [x, 8.6, 0], 0.28, 0.22, DARK, 0, 7); s.limb([-3.3, 8.6, 0], [3.3, 8.6, 0], 0.3, 0.3, DARK, 0, 7); }),
+      rope: part(s => s.limb([0, 0, 0], [0, 1, 0], 0.07, 0.07, [0.85, 0.66, 0.35], 0, 5)),
+      bumper: part(s => { s.limb([0, -0.6, 0], [0, 0.5, 0], 1.35, 1.35, DARK, 0, 14); for (let i = 0; i < 4; i++) s.limb([0, 0.5 + i * 0.4, 0], [0, 0.9 + i * 0.4, 0], 1.2, 1.2, i % 2 ? WHITE : RED, 0, 14); s.blob([0, 2.15, 0], [1.3, 0.55, 1.3], BLUE, 0, 14, 8); s.blob([0, 2.65, 0], [0.34, 0.34, 0.34], GOLD, 5, 8, 6); }),
+      fanBase: part(s => { s.limb([0, -0.6, 0], [0, 0.22, 0], 2, 1.85, DARK, 0, 16); s.limb([0, 0.22, 0], [0, 0.3, 0], 1.7, 1.7, [0.3, 0.75, 0.95], 0, 16); }),
+      fanBlade: part(s => { for (let i = 0; i < 4; i++) { const a = i * 1.5708; s.limb([0, 0, 0], [Math.cos(a) * 1.55, 0, Math.sin(a) * 1.55], 0.09, 0.34, WHITE, 0, 5); } s.blob([0, 0.05, 0], [0.34, 0.22, 0.34], GOLD, 0, 8, 6); }),
+      glovePost: part(s => { s.box([0, 0.7, -0.2], [1.6, 3, 1], BLUE, 0); s.box([0, 2.3, -0.2], [1.9, 0.35, 1.25], GOLD, 0); }),
+      spring: part(s => { for (let i = 0; i < 40; i++) { const at = n => [Math.cos(n * 0.8) * 0.3, Math.sin(n * 0.8) * 0.3, n / 40]; s.limb(at(i), at(i + 1), 0.07, 0.07, STEEL, 0, 4); } }),
+      glove: part(s => { s.blob([0, 0, 0.25], [0.95, 0.85, 1], RED, 0, 12, 9); s.blob([-0.65, -0.1, 0.35], [0.4, 0.38, 0.6], RED, 0, 9, 7); s.limb([0, 0, -0.75], [0, 0, -0.25], 0.5, 0.62, WHITE, 0, 10); }),
+      stompFrame: part(s => { for (const x of [-1.9, 1.9]) { s.limb([x, -2, 0], [x, 9.4, 0], 0.26, 0.22, DARK, 0, 7); s.blob([x, 9.6, 0], [0.45, 0.4, 0.45], RED, 5, 8, 6); } s.limb([-2.1, 9.2, 0], [2.1, 9.2, 0], 0.24, 0.24, DARK, 0, 7); }),
+      stompBlock: part(s => { s.box([0, 1.2, 0], [2.9, 2, 2.9], STONE, 2); s.box([0, 2.35, 0], [3.1, 0.35, 3.1], DARK, 0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = -1.05 + i * 0.7, z = -1.05 + j * 0.7; s.limb([x, 0.25, z], [x, -0.1, z], 0.24, 0.02, STEEL, 0, 5); } for (const z of [-1.47, 1.47]) { s.box([-0.55, 1.4, z], [0.5, 0.28, 0.06], RED, 5); s.box([0.55, 1.4, z], [0.5, 0.28, 0.06], RED, 5); } }),
+      cannon: part(s => { s.limb([0, 0.8, -0.8], [0, 1.05, 1.5], 0.75, 0.55, DARK, 0, 12); s.limb([0, 1.03, 1.3], [0, 1.06, 1.62], 0.68, 0.68, GOLD, 0, 12); for (const x of [-0.85, 0.85]) { s.limb([x - 0.15, 0.5, -0.2], [x + 0.15, 0.5, -0.2], 0.68, 0.68, WOOD, 0, 12); s.blob([x, 0.5, -0.2], [0.24, 0.24, 0.24], GOLD, 0, 8, 5); } }),
+      ball: part(s => { s.blob([0, 0, 0], [0.82, 0.82, 0.82], [0.1, 0.09, 0.13], 0, 12, 9); s.blob([-0.25, 0.4, 0.3], [0.2, 0.14, 0.2], STEEL, 0, 6, 4); }),
+      geyser: part(s => { for (let i = 0; i < 11; i++) { const a = i * 0.571; s.blob([Math.cos(a) * 1.55, 0.05, Math.sin(a) * 1.55], [0.5, 0.42 + (i % 3) * 0.12, 0.5], STONE, 2, 7, 5); } s.blob([0, -0.1, 0], [1.35, 0.2, 1.35], [0.3, 0.75, 1], 5, 14, 5); }),
+      spout: part(s => { s.limb([0, 0, 0], [0, 1, 0], 1.1, 0.5, [0.55, 0.85, 1], 5, 10); s.blob([0, 1, 0], [0.9, 0.09, 0.9], [0.9, 0.98, 1], 5, 10, 6); }),
+      goo: part(s => { s.blob([0, 0, 0], [0.82, 0.16, 0.82], [1, 0.66, 0.05], 0, 9, 4); s.blob([0.2, 0.1, -0.15], [0.22, 0.09, 0.22], [1, 0.9, 0.45], 5, 6, 4); }),
+      warn: part(s => { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, b = (i + 1) / 16 * 6.283, at = (q, r) => [Math.cos(q) * r, 0, Math.sin(q) * r]; s.quad(at(a, 0.72), at(a, 1), at(b, 1), at(b, 0.72), [1, 0.15, 0.1], 4); } })
+    };
+  }
+  function drawObstacles(dt, eye) {
+    if (!H.obs || !H.obs.length) return;
+    const m = obsMesh || (obsMesh = obstacleMeshes()), t = H.t, L = H.L, gy = (x, z) => Arena.height(L, x, z);
+    for (const o of H.obs) {
+      const far = Math.hypot(o.x - eye[0], o.z - eye[2]); if (far > 150) continue;
+      const q = Obstacles.part(L, o, t), th = Math.atan2(Math.cos(o.a), Math.sin(o.a)), at = chain(trans(o.x, o.y, o.z), ry(th)), close = far < 40, was = o.was; o.was = !!q.on;
+      const loud = Math.max(0, 1 - Math.hypot(o.x - G.p.pos[0], o.z - G.p.pos[2]) / 40);
+      if (o.k === 'hammer') { draw_(m.hammerPost, trans(o.x, o.y, o.z)); draw_(m.hammerArm, chain(trans(o.x, o.y + 1.1, o.z), ry(-q.a), rz(Math.atan2(q.y - (o.y + 1.1), 4.6)))); draw_(m.warn, chain(trans(q.x, gy(q.x, q.z) + 0.15, q.z), scale(1.3, 1, 1.3))); }
+      else if (o.k === 'log') { const lt = Math.atan2(-Math.cos(o.a), -Math.sin(o.a)), frame = chain(trans(o.x, o.y, o.z), ry(lt)); draw_(m.logFrame, frame); draw_(m.logBody, chain(trans(q.x, q.y, q.z), ry(lt))); for (const side of [-1.4, 1.4]) { const ux = -Math.sin(o.a) * side, uz = Math.cos(o.a) * side, x0 = o.x + ux, z0 = o.z + uz, y0 = o.y + 8.6, dx = q.x + ux - x0, dy = q.y - y0, dz = q.z + uz - z0, len = Math.hypot(dx, dy, dz); draw_(m.rope, chain(trans(x0, y0, z0), ry(Math.atan2(dx, dz)), rx(Math.acos(dy / len)), scale(1, len, 1))); } }
+      else if (o.k === 'bumper') { const squash = o.hit && t - o.hit < 0.35 ? 1 + Math.sin((t - o.hit) / 0.35 * 3.14) * 0.3 : 1; draw_(m.bumper, chain(trans(o.x, o.y, o.z), scale(squash, 2 - squash, squash))); }
+      else if (o.k === 'fan') { draw_(m.fanBase, trans(o.x, o.y, o.z)); draw_(m.fanBlade, chain(trans(o.x, o.y + 0.45, o.z), ry(t * 14))); if (close && Math.random() < dt * 22) burst([o.x + Math.random() * 2.4 - 1.2, o.y + 0.5, o.z + Math.random() * 2.4 - 1.2], 1, 'white', 0.4, 11, 0.5); }
+      else if (o.k === 'glove') { const d = 0.9 + q.out * 4.2; draw_(m.glovePost, at); draw_(m.spring, chain(at, trans(0, 1.2, 0.2), scale(1, 1, Math.max(0.2, d - 0.8)))); draw_(m.glove, chain(at, trans(q.warn ? Math.sin(t * 50) * 0.12 : 0, 1.2, d))); if (q.on && !was && loud) beep(300, 90, 0.14, 'square', 0.1 * loud); }
+      else if (o.k === 'stomper') { draw_(m.stompFrame, trans(o.x, o.y, o.z)); draw_(m.stompBlock, trans(o.x + (q.warn ? Math.sin(t * 55) * 0.1 : 0), q.y, o.z)); if (q.warn || q.on) draw_(m.warn, chain(trans(o.x, o.y + 0.15, o.z), scale(2.3, 1, 2.3))); if (q.on && !was && loud) { beep(110, 40, 0.3, 'sine', 0.35 * loud); burst([o.x, o.y + 0.3, o.z], 16, 'dust', 8, 2, 0.6); shake = Math.max(shake, 0.25 * loud); } }
+      else if (o.k === 'cannon') { draw_(m.cannon, chain(at, trans(0, 0, q.shot < 0.2 ? -0.35 * (1 - q.shot / 0.2) : 0))); if (q.ball) draw_(m.ball, chain(trans(q.x, q.y, q.z), ry(th), rx(q.shot * 9))); if (q.on && !was && loud) { beep(160, 45, 0.3, 'sawtooth', 0.2 * loud); burst([o.x + Math.cos(o.a) * 2, o.y + 1.1, o.z + Math.sin(o.a) * 2], 12, 'dust', 6, 3, 0.5); } }
+      else if (o.k === 'geyser') { draw_(m.geyser, trans(o.x, o.y, o.z)); if (q.warn && close && Math.random() < dt * 30) burst([o.x + Math.random() * 1.8 - 0.9, o.y + 0.2, o.z + Math.random() * 1.8 - 0.9], 1, 'white', 0.8, 3, 0.35); if (q.warn) draw_(m.warn, chain(trans(o.x, o.y + 0.2, o.z), scale(2, 1, 2))); if (q.up) { draw_(m.spout, chain(trans(o.x, o.y, o.z), scale(1, 6 + Math.sin(t * 30) * 0.6, 1))); if (close) burst([o.x, o.y + 6, o.z], 2, 'white', 5, 4, 0.7); if (!was && loud) beep(200, 900, 0.45, 'triangle', 0.14 * loud); } }
+      else { draw_(m.goo, chain(trans(o.x, o.y + 0.06, o.z), scale(1.6, 0.9, 1.6))); for (let i = 0; i < 13; i++) { const a = i * 2.4, r = 2.6 * Math.sqrt((i + 0.5) / 13), x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r; draw_(m.goo, chain(trans(x, gy(x, z) + 0.06, z), ry(a), scale(1.15, 1, 1.15))); } }
+    }
+  }
   /* the pile: a solid mound with bananas lying all over it, so not one hangs in the air. It sinks as they are stolen */
   function drawHeap(full) {
     const f = Math.max(0.16, Math.min(1, full)), wide = 0.55 + f * 0.45, tall = 0.3 + f * 0.7, x = H.pile[0], y = H.pile[1], z = H.pile[2], n = Math.round(14 + f * 48);
@@ -1098,9 +1150,9 @@ window.HeistUI = (() => {
     /* pets sit by their owners in the menu: by the gorilla, or by the middle chimp */
     { const onChimp = Menu.page === 'locker' && Menu.who === 'chimp', owner = menuSet.find(a => (onChimp ? a.model : a.p.size)), look = onChimp ? myChimp() : myLook();
       if (owner && look[7]) drawPet('menu', look[7], owner.p.pos, 0, onChimp ? 1 : 2.3, dt, Math.PI); }          /* in front and to one side, facing you */
-    if (Menu.page !== 'locker') drawHeap(1);
+    if (Menu.page !== 'locker') { drawHeap(1); drawObstacles(dt, [H.pile[0], 0, H.pile[2]]); }
   }
-  let paid = null; const tally = { golden: false };
+  let paid = null, confetti = null; const tally = { golden: false };
   /* the last few seconds are always kept; the best thing that happened is saved for the end screen */
   let frames = [], clip = null, clipRank = 0, clipDue = 0, replay = null, tapeT = 0;
   const RANK = { score: 1, squash: 2, golden: 3, hat: 4, won: 5, lost: 5 };
@@ -1129,21 +1181,30 @@ window.HeistUI = (() => {
   const questLines = () => (paid && paid.quests || []).map(q => '<p class="paid">✔ ' + q.parts.map(p => tr(p.text, p.n)).join(' + ') + ' +' + q.coins + '</p>').join('');
   const braveLine = () => (paid && paid.brave ? '<p class="paid">♪ ' + tr('Whistling bonus +{0}', paid.brave) + '</p>' : '');
   const earned = () => rankLine() + questLines() + braveLine() + (!paid || !paid.coins ? '' : '<p class="paid">+' + paid.coins + ' ' + tr('COINS') + (paid.streak > 1 ? ' · ' + tr('{0} WINS IN A ROW', paid.streak) : '') + paid.awards.map(a => '<br>★ ' + awardName(a) + ' +' + Rewards.PRIZE).join('') + (paid.skin ? '<br>★ ' + tr('NEW SEASON FUR IN THE LOCKER') : '') + '</p>');
+  function podiumMesh(won) {
+    return part(s => {
+      const GOLD = [1, 0.78, 0.1], SILVER = [0.8, 0.83, 0.9], BRONZE = [0.82, 0.5, 0.22], step = (x, high, col, n, w) => { s.box([x, high / 2, 0], [w, high, 2.4], [0.36, 0.3, 0.42], 2); s.box([x, high - 0.09, 0], [w + 0.2, 0.2, 2.6], col, 0); for (let i = 0; i < n; i++) s.box([x + (i - (n - 1) / 2) * 0.34, high * 0.5, 1.23], [0.17, Math.min(0.8, high * 0.55), 0.06], col, 5); };
+      if (won) { step(0, 2.5, GOLD, 1, 2.5); step(-2.6, 1.6, SILVER, 2, 2.5); step(2.6, 1, BRONZE, 3, 2.5); } else s.box([0, 1.25, -0.6], [4.4, 2.5, 3.2], [0.36, 0.3, 0.42], 2), s.box([0, 2.42, -0.6], [4.6, 0.2, 3.4], [0.85, 0.12, 0.1], 0);
+    });
+  }
   function startCinema(won) {
-    cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0 };
-    const x = cine.at[0], z = cine.at[2], actor = (dx, dy, dz, face, pants, hands, pose, size) => cine.actors.push({ shown: newShown(), pants, p: { pos: [x + dx, PEAK + dy, z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: size || undefined, unclipped: true, hands, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] }, pose(clock)) } });
-    const pants = H.chimps.map(c => c.pants), stand = () => ({}), face = Math.PI;          /* facing +z, where the camera starts */
-    if (won) {          /* a chimp totem pole with the golden banana on top */
-      actor(0, 0, 0, face, pants[1], () => ({ hands: [[-0.55, 1.3, 0.1], [0.55, 1.3, 0.1]], pole: s => [s, 0, 0.2], smooth: true }), t => ({ y: HIP + Math.sin(t * 9) * 0.02, ls: [0.55, 0.55], head: 0.15, bend: 0.05 }));
-      actor(0, 1.42, 0, face, pants[2], () => ({ hands: [-1, 1].map(s => [s * (0.76 - Math.max(0, Math.sin(clock * 6.5)) * 0.18), 1.1, -0.1]), pole: s => [s, -0.55, 0.1], smooth: true }), t => ({ lean: 0.1, twist: Math.sin(t * 3.2) * 0.3, ls: [0.5, 0.5] }));
-      actor(0, 2.84, 0, face, pants[3], () => ({ hands: [-1, 1].map(s => [s * (0.72 - Math.max(0, Math.sin(clock * 6.5 + 1.6)) * 0.18), 1.1, -0.1]), pole: s => [s, -0.55, 0.1], smooth: true }), t => ({ lean: 0.1, twist: -Math.sin(t * 3.2) * 0.3, ls: [0.5, 0.5] }));
-      actor(0, 4.26, 0, face, pants[0], () => ({ hands: [[-0.2, 1.62, -0.25], [0.2, 1.62, -0.25]], pole: s => [s, 0.1, 0.2], smooth: true }), t => ({ y: HIP + Math.abs(Math.sin(t * 4)) * 0.14, lean: 0.18, head: 0.5, ls: [0.5, 0.5] }));
-    } else {          /* he stands over all of them */
-      actor(0, 0, -1.2, face, GPANT, () => ({ hands: beatHands((clock * 4.2) % 4), pole: s => [s, -0.5, 0.05] }), t => ({ y: HIP + 0.08, lean: 0.2, head: 0.55, twist: Math.sin(t * 13) * 0.12, ls: [0.3, 0.3] }), RULES.size);
-      [[-2.3, 0, 2.6, 1], [2.3, 0, 2.5, 2], [0.2, 0, 3.4, 3], [-0.9, 0.1, 2.9, 0]].forEach(([dx, dy, dz, i], n) => actor(dx, dy, dz, face + (n - 1.5) * 0.7, pants[i], null, t => ({ y: 0.3, lean: 0.5, head: -0.55 + Math.sin(t * 2 + n) * 0.15, headY: Math.sin(t * 1.4 + n * 2) * 0.4, l: [1.5, 1.4], k: [-0.4, -0.6], a: [[-0.3, 0.7], [-0.3, 0.7]] })));
+    cine = { won, t: 0, at: [H.pile[0], PEAK, H.pile[2]], mesh: peakMesh(), actors: [], card: false, sparks: 0, podium: podiumMesh(won) };
+    const x = cine.at[0], z = cine.at[2], actor = (dx, dy, dz, face, pants, hands, pose, size) => { const a = { shown: newShown(), pants, p: { pos: [x + dx, PEAK + dy, z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: size || undefined, unclipped: true, hands, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] }, pose(clock)) } }; cine.actors.push(a); return a; };
+    const face = Math.PI;          /* facing +z, where the camera starts */
+    /* the best thief first: most bananas, then fewest times knocked out */
+    const rank = H.chimps.filter(c => !c.gone).sort((a, b) => b.score - a.score || a.deaths - b.deaths || a.hits - b.hits), dress_ = (a, c) => { a.look = c.look; a.who = c; return a; };
+    if (won) {          /* the podium: first in the middle with the crown, dancing */
+      rank.slice(0, 4).forEach((c, n) => {
+        const [dx, high] = [[0, 2.5], [-2.6, 1.6], [2.6, 1], [5, 0]][n];
+        const a = dress_(actor(dx, high, n === 3 ? 0.6 : 0, face, c.pants, null, t => (n === 0 ? { y: HIP, head: 0.35 } : n === 3 ? { head: -0.3 + Math.sin(t * 2) * 0.05, lean: 0.25 } : { y: HIP + Math.abs(Math.sin(t * 5 + n)) * 0.12, a: [[2.6, 0.5], [0.4, 0.25]] })), c);
+        if (n === 0) { a.crown = true; const own = c.look && c.look[6]; a.dance = own ? own - 1 : [0, 3, 5, 14][c.id % 4];          /* the computer ones stay on their feet, so the crown shows */ delete a.p.poseFn; }
+      });
+      cine.gor = actor(-6.4, -0.4, 1.2, face + 0.5, GPANT, null, () => ({ y: 0.34, lean: 0.12, head: -0.55, l: [1.55, 1.55], k: [-0.5, -0.5], a: [[0.5, 0.35], [0.5, 0.35]], ls: [0.35, 0.35] }), 2.3);          /* sulking */
+    } else {          /* he takes the top step, and they are squashed flat round the bottom of it */
+      const king = actor(0, 2.5, -0.6, face, GPANT, () => ({ hands: beatHands((clock * 4.2) % 4), pole: s => [s, -0.5, 0.05] }), t => ({ y: HIP + 0.08, lean: 0.2, head: 0.55, twist: Math.sin(t * 13) * 0.12, ls: [0.3, 0.3] }), RULES.size * 0.8);
+      king.crown = true; cine.gor = null;
+      rank.slice(0, 4).forEach((c, n) => { const [dx, dz] = [[-3.4, 2.6], [3.4, 2.5], [-1.2, 3.4], [1.3, 3.5]][n]; const a = dress_(actor(dx, 0, dz, face + (n - 1.5) * 0.7, c.pants, null, t => ({ y: 0.3, lean: 0.5, head: -0.55 + Math.sin(t * 2 + n) * 0.15, headY: Math.sin(t * 1.4 + n * 2) * 0.4, l: [1.5, 1.4], k: [-0.4, -0.6], a: [[-0.3, 0.7], [-0.3, 0.7]] })), c); a.flat = true; });
     }
-    { const d = myChimp()[6] | 0; if (won && !kong() && d && cine.actors[3]) cine.actors[3].dance = d - 1; }
-    cine.gor = won ? actor(-6.2, -3.2, -1.5, face - 0.8, GPANT, null, () => ({ y: 0.34, lean: 0.12, head: -0.55, l: [1.55, 1.55], k: [-0.5, -0.5], a: [[0.5, 0.35], [0.5, 0.35]], ls: [0.35, 0.35] }), 2.3) : null;
     document.body.classList.add('cine'); el.screen.style.display = 'none'; if (document.pointerLockElement) document.exitPointerLock();
     if (won !== kong()) wins++; else losses++;
     if (H.mode !== 'practice' && H.mode !== 'tutorial') Menu.record(won !== kong());
@@ -1171,25 +1232,34 @@ window.HeistUI = (() => {
       eye[1] = Math.max(eye[1], Arena.height(H.L, eye[0], eye[2]) + 1); return { eye, at: head };
     }
     if (!cine) return null;
-    const t = cine.t, k = 1 - Math.pow(1 - Math.min(1, t / 2.6), 3), a = Math.sin(t * 0.28) * 0.55, r = lerp(cine.won ? 28 : 36, cine.won ? 14.5 : 22, k);
-    return { eye: [cine.at[0] + Math.sin(a) * r, PEAK + lerp(9, cine.won ? 1.2 : 2.2, k), cine.at[2] + Math.cos(a) * r], at: [cine.at[0], PEAK + (cine.won ? 4.3 : 4.4), cine.at[2]] };
+    const t = cine.t, k = 1 - Math.pow(1 - Math.min(1, t / 2.6), 3), a = Math.sin(t * 0.28) * 0.55, r = lerp(cine.won ? 28 : 36, cine.won ? 12 : 17, k);
+    return { eye: [cine.at[0] + Math.sin(a) * r, PEAK + lerp(9, cine.won ? 4.2 : 6.5, k), cine.at[2] + Math.cos(a) * r], at: [cine.at[0], PEAK + (cine.won ? 3 : 2.8), cine.at[2]] };
   }
   function drawCinema(dt) {
     cine.t += dt; rush = 0.55 + Math.sin(cine.t * 3) * 0.15;
     draw_(cine.mesh, trans(cine.at[0], PEAK, cine.at[2]));
+    draw_(cine.podium, trans(cine.at[0], PEAK, cine.at[2]));
+    confetti = confetti || [[1, 0.2, 0.3], [1, 0.85, 0.1], [0.2, 0.8, 1], [0.4, 1, 0.35], [0.85, 0.4, 1]].map(col => part(s => s.box([0, 0, 0], [0.24, 0.04, 0.16], col, 5)));
+    for (let i = 0; i < 130; i++) { const fall = (cine.t * (0.1 + (i % 7) * 0.012) + i * 0.6180339) % 1; draw_(confetti[i % 5], chain(trans(cine.at[0] + Math.sin(i * 12.9) * 8 + Math.sin(clock * 2 + i) * 0.4, PEAK + 12 - fall * 13, cine.at[2] + Math.cos(i * 7.7) * 5), ry(clock * 3 + i), rx(clock * 5 + i * 2))); }
     for (const a of cine.actors) {
-      shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants);
-      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }); if (a.dance !== undefined) { delete p.poseFn; delete p.hands; a.shown.emote = a.shown.emote || { i: a.dance, at: clock }; if (clock - a.shown.emote.at > 3.5) a.shown.emote = { i: a.dance, at: clock }; } const parts = monkeyParts(p, clock, dt); for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, null);
+      shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else if (a.look) paintChimp(a.look, a.pants); else paint(null, null, a.pants);
+      const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }); if (a.dance !== undefined) { delete p.poseFn; delete p.hands; a.shown.emote = a.shown.emote || { i: a.dance, at: clock }; if (clock - a.shown.emote.at > 3.5) a.shown.emote = { i: a.dance, at: clock }; } const parts = monkeyParts(p, clock, dt);
+      if (a.look && a.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare;
+      const squashed = a.flat ? chain(trans(p.pos[0], p.pos[1], p.pos[2]), scale(1.35, 0.42, 1.35), trans(-p.pos[0], -p.pos[1], -p.pos[2])) : null;
+      for (const [m, model] of parts) draw_(m, squashed ? chain(squashed, model) : model);
+      if (a.p.size) wear(parts); else if (!a.flat) wearChimp(parts, a.look);
+      if (a.crown) { const head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare); if (head) draw_(mesh.kingCrown, chain(head[1], trans(0, 0.78 + Math.sin(clock * 3) * 0.04, 0), ry(clock * 1.2))); }
+      if (!a.flat && a.look && a.look[7]) drawPet('cine' + a.who.id, a.look[7], [p.pos[0] + 0.9, p.pos[1], p.pos[2] + 0.7], 0, 0.8, dt, Math.PI);
     }
     shown = mine; eyes = view; paint();
     const x = cine.at[0], z = cine.at[2];
-    if (cine.won) { draw_(mesh.banana, chain(trans(x, PEAK + 7.0 + Math.sin(clock * 3) * 0.1, z + 0.2), ry(clock * 2.5), scale(3, 3, 3))); for (let i = 0; i < 26; i++) { const q = (clock * 0.45 + i * 0.137) % 1; draw_(mesh.banana, chain(trans(x + Math.sin(i * 7.3) * 7, PEAK + 11 - q * 13, z + Math.cos(i * 5.1) * 5 - 1), ry(i + clock * 3), rz(clock * 4 + i))); } }
+    if (cine.won) { draw_(mesh.banana, chain(trans(x, PEAK + 7.9 + Math.sin(clock * 3) * 0.1, z + 0.2), ry(clock * 2.5), scale(3, 3, 3))); for (let i = 0; i < 26; i++) { const q = (clock * 0.45 + i * 0.137) % 1; draw_(mesh.banana, chain(trans(x + Math.sin(i * 7.3) * 7, PEAK + 11 - q * 13, z + Math.cos(i * 5.1) * 5 - 1), ry(i + clock * 3), rz(clock * 4 + i))); } }
     /* aura: columns of light, rings climbing, sparks */
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const alpha = v => gl.uniform1f(worldProg.u('uAlpha'), v), glow = cine.won ? mesh.beam : mesh.redBeam, hoop = cine.won ? mesh.ring : mesh.redRing;
-    alpha(0.13 + Math.sin(clock * 8) * 0.03); draw_(glow, chain(trans(x, PEAK - 1, z - (cine.won ? 0 : 1.2)), ry(clock), scale(cine.won ? 1.9 : 4.6, 34, cine.won ? 1.9 : 4.6)));
-    alpha(0.08); draw_(glow, chain(trans(x, PEAK - 1, z - (cine.won ? 0 : 1.2)), ry(-clock * 1.4), scale(cine.won ? 3.4 : 7, 24, cine.won ? 3.4 : 7)));
-    for (let i = 0; i < 6; i++) { const q = (clock * 0.7 + i / 6) % 1, r = (cine.won ? 2.4 : 5.5) * (1.3 - q * 0.6); alpha(0.8 * (1 - q)); draw_(hoop, chain(trans(x, PEAK + q * (cine.won ? 8 : 11), z - (cine.won ? 0 : 1.2)), ry(q * 4), scale(r, 2.5, r))); }
+    alpha(0.07 + Math.sin(clock * 8) * 0.02); draw_(glow, chain(trans(x, PEAK - 1, z - (cine.won ? 0 : 1.2)), ry(clock), scale(cine.won ? 1.9 : 4.6, 34, cine.won ? 1.9 : 4.6)));
+    alpha(0.04); draw_(glow, chain(trans(x, PEAK - 1, z - (cine.won ? 0 : 1.2)), ry(-clock * 1.4), scale(cine.won ? 3.4 : 7, 24, cine.won ? 3.4 : 7)));
+    for (let i = 0; i < 6; i++) { const q = (clock * 0.7 + i / 6) % 1, r = (cine.won ? 2.4 : 5.5) * (1.3 - q * 0.6); alpha(0.22 * (1 - q)); draw_(hoop, chain(trans(x, PEAK + q * (cine.won ? 8 : 11), z - (cine.won ? 0 : 1.2)), ry(q * 4), scale(r, 2.5, r))); }
     alpha(1); gl.disable(gl.BLEND); gl.depthMask(true);
     for (cine.sparks += dt * 40; cine.sparks >= 1; cine.sparks--) { const a = Math.random() * 6.283, r = 1 + Math.random() * 4; burst([x + Math.cos(a) * r, PEAK + 0.2, z + Math.sin(a) * r], 1, 'spark', 0.5, 14, 1.1); }
     if (!cine.card && cine.t > 1.7) { cine.card = true; results(); if (!cine.won) boom(0.4); }
@@ -1310,6 +1380,7 @@ window.HeistUI = (() => {
     /* the pile, loose ones and the hideout */
     const left = Math.max(3, H.goal + 6 - H.score);
     if (!Modes.hiding(H)) drawHeap(left / (H.goal + 6));
+    drawObstacles(dt, eye);
     for (const b of H.loose) { const big = b.gold ? 2.2 : 1.4; draw_(mesh.banana, chain(trans(b.pos[0], b.pos[1] + 0.25 + Math.sin(T0 * 5) * 0.1, b.pos[2]), ry(T0 * 4), scale(big, big, big))); if (b.gold && Math.random() < dt * 14) burst(b.pos, 2, 'spark', 2, 4, 0.5); }
     for (const c of H.chimps) if (c.gold && c.state === 'alive' && Math.random() < dt * 24) burst([c.G.p.pos[0], c.G.p.pos[1] + 1, c.G.p.pos[2]], 2, 'spark', 2, 4, 0.5);
     for (const h of H.hides) draw_(mesh[h.kind], trans(h.x, h.y, h.z));

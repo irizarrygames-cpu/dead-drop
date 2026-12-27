@@ -1023,6 +1023,7 @@ EVERYONE IS IN|全员到齐|सब आ गए|YA ESTÁN TODOS|TOUT LE MONDE EST 
 Who is the gorilla?|谁当大猩猩？|गोरिल्ला कौन?|¿Quién es el gorila?|Qui est le gorille ?|من هو الغوريلا؟|কে হবে গরিলা?|Quem é o gorila?
 ROAR! YOU CAN SEE THEM|吼！你能看见他们了|दहाड़! अब वे दिख रहे हैं|¡RUGIDO! PUEDES VERLOS|RUGISSEMENT ! VOUS LES VOYEZ|زئير! يمكنك رؤيتهم|গর্জন! ওদের দেখতে পাচ্ছ|RUGIDO! VOCÊ OS VÊ
 ROAR! HE CAN SEE YOU|吼！他看见你了|दहाड़! वह आपको देख सकता है|¡RUGIDO! ¡TE VE!|RUGISSEMENT ! IL VOUS VOIT|زئير! إنه يراك|গর্জন! সে তোমাকে দেখছে|RUGIDO! ELE TE VÊ
+WHEEE!|哇哦！|वूहू!|¡YUPII!|YOUPI !|ييييه!|উইইই!|IHUUU!
 YEET!|飞出去啦！|उड़ गए!|¡A VOLAR!|ET HOP !|طِرت!|উড়ে গেলে!|VOOU!
 BONK!|砰！|धप!|¡PUM!|BOUM !|طاخ!|ঠাস!|POW!
 YEETED {0}|把 {0} 扔飞了|{0} को उड़ा दिया|¡{0} SALIÓ VOLANDO!|{0} S'ENVOLE !|طيّرت {0}|{0}-কে উড়িয়ে দিলে|VOCÊ ARREMESSOU {0}

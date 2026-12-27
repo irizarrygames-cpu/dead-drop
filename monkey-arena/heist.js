@@ -7,6 +7,7 @@ const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena;
 const { ITEMS, TOOLS } = typeof module !== 'undefined' ? require('./items.js') : root.Items;
 const Modes = typeof module !== 'undefined' ? require('./modes.js') : root.Modes;
 const Features = typeof module !== 'undefined' ? require('./features.js') : root.Features;
+const Obstacles = typeof module !== 'undefined' ? require('./obstacles.js') : root.Obstacles;
 const Clean = typeof module !== 'undefined' ? require('./chatfilter.js') : root.Clean;
 const RULES = { goal: 10, time: 240, final: 60, respawn: 6, homeR: 7, pileR: 3.2, leash: 46, size: 4.3, walk: 9.7, run: 14.2, turn: 4.2, pry: 1.625, rest: 0.95, carry: 11.9, again: 4 };
 /* a person's gorilla: every attack has its own recovery and costs breath. Breath comes back fast on the move and
@@ -126,6 +127,8 @@ function createMatch(seed, theme, humans, gorilla, cast, custom) {
   if (set.build) { Features.custom(H, set.build); H.props.push({ x: 0, y: -99, z: 0, kind: 'log', away: 1e9 }); H.gorilla.prop = null; }
   else if (set.lively) Features.build(H);
   else { L.pads = []; L.zips = []; L.vines = []; H.tunnels = []; H.bridges = []; H.event = null; }
+  H.obs = set.build || set.mode === 'hide' || set.mode === 'seek' || set.mode === 'tutorial' ? [] : Obstacles.place(L, seed, H.home);
+  if (H.obs.length) { const near = q => H.obs.some(o => Math.hypot((q[0] !== undefined ? q[0] : q.x) - o.x, (q[2] !== undefined ? q[2] : q.z) - o.z) < Obstacles.ROOM[o.k]); H.hides = H.hides.filter(q => !near(q)); }
   H.eggs = H.game === 'hunt' && !set.mode ? eggs(H.L, seed, home) : [];
   talk(H, bot(H), 'start', 1, 1.2); talk(H, bot(H), 'start', 0.7, 3.4);
   return H;
@@ -195,6 +198,36 @@ function takeOver(H, seat) { const c = H.chimps[seat]; if (!c) return; Object.as
 /* throw a chimp about. A friend's screen moves their own monkey, so they are told as well */
 function launch(H, c, vx, vy, vz, time) { A.fling(c.G, vx, vy, vz, time); c.immune = time + 0.15; if (c.remote) H.out.push({ to: c.id, k: 'fling', v: [vx, vy, vz], time }); }
 
+/* ---------- the obstacles: they hit whoever is in the way, chimp or gorilla ---------- */
+function stepObstacles(H, dt) {
+  if (!H.obs || !H.obs.length) return;
+  const T = Obstacles;
+  for (const c of H.chimps) {
+    c.obsT = Math.max(0, (c.obsT || 0) - dt); const p = c.G.p;
+    if (c.state !== 'alive' || c.obsT > 0 || c.immune > 0 || p.roll >= 0.1 || c.safe || c.hidden) continue;
+    for (const o of H.obs) {
+      if (o.k === 'honey') continue; const hit = T.touches(H.L, o, H.t, p.pos); if (!hit) continue;
+      c.obsT = 1.2;
+      if (o.k === 'fan' || o.k === 'geyser') { const s = Math.hypot(p.vel[0], p.vel[2]) || 1; launch(H, c, p.vel[0] / s * 6, o.k === 'fan' ? 20 : 26, p.vel[2] / s * 6, 0.15); c.immune = 0.6; }          /* up you go, banana and all */
+      else if (!shielded(H, c)) { const big = o.k === 'bumper' ? [19, 8] : o.k === 'stomper' ? [6, 13] : [17, 11]; drop(H, c); launch(H, c, hit.dx * big[0], big[1], hit.dz * big[0], o.k === 'bumper' ? 0.6 : 1.1); }
+      H.events.push({ k: 'bonked', id: c.id, o: o.k, pos: p.pos.slice() });
+      break;
+    }
+  }
+  for (const g of H.gorillas) {
+    g.obsT = Math.max(0, (g.obsT || 0) - dt);
+    if (g.obsT > 0 || g.state === 'flung' || g.state === 'leap') continue;
+    for (const o of H.obs) {
+      if (o.k === 'fan' || o.k === 'geyser') continue;          /* he is far too heavy */
+      const hit = T.touches(H.L, o, H.t, g.pos, true); if (!hit) continue;
+      if (o.k === 'honey') { g.mud = Math.min(g.mud || 1, 0.7); g.mudT = Math.max(g.mudT || 0, 0.3); continue; }
+      g.obsT = 3; g.mud = Math.min(g.mud || 1, 0.55); g.mudT = Math.max(g.mudT || 0, 1.3);
+      if (o.k === 'bumper' && !g.remote) { const x = g.pos[0] + hit.dx * 4, z = g.pos[2] + hit.dz * 4; g.pos = [x, A.height(H.L, x, z), z]; }
+      H.events.push({ k: 'oof', o: o.k, pos: g.pos.slice() });
+      break;
+    }
+  }
+}
 /* ---------- chat ---------- */
 function talk(H, c, key, chance, delay) {
   if (!c || c.player) return;
@@ -1101,6 +1134,7 @@ function think(H, c, dt) {
     if (H.t < (b.slideFor || 0) && !out.jump) out.slide = true;
   } else out.yaw = faceTo(p.pos, g.pos);
   if (p.climbing && (mood === 'flee' || mood === 'carry') && p.grip < 25) out.jump = true;
+  if (out.mz && c.dodge > 0.3 && !p.climbing) { const d = Obstacles.dodge(H, p, out.yaw); if (d) { out.yaw = d.yaw; if (d.jump && p.grounded && H.rand() < c.dodge) out.jump = true; } }
   if (p.climbing && indoors(H, p.pos)) out.jump = true;          /* nobody climbs their own walls from the inside */
   if (p.jet > 0 && dg < 18) out.jump = true;          /* up and over him */
   b.input = out; return out;
@@ -1236,7 +1270,7 @@ function step(H, pin, dt) {
     if (Modes.hiding(H) && c.player) { inp = Modes.hideInput(H, c, inp); if (inp.whistle) Modes.whistle(H, c); }
     if (!c.player && c.bot.roll && H.t >= c.bot.roll.at) { const f = faceTo(H.gorilla.pos, c.G.p.pos) + c.bot.side * 0.7; inp = { mz: 1, yaw: f, roll: !c.bot.roll.jump, jump: c.bot.roll.jump, sprint: true }; if (H.t >= c.bot.roll.at + 0.35) c.bot.roll = null; }
     if (c.state === 'held') { const press = !!inp.jump && !c.grabHeld; c.grabHeld = !!inp.jump; if (c.player && press) c.mash++; continue; }
-    if (!c.remote) A.step(c.G, inp, dt); else c.G.p.hurt = Math.max(0, c.G.p.hurt - dt);
+    if (!c.remote) { A.step(c.G, inp, dt); Obstacles.wade(H, c.G.p); } else c.G.p.hurt = Math.max(0, c.G.p.hurt - dt);
     if (!c.player) c.G.events.length = 0;
     const p = c.G.p;
     /* throwing your banana to a friend */
@@ -1276,6 +1310,7 @@ function step(H, pin, dt) {
     H.gorilla = H.gorillas[0];
   } else { stepTricks(H, dt); stepStrength(H, dt); if (!H.frozen) stepGorilla(H, dt); }
   stepMountain(H, dt);
+  stepObstacles(H, dt);
   crater(H);
   stepLoose(H, dt); stepSeason(H, dt);
   Features.stepBridges(H, dt);
