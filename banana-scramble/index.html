@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Banana Scramble</title>
+<link rel="stylesheet" href="pixel.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a6f8f;position:fixed;inset:0;-webkit-user-select:none;user-select:none;touch-action:none;color:#fff;font:400 10px 'ArenaPixel',monospace}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}
+#help,#banner,#speed{display:none}
+#grip{position:fixed;left:50%;bottom:19%;width:150px;height:12px;margin-left:-75px;background:#0009;border:3px solid #14101f;opacity:0;pointer-events:none;overflow:hidden}#grip div{height:100%;width:100%}
+#stick{position:fixed;width:120px;height:120px;margin:-60px;border-radius:50%;border:3px solid #fff7;background:#0003;display:none;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#fffb}
+.btn{position:fixed;width:64px;height:64px;border:4px solid #0b0810;background:#3a2b63cc;display:none;align-items:center;justify-content:center;font-size:8px;z-index:3}
+.touch.playing .btn{display:flex}.btn.on{background:#e8930c}
+#jump{right:14px;bottom:16px;width:80px;height:80px;background:#b8790fcc}#slide{right:104px;bottom:18px}#roll{right:96px;bottom:92px}#hit{right:14px;bottom:108px;width:74px;height:74px;background:#b02a20cc}
+#map{display:none}
+.hud{position:fixed;z-index:2;pointer-events:none;text-shadow:2px 2px 0 #000;display:none}.playing .hud{display:block}
+#board{left:50%;top:8px;transform:translateX(-50%);width:min(380px,76vw);text-align:center;background:#0b0810d8;border:4px solid #0b0810;padding:8px 10px}
+#who{font-size:12px;color:#ffe14a;margin-bottom:6px}
+.bar{height:9px;background:#000c;margin:3px 0;position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;width:0}
+#nums{font-size:8px;margin-top:5px;color:#cfe}
+#msg{left:0;right:0;top:30%;text-align:center;font-size:clamp(15px,3.4vw,32px);text-shadow:4px 4px 0 #0b0810}
+#feed{left:10px;top:38%;font-size:8px;line-height:2}#feed div{background:#0b0810b0;padding:3px 7px;margin-bottom:3px}
+#arrow{left:50%;top:106px;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:22px solid #ffe14a;transform-origin:50% 55%;filter:drop-shadow(2px 2px 0 #000)}
+#far{left:0;right:0;top:134px;text-align:center;font-size:8px}
+#keys{left:10px;bottom:10px;font-size:8px;line-height:1.9}.touch #keys{display:none}
+#push{left:50%;bottom:34px;transform:translateX(-50%);font-size:11px;color:#bbb;white-space:nowrap}#push.ready{color:#7dff6a}
+#pushwrap{left:50%;bottom:18px;width:180px;margin-left:-90px;height:9px;background:#000c}#pushwrap i{position:absolute;left:0;top:0;bottom:0;background:#ff8a3a}
+.touch #push,.touch #pushwrap{display:none}
+body:not(.playing) #arrow{display:none!important}.scene .hud{display:none!important}.scene #msg{display:block!important;top:12%}.scene .btn,.scene #stick{display:none!important}
+.screen{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;background:#0b0810b8;padding:14px}
+h1{margin:0;font-weight:400;font-size:clamp(20px,5.6vw,52px);color:#ffe14a;text-shadow:5px 5px 0 #000;line-height:1.3}
+.screen p{margin:0;font-size:clamp(8px,1.5vw,12px);line-height:2;max-width:560px}
+button.go{font:inherit;font-size:clamp(14px,3vw,24px);color:#fff;background:#1f9a4a;border:5px solid #0b0810;padding:14px 34px;cursor:pointer;box-shadow:0 6px 0 #0b0810}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="help"></div><div id="banner"></div><div id="speed"></div><div id="grip"><div></div></div><div id="stick"><div id="knob"></div></div><button id="map">map</button>
+<div class="hud" id="board"><div id="who"></div><div class="bar"><i id="mine" style="background:#7dff6a"></i></div><div class="bar"><i id="best" style="background:#ff6a4a"></i></div><div id="nums"></div></div>
+<div class="hud" id="arrow"></div><div class="hud" id="far"></div><div class="hud" id="msg"></div><div class="hud" id="feed"></div>
+<div class="hud" id="push"></div><div class="hud" id="pushwrap"><i id="pushbar"></i></div>
+<div class="hud" id="keys">WASD run · SHIFT sprint · SPACE jump<br>hold into a wall to climb<br>CLICK or F push · V camera</div>
+<div class="btn" id="roll">ROLL</div><div class="btn" id="slide">SLIDE</div><div class="btn" id="jump">JUMP</div><div class="btn" id="hit">PUSH</div>
+<div class="screen" id="start" style="display:flex"><h1>BANANA<br>SCRAMBLE</h1><p>100 chimps. One giant peak, 460 metres high. One banana on the tip.<br>First one up gets to eat it.<br>Jump and climb the ledges. Push others off every 15 seconds.<br>No safety net: fall and you can go all the way to the bottom.</p><button class="go" id="play">PLAY</button></div>
+<div class="screen" id="end"><h1 id="endtitle"></h1><p id="endtext"></p><button class="go" id="again">PLAY AGAIN</button></div>
+<script>
+/* plain English, and no holiday dressing */
+window.tr = (s, ...a) => String(s).replace(/\{(\d)\}/g, (m, i) => a[i]);
+window.Season = { id: '', game: '', air: { col: [[1, 1, 1]], shape: 'drop' }, dress: t => t, sky: t => t, visit() {}, seen: () => [], decorate() {}, mote() {} };
+</script>
+<script src="settings.js"></script>
+<script src="core.js"></script>
+<script src="rules.js"></script>
+<script src="app.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
