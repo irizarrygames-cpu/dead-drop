@@ -207,7 +207,7 @@ function stepObstacles(H, dt) {
     if (c.state !== 'alive' || c.obsT > 0 || c.immune > 0 || p.roll >= 0.1 || c.safe || c.hidden) continue;
     for (const o of H.obs) {
       if (o.k === 'honey') continue; const hit = T.touches(H.L, o, H.t, p.pos); if (!hit) continue;
-      c.obsT = 1.2;
+      c.obsT = 2.2;
       if (o.k === 'fan' || o.k === 'geyser') { const s = Math.hypot(p.vel[0], p.vel[2]) || 1; launch(H, c, p.vel[0] / s * 6, o.k === 'fan' ? 20 : 26, p.vel[2] / s * 6, 0.15); c.immune = 0.6; }          /* up you go, banana and all */
       else if (!shielded(H, c)) { const big = o.k === 'bumper' ? [19, 8] : o.k === 'stomper' ? [6, 13] : [17, 11]; drop(H, c); launch(H, c, hit.dx * big[0], big[1], hit.dz * big[0], o.k === 'bumper' ? 0.6 : 1.1); }
       H.events.push({ k: 'bonked', id: c.id, o: o.k, pos: p.pos.slice() });
@@ -221,7 +221,7 @@ function stepObstacles(H, dt) {
       if (o.k === 'fan' || o.k === 'geyser') continue;          /* he is far too heavy */
       const hit = T.touches(H.L, o, H.t, g.pos, true); if (!hit) continue;
       if (o.k === 'honey') { g.mud = Math.min(g.mud || 1, 0.7); g.mudT = Math.max(g.mudT || 0, 0.3); continue; }
-      g.obsT = 3; g.mud = Math.min(g.mud || 1, 0.55); g.mudT = Math.max(g.mudT || 0, 1.3);
+      g.obsT = 4; g.mud = Math.min(g.mud || 1, 0.55); g.mudT = Math.max(g.mudT || 0, 1.3);
       if (o.k === 'bumper' && !g.remote) { const x = g.pos[0] + hit.dx * 4, z = g.pos[2] + hit.dz * 4; g.pos = [x, A.height(H.L, x, z), z]; }
       H.events.push({ k: 'oof', o: o.k, pos: g.pos.slice() });
       break;
