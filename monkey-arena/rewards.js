@@ -8,16 +8,17 @@ const store = {
   set(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { mem[k] = v; } }
 };
 const Cos = typeof module !== 'undefined' ? require('./cosmetics.js') : root.Cosmetics;
-const fresh = () => ({ coins: 0, xp: 0, streak: 0, best: 0, games: 0, owned: [], awards: [], season: {}, stats: {}, daily: { day: 0, streak: 0 }, quests: { day: 0, ids: [], base: {}, done: [] }, rank: { points: 0, wins: 0, losses: 0 } });
+const fresh = () => ({ coins: 0, xp: 0, streak: 0, best: 0, games: 0, owned: [], awards: [], season: {}, stats: {}, daily: { day: 0, streak: 0 }, quests: { day: 0, ids: [], base: {}, done: [] }, rank: { points: 0, wins: 0, losses: 0 }, wheelAt: 0 });
 let data = null;
 function load() {
   if (data) return data;
   const v = store.get('bh_save'), d = fresh();
   if (v && typeof v === 'object') { for (const k of ['coins', 'xp', 'streak', 'best', 'games']) d[k] = Math.max(0, Math.min(1e7, v[k] | 0)); const num = x => Math.max(0, Math.min(1e8, x | 0));          /* whatever is saved, only sensible numbers come back */
+    d.wheelAt = Number.isFinite(+v.wheelAt) && +v.wheelAt > 0 ? +v.wheelAt : 0;
     if (v.daily) d.daily = { day: num(v.daily.day), streak: num(v.daily.streak) };
     if (v.quests && Array.isArray(v.quests.ids)) d.quests = { day: num(v.quests.day), ids: v.quests.ids.filter(x => Number.isInteger(x) && x >= 0 && x < 5000).slice(0, 3), base: v.quests.base && typeof v.quests.base === 'object' ? v.quests.base : {}, done: Array.isArray(v.quests.done) ? v.quests.done.filter(Number.isInteger).slice(0, 3) : [] };
     if (v.rank) d.rank = { points: num(v.rank.points), wins: num(v.rank.wins), losses: num(v.rank.losses) };
-    if (Array.isArray(v.owned)) d.owned = v.owned.filter(x => typeof x === 'string').slice(0, 2000); if (Array.isArray(v.awards)) d.awards = v.awards.filter(x => typeof x === 'string'); if (v.season && typeof v.season === 'object') d.season = v.season; if (v.stats && typeof v.stats === 'object') for (const k of Object.keys(v.stats).slice(0, 60)) d.stats[k] = Math.max(0, Math.min(1e7, v.stats[k] | 0)); }
+    if (Array.isArray(v.owned)) d.owned = v.owned.filter(x => typeof x === 'string').slice(0, 6000); if (Array.isArray(v.awards)) d.awards = v.awards.filter(x => typeof x === 'string'); if (v.season && typeof v.season === 'object') d.season = v.season; if (v.stats && typeof v.stats === 'object') for (const k of Object.keys(v.stats).slice(0, 60)) d.stats[k] = Math.max(0, Math.min(1e7, v.stats[k] | 0)); }
   else {          /* the first time: whatever you were already wearing stays yours */
     for (const [key, side] of [['bh_look', 'g'], ['bh_chimp', 'c']]) { const look = store.get(key); if (Array.isArray(look)) look.forEach((n, slot) => { if (price(side, slot, n | 0)) d.owned.push(side + slot + ':' + (n | 0)); }); }
   }
@@ -42,6 +43,35 @@ function buy(side, slot, n) {
 }
 /* what you may actually wear into a match: anything not yours goes back to the plain one */
 const wearable = (look, side) => look.map((n, slot) => (owns(side, slot, n) ? n : 0));
+
+/* ---------- the prize wheel: 500 coins, once an hour, and it only ever lands on something you do not have yet ---------- */
+const WHEEL = { cost: 500, wait: 3600000, weight: [50, 28, 14, 6, 2] };          /* how often each rarity comes up */
+/* everything in the locker room that can be had */
+function locker() {
+  const out = [], tierOf = c => (c < 200 ? 0 : c < 2000 ? 1 : c < 4000 ? 2 : 3);
+  for (let slot = 0; slot < Cos.LOOKS.length; slot++) {
+    if (slot === 5) continue;          /* the knack is free */
+    for (let n = 1; n < Cos.LOOKS[slot]; n++) {
+      const it = Cos.item(slot, n), season = seasonFur(slot, n), cost = price('g', slot, n);
+      if (!it && !season && !cost) continue;          /* free to everyone */
+      out.push({ slot, n, tier: it ? it.tier : slot === 7 ? Cos.PETS[n].tier : season ? 4 : tierOf(cost) });
+    }
+  }
+  return out;
+}
+const has = (slot, n) => load().owned.includes('g' + slot + ':' + n) || load().owned.includes('c' + slot + ':' + n);
+const wheelWait = now => { const at = load().wheelAt; return at && at <= now + 60000 ? Math.max(0, at + WHEEL.wait - now) : 0; };          /* a clock set back never locks it for ever */
+/* -> the prize { slot, n, tier }, or why not: 'wait', 'coins', 'all' */
+function spin(now, rand) {
+  const d = load(), R = rand || Math.random;
+  if (wheelWait(now) > 0) return 'wait';
+  if (d.coins < WHEEL.cost) return 'coins';
+  const left = locker().filter(q => !has(q.slot, q.n)); if (!left.length) return 'all';
+  const tiers = [0, 1, 2, 3, 4].filter(t => left.some(q => q.tier === t));
+  let at = R() * tiers.reduce((a, t) => a + WHEEL.weight[t], 0), tier = tiers[tiers.length - 1]; for (const t of tiers) { at -= WHEEL.weight[t]; if (at < 0) { tier = t; break; } }
+  const of = left.filter(q => q.tier === tier), won = of[Math.min(of.length - 1, Math.floor(R() * of.length))];
+  d.coins -= WHEEL.cost; d.wheelAt = now; d.owned.push('g' + won.slot + ':' + won.n, 'c' + won.slot + ':' + won.n); save(); return won;
+}
 
 /* ---------- levels ---------- */
 const RANKS = ['ROOKIE', 'SNEAK', 'BANDIT', 'MASTER THIEF', 'LEGEND'];
@@ -115,6 +145,6 @@ function match(r) {
   }
   save(); return { coins, streak: d.streak, awards: got, skin };
 }
-const API = { count, progress, load, save, reset, price, owns, buy, wearable, seasonFur, level, rank, toNext, AWARDS, award, match, PRIZE, FREE };
+const API = { WHEEL, locker, spin, wheelWait, count, progress, load, save, reset, price, owns, buy, wearable, seasonFur, level, rank, toNext, AWARDS, award, match, PRIZE, FREE };
 if (typeof module !== 'undefined') module.exports = API; else root.Rewards = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -141,13 +141,41 @@ window.Menu = (() => {
     return h + '<button data-a="main">' + T('BACK') + '</button>';
   }
 
+  /* ---------- the prize wheel ---------- */
+  let turn_ = null;          /* the spin in progress or just done: { won, at, end, faces } */
+  const SPIN = 4500, SLICES = 12, hour = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const thingName = q => { if (q.slot === 6) return tr(DANCES[q.n]); if (q.slot === 7) return trName(Cosmetics.PETS[q.n].name); const it = Cosmetics.item(q.slot, q.n); if (it) return trName(it.name); const names = OLD_NAMES[q.slot]; return names.g[q.n] || (names.c && names.c[q.n]) || ''; };
+  const sample = n => { const all = Rewards.locker(); return Array.from({ length: n }, () => all[Math.random() * all.length | 0]); };
+  let idleFaces = null, ticking = 0;
+  function spinWheel() {
+    const got = Rewards.spin(Date.now()); if (typeof got === 'string') return render();
+    const faces = sample(SLICES), land = Math.random() * SLICES | 0; faces[land] = got;
+    turn_ = { won: got, at: Date.now(), faces, end: 360 * 6 - (land + 0.5) * (360 / SLICES) };
+    beep(300, 900, 0.3, 'triangle', 0.14);
+    for (let i = 0, t = 0; t < SPIN - 400; i++) { setTimeout(() => { if (page === 'wheel') beep(1200, 900, 0.03, 'square', 0.04); }, t); t += 70 + i * i * 0.45; }          /* the pointer clacking, slower and slower */
+    setTimeout(() => { beep(900, 1500, 0.35, 'square', 0.1); if (page === 'wheel') render(); }, SPIN + 60);
+    upload(); render();
+  }
+  function wheelPage() {
+    const now = Date.now(), coins = Rewards.load().coins, wait = Rewards.wheelWait(now), done = turn_ && now - turn_.at >= SPIN, going = turn_ && !done;
+    const faces = turn_ ? turn_.faces : idleFaces || (idleFaces = sample(SLICES));
+    const slice = 360 / SLICES, pics = faces.map((q, i) => '<i style="transform:rotate(' + (i + 0.5) * slice + 'deg)"><img alt="" src="' + HeistUI.icon(q.slot, q.n, q.slot === 6) + '"></i>').join('');
+    const style = !turn_ ? '' : done ? 'transform:rotate(' + turn_.end + 'deg)' : '--end:' + turn_.end + 'deg;animation:wheelspin ' + SPIN + 'ms cubic-bezier(.12,.6,.1,1) ' + -(now - turn_.at) + 'ms both';
+    let under;
+    if (done) { const q = turn_.won, tier = Cosmetics.TIERS[q.tier]; under = '<div class="wprize" style="--tier:' + tier.css + '"><img alt="" src="' + HeistUI.icon(q.slot, q.n, q.slot === 6) + '"><span><b>' + esc(thingName(q)) + '</b><small>' + T(tier.name) + '</small></span><button data-a="wwear">' + T('WEAR') + '</button></div>'; }
+    else under = '<p>' + T('Every prize is something you do not have yet.') + '</p>';
+    const btn = going ? '<button class="big" disabled>…</button>' : wait > 0 ? '<button class="big" disabled>' + T('Next spin in {0}', hour(wait)) + '</button>' : coins < Rewards.WHEEL.cost ? '<button class="big" disabled>' + T('{0} more coins to spin', Rewards.WHEEL.cost - coins) + '</button>' : '<button class="big openit" data-a="spin">' + T('SPIN · {0}', Rewards.WHEEL.cost) + '</button>';
+    clearTimeout(ticking); if (wait > 0 && !going) ticking = setTimeout(() => { if (page === 'wheel') render(); }, 1000);          /* the countdown */
+    return '<p>' + T('PRIZE WHEEL') + ' · <span class="coins">' + coins + ' ' + T('COINS') + '</span></p><div class="wheelbox"><b class="pointer"></b><div class="wheel" style="' + style + '">' + pics + '</div></div>' + under + btn + '<button data-a="main">' + T('BACK') + '</button>';
+  }
+
   let loot = null;          /* what the chest just gave */
   let shownPage = '';
   function render() {
     const el = box(); let h = '<h1>BANANA<br>BANDITS</h1>';
     if (page === 'main') {
       const two = (a, b) => (a && b ? '<div class="line">' + a + b + '</div>' : a + b), btn = (a, text) => '<button data-a="' + a + '">' + text + '</button>', file = window.SS_FILE;
-      h += '<button class="season" data-a="seasons">' + esc(T(Season.title)) + ' ›</button><button class="big" data-a="solo">' + T('PLAY') + '</button>' + '<div class="daily">' + '<button data-a="daily"' + (Daily.chestReady(Modes.today()) ? ' class="ready"' : '') + '><i class="mini-chest"></i>' + T('DAILY CHEST') + '</button><button data-a="quests">' + T('QUESTS') + '<b>' + Daily.quests(Modes.today()).filter(q => q.done).length + '/3</b></button><button data-a="ranked">' + Daily.badge(Daily.standing().rank, 30) + T(Daily.RANKS[Daily.standing().rank].name) + '</button></div>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + two(btn('locker', T('LOCKER ROOM')), btn('settings', T('SETTINGS'))) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS') + (window.Social && Social.unreadAll() ? ' (' + Social.unreadAll() + ')' : ''))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
+      h += '<button class="season" data-a="seasons">' + esc(T(Season.title)) + ' ›</button><button class="big" data-a="solo">' + T('PLAY') + '</button>' + '<div class="daily">' + '<button data-a="daily"' + (Daily.chestReady(Modes.today()) ? ' class="ready"' : '') + '><i class="mini-chest"></i>' + T('DAILY CHEST') + '</button><button data-a="wheel"' + (!Rewards.wheelWait(Date.now()) && Rewards.load().coins >= Rewards.WHEEL.cost ? ' class="ready"' : '') + '><i class="mini-wheel"></i>' + T('WHEEL') + '</button><button data-a="quests">' + T('QUESTS') + '<b>' + Daily.quests(Modes.today()).filter(q => q.done).length + '/3</b></button><button data-a="ranked">' + Daily.badge(Daily.standing().rank, 30) + T(Daily.RANKS[Daily.standing().rank].name) + '</button></div>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + two(btn('locker', T('LOCKER ROOM')), btn('settings', T('SETTINGS'))) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS') + (window.Social && Social.unreadAll() ? ' (' + Social.unreadAll() + ')' : ''))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
         + '<button class="level" data-a="awards">' + T('LEVEL {0}', Rewards.level()) + ' · ' + T(Rewards.rank()) + ' · ' + Rewards.load().coins + ' ' + T('COINS') + '<small>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</small></button>'
         + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
@@ -206,6 +234,8 @@ window.Menu = (() => {
       h += '<p>' + T('YOUR RANK') + '</p><div class="myrank" style="--a:' + r.a + ';--b:' + r.b + '">' + Daily.badge(s.rank, 96) + '<b>' + T(r.name) + '</b><u><s style="width:' + Math.round(s.part * 100) + '%"></s></u><small>' + (s.next === null ? T('{0} points', s.points) : s.points + ' / ' + s.next) + '</small></div>'
         + '<p class="record">' + T('Wins {0} · Losses {1}', s.wins, s.losses) + '</p><div class="ladder">' + Daily.RANKS.map((q, i) => '<div' + (i === s.rank ? ' class="on"' : '') + '>' + Daily.badge(i, 34) + '<span>' + T(q.name) + '</span><small>' + q.at + '</small></div>').reverse().join('') + '</div>'
         + '<p>' + T('Ranks move only in ranked matches, against real players: a win goes up, a loss goes down.') + '</p><button class="big" data-a="rankfind">' + T('PLAY RANKED') + '</button><button data-a="main">' + T('BACK') + '</button>';
+    } else if (page === 'wheel') {
+      h += wheelPage();
     } else if (page === 'locker') {
       h += shopPage();
     } else if (page === 'friends') {
@@ -316,6 +346,9 @@ window.Menu = (() => {
     if (a.startsWith('r:')) { const [, k, d] = a.split(':'); turn(k, +d); return render(); }
     if (a === 'custom') { fill(); page = 'main'; close(); document.body.classList.remove('menu'); HeistUI.beginCustom(); return; }
     if (a === 'daily' || a === 'quests' || a === 'ranked') { page = a; loot = null; Daily.check(Modes.today()); return render(); }
+    if (a === 'wheel') { page = 'wheel'; if (turn_ && Date.now() - turn_.at >= SPIN) turn_ = null; idleFaces = null; return render(); }
+    if (a === 'spin') return spinWheel();
+    if (a === 'wwear') { const q = turn_ && turn_.won; if (!q) return render(); who = q.slot === 6 ? 'chimp' : who; part_ = q.slot; wearIt(q.n); picked = q.n; page = 'locker'; return render(); }
     if (a === 'openchest') { loot = Daily.openChest(Modes.today()); if (loot) { beep(300, 900, 0.3, 'triangle', 0.14); setTimeout(() => beep(900, 1500, 0.35, 'square', 0.09), 260); } return render(); }
     if (a.startsWith('w:')) { who = a.slice(2); if (who !== 'chimp' && part_ === 6) part_ = 3; picked = null; preview = {}; return render(); }
     if (a.startsWith('tab:')) { part_ = +a.slice(4); picked = null; preview = {}; return render(); }

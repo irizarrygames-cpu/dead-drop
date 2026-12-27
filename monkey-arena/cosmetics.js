@@ -1,5 +1,5 @@
 'use strict';
-/* the 500 things added to the shop: colours, trousers, faces, hats and things for your neck. Only data: what each one
+/* the 1,000 things added to the shop: colours, trousers, faces, hats and things for your neck. Only data: what each one
    is called, its shape and colour, how rare it is and what it costs. No DOM: tools/cosmetics-test.js runs it in Node. */
 (function (root) {
 /* how many of each there were before (look slots 0 fur, 1 trousers, 2 face, 3 hat, 4 neck) */
@@ -51,8 +51,31 @@ const HATS = [['CAP', 0], ['BEANIE', 0], ['PARTY HAT', 0], ['HEADPHONES', 1], ['
 const NECKS = [['BOW TIE', 0], ['TIE', 0], ['SCARF', 1], ['MEDAL', 2], ['CHAIN', 3]];          /* 5 x 10 = 50 */
 const HAT_COLOURS = [ACCENTS[0], ACCENTS[1], ACCENTS[2], ACCENTS[3], ACCENTS[5], ACCENTS[6], ACCENTS[7], ACCENTS[9]];
 
+/* the second five hundred. Always after the first: a saved look is a list of numbers, so nothing may ever move */
+const MORE_FINISH = [          /* name, saturation, lightness, rarity */
+  { name: 'ICY', s: 0.6, l: 0.84, tier: 1 }, { name: 'SHADOW', s: 0.55, l: 0.1, tier: 0 }, { name: 'CANDY', s: 1, l: 0.68, tier: 0 },
+  { name: 'RUSTIC', s: 0.5, l: 0.29, tier: 0 }, { name: 'METAL', s: 0.22, l: 0.62, tier: 2 }, { name: 'SUNSET', s: 0.92, l: 0.5, tier: 3 }
+];
+function moreFurs() {
+  const out = [];
+  for (const q of MORE_FINISH) for (let h = 0; h < 25; h++) {
+    const hue = (h + 0.5) / 25, two = q.name === 'SUNSET';          /* sunset furs have a face of quite another colour */
+    out.push({ name: q.name + ' ' + HUES[h], fur: linear(hsl(hue, q.s, q.l)), skin: linear(hsl((hue + (two ? 0.3 : 0.08)) % 1, two ? 0.95 : q.s * 0.5, two ? 0.66 : Math.min(0.88, q.l + 0.3))), tier: q.tier });
+  }
+  out.push({ name: 'DIAMOND', fur: [0.55, 0.85, 1], skin: [1, 1, 1], tier: 4 }, { name: 'TOXIC SLIME', fur: [0.18, 0.95, 0.02], skin: [0.6, 0.02, 0.75], tier: 4 });
+  return out;          /* 152 */
+}
+function moreTrousers() {
+  const out = [];
+  for (const q of MORE_FINISH) for (let h = 0; h < 25; h++) out.push({ name: q.name + ' ' + HUES[h], rgb: linear(hsl((h + 0.5) / 25, q.s, q.l)), tier: q.tier });
+  return out;          /* 150 */
+}
+const MORE_FACES = [['HEART SHADES', 1], ['SHUTTER SHADES', 1], ['3D GLASSES', 0], ['CLOWN NOSE', 0], ['MOUSTACHE', 0], ['LASER EYE', 3]];          /* 6 x 10 = 60 */
+const MORE_HATS = [['SANTA HAT', 1], ['VIKING HELMET', 2], ['SOMBRERO', 1], ['FLOWER CROWN', 2], ['PIRATE HAT', 2], ['TRAFFIC CONE', 0], ['SPIKES', 1], ['BUCKET HAT', 0], ['UNICORN HORN', 3], ['CAT EARS', 0], ['FEZ', 0]];          /* 11 x 8 = 88 */
+const MORE_NECKS = [['FLOWER LEI', 0], ['BANDANA', 0], ['BELL', 1], ['CAPE', 3], ['AMULET', 2]];          /* 5 x 10 = 50 */
+
 /* new[slot][n - BASE[slot]] */
-const ITEMS = [furs(), trousers(), shaped(FACES, ACCENTS), shaped(HATS, HAT_COLOURS), shaped(NECKS, ACCENTS)];
+const ITEMS = [furs().concat(moreFurs()), trousers().concat(moreTrousers()), shaped(FACES, ACCENTS).concat(shaped(MORE_FACES, ACCENTS)), shaped(HATS, HAT_COLOURS).concat(shaped(MORE_HATS, HAT_COLOURS)), shaped(NECKS, ACCENTS).concat(shaped(MORE_NECKS, ACCENTS))];
 /* a price inside its rarity's range, a little different from one item to the next, rounded so it reads well */
 ITEMS.forEach((list, slot) => list.forEach((it, i) => { const t = TIERS[it.tier], k = ((i * 37 + slot * 11) % 101) / 100; it.price = Math.round((t.lo + (t.hi - t.lo) * k) / 10) * 10; }));
 const COUNTS = BASE.map((n, slot) => n + ITEMS[slot].length);
@@ -64,6 +87,6 @@ const PETS = [['NO PET', 0], ['CRAB', 600], ['DUCK', 900], ['FROG', 1200], ['SNA
 const DANCES = 16;          /* victory dances: the plain cheer and fifteen more */
 const LOOKS = [...COUNTS, 4, DANCES, PETS.length];          /* how many choices each part of a look has */
 
-const API = { PETS, DANCES, LOOKS, BASE, COUNTS, TIERS, ITEMS, item, total, FACES, HATS, NECKS };
+const API = { MORE_FACES, MORE_HATS, MORE_NECKS, PETS, DANCES, LOOKS, BASE, COUNTS, TIERS, ITEMS, item, total, FACES, HATS, NECKS };
 if (typeof module !== 'undefined') module.exports = API; else root.Cosmetics = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1024,6 +1024,64 @@ Who is the gorilla?|谁当大猩猩？|गोरिल्ला कौन?|¿Qui
 ROAR! YOU CAN SEE THEM|吼！你能看见他们了|दहाड़! अब वे दिख रहे हैं|¡RUGIDO! PUEDES VERLOS|RUGISSEMENT ! VOUS LES VOYEZ|زئير! يمكنك رؤيتهم|গর্জন! ওদের দেখতে পাচ্ছ|RUGIDO! VOCÊ OS VÊ
 ROAR! HE CAN SEE YOU|吼！他看见你了|दहाड़! वह आपको देख सकता है|¡RUGIDO! ¡TE VE!|RUGISSEMENT ! IL VOUS VOIT|زئير! إنه يراك|গর্জন! সে তোমাকে দেখছে|RUGIDO! ELE TE VÊ
 WHEEE!|哇哦！|वूहू!|¡YUPII!|YOUPI !|ييييه!|উইইই!|IHUUU!
+WHEEL|幸运转盘|पहिया|RULETA|ROUE|العجلة|চাকা|ROLETA
+PRIZE WHEEL|幸运大转盘|इनाम का पहिया|RULETA DE PREMIOS|ROUE DES PRIX|عجلة الجوائز|পুরস্কার চাকা|ROLETA DE PRÊMIOS
+SPIN · {0}|转动 · {0}|घुमाओ · {0}|GIRAR · {0}|TOURNER · {0}|أدر · {0}|ঘোরাও · {0}|GIRAR · {0}
+Next spin in {0}|下次转动 {0}|अगली बारी {0} में|Próximo giro en {0}|Prochain tour dans {0}|الدورة القادمة بعد {0}|পরের ঘোরানো {0} পরে|Próximo giro em {0}
+{0} more coins to spin|还差 {0} 金币|घुमाने के लिए {0} सिक्के और|Faltan {0} monedas|Encore {0} pièces|تحتاج {0} عملة أخرى|ঘোরাতে আরও {0} কয়েন|Faltam {0} moedas
+Every prize is something you do not have yet.|每个奖品都是你还没有的。|हर इनाम ऐसा है जो तुम्हारे पास नहीं है।|Cada premio es algo que aún no tienes.|Chaque prix est quelque chose que vous n’avez pas encore.|كل جائزة شيء لا تملكه بعد.|প্রতিটি পুরস্কার এমন কিছু যা তোমার এখনো নেই।|Todo prêmio é algo que você ainda não tem.
+ICY|冰霜|बर्फ़ीला|HELADO|GLACÉ|جليدي|বরফ|GELADO
+SHADOW|暗影|छाया|SOMBRA|OMBRE|ظلي|ছায়া|SOMBRA
+CANDY|糖果|कैंडी|CARAMELO|BONBON|حلوى|ক্যান্ডি|DOCE
+RUSTIC|复古|देसी|RÚSTICO|RUSTIQUE|ريفي|গ্রাম্য|RÚSTICO
+METAL|金属|धातु|METAL|MÉTAL|معدني|ধাতব|METAL
+SUNSET|日落|सांझ|ATARDECER|CRÉPUSCULE|غروب|সূর্যাস্ত|CREPÚSCULO
+TOXIC|剧毒|ज़हरीला|TÓXICO|TOXIQUE|سام|বিষাক্ত|TÓXICO
+SLIME|黏液|लिजलिजा|BABA|GELÉE|وحل|স্লাইম|GOSMA
+HEART|爱心|दिल|CORAZÓN|COEUR|قلب|হৃদয়|CORAÇÃO
+SHUTTER|百叶|पट्टीदार|PERSIANA|PERSIENNE|مخطط|খড়খড়ি|PERSIANA
+3D|3D|3D|3D|3D|3D|3D|3D
+CLOWN|小丑|जोकर|PAYASO|CLOWN|مهرج|ভাঁড়|PALHAÇO
+NOSE|鼻子|नाक|NARIZ|NEZ|أنف|নাক|NARIZ
+MOUSTACHE|胡子|मूँछ|BIGOTE|MOUSTACHE|شارب|গোঁফ|BIGODE
+LASER|激光|लेज़र|LÁSER|LASER|ليزر|লেজার|LASER
+SANTA|圣诞|सांता|NAVIDEÑO|NOËL|بابا نويل|সান্তা|NOEL
+VIKING|维京|वाइकिंग|VIKINGO|VIKING|فايكنغ|ভাইকিং|VIKING
+HELMET|头盔|हेलमेट|CASCO|CASQUE|خوذة|হেলমেট|CAPACETE
+SOMBRERO|宽边帽|सोम्ब्रेरो|SOMBRERO|SOMBRERO|سومبريرو|সোমব্রেরো|SOMBREIRO
+FLOWER|花|फूल|FLORES|FLEURS|زهور|ফুল|FLORES
+PIRATE|海盗|समुद्री डाकू|PIRATA|PIRATE|قرصان|জলদস্যু|PIRATA
+TRAFFIC|交通|ट्रैफ़िक|TRÁFICO|CHANTIER|مرور|ট্রাফিক|TRÂNSITO
+CONE|锥桶|कोन|CONO|CÔNE|مخروط|কোন|CONE
+SPIKES|尖刺|काँटे|PINCHOS|PIQUES|أشواك|কাঁটা|ESPINHOS
+BUCKET|渔夫帽|बकेट टोपी|CUBO|BOB|دلو|বালতি|BALDE
+UNICORN|独角兽|यूनिकॉर्न|UNICORNIO|LICORNE|وحيد القرن|ইউনিকর্ন|UNICÓRNIO
+HORN|角|सींग|CUERNO|CORNE|قرن|শিং|CHIFRE
+CAT|猫|बिल्ली|GATO|CHAT|قط|বিড়াল|GATO
+FEZ|非斯帽|फ़ेज़|FEZ|FEZ|طربوش|ফেজ|FEZ
+LEI|花环|माला|COLLAR|COLLIER|إكليل|মালা|COLAR
+BANDANA|头巾|रूमाल|PAÑUELO|BANDANA|منديل|রুমাল|BANDANA
+BELL|铃铛|घंटी|CASCABEL|CLOCHE|جرس|ঘণ্টা|SINO
+CAPE|披风|लबादा|CAPA|CAPE|عباءة|আলখাল্লা|CAPA
+AMULET|护身符|ताबीज़|AMULETO|AMULETTE|تميمة|তাবিজ|AMULETO
+CHARCOAL|炭黑|कोयला|CARBÓN|CHARBON|فحمي|কয়লা|CARVÃO
+SNOW|雪白|बर्फ़|NIEVE|NEIGE|ثلجي|তুষার|NEVE
+CHESTNUT|栗色|भूरा लाल|CASTAÑO|CHÂTAIGNE|كستنائي|বাদামি লাল|CASTANHO
+CRIMSON|绯红|गहरा लाल|CARMESÍ|CRAMOISI|قرمزي|গাঢ় লাল|CARMESIM
+SAPPHIRE|蓝宝石|नीलम|ZAFIRO|SAPHIR|ياقوتي|নীলা|SAFIRA
+JUNGLE|丛林|जंगल|SELVA|JUNGLE|أدغال|জঙ্গল|SELVA
+PLUM|梅紫|आलूबुखारा|CIRUELA|PRUNE|برقوقي|আলুবোখারা|AMEIXA
+FROST|霜白|पाला|ESCARCHA|GIVRE|صقيع|হিম|GEADA
+BLOSSOM|樱花|मंजरी|FLOR|FLORAISON|زهر|মুকুল|FLORADA
+SUNSHINE|阳光|धूप|SOL|SOLEIL|شمسي|রোদ|SOL
+HARVEST|丰收|फ़सल|COSECHA|MOISSON|حصاد|ফসল|COLHEITA
+BROWN|棕色|भूरा|MARRÓN|BRUN|بني|বাদামি|MARROM
+GOLDEN|金色|सुनहरा|DORADO|DORÉ|ذهبي|সোনালি|DOURADO
+TEAM|队伍|टीम|EQUIPO|ÉQUIPE|الفريق|দল|EQUIPE
+COLOUR|颜色|रंग|COLOR|COULEUR|لون|রং|COR
+EYES|眼睛|आँखें|OJOS|YEUX|عيون|চোখ|OLHOS
+BARE|原样|सादा|NORMAL|NATUREL|عادي|সাধারণ|NATURAL
+NOTHING|无|कुछ नहीं|NADA|RIEN|لا شيء|কিছু না|NADA
 YEET!|飞出去啦！|उड़ गए!|¡A VOLAR!|ET HOP !|طِرت!|উড়ে গেলে!|VOOU!
 BONK!|砰！|धप!|¡PUM!|BOUM !|طاخ!|ঠাস!|POW!
 YEETED {0}|把 {0} 扔飞了|{0} को उड़ा दिया|¡{0} SALIÓ VOLANDO!|{0} S'ENVOLE !|طيّرت {0}|{0}-কে উড়িয়ে দিলে|VOCÊ ARREMESSOU {0}

@@ -30,13 +30,94 @@ window.HeistUI = (() => {
   function paintGor() { const l = lookNow(); paint(FURS[l[0]][0], FURS[l[0]][1], PANTSES[l[1]]); }
   function wear(parts, look, chimp) {
     const l = look || lookNow(), head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare), chest = parts.find(q => q[0] === MONKEY.chest);
+    furExtras(parts, l[0], chimp); pantsExtras(parts, l[1]);
     if (head && l[2] > (chimp ? 1 : 0)) draw_(worn(2, l[2]), head[1]); if (head) { if (Season.id === 'autumn' && !chimp && !inMenu || Season.id === 'autumn' && !chimp && Menu.page === 'main') draw_(wardrobe.pumpkin, head[1]); else if (l[3]) draw_(worn(3, l[3]), head[1]); else if (!(inMenu && Menu.page === 'locker')) draw_(wardrobe.season, head[1]); } if (chest && l[4]) draw_(worn(4, l[4]), chest[1]);
+  }
+  const dressy = build => part(s => { s.fine = true; build(s); });
+  const bright = (c, k) => c.map(v => Math.min(1, v + (1 - v) * k));
+  /* the little extras that make each thing look made: stitching, badges, glints, studs. Rarer things get more */
+  function trim(s, slot, shape, col, tier) {
+    const DARK = [0.03, 0.03, 0.04], WHITE = [1, 1, 1], GOLD = [1, 0.78, 0.1], light = bright(col, 0.45), dark = col.map(v => v * 0.5), gem = (x, y, z, r, c) => { s.blob([x, y, z], [r, r, r * 0.7], c, 5, 6, 4); s.blob([x - r * 0.3, y + r * 0.35, z - r * 0.55], [r * 0.3, r * 0.3, r * 0.2], WHITE, 5, 5, 3); };
+    const star = (x, y, z, r, c) => { for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; s.limb([x, y, z], [x + Math.sin(a) * r, y + Math.cos(a) * r, z], r * 0.36, 0.002, c, 5, 4); } };
+    if (slot === 2) {          /* faces: a glint on the glass, studs at the hinges */
+      if (/SHADES|GLASSES|VISOR|GOGGLES|MONOCLE/.test(shape)) { for (const x of shape === 'MONOCLE' ? [1] : [-1, 1]) { s.box([x * 0.135 - 0.045, 0.232, -0.378], [0.035, 0.022, 0.006], WHITE, 5); s.box([x * 0.135 - 0.01, 0.205, -0.378], [0.014, 0.012, 0.006], WHITE, 5); gem(x * 0.245, 0.235, -0.33, 0.016, GOLD); } }
+      if (shape === 'NINJA MASK') { for (let i = 0; i < 3; i++) s.box([0, 0.04 + i * 0.04, -0.35], [0.22, 0.008, 0.01], light, 0); }
+      if (shape === 'EYE PATCH') { star(0.13, 0.205, -0.376, 0.045, GOLD); }
+      if (shape === 'MOUSTACHE') { for (const x of [-1, 1]) s.limb([x * 0.02, 0.09, -0.43], [x * 0.15, 0.07, -0.41], 0.02, 0.008, light, 4, 4); }
+      return;
+    }
+    if (slot === 3) {          /* hats */
+      if (shape === 'CAP' || shape === 'PROPELLER CAP') { star(0, 0.47, -0.222, 0.06, GOLD); s.box([0, 0.462, -0.4], [0.3, 0.012, 0.02], light); for (const x of [-1, 1]) s.limb([x * 0.02, 0.585, 0.05], [x * 0.26, 0.45, 0.05], 0.01, 0.01, dark, 0, 4); }
+      else if (shape === 'BEANIE') { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; s.limb([Math.sin(a) * 0.3, 0.39, 0.04 + Math.cos(a) * 0.3], [Math.sin(a) * 0.29, 0.46, 0.04 + Math.cos(a) * 0.29], 0.018, 0.018, light, 0, 4); } for (let i = 0; i < 9; i++) { const a = i * 2.4; s.blob([Math.cos(a) * 0.06, 0.7 + Math.sin(a * 1.7) * 0.06, 0.04 + Math.sin(a) * 0.06], [0.045, 0.045, 0.045], WHITE, 0, 5, 3); } }
+      else if (shape === 'PARTY HAT') { for (let i = 0; i < 12; i++) { const h = i / 12, a = i * 2.3, r = 0.19 * (1 - h) + 0.008; gem(Math.sin(a) * r, 0.47 + h * 0.42, 0.03 + Math.cos(a) * r, 0.022, i % 2 ? GOLD : [0.2, 0.85, 1]); } for (let i = 0; i < 6; i++) { const a = i * 1.047; s.limb([0, 0.96, 0.03], [Math.sin(a) * 0.11, 1.02 + Math.cos(a * 2) * 0.03, 0.03 + Math.cos(a) * 0.11], 0.012, 0.004, GOLD, 5, 4); } }
+      else if (shape === 'TOP HAT') { s.box([0, 0.55, -0.185], [0.075, 0.06, 0.02], WHITE, 4); s.limb([0.19, 0.55, -0.04], [0.27, 0.82, 0.08], 0.05, 0.004, [0.95, 0.12, 0.1], 0, 4); s.limb([0.19, 0.55, -0.04], [0.33, 0.76, -0.02], 0.035, 0.003, [0.95, 0.7, 0.1], 0, 4); ring(s, 0, 0.9, 0.03, 0.222, 0.012, light, true, 0, 16); }
+      else if (shape === 'COWBOY HAT') { star(0, 0.57, -0.215, 0.055, [0.85, 0.88, 0.95]); ring(s, 0, 0.475, 0.03, 0.44, 0.012, light, true, 0, 20); }
+      else if (shape === 'CHEF HAT') { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; s.limb([Math.sin(a) * 0.232, 0.5, 0.03 + Math.cos(a) * 0.232], [Math.sin(a) * 0.225, 0.68, 0.03 + Math.cos(a) * 0.225], 0.008, 0.008, dark, 0, 4); } gem(0, 0.55, -0.205, 0.03, [1, 0.25, 0.2]); }
+      else if (shape === 'MOHAWK') { for (let i = 0; i < 7; i++) { const z = -0.2 + i * 0.085, h = 0.14 + Math.sin(i / 6 * 3.1416) * 0.2, y = 0.45 + Math.sin(i / 6 * 3.1416) * 0.08; s.limb([0, y + h * 0.66, z + 0.033], [0, y + h * 1.14, z + 0.057], 0.028, 0.002, light, 5, 4); } }
+      else if (shape === 'WIZARD HAT') { star(-0.11, 0.66, -0.19, 0.055, GOLD); star(0.14, 0.58, -0.19, 0.038, WHITE); star(0.06, 0.88, -0.09, 0.034, GOLD); gem(0.17, 1.14, 0.12, 0.035, [0.3, 0.95, 1]); }
+      else if (shape === 'CROWN') { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 0.31; gem(Math.sin(a) * 0.245, 0.45, 0.03 + Math.cos(a) * 0.245, 0.024, [[0.95, 0.1, 0.15], [0.1, 0.5, 1], [0.15, 0.9, 0.35]][i % 3]); } ring(s, 0, 0.405, 0.03, 0.225, 0.03, WHITE, true, 0, 14); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; s.blob([Math.sin(a) * 0.25, 0.405, 0.03 + Math.cos(a) * 0.25], [0.012, 0.018, 0.012], DARK, 4, 4, 3); } }
+      else if (shape === 'HEADPHONES') { for (const x of [-1, 1]) { ring(s, x * 0.37, 0.18, 0.02, 0.11, 0.03, DARK, false, 0, 10); gem(x * 0.485, 0.18, 0.02, 0.026, light); } }
+      else if (shape === 'HORNS') { for (const x of [-1, 1]) for (const [px, py, r] of [[0.22, 0.44, 0.098], [0.31, 0.49, 0.084], [0.385, 0.6, 0.064]]) s.blob([x * px, py, 0.02], [r * 0.42, r, r], dark, 0, 7, 4); }
+      else if (shape === 'ANTENNAE') { for (const x of [-1, 1]) { gem(x * 0.25, 0.9, -0.1, 0.035, light); ring(s, x * 0.18, 0.64, -0.01, 0.038, 0.012, GOLD, true, 4, 8); } }
+      else if (shape === 'BUNNY EARS') { gem(0.2, 0.47, -0.19, 0.04, [1, 0.3, 0.55]); }
+      else if (shape === 'CAT EARS') { gem(0, 0.46, -0.215, 0.038, GOLD); }
+      else if (shape === 'SANTA HAT') { for (const x of [-1, 0, 1]) s.blob([x * 0.055 + 0.12, 0.49 + (x === 0 ? 0.03 : 0), -0.235], [0.05, 0.028, 0.012], [0.1, 0.55, 0.15], 0, 6, 3); for (const x of [-1, 1]) gem(0.12 + x * 0.02, 0.47, -0.25, 0.022, [0.95, 0.1, 0.1]); }
+      else if (shape === 'VIKING HELMET') { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; gem(Math.sin(a) * 0.318, 0.43, 0.04 + Math.cos(a) * 0.318, 0.022, [0.85, 0.88, 0.95]); } for (const x of [-1, 1]) ring(s, x * 0.33, 0.54, 0.04, 0.075, 0.018, GOLD, false, 4, 8); }
+      else if (shape === 'SOMBRERO') { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, b = (i + 1) / 16 * 6.283; s.limb([Math.sin(a) * (i % 2 ? 0.36 : 0.52), 0.485, 0.03 + Math.cos(a) * (i % 2 ? 0.36 : 0.52)], [Math.sin(b) * (i % 2 ? 0.52 : 0.36), 0.485, 0.03 + Math.cos(b) * (i % 2 ? 0.52 : 0.36)], 0.012, 0.012, i % 4 < 2 ? GOLD : [0.95, 0.15, 0.1], 5, 4); } }
+      else if (shape === 'FLOWER CROWN') { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.45; s.blob([Math.sin(a) * 0.265, 0.46, 0.03 + Math.cos(a) * 0.265], [0.055, 0.022, 0.04], [0.15, 0.62, 0.12], 0, 5, 3); } }
+      else if (shape === 'PIRATE HAT') { s.limb([0.2, 0.6, -0.16], [0.46, 0.92, 0.02], 0.06, 0.004, [0.95, 0.15, 0.12], 0, 4); gem(-0.24, 0.55, -0.235, 0.028, GOLD); gem(0.24, 0.55, -0.235, 0.028, GOLD); }
+      else if (shape === 'SPIKES') { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; gem(Math.sin(a) * 0.2, 0.43, 0.03 + Math.cos(a) * 0.2, 0.026, light); } }
+      else if (shape === 'BUCKET HAT') { s.box([0, 0.6, -0.225], [0.11, 0.075, 0.015], WHITE, 4); star(0, 0.6, -0.238, 0.028, col); }
+      else if (shape === 'TRAFFIC CONE') { for (const x of [-1, 1]) for (const z of [-1, 1]) gem(x * 0.21, 0.49, 0.03 + z * 0.21, 0.022, [1, 0.9, 0.3]); }
+      else if (shape === 'UNICORN HORN') { for (let i = 0; i < 6; i++) { const a = i * 1.9; gem(Math.sin(a) * (0.11 - i * 0.012), 0.52 + i * 0.09, -0.16 - i * 0.025 + Math.cos(a) * 0.06, 0.018, i % 2 ? [1, 0.5, 0.8] : [0.4, 0.9, 1]); } }
+      else if (shape === 'FEZ') { ring(s, 0, 0.5, 0.03, 0.215, 0.014, GOLD, true, 4, 16); star(0, 0.6, -0.17, 0.045, GOLD); }
+      else if (shape === 'HALO') { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; gem(Math.sin(a) * 0.25, 0.82, 0.03 + Math.cos(a) * 0.25, 0.028, WHITE); } ring(s, 0, 0.82, 0.03, 0.31, 0.01, light, true, 5, 22); }
+      return;
+    }
+    if (shape === 'CHAIN') { gem(0, 0.37, -0.475, 0.045, tier >= 3 ? [0.35, 0.9, 1] : light); for (let i = 1; i < 14; i += 2) { const k = i / 7 - 1; gem(k * 0.31, 0.5 + k * k * 0.34, -0.465 + k * k * 0.1, 0.016, WHITE); } }
+    else if (shape === 'TIE') { for (const y of [0.52, 0.36, 0.27]) s.box([0, y, -0.55], [0.11, 0.022, 0.012], light, 4); gem(0, 0.63, -0.485, 0.02, GOLD); }
+    else if (shape === 'BOW TIE') { for (const x of [-1, 1]) for (const [px, py] of [[0.09, 0.645], [0.15, 0.6]]) gem(x * px, py, -0.51, 0.016, WHITE); }
+    else if (shape === 'SCARF') { for (let i = 0; i < 4; i++) s.limb([0.1 + i * 0.033, 0.26, -0.45], [0.095 + i * 0.038, 0.18, -0.44], 0.014, 0.008, i % 2 ? WHITE : col, 0, 4); }
+    else if (shape === 'MEDAL') { star(0, 0.37, -0.525, 0.075, WHITE); ring(s, 0, 0.37, -0.5, 0.125, 0.014, light, false, 4, 14); }
+    else if (shape === 'FLOWER LEI') { for (let i = 0; i <= 14; i += 2) { const k = i / 7 - 1; gem(k * 0.33, 0.48 + k * k * 0.34, -0.5 + k * k * 0.12, 0.024, [1, 0.85, 0.15]); } }
+    else if (shape === 'BANDANA') { for (const [x, y] of [[-0.12, 0.65], [0.12, 0.65], [0, 0.62], [-0.04, 0.45], [0.05, 0.53]]) gem(x, y, -0.56 + (0.6 - y) * 0.2, 0.016, WHITE); }
+    else if (shape === 'BELL') { s.box([0, 0.44, -0.565], [0.11, 0.014, 0.012], DARK, 4); gem(-0.04, 0.54, -0.56, 0.022, WHITE); }
+    else if (shape === 'CAPE') { for (const x of [-1, 1]) gem(x * 0.19, 0.72, -0.38, 0.045, tier >= 4 ? [0.3, 0.9, 1] : [0.95, 0.12, 0.2]); for (let i = 0; i < 5; i++) s.box([0, -0.02, 0.66], [0.04, 0.04, 0.02], GOLD, 5); for (let i = -2; i <= 2; i++) star(i * 0.2, 0.0 + Math.abs(i) * 0.03, 0.665, 0.05, GOLD); s.box([0, -0.16, 0.65], [1.1, 0.045, 0.06], GOLD, 4); }
+    else if (shape === 'AMULET') { gem(0, 0.36, -0.52, 0.035, WHITE); }
+  }
+  /* bought trousers are more than a colour: a belt and buckle, turn-ups, and a stripe on the finer ones */
+  const gear = new Map();
+  function piece(key, build) { let m = gear.get(key); if (!m) { gear.set(key, m = dressy(build)); m.item = true; } return m; }
+  function pantsExtras(parts, n) {
+    if (!n) return;
+    const it = Cosmetics.item(1, n), col = PANTSES[n] || GPANT, tier = it ? it.tier : 0, GOLD = [1, 0.78, 0.1], metal = tier >= 3 ? GOLD : [0.8, 0.83, 0.9], belt = col.map(v => v * 0.35), edge = bright(col, 0.35), stripe = tier >= 3 ? GOLD : tier >= 1 ? [0.96, 0.96, 0.92] : null;
+    const hips = parts.find(q => q[0] === MONKEY.hips);
+    if (hips) draw_(piece('belt' + n, s => { ring(s, 0, 0.15, -0.02, 0.29, 0.036, belt, true, 0, 18); s.box([0, 0.14, -0.315], [0.13, 0.095, 0.035], metal, 4); s.box([0, 0.14, -0.337], [0.055, 0.04, 0.012], belt, 4); if (tier >= 2) for (let i = 1; i < 6; i++) { const a = i / 6 * 6.283; s.blob([Math.sin(a) * 0.32, 0.15, -0.02 - Math.cos(a) * 0.32], [0.026, 0.026, 0.026], metal, 4, 6, 4); } }), hips[1]);
+    let side = 0;
+    for (const [m, at] of parts) {
+      if (m === MONKEY.thigh) { const out = side++ % 2 ? 1 : -1; draw_(piece('thigh' + n + ':' + out, s => { s.box([0, -0.1, -0.15], [0.09, 0.1, 0.02], edge); s.box([0, -0.055, -0.162], [0.1, 0.018, 0.012], belt); if (stripe) s.limb([out * 0.165, 0.02, 0], [out * 0.128, -0.23, 0], 0.03, 0.028, stripe, tier >= 3 ? 4 : 0, 5); }), at); }
+      if (m === MONKEY.shin) draw_(piece('cuff' + n, s => { ring(s, 0, -0.17, 0, 0.11, 0.032, edge, true, 0, 12); if (tier >= 4) ring(s, 0, -0.11, 0, 0.128, 0.014, GOLD, true, 5, 12); }), at);
+    }
+  }
+  /* rare furs are marked: stripes down the back, then spots, then glowing crystals along the spine */
+  function furExtras(parts, n, chimp) {
+    if (n < Cosmetics.BASE[0]) return;
+    const it = Cosmetics.item(0, n), tier = it ? it.tier : 0; if (tier < 1) return;
+    const skin = (chimp ? CHIMP_FURS : FURS)[n][1], chest = parts.find(q => q[0] === MONKEY.chest), head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare);
+    const back = (x, y, lift) => { const u = x / 0.52, v = (y - 0.5) / 0.4; return [x, y, 0.02 + 0.36 * Math.sqrt(Math.max(0, 1 - u * u - v * v)) + lift]; };          /* a spot on his back */
+    if (chest) draw_(piece('fur' + n + (chimp ? 'c' : 'g'), s => {
+      if (tier >= 1) for (const x of [-1, 1]) for (let i = 0; i < 3; i++) s.limb(back(x * 0.04, 0.7 - i * 0.17, 0.002), back(x * (0.32 - i * 0.04), 0.6 - i * 0.17, 0.002), 0.032, 0.006, skin, 0, 5);
+      if (tier >= 2) for (const [x, y] of [[-0.3, 0.72], [0.3, 0.72], [-0.38, 0.52], [0.38, 0.52], [-0.18, 0.8], [0.18, 0.8]]) s.blob(back(x, y, 0.004), [0.046, 0.046, 0.022], skin, 0, 7, 4);
+      if (tier >= 3) for (let i = 0; i < 4; i++) { const at = back(0, 0.78 - i * 0.16, 0); s.limb(at, [0, at[1] + 0.07, at[2] + 0.17 - i * 0.015], 0.062, 0.003, tier >= 4 ? skin : bright(skin, 0.4), tier >= 4 ? 5 : 4, 5); }
+      if (tier >= 4) for (const x of [-1, 1]) s.limb([x * 0.4, 0.74, 0.03], [x * 0.55, 0.98, 0.1], 0.08, 0.003, skin, 5, 5);
+    }), chest[1]);
+    if (head && tier >= 2) draw_(piece('tuft' + n + (chimp ? 'c' : 'g'), s => { for (let i = 0; i < 4; i++) s.limb([0, 0.4 - i * 0.025, 0.08 + i * 0.075], [0, 0.55 - i * 0.04, 0.16 + i * 0.09], 0.05 - i * 0.006, 0.003, skin, tier >= 4 ? 5 : 0, 5); }), head[1]);
   }
   /* a hat, glasses or something for the neck: the first few are built at the start, the shop's when first put on */
   const shapes = new Map();
   function worn(slot, n) {
     const it = Cosmetics.item(slot, n); if (!it) return wardrobe[['', '', 'face', 'hat', 'neck'][slot]][n] || wardrobe.stolen;
-    const key = slot + ':' + n; let m = shapes.get(key); if (!m) shapes.set(key, m = part(s => (slot === 2 ? faceShape : slot === 3 ? hatShape : neckShape)(s, it.shape, it.rgb))); return m;
+    const key = slot + ':' + n; let m = shapes.get(key); if (!m) shapes.set(key, m = dressy(s => { (slot === 2 ? faceShape : slot === 3 ? hatShape : neckShape)(s, it.shape, it.rgb); trim(s, slot, it.shape, it.rgb, it.tier); })); if (slot !== 0) m.item = true; return m;
   }
   const dim = (c, k) => c.map(v => Math.min(1, v * k));
   const ring = (s, x, y, z, r, thick, col, flat, k, n) => { n = n || 10; for (let i = 0; i < n; i++) { const a = i / n * 6.283, b = (i + 1) / n * 6.283, at = q => (flat ? [x + Math.sin(q) * r, y, z + Math.cos(q) * r] : [x + Math.sin(q) * r, y + Math.cos(q) * r, z]); s.limb(at(a), at(b), thick, thick, col, k || 0, 5); } };
@@ -51,6 +132,12 @@ window.HeistUI = (() => {
     else if (shape === 'GOGGLES') { for (const x of [-1, 1]) { s.blob([x * 0.135, 0.22, -0.33], [0.105, 0.09, 0.07], col, 4, 9, 5); s.blob([x * 0.135, 0.22, -0.385], [0.065, 0.055, 0.025], [0.55, 0.85, 0.95], 5, 8, 4); } ring(s, 0, 0.23, -0.02, 0.355, 0.024, dim(col, 0.5), true, 0, 14); }
     else if (shape === 'MONOCLE') { ring(s, 0.13, 0.205, -0.36, 0.095, 0.02, col, false, 4, 12); for (let i = 1; i < 7; i++) s.box([0.22 + i * 0.012, 0.2 - i * 0.04, -0.33 + i * 0.012], [0.022, 0.022, 0.022], col, 5); }
     else if (shape === 'NINJA MASK') { s.blob([0, 0.085, -0.19], [0.25, 0.13, 0.155], col, 0, 9, 5); ring(s, 0, 0.11, 0.0, 0.33, 0.03, col, true, 0, 14); ring(s, 0, 0.33, 0.02, 0.305, 0.028, dim(col, 0.7), true, 0, 14); }
+    else if (shape === 'HEART SHADES') { for (const x of [-1, 1]) { for (const e of [-1, 1]) s.blob([x * 0.135 + e * 0.04, 0.235, -0.345], [0.06, 0.06, 0.025], col, 4, 8, 5); s.limb([x * 0.135, 0.23, -0.345], [x * 0.135, 0.11, -0.345], 0.085, 0.004, col, 4, 4); } s.box([0, 0.25, -0.34], [0.08, 0.025, 0.02], col, 4); arms(); }
+    else if (shape === 'SHUTTER SHADES') { for (const x of [-1, 1]) for (let i = 0; i < 4; i++) s.box([x * 0.14, 0.15 + i * 0.043, -0.345], [0.22, 0.02, 0.04], col, 4); s.box([0, 0.28, -0.34], [0.52, 0.035, 0.045], col, 4); arms(); }
+    else if (shape === '3D GLASSES') { s.box([0, 0.205, -0.32], [0.5, 0.15, 0.035], WHITE, 4); s.box([-0.125, 0.205, -0.345], [0.18, 0.095, 0.015], [0.95, 0.06, 0.05], 5); s.box([0.125, 0.205, -0.345], [0.18, 0.095, 0.015], [0.05, 0.55, 1], 5); s.box([0, 0.285, -0.335], [0.5, 0.025, 0.03], col, 4); arms(); }
+    else if (shape === 'CLOWN NOSE') { s.blob([0, 0.12, -0.4], [0.105, 0.095, 0.095], col, 4, 10, 7); s.blob([-0.03, 0.15, -0.485], [0.028, 0.022, 0.015], WHITE, 5, 6, 4); }
+    else if (shape === 'MOUSTACHE') { for (const x of [-1, 1]) { s.limb([0, 0.075, -0.385], [x * 0.16, 0.05, -0.36], 0.062, 0.035, col, 4, 7); s.limb([x * 0.16, 0.05, -0.36], [x * 0.25, 0.13, -0.33], 0.035, 0.008, col, 4, 6); } }
+    else if (shape === 'LASER EYE') { s.box([0.13, 0.21, -0.335], [0.2, 0.13, 0.06], DARK, 4); s.blob([0.13, 0.21, -0.375], [0.06, 0.05, 0.03], col, 5, 8, 6); ring(s, 0, 0.25, -0.03, 0.355, 0.02, DARK, true, 0, 14); s.limb([0.13, 0.21, -0.38], [0.13, 0.19, -0.95], 0.018, 0.004, col, 5, 5); }
     else { for (const x of [-1, 1]) { for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; s.limb([x * 0.14, 0.205, -0.355], [x * 0.14 + Math.sin(a) * 0.125, 0.205 + Math.cos(a) * 0.125, -0.355], 0.055, 0.008, col, 4, 4); } s.blob([x * 0.14, 0.205, -0.36], [0.045, 0.045, 0.02], GLASS, 4, 7, 4); } arms(); }
   }
   function hatShape(s, shape, col) {
@@ -70,6 +157,17 @@ window.HeistUI = (() => {
     else if (shape === 'ANTENNAE') { for (const x of [-1, 1]) { s.limb([x * 0.12, 0.44, 0.02], [x * 0.24, 0.84, -0.04], 0.022, 0.016, DARK, 0, 5); s.blob([x * 0.25, 0.88, -0.045], [0.08, 0.08, 0.08], col, 5, 8, 6); } }
     else if (shape === 'WIZARD HAT') { s.limb([0, 0.45, 0.03], [0, 0.48, 0.03], 0.4, 0.4, dark, 0, 14); s.limb([0, 0.48, 0.03], [0.04, 0.88, 0.05], 0.25, 0.11, col, 0, 10); s.limb([0.04, 0.88, 0.05], [0.17, 1.12, 0.12], 0.11, 0.006, col, 0, 8); for (const [x, y, z] of [[-0.12, 0.6, -0.18], [0.13, 0.72, -0.11], [-0.02, 0.86, -0.1]]) s.box([x, y, z], [0.055, 0.055, 0.03], GOLD, 5); ring(s, 0, 0.51, 0.03, 0.25, 0.022, GOLD, true, 4, 12); }
     else if (shape === 'CROWN') { const R = 0.2; ring(s, 0, 0.45, 0.03, R, 0.05, col, true, 0, 10); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, x = Math.sin(a) * R, z = 0.03 + Math.cos(a) * R; s.limb([x, 0.45, z], [x, 0.66, z], 0.055, 0.008, col, 0, 6); s.blob([x, 0.67, z], [0.035, 0.035, 0.035], WHITE, 5, 6, 4); } s.box([0, 0.46, 0.03 - R - 0.045], [0.07, 0.065, 0.025], [0.95, 0.08, 0.12], 5); }
+    else if (shape === 'SANTA HAT') { ring(s, 0, 0.45, 0.03, 0.25, 0.07, WHITE, true, 0, 14); s.limb([0, 0.46, 0.03], [0.05, 0.78, 0.08], 0.25, 0.12, col, 0, 10); s.limb([0.05, 0.78, 0.08], [0.28, 0.82, 0.14], 0.12, 0.03, col, 0, 8); s.blob([0.31, 0.79, 0.15], [0.085, 0.085, 0.085], WHITE, 0, 8, 6); }
+    else if (shape === 'VIKING HELMET') { s.blob([0, 0.43, 0.04], [0.29, 0.21, 0.29], col, 0, 12, 6); ring(s, 0, 0.43, 0.04, 0.29, 0.035, GOLD, true, 4, 14); s.box([0, 0.55, -0.24], [0.05, 0.2, 0.04], GOLD, 4); for (const x of [-1, 1]) { s.limb([x * 0.27, 0.5, 0.04], [x * 0.46, 0.62, 0.04], 0.08, 0.055, WHITE, 0, 7); s.limb([x * 0.46, 0.62, 0.04], [x * 0.47, 0.84, 0], 0.055, 0.006, WHITE, 0, 6); } }
+    else if (shape === 'SOMBRERO') { s.blob([0, 0.46, 0.03], [0.6, 0.035, 0.6], col, 0, 16, 4); ring(s, 0, 0.5, 0.03, 0.6, 0.03, dark, true, 0, 18); s.limb([0, 0.47, 0.03], [0, 0.8, 0.03], 0.24, 0.1, col, 0, 12); ring(s, 0, 0.53, 0.03, 0.235, 0.028, GOLD, true, 4, 12); for (let i = 0; i < 6; i++) { const a = i * 1.047; s.blob([Math.sin(a) * 0.45, 0.48, 0.03 + Math.cos(a) * 0.45], [0.035, 0.035, 0.035], WHITE, 5, 6, 4); } }
+    else if (shape === 'FLOWER CROWN') { ring(s, 0, 0.45, 0.03, 0.24, 0.028, [0.1, 0.45, 0.08], true, 0, 14); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, x = Math.sin(a) * 0.245, z = 0.03 + Math.cos(a) * 0.245; for (let k = 0; k < 5; k++) { const b = k * 1.257; s.blob([x + Math.sin(b) * 0.04, 0.48 + Math.cos(b) * 0.04, z], [0.033, 0.033, 0.033], i % 2 ? col : WHITE, 0, 6, 4); } s.blob([x, 0.48, z], [0.028, 0.028, 0.045], GOLD, 5, 6, 4); } }
+    else if (shape === 'PIRATE HAT') { s.blob([0, 0.47, 0.04], [0.26, 0.19, 0.24], col, 0, 11, 6); s.box([0, 0.55, -0.2], [0.62, 0.22, 0.05], col); s.box([0, 0.55, 0.28], [0.56, 0.18, 0.05], col); s.blob([0, 0.57, -0.235], [0.065, 0.06, 0.012], WHITE, 4, 8, 5); for (const x of [-1, 1]) s.limb([x * 0.1, 0.5, -0.235], [-x * 0.1, 0.57, -0.235], 0.016, 0.016, WHITE, 4, 4); ring(s, 0, 0.45, 0.04, 0.25, 0.022, GOLD, true, 4, 12); }
+    else if (shape === 'TRAFFIC CONE') { s.box([0, 0.46, 0.03], [0.5, 0.05, 0.5], col); s.limb([0, 0.47, 0.03], [0, 1.0, 0.03], 0.2, 0.035, col, 0, 10); ring(s, 0, 0.62, 0.03, 0.15, 0.028, WHITE, true, 4, 12); ring(s, 0, 0.8, 0.03, 0.09, 0.024, WHITE, true, 4, 10); }
+    else if (shape === 'SPIKES') { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, x = Math.sin(a) * 0.19, z = 0.03 + Math.cos(a) * 0.19; s.limb([x, 0.42, z], [x * 2, 0.68 + (i % 2) * 0.08, 0.03 + Math.cos(a) * 0.36], 0.075, 0.004, col, 0, 5); } s.limb([0, 0.45, 0.03], [0, 0.85, 0.03], 0.085, 0.004, col, 0, 5); }
+    else if (shape === 'BUCKET HAT') { s.limb([0, 0.45, 0.03], [0, 0.68, 0.03], 0.26, 0.2, col, 0, 12); s.limb([0, 0.5, 0.03], [0, 0.4, 0.03], 0.27, 0.4, col, 0, 14); ring(s, 0, 0.52, 0.03, 0.258, 0.024, dark, true, 0, 14); }
+    else if (shape === 'UNICORN HORN') { for (let i = 0; i < 6; i++) s.limb([0, 0.42 + i * 0.09, -0.12 - i * 0.025], [0, 0.51 + i * 0.09, -0.145 - i * 0.025], 0.085 - i * 0.013, 0.072 - i * 0.012, i % 2 ? WHITE : col, i % 2 ? 5 : 0, 8); for (const x of [-1, 1]) s.limb([x * 0.19, 0.42, 0.03], [x * 0.24, 0.6, 0.03], 0.06, 0.006, col, 0, 5); }
+    else if (shape === 'CAT EARS') { for (const x of [-1, 1]) { s.limb([x * 0.17, 0.42, 0.02], [x * 0.24, 0.68, 0.02], 0.12, 0.005, col, 0, 4); s.limb([x * 0.17, 0.45, -0.05], [x * 0.23, 0.62, -0.035], 0.065, 0.004, [1, 0.5, 0.65], 0, 4); } ring(s, 0, 0.43, 0.04, 0.25, 0.02, dark, true, 0, 12); }
+    else if (shape === 'FEZ') { s.limb([0, 0.44, 0.03], [0, 0.74, 0.03], 0.22, 0.16, col, 0, 12); s.blob([0, 0.74, 0.03], [0.16, 0.02, 0.16], dark, 0, 12, 3); s.limb([0, 0.76, 0.03], [0.2, 0.7, 0.03], 0.012, 0.012, DARK, 0, 4); s.limb([0.2, 0.7, 0.03], [0.22, 0.54, 0.03], 0.02, 0.045, GOLD, 0, 6); }
     else { ring(s, 0, 0.82, 0.03, 0.25, 0.036, col, true, 5, 18); }          /* halo */
   }
   function neckShape(s, shape, col) {
@@ -78,6 +176,11 @@ window.HeistUI = (() => {
     else if (shape === 'TIE') { s.box([0, 0.63, -0.43], [0.14, 0.1, 0.09], col); s.limb([0, 0.59, -0.445], [0, 0.3, -0.46], 0.05, 0.11, col, 0, 4); s.limb([0, 0.3, -0.46], [0, 0.17, -0.43], 0.11, 0.008, col, 0, 4); s.box([0, 0.44, -0.545], [0.1, 0.035, 0.015], GOLD, 4); for (const x of [-1, 1]) s.box([x * 0.11, 0.66, -0.42], [0.1, 0.07, 0.05], WHITE); }
     else if (shape === 'BOW TIE') { for (const x of [-1, 1]) { s.limb([x * 0.02, 0.62, -0.455], [x * 0.2, 0.62, -0.44], 0.03, 0.095, col, 0, 4); s.limb([x * 0.2, 0.62, -0.44], [x * 0.215, 0.62, -0.438], 0.095, 0.006, dark, 0, 4); } s.box([0, 0.62, -0.47], [0.085, 0.085, 0.06], dark); }
     else if (shape === 'SCARF') { for (let i = 0; i <= 12; i++) { const k = i / 6 - 1; s.blob([k * 0.34, 0.66 + k * k * 0.16, -0.38 + k * k * 0.22], [0.085, 0.09, 0.085], i % 2 ? col : dark, 0, 7, 4); } s.box([0.15, 0.43, -0.45], [0.14, 0.36, 0.05], col); for (const y of [0.34, 0.44, 0.54]) s.box([0.15, y, -0.479], [0.145, 0.03, 0.012], WHITE); }
+    else if (shape === 'FLOWER LEI') { for (let i = 0; i <= 14; i++) { const k = i / 7 - 1; s.blob([k * 0.33, 0.48 + k * k * 0.34, -0.45 + k * k * 0.12], [0.062, 0.062, 0.05], i % 3 === 0 ? WHITE : i % 3 === 1 ? col : GOLD, 0, 7, 5); } }
+    else if (shape === 'BANDANA') { ring(s, 0, 0.7, -0.02, 0.37, 0.04, col, true, 0, 14); s.limb([0, 0.7, -0.4], [0, 0.34, -0.47], 0.21, 0.008, col, 0, 4); for (const [x, y] of [[-0.07, 0.6], [0.07, 0.6], [0, 0.5]]) s.blob([x, y, -0.555 + (0.6 - y) * 0.2], [0.022, 0.022, 0.012], WHITE, 4, 5, 4); }
+    else if (shape === 'BELL') { ring(s, 0, 0.68, -0.02, 0.37, 0.026, DARK, true, 0, 14); s.blob([0, 0.5, -0.47], [0.12, 0.12, 0.1], col, 4, 10, 7); ring(s, 0, 0.45, -0.47, 0.105, 0.022, GOLD, true, 4, 10); s.blob([0, 0.37, -0.47], [0.035, 0.035, 0.035], DARK, 4, 6, 4); }
+    else if (shape === 'CAPE') { s.box([0, 0.72, -0.34], [0.34, 0.07, 0.06], GOLD, 4); for (const x of [-1, 1]) s.blob([x * 0.33, 0.73, -0.2], [0.14, 0.09, 0.2], col, 0, 8, 5); for (let i = 0; i < 4; i++) s.box([0, 0.62 - i * 0.26, 0.42 + i * 0.07], [0.7 + i * 0.13, 0.3, 0.05], i % 2 ? dim(col, 0.8) : col); }
+    else if (shape === 'AMULET') { for (const x of [-1, 1]) s.limb([x * 0.24, 0.74, -0.36], [0, 0.46, -0.46], 0.02, 0.02, DARK, 4, 4); s.limb([0, 0.46, -0.47], [0, 0.36, -0.49], 0.004, 0.11, col, 5, 4); s.limb([0, 0.36, -0.49], [0, 0.23, -0.47], 0.11, 0.004, col, 5, 4); ring(s, 0, 0.36, -0.49, 0.115, 0.018, GOLD, false, 4, 8); }
     else { for (const x of [-1, 1]) s.limb([x * 0.2, 0.74, -0.37], [x * 0.02, 0.47, -0.46], 0.032, 0.032, col, 0, 4); s.limb([0, 0.37, -0.45], [0, 0.37, -0.49], 0.12, 0.12, GOLD, 4, 12); s.box([0, 0.37, -0.498], [0.05, 0.05, 0.012], DARK, 4); }          /* medal */
   }
   /* pets: little friends that trot or flutter after whoever has one */
@@ -103,7 +206,7 @@ window.HeistUI = (() => {
   }
   function drawPet(id, n, pos, face, size, dt, look) {
     const it = Cosmetics.PETS[n]; if (!it || !n) return;
-    let m = petShapes.get(n); if (!m) petShapes.set(n, m = part(s => petShape(s, it.name)));
+    let m = petShapes.get(n); if (!m) petShapes.set(n, m = dressy(s => petShape(s, it.name)));
     const flies = FLIES.includes(it.name), fx = -Math.sin(face), fz = -Math.cos(face), far = 0.8 + size * 0.5;
     const tx = pos[0] - fx * far + Math.cos(face) * far * 0.8, tz = pos[2] - fz * far - Math.sin(face) * far * 0.8;
     let q = pets.get(id); if (!q || Math.hypot(q.x - tx, q.z - tz) > 10) pets.set(id, q = { x: tx, y: pos[1], z: tz, a: face, hop: 0 });
@@ -132,31 +235,31 @@ window.HeistUI = (() => {
     const out = [], t = performance.now() / 1000, p = H.pile, flicker = 0.92 + Math.sin(t * 7) * 0.05 + Math.sin(t * 13.7) * 0.03;
     if (!Modes.hiding(H)) out.push([p[0], p[1] + 2.2, p[2], 13, 0.55 * flicker, 0.4 * flicker, 0.06]);
     if (!inMenu && !Modes.hiding(H)) out.push([H.home[0], H.home[1] + 2.5, H.home[2], 10, 0.08, 0.45, 0.16]);
-    for (const c of H.crates) out.push([c.pos[0], c.pos[1] + 1.6, c.pos[2], 7, c.who === 'g' ? 0.6 : 0.5, c.who === 'g' ? 0.08 : 0.36, c.who === 'g' ? 0.05 : 0.08]);
+    for (const c of H.crates) out.push([c.pos[0], c.pos[1] + 2.2, c.pos[2], 4.5, 0.3, 0.2, 0.1]);
     for (const q of bursts) { const k = Math.max(0, 1 - q.t / 0.9); out.push([q.pos[0], q.pos[1] + 1.5, q.pos[2], 6 + 5 * q.big, q.rgb.rgb[0] * k, q.rgb.rgb[1] * k, q.rgb.rgb[2] * k]); }
     return out;
   }
   function makeWardrobe() {
     const GOLD = [1, 0.76, 0.08], RED = [0.8, 0.07, 0.05], DARK = [0.03, 0.03, 0.04], WHITE = [0.95, 0.93, 0.85];
-    const lens = (frame, glass) => part(s => { for (const x of [-1, 1]) { s.box([x * 0.13, 0.205, -0.325], [0.21, 0.12, 0.05], frame, 4); s.box([x * 0.13, 0.2, -0.355], [0.17, 0.08, 0.012], glass, 4); s.box([x * 0.27, 0.24, -0.17], [0.04, 0.04, 0.32], frame, 4); } s.box([0, 0.25, -0.33], [0.08, 0.035, 0.035], frame, 4); });
+    const lens = (frame, glass) => dressy(s => { for (const x of [-1, 1]) { s.box([x * 0.13, 0.205, -0.325], [0.21, 0.12, 0.05], frame, 4); s.box([x * 0.13, 0.2, -0.355], [0.17, 0.08, 0.012], glass, 4); s.box([x * 0.27, 0.24, -0.17], [0.04, 0.04, 0.32], frame, 4); } s.box([0, 0.25, -0.33], [0.08, 0.035, 0.035], frame, 4); });
     return {
-      pumpkin: part(s => { s.blob([0, 0.22, -0.02], [0.46, 0.4, 0.46], [1, 0.46, 0.03], 0, 12, 8); s.limb([0, 0.58, 0], [0.07, 0.76, 0.03], 0.07, 0.04, [0.12, 0.4, 0.1], 0, 6); for (const k of [-1, 1]) s.box([k * 0.16, 0.3, -0.47], [0.12, 0.1, 0.03], [1, 0.95, 0.25], 5); for (let i = -2; i <= 2; i++) s.box([i * 0.08, 0.1 + (i % 2) * 0.04, -0.47], [0.07, 0.07, 0.03], [1, 0.95, 0.25], 5); }),
+      pumpkin: dressy(s => { s.blob([0, 0.22, -0.02], [0.46, 0.4, 0.46], [1, 0.46, 0.03], 0, 12, 8); s.limb([0, 0.58, 0], [0.07, 0.76, 0.03], 0.07, 0.04, [0.12, 0.4, 0.1], 0, 6); for (const k of [-1, 1]) s.box([k * 0.16, 0.3, -0.47], [0.12, 0.1, 0.03], [1, 0.95, 0.25], 5); for (let i = -2; i <= 2; i++) s.box([i * 0.08, 0.1 + (i % 2) * 0.04, -0.47], [0.07, 0.07, 0.03], [1, 0.95, 0.25], 5); }),
       season: part(s => Season.hat(s)),
-      stolen: part(s => { s.limb([0, 0.62, 0.03], [0, 0.72, 0.03], 0.3, 0.29, [0.8, 0.05, 0.05], 0, 9); s.limb([0, 0.7, 0.03], [0, 1.05, 0.03], 0.17, 0.15, [0.08, 0.06, 0.1], 0, 9); s.box([0, 0.78, -0.13], [0.34, 0.08, 0.04], [1, 0.8, 0.1], 5); }),
-      face: [null, lens(DARK, [0.08, 0.1, 0.16]), lens(GOLD, [0.35, 0.16, 0.02]), part(s => { s.box([0, 0.205, -0.325], [0.44, 0.1, 0.07], DARK, 4); s.box([0, 0.21, -0.366], [0.39, 0.04, 0.012], [0.1, 1, 0.9], 4); for (const x of [-1, 1]) s.box([x * 0.27, 0.22, -0.17], [0.035, 0.04, 0.32], DARK, 4); })],
+      stolen: dressy(s => { s.limb([0, 0.62, 0.03], [0, 0.72, 0.03], 0.3, 0.29, [0.8, 0.05, 0.05], 0, 9); s.limb([0, 0.7, 0.03], [0, 1.05, 0.03], 0.17, 0.15, [0.08, 0.06, 0.1], 0, 9); s.box([0, 0.78, -0.13], [0.34, 0.08, 0.04], [1, 0.8, 0.1], 5); }),
+      face: [null, lens(DARK, [0.08, 0.1, 0.16]), lens(GOLD, [0.35, 0.16, 0.02]), dressy(s => { s.box([0, 0.205, -0.325], [0.44, 0.1, 0.07], DARK, 4); s.box([0, 0.21, -0.366], [0.39, 0.04, 0.012], [0.1, 1, 0.9], 4); for (const x of [-1, 1]) s.box([x * 0.27, 0.22, -0.17], [0.035, 0.04, 0.32], DARK, 4); })],
       hat: [null,
         /* crown: a gold band sat down on the head, five points and jewels */
-        part(s => { const R = 0.2; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283, at = (q, y) => [Math.sin(q) * R, y, 0.03 + Math.cos(q) * R]; s.limb(at(a, 0.45), at(b, 0.45), 0.05, 0.05, GOLD, 0, 5); if (i % 2 === 0) { s.limb(at(a, 0.45), at(a, 0.63), 0.052, 0.008, GOLD, 0, 5); s.blob(at(a, 0.64), [0.028, 0.028, 0.028], i % 4 ? WHITE : RED, 4, 6, 4); } } s.box([0, 0.45, -0.215], [0.07, 0.065, 0.03], RED, 4); }),
+        dressy(s => { const R = 0.2; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283, at = (q, y) => [Math.sin(q) * R, y, 0.03 + Math.cos(q) * R]; s.limb(at(a, 0.45), at(b, 0.45), 0.05, 0.05, GOLD, 0, 5); if (i % 2 === 0) { s.limb(at(a, 0.45), at(a, 0.63), 0.052, 0.008, GOLD, 0, 5); s.blob(at(a, 0.64), [0.028, 0.028, 0.028], i % 4 ? WHITE : RED, 4, 6, 4); } } s.box([0, 0.45, -0.215], [0.07, 0.065, 0.03], RED, 4); }),
         /* cap: a rounded crown pulled down, the peak out front */
-        part(s => { s.blob([0, 0.42, 0.05], [0.27, 0.17, 0.27], RED, 0, 10, 5); s.box([0, 0.44, -0.3], [0.32, 0.045, 0.22], [0.55, 0.03, 0.02]); s.blob([0, 0.59, 0.05], [0.04, 0.03, 0.04], WHITE, 0, 6, 4); s.box([0, 0.48, -0.21], [0.11, 0.08, 0.02], WHITE); }),
+        dressy(s => { s.blob([0, 0.42, 0.05], [0.27, 0.17, 0.27], RED, 0, 10, 5); s.box([0, 0.44, -0.3], [0.32, 0.045, 0.22], [0.55, 0.03, 0.02]); s.blob([0, 0.59, 0.05], [0.04, 0.03, 0.04], WHITE, 0, 6, 4); s.box([0, 0.48, -0.21], [0.11, 0.08, 0.02], WHITE); }),
         /* headphones: the band curves over the skull and hugs it */
-        part(s => { const P = [[-0.37, 0.22], [-0.33, 0.43], [-0.19, 0.54], [0, 0.57], [0.19, 0.54], [0.33, 0.43], [0.37, 0.22]]; for (let i = 0; i < 6; i++) s.limb([P[i][0], P[i][1], 0.02], [P[i + 1][0], P[i + 1][1], 0.02], 0.042, 0.042, DARK, 0, 6); for (const x of [-1, 1]) { s.blob([x * 0.37, 0.18, 0.02], [0.075, 0.14, 0.13], DARK, 0, 8, 5); s.blob([x * 0.43, 0.18, 0.02], [0.04, 0.095, 0.09], [0.1, 0.75, 1], 4, 8, 4); } }),
-        part(s => { for (const x of [-1, 1]) { s.limb([x * 0.15, 0.4, 0.02], [x * 0.36, 0.52, 0.02], 0.095, 0.07, WHITE, 0, 7); s.limb([x * 0.36, 0.52, 0.02], [x * 0.41, 0.72, -0.02], 0.07, 0.04, WHITE, 0, 7); s.limb([x * 0.41, 0.72, -0.02], [x * 0.35, 0.86, -0.08], 0.04, 0.008, RED, 0, 6); } }),
-        part(s => { const c = [[0.1, 0.8, 1], [1, 0.85, 0.1], [1, 0.25, 0.6], [0.3, 0.9, 0.3]]; for (let i = 0; i < 4; i++) s.limb([0, 0.39 + i * 0.12, 0.04], [0, 0.51 + i * 0.12, 0.04], 0.21 - i * 0.05, 0.21 - (i + 1) * 0.05, c[i], 0, 9); s.blob([0, 0.89, 0.04], [0.07, 0.07, 0.07], WHITE, 0, 7, 5); })],
+        dressy(s => { const P = [[-0.37, 0.22], [-0.33, 0.43], [-0.19, 0.54], [0, 0.57], [0.19, 0.54], [0.33, 0.43], [0.37, 0.22]]; for (let i = 0; i < 6; i++) s.limb([P[i][0], P[i][1], 0.02], [P[i + 1][0], P[i + 1][1], 0.02], 0.042, 0.042, DARK, 0, 6); for (const x of [-1, 1]) { s.blob([x * 0.37, 0.18, 0.02], [0.075, 0.14, 0.13], DARK, 0, 8, 5); s.blob([x * 0.43, 0.18, 0.02], [0.04, 0.095, 0.09], [0.1, 0.75, 1], 4, 8, 4); } }),
+        dressy(s => { for (const x of [-1, 1]) { s.limb([x * 0.15, 0.4, 0.02], [x * 0.36, 0.52, 0.02], 0.095, 0.07, WHITE, 0, 7); s.limb([x * 0.36, 0.52, 0.02], [x * 0.41, 0.72, -0.02], 0.07, 0.04, WHITE, 0, 7); s.limb([x * 0.41, 0.72, -0.02], [x * 0.35, 0.86, -0.08], 0.04, 0.008, RED, 0, 6); } }),
+        dressy(s => { const c = [[0.1, 0.8, 1], [1, 0.85, 0.1], [1, 0.25, 0.6], [0.3, 0.9, 0.3]]; for (let i = 0; i < 4; i++) s.limb([0, 0.39 + i * 0.12, 0.04], [0, 0.51 + i * 0.12, 0.04], 0.21 - i * 0.05, 0.21 - (i + 1) * 0.05, c[i], 0, 9); s.blob([0, 0.89, 0.04], [0.07, 0.07, 0.07], WHITE, 0, 7, 5); })],
       neck: [null,
-        part(s => { for (let i = 0; i <= 14; i++) { const k = i / 7 - 1; s.box([k * 0.31, 0.5 + k * k * 0.34, -0.43 + k * k * 0.1], [0.07, 0.065, 0.06], GOLD, 4); } s.box([0, 0.37, -0.44], [0.17, 0.19, 0.05], GOLD, 4); s.box([0, 0.37, -0.47], [0.05, 0.11, 0.01], DARK, 4); }),
+        dressy(s => { for (let i = 0; i <= 14; i++) { const k = i / 7 - 1; s.box([k * 0.31, 0.5 + k * k * 0.34, -0.43 + k * k * 0.1], [0.07, 0.065, 0.06], GOLD, 4); } s.box([0, 0.37, -0.44], [0.17, 0.19, 0.05], GOLD, 4); s.box([0, 0.37, -0.47], [0.05, 0.11, 0.01], DARK, 4); }),
         /* a smart red tie down the chest */
-        part(s => { s.box([0, 0.63, -0.43], [0.14, 0.1, 0.09], RED); s.limb([0, 0.59, -0.445], [0, 0.3, -0.46], 0.05, 0.11, RED, 0, 4); s.limb([0, 0.3, -0.46], [0, 0.17, -0.43], 0.11, 0.008, RED, 0, 4); s.box([0, 0.44, -0.545], [0.1, 0.035, 0.015], GOLD, 4); for (const x of [-1, 1]) s.box([x * 0.11, 0.68, -0.39], [0.14, 0.075, 0.08], WHITE); })] };
+        dressy(s => { s.box([0, 0.63, -0.43], [0.14, 0.1, 0.09], RED); s.limb([0, 0.59, -0.445], [0, 0.3, -0.46], 0.05, 0.11, RED, 0, 4); s.limb([0, 0.3, -0.46], [0, 0.17, -0.43], 0.11, 0.008, RED, 0, 4); s.box([0, 0.44, -0.545], [0.1, 0.035, 0.015], GOLD, 4); for (const x of [-1, 1]) s.box([x * 0.11, 0.68, -0.39], [0.14, 0.075, 0.08], WHITE); })] };
   }
   /* a little pixel portrait of a gorilla in those clothes, for the draw and the locker */
   const css = c => 'rgb(' + c.map(v => Math.round(Math.pow(Math.min(1, v), 0.75) * 255)).join() + ')';
@@ -193,6 +296,12 @@ window.HeistUI = (() => {
     else if (shape === 'GOGGLES') { box(col, 4, 7, 12, 1); for (const x of [5, 11]) { box(col, x, 6, 4, 4); box('#bfe8ff', x + 1, 7, 2, 2); } }
     else if (shape === 'MONOCLE') { box(col, 10, 7, 4, 1); box(col, 10, 10, 4, 1); box(col, 10, 8, 1, 2); box(col, 13, 8, 1, 2); box(col, 14, 11, 1, 3); }
     else if (shape === 'NINJA MASK') { box(col, 5, 10, 10, 4); box(col, 5, 4, 10, 2); }
+    else if (shape === 'HEART SHADES') { for (const x of [5, 11]) { box(col, x, 7, 1, 2); box(col, x + 3, 7, 1, 2); box(col, x, 8, 4, 2); box(col, x + 1, 10, 2, 1); } box(col, 9, 8, 2, 1); }
+    else if (shape === 'SHUTTER SHADES') { for (const y of [6, 8, 10]) box(col, 4, y, 12, 1); box(col, 4, 6, 1, 5); box(col, 15, 6, 1, 5); }
+    else if (shape === '3D GLASSES') { box(W, 4, 7, 12, 4); box('#ff3030', 5, 8, 4, 2); box('#2890ff', 11, 8, 4, 2); box(col, 4, 6, 12, 1); }
+    else if (shape === 'CLOWN NOSE') { box(col, 8, 9, 4, 4); box(W, 9, 9, 1, 1); }
+    else if (shape === 'MOUSTACHE') { box(col, 6, 12, 8, 2); box(col, 4, 11, 2, 2); box(col, 14, 11, 2, 2); }
+    else if (shape === 'LASER EYE') { box(K, 10, 6, 5, 5); box(col, 11, 7, 3, 3); box(col, 14, 8, 6, 1); box(K, 4, 6, 12, 1); }
     else for (const x of [7, 13]) { box(col, x - 1, 6, 2, 5); box(col, x - 3, 8, 6, 2); box(K, x - 1, 8, 2, 1); }
   }
   function hatDots(box, shape, col) {
@@ -210,6 +319,17 @@ window.HeistUI = (() => {
     else if (shape === 'ANTENNAE') { for (const x of [6, 13]) { box(K, x, 1, 1, 3); box(col, x - 1, 0, 3, 2); } }
     else if (shape === 'WIZARD HAT') { box(col, 3, 4, 14, 1); box(col, 6, 3, 8, 1); box(col, 7, 2, 6, 1); box(col, 9, 1, 4, 1); box(col, 11, 0, 3, 1); box(Y, 9, 2, 1, 1); box(Y, 7, 3, 1, 1); }
     else if (shape === 'CROWN') { box(col, 6, 2, 8, 2); for (const x of [6, 9, 12]) box(col, x, 0, 2, 2); box('#e02818', 9, 2, 2, 1); }
+    else if (shape === 'SANTA HAT') { box(W, 4, 4, 12, 1); box(col, 5, 2, 10, 2); box(col, 8, 1, 8, 1); box(W, 16, 1, 3, 3); }
+    else if (shape === 'VIKING HELMET') { box(col, 5, 2, 10, 3); box(col, 7, 1, 6, 1); box(Y, 5, 4, 10, 1); for (const x of [2, 16]) { box(W, x, 0, 2, 3); } box(W, 4, 3, 1, 2); box(W, 15, 3, 1, 2); }
+    else if (shape === 'SOMBRERO') { box(col, 0, 4, 20, 1); box(col, 7, 1, 6, 3); box(col, 9, 0, 2, 1); box(Y, 7, 3, 6, 1); }
+    else if (shape === 'FLOWER CROWN') { box('#3a9a30', 5, 4, 10, 1); for (const x of [5, 9, 13]) { box(col, x, 2, 2, 2); box(Y, x, 3, 1, 1); } box(W, 7, 3, 2, 2); box(W, 11, 3, 2, 2); }
+    else if (shape === 'PIRATE HAT') { box(col, 3, 3, 14, 2); box(col, 6, 1, 8, 2); box(W, 9, 2, 2, 2); box(Y, 3, 4, 14, 1); }
+    else if (shape === 'TRAFFIC CONE') { box(col, 5, 4, 10, 1); box(col, 7, 3, 6, 1); box(W, 8, 2, 4, 1); box(col, 9, 0, 2, 2); }
+    else if (shape === 'SPIKES') { for (const x of [4, 7, 9, 12, 15]) box(col, x, x === 9 ? 0 : 2, 2, x === 9 ? 5 : 3); }
+    else if (shape === 'BUCKET HAT') { box(col, 5, 1, 10, 3); box(col, 3, 4, 14, 2); box(K, 5, 3, 10, 1); }
+    else if (shape === 'UNICORN HORN') { box(col, 8, 3, 4, 2); box(W, 9, 2, 2, 1); box(col, 9, 0, 2, 2); box(col, 5, 2, 1, 2); box(col, 14, 2, 1, 2); }
+    else if (shape === 'CAT EARS') { for (const x of [4, 13]) { box(col, x, 2, 3, 3); box(col, x + 1, 0, 1, 2); box('#ff80a0', x + 1, 3, 1, 2); } }
+    else if (shape === 'FEZ') { box(col, 7, 0, 6, 5); box(K, 10, 0, 4, 1); box(Y, 13, 1, 1, 3); }
     else { box(col, 6, 0, 8, 1); box(col, 5, 1, 2, 1); box(col, 13, 1, 2, 1); }
   }
   function neckDots(box, shape, col) {
@@ -217,6 +337,11 @@ window.HeistUI = (() => {
     else if (shape === 'TIE') { box('#f4f0d8', 7, 14, 6, 1); box(col, 9, 14, 2, 2); box(col, 8, 16, 4, 3); box(col, 9, 19, 2, 1); }
     else if (shape === 'BOW TIE') { box(col, 6, 14, 3, 3); box(col, 11, 14, 3, 3); box('#0b0810', 9, 15, 2, 1); }
     else if (shape === 'SCARF') { box(col, 4, 13, 12, 3); box(col, 11, 16, 3, 4); box('#f4f0d8', 11, 18, 3, 1); }
+    else if (shape === 'FLOWER LEI') { [[5, 14], [6, 16], [8, 17], [11, 17], [13, 16], [14, 14]].forEach(([x, y], i) => box(i % 2 ? col : '#ffd020', x, y, 2, 2)); }
+    else if (shape === 'BANDANA') { box(col, 4, 13, 12, 2); box(col, 6, 15, 8, 2); box(col, 8, 17, 4, 2); box('#f4f0d8', 9, 15, 1, 1); box('#f4f0d8', 11, 16, 1, 1); }
+    else if (shape === 'BELL') { box('#181820', 5, 14, 10, 1); box(col, 7, 15, 6, 4); box('#ffd020', 6, 18, 8, 1); }
+    else if (shape === 'CAPE') { box(col, 0, 12, 4, 8); box(col, 16, 12, 4, 8); box(col, 4, 13, 12, 1); box('#ffd020', 8, 13, 4, 2); }
+    else if (shape === 'AMULET') { box('#181820', 7, 14, 1, 2); box('#181820', 12, 14, 1, 2); box(col, 9, 15, 2, 5); box(col, 8, 16, 4, 3); }
     else { box(col, 7, 14, 1, 2); box(col, 12, 14, 1, 2); box(col, 8, 15, 4, 1); box('#ffd020', 8, 16, 4, 4); }
   }
   /* the picture on a shop card: the thing itself, worn by a plain gorilla or chimp */
@@ -248,11 +373,64 @@ window.HeistUI = (() => {
     box(col, 8, 2, 4, 4); line(9, 7, 9, 12); line(9, 12, 5 + (n % 3), 17); line(9, 12, 13 - (n % 2) * 2, 17); for (const [x, y] of d) line(9, 8, 9 + x, 8 + y);
     return c.toDataURL();
   }
+  /* ---------- the pictures on the locker's cards: the real 3D chimp or gorilla wearing the real thing, drawn here
+     triangle by triangle onto a small canvas (the game's own screen is never touched) ---------- */
+  const BIG_PIC = 112;
+  function posed(look, chimp, dance) {
+    const keep = shown, keepEyes = eyes, real = window.drawMesh, out = [];
+    const p = { pos: [0, 500, 0], vel: [0, 0, 0], face: 0, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: undefined, unclipped: true };
+    try {
+      shown = newShown(); eyes = 3; shown.moved = 100; if (dance !== undefined) shown.emote = { i: dance, at: 100 - (dance === 4 ? 1.2 : 0.9) };
+      const parts = monkeyParts(p, 100, 1 / 60); window.drawMesh = (m, model) => out.push([m, model]);
+      if (chimp) wearChimp(parts, look); else wear(parts, look);
+      if (look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare;
+      for (const [m, model] of parts) out.push([m, model]);
+    } finally { window.drawMesh = real; shown = keep; eyes = keepEyes; }
+    return out.filter(([m]) => m !== wardrobe.season && m !== wardrobe.pumpkin);          /* the season's hats are not part of the thing being shown */
+  }
+  const near3 = (a, r, g, b) => Math.abs(a[0] - r) + Math.abs(a[1] - g) + Math.abs(a[2] - b) < 0.015;
+  function photograph(list, colours, focus, turn) {
+    const cs = Math.cos(turn), sn = Math.sin(turn), tris = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [m, M2] of list) {
+      const v = m.v; if (!v) continue; const inFocus = !focus || focus(m);
+      for (let i = 0; i + 30 <= v.length; i += 30) {
+        const pts = []; let depth = 0;
+        for (let k = 0; k < 3; k++) { const o = i + k * 10, x = v[o], y = v[o + 1], z = v[o + 2];
+          const wx = M2 ? M2[0] * x + M2[4] * y + M2[8] * z + M2[12] : x, wy = M2 ? M2[1] * x + M2[5] * y + M2[9] * z + M2[13] - 500 : y, wz = M2 ? M2[2] * x + M2[6] * y + M2[10] * z + M2[14] : z;
+          const sx = -(wx * cs + wz * sn), d = -wx * sn + wz * cs, sy = wy - d * 0.16; pts.push(sx, sy); depth += d + wy * 0.05;
+          if (inFocus) { x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); } }
+        let nx = v[i + 3], ny = v[i + 4], nz = v[i + 5];
+        if (M2) { const a = M2[0] * nx + M2[4] * ny + M2[8] * nz, b = M2[1] * nx + M2[5] * ny + M2[9] * nz, c = M2[2] * nx + M2[6] * ny + M2[10] * nz, l = Math.hypot(a, b, c) || 1; nx = a / l; ny = b / l; nz = c / l; }
+        const vx = -(nx * cs + nz * sn), vz = -nx * sn + nz * cs;
+        let c = [v[i + 6], v[i + 7], v[i + 8]]; const kind = v[i + 9];
+        if (kind < 0.5 && colours) { const [fur, tan, pant] = colours; if (near3(c, 0.34, 0.17, 0.055)) c = fur; else if (near3(c, 0.24, 0.115, 0.04)) c = fur.map(q => q * 0.7); else if (near3(c, 0.77, 0.52, 0.22)) c = tan; else if (near3(c, 0.55, 0.34, 0.14) || near3(c, 0.7, 0.46, 0.19)) c = tan.map(q => q * 0.75); else if (near3(c, 0.11, 0.12, 0.19)) c = pant; }
+        const light = kind === 5 ? 1.15 : 0.62 + 0.62 * Math.max(0, vx * -0.45 + ny * 0.7 + vz * -0.55);
+        tris.push({ pts, depth, fill: 'rgb(' + c.map(q => Math.round(Math.pow(Math.min(1, Math.max(0, q * light)), 0.62) * 255)).join() + ')' });
+      }
+    }
+    tris.sort((a, b) => b.depth - a.depth);
+    const S = BIG_PIC, art = document.createElement('canvas'); art.width = art.height = S; const g = art.getContext('2d');
+    const zoom = (S - 12) / Math.max(x1 - x0, y1 - y0, 0.2), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    for (const t of tris) { g.beginPath(); for (let k = 0; k < 6; k += 2) { const px = S / 2 + (t.pts[k] - mx) * zoom, py = S / 2 - (t.pts[k + 1] - my) * zoom; if (k) g.lineTo(px, py); else g.moveTo(px, py); } g.closePath(); g.fillStyle = g.strokeStyle = t.fill; g.lineWidth = 0.9; g.fill(); g.stroke(); }
+    /* a dark line round the whole of it, like a sticker */
+    const shade = document.createElement('canvas'); shade.width = shade.height = S; const s = shade.getContext('2d'); s.drawImage(art, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#0b0810'; s.fillRect(0, 0, S, S);
+    const done = document.createElement('canvas'); done.width = done.height = S; const d = done.getContext('2d'); for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [0, 4]]) d.drawImage(shade, ox, oy); d.drawImage(art, 0, 0);
+    return done.toDataURL();
+  }
+  function picture(slot, n, chimp) {
+    if (slot === 7) { if (!n) return smallArt(7, 0); const s = new Shape(); s.fine = true; petShape(s, Cosmetics.PETS[n].name); return photograph([[{ v: s.v }, null]], null, null, 0.6); }
+    const look = [chimp ? 3 : 0, chimp ? 2 : 0, 1, 0, 0, 0, 0, 0]; if (slot < 5) look[slot] = n; if (slot === 2 && n === 0) look[2] = 0;
+    const list = posed(look, slot === 6 ? true : chimp, slot === 6 && n ? n - 1 : undefined);
+    const fur = (slot === 6 || chimp ? CHIMP_FURS : FURS)[look[0]], colours = [fur[0], fur[1], look[1] ? PANTSES[look[1]] : chimp ? [0.11, 0.12, 0.19] : GPANT];
+    const headish = m => m === MONKEY.head || m === MONKEY.bare || m === MONKEY.angry || m === MONKEY.specs;
+    const worn_ = new Set(); for (const [m] of list) if (m.item && (slot !== 2 && slot !== 3 && slot !== 4 || ![...gear.values()].includes(m))) worn_.add(m);
+    const focus = slot === 2 || slot === 3 ? m => headish(m) || worn_.has(m) : slot === 4 ? m => headish(m) || m === MONKEY.chest || worn_.has(m) : slot === 1 ? m => m === MONKEY.hips || m === MONKEY.thigh || m === MONKEY.shin || m === MONKEY.foot || m === MONKEY.torso : null;
+    return photograph(list, colours, focus, slot === 1 || slot === 6 ? 0.35 : 0.5);
+  }
   function icon(slot, n, chimp) {
-    if (slot >= 6) { const key = slot + ':' + n; let url = cardPics.get(key); if (!url) cardPics.set(key, url = smallArt(slot, n)); return url; }
     const key = slot + ':' + n + ':' + (chimp ? 1 : 0); let url = cardPics.get(key); if (url) return url;
-    const look = [chimp ? 3 : 0, chimp ? 2 : 0, 1, 0, 0]; look[slot] = n;
-    cardPics.set(key, url = face(look, chimp)); return url;
+    try { url = picture(slot, n, chimp); } catch (e) { url = slot >= 6 ? smallArt(slot, n) : face([chimp ? 3 : 0, chimp ? 2 : 0, 1, 0, 0].map((v, i) => (i === slot ? n : v)), chimp); }          /* never an empty card */
+    cardPics.set(key, url); return url;
   }
   const swatch = (i, v, chimp) => (i < 2 ? '<i style="background:' + css(i ? (chimp && !v ? [0.11, 0.12, 0.19] : PANTSES[v]) : (chimp ? CHIMP_FURS : FURS)[v][0]) + '"></i>' : '');
   /* my own chimp is drawn by app.js, between these two */
@@ -692,13 +870,38 @@ window.HeistUI = (() => {
     const rock = part(s => { const R = Arena.rng(4); s.blob([0, 0, 0], [1.3, 1.15, 1.25], [0.45, 0.42, 0.46], 0, 7, 5, 0.28, R); });
     wardrobe = makeWardrobe();
     const circle = part(s => { for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283, b = (i + 0.7) / 48 * 6.283, at = (q, r) => [Math.cos(q) * r, 0, Math.sin(q) * r]; s.quad(at(a, 0.95), at(a, 1), at(b, 1), at(b, 0.95), [1, 0.86, 0.2], 4); } });
-    const crateOf = (wood, band, mark) => part(s => { s.box([0, 0.8, 0], [1.6, 1.6, 1.6], wood, 2); for (const y of [0.12, 1.48]) s.box([0, y, 0], [1.72, 0.22, 1.72], band, 0); for (const [x, z] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const at = (a, y) => [x * 0.82 + (x ? 0 : a), y, z * 0.82 + (z ? 0 : a)], box = (a, y, w, h) => s.box(at(a, y), [x ? 0.05 : w, h, z ? 0.05 : w], mark, 4); box(0, 1.18, 0.6, 0.16); box(0.24, 1.0, 0.16, 0.2); box(0, 0.82, 0.34, 0.16); box(0, 0.66, 0.16, 0.18); box(0, 0.38, 0.18, 0.18); } });
-    const crateL = crateOf([1, 0.78, 0.12], [1, 0.95, 0.5], [1, 1, 0.8]), crateC = crateOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1], [1, 0.9, 0.2]), crateG = crateOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04], [1, 0.3, 0.2]);
-    const chute = part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r], col = i % 2 ? [1, 0.95, 0.85] : [0.95, 0.25, 0.2]; s.quad(at(a, 2, 3.4), at(b, 2, 3.4), at(b, 0.3, 4.4), at(a, 0.3, 4.4), col, 0, [0, 2, 0]); s.limb(at(a, 1.9, 3.4), at(a, 0.6, 1.6), 0.03, 0.03, [0.2, 0.15, 0.1], 0, 4); } });
+    /* supply crates, made like crates: separate planks with dark between them, posts at the corners, iron caps with
+       rivets, rope handles and a banana (or a fist, for him) painted on each side. Plain warm colours, nothing glows */
+    const SIDES = [[0, 1], [0, -1], [1, 0], [-1, 0]], tone = (c, k) => c.map(v => Math.min(1, v * k));
+    const face = (s, x, z, out, along, y, w, h, deep, col) => s.box([x * out + (x ? 0 : along), y, z * out + (z ? 0 : along)], [x ? deep : w, h, z ? deep : w], col, 0);          /* a flat piece on one side of the box */
+    const banana_ = (s, x, z, col, tip) => { const P = [[-0.42, 0.98], [-0.26, 0.74], [-0.02, 0.62], [0.24, 0.66], [0.42, 0.84]], at = ([a, y]) => [x * 0.815 + (x ? 0 : a * (z || 1)), y, z * 0.815 + (z ? 0 : -a * (x || 1))];
+      for (let i = 0; i < 4; i++) s.limb(at(P[i]), at(P[i + 1]), [0.035, 0.085, 0.095, 0.07][i], [0.085, 0.095, 0.07, 0.03][i], col, 0, 6); s.limb(at(P[0]), at([-0.45, 1.09]), 0.038, 0.03, tip, 0, 5); };
+    const fist_ = (s, x, z, col) => { face(s, x, z, 0.815, 0, 0.72, 0.62, 0.36, 0.05, col); for (let n = 0; n < 4; n++) face(s, x, z, 0.82, -0.235 + n * 0.157, 1.0, 0.13, 0.2, 0.06, col); face(s, x, z, 0.84, -0.08, 0.72, 0.42, 0.11, 0.05, tone(col, 0.7)); };
+    const crateOf = (o) => part(s => {
+      s.fine = true;
+      s.box([0, 0.8, 0], [1.46, 1.46, 1.46], tone(o.wood, 0.42), 0);          /* the dark inside, seen between the planks */
+      for (const [x, z] of SIDES) { for (let n = 0; n < 4; n++) face(s, x, z, 0.755, 0, 0.27 + n * 0.355, 1.36, 0.325, 0.07, tone(o.wood, [1, 0.9, 1.07, 0.95][(n + x + z + 4) % 4]));
+        for (const a of [-0.6, 0.6]) for (let n = 0; n < 4; n++) face(s, x, z, 0.795, a, 0.27 + n * 0.355, 0.05, 0.05, 0.02, o.metal);          /* nails */
+        if (o.him) fist_(s, x, z, o.mark); else banana_(s, x, z, o.mark, o.tip); }
+      for (const x of [-0.76, 0.76]) for (const z of [-0.76, 0.76]) { s.box([x, 0.8, z], [0.17, 1.62, 0.17], o.post, 0); for (const y of [0.08, 1.52]) { s.box([x, y, z], [0.23, 0.2, 0.23], o.metal, 0); s.blob([x * 1.14, y, z * 1.14], [0.035, 0.035, 0.035], tone(o.metal, 1.5), 0, 5, 3); } }
+      for (const y of [0.08, 1.52]) for (const [x, z] of SIDES) face(s, x, z, 0.785, 0, y, 1.38, 0.13, 0.07, o.post);
+      for (let n = 0; n < 4; n++) s.box([-0.54 + n * 0.36, 1.6, 0], [0.33, 0.08, 1.5], tone(o.wood, [1.05, 0.93, 1, 0.9][n]), 0);
+      for (const x of [-0.87, 0.87]) { s.limb([x * 0.95, 1.14, -0.24], [x * 1.04, 0.92, -0.12], 0.035, 0.035, o.rope, 0, 5); s.limb([x * 1.04, 0.92, -0.12], [x * 1.04, 0.92, 0.12], 0.035, 0.035, o.rope, 0, 5); s.limb([x * 1.04, 0.92, 0.12], [x * 0.95, 1.14, 0.24], 0.035, 0.035, o.rope, 0, 5); }
+    });
+    const LOOK_C = { wood: [0.5, 0.29, 0.11], post: [0.3, 0.16, 0.06], metal: [0.2, 0.2, 0.22], rope: [0.62, 0.48, 0.24], mark: [0.86, 0.62, 0.08], tip: [0.16, 0.09, 0.03] };
+    const LOOK_L = { wood: [0.36, 0.12, 0.05], post: [0.2, 0.06, 0.03], metal: [0.8, 0.56, 0.13], rope: [0.72, 0.6, 0.34], mark: [0.93, 0.7, 0.16], tip: [0.45, 0.28, 0.05] };
+    const LOOK_G = { wood: [0.2, 0.17, 0.15], post: [0.09, 0.08, 0.08], metal: [0.34, 0.3, 0.28], rope: [0.3, 0.22, 0.13], mark: [0.55, 0.16, 0.09], tip: [0.1, 0.05, 0.03], him: true };
+    const crateL = crateOf(LOOK_L), crateC = crateOf(LOOK_C), crateG = crateOf(LOOK_G);
+    const chute = part(s => { const CREAM = [0.82, 0.74, 0.56], CLAY = [0.6, 0.24, 0.13], at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r], rows = [[2.15, 3.35], [1.85, 3.95], [1.2, 4.4], [0.45, 4.65], [0.02, 4.7]];
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, b = (i + 1) / 16 * 6.283, col = (i >> 1) % 2 ? CREAM : CLAY; for (let n = 0; n < 4; n++) s.quad(at(a, rows[n][0], rows[n][1]), at(b, rows[n][0], rows[n][1]), at(b, rows[n + 1][0], rows[n + 1][1]), at(a, rows[n + 1][0], rows[n + 1][1]), col, 0, [0, 2.5, 0]);
+        if (i % 2 === 0) s.limb(at(a, 2.1, 3.35), at(a, 0.74, 1.62), 0.02, 0.02, [0.3, 0.22, 0.13], 0, 4); } });
     const peel = part(s => { for (let i = 0; i < 4; i++) { const a = i * 1.571; s.limb([0, 0.12, 0], [Math.cos(a) * 0.75, 0.05, Math.sin(a) * 0.75], 0.2, 0.05, [1, 0.84, 0.1], 0, 5); } s.blob([0, 0.18, 0], [0.22, 0.2, 0.22], [1, 0.92, 0.35], 0, 6, 4); });
     const trap = part(s => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, at = q => [Math.cos(q) * 1.05, 0.1, Math.sin(q) * 1.05]; s.limb(at(a), at(a + 0.52), 0.1, 0.1, [0.35, 0.35, 0.4], 0, 5); s.limb(at(a), [Math.cos(a) * 0.8, 0.55, Math.sin(a) * 0.8], 0.09, 0.01, [0.8, 0.82, 0.88], 0, 4); } s.blob([0, 0.06, 0], [0.7, 0.08, 0.7], [0.45, 0.9, 0.2], 4, 8, 3); });
     const bubble = part(s => s.blob([0, 0, 0], [1.25, 1.35, 1.25], [0.4, 0.85, 1], 4, 10, 7));
-    const lidOf = (wood, band) => part(s => { s.box([0, 0, 0], [1.72, 0.24, 1.72], band, 0); s.box([0, 0.16, 0], [1.4, 0.14, 1.4], wood, 2); });
+    const lidOf = o => part(s => { s.fine = true; for (let n = 0; n < 4; n++) s.box([-0.6 + n * 0.4, 0, 0], [0.37, 0.12, 1.62], o.wood.map(v => v * [1.05, 0.93, 1, 0.9][n]), 0); for (const z of [-0.58, 0.58]) { s.box([0, 0.1, z], [1.66, 0.09, 0.2], o.post, 0); for (const x of [-0.6, -0.2, 0.2, 0.6]) s.blob([x, 0.16, z], [0.035, 0.025, 0.035], o.metal, 0, 5, 3); } });
+    const slat = o => part(s => { s.fine = true; s.box([0, 0, 0], [1.3, 0.3, 0.08], o.wood, 0); for (const x of [-0.56, 0.56]) s.box([x, 0, 0.05], [0.05, 0.05, 0.02], o.metal, 0); });
+    const prize = part(s => { s.fine = true; for (let n = 0; n < 3; n++) { const a = (n - 1) * 0.55; const P = [[0, 0.3], [0.1, 0.1], [0.16, -0.12], [0.14, -0.34]]; for (let i = 0; i < 3; i++) s.limb([Math.sin(a) * P[i][0] * 2, P[i][1], P[i][0] * (n - 1) * 0.6], [Math.sin(a) * P[i + 1][0] * 2, P[i + 1][1], P[i + 1][0] * (n - 1) * 0.6], [0.06, 0.1, 0.1][i], [0.1, 0.1, 0.04][i], [0.95, 0.68, 0.06], 0, 7); } s.box([0, 0.36, 0], [0.1, 0.12, 0.1], [0.24, 0.15, 0.04], 0); });
+    const slats = { c: slat(LOOK_C), g: slat(LOOK_G) };
     /* one little model for each thing that can be built */
     const disc = (col, rim, deco) => part(s => { for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, b = (i + 1) / 18 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.tri([0, 0.14, 0], at(b, 0.9, 0.12), at(a, 0.9, 0.12), col, 0, [0, -5, 0]); s.quad(at(a, 0.9, 0.12), at(b, 0.9, 0.12), at(b, 1, 0.02), at(a, 1, 0.02), rim, 0, [0, -5, 0]); } if (deco) deco(s); });
     const spread = (n, f) => { for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.25 + (i % 4) * 0.2; f(Math.cos(a) * r, Math.sin(a) * r, i); } };
@@ -727,7 +930,7 @@ window.HeistUI = (() => {
     /* the ones lying in the pile are lit like everything else (the glowing one turned a heap of them into one yellow cloud) */
     const fruit = [[1, 0.86, 0.1], [0.96, 0.7, 0.03], [1, 0.93, 0.3]].map(col => part(s => { const P = [[-0.34, 0.17], [-0.2, 0.02], [0, -0.04], [0.2, 0.02], [0.34, 0.19]]; for (let i = 0; i < 4; i++) s.limb([P[i][0], P[i][1], 0], [P[i + 1][0], P[i + 1][1], 0], [0.04, 0.09, 0.1, 0.085][i], [0.09, 0.1, 0.085, 0.035][i], col, 0, 6); s.box([0.36, 0.22, 0], [0.06, 0.07, 0.06], [0.35, 0.22, 0.05], 0); s.box([-0.35, 0.18, 0], [0.05, 0.05, 0.05], [0.2, 0.12, 0.03], 0); }));
     const kingCrown = part(s => { const gold = [1, 0.8, 0.12]; s.limb([0, -0.08, 0], [0, 0.14, 0], 0.34, 0.37, gold, 0, 12); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, x = Math.cos(a) * 0.33, z = Math.sin(a) * 0.33; s.limb([x, 0.12, z], [x * 1.12, 0.46, z * 1.12], 0.11, 0.01, gold, 0, 5); s.blob([x * 1.14, 0.49, z * 1.14], [0.06, 0.06, 0.06], i % 2 ? [1, 0.2, 0.25] : [0.3, 0.75, 1], 5, 6, 4); } s.blob([0, 0.04, -0.36], [0.09, 0.09, 0.05], [1, 0.2, 0.25], 5, 6, 4); });
-    mesh = { kingCrown, fruit, heap, THINGS, slab, stone, lidC: lidOf([0.72, 0.46, 0.18], [0.45, 0.28, 0.1]), lidG: lidOf([0.2, 0.17, 0.24], [0.55, 0.06, 0.04]), crateL, crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
+    mesh = { kingCrown, fruit, heap, THINGS, slab, stone, lidC: lidOf(LOOK_C), lidG: lidOf(LOOK_G), slats, bunch: prize, crateL, crateC, crateG, chute, peel, trap, bubble, circle, rock, cone: fan(0.55, 0.1), redBeam: beamOf([1, 0.1, 0.05]), redRing, banana, disc: fan(Math.PI, 0), rim: fan(Math.PI, 0.93), swat: fan(1.8, 0.12), grab: fan(0.6, 0.12),
       ring: part(s => { for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, b = (i + 1) / 40 * 6.283, at = (q, r, y) => [Math.cos(q) * r, y, Math.sin(q) * r]; s.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 0.09), at(a, 1, 0.09), [1, 0.9, 0.55], 4); s.quad(at(a, 0.93, 0), at(b, 0.93, 0), at(b, 1, 0), at(a, 1, 0), [1, 0.9, 0.55], 4); } }),
       beam: part(s => { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; s.quad([Math.cos(a), 0, Math.sin(a)], [Math.cos(b), 0, Math.sin(b)], [Math.cos(b), 1, Math.sin(b)], [Math.cos(a), 1, Math.sin(a)], [1, 0.92, 0.3], 4); } }),
       barrel: part(s => { s.limb([0, 0, 0], [0, 0.55, 0], 0.72, 0.86, [0.5, 0.3, 0.13], 2, 10); s.limb([0, 0.55, 0], [0, 1.1, 0], 0.86, 0.72, [0.55, 0.34, 0.15], 2, 10); for (const y of [0.18, 0.92]) s.limb([0, y, 0], [0, y + 0.1, 0], 0.83, 0.83, [0.25, 0.25, 0.3], 0, 10); }),
@@ -939,12 +1142,13 @@ window.HeistUI = (() => {
     else if (e.k === 'got') { if (e.id === -1 ? kong() : mineToo) { found(e.item); const coarse = matchMedia('(pointer: coarse)').matches; show(itemName(e.item) + ' · ' + (coarse ? tr('TAP IT TO USE') : tr('PRESS {0} TO USE', e.slot + 2))); beep(700, 1100, 0.15, 'square', 0.1); } }
     else if (e.k === 'prying') { const loud = near(e.pos); if (loud > 0.5) { beep(180, 120, 0.12, 'square', 0.07 * loud); setTimeout(() => beep(240, 140, 0.12, 'square', 0.07 * loud), 260); setTimeout(() => beep(320, 160, 0.14, 'square', 0.08 * loud), 520); } }
     else if (e.k === 'opened') {
-      const tier = (Items.ITEMS[e.item] || {}).tier || 0, got = e.who === 'g' ? kong() : mineToo, _n = got && counted('crates', 1), loud = near(e.pos), top = [e.pos[0], e.pos[1] + 1.5, e.pos[2]];
-      lids.push({ mesh: e.who === 'g' ? mesh.lidG : mesh.lidC, pos: top.slice(), vx: (Math.random() - 0.5) * 9, vy: tier === 2 ? 14 : 8, vz: (Math.random() - 0.5) * 9, t: 0 });
-      beep(220, 90, 0.16, 'square', 0.1 * loud + 0.02);
-      if (tier >= 1) { burst(top, tier === 2 ? 46 : 12, 'spark', tier === 2 ? 12 : 4, tier === 2 ? 12 : 6, tier === 2 ? 1.1 : 0.6); }
-      if (tier === 2) { blasts.push({ pos: e.pos.slice(), t: 0 }); burst(top, 34, 'stone', 11, 10, 0.9); burst(top, 24, 'dust', 14, 3, 0.8); boom(0.2 + 0.45 * loud); shake = Math.max(shake, 0.9 * loud + (got ? 0.5 : 0));
-        if (got) { const f = $('flash'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = 'flash .6s ease-out'; [0, 90, 180, 300].forEach((ms, i) => setTimeout(() => beep(520 + i * 260, 560 + i * 260, 0.22, 'square', 0.1), ms)); } }
+      const tier = (Items.ITEMS[e.item] || {}).tier || 0, got = e.who === 'g' ? kong() : mineToo, _n = got && counted('crates', 1), loud = near(e.pos), top = [e.pos[0], e.pos[1] + 1.5, e.pos[2]], mine_ = e.who === 'g' ? 'g' : 'c';
+      lids.push({ mesh: e.who === 'g' ? mesh.lidG : mesh.lidC, pos: top.slice(), vx: (Math.random() - 0.5) * 3, vy: 9, vz: (Math.random() - 0.5) * 3, t: 0, spin: 0.45 });          /* the lid goes up and over once */
+      for (let n = 0; n < 4; n++) { const a = n * 1.5708 + Math.random() * 0.5; lids.push({ mesh: mesh.slats[mine_], pos: [e.pos[0] + Math.sin(a) * 0.8, e.pos[1] + 0.9, e.pos[2] + Math.cos(a) * 0.8], vx: Math.sin(a) * 4, vy: 4 + Math.random() * 2, vz: Math.cos(a) * 4, t: 0, spin: 0.7, ry: a, floor: e.pos[1] + 0.1 }); }          /* and the sides fall away */
+      burst(top, 14, 'dust', 4, 3, 0.7); burst(top, 8, 'stone', 4, 5, 0.6);
+      beep(150, 70, 0.18, 'triangle', 0.14 * loud + 0.02); setTimeout(() => beep(110, 60, 0.12, 'triangle', 0.1 * loud), 90);
+      if (tier >= 1) blasts.push({ pos: e.pos.slice(), t: 0, great: tier === 2 });
+      if (tier === 2 && got) [0, 130, 260].forEach((ms, i) => setTimeout(() => beep([523, 659, 784][i], [523, 659, 784][i], 0.3, 'triangle', 0.1), ms));
     }
     else if (e.k === 'power') { const got = e.id === -1 ? kong() : mineToo; burst(e.pos, 18, 'spark', 5, 7, 0.7); if (got) { if (!Items.ITEMS[e.kind].tool) show(itemName(e.kind)); }          /* a tool has its own card */ else beep(500, 700, 0.1, 'square', 0.04 * near(e.pos)); }
     else if (e.k === 'built') { const loud = near(e.pos); beep(240, 480, 0.18, 'square', 0.1 * loud + 0.02); burst(e.pos, 16, 'dust', 6, 4, 0.7); burst(e.pos, 8, 'spark', 4, 7, 0.6); }
@@ -1434,7 +1638,7 @@ window.HeistUI = (() => {
       was.x = p[0]; was.z = p[2]; was.side = -was.side;
     });
     /* supply drops: crates on parachutes, peels and traps, decoys that look like the real thing */
-    for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : b.gold ? mesh.crateL : mesh.crateC, at); if (b.gold && Math.random() < dt * 12) burst([b.pos[0], b.pos[1] + 1.2, b.pos[2]], 2, 'spark', 2, 5, 0.6); if (k < 1) draw_(mesh.chute, at); }
+    for (const b of H.crates) { const k = clamp(b.age / Heist.DROP.fall, 0, 1), y = b.pos[1] + (1 - k) * (1 - k) * 22 + (k >= 1 ? Math.sin(T0 * 3 + b.id) * 0.08 : 0), open = b.open ? Math.min(1, b.open / (b.who === 'g' ? Heist.DROP.smash : Heist.DROP.pry)) : 0, at = chain(trans(b.pos[0] + (open ? Math.sin(T0 * 55) * 0.09 * open : 0), y + open * Math.abs(Math.sin(T0 * 23)) * 0.22, b.pos[2]), ry(open ? b.id : k >= 1 ? T0 * 0.9 : b.id), rz(open ? Math.sin(T0 * 31) * 0.13 * open : 0)); draw_(b.who === 'g' ? mesh.crateG : b.gold ? mesh.crateL : mesh.crateC, at); if (b.gold && Math.random() < dt * 3) burst([b.pos[0], b.pos[1] + 1.8, b.pos[2]], 1, 'spark', 1, 2, 0.6); if (k < 1) draw_(mesh.chute, at); }
     for (const t of H.things) {
       const grow = Math.min(1, t.age * 3.5), [x, y, z] = t.pos;
       if (t.k === 'wall' || t.k === 'tower' || t.k === 'rampart') draw_(t.k === 'rampart' ? mesh.stone : mesh.slab, chain(trans(x, y - 0.1, z), scale(t.w, t.h * grow + 0.1, t.d)));
@@ -1447,7 +1651,8 @@ window.HeistUI = (() => {
       const parts = monkeyParts({ pos: d.pos.slice(), vel: [-Math.sin(d.face) * 9, 0, -Math.cos(d.face) * 9], face: d.face, stride: d.stride, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null }, T0, dt);
       if (by.look && by.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); wearChimp(parts, by.look);
     }
-    for (let i = lids.length - 1; i >= 0; i--) { const l = lids[i]; l.t += dt; if (l.t > 1.4) { lids.splice(i, 1); continue; } l.vy -= 24 * dt; l.pos[0] += l.vx * dt; l.pos[1] += l.vy * dt; l.pos[2] += l.vz * dt; draw_(l.mesh, chain(trans(l.pos[0], l.pos[1], l.pos[2]), ry(l.t * 5), rz(l.t * 9))); }
+    for (let i = lids.length - 1; i >= 0; i--) { const l = lids[i]; l.t += dt; if (l.t > 1.6) { lids.splice(i, 1); continue; } const down = l.floor !== undefined && l.pos[1] <= l.floor && l.vy < 0; if (!down) { l.vy -= 24 * dt; l.pos[0] += l.vx * dt; l.pos[1] += l.vy * dt; l.pos[2] += l.vz * dt; } const k = l.spin === undefined ? 1 : l.spin, small = l.t > 1.25 ? Math.max(0.01, (1.6 - l.t) / 0.35) : 1;
+      draw_(l.mesh, chain(trans(l.pos[0], l.pos[1], l.pos[2]), ry((l.ry || 0) + l.t * 2 * k), down ? rx(1.5708) : rz(l.t * 9 * k), scale(small, small, small))); }
     shown = mine; eyes = view; paint();
     /* see-through things: warnings, rings, beams */
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -1471,7 +1676,7 @@ window.HeistUI = (() => {
         if (e.kind === 'roll' && e.dir) { alpha(0.25 + Math.sin(T0 * 12) * 0.12); for (let k = -40; k <= 40; k += 5) flatAt(mesh.disc, e.dir[0] * k - e.dir[1] * d.off, e.dir[1] * k + e.dir[0] * d.off, 1); } } }
     for (let i = 1; i < H.gorillas.length; i++) { const q = H.gorillas[i]; if (q.hit || !['swat', 'slam', 'grab', 'leap', 'spin', 'rock', 'clap', 'charge'].includes(q.state)) continue; alpha(0.45); if (q.mark) { flatAt(mesh.disc, q.mark.x, q.mark.z, q.mark.r); alpha(0.95); flatAt(mesh.rim, q.mark.x, q.mark.z, q.mark.r); } else flatAt(q.state === 'grab' || q.state === 'charge' ? mesh.grab : q.state === 'clap' ? mesh.cone : mesh.swat, q.pos[0], q.pos[2], { grab: 10, clap: 14, charge: 18 }[q.state] || 11, q.face, q.pos[1] + 0.25); }
     for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; if (q.t > 0.45) { rings.splice(i, 1); continue; } const s = q.r * (0.25 + q.t / 0.45 * 0.85); alpha(1 - q.t / 0.45); draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2, q.pos[2]), scale(s, 6 * (1 - q.t / 0.45) + 1, s))); }
-    for (const b of H.crates) { alpha(b.who === 'g' ? (kong() ? 0.3 : 0.1) : (kong() ? 0.1 : 0.28)); draw_(b.who === 'g' ? mesh.redBeam : mesh.beam, chain(trans(b.pos[0], b.pos[1], b.pos[2]), scale(0.45, 26, 0.45))); }
+    for (const b of H.crates) { alpha(b.who === 'g' ? (kong() ? 0.1 : 0.03) : (kong() ? 0.03 : 0.1)); draw_(b.who === 'g' ? mesh.redBeam : mesh.beam, chain(trans(b.pos[0], b.pos[1] + 2.4, b.pos[2]), scale(0.16, 14, 0.16))); }
     for (let i = bursts.length - 1; i >= 0; i--) {
       const q = bursts[i]; q.t += dt; if (q.t > 0.9) { bursts.splice(i, 1); continue; } const k = q.t / 0.9, s = q.big, mat = q.rgb === KINDS.attack ? mesh.redRing : mesh.ring, beam = q.rgb === KINDS.attack ? mesh.redBeam : mesh.beam;
       alpha(0.9 * (1 - k)); for (let n = 0; n < 3; n++) { const r = (0.6 + k * (5 - n)) * s; draw_(mat, chain(trans(q.pos[0], q.pos[1] + 0.2 + n * 0.8 * s * k, q.pos[2]), ry(q.t * 6 + n), scale(r, 3 * s, r))); }
@@ -1479,10 +1684,11 @@ window.HeistUI = (() => {
       if (q.rgb === KINDS.guard) { alpha(0.3 * (1 - k)); draw_(mesh.bubble, chain(trans(q.pos[0], q.pos[1] + s, q.pos[2]), scale(s * (1 + k * 2), s * (1 + k * 2), s * (1 + k * 2)))); }
       if (q.rgb === KINDS.move && Math.random() < dt * 40) burst([q.pos[0], q.pos[1] + 0.6, q.pos[2]], 2, 'spark', 8, 2, 0.35);
     }
-    for (let i = blasts.length - 1; i >= 0; i--) {          /* a great prize: a pillar of light and rings racing out */
-      const q = blasts[i]; q.t += dt; if (q.t > 1.1) { blasts.splice(i, 1); continue; } const k = q.t / 1.1, at = trans(q.pos[0], q.pos[1], q.pos[2]);
-      alpha(0.55 * (1 - k)); draw_(mesh.beam, chain(at, scale(1 + k * 3, 40, 1 + k * 3))); alpha(0.8 * (1 - k)); for (let n = 0; n < 3; n++) draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.2 + n * 0.9, q.pos[2]), scale(1 + k * (12 - n * 2), 3, 1 + k * (12 - n * 2))));
-      alpha(0.5 * (1 - k)); draw_(mesh.bubble, chain(trans(q.pos[0], q.pos[1] + 1, q.pos[2]), scale(1 + k * 5, 1 + k * 4, 1 + k * 5)));
+    for (let i = blasts.length - 1; i >= 0; i--) {          /* something good: a bunch of bananas rises out of it in a soft ring of warm light */
+      const q = blasts[i]; q.t += dt; const long = q.great ? 1.6 : 1.1; if (q.t > long) { blasts.splice(i, 1); continue; } const k = q.t / long, up = 1 - Math.pow(1 - Math.min(1, k * 1.8), 3), size = (q.great ? 1.5 : 1) * (k > 0.8 ? (1 - k) / 0.2 : up);
+      alpha(1); draw_(mesh.bunch, chain(trans(q.pos[0], q.pos[1] + 0.9 + up * 1.6, q.pos[2]), ry(q.t * 3), scale(size, size, size)));
+      alpha(0.45 * (1 - k)); draw_(mesh.ring, chain(trans(q.pos[0], q.pos[1] + 0.12, q.pos[2]), scale(0.8 + k * (q.great ? 4 : 2.4), 1, 0.8 + k * (q.great ? 4 : 2.4))));
+      if (q.great && Math.random() < dt * 16) burst([q.pos[0] + Math.random() * 1.6 - 0.8, q.pos[1] + 1.5 + Math.random(), q.pos[2] + Math.random() * 1.6 - 0.8], 1, 'spark', 0.6, 2, 0.7);
     }
     for (const t of H.things) if (t.k === 'smoke' || t.k === 'dome') { const fade = Math.min(1, t.age * 3, (t.life - t.age) * 1.5); alpha((t.k === 'smoke' ? 0.55 : 0.2) * fade); draw_(mesh.THINGS[t.k], chain(trans(t.pos[0], t.pos[1], t.pos[2]), ry(clock * (t.k === 'smoke' ? 0.5 : 0.2)), scale(t.r, t.k === 'smoke' ? t.r * 0.8 : t.r, t.r))); }
     for (const c of H.chimps) {

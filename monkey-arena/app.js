@@ -200,14 +200,14 @@ Shape.prototype.tri = function (a, b, c, col, k, mid) {
 Shape.prototype.blade = function (a, b, tip, col) { for (const [p, w, k] of [[a, 0, 0.8], [b, 0, 0.8], [tip, 1, 1.35]]) this.v.push(p[0], p[1], p[2], 0, w, 0, col[0] * k, col[1] * k, col[2] * k, 6); };
 Shape.prototype.quad = function (a, b, c, d, col, k, mid) { this.tri(a, b, c, col, k, mid); this.tri(a, c, d, col, k, mid); };
 Shape.prototype.blob = function (c, r, col, k, seg, rows, lump, rand) {
-  seg = seg || 8; rows = rows || 5; const g = [];
+  seg = seg || 8; rows = rows || 5; const g = []; if (this.fine) { seg = Math.round(seg * 1.5); rows = Math.round(rows * 1.5); }
   for (let i = 0; i <= rows; i++) { g.push([]); const v = i / rows * Math.PI; for (let j = 0; j < seg; j++) { const u = (j + (i % 2) * 0.5) / seg * 6.283, m = lump && i && i < rows ? 1 - lump + rand() * lump * 2 : 1; g[i].push([c[0] + Math.sin(v) * Math.cos(u) * r[0] * m, c[1] - Math.cos(v) * r[1] * m, c[2] + Math.sin(v) * Math.sin(u) * r[2] * m]); } }
   for (let i = 0; i < rows; i++) for (let j = 0; j < seg; j++) { const a = g[i][j], b = g[i][(j + 1) % seg], d = g[i + 1][j], e = g[i + 1][(j + 1) % seg]; if (i) this.tri(a, b, e, col, k, c); if (i < rows - 1) this.tri(a, e, d, col, k, c); else this.tri(a, b, d, col, k, c); }
   return this;
 };
 /* a tapered limb from a to b, with rounded-off ends */
 Shape.prototype.limb = function (a, b, r0, r1, col, k, sides) {
-  sides = sides || 7; const d = norm(sub(b, a)), s = norm(cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), t = cross(d, s), mid = times(add(a, b), 0.5);
+  sides = sides || 7; if (this.fine) sides = Math.round(sides * 1.6); const d = norm(sub(b, a)), s = norm(cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), t = cross(d, s), mid = times(add(a, b), 0.5);
   const ring = (p, r) => Array.from({ length: sides }, (_, i) => { const q = i / sides * 6.283; return add(p, add(times(s, Math.cos(q) * r), times(t, Math.sin(q) * r))); });
   const rings = [ring(add(a, times(d, -r0 * 0.5)), r0 * 0.55), ring(a, r0), ring(b, r1), ring(add(b, times(d, r1 * 0.5)), r1 * 0.55)];
   for (let n = 0; n < 3; n++) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides; this.quad(rings[n][i], rings[n][j], rings[n + 1][j], rings[n + 1][i], col, k, mid); }
@@ -215,6 +215,14 @@ Shape.prototype.limb = function (a, b, r0, r1, col, k, sides) {
 };
 Shape.prototype.box = function (c, s, col, k) {
   const p = i => [c[0] + (i & 1 ? s[0] : -s[0]) / 2, c[1] + (i & 2 ? s[1] : -s[1]) / 2, c[2] + (i & 4 ? s[2] : -s[2]) / 2];
+  const bevel = this.fine ? Math.min(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2])) * 0.28 : 0;
+  if (bevel > 0.004) {          /* clothes get their edges taken off, so they catch the light like things and not like bricks */
+    const at = (i, open) => [0, 1, 2].map(n => c[n] + (i >> n & 1 ? 1 : -1) * (Math.abs(s[n]) / 2 - (n === open ? 0 : bevel)));          /* the corner as face `open` sees it */
+    for (let n = 0; n < 3; n++) { const u = (n + 1) % 3, v = (n + 2) % 3; for (const side of [0, 1]) { const b = side << n; this.quad(at(b, n), at(b | 1 << u, n), at(b | 1 << u | 1 << v, n), at(b | 1 << v, n), col, k, c); }
+      for (const [j, l] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const b = j << u | l << v, e = b | 1 << n; this.quad(at(b, u), at(e, u), at(e, v), at(b, v), col, k, c); } }
+    for (let i = 0; i < 8; i++) this.tri(at(i, 0), at(i, 1), at(i, 2), col, k, c);
+    return this;
+  }
   for (const f of [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]) this.quad(p(f[0]), p(f[1]), p(f[2]), p(f[3]), col, k, c);
   return this;
 };
@@ -226,7 +234,7 @@ function mesh(shape) {
   return { vao, buf, count: shape.v.length / 10, r: Math.sqrt(r) };          /* r: how far the shape reaches from its own middle */
 }
 const drop = m => { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); };
-const part = build => { const s = new Shape(); build(s); return mesh(s); };
+const part = build => { const s = new Shape(); build(s); const m = mesh(s); m.v = s.v; return m; };          /* v is kept for the locker's pictures */
 /* a big standing shape cut into squares of land, so that only the squares in view are drawn. Each keeps the middle and
    reach of what is really in it, so a wide wall or a long triangle is never cut off */
 const TILE = 40;
