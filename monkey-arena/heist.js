@@ -207,9 +207,10 @@ function stepObstacles(H, dt) {
     if (c.state !== 'alive' || c.obsT > 0 || c.immune > 0 || p.roll >= 0.1 || c.safe || c.hidden) continue;
     for (const o of H.obs) {
       if (o.k === 'honey') continue; const hit = T.touches(H.L, o, H.t, p.pos); if (!hit) continue;
-      c.obsT = 2.2;
-      if (o.k === 'fan' || o.k === 'geyser') { const s = Math.hypot(p.vel[0], p.vel[2]) || 1; launch(H, c, p.vel[0] / s * 6, o.k === 'fan' ? 20 : 26, p.vel[2] / s * 6, 0.15); c.immune = 0.6; }          /* up you go, banana and all */
-      else if (!shielded(H, c)) { const big = o.k === 'bumper' ? [19, 8] : o.k === 'stomper' ? [6, 13] : [17, 11]; drop(H, c); launch(H, c, hit.dx * big[0], big[1], hit.dz * big[0], o.k === 'bumper' ? 0.6 : 1.1); }
+      c.obsT = c.player ? 4 : 22;          /* the computer ones get longer before anything can catch them again: flying all match, they never got a banana home */
+      /* a hit sends you across the map, like one of his punches: about ninety metres, with no say in it until you come down */
+      if (o.k === 'fan' || o.k === 'geyser') { const v = Math.hypot(p.vel[0], p.vel[2]), dx = v > 1 ? p.vel[0] / v : -Math.sin(p.face), dz = v > 1 ? p.vel[2] / v : -Math.cos(p.face); launch(H, c, dx * 46, 38, dz * 46, 2.6); }          /* the way you were going, banana and all */
+      else if (!shielded(H, c)) { const [out, up] = o.k === 'bumper' ? [60, 28] : o.k === 'stomper' ? [48, 34] : [55, 31]; const d = Math.hypot(p.pos[0] - o.x, p.pos[2] - o.z) || 1, dx = hit.dx || (p.pos[0] - o.x) / d, dz = hit.dz || (p.pos[2] - o.z) / d; launch(H, c, dx * out, up, dz * out, 2.4); }
       H.events.push({ k: 'bonked', id: c.id, o: o.k, pos: p.pos.slice() });
       break;
     }
@@ -221,8 +222,11 @@ function stepObstacles(H, dt) {
       if (o.k === 'fan' || o.k === 'geyser') continue;          /* he is far too heavy */
       const hit = T.touches(H.L, o, H.t, g.pos, true); if (!hit) continue;
       if (o.k === 'honey') { g.mud = Math.min(g.mud || 1, 0.7); g.mudT = Math.max(g.mudT || 0, 0.3); continue; }
-      g.obsT = 4; g.mud = Math.min(g.mud || 1, 0.55); g.mudT = Math.max(g.mudT || 0, 1.3);
-      if (o.k === 'bumper' && !g.remote) { const x = g.pos[0] + hit.dx * 4, z = g.pos[2] + hit.dz * 4; g.pos = [x, A.height(H.L, x, z), z]; }
+      g.obsT = 10;
+      /* he goes flying too. Never further out than he is allowed to walk, or he would jump back when he landed */
+      { let x = g.pos[0] + hit.dx * 70, z = g.pos[2] + hit.dz * 70; const far = Math.hypot(x, z), k = Math.min(1, 44 / (far || 1)); x *= k; z *= k;
+        if (g.held !== null) { H.chimps[g.held].state = 'alive'; g.held = null; }
+        setState(g, 'flung'); g.from = g.pos.slice(); g.mark = { x, z, r: 0, core: 0 }; g.vel = [0, 0, 0]; g.target = null; }
       H.events.push({ k: 'oof', o: o.k, pos: g.pos.slice() });
       break;
     }

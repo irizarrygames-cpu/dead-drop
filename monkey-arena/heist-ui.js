@@ -1183,7 +1183,7 @@ window.HeistUI = (() => {
       const loud = near(e.pos), yours = e.k === 'oof' ? kong() : mineToo, lift = e.o === 'fan' || e.o === 'geyser';
       for (const o of H.obs || []) if (o.k === e.o && Math.hypot(o.x - e.pos[0], o.z - e.pos[2]) < 8) o.hit = H.t;
       if (lift) beep(240, 900, 0.35, 'triangle', yours ? 0.16 : 0.1 * loud);
-      else { beep(e.o === 'bumper' ? 180 : 420, e.o === 'bumper' ? 700 : 70, 0.22, 'square', yours ? 0.2 : 0.1 * loud); burst(e.pos, 14, 'spark', 7, 5, 0.5); if (e.k === 'bonked' && yours) { shake = Math.max(shake, 0.8); Music.screech(0.5, 2); } else if (yours) shake = Math.max(shake, 0.5); }
+      else { beep(e.o === 'bumper' ? 180 : 420, e.o === 'bumper' ? 700 : 70, 0.22, 'square', yours ? 0.2 : 0.1 * loud); burst(e.pos, 14, 'spark', 7, 5, 0.5); if (e.k === 'bonked' && yours) { shake = 1; slowT = 0.3; Music.screech(0.6, 2); } else if (yours) { shake = 1; slowT = 0.25; Music.roar(0.6, 0.5); } }
       if (yours) show(tr(e.o === 'fan' || e.o === 'geyser' ? 'WHEEE!' : 'BONK!'));
     }
     else if (e.k === 'blocked') { beep(1400, 400, 0.25, 'triangle', 0.12); burst(e.pos, 24, 'spark', 9, 6, 0.6); if (mineToo) show(tr('SHIELD BLOCKED IT')); }
@@ -1535,7 +1535,7 @@ window.HeistUI = (() => {
     const l = stage.look; if (won) paint(FURS[l[0]][0], FURS[l[0]][1], PANTSES[l[1]]); else paint([0.012, 0.012, 0.018], [0.02, 0.02, 0.028], [0.012, 0.012, 0.018]);
     const bulk = monkeyParts(p, clock, dt); for (const [m, model] of bulk) draw_(m, model); if (won) wear(bulk, l);
     shown = mine; eyes = view; paint();
-    for (let i = 0; i < 24; i++) { const layer = i < 12 ? 0 : i < 19 ? 1 : 2, a = i * 2.4, r = [3.4, 2.4, 1.5][layer] * (0.7 + (i % 3) * 0.18); draw_(mesh.banana, chain(trans(x + Math.cos(a) * r, y + 0.22 + layer * 0.34, z + Math.sin(a) * r + 2.6 * (layer === 0 ? 0.5 : 0.2)), ry(a * 1.7), rz((i % 5 - 2) * 0.16), scale(1.7, 1.7, 1.7))); }
+    drawHeap(1);          /* the same solid pile as everywhere else: the old loose layers hung in the air */
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const alpha = v => gl.uniform1f(worldProg.u('uAlpha'), v);
     if (won) { alpha(0.12 + Math.sin(clock * 9) * 0.03); draw_(mesh.redBeam, chain(trans(x, y - 1, z - 1.5), ry(clock), scale(4.4, 34, 4.4)));

@@ -5,9 +5,9 @@
 const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena;
 const KINDS = ['hammer', 'log', 'bumper', 'fan', 'glove', 'stomper', 'cannon', 'geyser', 'honey'];
 /* how big they are and how quick they move */
-const BIG = 1.5, FAST = 1.5, MANY = 24;
+const BIG = 2.2, FAST = 1.5, MANY = 24;
 /* how much clear ground each one wants */
-const ROOM = { hammer: 9, log: 8.5, bumper: 3, fan: 3.4, glove: 8, stomper: 3.6, cannon: 4, geyser: 3.2, honey: 4.3 };
+const ROOM = { hammer: 12.5, log: 12, bumper: 4, fan: 4.6, glove: 11.5, stomper: 5, cannon: 5.5, geyser: 4.4, honey: 6 };
 const TAU = 6.283185307;
 /* every way of leaving three of the nine out (84 of them); the twenty hand-built stages each take a different one,
    other maps get theirs from their name */
@@ -25,7 +25,7 @@ function place(L, seed, home) {
   const clear = (x, z, room) => Math.abs(x) < A.HALF - 8 && Math.abs(z) < A.HALF - 8 && Math.hypot(x - home[0], z - home[2]) > room + 13
     && !L.boxes.some(b => x > b.x0 - room * 0.7 && x < b.x1 + room * 0.7 && z > b.z0 - room * 0.7 && z < b.z1 + room * 0.7)
     && !L.cyls.some(c => Math.hypot(x - c.x, z - c.z) < c.r + room * 0.6)
-    && !out.some(o => Math.hypot(x - o.x, z - o.z) < (room + ROOM[o.k]) * 0.72);
+    && !out.some(o => Math.hypot(x - o.x, z - o.z) < (room + ROOM[o.k]) * 0.6);
   for (let n = 0; n < MANY; n++) {
     const k = kinds[n % 6];
     for (let tries = 0; tries < 260; tries++) {
@@ -74,8 +74,8 @@ function dodge(H, p, yaw) {
     const dx = o.x - p.pos[0], dz = o.z - p.pos[2], d = Math.hypot(dx, dz), room = ROOM[o.k];
     if (o.k === 'fan' || d > room + 2.5) continue;
     const q = part(H.L, o, H.t), near = Math.hypot(q.x - p.pos[0], q.z - p.pos[2]);
-    if (o.k === 'hammer' || o.k === 'log' || o.k === 'cannon') { if (near < 6 && q.on) return { yaw, jump: true }; continue; }
-    if ((dx * fx + dz * fz) / (d || 1) < 0.5 || d > (o.k === 'glove' ? 9 : 6.5)) continue;
+    if (o.k === 'hammer' || o.k === 'log' || o.k === 'cannon') { if (near < 8 && q.on) return { yaw, jump: true }; continue; }
+    if ((dx * fx + dz * fz) / (d || 1) < 0.5 || d > (o.k === 'glove' ? 13 : 9)) continue;
     if ((o.k === 'stomper' || o.k === 'geyser') && !q.warn && !q.on) continue;
     return { yaw: yaw + (dx * fz - dz * fx > 0 ? 0.95 : -0.95), jump: false };
   }
