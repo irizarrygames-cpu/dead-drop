@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const HALF = 100, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 2.4, reach: 1.35, pulls: 2.3, grip: 100, drain: 5.5, hang: 3, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.56, rollV: 18, rollCool: 0.22, slideTurn: 3.2, hopGain: 1.3, hopStep: 0.9, hopMax: 27, hopKeep: 1.6, tick: 1 / 120 };
+const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 2.4, reach: 1.35, pulls: 2.3, grip: 100, drain: 5.5, hang: 3, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.56, rollV: 18, rollCool: 0.22, slideTurn: 3.2, hopGain: 1.3, hopStep: 0.9, hopMax: 27, hopKeep: 1.6, apex: 3.5, floaty: 0.6, airSteer: 9, glide: 30, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
@@ -431,9 +431,11 @@ function step(G, inp, dt) {
     if (wl > 0.05 && speed > 3) {
       /* a gentle turn swings your speed round; a sharp about-face still skids and goes */
       const have = Math.atan2(v[2], v[0]), gap = Math.atan2(Math.sin(Math.atan2(wz, wx) - have), Math.cos(Math.atan2(wz, wx) - have));
-      if (Math.abs(gap) < 2.2) { const a = have + gap * (1 - Math.exp(-(p.grounded ? M.turn : M.airTurn) * dt)); v[0] = Math.cos(a) * speed; v[2] = Math.sin(a) * speed; }
+      if (Math.abs(gap) < 2.2) { const a = have + gap * (1 - Math.exp(-(p.grounded ? M.turn : inp.hands ? M.airSteer : M.airTurn) * dt)); v[0] = Math.cos(a) * speed; v[2] = Math.sin(a) * speed; }
     }
-    if (p.grounded || wl > 0.05) { const dx = wx * top - v[0], dz = wz * top - v[2], d = Math.hypot(dx, dz); if (d <= acc) { v[0] = wx * top; v[2] = wz * top; } else { v[0] += dx / d * acc; v[2] += dz / d * acc; } }
+    /* a person who has built up speed keeps it for a while: it drains away instead of stopping dead, as long as you keep going that way */
+    const coast = inp.hands && !p.noHop && p.grounded && speed > top + 1 && wl > 0.5 && (wx * v[0] + wz * v[2]) / (speed || 1) > 0.7, grip = coast ? M.glide * L.drag * dt : acc;
+    if (p.grounded || wl > 0.05) { const dx = wx * top - v[0], dz = wz * top - v[2], d = Math.hypot(dx, dz); if (d <= grip) { v[0] = wx * top; v[2] = wz * top; } else { v[0] += dx / d * grip; v[2] += dz / d * grip; } }
     if (wl > 0.15) p.face = Math.atan2(-wx, -wz);
     if (p.grounded && speed > 1) p.stride += Math.min(speed * 0.95, 8 + speed * 0.16) * dt;
   }
@@ -449,7 +451,8 @@ function step(G, inp, dt) {
     else if (p.airT2 > 0 && !p.again) { v[1] = M.jump * (p.jumpMul || 1); p.again = true; p.buffer = 0; p.flip = 0.45; say('jump'); }
   }
 
-  if (!p.climbing && !p.grounded) { v[1] -= (v[1] > 0 && inp.jump ? M.gravity : M.fall) * L.grav * (p.gravMul || 1) * dt; v[1] = Math.max(v[1], -45); }
+  if (!p.climbing && !p.grounded) { const hover = inp.hands && inp.jump && Math.abs(v[1]) < M.apex ? M.floaty : 1;          /* a person holding jump hangs a moment at the top */
+    v[1] -= (v[1] > 0 && inp.jump ? M.gravity : M.fall) * hover * L.grav * (p.gravMul || 1) * dt; v[1] = Math.max(v[1], -45); }
 
   if (p.jet > 0 && inp.jump && !p.climbing) { v[1] = Math.min(Math.max(v[1], -4) + 75 * dt, p.pos[1] - height(L, p.pos[0], p.pos[2]) < 17 ? 10 : 0); p.grounded = false; p.airRolled = false; }          /* hold jump to fly */
 

@@ -4,7 +4,7 @@
    moments: menu, locker (chill), play (creeping), chase, final (last minute), podium */
 window.Music = (() => {
   let ac = null, out = null, music = null, echo = null, noise = null, crunch = null, timer = 0;
-  let want = 'menu', now = '', style = 'party', step = 0, at = 0, loops = 0, on = true, rest = 0, total = 0, vibe = 'mix';
+  let gust = null, want = 'menu', now = '', style = 'party', step = 0, at = 0, loops = 0, on = true, rest = 0, total = 0, vibe = 'mix';
   const VIBES = ['mix', 'party', 'stadium', 'heist'];
   const MIX = { menu: 'party', locker: 'party', play: 'heist', chase: 'stadium', final: 'stadium', podium: 'party' };
   try { on = localStorage.getItem('bh_music') !== 'off'; const v = localStorage.getItem('bh_vibe'); if (VIBES.includes(v)) vibe = v; } catch (e) { /* storage blocked */ }
@@ -241,6 +241,12 @@ window.Music = (() => {
   }
 
   return {
+    /* air rushing past: louder the faster you go */
+    wind(level) {
+      if (!ac || ac.state !== 'running') return;
+      if (!gust) { if (!(level > 0.02)) return; const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = noise; src.loop = true; f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.6; g.gain.value = 0; src.connect(f); f.connect(g); g.connect(out); src.start(); gust = { f, g }; }
+      const v = Math.max(0, Math.min(1, level || 0)); gust.g.gain.setTargetAtTime(v * v * 0.22, ac.currentTime, 0.12); gust.f.frequency.setTargetAtTime(350 + v * 900, ac.currentTime, 0.15);
+    },
     use, roar, screech, drum, jingle, stop() { if (ac) { clearInterval(timer); ac.suspend(); } }, fx, hooray, beat, render, VIBES, mood: m => { want = m; },
     get vibe() { return vibe; }, set vibe(v) { if (!VIBES.includes(v)) return; vibe = v; try { localStorage.setItem('bh_vibe', v); } catch (e) { /* storage blocked */ } },
     nextVibe() { this.vibe = VIBES[(VIBES.indexOf(vibe) + 1) % VIBES.length]; return vibe; },

@@ -1038,7 +1038,7 @@ window.HeistUI = (() => {
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
     others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; flying.length = 0; clouds.length = 0; stars.length = 0; shards.length = 0; later.length = 0; thudded.clear(); freezeT = 0; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    Music.wind(0); for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; flying.length = 0; clouds.length = 0; stars.length = 0; shards.length = 0; later.length = 0; thudded.clear(); freezeT = 0; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
     camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
@@ -1239,6 +1239,20 @@ window.HeistUI = (() => {
     }
   }
 
+  /* ---------- the feel of moving: wind, streaks when you are flying along, and heads make fine trampolines ---------- */
+  let whoosh = 0, bounced = 0;
+  function feel(dt) {
+    const p = G.p, s = Math.hypot(p.vel[0], p.vel[1], p.vel[2]), live = me.state === 'alive' && !kong() && H.phase === 'play' && !(H.hold > 0);
+    Music.wind(live ? (s - 14) / 18 : 0); if (!live) return;
+    if (s > 21 && (whoosh -= dt) <= 0) { whoosh = 0.05; const v = p.vel; shards.push({ p: [p.pos[0] + (Math.random() - 0.5) * 3.4, p.pos[1] + 0.3 + Math.random() * 2.2, p.pos[2] + (Math.random() - 0.5) * 3.4], v: [-v[0] * 0.35, -v[1] * 0.35, -v[2] * 0.35], t: 0, long: 1.1 }); }
+    if ((bounced -= dt) > 0 || p.grounded || p.vel[1] > -5 || p.hurt > 0 || p.climbing) return;
+    const heads = [[H.gorilla.pos, 2.8, 4.5, 8.5, 21]]; for (const c of H.chimps) if (c !== me && c.state === 'alive') heads.push([c.G.p.pos, 1.3, 1.1, 2.6, 16]);
+    for (const [at, wide, low, high, up] of heads) {
+      const dy = p.pos[1] - at[1]; if (dy < low || dy > high || Math.hypot(p.pos[0] - at[0], p.pos[2] - at[2]) > wide) continue;
+      bounced = 0.3; p.vel[1] = up; p.airRolled = false; p.again = false; Music.fx('boing', 0.7); impactStar(p.pos, 0.8, 0); ringPuff(p.pos.slice(), 2.5, 0.6); shake = Math.max(shake, 0.3); yell(me.id, at === H.gorilla.pos ? 'BOING!' : 'HA HA HA!', 0.8); break;
+    }
+  }
+
   /* ---------- slapstick: stars round a dizzy head, eyes popping out, chimps squashed flat ---------- */
   let gagMesh = null, pancakes = [];
   const gagParts = () => gagMesh || (gagMesh = {
@@ -1387,6 +1401,7 @@ window.HeistUI = (() => {
       Heist.step(H, pin, dt); events = H.events.slice(); H.events.length = 0;
       if (online) session.note(events);
     }
+    feel(dt);
     if (online) { session.update(dt, { toss: latch > 0, yaw: inp.yaw, emote: emote ? emote.i : null, keys: keysNow && Object.assign({}, keysNow, Object.fromEntries(Object.keys(held).map(k => [k, held[k] > 0]))) }); if (guest() && H.phase !== 'play' && !overAt && !cine && !me.ended) { me.ended = true; if (!events.some(e => e.k === H.phase)) events.push({ k: H.phase }); } }
     for (const e of events) { if (e.k === H.phase && guest()) me.ended = true; react2(e); }
     tape(dt, events);

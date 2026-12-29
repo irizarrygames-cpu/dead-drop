@@ -702,7 +702,7 @@ dust = part(s => s.blob([0, 0, 0], [0.16, 0.14, 0.16], [0.66, 0.68, 0.42], 4, 5,
 const BITS = { of: {}, dust, grass: part(s => s.box([0, 0, 0], [0.12, 0.05, 0.2], [0.4, 0.66, 0.14], 4)), stone: part(s => s.box([0, 0, 0], [0.1, 0.1, 0.1], [0.62, 0.7, 0.74], 4)), spark: part(s => s.box([0, 0, 0], [0.06, 0.06, 0.34], [1, 0.86, 0.25], 4)), white: part(s => s.box([0, 0, 0], [0.05, 0.05, 0.6], [0.95, 0.98, 1], 4)) };
 const skid = part(s => s.quad([-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [0.05, 0.1, 0.03], 4));
 const trail = [];
-let rush = 0, shake = 0, roll = 0, punch = 0, punched = 0;
+let rush = 0, shake = 0, roll = 0, punch = 0, punched = 0, dip = 0;
 function tree(s, x, y, z, r, top, leaf, R, crown, kind) {
   const trunk = T.trunk, [G1, G2] = T.leaf; kind = kind || T.tree; const c = crown || s;
   const stem = (ax, ay, az, bx, by, bz, r0, r1, col, k) => s.limb([ax, ay, az], [bx, by, bz], r0, r1, col || trunk, k || 0, 7);
@@ -1225,7 +1225,7 @@ function slideFx(dt) {
 function react(e) {
   if (e.k === 'jump') { beep(260, 720, 0.14, 'square', 0.06); puff(5); }
   if (e.k === 'kick') { beep(340, 960, 0.14, 'square', 0.06); puff(8); }
-  if (e.k === 'land') { beep(150, 50, 0.12, 'sine', 0.2); puff(Math.min(20, e.v), 'dust', 6, 0.8); puff(Math.min(10, e.v / 2), 'grass', 5, 4); shake = Math.max(shake, clamp((e.v - 12) / 30, 0, 0.8)); shown.stretch = 1 - clamp(e.v / 60, 0.1, 0.4); shown.sv = 0; }
+  if (e.k === 'land') { dip = Math.max(dip, clamp((e.v - 6) * 0.022, 0, 0.55)); beep(150, 50, 0.12, 'sine', 0.2); puff(Math.min(20, e.v), 'dust', 6, 0.8); puff(Math.min(10, e.v / 2), 'grass', 5, 4); shake = Math.max(shake, clamp((e.v - 12) / 30, 0, 0.8)); shown.stretch = 1 - clamp(e.v / 60, 0.1, 0.4); shown.sv = 0; }
   if (e.k === 'slide') { beep(520, 160, 0.25, 'sawtooth', 0.04); puff(14, 'dust', 5); puff(8, 'grass', 6, 4); }
   if (e.k === 'roll') { beep(420, 110, 0.22, 'sawtooth', 0.05); puff(12, 'dust', 5, 1); puff(5, 'grass', 4, 3); }
   if (e.k === 'slideEnd') { held.slide = false; document.getElementById('slide').classList.remove('on'); puff(5); }
@@ -1389,6 +1389,7 @@ function render(dt, p) {
   if (shot) { eye = shot.eye; const d = norm(sub(shot.at, eye)); dir[0] = d[0]; dir[1] = d[1]; dir[2] = d[2]; camDist = 9; }
   const asp = target.w / target.h; fovNow = lerp(fovNow, clamp(1.02 + (speed - 11) * 0.02, 1.02, 1.45), 1 - Math.exp(-7 * dt));
   shake *= Math.exp(-9 * dt); roll = lerp(roll, p.sliding ? -clamp(p.turn, -1, 1) * 0.06 : 0, 1 - Math.exp(-6 * dt));
+  dip *= Math.exp(-8 * dt); if (view === 3) eye = [eye[0], eye[1] - dip, eye[2]];          /* the camera takes the landing with you */
   const jit = view === 1 || camDist < 1 ? 0 : shake * 0.12 + rush * 0.012; eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
   { const now = performance.now(); punch *= Math.exp(-9 * Math.min(0.1, (now - punched) / 1000)); punched = now; }          /* a big hit kicks the lens out for a moment */
   const fov = (fovNow + punch) * (asp < 1 ? 1.3 : 1), flatR = norm(cross(dir, [0, 1, 0])), flatU = cross(flatR, dir), right = add(times(flatR, Math.cos(roll)), times(flatU, Math.sin(roll))), up = cross(right, dir);
