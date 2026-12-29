@@ -1107,6 +1107,19 @@ RED TIE|红领带|लाल टाई|CORBATA ROJA|CRAVATE ROUGE|ربطة عنق
 CLICK|点击|क्लिक|CLIC|CLIC|نقرة|ক্লিক|CLIQUE
 RIGHT CLICK|右键|दायाँ क्लिक|CLIC DERECHO|CLIC DROIT|نقرة يمين|রাইট ক্লিক|CLIQUE DIREITO
 SPACE|空格|स्पेस|ESPACIO|ESPACE|مسافة|স্পেস|ESPAÇO
+AAAAH!|啊啊啊！|आआआ!|¡AAAAH!|AAAAH !|آآآآه!|আআআ!|AAAAH!
+MY BANANAS!|我的香蕉！|मेरे केले!|¡MIS PLÁTANOS!|MES BANANES !|موزي!|আমার কলা!|MINHAS BANANAS!
+NOT THE FACE!|别打脸！|चेहरे पर नहीं!|¡EN LA CARA NO!|PAS LE VISAGE !|ليس الوجه!|মুখে না!|NA CARA NÃO!
+I CAN FLY!|我会飞啦！|मैं उड़ रहा हूँ!|¡PUEDO VOLAR!|JE VOLE !|أنا أطير!|আমি উড়ছি!|EU SEI VOAR!
+MOMMY!|妈妈呀！|मम्मी!|¡MAMÁ!|MAMAN !|ماما!|মা গো!|MAMÃE!
+OW OW OW!|哎哟哟！|आह आह आह!|¡AY AY AY!|AÏE AÏE AÏE !|آخ آخ آخ!|উফ উফ উফ!|AI AI AI!
+HA HA HA!|哈哈哈！|हा हा हा!|¡JA JA JA!|HA HA HA !|ها ها ها!|হা হা হা!|HA HA HA!
+WHO PUT THAT THERE?|谁放这儿的？|ये किसने रखा?|¿QUIÉN PUSO ESO AHÍ?|QUI A MIS ÇA LÀ ?|مين حط هاد هون؟|এটা কে রাখল?|QUEM PÔS ISSO AÍ?
+PFFT!|噗！|पुर्र!|¡PRRT!|PROUT !|بررررط!|পুউউ!|PRUUU!
+AH... AH...|啊…啊…|आ... आ...|AH... AH...|AH... AH...|آ... آ...|হ্যাঁ... হ্যাঁ...|AH... AH...
+CHOO!|嚏！|छीं!|¡CHÍS!|TCHOUM !|عطسه!|চ্ছি!|TCHIM!
+You are already playing somewhere else|你已经在别处玩了|तुम पहले से कहीं और खेल रहे हो|Ya estás jugando en otro sitio|Tu joues déjà ailleurs|أنت تلعب في مكان آخر بالفعل|তুমি আগেই অন্য জায়গায় খেলছো|Você já está jogando em outro lugar
+PLAY HERE|在这里玩|यहाँ खेलो|JUGAR AQUÍ|JOUER ICI|العب هنا|এখানে খেলো|JOGAR AQUI
 YEET!|飞出去啦！|उड़ गए!|¡A VOLAR!|ET HOP !|طِرت!|উড়ে গেলে!|VOOU!
 BONK!|砰！|धप!|¡PUM!|BOUM !|طاخ!|ঠাস!|POW!
 YEETED {0}|把 {0} 扔飞了|{0} को उड़ा दिया|¡{0} SALIÓ VOLANDO!|{0} S'ENVOLE !|طيّرت {0}|{0}-কে উড়িয়ে দিলে|VOCÊ ARREMESSOU {0}

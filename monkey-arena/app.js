@@ -1175,7 +1175,7 @@ let AC = null, bus = null;
 const sfxOut = () => { if (!bus) { bus = AC.createGain(); bus.gain.value = Settings.get('sfx'); bus.connect(AC.destination); } return bus; };
 window.sfxVolume = () => { if (bus) bus.gain.value = Settings.get('sfx'); };
 function beep(f, to, dur, type, vol) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(sfxOut()); o.start(t); o.stop(t + dur); }
-const wake = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); if (window.Music) Music.use(AC); } catch (e) { /* no sound */ } };
+const wake = () => { if (window.BH_STOPPED) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); if (window.Music) Music.use(AC); } catch (e) { /* no sound */ } };
 function puff(n, kind, spread, up, life) {
   const v = G.p.vel;
   if (Settings.get('low') || ease < 0.8) n = Math.ceil(n / 3);
@@ -1475,7 +1475,7 @@ function tick(dt, quiet) {
   if (HUI && !HUI.aiming && document.pointerLockElement === canvas) document.exitPointerLock();          /* menus and results need the mouse back */
   safe('draw', () => render(dt, HUI ? HUI.camera(p) : p));
 }
-function frame(now) { requestAnimationFrame(frame);          /* asked for first: whatever happens below, the next one still comes */
+function frame(now) { requestAnimationFrame(frame); if (window.BH_STOPPED) return;          /* asked for first: whatever happens below, the next one still comes */
   if (((PHONE && HUI && HUI.inMenu) || LITE()) && now - last < 31) return;          /* the menu runs at half rate and a smaller picture on a phone */
   safe('frame', () => { advance(now); pace(now); }); }
 /* a device that cannot keep up in a match draws a smaller picture until it can, and sharpens again when there is room */

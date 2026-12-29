@@ -8,6 +8,27 @@ window.Menu = (() => {
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
   let who = 'gorilla', page = 'main', msg = '', busy = false, code = '', typed = { name: '', pass: '' };
 
+  /* ---------- one game at a time: the one opened last wins, the others stop ----------
+     Tabs and windows of one browser hear each other directly. Other browsers and devices are only known to be you
+     when signed in to the same account: then they meet on a private line named after it */
+  const One = (() => {
+    const id = Math.random().toString(36).slice(2), here = { t: 'here', id };
+    let tabs = null, line = null, account = '';
+    function stop() {
+      if (window.BH_STOPPED) return; window.BH_STOPPED = true;
+      try { Match.stop(); } catch (e) { /* not searching */ } try { HeistUI.toMenu(); Party.leave(); } catch (e) { /* not in anything */ } try { Music.stop(); } catch (e) { /* no sound */ }
+      const box = document.createElement('div'); box.id = 'one'; box.innerHTML = '<p>' + T('You are already playing somewhere else') + '</p><button>' + T('PLAY HERE') + '</button>';
+      box.querySelector('button').addEventListener('click', () => location.reload()); document.body.appendChild(box); if (document.pointerLockElement) document.exitPointerLock();
+    }
+    const heard = m => { if (m && m.t === 'here' && m.id !== id) stop(); };
+    try { tabs = new BroadcastChannel('bh-one'); tabs.onmessage = e => heard(e.data); tabs.postMessage(here); } catch (e) { /* an old browser */ }
+    async function signedIn(user) {
+      if (!user || account === user || window.BH_STOPPED) return; account = user; if (line) line.close(); line = null;
+      try { const l = await channel('one-v1-' + user, heard, () => { if (account === user) { line = null; account = ''; } }); if (account !== user) { l.close(); return; } line = l; l.send(here); } catch (e) { account = ''; }
+    }
+    return { signedIn, signedOut() { account = ''; if (line) line.close(); line = null; } };
+  })();
+
   /* ---------- account ---------- */
   const Acc = {
     session: null, name: '', stats: store.get('bh_stats') || { wins: 0, losses: 0 },
@@ -24,7 +45,7 @@ window.Menu = (() => {
       this.session = sess; this.session.until = Date.now() + (sess.expires_in || 3600) * 1000; store.set('dd_session', { refresh_token: sess.refresh_token });
       const u = sess.user || {}; this.name = String(u.email || '').split('@')[0];
       const bh = u.user_metadata && u.user_metadata.bh; if (bh) this.stats = { wins: Math.max(0, bh.wins | 0), losses: Math.max(0, bh.losses | 0) };
-      Party.wanted = this.name;
+      Party.wanted = this.name; if (u.id) One.signedIn(String(u.id));
       if (window.Social) { Social.profile(); Social.listen(); }
     },
     check(name, pass) { if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) throw new Error('Name: 3-16 letters, numbers or _'); if (this.signing && Clean.nameBad(name)) throw new Error('Please pick a different name'); if (pass.length < 6) throw new Error('Password: at least 6 characters'); },
@@ -32,7 +53,7 @@ window.Menu = (() => {
     async signUp(name, pass, agreed) { if (!agreed) throw new Error('Tick the box to accept the privacy page'); this.signing = true; try { this.check(name, pass); } finally { this.signing = false; } const s = await this.api('/auth/v1/signup', { method: 'POST', body: { email: this.email(name), password: pass } }); if (!s || !s.access_token) throw new Error('Sign up is switched off right now'); this.take(s); this.save(); },
     async signIn(name, pass) { this.check(name, pass); this.take(await this.api('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: this.email(name), password: pass } })); },
     async restore() { const saved = store.get('dd_session'); if (!saved || !saved.refresh_token) return; try { this.take(await this.api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: saved.refresh_token } })); if (page === 'main') render(); } catch (e) { /* stay signed out */ } },
-    signOut() { if (window.Social) Social.deafen(); this.session = null; this.name = ''; Party.wanted = ''; store.set('dd_session', null); },
+    signOut() { One.signedOut(); if (window.Social) Social.deafen(); this.session = null; this.name = ''; Party.wanted = ''; store.set('dd_session', null); },
     async save() {
       store.set('bh_stats', this.stats); if (!this.session) return;
       try { if (Date.now() > this.session.until - 60000) this.take(await this.api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: this.session.refresh_token } })); await this.api('/auth/v1/user', { method: 'PUT', token: this.session.access_token, body: { data: { bh: this.stats } } }); } catch (e) { /* kept on this device, saved next time */ }

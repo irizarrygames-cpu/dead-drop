@@ -188,6 +188,11 @@ window.Music = (() => {
     },
     aww(t, v) { for (let i = 0; i < 8; i++) voice(t + Math.random() * 0.12, 170 + Math.random() * 190, 0, 0.9, v * 0.2, out, -1); hiss(t, 0.9, 'bandpass', 600, 0.7, v * 0.18, out, 0.2); },
     monkeys(t, v) { for (let i = 0; i < 4; i++) oohah(t + i * 0.16 + Math.random() * 0.08, v * (0.2 + Math.random() * 0.1), out); },
+    /* a squeezed rubber chicken */
+    squawk(t, v) { const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 3; f.connect(env(t, v * 1.1, 0.02, 0.5, out)); const o = osc('sawtooth', 520, t, 0.5, f), w = ac.createGain(); w.gain.value = 90; osc('square', 31, t, 0.5, w); w.connect(o.frequency); o.frequency.linearRampToValueAtTime(980, t + 0.12); o.frequency.exponentialRampToValueAtTime(430, t + 0.5); },
+    toot(t, v) { const d = 0.22 + Math.random() * 0.22, f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 620; f.Q.value = 9; f.connect(env(t, v * 0.8, 0.015, d, out)); const o = osc('sawtooth', 92 + Math.random() * 45, t, d, f), w = ac.createGain(); w.gain.value = 40; osc('square', 24 + Math.random() * 10, t, d, w); w.connect(o.frequency); o.frequency.linearRampToValueAtTime(60 + Math.random() * 90, t + d); },
+    /* ah... ah... CHOO */
+    sneeze(t, v) { voice(t, 210, 1, 0.22, v * 1.2, out); voice(t + 0.3, 260, 1, 0.3, v * 1.4, out); hiss(t + 0.85, 0.45, 'bandpass', 2600, 0.7, v * 0.8, out, 0.01); voice(t + 0.85, 180, 0, 0.35, v * 1.3, out, -1); },
     /* sneaky "uh oh" */
     uhoh(t, v) { vibesOut(t, 67, 0.25, v * 0.3); vibesOut(t + 0.2, 61, 0.5, v * 0.3); }
   };
@@ -236,7 +241,7 @@ window.Music = (() => {
   }
 
   return {
-    use, roar, screech, drum, jingle, fx, hooray, beat, render, VIBES, mood: m => { want = m; },
+    use, roar, screech, drum, jingle, stop() { if (ac) { clearInterval(timer); ac.suspend(); } }, fx, hooray, beat, render, VIBES, mood: m => { want = m; },
     get vibe() { return vibe; }, set vibe(v) { if (!VIBES.includes(v)) return; vibe = v; try { localStorage.setItem('bh_vibe', v); } catch (e) { /* storage blocked */ } },
     nextVibe() { this.vibe = VIBES[(VIBES.indexOf(vibe) + 1) % VIBES.length]; return vibe; },
     volume() { if (!ac) return; music.gain.setValueAtTime(loud(), ac.currentTime); out.gain.setValueAtTime(vol('sfx'), ac.currentTime); },

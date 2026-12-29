@@ -1114,7 +1114,36 @@ window.HeistUI = (() => {
     eye: part(s => { s.limb([0, 0, 0], [0, 0, -0.2], 0.035, 0.035, [0.45, 0.28, 0.12], 0, 6); s.blob([0, 0, -0.27], [0.12, 0.12, 0.11], [1, 1, 0.96], 4, 9, 7); s.blob([0, 0, -0.37], [0.048, 0.048, 0.03], [0.02, 0.02, 0.03], 4, 7, 5); })
   });
   const shownOf = id => (id === -1 ? gor && gor.shown : me && id === me.id ? mine : (others.find(o => o.c.id === id) || {}).shown);
-  function daze(id, stars, pop) { const s = shownOf(id); if (!s) return; if (stars) s.dizzy = clock + stars; if (pop) s.pop = clock + pop; }
+  function daze(id, stars, pop) { const s = shownOf(id); if (!s) return; if (stars) s.dizzy = clock + stars; if (pop) { s.pop = clock + pop; s.big = clock + 1.4; } }
+  /* a bonked head swells up like a balloon and wobbles back down (done before drawing, so hats and shades grow with it) */
+  function swell(sh, parts) {
+    if (!(sh.big > clock)) return; const head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare); if (!head) return;
+    const k = 1 + Math.min(1, sh.big - clock) * (0.85 + Math.sin(clock * 22) * 0.12); head[1] = chain(head[1], scale(k, k, k));
+  }
+  /* silly things yelled over heads, and toots */
+  const YELLS = ['AAAAH!', 'MY BANANAS!', 'NOT THE FACE!', 'I CAN FLY!', 'MOMMY!', 'OW OW OW!'], yells = new Map();
+  function yell(id, text, secs) { yells.set(id, { text: tr(text || YELLS[Math.random() * YELLS.length | 0]), until: clock + (secs || 1.7) }); }
+  const headOf = id => { if (id === -1) return gor && [H.gorilla.pos, 8.6]; if (me && id === me.id) return [G.p.pos, 2.7]; if (lobby && lobby.friends.has(id)) return [lobby.friends.get(id).p.pos, 3.2]; const o = others.find(o => o.c.id === id); return o && o.c.state === 'alive' && !(kong() && (Heist.has(o.c, 'ghost') || o.c.hidden || o.c.veil)) ? [o.c.G.p.pos, 3] : null; };
+  function yellTags() {
+    for (const [id, y] of yells) {
+      const at = headOf(id), key = 'yell' + id; let t = tags.get(key);
+      if (clock > y.until || !at) { yells.delete(id); if (t) { t.remove(); tags.delete(key); } continue; }
+      if (!VP) continue; t = tag(key); t.classList.add('yell'); const x = at[0][0], h = at[0][1] + at[1], z = at[0][2], w = VP[3] * x + VP[7] * h + VP[11] * z + VP[15];
+      if (w <= 0.1 || cine || (id === me.id && view === 1)) { t.style.display = 'none'; continue; }
+      if (t.textContent !== y.text) t.textContent = y.text; t.style.display = 'block';
+      t.style.left = clamp((VP[0] * x + VP[4] * h + VP[8] * z + VP[12]) / w * 0.5 + 0.5, 0.08, 0.92) * innerWidth + 'px'; t.style.top = clamp(0.5 - (VP[1] * x + VP[5] * h + VP[9] * z + VP[13]) / w * 0.5, 0.14, 0.9) * innerHeight + 'px';
+    }
+  }
+  function toot(sh, p, id, odds) {
+    const rolling = p.roll > 0, was = sh.rolled; sh.rolled = rolling; if (!rolling || was || Math.random() > odds) return;
+    const back = [p.pos[0] + Math.sin(p.face) * 0.7, p.pos[1] + 0.6, p.pos[2] + Math.cos(p.face) * 0.7];
+    burst(back, 16, 'grass', 2.5, 3, 0.8); burst(back, 6, 'dust', 1.5, 2, 0.9); Music.fx('toot', id === me.id ? 0.7 : 0.45 * near(p.pos)); yell(id, 'PFFT!', 0.9);
+  }
+  /* the gorilla's sneeze: 0..1 is the wind-up, then CHOO */
+  let nextSneeze = 9, sneezeT = 9;
+  const sneezing = () => clock - sneezeT;
+  function sneeze() { sneezeT = clock; Music.fx('sneeze', 0.9); }
+  function sneezePose(q) { const k = sneezing(); if (k < 0 || k > 1.7) return q; if (k < 0.85) { const u = k / 0.85; q.lean = -0.1 + u * 0.55; q.head = 0.2 + u * 0.7 + Math.sin(k * 40) * 0.05 * u; q.a = [[1.2 * u, 0.5], [1.2 * u, 0.5]]; q.e = [1.2 * u, 1.2 * u]; } else { q.lean = -1.15; q.head = -0.55; q.a = [[-0.5, 0.9], [-0.5, 0.9]]; q.e = [0.1, 0.1]; q.y = HIP - 0.12; } return q; }
   function gags(sh, parts, big) {
     const head = parts.find(q => q[0] === MONKEY.angry || q[0] === MONKEY.head || q[0] === MONKEY.bare); if (!head) return;
     const m = head[1], g = gagParts();
@@ -1143,7 +1172,7 @@ window.HeistUI = (() => {
     wake(); online = false; pending = null; inMenu = false; started = true; cine = null; newMap(seed + 1, 'jungle');
     H.chimps = [me]; H.crates = []; H.eggs = []; H.balls = []; H.hides = []; H.hold = 0; H.gorilla.state = 'sulk'; H.gorilla.t = 0; others = [];
     const a = Math.random() * 6.283, x = H.pile[0] + Math.cos(a) * 13, z = H.pile[2] + Math.sin(a) * 13; me.G.p.pos = [x, Arena.height(H.L, x, z), z]; me.G.p.face = yaw = Math.atan2(x - H.pile[0], z - H.pile[2]); pitch = -0.25;
-    lobby = { friends: new Map(), send: 0, safe: 2, roar: 0 }; document.body.classList.remove('menu', 'gor', 'cine', 'randoms'); document.body.classList.add('lobby');
+    lobby = { friends: new Map(), send: 0, safe: 2, roar: 0, sneeze: clock + 7, choo: 0 }; document.body.classList.remove('menu', 'gor', 'cine', 'randoms'); document.body.classList.add('lobby');
   }
   function endLobby() {
     if (!lobby) return; lobby = null; document.body.classList.remove('lobby'); for (const t of tags.values()) t.remove(); tags = new Map();
@@ -1155,6 +1184,8 @@ window.HeistUI = (() => {
   function lobbyStep(dt) {
     const p = me.G.p, g = H.gorilla; Arena.step(me.G, input(), dt); Obstacles.wade(H, p); H.t += dt; g.t += dt; lobby.safe -= dt;
     if (lobby.roar > 0 && (lobby.roar -= dt) <= 0) { g.state = 'sulk'; g.t = 0; }
+    if (clock > lobby.sneeze) { lobby.sneeze = clock + 13 + Math.random() * 8; sneeze(); lobby.choo = 0.85; yell(-1, 'AH... AH...', 0.85); }
+    if (lobby.choo > 0 && (lobby.choo -= dt) <= 0) { yell(-1, 'CHOO!', 1.2); const at = [g.pos[0], g.pos[1] + 5, g.pos[2]]; burst(at, 50, 'white', 22, 3, 0.9); burst(g.pos, 30, 'dust', 20, 3, 0.9); shake = Math.max(shake, 0.7); const d = Math.hypot(p.pos[0] - g.pos[0], p.pos[2] - g.pos[2]); if (d < 22) { bowledOver((p.pos[0] - g.pos[0]) / (d || 1) * 24, (p.pos[2] - g.pos[2]) / (d || 1) * 24, 19); yell(me.id); } }
     if (lobby.safe <= 0 && p.roll < 0.1) {
       for (const o of H.obs || []) { if (o.k === 'honey') continue; const hit = Obstacles.touches(H.L, o, H.t, p.pos); if (!hit) continue; const d = Math.hypot(p.pos[0] - o.x, p.pos[2] - o.z) || 1; o.hit = H.t; bowledOver((hit.dx || (p.pos[0] - o.x) / d) * 30, (hit.dz || (p.pos[2] - o.z) / d) * 30, 24); break; }
       const d = Math.hypot(p.pos[0] - g.pos[0], p.pos[2] - g.pos[2]);
@@ -1181,10 +1212,12 @@ window.HeistUI = (() => {
     f.goal = goal; f.at = performance.now(); f.look = cleanLook(d.look); Object.assign(f.p, { face: s[3], vel: [s[4], s[5], s[6]], stride: s[7], roll: s[8], hurt: s[9], airT: s[10], grounded: !!(d.x & 1), sliding: !!(d.x & 2) });
   }
   function lobbyGone(id) { if (!lobby) return; lobby.friends.delete(id); const t = tags.get('pal' + id); if (t) { t.remove(); tags.delete('pal' + id); } }
+  let chicken = null;
+  const chickenMesh = () => chicken || (chicken = part(s => { const Y = [1, 0.88, 0.25], O = [1, 0.5, 0.05], R = [0.92, 0.1, 0.1]; s.blob([0, -0.55, 0], [0.26, 0.42, 0.24], Y, 0, 9, 7); s.limb([0, -0.2, 0], [0, 0.2, 0], 0.1, 0.09, Y, 0, 7); s.limb([0, -0.9, 0], [0, -1.25, -0.04], 0.09, 0.08, Y, 0, 7); s.blob([0, -1.38, -0.05], [0.17, 0.16, 0.17], Y, 0, 8, 6); for (let i = 0; i < 3; i++) s.blob([0, -1.52 - (i === 1 ? 0.05 : 0), -0.11 + i * 0.08], [0.04, 0.09, 0.05], R, 0, 5, 4); s.limb([0, -1.4, -0.18], [0, -1.42, -0.4], 0.07, 0.01, O, 0, 6); for (const x of [-0.11, 0.11]) { s.blob([x, -1.36, -0.15], [0.04, 0.04, 0.03], [0.02, 0.02, 0.02], 4, 5, 4); s.limb([x, -0.22, 0], [x * 1.6, 0.34, 0], 0.035, 0.03, O, 0, 5); for (const z of [-0.09, 0.02, 0.13]) s.limb([x * 1.6, 0.34, 0], [x * 2.2, 0.42, z], 0.025, 0.015, O, 0, 4); } for (const x of [-0.25, 0.25]) s.blob([x, -0.55, 0.03], [0.07, 0.24, 0.16], [0.95, 0.75, 0.15], 0, 7, 5); }));
   function drawFriends(dt) {
     for (const f of lobby.friends.values()) {
       shown = f.shown; eyes = 3; paintChimp(f.look, me.pants);
-      const parts = monkeyParts(f.p, clock, dt); if (f.look && f.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); wearChimp(parts, f.look); gags(f.shown, parts, 1);
+      const parts = monkeyParts(f.p, clock, dt); if (f.look && f.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; swell(f.shown, parts); for (const [m, model] of parts) draw_(m, model); wearChimp(parts, f.look); gags(f.shown, parts, 1);
     }
   }
   function lobbyTags() {
@@ -1273,8 +1306,8 @@ window.HeistUI = (() => {
     else if (e.k === 'missed') { if (mineToo) show(tr('MISSED YOU!')); beep(900, 600, 0.12, 'triangle', 0.08); }
     else if (e.k === 'whistle') { const mine_ = e.id === (me && me.id), loud = mine_ ? 0.16 : 0.16 * near(e.pos); beep(1500, 2300, 0.16, 'sine', loud); setTimeout(() => beep(2300, 1700, 0.22, 'sine', loud), 170); burst(e.pos, 8, 'white', 3, 4, 0.5); }
     else if (e.k === 'found') { const c = H.chimps[e.id]; boom(0.35); burst(e.pos, 24, 'spark', 8, 7, 0.8); show(e.id === (me && me.id) ? tr('YOU WERE FOUND!') : tr('{0} WAS FOUND!', label(c ? c.name : ''))); }
-    else if (e.k === 'slipped') { boom(0.3); shake = Math.max(shake, near(e.pos)); beep(900, 100, 0.5, 'triangle', 0.14); burst(e.pos, 22, 'spark', 8, 6, 0.8); daze(-1, 1.6, 1); shout('OOPS!', tr('HE SLIPPED!')); Music.fx('fall', 0.7 * near(e.pos) + 0.1); if (!kong()) Music.hooray(0.5); Music.roar(0.5, 0.3); Music.screech(0.4, 4); }
-    else if (e.k === 'bonked' || e.k === 'oof') { daze(e.k === 'oof' ? -1 : e.id, 2.6, 0.9);
+    else if (e.k === 'slipped') { boom(0.3); shake = Math.max(shake, near(e.pos)); beep(900, 100, 0.5, 'triangle', 0.14); burst(e.pos, 22, 'spark', 8, 6, 0.8); daze(-1, 1.6, 1); yell(-1, 'WHO PUT THAT THERE?', 2); shout('OOPS!', tr('HE SLIPPED!')); Music.fx('fall', 0.7 * near(e.pos) + 0.1); if (!kong()) Music.hooray(0.5); Music.roar(0.5, 0.3); Music.screech(0.4, 4); }
+    else if (e.k === 'bonked' || e.k === 'oof') { daze(e.k === 'oof' ? -1 : e.id, 2.6, 0.9); if (e.k === 'oof') yell(-1, 'OW OW OW!'); else yell(e.id);
       const loud = near(e.pos), yours = e.k === 'oof' ? kong() : mineToo, lift = e.o === 'fan' || e.o === 'geyser';
       for (const o of H.obs || []) if (o.k === e.o && Math.hypot(o.x - e.pos[0], o.z - e.pos[2]) < 8) o.hit = H.t;
       const fv = yours ? 0.8 : 0.45 * loud; Music.fx(lift || e.k === 'oof' ? 'boing' : 'bonk', fv); if (yours) Music.fx('whistle', 0.8);
@@ -1290,8 +1323,8 @@ window.HeistUI = (() => {
     else if (e.k === 'wrecked') { const loud = near(e.pos); beep(75, 30, 0.45, 'square', 0.14 * loud + 0.02); boom(0.3 * loud + 0.03); shake = Math.max(shake, 0.7 * loud); burst(e.pos, 16, 'stone', 7, 7, 1); burst(e.pos, 14, 'dust', 9, 2, 0.9);
       for (let i = 0; i < 14 && lumps.length < 90; i++) { const a = Math.random() * 6.283, out = 3 + Math.random() * 7; lumps.push({ p: [e.pos[0] + Math.cos(a) * e.w * Math.random(), e.pos[1] - Math.random(), e.pos[2] + Math.sin(a) * e.d * Math.random()], v: [Math.cos(a) * out, 3 + Math.random() * 9, Math.sin(a) * out], s: 0.25 + Math.random() * Math.random() * 0.8, t: 0, spin: Math.random() * 6 }); } }
     else if (e.k === 'slam') { const loud = near(e.pos), dug = Heist.holeOf(e); if (guest()) Heist.dent(H, e.pos[0], e.pos[2], dug.r, dug.deep); window.scar(e.pos[0], e.pos[2], dug.r, 'hole'); if (loud > 0.45 && e.r >= 4) slowT = Math.max(slowT, 0.09); burst(e.pos, Math.round(dug.r * 4), 'grass', dug.r * 2, 10, 0.9); burst(e.pos, Math.round(dug.r * 3), 'stone', dug.r * 2, 12, 1);          /* the ground flies up, and for a blink everything holds */ beep(90, 28, 0.6, 'sine', 0.6 * loud + 0.05); beep(160, 40, 0.3, 'square', 0.15 * loud); shake = Math.max(shake, 1.3 * loud); rings.push({ pos: e.pos, r: e.r, t: 0 }); burst(e.pos, 30, 'dust', e.r * 1.6, 2, 0.7); burst(e.pos, 14, 'stone', 9, 8, 0.8); }
-    else if (e.k === 'swing') { beep(420, 90, 0.25, 'sawtooth', 0.14 * near(e.pos)); }
-    else if (e.k === 'smack' || e.k === 'thrown') { daze(e.id, 2.8, 0.9); if (gor) gor.shown.laugh = clock + 1.8; beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); const fv = mineToo || kong() ? 0.85 : 0.45 * near(e.pos); Music.fx('bonk', fv); if (e.k === 'thrown') Music.fx('whistle', fv); if (mineToo) { shake = 1; slowT = 0.3; shout(e.k === 'thrown' ? 'YEET!' : 'BONK!'); if (Math.random() < 0.5) Music.fx('laugh', 0.6); } else if (kong()) shout(e.k === 'thrown' ? 'HOME RUN!' : 'BONK!', tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
+    else if (e.k === 'swing') { beep(420, 90, 0.25, 'sawtooth', 0.14 * near(e.pos)); Music.fx('squawk', 0.75 * near(e.pos) + 0.05); }
+    else if (e.k === 'smack' || e.k === 'thrown') { daze(e.id, 2.8, 0.9); yell(e.id); if (!kong()) yell(-1, 'HA HA HA!', 1.6); if (gor) gor.shown.laugh = clock + 1.8; beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); const fv = mineToo || kong() ? 0.85 : 0.45 * near(e.pos); Music.fx('bonk', fv); if (e.k === 'thrown') Music.fx('whistle', fv); if (mineToo) { shake = 1; slowT = 0.3; shout(e.k === 'thrown' ? 'YEET!' : 'BONK!'); if (Math.random() < 0.5) Music.fx('laugh', 0.6); } else if (kong()) shout(e.k === 'thrown' ? 'HOME RUN!' : 'BONK!', tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
     else if (e.k === 'squash') { if (who) pancake(who, e.pos); if (gor) gor.shown.laugh = clock + 1.8; Music.fx('squeak', mineToo || kong() ? 0.8 : 0.4 * near(e.pos)); Music.fx('laugh', mineToo || kong() ? 0.7 : 0.45 * near(e.pos)); Music.screech(mineToo ? 0.6 : 0.4 * near(e.pos), 2); Music.roar(0.35 * near(e.pos), 0.2); beep(110, 30, 0.5, 'sine', 0.4 * near(e.pos) + 0.05); burst(e.pos, 22, 'dust', 6, 3, 0.8); burst(e.pos, 8, 'spark', 4, 7, 0.9); if (mineToo) { shake = 1.2; slowT = 0.5; shout('SPLAT!', H.final ? tr('KNOCKED OUT') : tr('SMASHED! BACK IN {0}', RULES.respawn)); } else show(tr('{0} GOT SMASHED', who.name)); }
     else if (e.k === 'spotted' && kong()) { /* his own senses */ }
     else if (e.k === 'spotted' && mineToo) { show(tr('HE SEES YOU!')); Music.fx('uhoh', 0.7); Music.roar(0.5, 0.3); beep(880, 660, 0.18, 'square', 0.08); }
@@ -1336,6 +1369,7 @@ window.HeistUI = (() => {
     else if (s !== 'flung') q.spin = 0;
     if (gor && gor.shown.laugh > clock && (s === 'guard' || s === 'chase')) { const ha = Math.sin(clock * 22); q.lean = -0.02 + ha * 0.09; q.head = 0.75 + ha * 0.15; q.twist = ha * 0.07; q.a = [[0.85, 0.05], [1.75, 0.1]]; q.e = [2 + ha * 0.25, 0.02]; }          /* HA HA, pointing */
     if (s === 'sulk') { q.y = 0.34; q.lean = 0.12; q.head = -0.5; q.headY = Math.sin(t * 1.3) * 0.25; q.l = [1.55, 1.55]; q.k = [-0.5, -0.5]; q.a = [[0.5, 0.35], [0.5, 0.35]]; q.ls = [0.35, 0.35]; }
+    if (lobby) sneezePose(q);
     return q;
   }
 
@@ -1438,20 +1472,23 @@ window.HeistUI = (() => {
     const actors = [], x = H.pile[0], y = H.pile[1], z = H.pile[2], stand = q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.2, 0.2], long: [1, 1], lean: 0, head: 0.25, y: HIP, l: [0.3, 0.3], k: [-0.45, -0.45], a: [[0.35, 0.2], [0.35, 0.2]], e: [0.15, 0.15] });
     const add = (dx, dz, face, pants, hands, pose, size) => actors.push({ shown: newShown(), pants, p: { pos: [x + dx, Arena.height(H.L, x + dx, z + dz), z + dz], vel: [0, 0, 0], face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size, hands, unclipped: true, poseFn: q => Object.assign(stand(q), pose(clock)) } });
     const pants = H.chimps.map(c => c.pants), front = Math.PI, B = () => Music.beat(), hop = (t, h) => Math.abs(Math.sin(B() * Math.PI)) * h;
-    add(0, -2.6, front, GPANT, () => (B() % 16 < 4 ? { hands: beatHands((B() * 2) % 4), pole: s => [s, -0.5, 0.05] } : null), t => (B() % 16 < 4 ? { y: HIP + 0.07, lean: 0.18, head: 0.5, twist: Math.sin(B() * Math.PI) * 0.12 } : { y: HIP + hop(t, 0.06), lean: -0.28 + hop(t, 0.06), head: 0.25 + hop(t, 0.22), twist: Math.sin(B() * Math.PI / 2) * 0.22, headY: Math.sin(B() * Math.PI / 4) * 0.4, a: [[0.5 + hop(t, 0.7), 0.35], [0.5 + hop(t, 0.7), 0.35]] }), RULES.size);
+    add(0, -2.6, front, GPANT, () => (B() % 16 < 4 && !(sneezing() < 1.7) ? { hands: beatHands((B() * 2) % 4), pole: s => [s, -0.5, 0.05] } : null), t => (B() % 16 < 4 ? { y: HIP + 0.07, lean: 0.18, head: 0.5, twist: Math.sin(B() * Math.PI) * 0.12 } : { y: HIP + hop(t, 0.06), lean: -0.28 + hop(t, 0.06), head: 0.25 + hop(t, 0.22), twist: Math.sin(B() * Math.PI / 2) * 0.22, headY: Math.sin(B() * Math.PI / 4) * 0.4, a: [[0.5 + hop(t, 0.7), 0.35], [0.5 + hop(t, 0.7), 0.35]] }), RULES.size);
+    const gorPose_ = actors[actors.length - 1].p.poseFn; actors[actors.length - 1].p.poseFn = q => sneezePose(gorPose_(q));
     add(-3.6, 3, front - 0.5, pants[1], () => ({ hands: [-1, 1].map(s => [s * (0.62 + 0.24 * Math.abs(Math.sin(B() * Math.PI))), 1.1, -0.1]), pole: s => [s, -0.55, 0.1], smooth: true }), t => ({ y: HIP + hop(t, 0.09), lean: 0.1, twist: Math.sin(B() * Math.PI / 2) * 0.35, head: 0.2 + hop(t, 0.2) }));
     add(3.4, 3.4, front + 0.5, pants[0], () => ({ hands: Math.floor(B()) % 2 ? [[-0.62, 0.05, -0.3], [1.05, 1.35, -0.25]] : [[-1.05, 1.35, -0.25], [0.62, 0.05, -0.3]], pole: s => [s, -0.4, 0.2], smooth: true }), t => ({ y: HIP + hop(t, 0.14), twist: Math.sin(B() * Math.PI) * 0.4 }));
     add(0.2, 4.6, front, pants[3], () => ({ hands: [[-0.42, 0.02, -0.34], [0.34, 0.95, -0.55]], pole: s => [s, -0.6, 0.15], smooth: true }), t => ({ y: HIP + hop(t, 0.07), lean: 0.05, headY: Math.sin(B() * Math.PI / 2) * 0.35, head: 0.2 + hop(t, 0.25) }));
     add(0, -2.6, front, pants[0], () => null, t => ({ lean: -0.2 + Math.sin(t * 1.9) * 0.04, head: 0.3, headY: Math.sin(t * 0.8) * 0.4, a: [[0.5, 0.3], [0.5, 0.3]] })); actors[actors.length - 1].model = true;
     return actors;
   }
-  let menuFist = 0;
+  let menuFist = 0, menuChoo = true;
   function drawMenuScene(dt) {
+    /* every so often he sneezes, and his little audience goes flat */
+    if (Menu.page !== 'locker' && !document.hidden) { if (clock > nextSneeze) { nextSneeze = clock + 14 + Math.random() * 6; sneeze(); menuChoo = false; } if (!menuChoo && sneezing() > 0.85 && sneezing() < 3) { menuChoo = true; for (const a of menuSet) if (!a.p.size) { a.shown.flat = clock + 0.7; a.shown.dizzy = clock + 2.2; a.shown.pop = clock + 1.2; } burst([H.pile[0], H.pile[1] + 3, H.pile[2]], 60, 'white', 16, 2, 0.9); } }
     /* a boom for each fist, on the frame it lands on the menu gorilla's chest */
     { const b = Music.beat(), fist = Math.floor(b * 2 + 0.4); if (fist !== menuFist) { menuFist = fist; if (b % 16 < 4 && Menu.page !== 'locker' && !document.hidden) boom(0.3); } }
     for (const a of menuSet) { shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants); const locker = Menu.page === 'locker', mineChimp = locker && Menu.who === 'chimp'; if (locker ? (mineChimp ? !a.model : !a.p.size) : a.model) continue; if (mineChimp) paintChimp(myChimp(), a.pants); const calm = locker && { face: Math.PI + Math.sin(clock * 0.6) * 0.55, hands: null, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.3, 0.3], long: [1, 1], y: HIP + Math.sin(clock * 2) * 0.012, lean: a.p.size ? -0.28 : -0.12, head: a.p.size ? 0.22 : 0.08, l: [0.4, 0.4], k: [-0.6, -0.6], a: [[0.32, 0.42], [0.32, 0.42]], e: [0.22, 0.22] }) };
       const p = Object.assign({}, a.p, { pos: a.p.pos.slice() }, calm), dance = mineChimp && Menu.tab === 6 ? myChimp()[6] | 0 : 0; if (dance) { delete p.poseFn; delete p.hands; if (!a.shown.emote || a.shown.emote.i !== dance - 1) a.shown.emote = { i: dance - 1, at: clock }; } else if (mineChimp) a.shown.emote = null;
-      const parts = monkeyParts(p, clock, dt); if (mineChimp && myChimp()[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); if (a.p.size) wear(parts); else wearChimp(parts, mineChimp ? myChimp() : null); }
+      const parts = monkeyParts(p, clock, dt); if (mineChimp && myChimp()[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; swell(a.shown, parts); for (const [m, model] of parts) draw_(m, model); if (a.p.size) { wear(parts); const hand = parts.filter(q => q[0] === MONKEY.hand)[1]; if (hand && Menu.page !== 'locker') draw_(chickenMesh(), chain(hand[1], scale(0.55, 0.55, 0.55))); } else { wearChimp(parts, mineChimp ? myChimp() : null); if (Menu.page !== 'locker') gags(a.shown, parts, 1); } }
     shown = mine; eyes = view; paint();
     /* pets sit by their owners in the menu: by the gorilla, or by the middle chimp */
     { const onChimp = Menu.page === 'locker' && Menu.who === 'chimp', owner = menuSet.find(a => (onChimp ? a.model : a.p.size)), look = onChimp ? myChimp() : myLook();
@@ -1666,14 +1703,16 @@ window.HeistUI = (() => {
       const p = dress(Object.assign({}, c.G.p, { pos: lerp3(o.prev, c.G.p.pos, k), held: c.state === 'held' }), c);
       shown = o.shown; eyes = 3; paintChimp(c.look, c.pants);
       if (Heist.has(c, 'ghost')) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.3); }
-      const parts = monkeyParts(p, T0, dt); if (c.look && c.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; for (const [m, model] of parts) draw_(m, model); wearChimp(parts, c.look); gags(o.shown, parts, 1); if (c.hat) crown(parts); if (Heist.has(c, 'ghost')) { gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1); }
+      const parts = monkeyParts(p, T0, dt); if (c.look && c.look[2]) for (const q of parts) if (q[0] === MONKEY.head) q[0] = MONKEY.bare; swell(o.shown, parts); toot(o.shown, p, c.id, 0.3); for (const [m, model] of parts) draw_(m, model); wearChimp(parts, c.look); gags(o.shown, parts, 1); if (c.hat) crown(parts); if (Heist.has(c, 'ghost')) { gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1); }
       bananaIn(parts, p, c);
     }
     Object.assign(gor.p, { pos: lerp3(gor.prev, g.pos, k), vel: g.vel, face: g.face, stride: g.stride });
     shown = gor.shown; eyes = 3; paintGor();
     const bulk = monkeyParts(gor.p, T0, dt), inside = Math.hypot(eye[0] - gor.p.pos[0], eye[2] - gor.p.pos[2]) < 3.4 && eye[1] - gor.p.pos[1] < 8;          /* camera in his belly: see through him */
     if (inside) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.22); }
-    for (const [m, model] of bulk) draw_(m, model);
+    swell(gor.shown, bulk); for (const [m, model] of bulk) draw_(m, model);
+    /* his weapon of choice: an enormous rubber chicken */
+    if (!inside && ['swat', 'slam', 'spin', 'guard', 'chase', 'roar'].includes(g.state)) { const hands = bulk.filter(q => q[0] === MONKEY.hand), hand = hands[g.v === 1 ? 0 : 1]; if (hand) { const big = g.state === 'swat' || g.state === 'slam' || g.state === 'spin' ? 1 : 0.6; draw_(chickenMesh(), chain(hand[1], trans(0, -0.05, -0.05), scale(big, big, big))); } }
     if (!inside) { wear(bulk); if (g.state === 'slip') gor.shown.dizzy = clock + 0.1; gags(gor.shown, bulk, 2.3); }
     if (gor.shown.air && g.state !== 'flung') gor.shown.flat = clock + 0.35; gor.shown.air = g.state === 'flung' && g.t < Heist.RING.air;
     if (inside) { gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1); }
@@ -1683,6 +1722,7 @@ window.HeistUI = (() => {
       const parts = monkeyParts(x.p, T0, dt); for (const [m, model] of parts) draw_(m, model); wear(parts); H.gorilla = H.gorillas[0];
     }
     shown = mine; eyes = view; paint();
+    if (me.state === 'alive' && !kong()) { swell(mine, body); toot(mine, G.p, me.id, lobby ? 1 : 0.35); }
     if (me.state === 'alive') { bananaIn(body, dress(G.p), me); if (view !== 1 && !kong()) gags(mine, body, 1); }
     drawPancakes(dt); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
     /* the pile, loose ones and the hideout */
@@ -1852,7 +1892,7 @@ window.HeistUI = (() => {
   function unstack() {
     const placed = [];
     const shown = [];
-    for (const t of tags.values()) if (t.style.display === 'block') { if (!t._w) { t._w = t.offsetWidth; t._tall = t.offsetHeight; } shown.push({ t, x: t._x || 0, y: t._y || 0, w: t._w, h: t._tall }); }          /* measuring makes the browser lay the page out, so it is done once */
+    for (const t of tags.values()) if (t.style.display === 'block' && !t.classList.contains('yell')) { if (!t._w) { t._w = t.offsetWidth; t._tall = t.offsetHeight; } shown.push({ t, x: t._x || 0, y: t._y || 0, w: t._w, h: t._tall }); }          /* measuring makes the browser lay the page out, so it is done once */
     shown.sort((a, b) => b.y - a.y);
     for (const a of shown) {
       for (let again = true; again;) { again = false; for (const b of placed) if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && a.y > b.y - b.h - 2 && a.y - a.h < b.y) { a.y = b.y - b.h - 3; again = true; } }
@@ -1868,7 +1908,7 @@ window.HeistUI = (() => {
     return (g.state === 'swat' && d < 11 && ahead_ < 1.8) || (g.state === 'grab' && d < 10 && ahead_ < 1.25);
   }
   function frame(dt) { fpsCount++; { const t = performance.now(); if (t - framesAt > 1000) { fps = Math.round(fpsCount * 1000 / Math.max(1, t - framesAt)); fpsCount = 0; framesAt = t; } }
-    if (lobby) { skin(); Music.mood('menu'); lobbyTags(); return; }
+    if (lobby) { skin(); Music.mood('menu'); lobbyTags(); yellTags(); return; }
     const g = H.gorilla, now = performance.now(); skin(); score(dt);
     if (Modes.hiding(H) && started && !inMenu && H.phase === 'play') {
       const left = Math.ceil(Modes.HIDE - H.modeT);
@@ -1904,7 +1944,7 @@ window.HeistUI = (() => {
       if (!Modes.hiding(H)) put(tag('home'), H.home, 7.5, '<b style="color:#8dff9a">⚑ ' + tr('HIDEOUT') + ' ' + Math.round(Math.hypot(H.home[0] - G.p.pos[0], H.home[2] - G.p.pos[2])) + 'm</b>', me.carry);
       if (kong() || (g.target !== me.id && blocked(g.pos, 6, false))) tag('gor').style.display = 'none'; else put(tag('gor'), g.pos, 8.4, '<b style="color:#ff6a4a">' + (g.target === me.id && g.state !== 'guard' ? '‼ ' : '') + esc(g.name === 'GORILLA' ? tr('GORILLA') : g.name + ' · ' + tr('GORILLA')) + '</b>' + working(-1), g.target === me.id);
     }
-    teach(dt); trickTags(now); unstack(); mini(); micButton(); howto();
+    teach(dt); trickTags(now); unstack(); yellTags(); mini(); micButton(); howto();
     if (!Settings.get('lite') || !(slow3++ % 3)) { slots(); belt(); }
     ringBar(); loadout();
     { let chip = '';

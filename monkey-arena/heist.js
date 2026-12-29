@@ -17,7 +17,7 @@ const GKEYS = { cd: { swat: 1.6, slam: 2, grab: 6.4, spin: 9, leap: 8, roar: 28,
 /* he may not camp the bananas: after `stay` seconds in the circle he is blown out of it. The count only starts again
    once he has been outside for `away` seconds. */
 const FAR = 2.45;          /* every blow of his sends a chimp three times as far */
-const RING = { r: 11, stay: 30, away: 3, air: 1.1, land: 31, daze: 0.9 };
+const RING = { r: 11, stay: 15, away: 3, air: 1.1, land: 31, daze: 0.9 };
 /* supply drops: every so often crates fall near the players. Walk into one and its power is yours at once */
 const DROP = { first: 10, every: 20, fall: 1.6, life: 38, near: 9, far: 22, pry: 0.9, smash: 0.7 };          /* pry, smash: how long it takes to get one open */
 const SLOTS = 4, PICK = 15;          /* seconds to choose your two tools */
