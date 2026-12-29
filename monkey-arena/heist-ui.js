@@ -1053,6 +1053,13 @@ window.HeistUI = (() => {
     const b = document.createElement('button'); b.textContent = tr('REPLAY'); b.dataset.replay = '1'; b.addEventListener('click', e => { e.stopPropagation(); startReplay(); }); row.appendChild(b);
   }
   function card(html, button, go) { queueMicrotask(replayButton); el.screen.style.display = 'flex'; el.screen.innerHTML = '<div class="card">' + html + '<div class="row2"><button data-go>' + button + '</button><button data-menu>' + tr('MENU') + '</button></div></div>'; const b = el.screen.querySelector('[data-go]'); if (go) b.addEventListener('click', go); else b.disabled = true; el.screen.querySelector('[data-menu]').addEventListener('click', toMenu); }
+  /* a silly title for each chimp who stood out, one each: most bananas, most smacked, most flattened, never touched */
+  function titles() {
+    const out = new Map(), left = () => H.chimps.filter(c => !c.gone && !out.has(c.id));
+    const give = (name, value, least) => { const best = left().reduce((a, c) => (!a || (least ? value(c) < value(a) : value(c) > value(a)) ? c : a), null); if (best && (least || value(best) > 0)) out.set(best.id, tr(name)); };
+    give('BANANA HERO', c => c.score); give('PUNCHING BAG', c => c.hits); give('PANCAKE', c => c.deaths); give('UNTOUCHABLE', c => c.hits + c.deaths, true);
+    return out;
+  }
   function results() {
     const won = (H.phase === 'won') !== kong(); keepBest();
     if (H.mode && H.mode !== 'double') {
@@ -1060,7 +1067,7 @@ window.HeistUI = (() => {
       const hidden = Modes.hiding(H) ? H.chimps.filter(c => c.state === 'alive') : []; card('<h1 class="' + (H.mode === 'survival' ? 'win' : won ? 'win' : 'lose') + '">' + tr(H.mode === 'survival' ? 'TIME' : won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + line + '</p>' + (hidden.length ? '<p>' + tr('Still hidden: {0}', hidden.map(c => label(c.name)).join(', ')) + '</p>' : '') + earned() + '</div>', tr('AGAIN'), again); if (document.pointerLockElement) document.exitPointerLock(); return;
     }
     card('<h1 class="' + (won ? 'win' : 'lose') + '">' + tr(won ? 'YOU WIN' : 'YOU LOSE') + '</h1><div class="low"><p>' + (kong() ? (won ? tr('You kept your bananas. They got {0}.', H.score) : tr('They took all your bananas.')) : won ? tr('The bananas are yours.') : tr('He kept them: {0} of {1}.', H.score, H.goal)) + ' · ' + tr('Round {0} · wins {1} · losses {2}', round, wins, losses) + '</p><table><tr><th></th><th>' + tr('bananas') + '</th><th>' + tr('smacked') + '</th><th>' + tr('knocked out') + '</th></tr>'
-      + H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + esc(label(c.name)) + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join('') + '</table>' + earned() + '</div>', tr(guest() ? 'WAITING FOR HOST' : 'NEXT ROUND'), guest() ? null : again);
+      + (T_ => H.chimps.map(c => '<tr style="color:' + c.col + '"><td>' + esc(label(c.name)) + (T_.has(c.id) ? ' <small class="title">' + esc(T_.get(c.id)) + '</small>' : '') + '</td><td>' + c.score + '</td><td>' + c.hits + '</td><td>' + c.deaths + '</td></tr>').join(''))(titles()) + '</table>' + earned() + '</div>', tr(guest() ? 'WAITING FOR HOST' : 'NEXT ROUND'), guest() ? null : again);
     if (document.pointerLockElement) document.exitPointerLock();
     if (randoms && !guest()) { const r = round; setTimeout(() => { if (randoms && !inMenu && round === r) again(); }, 12000); }          /* strangers do not wait on anyone's button */
   }

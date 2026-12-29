@@ -1123,6 +1123,9 @@ PLAY HERE|在这里玩|यहाँ खेलो|JUGAR AQUÍ|JOUER ICI|العب 
 BOING!|弹！|बोइंग!|¡BOING!|BOING !|بوينغ!|বোয়িং!|BOING!
 LAST BANANA!|最后一根香蕉！|आख़िरी केला!|¡ÚLTIMO PLÁTANO!|DERNIÈRE BANANE !|آخر موزة!|শেষ কলা!|ÚLTIMA BANANA!
 30 SECONDS!|还剩30秒！|30 सेकंड!|¡30 SEGUNDOS!|30 SECONDES !|30 ثانية!|30 সেকেন্ড!|30 SEGUNDOS!
+BANANA HERO|香蕉英雄|केला हीरो|HÉROE PLATANERO|HÉROS DE LA BANANE|بطل الموز|কলা হিরো|HERÓI DA BANANA
+PUNCHING BAG|人肉沙包|पंचिंग बैग|SACO DE BOXEO|PUNCHING-BALL|كيس الملاكمة|ঘুষির বস্তা|SACO DE PANCADA
+PANCAKE|肉饼|चपाती|TORTITA|CRÊPE|فطيرة|চাপটি|PANQUECA
 YEET!|飞出去啦！|उड़ गए!|¡A VOLAR!|ET HOP !|طِرت!|উড়ে গেলে!|VOOU!
 BONK!|砰！|धप!|¡PUM!|BOUM !|طاخ!|ঠাস!|POW!
 YEETED {0}|把 {0} 扔飞了|{0} को उड़ा दिया|¡{0} SALIÓ VOLANDO!|{0} S'ENVOLE !|طيّرت {0}|{0}-কে উড়িয়ে দিলে|VOCÊ ARREMESSOU {0}
