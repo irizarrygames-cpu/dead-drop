@@ -784,7 +784,7 @@ function landmark(s, th, x, z, y, b, R, L) {
   for (const [sx, sy] of [[1.7, 0.45], [0.45, 1.7], [0.95, 0.95]]) box(0, star, 0, sx, sy, 0.35, [1, 0.86, 0.15], 5);
   const LAMPS = [[1, 0.15, 0.15], [0.2, 0.9, 0.25], [1, 0.85, 0.2], [0.25, 0.55, 1]];
   for (let i = 0; i < 32; i++) { const a = i / 32 * 6.283, q = w + 0.9; const px = clamp(Math.cos(a) * q * 1.5, -q, q), pz = clamp(Math.sin(a) * q * 1.5, -q, q); box(px, 0.9 + Math.sin(i * 1.6) * 0.3, pz, 0.36, 0.36, 0.36, LAMPS[i % 4], 5); }
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5, px = Math.cos(a) * (w + 2), pz = Math.sin(a) * (w + 2), g = (L.keep.push([x + px, z + pz]), Arena.height(L, x + px, z + pz)); const t = 0.8 + R() * 0.6, col = LAMPS[(i + 1) % 4]; s.box([x + px, g + t / 2, z + pz], [t, t, t], col, 0); s.box([x + px, g + t / 2, z + pz], [t + 0.06, t + 0.06, 0.18], [1, 0.95, 0.8], 0); s.box([x + px, g + t + 0.12, z + pz], [0.45, 0.24, 0.2], [1, 0.95, 0.8], 0); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5, px = Math.cos(a) * (w + 2), pz = Math.sin(a) * (w + 2), g = (L.keep.push([x + px, z + pz]), Math.min(...[[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].map(([ax, az]) => Arena.height(L, x + px + ax, z + pz + az)))); const t = 0.8 + R() * 0.6, col = LAMPS[(i + 1) % 4]; s.box([x + px, g + t / 2, z + pz], [t, t, t], col, 0); s.box([x + px, g + t / 2, z + pz], [t + 0.06, t + 0.06, 0.18], [1, 0.95, 0.8], 0); s.box([x + px, g + t + 0.12, z + pz], [0.45, 0.24, 0.2], [1, 0.95, 0.8], 0); }
 }
 /* ---------- the ground, in squares, so a blow redraws only what it broke ---------- */
 const SIDE = 10, SPAN = SIDE * CELL, SQUARES = Math.ceil(N / SIDE);

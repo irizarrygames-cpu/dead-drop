@@ -1162,7 +1162,7 @@ const DENT = { deep: 1.1, most: 1.5 };
 function dent(H, x, z, r, deep) {
   const L = H.L; if (!L.mountain || Math.hypot(x, z) < 19 || Math.hypot(x - H.home[0], z - H.home[2]) < 16) return false;
   L.base = L.base || L.hills.slice();
-  const low = H.crates.concat(H.litter).map(q => q.pos).concat((H.hides || []).map(q => q), (H.props || []).map(q => q)).filter(q => q && Math.hypot((q[0] !== undefined ? q[0] : q.x) - x, (q[2] !== undefined ? q[2] : q.z) - z) < r + 2);
+  const low = H.crates.concat(H.litter).map(q => q.pos).concat((H.hides || []).map(q => q), (H.props || []).map(q => q), H.obs || [], (H.things || []).map(t => t.pos)).filter(q => q && Math.hypot((q[0] !== undefined ? q[0] : q.x) - x, (q[2] !== undefined ? q[2] : q.z) - z) < r + 2);
   const at = q => A.height(L, q[0] !== undefined ? q[0] : q.x, q[2] !== undefined ? q[2] : q.z), was = low.map(at);
   let changed = false;
   for (let j = Math.ceil((z - r + A.HALF) / A.CELL); j <= (z + r + A.HALF) / A.CELL; j++) for (let i = Math.ceil((x - r + A.HALF) / A.CELL); i <= (x + r + A.HALF) / A.CELL; i++) {

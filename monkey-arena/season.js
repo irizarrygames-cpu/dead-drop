@@ -182,19 +182,21 @@ function shrunk(s, x, y, z) {
 /* s: the still things. a and b: two sets of bulbs that take turns to shine. at(x, z): how high the ground is */
 function decorate(still, a, b, at, home, which) {
   const q = which === undefined ? cur : THEMES[which], L = q.lamps, piece = (i, x, y, z) => PIECES[q.deco[i % q.deco.length]](shrunk(still, x, y, z), x, y, z, L);
+  /* on a slope a thing stands on its lowest corner, so no edge of it hangs in the air */
+  const sat = (x, z) => Math.min(at(x, z), at(x - 0.9, z), at(x + 0.9, z), at(x, z - 0.9), at(x, z + 0.9)) - 0.04;
   /* a string of bulbs from pillar to pillar round the pile */
   const post = i => { const r = i * 0.785, x = Math.cos(r) * 15, z = Math.sin(r) * 15; return [x, at(x, z) + 3, z]; };
   for (let i = 0; i < 8; i++) {
     const p = post(i), r = post(i + 1); let last = p;
-    still.limb([p[0], p[1] - 0.9, p[2]], p, 0.07, 0.06, WOOD, 0, 5);
+    still.limb([p[0], p[1] - 3.6, p[2]], p, 0.11, 0.07, WOOD, 0, 6);          /* a whole pole, from under the grass to the wire */
     for (let k = 1; k <= 12; k++) {
       const u = k / 12, pt = [p[0] + (r[0] - p[0]) * u, p[1] + (r[1] - p[1]) * u - Math.sin(u * Math.PI) * 1.1, p[2] + (r[2] - p[2]) * u];
       still.limb(last, pt, 0.025, 0.025, DARK, 0, 4); last = pt;
       if (k < 12) { const col = L[(i * 11 + k) % L.length], on = k % 2 ? a : b, off = k % 2 ? b : a, c = [pt[0], pt[1] - 0.17, pt[2]]; on.blob(c, [0.15, 0.19, 0.15], col, 5, 6, 4); off.blob(c, [0.14, 0.18, 0.14], col.map(v => v * 0.35), 0, 6, 4); }
     }
   }
-  for (let i = 0; i < 6; i++) { const r = i / 6 * 6.283 + 0.4, x = Math.cos(r) * 18.5, z = Math.sin(r) * 18.5; piece(i, x, at(x, z), z); }
-  if (home) for (let i = 0; i < 2; i++) { const x = home[0] + (i ? 4.6 : -4.6), z = home[2] + 1.5; piece(i, x, at(x, z), z); }
+  for (let i = 0; i < 6; i++) { const r = i / 6 * 6.283 + 0.4, x = Math.cos(r) * 18.5, z = Math.sin(r) * 18.5; piece(i, x, sat(x, z), z); }
+  if (home) for (let i = 0; i < 2; i++) { const x = home[0] + (i ? 4.6 : -4.6), z = home[2] + 1.5; piece(i, x, sat(x, z), z); }
 }
 
 /* ---------- what everybody wears on their head this season, unless they picked a hat of their own ---------- */
