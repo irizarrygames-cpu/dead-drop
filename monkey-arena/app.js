@@ -693,7 +693,7 @@ dust = part(s => s.blob([0, 0, 0], [0.16, 0.14, 0.16], [0.66, 0.68, 0.42], 4, 5,
 const BITS = { of: {}, dust, grass: part(s => s.box([0, 0, 0], [0.12, 0.05, 0.2], [0.4, 0.66, 0.14], 4)), stone: part(s => s.box([0, 0, 0], [0.1, 0.1, 0.1], [0.62, 0.7, 0.74], 4)), spark: part(s => s.box([0, 0, 0], [0.06, 0.06, 0.34], [1, 0.86, 0.25], 4)), white: part(s => s.box([0, 0, 0], [0.05, 0.05, 0.6], [0.95, 0.98, 1], 4)) };
 const skid = part(s => s.quad([-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [0.05, 0.1, 0.03], 4));
 const trail = [];
-let rush = 0, shake = 0, roll = 0;
+let rush = 0, shake = 0, roll = 0, punch = 0, punched = 0;
 function tree(s, x, y, z, r, top, leaf, R, crown, kind) {
   const trunk = T.trunk, [G1, G2] = T.leaf; kind = kind || T.tree; const c = crown || s;
   const stem = (ax, ay, az, bx, by, bz, r0, r1, col, k) => s.limb([ax, ay, az], [bx, by, bz], r0, r1, col || trunk, k || 0, 7);
@@ -1381,7 +1381,8 @@ function render(dt, p) {
   const asp = target.w / target.h; fovNow = lerp(fovNow, clamp(1.02 + (speed - 11) * 0.02, 1.02, 1.45), 1 - Math.exp(-7 * dt));
   shake *= Math.exp(-9 * dt); roll = lerp(roll, p.sliding ? -clamp(p.turn, -1, 1) * 0.06 : 0, 1 - Math.exp(-6 * dt));
   const jit = view === 1 || camDist < 1 ? 0 : shake * 0.12 + rush * 0.012; eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
-  const fov = fovNow * (asp < 1 ? 1.3 : 1), flatR = norm(cross(dir, [0, 1, 0])), flatU = cross(flatR, dir), right = add(times(flatR, Math.cos(roll)), times(flatU, Math.sin(roll))), up = cross(right, dir);
+  { const now = performance.now(); punch *= Math.exp(-9 * Math.min(0.1, (now - punched) / 1000)); punched = now; }          /* a big hit kicks the lens out for a moment */
+  const fov = (fovNow + punch) * (asp < 1 ? 1.3 : 1), flatR = norm(cross(dir, [0, 1, 0])), flatU = cross(flatR, dir), right = add(times(flatR, Math.cos(roll)), times(flatU, Math.sin(roll))), up = cross(right, dir);
   const look = new Float32Array([right[0], up[0], -dir[0], 0, right[1], up[1], -dir[1], 0, right[2], up[2], -dir[2], 0, -(right[0] * eye[0] + right[1] * eye[1] + right[2] * eye[2]), -(up[0] * eye[0] + up[1] * eye[1] + up[2] * eye[2]), dir[0] * eye[0] + dir[1] * eye[1] + dir[2] * eye[2], 1]);
   const VP = mul(persp(fov, asp, 0.06, 400), look);
   lastEye = eye; lookingAt(VP);
