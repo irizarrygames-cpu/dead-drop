@@ -120,7 +120,7 @@ window.Menu = (() => {
   const tryOn = key => preview[key] || null;
   const nameOf = n => { if (part_ === 6) return tr(DANCES[n]); if (part_ === 7) return trName(Cosmetics.PETS[n].name); const it = Cosmetics.item(part_, n); if (it) return trName(it.name); const names = OLD_NAMES[part_]; return trName((who === 'chimp' && names.c ? names.c : names.g)[n]); };
   const tierOf = n => { if (part_ === 7) return Cosmetics.PETS[n].tier; const it = Cosmetics.item(part_, n); if (it) return it.tier; const p = Rewards.price(sideKey()[1], part_, n); return p < 200 ? 0 : p < 2000 ? 1 : p < 4000 ? 2 : 3; };
-  function wearIt(n) { const [key] = sideKey(), look = worn(); look[part_] = n; store.set(key, look); delete preview[key]; }
+  function wearIt(n) { const [key] = sideKey(), look = worn(); look[part_] = n; store.set(key, look); delete preview[key]; if (HeistUI.inMenu) HeistUI.celebrate(); }
   function tapItem(n) {
     const [key, side] = sideKey(); picked = n;
     if (Rewards.owns(side, part_, n)) { wearIt(n); beep(900, 1300, 0.07, 'square', 0.05); } else { const look = worn(); look[part_] = n; preview[key] = look; beep(500, 700, 0.06, 'square', 0.04); }
@@ -379,7 +379,7 @@ window.Menu = (() => {
     if (a.startsWith('tab:')) { part_ = +a.slice(4); picked = null; preview = {}; return render(); }
     if (a.startsWith('f:')) { mineOnly = a === 'f:1'; return render(); }
     if (a.startsWith('it:')) { tapItem(+a.slice(3)); return render(); }
-    if (a === 'getit') { const [, side] = sideKey(); if (picked !== null && Rewards.buy(side, part_, picked)) { wearIt(picked); beep(700, 1400, 0.3, 'triangle', 0.1); } else msg = 'Not enough coins yet. Play to earn more.'; return render(); }
+    if (a === 'getit') { const [, side] = sideKey(); if (picked !== null && Rewards.buy(side, part_, picked)) { wearIt(picked); HeistUI.celebrate(true); Music.fx('cheer', 0.6); beep(700, 1400, 0.3, 'triangle', 0.1); } else msg = 'Not enough coins yet. Play to earn more.'; return render(); }
     if (a.startsWith('k:')) { const [, i, d] = a.split(':'), look = worn(); look[+i] = (look[+i] + +d + LOOK_N[+i]) % LOOK_N[+i]; store.set(sideKey()[0], look); return render(); }
     if (a === 'kr') { const [key, side] = sideKey(), look = worn(); for (const k of [0, 1, 2, 3, 4, 7]) { const mine = Array.from({ length: LOOK_N[k] }, (_, n) => n).filter(n => Rewards.owns(side, k, n)); look[k] = mine[Math.random() * mine.length | 0] || 0; } store.set(key, look); preview = {}; picked = null; return render(); }
     if (a === 'locker' || a === 'friends' || a === 'main' || a === 'how' || a === 'account' || a === 'lang') page = a;

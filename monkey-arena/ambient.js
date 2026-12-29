@@ -112,5 +112,57 @@ window.Ambient = (() => {
       }
     }
   }
-  return { draw, WORLDS, get lives() { return lives; }, repopulate() { forL = null; } };
+  /* ---------- now and then the weather does something: a shower, a sand gust, a meteor shower. A few seconds, then clear
+     again. Drawn in a box round the camera, so it is always where you are looking ---------- */
+  /* piece, colour, how many, fall speed, sideways speed, stretch */
+  const SKIES = {
+    jungle: ['drop', [0.62, 0.82, 1], 70, 26, 2, 1],                 /* a warm shower */
+    city: ['drop', [0.66, 0.74, 0.92], 90, 30, 3, 1.1],
+    desert: ['streak', [0.92, 0.72, 0.42], 60, 1.5, 24, 1],          /* a sand gust */
+    canyon: ['streak', [0.84, 0.52, 0.3], 55, 1.5, 21, 1],
+    snow: ['flake', [0.97, 0.98, 1], 90, 6, 9, 1],                   /* a flurry */
+    beach: ['streak', [0.96, 0.98, 1], 24, 0.5, 17, 1],              /* sea wind */
+    volcano: ['ember', [1, 0.48, 0.08], 55, -5, 2.5, 1],             /* the mountain spits: sparks rise */
+    candy: ['sprinkle', [1, 0.4, 0.65], 70, 9, 2, 1],                /* it rains sprinkles */
+    haunted: ['leaf', [0.34, 0.2, 0.36], 45, 4, 8, 1],
+    space: ['meteor', [1, 0.86, 0.5], 14, 16, 30, 1]
+  };
+  const SPRINKLES = [[1, 0.35, 0.55], [0.35, 0.7, 1], [1, 0.85, 0.2], [0.45, 0.9, 0.55]];
+  const bits = new Map();
+  function bit(kind, col) {
+    const key = kind + col.join(); let m = bits.get(key); if (m) return m;
+    m = part(s => {
+      if (kind === 'drop') s.box([0, 0, 0], [0.025, 0.55, 0.025], col, 4);
+      else if (kind === 'streak') s.box([0, 0, 0], [1.3, 0.025, 0.04], col, 4);
+      else if (kind === 'flake') { s.box([0, 0, 0], [0.11, 0.11, 0.11], col, 4); }
+      else if (kind === 'ember') s.box([0, 0, 0], [0.09, 0.09, 0.09], col, 4);
+      else if (kind === 'sprinkle') s.limb([0, -0.13, 0], [0, 0.13, 0], 0.045, 0.045, col, 0, 5);
+      else if (kind === 'leaf') s.box([0, 0, 0], [0.24, 0.025, 0.13], col, 0);
+      else { s.blob([0, 0, 0], [0.35, 0.35, 0.35], col, 4, 7, 5); s.limb([0, 0, 0], [-3.6, 2, 0], 0.22, 0.004, [1, 0.6, 0.2], 4, 5); }
+    });
+    bits.set(key, m); return m;
+  }
+  let clockW = 0, spell = 0, next = 22, drops = [];
+  const noise = i => { const v = Math.sin(i * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };
+  function weather(L, dt, eye) {
+    if (!eye || (window.Settings && (window.Settings.get('lite') || window.Settings.get('low')))) return;
+    clockW += dt; if (spell > 0) spell -= dt; else if ((next -= dt) <= 0) { spell = 9 + Math.random() * 6; next = 35 + Math.random() * 35; }
+    if (spell <= 0) return;
+    const [kind, col, n, fall, side, long] = SKIES[L.theme] || SKIES.jungle, strength = Math.min(1, spell / 2), count = Math.round(n * strength), W = kind === 'meteor' ? 90 : 26, H_ = kind === 'meteor' ? 30 : 18;
+    for (let i = 0; i < count; i++) {
+      const sx = noise(i) * W, sy = noise(i + 500) * H_, sz = noise(i + 900) * W, speed = 0.75 + noise(i + 1300) * 0.5;
+      const wrap = (v, span) => ((v % span) + span) % span - span / 2;
+      const x = eye[0] + wrap(sx + clockW * side * speed - eye[0], W), z = eye[2] + wrap(sz + clockW * side * 0.3 * speed - eye[2], W);
+      const y = (kind === 'meteor' ? 34 : eye[1] - 6) + wrap(sy - clockW * fall * speed, H_) + H_ / 2;
+      if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) < 3.5) continue;          /* never stuck to the glass */
+      const m = bit(kind, kind === 'sprinkle' ? SPRINKLES[i % 4] : col);
+      let at = trans(x, y, z);
+      if (kind === 'streak') at = chain(at, ry(-0.29));
+      else if (kind === 'sprinkle' || kind === 'leaf' || kind === 'flake') at = chain(at, ry(i + clockW * 3), rz(i * 2 + clockW * (kind === 'flake' ? 1 : 5)));
+      else if (kind === 'drop') at = chain(at, rz(side / fall), scale(1, long, 1));
+      else if (kind === 'meteor') at = chain(at, ry(-0.29));
+      draw_(m, at);
+    }
+  }
+  return { draw, weather, WORLDS, SKIES, storm() { spell = 9; }, calm() { spell = 0; next = 22; }, get lives() { return lives; }, repopulate() { forL = null; } };
 })();

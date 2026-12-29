@@ -1038,7 +1038,7 @@ window.HeistUI = (() => {
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
     others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    Music.wind(0); for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; calledLast = false; calledHalf = false; lastTick = 0; flying.length = 0; clouds.length = 0; stars.length = 0; shards.length = 0; later.length = 0; marks_.length = 0; thudded.clear(); freezeT = 0; gWas = ''; gAir = false; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    Ambient.calm(); Music.wind(0); for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; calledLast = false; calledHalf = false; lastTick = 0; flying.length = 0; clouds.length = 0; stars.length = 0; shards.length = 0; later.length = 0; marks_.length = 0; thudded.clear(); freezeT = 0; gWas = ''; gAir = false; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
     camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
@@ -1478,6 +1478,14 @@ window.HeistUI = (() => {
       const name = label(Party.nameOf(id)); if (t.textContent !== name) t.textContent = name; t.style.display = 'block';
       t.style.left = ((VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / w * 0.5 + 0.5) * innerWidth + 'px'; t.style.top = (0.5 - (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / w * 0.5) * innerHeight + 'px';
     }
+  }
+
+  /* something new put on in the locker: a little party round whoever is wearing it (a bigger one if just bought) */
+  function celebrate(big) {
+    if (!inMenu || !menuSet || !H) return; const chimp = Menu.who === 'chimp', who = menuSet.find(a => (chimp ? a.model : a.p.size)); if (!who) return;
+    const p = who.p.pos, B = chimp ? 1 : 2.3, top = [p[0], p[1] + 2.4 * B, p[2] + 1.2];
+    who.shown.stretch = 0.72; who.shown.sv = 0;          /* a happy bounce */
+    chunks(top, 'confetti', big ? 34 : 10, 3 * B, 4 * B, big ? 1.2 : 0.8, big ? 2 : 1.2); if (big) { ringPuff(p, 3 * B, 0.7 * B); chunks(top, 'banana', 8, 4, 9, 0.8); }
   }
 
   /* one tick of the match; false means nothing moved */
@@ -1985,7 +1993,7 @@ window.HeistUI = (() => {
     shown = mine; eyes = view; paint();
     if (me.state === 'alive' && !kong()) { swell(mine, body); toot(mine, G.p, me.id, lobby ? 1 : 0.35); }
     if (me.state === 'alive') { bananaIn(body, dress(G.p), me); if (view !== 1 && !kong()) gags(mine, body, 1); }
-    drawPancakes(dt); if (!lobby && !cine && H.phase === 'play') gorillaShow(dt); drawFx(dt); drawMarks(dt); if (!cine) Ambient.draw(H.L, dt, [H.gorilla.pos, ...H.chimps.filter(c => c.state === 'alive').map(c => (c === me ? G.p.pos : c.G.p.pos)), ...(lobby ? [...lobby.friends.values()].map(f => f.p.pos) : [])]); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
+    drawPancakes(dt); if (!lobby && !cine && H.phase === 'play') gorillaShow(dt); drawFx(dt); drawMarks(dt); if (!cine) Ambient.weather(H.L, dt, camEye); if (!cine) Ambient.draw(H.L, dt, [H.gorilla.pos, ...H.chimps.filter(c => c.state === 'alive').map(c => (c === me ? G.p.pos : c.G.p.pos)), ...(lobby ? [...lobby.friends.values()].map(f => f.p.pos) : [])]); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
     /* the pile, loose ones and the hideout */
     const left = Math.max(3, H.goal + 6 - H.score);
     if (!Modes.hiding(H)) drawHeap(left / (H.goal + 6));
@@ -2246,5 +2254,5 @@ window.HeistUI = (() => {
     if (!H.chimps[watch] || H.chimps[watch].state === 'dead') { const i = H.chimps.findIndex((c, n) => n !== me.id && c.state !== 'dead'); watch = i < 0 ? (me.id + 1) % H.chimps.length : i; }
     const c = H.chimps[watch]; return c.state === 'dead' ? p : Object.assign({}, p, { pos: c.G.p.pos.slice(), vel: c.G.p.vel, grounded: c.G.p.grounded, climbing: false, sliding: false, mantle: null, roll: 0 });
   }
-  return { beginLobby, endLobby, lobbyHear, lobbyGone, get lobby() { return lobby; }, lights, icon, slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => staging() || !!cine || inMenu || kong() || me.state === 'dead' || (!!H && Modes.hiding(H) && Modes.disguised(me)), showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get busy() { return started && !inMenu && !!H && H.phase === 'play'; }, get online() { return online && !inMenu; }, get aiming() { return started && !inMenu && !cine && !voting && !!H && H.phase === 'play' && !(H.hold > 0); }, get foggy() { return !!H && !inMenu && (H.mode === 'blackout' || Features.foggy(H)); }, get dark() { return !!H && !inMenu && H.mode === 'blackout'; }, get H() { return H; }, begin, get started() { return started; } };
+  return { celebrate, beginLobby, endLobby, lobbyHear, lobbyGone, get lobby() { return lobby; }, lights, icon, slow, beginBuild, beginMode, beginCustom, gone, someoneLeft, get hostName() { return Party.gone ? Party.gone.name : ''; }, get hostWasGorilla() { return !!H && !!Party.gone && H.gorilla.name === Party.gone.name; }, ballot, newCast, swatch, paintMe, wearMe, relabel, init, match, step, draw, frame, camera, key, dress, shot, startCinema, hidden: () => staging() || !!cine || inMenu || kong() || me.state === 'dead' || (!!H && Modes.hiding(H) && Modes.disguised(me)), showRoll, startRound, toMenu, beginRoom, leaveRoom, session, say: sayIt, get me() { return me; }, get inMenu() { return inMenu; }, get busy() { return started && !inMenu && !!H && H.phase === 'play'; }, get online() { return online && !inMenu; }, get aiming() { return started && !inMenu && !cine && !voting && !!H && H.phase === 'play' && !(H.hold > 0); }, get foggy() { return !!H && !inMenu && (H.mode === 'blackout' || Features.foggy(H)); }, get dark() { return !!H && !inMenu && H.mode === 'blackout'; }, get H() { return H; }, begin, get started() { return started; } };
 })();
