@@ -62,7 +62,7 @@ window.Ambient = (() => {
       if (few && q.i % 2) continue;
       q.t += dt; const k = q.kind, m = q.m || (q.m = models(k, q.a, q.b)), sky = k === 'asteroid' || k === 'saucer' || k === 'eagle';
       /* someone coming? */
-      if (!sky && q.scared <= 0) for (const p of people) { const dx = q.x - p[0], dz = q.z - p[2], d = Math.hypot(dx, dz); if (d < 7 && Math.abs(q.y - p[1]) < 6) { q.scared = 3.5; q.vx = dx / (d || 1); q.vz = dz / (d || 1); break; } }
+      if (!sky && q.scared <= 0) for (const p of people) { const dx = q.x - p[0], dz = q.z - p[2], d = Math.hypot(dx, dz); if (d < 7 && Math.abs(q.y - p[1]) < 6) { q.scared = 3.5; q.vx = dx / (d || 1); q.vz = dz / (d || 1); if (window.Music) { if (k === 'bird' || k === 'gull' || k === 'pigeon') { window.Music.fx('flap', 0.4); window.Music.fx('chirp', 0.45); } else if (k === 'bat') window.Music.fx('flap', 0.35); else if (k === 'penguin' || k === 'crab') window.Music.fx('squeak', 0.3); } break; } }
       if (q.scared > 0) q.scared -= dt;
       const run = q.scared > 0;
       if (FLY[k]) {

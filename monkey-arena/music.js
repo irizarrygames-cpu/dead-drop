@@ -193,6 +193,13 @@ window.Music = (() => {
     toot(t, v) { const d = 0.22 + Math.random() * 0.22, f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 620; f.Q.value = 9; f.connect(env(t, v * 0.8, 0.015, d, out)); const o = osc('sawtooth', 92 + Math.random() * 45, t, d, f), w = ac.createGain(); w.gain.value = 40; osc('square', 24 + Math.random() * 10, t, d, w); w.connect(o.frequency); o.frequency.linearRampToValueAtTime(60 + Math.random() * 90, t + d); },
     /* ah... ah... CHOO */
     sneeze(t, v) { voice(t, 210, 1, 0.22, v * 1.2, out); voice(t + 0.3, 260, 1, 0.3, v * 1.4, out); hiss(t + 0.85, 0.45, 'bandpass', 2600, 0.7, v * 0.8, out, 0.01); voice(t + 0.85, 180, 0, 0.35, v * 1.3, out, -1); },
+    /* little sounds: a button, a footfall, a stomp, a bird, wings, the last seconds */
+    click(t, v) { osc('square', 760, t, 0.05, env(t, v * 0.18, 0.002, 0.05, out)).frequency.exponentialRampToValueAtTime(1250, t + 0.04); },
+    step(t, v) { hiss(t, 0.045, 'lowpass', 700 + Math.random() * 500, 0.8, v * 0.5, out); },
+    stomp(t, v) { osc('sine', 85, t, 0.22, env(t, v * 0.9, 0.003, 0.22, out)).frequency.exponentialRampToValueAtTime(34, t + 0.18); hiss(t, 0.09, 'lowpass', 420, 0.7, v * 0.45, out); },
+    chirp(t, v) { const base = 2100 + Math.random() * 900; for (let i = 0; i < 3; i++) { const a = t + i * 0.09, o = osc('sine', base, a, 0.07, env(a, v * 0.16, 0.008, 0.07, out)); o.frequency.exponentialRampToValueAtTime(base * (i === 2 ? 0.75 : 1.4), a + 0.06); } },
+    flap(t, v) { for (let i = 0; i < 5; i++) hiss(t + i * 0.075, 0.05, 'bandpass', 900, 0.9, v * (0.5 - i * 0.07), out, 0.012); },
+    tick(t, v) { osc('sine', 1180, t, 0.09, env(t, v * 0.35, 0.002, 0.09, out)); },
     /* sneaky "uh oh" */
     uhoh(t, v) { vibesOut(t, 67, 0.25, v * 0.3); vibesOut(t + 0.2, 61, 0.5, v * 0.3); }
   };
@@ -201,7 +208,7 @@ window.Music = (() => {
   /* one of the noises above; the same one never piles up on itself */
   function fx(name, v) {
     if (!ac || !FX[name] || (v === undefined ? (v = 0.5) : v) < 0.03) return false; const t = ac.currentTime;
-    const gap = name === 'laugh' ? 4 : name === 'cheer' || name === 'aww' || name === 'monkeys' ? 1.4 : 0.14;
+    const gap = name === 'step' || name === 'stomp' ? 0.09 : name === 'chirp' || name === 'flap' ? 0.8 : name === 'laugh' ? 4 : name === 'cheer' || name === 'aww' || name === 'monkeys' ? 1.4 : 0.14;
     if (lately[name] !== undefined && t - lately[name] < gap) return false;
     lately[name] = t; FX[name](t, Math.min(1, v)); return true;
   }

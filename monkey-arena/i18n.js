@@ -1121,6 +1121,8 @@ CHOO!|嚏！|छीं!|¡CHÍS!|TCHOUM !|عطسه!|চ্ছি!|TCHIM!
 You are already playing somewhere else|你已经在别处玩了|तुम पहले से कहीं और खेल रहे हो|Ya estás jugando en otro sitio|Tu joues déjà ailleurs|أنت تلعب في مكان آخر بالفعل|তুমি আগেই অন্য জায়গায় খেলছো|Você já está jogando em outro lugar
 PLAY HERE|在这里玩|यहाँ खेलो|JUGAR AQUÍ|JOUER ICI|العب هنا|এখানে খেলো|JOGAR AQUI
 BOING!|弹！|बोइंग!|¡BOING!|BOING !|بوينغ!|বোয়িং!|BOING!
+LAST BANANA!|最后一根香蕉！|आख़िरी केला!|¡ÚLTIMO PLÁTANO!|DERNIÈRE BANANE !|آخر موزة!|শেষ কলা!|ÚLTIMA BANANA!
+30 SECONDS!|还剩30秒！|30 सेकंड!|¡30 SEGUNDOS!|30 SECONDES !|30 ثانية!|30 সেকেন্ড!|30 SEGUNDOS!
 YEET!|飞出去啦！|उड़ गए!|¡A VOLAR!|ET HOP !|طِرت!|উড়ে গেলে!|VOOU!
 BONK!|砰！|धप!|¡PUM!|BOUM !|طاخ!|ঠাস!|POW!
 YEETED {0}|把 {0} 扔飞了|{0} को उड़ा दिया|¡{0} SALIÓ VOLANDO!|{0} S'ENVOLE !|طيّرت {0}|{0}-কে উড়িয়ে দিলে|VOCÊ ARREMESSOU {0}

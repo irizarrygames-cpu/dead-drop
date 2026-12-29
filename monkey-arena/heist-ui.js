@@ -1038,7 +1038,7 @@ window.HeistUI = (() => {
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
     others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    Music.wind(0); for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; flying.length = 0; clouds.length = 0; stars.length = 0; shards.length = 0; later.length = 0; marks_.length = 0; thudded.clear(); freezeT = 0; gWas = ''; gAir = false; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    Music.wind(0); for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; calledLast = false; calledHalf = false; lastTick = 0; flying.length = 0; clouds.length = 0; stars.length = 0; shards.length = 0; later.length = 0; marks_.length = 0; thudded.clear(); freezeT = 0; gWas = ''; gAir = false; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
     camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
@@ -1334,6 +1334,20 @@ window.HeistUI = (() => {
       const size = B * Math.min(1, k * 7) * Math.min(1, (1 - k) * 4) * 1.05;
       if (size > 0.02) draw_(set[q.shape], chain(trans(at[0] + Math.cos(a) * r * B, at[1] + y * B, at[2] + Math.sin(a) * r * B), ry(q.shape === 'eye' ? Math.atan2(-Math.cos(a), -Math.sin(a)) : Math.atan2(camEye[0] - at[0], camEye[2] - at[2]) + (q.shape === 'coin' || q.shape === 'note' ? q.t * 7 : 0)), rz(q.shape === 'feather' ? Math.sin(q.t * 7 + q.a) * 0.6 : q.shape === 'cog' || q.shape === 'crystal' ? q.t * 4 : 0), scale(size, size, size)));
     }
+  }
+
+  /* ---------- the big moments are called out: the last banana, the last half minute, the last ten seconds ---------- */
+  let calledLast = false, calledHalf = false, lastTick = 0, footBeat = 0;
+  function moments() {
+    const box = $('score'), live = H.phase === 'play' && !(H.hold > 0) && !lobby, left = Math.ceil(H.left);
+    box.classList.toggle('urgent', live && left <= 10 && left > 0);
+    if (!live) return;
+    if (!calledLast && H.goal > 1 && H.score === H.goal - 1 && !Modes.hiding(H)) { calledLast = true; shout('LAST BANANA!'); Music.fx('cheer', 0.5); }
+    if (!calledHalf && left <= 30 && left > 25 && H.modeT > 20) { calledHalf = true; shout('30 SECONDS!'); }
+    if (left <= 10 && left > 0 && left !== lastTick) { lastTick = left; Music.fx('tick', 0.5 + (10 - left) * 0.05); punch = Math.max(punch, 0.02); }
+    /* feet: yours patter, his shake the ground when he is close */
+    const p = G.p, b = Math.floor(p.stride / Math.PI); if (b !== footBeat) { footBeat = b; if (p.grounded && !p.sliding && me.state === 'alive' && Math.hypot(p.vel[0], p.vel[2]) > 3) Music.fx(kong() ? 'stomp' : 'step', kong() ? 0.5 : 0.22); }
+    if (!kong()) { const g = H.gorilla, gb = Math.floor(g.stride / Math.PI); if (gb !== g.heard) { g.heard = gb; const loud = near(g.pos); if (loud > 0.55 && Math.hypot(g.vel[0], g.vel[2]) > 4) Music.fx('stomp', (loud - 0.5) * 1.3); } }
   }
 
   /* ---------- slapstick: stars round a dizzy head, eyes popping out, chimps squashed flat ---------- */
@@ -2149,6 +2163,7 @@ window.HeistUI = (() => {
   }
   function frame(dt) { fpsCount++; { const t = performance.now(); if (t - framesAt > 1000) { fps = Math.round(fpsCount * 1000 / Math.max(1, t - framesAt)); fpsCount = 0; framesAt = t; } }
     if (lobby) { skin(); Music.mood('menu'); lobbyTags(); yellTags(); return; }
+    if (started && !inMenu && !cine) moments(); else $('score').classList.remove('urgent');
     const g = H.gorilla, now = performance.now(); skin(); score(dt);
     if (Modes.hiding(H) && started && !inMenu && H.phase === 'play') {
       const left = Math.ceil(Modes.HIDE - H.modeT);

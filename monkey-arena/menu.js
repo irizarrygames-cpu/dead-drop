@@ -327,7 +327,7 @@ window.Menu = (() => {
   const vibeLabel = () => '♪ ' + T('VIBE: {0}', T(VIBE_NAMES[Music.vibe]));
   function leave() { HeistUI.leaveRoom(); busy = false; msg = ''; }
   async function click(a) {
-    msg = '';
+    msg = ''; Music.fx('click', 0.55);
     if (a === 'random' || a === 'rankfind') { ranked = a === 'rankfind'; fill(); return find(); }
     if (a === 'music') { Music.toggle(); return render(); }
     if (a === 'vibe') { Music.nextVibe(); return render(); }
