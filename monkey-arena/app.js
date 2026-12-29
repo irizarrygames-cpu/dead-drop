@@ -384,7 +384,7 @@ function pose(p, t) {
   const q = { y: HIP, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], spin: 0, roll: 0, headY: 0, twist: 0, bend: 0, w: [0, 0], an: [0, 0], ls: [0.12, 0.12], long: [1, 1], leg: [1, 1], prone: 0 };
   const speed = Math.hypot(p.vel[0], p.vel[2]);
   if (p.held) { q.y = HIP; q.lean = 0.2; q.a = [[2.6 + Math.sin(t * 17) * 0.6, 0.9], [2.6 - Math.sin(t * 17) * 0.6, 0.9]]; q.e = [0.5, 0.5]; q.l = [0.5 + Math.sin(t * 15) * 0.9, 0.5 - Math.sin(t * 15) * 0.9]; q.k = [-1, -1]; }
-  else if (p.hurt > 0 && !p.grounded) { q.spin = t * 11; q.a = [[1.9 + Math.sin(t * 21), 1.3], [1.9 - Math.sin(t * 21), 1.3]]; q.e = [0.6, 0.6]; q.l = [1.1 + Math.sin(t * 19) * 0.7, 1.1 - Math.sin(t * 19) * 0.7]; q.k = [-1.3, -1.3]; }
+  else if (p.hurt > 0 && !p.grounded) { q.spin = t * 11; q.roll = Math.sin(t * 9) * 0.9; q.long = [1.55, 1.55]; q.a = [[1.9 + Math.sin(t * 21), 1.3], [1.9 - Math.sin(t * 21), 1.3]]; q.e = [0.6, 0.6]; q.l = [1.1 + Math.sin(t * 19) * 0.7, 1.1 - Math.sin(t * 19) * 0.7]; q.k = [-1.3, -1.3]; }
   else if (p.roll > 0) {          /* a real tumble: dive onto the hands, curl up and go over one shoulder, come up on the feet */
     const k = 1 - p.roll / M.rollT, turn = clamp((k - 0.1) / 0.76, 0, 1), tuck = Math.min(1, k / 0.2, (1 - k) / 0.22), mixT = (a, b) => a + (b - a) * tuck;
     q.spin = -(turn * 0.6 + turn * turn * (3 - 2 * turn) * 0.4) * 6.283; q.roll = Math.sin(turn * Math.PI) * 0.42;
@@ -618,7 +618,10 @@ function monkeyParts(p, t, dt) {
   }
   /* squash and stretch bounces too */
   const tall = p.grounded || p.climbing || p.mantle ? 1 + (p.roll > 0 ? Math.sin((1 - p.roll / M.rollT) * 6.283) * 0.14 : 0) : clamp(1 + Math.abs(p.vel[1]) * 0.011, 1, 1.22);
-  for (let i = 0; i < steps; i++) { shown.sv = (shown.sv || 0) + ((tall - shown.stretch) * 320 - shown.sv * 15) * h; shown.stretch = clamp(shown.stretch + shown.sv * h, 0.6, 1.4); }
+  for (let i = 0; i < steps; i++) { shown.sv = (shown.sv || 0) + ((tall - shown.stretch) * 320 - shown.sv * 15) * h; shown.stretch = clamp(shown.stretch + shown.sv * h, 0.2, 1.4); }
+  /* cartoon landing: whoever was sent flying splats flat as a pancake, then wobbles back up */
+  if (p.hurt > 0 && !p.grounded && p.vel[1] !== 0) shown.flying = true; else if (shown.flying && p.grounded) { shown.flying = false; shown.flat = t + 0.45; }
+  if (shown.flat > t) { shown.stretch = 0.22; shown.sv = 0; }
   if (Math.hypot(p.vel[0], p.vel[2]) > 0.5 || !p.grounded || p.roll > 0) shown.moved = t;
   if (eyes === 1 && !p.climbing && !p.mantle) shown.face = yaw;          /* first person: your body turns with you */
   else shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-22 * dt));

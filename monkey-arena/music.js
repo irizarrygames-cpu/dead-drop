@@ -1,80 +1,146 @@
 'use strict';
-/* the soundtrack and the animal noises, all played live: nothing is downloaded.
-   four tracks: menu (bouncy), play (driving jungle), chase (the gorilla is on you), final (last minute) */
+/* the soundtrack, the funny noises and the animals, all made live: nothing is downloaded.
+   three vibes (jungle party, stadium hype, sneaky heist) and MIX, which picks one for each moment.
+   moments: menu, locker (chill), play (creeping), chase, final (last minute), podium */
 window.Music = (() => {
   let ac = null, out = null, music = null, echo = null, noise = null, crunch = null, timer = 0;
-  let want = 'menu', now = '', step = 0, at = 0, loops = 0, on = true;
-  try { on = localStorage.getItem('bh_music') !== 'off'; } catch (e) { /* storage blocked */ }
+  let want = 'menu', now = '', style = 'party', step = 0, at = 0, loops = 0, on = true, rest = 0, total = 0, vibe = 'mix';
+  const VIBES = ['mix', 'party', 'stadium', 'heist'];
+  const MIX = { menu: 'party', locker: 'party', play: 'heist', chase: 'stadium', final: 'stadium', podium: 'party' };
+  try { on = localStorage.getItem('bh_music') !== 'off'; const v = localStorage.getItem('bh_vibe'); if (VIBES.includes(v)) vibe = v; } catch (e) { /* storage blocked */ }
   const vol = k => (window.Settings ? window.Settings.get(k) : k === 'sfx' ? 1 : 0.8);
   const loud = () => (on ? 0.5 * vol('music') : 0);
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+  const styleFor = m => (vibe === 'mix' ? MIX[m] || 'party' : vibe);
 
-  function use(context) {
-    if (ac || !context) return; ac = context;
+  function build(context) {
+    ac = context;
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ac.destination);
-    out = ac.createGain(); out.gain.value = vol('sfx'); out.connect(comp);          /* roars and screeches */
+    out = ac.createGain(); out.gain.value = vol('sfx'); out.connect(comp);          /* roars, cheers and bonks */
     music = ac.createGain(); music.gain.value = loud(); music.connect(comp);
     echo = ac.createDelay(1); echo.delayTime.value = 0.23; const back = ac.createGain(), tone = ac.createBiquadFilter(); back.gain.value = 0.2; tone.type = 'lowpass'; tone.frequency.value = 2600; echo.connect(tone); tone.connect(back); back.connect(echo); tone.connect(music);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     crunch = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 256 - 1; crunch[i] = Math.tanh(x * 3.2); }
-    timer = setInterval(schedule, 30);
   }
+  function use(context) { if (ac || !context) return; build(context); timer = setInterval(schedule, 30); }
 
   /* ---------- instruments ---------- */
-  function env(t, peak, attack, dur, to) { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur); g.connect(to || music); return g; }
+  function env(t, peak, attack, dur, to) { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(Math.max(0.0002, peak), t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + Math.max(dur, attack + 0.01)); g.connect(to || music); return g; }
   function osc(type, f, t, dur, to, detune) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (detune) o.detune.value = detune; o.connect(to); o.start(t); o.stop(t + dur + 0.05); return o; }
-  function hiss(t, dur, type, f, q, peak, to) { const s = ac.createBufferSource(), flt = ac.createBiquadFilter(); s.buffer = noise; flt.type = type; flt.frequency.value = f; flt.Q.value = q; s.connect(flt); flt.connect(env(t, peak, 0.002, dur, to)); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02); return flt; }
+  function hiss(t, dur, type, f, q, peak, to, attack) { const s = ac.createBufferSource(), flt = ac.createBiquadFilter(); s.buffer = noise; s.loop = dur > 0.45; flt.type = type; flt.frequency.value = f; flt.Q.value = q; s.connect(flt); flt.connect(env(t, peak, attack || 0.002, dur, to)); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02); return flt; }
   const kick = (t, v) => { const g = env(t, v, 0.002, 0.22); osc('sine', 150, t, 0.22, g).frequency.exponentialRampToValueAtTime(42, t + 0.14); hiss(t, 0.02, 'lowpass', 2200, 0.7, v * 0.4); };
   const snare = (t, v) => { hiss(t, 0.16, 'bandpass', 1900, 0.8, v); osc('triangle', 220, t, 0.1, env(t, v * 0.7, 0.002, 0.1)).frequency.exponentialRampToValueAtTime(130, t + 0.09); };
   const hat = (t, v, open) => hiss(t, open ? 0.16 : 0.035, 'highpass', 7500, 0.7, v);
+  const shaker = (t, v) => hiss(t, 0.06, 'bandpass', 6200, 1.4, v, null, 0.02);
   const bongo = (t, v, f) => { osc('sine', f, t, 0.14, env(t, v, 0.002, 0.14)).frequency.exponentialRampToValueAtTime(f * 0.72, t + 0.12); };
   const crash = (t, v) => hiss(t, 0.9, 'highpass', 4200, 0.5, v);
+  const clap = (t, v, to) => { for (let i = 0; i < 3; i++) hiss(t + i * 0.011, i === 2 ? 0.13 : 0.02, 'bandpass', 1500, 0.9, v, to); };
+  const snap = (t, v) => { hiss(t, 0.05, 'bandpass', 2600, 4, v); osc('sine', 1800, t, 0.03, env(t, v * 0.25, 0.001, 0.03)); };
+  const marimba = (t, n, dur, v) => { const g = env(t, v, 0.003, dur); g.connect(echo); osc('sine', hz(n), t, dur, g); osc('sine', hz(n) * 4, t, 0.05, env(t, v * 0.35, 0.001, 0.05)); };
+  const vibes = (t, n, dur, v) => { const g = env(t, v, 0.006, dur), shake = ac.createGain(), depth = ac.createGain(); g.connect(echo); shake.gain.value = 0.75; depth.gain.value = 0.25; osc('sine', 6, t, dur, depth); depth.connect(shake.gain); shake.connect(g); osc('sine', hz(n), t, dur, shake); osc('triangle', hz(n + 12), t, dur * 0.4, env(t, v * 0.18, 0.004, dur * 0.4)); };
+  const round = (t, n, dur, v) => { const g = env(t, v, 0.008, dur); osc('triangle', hz(n), t, dur, g); osc('sine', hz(n - 12), t, dur, g); };
   function bass(t, n, dur, v) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 6; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(220, t + dur); f.connect(env(t, v, 0.005, dur)); osc('sawtooth', hz(n), t, dur, f); osc('square', hz(n - 12), t, dur, f); }
   function lead(t, n, dur, v) {
     const g = env(t, v, 0.008, dur), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3800; f.connect(g); g.connect(echo);
     for (const d of [-9, 9]) { const o = osc('square', hz(n), t, dur, f, d); o.frequency.setValueAtTime(hz(n - 1), t); o.frequency.exponentialRampToValueAtTime(hz(n), t + 0.03); }
   }
   function stab(t, notes, dur, v) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(500, t + dur); f.connect(env(t, v, 0.01, dur)); for (const n of notes) for (const d of [-7, 7]) osc('sawtooth', hz(n), t, dur, f, d); }
-
-  /* ---------- the songs: 16 steps to the bar, four chords, two tunes that take turns ---------- */
-  const CHORDS = [[45, [57, 60, 64]], [41, [57, 60, 65]], [48, [55, 60, 64]], [43, [55, 59, 62]]];          /* A minor, F, C, G */
-  const _ = 0;
-  const TUNE_A = [[69, _, _, 72, _, _, 76, _, 74, _, 72, _, 69, _, _, _], [69, _, _, 72, _, _, 77, _, 76, _, 72, _, 74, _, _, _], [76, _, 76, _, 79, _, 76, _, 74, _, 72, _, 74, _, 76, _], [74, _, _, 71, _, _, 67, _, 71, _, 74, _, 76, 74, 71, _]];
-  const TUNE_B = [[81, _, 79, 76, _, _, 79, _, 81, _, _, 84, _, 81, _, _], [81, _, 77, 72, _, _, 77, _, 81, _, 79, _, 77, _, 76, _], [79, _, 76, 72, _, 76, _, 79, 84, _, 83, _, 79, _, 76, _], [83, _, _, 79, _, 74, _, 79, 83, _, 86, _, 83, 81, 79, _]];
-  const SONGS = {
-    menu: { bpm: 112, up: 0 }, play: { bpm: 134, up: 0 }, chase: { bpm: 152, up: 2 }, final: { bpm: 164, up: 3 }
-  };
-  function playStep(t, i) {
-    const bar = i >> 4 & 3, s = i & 15, song = SONGS[now], [root, chord] = CHORDS[bar], up = song.up, sec = loops % 4, spb = 60 / song.bpm / 4;
-    const tune = sec % 2 ? TUNE_B : TUNE_A, note = tune[bar][s];
-    /* the echo answers in time with the song, never against it */
-    echo.delayTime.setValueAtTime(spb * 3, t);
-    if (s === 0 && bar === 0) crash(t, 0.05);
-    if (window.Season && window.Season.id === 'winter' && (s === 4 || s === 12)) hiss(t, 0.12, 'bandpass', 8200, 9, 0.11);          /* sleigh bells, together with the backbeat */
-    if (now === 'menu') {
-      if (s === 0 || s === 8) kick(t, 0.36); if (s === 4 || s === 12) snare(t, 0.09); if (s % 4 === 2) hat(t, 0.05);
-      if (s === 0 || s === 6 || s === 8) bass(t, root + (s === 6 ? 7 : 0), spb * 3, 0.15);
-      if (s === 0) stab(t, chord, spb * 8, 0.022);
-      if (note && sec % 2) lead(t, note - 12, spb * 2.4, 0.045);
-      return;
-    }
-    const hot = now !== 'play';
-    if (s % 4 === 0) kick(t, 0.46);
-    if (s === 4 || s === 12) snare(t, 0.2);
-    if (s % 4 === 2 || (hot && s % 2 === 0) || (now === 'final' && s % 2)) hat(t, s % 4 === 2 ? 0.1 : 0.045);
-    if (s % 4 === 2) bass(t, root + up + (s === 14 ? 7 : 0), spb * 1.8, 0.17);          /* between the kicks, never on top of them */
-    if (s === 0) stab(t, chord.map(n => n + up), spb * (hot ? 4 : 6), 0.025);
-    if (note) lead(t, note + up, spb * (tune[bar][s + 1] ? 1.1 : 2.4), 0.07);
+  /* a little singing mouth: monkeys and football crowds. open 0 is "ooh", 1 is "aah" */
+  function voice(t, f0, open, dur, v, to, bend) {
+    const g = env(t, v, 0.03, dur, to), a = ac.createBiquadFilter(), b = ac.createBiquadFilter();
+    a.type = b.type = 'bandpass'; a.frequency.value = open ? 800 : 380; b.frequency.value = open ? 1250 : 850; a.Q.value = 4; b.Q.value = 5; a.connect(g); b.connect(g);
+    const o = osc('sawtooth', f0 * (bend < 0 ? 1.15 : 0.88), t, dur, a); o.connect(b); o.frequency.exponentialRampToValueAtTime(f0 * (bend < 0 ? 0.85 : 1.08), t + dur * 0.7);
   }
+  const oohah = (t, v, to) => { voice(t, 430, 0, 0.14, v, to); voice(t + 0.19, 620, 1, 0.2, v * 1.15, to); };
+
+  /* ---------- the songs: 16 steps to the bar, four bars, two tunes that take turns ---------- */
+  const _ = 0;
+  const SET = {
+    /* C, F, G, C: the silly one you hum afterwards */
+    party: {
+      chords: [[48, [60, 64, 67]], [41, [60, 65, 69]], [43, [59, 62, 67]], [48, [60, 64, 67]]],
+      a: [[76, _, 79, _, 76, _, 72, _, _, _, 74, _, 76, _, _, _], [77, _, 81, _, 77, _, 72, _, _, _, 74, _, 77, _, _, _], [79, _, 79, 81, _, _, 79, _, 74, _, 71, _, 74, _, 79, _], [76, _, 74, _, 72, _, _, _, 67, _, 72, _, _, _, _, _]],
+      b: [[84, _, _, 79, _, _, 76, _, 79, _, 84, _, _, _, 79, _], [81, _, _, 77, _, _, 72, _, 77, _, 81, _, _, _, 77, _], [83, _, 81, _, 79, _, 77, _, 76, _, 74, _, 71, _, 74, _], [72, _, _, 76, _, _, 79, _, 84, _, _, _, _, _, _, _]],
+      bpm: { menu: 116, locker: 92, play: 120, chase: 150, final: 164, podium: 128 }
+    },
+    /* A minor, F, C, G: the whole stadium sings */
+    stadium: {
+      chords: [[45, [57, 60, 64]], [41, [57, 60, 65]], [48, [55, 60, 64]], [43, [55, 59, 62]]],
+      a: [[69, _, _, _, _, _, 72, _, 76, _, _, _, 74, _, 72, _], [72, _, _, _, _, _, 69, _, 65, _, _, _, 69, _, _, _], [76, _, _, _, _, _, 79, _, 76, _, _, _, 72, _, 74, _], [74, _, _, _, 71, _, _, _, 67, _, 71, _, 74, _, _, _]],
+      b: [[81, _, 81, _, _, _, 79, _, 76, _, _, _, 79, _, _, _], [77, _, 77, _, _, _, 76, _, 72, _, _, _, 76, _, _, _], [79, _, 79, _, _, _, 76, _, 79, _, 84, _, _, _, 83, _], [83, _, _, _, 79, _, _, _, 74, _, 79, _, 83, _, 86, _]],
+      bpm: { menu: 108, locker: 92, play: 122, chase: 140, final: 150, podium: 126 }
+    },
+    /* E minor with a sly step down: tiptoes and a trench coat */
+    heist: {
+      chords: [[40, [55, 59, 64]], [40, [55, 59, 64]], [48, [55, 60, 64]], [47, [54, 57, 63]]],
+      a: [[64, _, _, _, 67, _, 69, _, 70, _, 71, _, _, _, _, _], [_, _, 74, _, 71, _, _, _, 67, _, 64, _, _, _, _, _], [72, _, _, _, 71, _, 67, _, 64, _, _, _, 67, _, _, _], [71, _, _, 69, _, _, 66, _, 63, _, _, _, _, _, _, _]],
+      b: [[76, _, _, 75, _, _, 74, _, _, _, 71, _, _, _, _, _], [76, _, 79, _, 76, _, _, _, 71, _, _, _, 67, _, _, _], [79, _, _, 78, _, _, 76, _, _, _, 72, _, 76, _, _, _], [75, _, _, _, 78, _, _, _, 81, _, 78, _, 75, _, 71, _]],
+      bpm: { menu: 104, locker: 88, play: 112, chase: 150, final: 162, podium: 118 }
+    }
+  };
+  const RANK = { menu: 0, locker: 0, podium: 0, play: 1, chase: 2, final: 3 };
+  function playStep(t, i) {
+    const bar = i >> 4 & 3, s = i & 15, set = SET[style], [root, chord] = set.chords[bar], sec = loops % 4, spb = 60 / set.bpm[now] / 4;
+    const up = now === 'chase' ? 2 : now === 'final' ? 3 : 0, hot = up > 0, calm = now === 'locker', tune = sec % 2 ? set.b : set.a, note = tune[bar][s];
+    const long = tune[bar][s + 1] === 0 && tune[bar][s + 2] === 0;
+    echo.delayTime.setValueAtTime(spb * 3, t);          /* the echo answers in time with the song, never against it */
+    if (s === 0 && bar === 0 && !calm) crash(t, 0.04);
+    if (window.Season && window.Season.id === 'winter' && (s === 4 || s === 12)) hiss(t, 0.12, 'bandpass', 8200, 9, 0.08);          /* sleigh bells */
+    if (style === 'party') {
+      if (s % 2 === 0) shaker(t, (s % 4 === 2 ? 0.1 : 0.05) * (calm ? 0.5 : 1));
+      else if (hot) shaker(t, 0.05);
+      if (s === 0 || s === 8 || (!calm && (s === 6 || (hot && s % 4 === 0)))) kick(t, calm ? 0.28 : 0.44);
+      if (!calm && (s === 4 || s === 12)) clap(t, 0.13);
+      /* the bongos */
+      const hit = [3, 7, 10, 11, 14].indexOf(s); if (hit >= 0) bongo(t, calm ? 0.09 : 0.2, [300, 230, 340, 300, 230][hit]);
+      if (s === 0 || s === 6 || s === 8 || s === 14) round(t, root + up + (s === 6 ? 7 : s === 14 ? 12 : 0) - 0, spb * (s === 0 || s === 8 ? 3 : 1.6), 0.19);
+      if (s % 8 === 4 && !calm) stab(t, chord.map(n => n + up), spb * 1.5, 0.018);
+      if (note && (!calm || sec % 2 === 0)) marimba(t, note + up - (calm ? 12 : 0), spb * (long ? 4 : 2), calm ? 0.11 : 0.17);
+      if (note && hot) lead(t, note + up - 12, spb * 1.5, 0.028);
+      /* the monkeys answer on the beat */
+      if ((now === 'menu' || now === 'podium') && bar === 3 && s === 8) oohah(t, 0.11, music);
+      if (now === 'podium' && bar === 1 && s === 12) oohah(t, 0.09, music);
+    } else if (style === 'stadium') {
+      if (s % 4 === 0 && (!calm || s % 8 === 0)) kick(t, calm ? 0.32 : 0.55);
+      if (s === 4 || s === 12) { if (calm) snare(t, 0.06); else { clap(t, 0.2); snare(t, 0.12); } }
+      if (!calm && (s % 4 === 2 || (hot && s % 2 === 0))) hat(t, s % 4 === 2 ? 0.08 : 0.04, s === 14);
+      if (s % 4 === 2) bass(t, root + up, spb * 1.8, calm ? 0.1 : 0.17);
+      if (s === 0) stab(t, chord.map(n => n + up), spb * (calm ? 8 : hot ? 5 : 7), calm ? 0.016 : 0.032);
+      if (note && !calm) { voice(t, hz(note + up - 12), 1, spb * (long ? 5 : 2.2), 0.085, music); voice(t + 0.015, hz(note + up - 12) * 1.006, 0, spb * (long ? 5 : 2.2), 0.06, music); if (sec % 2 || hot) lead(t, note + up, spb * (long ? 3 : 1.4), 0.04); }
+      else if (note && sec % 2) vibes(t, note - 12, spb * 4, 0.07);
+      if (s === 0 && bar === 0 && !calm) hiss(t, spb * 56, 'bandpass', 900, 0.6, now === 'menu' ? 0.022 : 0.03, null, spb * 20);          /* the crowd swells */
+    } else {
+      /* swung: the off beats come late */
+      const late = s % 4 === 2 ? spb * 0.6 : 0, x = t + late;
+      if (s % 2 === 0) hat(x, (s % 4 === 0 ? 0.035 : 0.022) * (calm ? 0.6 : 1));
+      if (s === 4 || s === 12) snap(t, calm ? 0.09 : 0.2);
+      if (s === 0 || (hot && s % 4 === 0)) kick(t, hot ? 0.42 : 0.22);
+      if (hot && (s === 4 || s === 12)) snare(t, 0.15);
+      /* a walking bass: root, third, fifth, then a half step into the next chord */
+      if (s % 4 === 0) { const nxt = set.chords[(bar + 1) % 4][0]; round(t, root + up + [0, bar === 2 ? 4 : 3, 7, nxt - root + 1][s / 4], spb * 3, calm ? 0.13 : 0.22); }
+      if (s === 6 && !calm && bar % 2) stab(x, chord.map(n => n + up), spb, 0.02);
+      if (note) { if (hot) { stab(x, [note + up - 12, note + up], spb * (long ? 4 : 1.6), 0.04); } vibes(x, note + up, spb * (long ? 6 : 3), calm ? 0.08 : 0.13); }
+      if (now === 'play' && bar === 3 && s === 14 && sec % 2) bongo(t, 0.14, 520);
+    }
+  }
+  function begin() { style = styleFor(now); step = 0; loops = 0; }
   function schedule() {
     if (!ac || ac.state !== 'running') return;
-    if (!on || document.hidden || !want) { now = ''; return; }
-    if (!now || at < ac.currentTime - 0.2) { now = want; step = 0; loops = 0; at = ac.currentTime + 0.05; }
+    if (!on || document.hidden || !want || ac.currentTime < rest) { now = ''; return; }
+    if (!now || at < ac.currentTime - 0.2) { now = want; begin(); at = ac.currentTime + 0.05; }
     while (at < ac.currentTime + 0.16) {
-      /* a new mood comes in on the next beat, so it never stumbles */
-      if (want !== now && step % 4 === 0) { const rank = { menu: 0, play: 1, chase: 2, final: 3 }; if (rank[want] > rank[now]) { crash(at, 0.14); kick(at, 0.6); } now = want; if (now === 'menu') { step = 0; loops = 0; } }
-      playStep(at, step); at += 60 / SONGS[now].bpm / 4; step = (step + 1) % 64; if (!step) loops++;
+      /* a new mood comes in on the next beat, so it never stumbles; a new vibe starts its tune from the top */
+      if ((want !== now || styleFor(want) !== style) && step % 4 === 0) {
+        if (RANK[want] > RANK[now]) { crash(at, 0.12); kick(at, 0.6); }
+        now = want; if (styleFor(now) !== style || RANK[now] === 0) begin();
+      }
+      playStep(at, step); at += 60 / SET[style].bpm[now] / 4; total++; step = (step + 1) % 64; if (!step) loops++;
     }
+  }
+  /* where the music is, in beats, so the menu can dance to it */
+  function beat() {
+    if (ac && ac.state === 'running' && now && on) return total / 4 - Math.max(0, at - ac.currentTime) * SET[style].bpm[now] / 60;
+    return performance.now() / 1000 * 116 / 60;
   }
   /* the end of a round; the song rests while it plays. A win is one of three fanfares, with a drum roll, fireworks and clapping */
   const FANFARES = [
@@ -84,7 +150,7 @@ window.Music = (() => {
   ];
   let last = -1;
   function jingle(won) {
-    want = ''; now = ''; if (!ac || !on) return; const t = ac.currentTime + 0.05;
+    now = ''; if (!ac || !on) return; const t = ac.currentTime + 0.05; rest = t + (won ? 4.6 : 2.6);
     if (!won) { for (const [n, d] of [[64, 0], [63, 0.3], [62, 0.6], [57, 0.95]]) { lead(t + d, n, 0.45, 0.14); bass(t + d, n - 24, 0.3, 0.16); } stab(t + 0.95, [45, 48, 52], 1.6, 0.09); kick(t + 0.95, 0.6); return; }
     last = (last + 1 + (Math.random() * (FANFARES.length - 1) | 0)) % FANFARES.length;          /* never the same one twice running */
     const f = FANFARES[last];
@@ -103,6 +169,39 @@ window.Music = (() => {
     hiss(t + 0.3, 0.5, 'lowpass', 900, 0.7, 0.3, out);
     for (let i = 0; i < 12; i++) hiss(t + 0.38 + Math.random() * 0.45, 0.02, 'highpass', 3500, 0.8, 0.1, out);
   }
+
+  /* ---------- funny noises ---------- */
+  const FX = {
+    /* a hollow wooden head and a thud */
+    bonk(t, v) { osc('sine', 520, t, 0.16, env(t, v * 0.9, 0.001, 0.16, out)).frequency.exponentialRampToValueAtTime(230, t + 0.07); osc('square', 190, t, 0.09, env(t, v * 0.25, 0.001, 0.09, out)).frequency.exponentialRampToValueAtTime(70, t + 0.08); hiss(t, 0.04, 'lowpass', 1400, 0.8, v * 0.6, out); },
+    /* slide whistle: up you go... and down */
+    whistle(t, v) { const g = env(t, v * 0.3, 0.05, 1.3, out), o = osc('sine', 450, t, 1.3, g), w = ac.createGain(); w.gain.value = 18; osc('sine', 9, t, 1.3, w); w.connect(o.frequency); o.frequency.exponentialRampToValueAtTime(1900, t + 0.55); o.frequency.exponentialRampToValueAtTime(380, t + 1.3); },
+    fall(t, v) { osc('sine', 1600, t, 0.8, env(t, v * 0.28, 0.03, 0.8, out)).frequency.exponentialRampToValueAtTime(220, t + 0.8); },
+    boing(t, v) { const o = osc('triangle', 130, t, 0.55, env(t, v * 0.6, 0.005, 0.55, out)), w = ac.createGain(); w.gain.setValueAtTime(90, t); w.gain.exponentialRampToValueAtTime(4, t + 0.5); osc('sine', 17, t, 0.55, w); w.connect(o.frequency); o.frequency.linearRampToValueAtTime(330, t + 0.4); },
+    squeak(t, v) { for (let i = 0; i < 2; i++) { const a = t + i * 0.1, o = osc('square', 1500, a, 0.08, env(a, v * 0.12, 0.004, 0.08, out)); o.frequency.exponentialRampToValueAtTime(2500, a + 0.04); o.frequency.exponentialRampToValueAtTime(1700, a + 0.08); } },
+    /* the big guy finds it very funny: HO HO HO ho ho */
+    laugh(t, v) { for (let i = 0; i < 6; i++) { const a = t + i * 0.17, f = 150 - i * 9; voice(a, f, 1, 0.13, v * 1.5, out, -1); osc('sawtooth', f * 0.5, a, 0.11, env(a, v * 0.18, 0.01, 0.11, out)); } },
+    cheer(t, v) {
+      hiss(t, 1.9, 'bandpass', 1100, 0.55, v * 0.4, out, 0.35); hiss(t, 1.5, 'bandpass', 2400, 0.8, v * 0.16, out, 0.45);
+      for (let i = 0; i < 9; i++) voice(t + Math.random() * 0.35, 190 + Math.random() * 260, 1, 0.6 + Math.random() * 0.7, v * 0.16, out);
+      for (let i = 0; i < 24; i++) hiss(t + 0.2 + Math.random() * 1.3, 0.025, 'bandpass', 1400 + Math.random() * 1400, 1.2, v * 0.14, out);
+    },
+    aww(t, v) { for (let i = 0; i < 8; i++) voice(t + Math.random() * 0.12, 170 + Math.random() * 190, 0, 0.9, v * 0.2, out, -1); hiss(t, 0.9, 'bandpass', 600, 0.7, v * 0.18, out, 0.2); },
+    monkeys(t, v) { for (let i = 0; i < 4; i++) oohah(t + i * 0.16 + Math.random() * 0.08, v * (0.2 + Math.random() * 0.1), out); },
+    /* sneaky "uh oh" */
+    uhoh(t, v) { vibesOut(t, 67, 0.25, v * 0.3); vibesOut(t + 0.2, 61, 0.5, v * 0.3); }
+  };
+  function vibesOut(t, n, dur, v) { const g = env(t, v, 0.006, dur, out); osc('sine', hz(n), t, dur, g); osc('triangle', hz(n), t, dur, g); }
+  const lately = {};
+  /* one of the noises above; the same one never piles up on itself */
+  function fx(name, v) {
+    if (!ac || !FX[name] || (v === undefined ? (v = 0.5) : v) < 0.03) return false; const t = ac.currentTime;
+    const gap = name === 'laugh' ? 4 : name === 'cheer' || name === 'aww' || name === 'monkeys' ? 1.4 : 0.14;
+    if (lately[name] !== undefined && t - lately[name] < gap) return false;
+    lately[name] = t; FX[name](t, Math.min(1, v)); return true;
+  }
+  /* a happy noise that suits the vibe */
+  function hooray(v) { const s = styleFor(now === 'menu' || !now ? 'chase' : now); return s === 'stadium' ? fx('cheer', v) : fx('monkeys', v); }
 
   /* ---------- animals ---------- */
   /* a gorilla's roar: a rough low voice through a wide open mouth, with breath on top. size 0..1 */
@@ -128,10 +227,20 @@ window.Music = (() => {
   /* fists on the chest: hollow knocks */
   function drum(vol, n) { if (!ac || vol < 0.02) return; for (let i = 0; i < (n || 6); i++) { const t = ac.currentTime + i * 0.11; osc('sine', i % 2 ? 165 : 190, t, 0.12, env(t, vol * 0.6, 0.002, 0.12, out)).frequency.exponentialRampToValueAtTime(70, t + 0.1); hiss(t, 0.03, 'bandpass', 700, 1, vol * 0.25, out); } }
 
+  /* for the tests: plays a mood (or a noise) into an offline context and hands back the sound */
+  async function render(context, v, mood, secs, noiseName) {
+    const keep = [ac, out, music, echo, noise, crunch, vibe, now, style, step, loops]; build(context); vibe = v; now = mood; begin();
+    if (noiseName) FX[noiseName](0.02, 0.8); else for (let t = 0.02; t < secs - 0.1; t += 60 / SET[style].bpm[now] / 4) { playStep(t, step); step = (step + 1) % 64; if (!step) loops++; }
+    [ac, out, music, echo, noise, crunch, vibe, now, style, step, loops] = keep;
+    return context.startRendering();
+  }
+
   return {
-    use, roar, screech, drum, jingle, mood: m => { want = m; },
+    use, roar, screech, drum, jingle, fx, hooray, beat, render, VIBES, mood: m => { want = m; },
+    get vibe() { return vibe; }, set vibe(v) { if (!VIBES.includes(v)) return; vibe = v; try { localStorage.setItem('bh_vibe', v); } catch (e) { /* storage blocked */ } },
+    nextVibe() { this.vibe = VIBES[(VIBES.indexOf(vibe) + 1) % VIBES.length]; return vibe; },
     volume() { if (!ac) return; music.gain.setValueAtTime(loud(), ac.currentTime); out.gain.setValueAtTime(vol('sfx'), ac.currentTime); },
-    get on() { return on; }, get playing() { return now; }, get wanted() { return want; },
+    get on() { return on; }, get playing() { return now; }, get style() { return style; }, get wanted() { return want; },
     toggle() { on = !on; try { localStorage.setItem('bh_music', on ? 'on' : 'off'); } catch (e) { /* storage blocked */ } if (music) { music.gain.cancelScheduledValues(ac.currentTime); music.gain.setValueAtTime(loud(), ac.currentTime); } return on; }
   };
 })();

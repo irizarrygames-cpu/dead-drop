@@ -1082,6 +1082,31 @@ COLOUR|颜色|रंग|COLOR|COULEUR|لون|রং|COR
 EYES|眼睛|आँखें|OJOS|YEUX|عيون|চোখ|OLHOS
 BARE|原样|सादा|NORMAL|NATUREL|عادي|সাধারণ|NATURAL
 NOTHING|无|कुछ नहीं|NADA|RIEN|لا شيء|কিছু না|NADA
+VIBE: {0}|气氛：{0}|माहौल: {0}|AMBIENTE: {0}|AMBIANCE : {0}|الأجواء: {0}|আমেজ: {0}|CLIMA: {0}
+MIX|混合|मिक्स|MEZCLA|MÉLANGE|مزيج|মিক্স|MISTURA
+JUNGLE PARTY|丛林派对|जंगल पार्टी|FIESTA EN LA SELVA|FÊTE DANS LA JUNGLE|حفلة الغابة|জঙ্গল পার্টি|FESTA NA SELVA
+STADIUM HYPE|球场狂热|स्टेडियम जोश|FIEBRE DEL ESTADIO|FOLIE DU STADE|حماس الملعب|স্টেডিয়াম উন্মাদনা|GALERA DO ESTÁDIO
+SNEAKY HEIST|偷偷劫案|चुपके से चोरी|GOLPE SIGILOSO|CASSE FURTIF|سرقة خفية|চুপিচুপি চুরি|ASSALTO NA SURDINA
+YOINK!|顺走啦！|झपट लिया!|¡MÍA!|CHIPÉ !|خطفتها!|ছোঁ মেরে নিলাম!|PEGUEI!
+HOME RUN!|全垒打！|होम रन!|¡JONRÓN!|HOME RUN !|ضربة ساحقة!|হোম রান!|HOME RUN!
+OOPS!|哎呀！|उफ़!|¡UY!|OUPS !|أوبس!|এই রে!|OPA!
+HE'S MAD!|他气疯了！|वह भड़क गया!|¡SE ENFADÓ!|IL EST FURAX !|لقد غضب!|ও খেপে গেছে!|ELE PIROU!
+GOTCHA!|抓到啦！|पकड़ लिया!|¡TE TENGO!|JE T'AI EU !|أمسكتك!|ধরেছি!|TE PEGUEI!
+SPLAT!|啪叽！|चपट!|¡PLAF!|SPLATCH !|طراخ!|থ্যাপ!|PLOFT!
+TO THE MOON!|飞上月球！|चाँद तक!|¡A LA LUNA!|JUSQU'À LA LUNE !|إلى القمر!|সোজা চাঁদে!|RUMO À LUA!
+BANANA-RAMA!|香蕉大丰收！|केला धमाल!|¡BANANAZO!|BANANE-TASTIQUE !|يا موز يا موز!|কলার ধামাকা!|BANANADA!
+CHAMPIONS!|冠军！|चैंपियन!|¡CAMPEONES!|CHAMPIONS !|أبطال!|চ্যাম্পিয়ন!|CAMPEÕES!
+TEAM COLOUR|队伍颜色|टीम का रंग|COLOR DEL EQUIPO|COULEUR D'ÉQUIPE|لون الفريق|দলের রং|COR DO TIME
+RED EYES|红眼|लाल आँखें|OJOS ROJOS|YEUX ROUGES|عيون حمراء|লাল চোখ|OLHOS VERMELHOS
+GOLD SHADES|金墨镜|सुनहरा चश्मा|GAFAS DE ORO|LUNETTES DORÉES|نظارة ذهبية|সোনালি চশমা|ÓCULOS DOURADOS
+BARE EYES|不戴眼镜|खुली आँखें|OJOS AL AIRE|YEUX NUS|بلا نظارة|খালি চোখ|OLHOS LIVRES
+NO HAT|不戴帽子|बिना टोपी|SIN GORRO|SANS CHAPEAU|بلا قبعة|টুপি ছাড়া|SEM CHAPÉU
+PARTY HAT|派对帽|पार्टी टोपी|GORRO DE FIESTA|CHAPEAU DE FÊTE|قبعة الحفلة|পার্টি টুপি|CHAPÉU DE FESTA
+GOLD CHAIN|金链子|सोने की चेन|CADENA DE ORO|CHAÎNE EN OR|سلسلة ذهبية|সোনার চেইন|CORRENTE DE OURO
+RED TIE|红领带|लाल टाई|CORBATA ROJA|CRAVATE ROUGE|ربطة عنق حمراء|লাল টাই|GRAVATA VERMELHA
+CLICK|点击|क्लिक|CLIC|CLIC|نقرة|ক্লিক|CLIQUE
+RIGHT CLICK|右键|दायाँ क्लिक|CLIC DERECHO|CLIC DROIT|نقرة يمين|রাইট ক্লিক|CLIQUE DIREITO
+SPACE|空格|स्पेस|ESPACIO|ESPACE|مسافة|স্পেস|ESPAÇO
 YEET!|飞出去啦！|उड़ गए!|¡A VOLAR!|ET HOP !|طِرت!|উড়ে গেলে!|VOOU!
 BONK!|砰！|धप!|¡PUM!|BOUM !|طاخ!|ঠাস!|POW!
 YEETED {0}|把 {0} 扔飞了|{0} को उड़ा दिया|¡{0} SALIÓ VOLANDO!|{0} S'ENVOLE !|طيّرت {0}|{0}-কে উড়িয়ে দিলে|VOCÊ ARREMESSOU {0}

@@ -97,7 +97,7 @@ window.Menu = (() => {
   const sideKey = () => (who === 'chimp' ? ['bh_chimp', 'c'] : ['bh_look', 'g']);
   const worn = () => { const [key, side] = sideKey(); return Rewards.wearable(cleanLook(store.get(key)), side); };
   const tryOn = key => preview[key] || null;
-  const nameOf = n => { if (part_ === 6) return tr(DANCES[n]); if (part_ === 7) return trName(Cosmetics.PETS[n].name); const it = Cosmetics.item(part_, n); if (it) return trName(it.name); const names = OLD_NAMES[part_]; return (who === 'chimp' && names.c ? names.c : names.g)[n]; };
+  const nameOf = n => { if (part_ === 6) return tr(DANCES[n]); if (part_ === 7) return trName(Cosmetics.PETS[n].name); const it = Cosmetics.item(part_, n); if (it) return trName(it.name); const names = OLD_NAMES[part_]; return trName((who === 'chimp' && names.c ? names.c : names.g)[n]); };
   const tierOf = n => { if (part_ === 7) return Cosmetics.PETS[n].tier; const it = Cosmetics.item(part_, n); if (it) return it.tier; const p = Rewards.price(sideKey()[1], part_, n); return p < 200 ? 0 : p < 2000 ? 1 : p < 4000 ? 2 : 3; };
   function wearIt(n) { const [key] = sideKey(), look = worn(); look[part_] = n; store.set(key, look); delete preview[key]; }
   function tapItem(n) {
@@ -175,7 +175,7 @@ window.Menu = (() => {
     const el = box(); let h = '<h1>BANANA<br>BANDITS</h1>';
     if (page === 'main') {
       const two = (a, b) => (a && b ? '<div class="line">' + a + b + '</div>' : a + b), btn = (a, text) => '<button data-a="' + a + '">' + text + '</button>', file = window.SS_FILE;
-      h += '<button class="season" data-a="seasons">' + esc(T(Season.title)) + ' ›</button><button class="big" data-a="solo">' + T('PLAY') + '</button>' + '<div class="daily">' + '<button data-a="daily"' + (Daily.chestReady(Modes.today()) ? ' class="ready"' : '') + '><i class="mini-chest"></i>' + T('DAILY CHEST') + '</button><button data-a="wheel"' + (!Rewards.wheelWait(Date.now()) && Rewards.load().coins >= Rewards.WHEEL.cost ? ' class="ready"' : '') + '><i class="mini-wheel"></i>' + T('WHEEL') + '</button><button data-a="quests">' + T('QUESTS') + '<b>' + Daily.quests(Modes.today()).filter(q => q.done).length + '/3</b></button><button data-a="ranked">' + Daily.badge(Daily.standing().rank, 30) + T(Daily.RANKS[Daily.standing().rank].name) + '</button></div>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + two(btn('locker', T('LOCKER ROOM')), btn('settings', T('SETTINGS'))) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS') + (window.Social && Social.unreadAll() ? ' (' + Social.unreadAll() + ')' : ''))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
+      h += '<button class="season" data-a="seasons">' + esc(T(Season.title)) + ' ›</button><button class="big" data-a="solo">' + T('PLAY') + '</button>' + '<div class="daily">' + '<button data-a="daily"' + (Daily.chestReady(Modes.today()) ? ' class="ready"' : '') + '><i class="mini-chest"></i>' + T('DAILY CHEST') + '</button><button data-a="wheel"' + (!Rewards.wheelWait(Date.now()) && Rewards.load().coins >= Rewards.WHEEL.cost ? ' class="ready"' : '') + '><i class="mini-wheel"></i>' + T('WHEEL') + '</button><button data-a="quests">' + T('QUESTS') + '<b>' + Daily.quests(Modes.today()).filter(q => q.done).length + '/3</b></button><button data-a="ranked">' + Daily.badge(Daily.standing().rank, 30) + T(Daily.RANKS[Daily.standing().rank].name) + '</button></div>' + two(btn('modes', T('MODES')), btn('level', T(LEVELS[level()]))) + btn('vibe', vibeLabel()) + two(btn('locker', T('LOCKER ROOM')), btn('settings', T('SETTINGS'))) + (file ? btn('rules', T('CUSTOM GAME')) : two(btn('random', T('PLAY WITH RANDOMS')), btn('friends', T('PLAY WITH FRIENDS') + (window.Social && Social.unreadAll() ? ' (' + Social.unreadAll() + ')' : ''))) + btn('account', Acc.name ? T('ACCOUNT: {0}', Acc.name) : T('SIGN UP / SIGN IN'))) + '<div class="line"><button data-a="how">' + T('HOW TO PLAY') + '</button><button data-a="lang">🌐 ' + esc(I18N.LANGS.find(l => l[0] === I18N.lang)[1]) + '</button><button data-a="music">' + T(Music.on ? 'MUSIC ON' : 'MUSIC OFF') + '</button></div>'
         + '<button class="level" data-a="awards">' + T('LEVEL {0}', Rewards.level()) + ' · ' + T(Rewards.rank()) + ' · ' + Rewards.load().coins + ' ' + T('COINS') + '<small>' + T('Wins {0} · Losses {1}', Acc.stats.wins, Acc.stats.losses) + '</small></button>'
         + (installed() || window.SS_FILE ? '' : '<button class="get" data-a="install"><img src="icon-192.png" alt="">' + T('INSTALL APP') + '</button>');          /* its own corner, so it can never be pushed off a short screen */
     } else if (page === 'install') {
@@ -188,7 +188,7 @@ window.Menu = (() => {
       h += rulesPage();
     } else if (page === 'settings') {
       h += '<p>' + T('SETTINGS') + '</p><div class="sets">' + slider('music', 'MUSIC', 0, 1) + slider('sfx', 'SOUNDS', 0, 1) + slider('sens', 'CAMERA SPEED', 0.5, 2.5) + (PHONE ? slider('size', 'BUTTON SIZE', 0.5, 1.4) : '') + '</div>'
-        + '<div class="line">' + toggle('low', 'LOW GRAPHICS') + toggle('blind', 'COLOUR-BLIND') + '</div>' + toggle('mini', 'MINI-MAP') + toggle('sharp', 'SHARP PICTURE') + (PHONE ? toggle('lite', 'OLD PHONE MODE') : '') + '<div class="line">' + (PHONE ? '<button data-a="layout">' + T('MOVE BUTTONS') + '</button>' : '<button data-a="keys">' + T('CHANGE KEYS') + '</button>') + '<button data-a="main">' + T('BACK') + '</button></div>';
+        + '<div class="line">' + toggle('low', 'LOW GRAPHICS') + toggle('blind', 'COLOUR-BLIND') + '</div>' + '<button data-a="vibe">' + vibeLabel() + '</button>' + toggle('mini', 'MINI-MAP') + toggle('sharp', 'SHARP PICTURE') + (PHONE ? toggle('lite', 'OLD PHONE MODE') : '') + '<div class="line">' + (PHONE ? '<button data-a="layout">' + T('MOVE BUTTONS') + '</button>' : '<button data-a="keys">' + T('CHANGE KEYS') + '</button>') + '<button data-a="main">' + T('BACK') + '</button></div>';
     } else if (page === 'keys') {
       h += '<p>' + T(waiting ? 'Press the new key (ESC cancels)' : 'CHANGE KEYS') + '</p><div class="pals">' + Settings.ACTIONS.map(([n, d]) => '<div><b>' + T(n) + '</b><button data-a="k_:' + d + '"' + (waiting === d ? ' class="big"' : '') + '>' + esc(Settings.keyName(d)) + '</button></div>').join('') + '</div><div class="line"><button data-a="kreset">' + T('RESET') + '</button><button data-a="settings">' + T('BACK') + '</button></div>';
     } else if (page === 'pals') {
@@ -301,11 +301,14 @@ window.Menu = (() => {
       }
     });
   }
+  const VIBE_NAMES = { mix: 'MIX', party: 'JUNGLE PARTY', stadium: 'STADIUM HYPE', heist: 'SNEAKY HEIST' };
+  const vibeLabel = () => '♪ ' + T('VIBE: {0}', T(VIBE_NAMES[Music.vibe]));
   function leave() { HeistUI.leaveRoom(); busy = false; msg = ''; }
   async function click(a) {
     msg = '';
     if (a === 'random' || a === 'rankfind') { ranked = a === 'rankfind'; fill(); return find(); }
     if (a === 'music') { Music.toggle(); return render(); }
+    if (a === 'vibe') { Music.nextVibe(); return render(); }
     if (a === 'modes') { page = 'modes'; return render(); }
     if (a === 'book') { page = 'book'; return render(); }
     if (a === 'awards') { page = 'awards'; return render(); }
