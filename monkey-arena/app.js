@@ -423,12 +423,19 @@ function pose(p, t) {
     q.twist = Math.sin(p.stride - 0.2) * (0.09 + 0.13 * fast) * k; q.roll = c * (0.04 + 0.06 * fast) * k + shown.lean_ * 0.28; q.headY = -q.twist * 0.8;
     q.a = [[0.6 + s * (1.05 + 0.35 * fast) * k, 0.16 + Math.max(0, c) * 0.22 * fast], [0.6 + Math.sin(p.stride - 0.4) * (1.05 + 0.35 * fast) * k, 0.16 + Math.max(0, Math.cos(p.stride - 0.4)) * 0.22 * fast]]; q.e = [0.15 + Math.max(0, c) * 0.8, 0.15 + Math.max(0, Math.cos(p.stride - 0.4)) * 0.8];
     q.l = [0.5 - s * 0.95 * k, 0.5 - Math.sin(p.stride - 0.35) * 0.95 * k]; q.k = [-0.65 - Math.max(0, -c) * 1.1, -0.65 - Math.max(0, -c) * 1.1];
+    if (p.scared && !p.size) { q.a = [[2.55 + Math.sin(t * 19) * 0.7, 0.85], [2.55 - Math.sin(t * 19) * 0.7, 0.85]]; q.e = [0.55, 0.55]; q.head = 0.15; q.headY = Math.sin(t * 8) * 0.65; q.lean *= 0.55; }          /* HE IS RIGHT THERE: arms in the air */
   } else {
     const breath = Math.sin(t * 2.6), idle = t - (shown.moved || 0), cycle = idle % 7;
     q.y += breath * 0.022; q.lean += breath * 0.035; q.a = [[0.34 + breath * 0.04, 0.16 + breath * 0.04], [0.34 + breath * 0.04, 0.16 + breath * 0.04]];
     q.headY = Math.sin(idle * 0.9) * 0.45 * clamp(idle - 0.8, 0, 1); q.head += Math.sin(idle * 1.7) * 0.07;
     const k = (cycle - 3) / 0.34;
-    if (idle > 3 && k >= 0 && k < 4 && !p.size) {          /* BOOM BOOM BOOM BOOM */
+    const fidget = Math.floor(idle / 7) % 4;          /* standing about: chest pound, head scratch, big yawn, bottom scratch, in turn */
+    if (idle > 3 && k >= 0 && k < 4 && !p.size && fidget) {
+      const e = Math.min(1, Math.sin(k / 4 * Math.PI) * 2), to = (x, y) => x + (y - x) * e;
+      if (fidget === 1) { q.a[1] = [to(q.a[1][0], 2.75), to(q.a[1][1], 0.45)]; q.e[1] = to(q.e[1], 1.9 + Math.sin(t * 24) * 0.3); q.head = to(q.head, 0.05); q.headY = to(q.headY, 0.25); q.roll = 0.09 * e; }
+      else if (fidget === 2) { q.a = q.a.map(([x, y]) => [to(x, 2.9), to(y, 0.95)]); q.e = [to(q.e[0], 0.5), to(q.e[1], 0.5)]; q.lean = to(q.lean, 0.22); q.head = to(q.head, 0.85); q.headY = to(q.headY, 0); q.y += 0.07 * e; }
+      else { q.a[1] = [to(q.a[1][0], -0.75), to(q.a[1][1], 0.2)]; q.e[1] = to(q.e[1], 1.15 + Math.sin(t * 22) * 0.28); q.twist = 0.3 * e; q.headY = to(q.headY, -0.75); q.lean = to(q.lean, -0.5); q.y += Math.sin(t * 22) * 0.012 * e; }
+    } else if (idle > 3 && k >= 0 && k < 4 && !p.size) {          /* BOOM BOOM BOOM BOOM */
       const f = k % 1, jolt = f > 0.6 ? 1 - (f - 0.6) / 0.4 : 0;
       q.y = HIP + 0.09 - jolt * 0.04; q.lean = 0.16 + jolt * 0.04; q.head = 0.45 + jolt * 0.08; q.headY = 0; q.twist = (Math.floor(k) % 2 ? 1 : -1) * jolt * 0.1;
       shown.beat = k;
@@ -634,6 +641,8 @@ function monkeyParts(p, t, dt) {
   /* cartoon landing: whoever was sent flying splats flat as a pancake, then wobbles back up */
   if (p.hurt > 0 && !p.grounded && p.vel[1] !== 0) shown.flying = true; else if (shown.flying && p.grounded) { shown.flying = false; shown.flat = t + 0.45; }
   if (shown.flat > t) { shown.stretch = 0.22; shown.sv = 0; }
+  /* a drop squashes you a little, and you spring back */
+  if (!p.grounded && p.vel[1] < -9) shown.fall = -p.vel[1]; else if (p.grounded && shown.fall) { if (!(shown.flat > t)) { shown.stretch = Math.max(0.58, 1 - shown.fall * 0.017); shown.sv = 0; } shown.fall = 0; }
   if (Math.hypot(p.vel[0], p.vel[2]) > 0.5 || !p.grounded || p.roll > 0) shown.moved = t;
   if (eyes === 1 && !p.climbing && !p.mantle) shown.face = yaw;          /* first person: your body turns with you */
   else shown.face += Math.atan2(Math.sin(p.face - shown.face), Math.cos(p.face - shown.face)) * (1 - Math.exp(-22 * dt));

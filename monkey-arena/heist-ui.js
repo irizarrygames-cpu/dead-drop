@@ -1481,7 +1481,11 @@ window.HeistUI = (() => {
     const g = H.gorilla, k = g.t, W = Heist.WIND, moving = Math.hypot(g.vel[0], g.vel[2]) > 1;
     Object.assign(q, { twist: 0, bend: 0.1, w: [0, 0], an: [0, 0], roll: q.roll || 0 });
     if (moving) { const s = Math.sin(g.stride), c = Math.cos(g.stride); q.lean = -0.75 + c * 0.1; q.head = 0.7; q.y = HIP + Math.abs(s) * 0.08; q.twist = s * 0.18; q.roll = c * 0.1; q.a = [[0.6 + s * 0.8, 0.25], [0.6 - s * 0.8, 0.25]]; q.e = [0.2 + Math.max(0, c) * 0.6, 0.2 + Math.max(0, -c) * 0.6]; q.l = [0.5 - s * 0.6, 0.5 + s * 0.6]; q.k = [-0.7 - Math.max(0, -c) * 0.6, -0.7 - Math.max(0, c) * 0.6]; q.w = [-c * 0.5, c * 0.5]; }
-    else { const b = Math.sin(t * 1.7); q.lean = -0.35 + b * 0.05; q.head = 0.25; q.headY = Math.sin(t * 0.8) * 0.6; q.y = HIP + b * 0.015; q.a = [[0.4, 0.3], [0.4, 0.3]]; q.e = [0.15, 0.15]; q.l = [0.45, 0.45]; q.k = [-0.7, -0.7]; }
+    else { const b = Math.sin(t * 1.7); q.lean = -0.35 + b * 0.05; q.head = 0.25; q.headY = Math.sin(t * 0.8) * 0.6; q.y = HIP + b * 0.015; q.a = [[0.4, 0.3], [0.4, 0.3]]; q.e = [0.15, 0.15]; q.l = [0.45, 0.45]; q.k = [-0.7, -0.7];
+      const at = t % 13, u = at > 9 && at < 11 ? Math.min(1, Math.sin((at - 9) / 2 * Math.PI) * 2) : 0;          /* a huge yawn, or a good scratch */
+      if (u && Math.floor(t / 13) % 2) { q.a = [[0.4 + 2.4 * u, 0.3 + 0.7 * u], [0.4 + 2.4 * u, 0.3 + 0.7 * u]]; q.e = [0.15 + 0.5 * u, 0.15 + 0.5 * u]; q.lean = -0.35 + 0.7 * u; q.head = 0.25 + 0.65 * u; q.headY = 0; }
+      else if (u) { q.a = [[0.4, 0.3], [0.4 + 2.3 * u, 0.3 + 0.2 * u]]; q.e = [0.15, 0.15 + (1.75 + Math.sin(t * 20) * 0.3) * u]; q.head = 0.25 - 0.2 * u; q.roll = 0.08 * u; }
+      if (g.stam < 30) { const puffing = Math.sin(t * 9); q.lean = -0.6 + puffing * 0.1; q.head = 0.1 + puffing * 0.12; q.y = HIP - 0.06 + puffing * 0.035; q.a = [[0.6, 0.45 + puffing * 0.1], [0.6, 0.45 + puffing * 0.1]]; } }          /* out of breath */
     const s = g.state, wind = k < Heist.windOf(g);
     if (s === 'swat') { if (wind) { q.twist = -0.95; q.lean = -0.2; q.a = [[0.9, 0.3], [1.7, 1.75]]; q.e = [0.5, 0.35]; q.headY = 0.5; } else { q.twist = 1.15; q.lean = -0.55; q.a = [[0.3, 0.9], [1.45, -0.25]]; q.e = [0.3, 0.05]; q.headY = -0.3; } }
     if (s === 'slam') { if (wind) { q.lean = 0.32; q.head = 0.1; q.y = HIP + 0.14; q.a = [[3.1, 0.25], [3.1, 0.25]]; q.e = [0.5, 0.5]; q.bend = 0.3; } else { q.lean = -1.05; q.head = 0.95; q.y = HIP - 0.2; q.a = [[1.25, 0.12], [1.25, 0.12]]; q.e = [0.05, 0.05]; q.k = [-1.5, -1.5]; q.l = [1.1, 1.1]; q.bend = -0.35; } }
@@ -1833,6 +1837,8 @@ window.HeistUI = (() => {
       for (const c of H.chimps) { if (c.state !== 'alive' || !c.look || !c.look[7] || c.hidden || Modes.disguised(c) || c.veil || (kong() && Heist.has(c, 'ghost'))) continue; const p = c === me ? G.p : c.G.p; drawPet('c' + c.id, c.look[7], p.pos, p.face, 1, dt); }
       if (gorLook && gorLook[7] && H.gorilla.state !== 'flung') drawPet('gor', gorLook[7], H.gorilla.pos, H.gorilla.face, 2.3, dt);
     }
+    /* who is running for their life */
+    for (const c of H.chimps) { const p = c === me ? G.p : c.G.p; p.scared = !c.carry && c.state === 'alive' && (g.state === 'chase' || g.state === 'charge') && !Modes.hiding(H) && Math.hypot(p.pos[0] - g.pos[0], p.pos[2] - g.pos[2]) < 14; }
     for (const o of others) {
       if (Modes.hiding(H) && Modes.disguised(o.c)) { if (!cine && o.c.state === 'alive') drawProp(o.c.disguise, o.c.G.p.pos, o.c.id * 1.7); continue; }
       const c = o.c; if (c.gone || c.state === 'dead' || (kong() && (c.hidden || Heist.has(c, 'ghost') || c.veil))) { o.shown.q = null; continue; }          /* the gorilla cannot see an invisible chimp at all */
