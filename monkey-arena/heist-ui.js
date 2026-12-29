@@ -1720,7 +1720,7 @@ window.HeistUI = (() => {
   function drawMenuScene(dt) {
     /* every so often he sneezes, and his little audience goes flat */
     if (Menu.page !== 'locker' && !document.hidden) { if (clock > nextSneeze) { nextSneeze = clock + 14 + Math.random() * 6; sneeze(); menuChoo = false; } if (!menuChoo && sneezing() > 0.85 && sneezing() < 3) { menuChoo = true; for (const a of menuSet) if (!a.p.size) { a.shown.flat = clock + 0.7; a.shown.dizzy = clock + 2.2; a.shown.pop = clock + 1.2; } ringPuff(H.pile, 9, 1.8); chunks([H.pile[0], H.pile[1] + 3, H.pile[2]], 'banana', 16, 10, 13); } }
-    drawFx(dt);
+    drawFx(dt); Ambient.draw(H.L, dt, []);
     /* a boom for each fist, on the frame it lands on the menu gorilla's chest */
     { const b = Music.beat(), fist = Math.floor(b * 2 + 0.4); if (fist !== menuFist) { menuFist = fist; if (b % 16 < 4 && Menu.page !== 'locker' && !document.hidden) boom(0.3); } }
     for (const a of menuSet) { shown = a.shown; eyes = 3; if (a.p.size) paintGor(); else paint(null, null, a.pants); const locker = Menu.page === 'locker', mineChimp = locker && Menu.who === 'chimp'; if (locker ? (mineChimp ? !a.model : !a.p.size) : a.model) continue; if (mineChimp) paintChimp(myChimp(), a.pants); const calm = locker && { face: Math.PI + Math.sin(clock * 0.6) * 0.55, hands: null, poseFn: q => Object.assign(q, { headY: 0, twist: 0, roll: 0, bend: 0, spin: 0, w: [0, 0], an: [0, 0], ls: [0.3, 0.3], long: [1, 1], y: HIP + Math.sin(clock * 2) * 0.012, lean: a.p.size ? -0.28 : -0.12, head: a.p.size ? 0.22 : 0.08, l: [0.4, 0.4], k: [-0.6, -0.6], a: [[0.32, 0.42], [0.32, 0.42]], e: [0.22, 0.22] }) };
@@ -1964,7 +1964,7 @@ window.HeistUI = (() => {
     shown = mine; eyes = view; paint();
     if (me.state === 'alive' && !kong()) { swell(mine, body); toot(mine, G.p, me.id, lobby ? 1 : 0.35); }
     if (me.state === 'alive') { bananaIn(body, dress(G.p), me); if (view !== 1 && !kong()) gags(mine, body, 1); }
-    drawPancakes(dt); if (!lobby && !cine && H.phase === 'play') gorillaShow(dt); drawFx(dt); drawMarks(dt); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
+    drawPancakes(dt); if (!lobby && !cine && H.phase === 'play') gorillaShow(dt); drawFx(dt); drawMarks(dt); if (!cine) Ambient.draw(H.L, dt, [H.gorilla.pos, ...H.chimps.filter(c => c.state === 'alive').map(c => (c === me ? G.p.pos : c.G.p.pos)), ...(lobby ? [...lobby.friends.values()].map(f => f.p.pos) : [])]); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
     /* the pile, loose ones and the hideout */
     const left = Math.max(3, H.goal + 6 - H.score);
     if (!Modes.hiding(H)) drawHeap(left / (H.goal + 6));
