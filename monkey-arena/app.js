@@ -83,7 +83,7 @@ float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453
 void main(){
   vec3 n=normalize(vN), c=vC;
   if(vK<0.5){ if(distance(vC,vec3(0.34,0.17,0.055))<0.012) c=uFur; else if(distance(vC,vec3(0.24,0.115,0.04))<0.012) c=uFur*0.7; else if(distance(vC,vec3(0.77,0.52,0.22))<0.012) c=uTan; else if(distance(vC,vec3(0.55,0.34,0.14))<0.012||distance(vC,vec3(0.7,0.46,0.19))<0.012) c=uTan*0.75; else if(distance(vC,vec3(0.11,0.12,0.19))<0.012) c=uPant;
-    vec3 q=floor(vL*34.0+0.01); c*=0.935+h(q)*0.1+h(floor(vL*9.0))*0.04; }                     /* skin, fur, cloth */
+    vec3 q=floor(vL*17.0+0.01); c*=0.86+h(q)*0.22+h(floor(vL*6.0))*0.08; }                     /* skin, fur, cloth */
   else if(vK<1.5){ vec3 q=floor(vW*vec3(1.0,0.0,1.0)+0.001); c*=0.84+h(q)*0.24+h(floor(vW*4.0))*0.1; }    /* grass in squares */
   else if(vK<2.5){ float u=abs(n.x)>abs(n.z)?vW.z:vW.x, row=floor(vW.y/0.9), s=u/1.8+mod(row,2.0)*0.5;     /* stone blocks */
     float line=step(fract(s),0.05)+step(fract(vW.y/0.9),0.09); c*=(0.82+h(vec3(floor(s),row,1.0))*0.28+h(floor(vW*5.0))*0.14)*(line>0.0?0.66:1.0); }
@@ -97,7 +97,6 @@ void main(){
   vec3 lit=mix(uGnd,uSky,n.y*0.5+0.5)+uSunCol*diff*sh;
   for(int i=0;i<uLights;i++){ vec3 to=uL[i].xyz-vW; float far=length(to)+0.001, a=clamp(1.0-far/uL[i].w,0.0,1.0); lit+=uLc[i]*a*a*(0.4+0.6*max(dot(n,to/far),0.0)); }
   c*=lit;
-  if(vK<0.5) c+=uSunCol*pow(max(dot(n,normalize(uSunDir+normalize(uEye-vW))),0.0),22.0)*0.2*sh;          /* a soft shine where the sun catches */
   c-=max(c-0.78,0.0)*0.7;          /* bright places roll off instead of going flat white */
   if(vK<0.5){ float rim=pow(1.0-abs(dot(n,normalize(uEye-vW))),3.0); c+=rim*mix(uFog,vec3(1.0,0.92,0.7),0.55)*(0.3+0.25*sh); }          /* a bright edge lifts them off the ground */
   c*=0.93+0.07*clamp(vW.y*0.25+0.4,0.0,1.0);
@@ -235,23 +234,12 @@ function mesh(shape) {
   return { vao, buf, count: shape.v.length / 10, r: Math.sqrt(r) };          /* r: how far the shape reaches from its own middle */
 }
 const drop = m => { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); };
-/* rounded things are lit as rounded: where faces meet at a gentle angle their directions are averaged, so skin, leaves and
-   toys lose their facets while boxes keep crisp edges. Ground and stonework (other kinds) are left as they are */
-function soften(v) {
-  const at = new Map();
-  for (let i = 0; i < v.length; i += 10) { const k = v[i + 9]; if (k !== 0 && k !== 3) continue; const key = Math.round(v[i] * 500) + ',' + Math.round(v[i + 1] * 500) + ',' + Math.round(v[i + 2] * 500) + ',' + k; let l = at.get(key); if (!l) at.set(key, l = []); l.push(i); }
-  for (const list of at.values()) {
-    if (list.length < 2) continue; const n = list.map(i => [v[i + 3], v[i + 4], v[i + 5]]);
-    for (let a = 0; a < list.length; a++) { let x = 0, y = 0, z = 0; for (let b = 0; b < n.length; b++) if (n[a][0] * n[b][0] + n[a][1] * n[b][1] + n[a][2] * n[b][2] > 0.45) { x += n[b][0]; y += n[b][1]; z += n[b][2]; }
-      const d = Math.hypot(x, y, z); if (d > 1e-4) { v[list[a] + 3] = x / d; v[list[a] + 4] = y / d; v[list[a] + 5] = z / d; } }
-  }
-}
-const part = build => { const s = new Shape(); s.fine = !(window.Settings && Settings.get('lite')); build(s); soften(s.v); const m = mesh(s); m.v = s.v; return m; };          /* v is kept for the locker's pictures */
+const part = build => { const s = new Shape(); build(s); const m = mesh(s); m.v = s.v; return m; };          /* v is kept for the locker's pictures */
 /* a big standing shape cut into squares of land, so that only the squares in view are drawn. Each keeps the middle and
    reach of what is really in it, so a wide wall or a long triangle is never cut off */
 const TILE = 40;
 function tiles(shape) {
-  if (!(window.Settings && Settings.get('lite'))) soften(shape.v); const v = shape.v, cells = new Map();
+  const v = shape.v, cells = new Map();
   for (let i = 0; i < v.length; i += 30) {
     const key = Math.floor((v[i] + v[i + 10] + v[i + 20]) / 3 / TILE) + ',' + Math.floor((v[i + 2] + v[i + 12] + v[i + 22]) / 3 / TILE);
     let list = cells.get(key); if (!list) cells.set(key, list = []); for (let j = 0; j < 30; j++) list.push(v[i + j]);
@@ -1282,8 +1270,8 @@ addEventListener('pointermove', e => {
     const other = [...looks].find(q => q[0] !== e.pointerId)[1], was = Math.hypot(l[0] - other[0], l[1] - other[1]), now = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
     if (was > 20 && now > 20) zoomBy(was / now); looks.set(e.pointerId, [e.clientX, e.clientY]); return;
   }
-  if (l) { turn((e.clientX - l[0]) * 0.0075, (e.clientY - l[1]) * 0.0055); looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
-  if (document.pointerLockElement === canvas) turn(e.movementX * 0.0024, e.movementY * 0.0024); else if (drag && e.pointerType !== 'touch') { turn((e.clientX - drag[0]) * 0.006, (e.clientY - drag[1]) * 0.006); drag = [e.clientX, e.clientY]; }
+  if (l) { turn((e.clientX - l[0]) * 0.0042, (e.clientY - l[1]) * 0.0031); looks.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  if (document.pointerLockElement === canvas) turn(e.movementX * 0.0012, e.movementY * 0.0012); else if (drag && e.pointerType !== 'touch') { turn((e.clientX - drag[0]) * 0.0032, (e.clientY - drag[1]) * 0.0032); drag = [e.clientX, e.clientY]; }
 });
 const lift = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; stickEl.style.display = 'none'; } looks.delete(e.pointerId); drag = null; };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
@@ -1317,7 +1305,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 640 : 1080) : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 360 : 480) : 720) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 560 : 800) : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 280 : 380) : 480) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
@@ -1389,10 +1377,10 @@ function render(dt, p) {
   if (shot) { eye = shot.eye; const d = norm(sub(shot.at, eye)); dir[0] = d[0]; dir[1] = d[1]; dir[2] = d[2]; camDist = 9; }
   const asp = target.w / target.h; fovNow = lerp(fovNow, clamp(1.02 + (speed - 11) * 0.02, 1.02, 1.45), 1 - Math.exp(-7 * dt));
   shake *= Math.exp(-9 * dt); roll = lerp(roll, p.sliding ? -clamp(p.turn, -1, 1) * 0.06 : 0, 1 - Math.exp(-6 * dt));
-  dip *= Math.exp(-8 * dt); if (view === 3) eye = [eye[0], eye[1] - dip, eye[2]];          /* the camera takes the landing with you */
-  const jit = view === 1 || camDist < 1 ? 0 : shake * 0.12 + rush * 0.012; eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
+  dip *= Math.exp(-8 * dt); 
+  const jit = view === 1 || camDist < 1 ? 0 : shake * 0.03;          /* a small knock on big hits, nothing else */ eye = [eye[0] + (Math.random() - 0.5) * jit, eye[1] + (Math.random() - 0.5) * jit, eye[2] + (Math.random() - 0.5) * jit];
   { const now = performance.now(); punch *= Math.exp(-9 * Math.min(0.1, (now - punched) / 1000)); punched = now; }          /* a big hit kicks the lens out for a moment */
-  const fov = (fovNow + punch) * (asp < 1 ? 1.3 : 1), flatR = norm(cross(dir, [0, 1, 0])), flatU = cross(flatR, dir), right = add(times(flatR, Math.cos(roll)), times(flatU, Math.sin(roll))), up = cross(right, dir);
+  const fov = fovNow * (asp < 1 ? 1.3 : 1), flatR = norm(cross(dir, [0, 1, 0])), flatU = cross(flatR, dir), right = add(times(flatR, Math.cos(roll)), times(flatU, Math.sin(roll))), up = cross(right, dir);
   const look = new Float32Array([right[0], up[0], -dir[0], 0, right[1], up[1], -dir[1], 0, right[2], up[2], -dir[2], 0, -(right[0] * eye[0] + right[1] * eye[1] + right[2] * eye[2]), -(up[0] * eye[0] + up[1] * eye[1] + up[2] * eye[2]), dir[0] * eye[0] + dir[1] * eye[1] + dir[2] * eye[2], 1]);
   const VP = mul(persp(fov, asp, 0.06, 400), look);
   lastEye = eye; lookingAt(VP);
@@ -1434,7 +1422,7 @@ function render(dt, p) {
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.useProgram(inkProg.p); gl.bindVertexArray(emptyVao);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, target.depth); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target.color);
-  gl.uniform1i(inkProg.u('uTex'), 0); gl.uniform1i(inkProg.u('uDepth'), 1); gl.uniform2f(inkProg.u('uPx'), 1 / target.w, 1 / target.h); gl.uniform1f(inkProg.u('uInk'), Math.max(1, target.h / 560)); gl.uniform1f(inkProg.u('uSpeed'), rush); gl.uniform1f(inkProg.u('uTime'), clock);
+  gl.uniform1i(inkProg.u('uTex'), 0); gl.uniform1i(inkProg.u('uDepth'), 1); gl.uniform2f(inkProg.u('uPx'), 1 / target.w, 1 / target.h); gl.uniform1f(inkProg.u('uInk'), 1); gl.uniform1f(inkProg.u('uSpeed'), rush); gl.uniform1f(inkProg.u('uTime'), clock);
   gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
 }
 /* a controller: left stick moves, right stick looks, A jump, B roll, X grab or throw, Y peel, the triggers and bumpers attack and use tools */

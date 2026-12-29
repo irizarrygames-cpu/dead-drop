@@ -5,7 +5,7 @@
 const A = typeof module !== 'undefined' ? require('./core.js') : root.Arena;
 const KINDS = ['hammer', 'log', 'bumper', 'fan', 'glove', 'stomper', 'cannon', 'geyser', 'honey'];
 /* how big they are and how quick they move */
-const BIG = 2.2, FAST = 1.5, MANY = 24;
+const BIG = 1.5, FAST = 1.2, MANY = 8;
 /* how much clear ground each one wants */
 const ROOM = { hammer: 12.5, log: 12, bumper: 4, fan: 4.6, glove: 11.5, stomper: 5, cannon: 5.5, geyser: 4.4, honey: 6 };
 const TAU = 6.283185307;
@@ -27,11 +27,11 @@ function place(L, seed, home) {
     && !L.cyls.some(c => Math.hypot(x - c.x, z - c.z) < c.r + room * 0.6)
     && !out.some(o => Math.hypot(x - o.x, z - o.z) < (room + ROOM[o.k]) * 0.6);
   for (let n = 0; n < MANY; n++) {
-    const k = kinds[n % 6];
+    const k = kinds[n % 4];          /* four kinds, two of each */
     for (let tries = 0; tries < 260; tries++) {
-      const a = turn + (n + (R() - 0.5) * (tries < 60 ? 1.2 : 24)) / MANY * TAU, q = 29 + R() * (tries < 60 ? 32 : 52), x = Math.cos(a) * q, z = Math.sin(a) * q;
+      const a = turn + (n + (R() - 0.5) * (tries < 60 ? 0.25 : tries < 150 ? 0.8 : 8)) / MANY * TAU, q = 40 + (R() - 0.5) * (tries < 60 ? 4 : tries < 150 ? 16 : 40), x = Math.cos(a) * q, z = Math.sin(a) * q;
       if (!clear(x, z, ROOM[k])) continue;
-      out.push({ k, x, z, y: A.height(L, x, z), a: a + 1.5708 + (R() - 0.5) * 0.8, ph: R() * 10 });          /* a: facing along the slope, so it lies across the way up */
+      out.push({ k, x, z, y: A.height(L, x, z), a: a + 1.5708, ph: R() * 10 });          /* a: facing along the slope, so it lies across the way up */
       break;
     }
   }

@@ -48,14 +48,14 @@ window.Ambient = (() => {
   function populate(L) {
     forL = L; lives = [];
     const R = Arena.rng(((L.seed || 7) * 53 + 17) >>> 0);
-    for (const [kind, n, a, b] of WORLDS[L.theme] || WORLDS.jungle) for (let i = 0; i < n; i++) {
+    for (const [kind, many, a, b] of WORLDS[L.theme] || WORLDS.jungle) for (let i = 0, n = Math.ceil(many / 3); i < n; i++) {
       const ang = R() * 6.283, far = 18 + R() * 52, x = Math.cos(ang) * far, z = Math.sin(ang) * far;
       lives.push({ kind, a, b, m: null, hx: x, hz: z, x, z, y: 0, yaw: R() * 6.283, t: R() * 100, ph: R() * 6.283, scared: 0, vx: 0, vz: 0, up: 0, i });
     }
   }
   /* L: the world. people: where the monkeys and the gorilla are, so the creatures can run from them */
   function draw(L, dt, people) {
-    if (window.Settings && window.Settings.get('lite')) return;
+    if (window.Settings && (window.Settings.get('lite') || window.Settings.get('low'))) return;
     if (L !== forL) populate(L);
     const few = window.Settings && window.Settings.get('low'), height = (x, z) => Arena.height(L, x, z);
     for (const q of lives) {
