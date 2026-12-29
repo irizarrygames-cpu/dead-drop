@@ -785,8 +785,8 @@ window.HeistUI = (() => {
     const it = Items.ITEMS[e.item]; if (!it) return; const key = it.fx[0][0], k = kindOf(key), mine = e.id === -1 ? kong() : e.id === me.id;
     const who = e.id === -1 ? H.gorilla.name : (H.chimps[e.id] || {}).name, loud = near(e.pos);
     { const secs = Math.max(3, it.t || 3); active.set(e.id, { item: e.item, total: secs, until: performance.now() + secs * 1000, css: k.css, kind: Object.keys(KINDS).find(n => KINDS[n] === k) }); }
-    { const big = e.id === -1 ? 2.2 : 1; ringPuff(e.pos, 3 * big, big); chunks([e.pos[0], e.pos[1] + 1.5, e.pos[2]], 'confetti', 16, 6, 11, 1.1, 1.3); if (mine) impactStar(e.pos, 1.3 * big, 2.2); }
-    burst([e.pos[0], e.pos[1] + 1, e.pos[2]], mine ? 26 : 12, 'spark', 7, 7, 0.6); burst(e.pos, 10, 'dust', 6, 2, 0.6);
+    { const big = e.id === -1 ? 2.2 : 1; ringPuff(e.pos, 3 * big, big); toolShow(e, key); if (mine) { impactStar(e.pos, 1.3 * big, 2.2); punch = Math.max(punch, 0.07); } }
+    
     const tune = { move: [320, 1500, 'sawtooth'], guard: [500, 1000, 'triangle'], attack: [260, 60, 'square'], build: [140, 420, 'square'], trick: [900, 300, 'triangle'] }[Object.keys(KINDS).find(n => KINDS[n] === k)];
     beep(tune[0], tune[1], 0.28, tune[2], mine ? 0.16 : 0.09 * loud + 0.01); if (mine) { setTimeout(() => beep(tune[1], tune[1] * 1.5, 0.12, 'square', 0.08), 130); }
     if (!mine) { if (loud > 0.35) tagUse(who, it, k); return; }
@@ -1038,7 +1038,7 @@ window.HeistUI = (() => {
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
     others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    Music.wind(0); for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; flying.length = 0; clouds.length = 0; stars.length = 0; shards.length = 0; later.length = 0; thudded.clear(); freezeT = 0; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    Music.wind(0); for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; flying.length = 0; clouds.length = 0; stars.length = 0; shards.length = 0; later.length = 0; marks_.length = 0; thudded.clear(); freezeT = 0; gWas = ''; gAir = false; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
     camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
@@ -1155,7 +1155,7 @@ window.HeistUI = (() => {
   function cloud(x, y, z, vx, vy, vz, size, life) { clouds.push({ p: [x, y, z], v: [vx, vy, vz], size, t: 0, life, spin: Math.random() * 6 }); if (clouds.length > 70) clouds.shift(); }
   /* a ring of dust rolling outwards along the ground */
   function ringPuff(pos, r, size) {
-    const n = Math.round(clamp(r * 2, 8, 18) * thrifty());
+    const n = Math.round(clamp(r * 1.4, 6, 13) * thrifty());
     for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * 0.8, v = r * (1.3 + Math.random() * 1.2), x = pos[0] + Math.cos(a) * 0.8, z = pos[2] + Math.sin(a) * 0.8; cloud(x, Arena.height(H.L, x, z) + Math.max(0, pos[1] - Arena.height(H.L, pos[0], pos[2])) + 0.3, z, Math.cos(a) * v, 0.8, Math.sin(a) * v, (size || 1) * (0.3 + Math.random() * Math.random() * 0.9), 0.4 + Math.random() * 0.35); }
   }
   function poof(pos, size) { for (let i = 0, n = Math.round(7 * thrifty()); i < n; i++) { const a = Math.random() * 6.283; cloud(pos[0], pos[1] + 0.4 + Math.random(), pos[2], Math.cos(a) * 3.5 * size, Math.random() * 3, Math.sin(a) * 3.5 * size, size * (0.7 + Math.random() * 0.6), 0.45 + Math.random() * 0.25); } }
@@ -1167,20 +1167,20 @@ window.HeistUI = (() => {
     const close = mine ? 1 : near(pos); if (close < 0.2) return;
     shake = Math.max(shake, mine ? 1.5 : 0.7 * close); if (mine) freezeT = Math.max(freezeT, 0.09);
     const at = [pos[0], pos[1] + 1.2, pos[2]], here = pos.slice();
-    punch = Math.max(punch, mine ? 0.17 : 0.07 * close); streaks(at, mine ? 12 : 7, mine ? 22 : 16, mine ? 1.5 : 1.1); soon(0.14, () => ringPuff(here, mine ? 5 : 3.5, mine ? 1.1 : 0.8));
-    impactStar(pos, mine ? 1.2 : 1); poof(pos, mine ? 1.1 : 0.8); chunks(at, 'banana', mine ? 9 : 4, 9, 13, 1, 1.6); chunks(at, 'dirt', mine ? 10 : 5, 8, 9);
+    punch = Math.max(punch, mine ? 0.14 : 0.06 * close); streaks(at, mine ? 8 : 5, mine ? 22 : 16, mine ? 1.5 : 1.1); soon(0.14, () => ringPuff(here, mine ? 5 : 3.5, mine ? 1.1 : 0.8));
+    impactStar(pos, mine ? 1.2 : 1); poof(pos, mine ? 1.1 : 0.8); chunks(at, 'banana', mine ? 5 : 3, 9, 13, 1, 1.4); chunks(at, 'dirt', mine ? 6 : 3, 8, 9);
   }
   /* what each thing that happens looks like. Sounds and words are react2's business */
   function drama(e) {
     const who = e.id === -1 ? null : H.chimps[e.id], at = e.pos || (e.id === -1 ? H.gorilla.pos : who && (who === me ? G.p.pos : who.G.p.pos));
     if (e.k === 'go') { for (const c of H.chimps) if (c.state === 'alive') poof(c === me ? G.p.pos : c.G.p.pos, 0.9); ringPuff(H.gorilla.pos, 9, 1.6); chunks([H.pile[0], H.pile[1] + 3, H.pile[2]], 'banana', 14, 9, 14); return; }
-    if (e.k === 'won' || e.k === 'lost') { const p = [H.pile[0], H.pile[1] + 5, H.pile[2]]; chunks(p, 'confetti', 60, 14, 15, 1.4, 2.6); chunks(p, 'banana', 18, 10, 16, 1.2, 2.2); return; }
+    if (e.k === 'won' || e.k === 'lost') { const p = [H.pile[0], H.pile[1] + 5, H.pile[2]]; chunks(p, 'confetti', 40, 14, 15, 1.3, 2.4); chunks(p, 'banana', 10, 10, 16, 1.1, 2); return; }
     if (e.k === 'rage') { ringPuff(H.gorilla.pos, 10, 1.7); chunks([H.gorilla.pos[0], H.gorilla.pos[1] + 1, H.gorilla.pos[2]], 'stone', 16, 9, 13, 1.4); return; }
     if (e.k === 'final') { ringPuff(H.pile, 14, 1.8); return; }
     if (!at) return;
     const top = [at[0], at[1] + 1.4, at[2]];
     if (e.k === 'pick') { chunks(top, 'banana', 6, 4, 9, 0.9, 1); impactStar(at, 0.9, 2.4); }
-    else if (e.k === 'score') { punch = Math.max(punch, 0.1 * near(at)); soon(0.25, () => chunks(top, 'confetti', 18, 6, 15, 1.1, 1.8)); chunks(top, 'confetti', 34, 8, 13, 1.2, 2); chunks(top, 'banana', 8, 6, 12); ringPuff(at, 4, 0.9); }
+    else if (e.k === 'score') { punch = Math.max(punch, 0.1 * near(at)); chunks(top, 'confetti', 20, 8, 13, 1.1, 1.8); chunks(top, 'banana', 5, 6, 12); ringPuff(at, 4, 0.9); }
     else if (e.k === 'slam') { punch = Math.max(punch, 0.14 * near(at)); streaks([at[0], at[1] + 0.8, at[2]], 14, 24, 2); soon(0.16, () => ringPuff(at, (e.r || 8) * 0.6, 1.1)); ringPuff(at, e.r || 8, 1.5); chunks([at[0], at[1] + 0.5, at[2]], 'dirt', 18, 11, 13, 1.7); chunks([at[0], at[1] + 0.5, at[2]], 'stone', 8, 10, 11, 1.3); chunks([at[0], at[1] + 0.5, at[2]], 'leaf', 10, 9, 9); }
     else if (e.k === 'swing') { ringPuff(at, 4, 1); }
     else if (e.k === 'slipped') { poof(at, 1.7); ringPuff(at, 6, 1.4); impactStar(at, 1.7, 5); streaks([at[0], at[1] + 3, at[2]], 10, 18, 2); chunks([at[0], at[1] + 2, at[2]], 'banana', 10, 9, 12, 1.1); }
@@ -1229,7 +1229,7 @@ window.HeistUI = (() => {
       const q = clouds[i]; q.t += dt; if (q.t > q.life) { clouds.splice(i, 1); continue; }
       const slow_ = Math.exp(-4.5 * dt), k = q.t / q.life; for (let n = 0; n < 3; n++) { q.p[n] += q.v[n] * dt; q.v[n] *= slow_; }
       /* puffs up fast, then shrinks to nothing */
-      const size = q.size * (k < 0.25 ? 0.4 + k * 3.2 : 1.2 * (1 - (k - 0.25) / 0.75));
+      const size = q.size * (k < 0.25 ? 0.4 + k * 3.2 : 1.2 * (1 - (k - 0.25) / 0.75)) * clamp((Math.hypot(q.p[0] - camEye[0], q.p[1] - camEye[1], q.p[2] - camEye[2]) - 2) / 9, 0, 1);          /* one right in your face would hide the game: it stays small */
       if (size > 0.03) draw_(f.cloud, chain(trans(q.p[0], q.p[1], q.p[2]), ry(q.spin + q.t), scale(size, size, size)));
     }
     for (let i = stars.length - 1; i >= 0; i--) {
@@ -1250,6 +1250,89 @@ window.HeistUI = (() => {
     for (const [at, wide, low, high, up] of heads) {
       const dy = p.pos[1] - at[1]; if (dy < low || dy > high || Math.hypot(p.pos[0] - at[0], p.pos[2] - at[2]) > wide) continue;
       bounced = 0.3; p.vel[1] = up; p.airRolled = false; p.again = false; Music.fx('boing', 0.7); impactStar(p.pos, 0.8, 0); ringPuff(p.pos.slice(), 2.5, 0.6); shake = Math.max(shake, 0.3); yell(me.id, at === H.gorilla.pos ? 'BOING!' : 'HA HA HA!', 0.8); break;
+    }
+  }
+
+  /* ---------- the gorilla's attacks: something gathers as he winds up, and something big happens as it lands. All of it
+     is read off what he is doing, so every player sees it, online too ---------- */
+  let gWas = '', gHit = false, gBeat = 0, gTick = 0, gAir = false;
+  const front = (g, d, side) => { const fx_ = -Math.sin(g.face), fz = -Math.cos(g.face); return [g.pos[0] + fx_ * d - fz * (side || 0), g.pos[1], g.pos[2] + fz * d + fx_ * (side || 0)]; };
+  function gorillaShow(dt) {
+    const g = H.gorilla, s = g.state, wind = Heist.windOf(g) || 0.5, winding = ['swat', 'slam', 'grab', 'spin', 'leap', 'roar', 'rock', 'clap', 'charge'].includes(s) && g.t < wind, moving = Math.hypot(g.vel[0], g.vel[2]);
+    const tick_ = (gTick -= dt) <= 0; if (tick_) gTick = 0.07 / thrifty();
+    if (winding && tick_) {          /* pebbles lift off the ground and are drawn in toward him */
+      const a = Math.random() * 6.283, r = 4 + Math.random() * 4, x = g.pos[0] + Math.cos(a) * r, z = g.pos[2] + Math.sin(a) * r, y = Arena.height(H.L, x, z) + 0.2;
+      flying.push({ kind: Math.random() < 0.5 ? 'stone' : 'dirt', c: 0, p: [x, y, z], v: [-Math.cos(a) * r * 1.3, 9 + Math.random() * 5, -Math.sin(a) * r * 1.3], t: 0, spin: a, big: 0.8 + Math.random() * 0.8, life: Math.min(0.9, wind) });
+    }
+    /* the moment it goes off */
+    const fire = !winding && (s !== gWas ? false : !gHit) && ['swat', 'grab', 'spin', 'clap', 'rock', 'roar', 'charge'].includes(s);
+    if (fire) {
+      gHit = true;
+      if (s === 'swat') { for (let i = -5; i <= 5; i++) { const a = g.face + i * 0.22, x = g.pos[0] - Math.sin(a) * 7, z = g.pos[2] - Math.cos(a) * 7; shards.push({ p: [x, g.pos[1] + 2.6, z], v: [-Math.cos(a) * 26, 0, Math.sin(a) * 26], t: 0, long: 2.4 }); if (i % 2 === 0) cloud(x, Arena.height(H.L, x, z) + 0.4, z, -Math.sin(a) * 6, 1, -Math.cos(a) * 6, 1.1, 0.5); } }
+      else if (s === 'grab') { const at = front(g, 5.5); poof(at, 1.3); impactStar(at, 1.6, 2.5); }
+      else if (s === 'spin') { ringPuff(g.pos.slice(), 9, 1.6); chunks([g.pos[0], g.pos[1] + 1, g.pos[2]], 'leaf', 18, 13, 7, 1.4); }
+      else if (s === 'clap') { const at = front(g, 4); impactStar(at, 3, 3.5); streaks([at[0], at[1] + 3.5, at[2]], 14, 30, 2.6); for (let d = 5; d <= 15; d += 2.5) for (const side of [-1, 0, 1]) { const q = front(g, d, side * d * 0.35); cloud(q[0], Arena.height(H.L, q[0], q[2]) + 1 + d * 0.08, q[2], -Math.sin(g.face) * 9, 0.5, -Math.cos(g.face) * 9, 0.35 + d * 0.035, 0.45 + d * 0.012); } punch = Math.max(punch, 0.12 * near(at)); }
+      else if (s === 'rock') { const at = front(g, 3); poof(at, 1.2); chunks([at[0], at[1] + 3, at[2]], 'stone', 12, 8, 8, 1.3); }
+      else if (s === 'roar') { for (let n = 0; n < 3; n++) soon(n * 0.22, () => { const q = H.gorilla; ringPuff(q.pos.slice(), 7 + n * 4, 0.9 + n * 0.25); streaks([q.pos[0], q.pos[1] + 7, q.pos[2]], 14, 24 + n * 6, 2.2); }); punch = Math.max(punch, 0.16 * near(g.pos)); }
+      else if (s === 'charge') { ringPuff(g.pos.slice(), 5, 1.4); impactStar(front(g, 2), 2, 3); }
+    }
+    if (s === 'charge' && !winding && tick_) { const at = front(g, -2, (Math.random() - 0.5) * 3); cloud(at[0], Arena.height(H.L, at[0], at[2]) + 0.6, at[2], 0, 2, 0, 2.2, 0.55); chunks([at[0], at[1] + 0.3, at[2]], 'dirt', 2, 6, 8, 1.3); shards.push({ p: [at[0], at[1] + 3 + Math.random() * 3, at[2]], v: [Math.sin(g.face) * 22, 0, Math.cos(g.face) * 22], t: 0, long: 2.5 }); }
+    if (s === 'spin' && !winding && g.t < wind + 0.5 && tick_) { const a = g.t * 18; cloud(g.pos[0] + Math.cos(a) * 6.5, g.pos[1] + 1.2, g.pos[2] + Math.sin(a) * 6.5, -Math.sin(a) * 9, 0.5, Math.cos(a) * 9, 1.3, 0.45); }
+    /* leaps: a burst off the ground, and another coming down */
+    const air = g.pos[1] - Arena.height(H.L, g.pos[0], g.pos[2]) > 3 && (s === 'leap' || s === 'flung');
+    if (air !== gAir) { gAir = air; ringPuff([g.pos[0], Arena.height(H.L, g.pos[0], g.pos[2]), g.pos[2]], air ? 5 : 8, 1.5); if (!air) chunks([g.pos[0], g.pos[1] + 0.5, g.pos[2]], 'dirt', 14, 10, 12, 1.5); }
+    /* every footfall of something that size raises dust */
+    const beat_ = Math.floor(g.stride / Math.PI); if (beat_ !== gBeat) { gBeat = beat_; if (moving > 5 && !air && s !== 'flung') { const at = front(g, 0, beat_ % 2 ? 1.8 : -1.8); cloud(at[0], Arena.height(H.L, at[0], at[2]) + 0.3, at[2], 0, 1, 0, 1.2, 0.4); shake = Math.max(shake, 0.22 * Math.max(0, near(g.pos) - 0.6)); } }
+    if (s !== gWas) { gWas = s; gHit = false; }
+  }
+
+  /* ---------- tools and crate finds: every family has its own shapes and its own way of moving ---------- */
+  let toolSet = null, marks_ = [];
+  const toolParts = () => {
+    if (toolSet) return toolSet;
+    const flat = (pts, col) => part(s => { for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; for (const z of [-0.04, 0.04]) { s.tri([0, 0, z], [a[0], a[1], z], [b[0], b[1], z], col, 4); s.tri([0, 0, z], [b[0], b[1], z], [a[0], a[1], z], col, 4); } } });
+    const ring = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * 6.283, i));
+    return (toolSet = {
+      heart: flat(ring(18, a => [0.022 * 16 * Math.pow(Math.sin(a), 3), 0.022 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]), [1, 0.22, 0.34]),
+      star: flat(ring(10, (a, i) => [Math.sin(a) * (i % 2 ? 0.16 : 0.38), Math.cos(a) * (i % 2 ? 0.16 : 0.38)]), [1, 0.86, 0.12]),
+      plate: flat(ring(6, a => [Math.sin(a) * 0.36, Math.cos(a) * 0.36]), [0.3, 0.72, 1]),
+      feather: flat([[0, 0.45], [0.14, 0.2], [0.12, -0.2], [0, -0.45], [-0.12, -0.2], [-0.14, 0.2]], [0.96, 0.96, 1]),
+      flame: flat([[0, 0.48], [0.14, 0.14], [0.24, -0.1], [0.14, -0.3], [-0.14, -0.3], [-0.24, -0.08], [-0.1, 0.1]], [1, 0.52, 0.08]),
+      coin: flat(ring(10, a => [Math.sin(a) * 0.26, Math.cos(a) * 0.26]), [1, 0.78, 0.1]),
+      bolt: flat([[0.08, 0.45], [-0.18, -0.02], [-0.02, -0.02], [-0.1, -0.45], [0.2, 0.08], [0.03, 0.08]], [1, 0.95, 0.3]),
+      drop: part(s => { s.blob([0, -0.06, 0], [0.18, 0.18, 0.18], [1, 0.82, 0.2], 0, 8, 6); s.limb([0, 0.02, 0], [0, 0.34, 0], 0.13, 0.008, [1, 0.82, 0.2], 0, 6); }),
+      crystal: part(s => { for (let i = 0; i < 3; i++) { const a = i * 1.047; s.limb([-Math.sin(a) * 0.36, -Math.cos(a) * 0.36, 0], [Math.sin(a) * 0.36, Math.cos(a) * 0.36, 0], 0.045, 0.045, [0.72, 0.93, 1], 4, 5); } }),
+      note: part(s => { s.blob([-0.1, -0.22, 0], [0.15, 0.11, 0.08], [0.55, 0.3, 0.95], 0, 8, 5); s.box([0.02, 0.05, 0], [0.06, 0.56, 0.06], [0.55, 0.3, 0.95], 0); s.box([0.14, 0.28, 0], [0.22, 0.12, 0.06], [0.55, 0.3, 0.95], 0); }),
+      eye: part(s => { s.blob([0, 0, 0], [0.3, 0.2, 0.12], [1, 1, 0.95], 4, 9, 6); s.blob([0, 0, -0.1], [0.12, 0.12, 0.06], [0.2, 0.5, 0.95], 4, 8, 5); s.blob([0, 0, -0.15], [0.055, 0.055, 0.03], [0.03, 0.03, 0.05], 4, 6, 4); }),
+      cog: flat(ring(16, (a, i) => [Math.sin(a) * (i % 4 < 2 ? 0.36 : 0.25), Math.cos(a) * (i % 4 < 2 ? 0.36 : 0.25)]), [0.66, 0.68, 0.78]),
+      zed: part(s => { const c = [0.75, 0.82, 1]; s.box([0, 0.24, 0], [0.42, 0.09, 0.06], c, 4); s.box([0, -0.24, 0], [0.42, 0.09, 0.06], c, 4); s.limb([-0.17, -0.2, 0], [0.17, 0.2, 0], 0.05, 0.05, c, 4, 4); }),
+      wisp: part(s => { s.blob([0, 0, 0], [0.24, 0.2, 0.2], [0.93, 0.95, 1], 0, 8, 6); s.blob([0.16, -0.14, 0], [0.12, 0.1, 0.1], [0.9, 0.92, 1], 0, 6, 4); })
+    });
+  };
+  /* which shape and which motion: up (spiral away), pop (burst out), in (drawn inward), ring (spread flat), orbit (circle you a while) */
+  const TOOL_LOOK = [
+    ['second share revive butter', 'heart', 'up'], ['shield steady den lock throne', 'plate', 'orbit'], ['float jet air breath', 'feather', 'up'], ['jump spring launch climb', 'star', 'up'],
+    ['speed turbo rush slide pounce', 'bolt', 'ring'], ['rage force giant claw quake stomp', 'flame', 'pop'], ['freeze chill', 'crystal', 'ring'], ['rally hush time', 'note', 'up'], ['lucky double open reclaim recall', 'coin', 'pop'],
+    ['pull magnet suck haul arms reach pocket', 'cog', 'in'], ['xray blind escape', 'eye', 'orbit'], ['sleep daze drop', 'zed', 'up'], ['ghost decoy blink tiny', 'wisp', 'pop'], ['mud traps peel gale clock', 'drop', 'ring'], ['make_', 'cog', 'pop'], ['gun_', 'star', 'ring']
+  ];
+  function toolShow(e, key) {
+    const look = TOOL_LOOK.find(([keys]) => keys.split(' ').some(k => (k.endsWith('_') ? key.startsWith(k) : k === key))) || ['', 'star', 'pop'], big = e.id === -1 ? 2.6 : 1, id = e.id;
+    const n = Math.round(8 * thrifty()), where = () => (id === -1 ? H.gorilla.pos : H.chimps[id] === me ? G.p.pos : H.chimps[id] ? H.chimps[id].G.p.pos : e.pos);
+    for (let i = 0; i < n; i++) marks_.push({ shape: look[1], move: look[2], a: i / n * 6.283 + Math.random() * 0.3, t: -i * (look[2] === 'up' ? 0.04 : 0.008), life: look[2] === 'orbit' ? 2.2 : 1.1, big, where, id, hide: id !== -1 && kong() && H.chimps[id] && Heist.has(H.chimps[id], 'ghost') });
+    if (marks_.length > 90) marks_.splice(0, marks_.length - 90);
+  }
+  function drawMarks(dt) {
+    if (!marks_.length) return; const set = toolParts();
+    for (let i = marks_.length - 1; i >= 0; i--) {
+      const q = marks_[i]; q.t += dt; if (q.t < 0) continue; if (q.t > q.life) { marks_.splice(i, 1); continue; } if (q.hide) continue;
+      const at = q.where(); if (!at) continue; const k = q.t / q.life, B = q.big; let r, y, a = q.a;
+      if (q.move === 'up') { r = 1.1 + k * 0.5; y = 0.4 + k * 3.4; a += k * 5; }
+      else if (q.move === 'pop') { r = 0.4 + Math.sin(Math.min(1, k * 1.4) * 1.5708) * 3; y = 1.3 + Math.sin(k * Math.PI) * 1.8 - k * 0.8; }
+      else if (q.move === 'in') { r = 4.2 * (1 - k) + 0.3; y = 1.2 + Math.sin(a * 3) * 0.7 * (1 - k); a += k * 3; }
+      else if (q.move === 'ring') { r = 0.6 + (1 - Math.pow(1 - k, 2)) * 4; y = 0.5 + Math.sin(k * Math.PI) * 0.5; }
+      else { r = 1.3; y = 1.2 + Math.sin(k * 9 + a * 2) * 0.35; a += q.t * 3.2; }
+      const size = B * Math.min(1, k * 7) * Math.min(1, (1 - k) * 4) * 1.05;
+      if (size > 0.02) draw_(set[q.shape], chain(trans(at[0] + Math.cos(a) * r * B, at[1] + y * B, at[2] + Math.sin(a) * r * B), ry(q.shape === 'eye' ? Math.atan2(-Math.cos(a), -Math.sin(a)) : Math.atan2(camEye[0] - at[0], camEye[2] - at[2]) + (q.shape === 'coin' || q.shape === 'note' ? q.t * 7 : 0)), rz(q.shape === 'feather' ? Math.sin(q.t * 7 + q.a) * 0.6 : q.shape === 'cog' || q.shape === 'crystal' ? q.t * 4 : 0), scale(size, size, size)));
     }
   }
 
@@ -1881,7 +1964,7 @@ window.HeistUI = (() => {
     shown = mine; eyes = view; paint();
     if (me.state === 'alive' && !kong()) { swell(mine, body); toot(mine, G.p, me.id, lobby ? 1 : 0.35); }
     if (me.state === 'alive') { bananaIn(body, dress(G.p), me); if (view !== 1 && !kong()) gags(mine, body, 1); }
-    drawPancakes(dt); drawFx(dt); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
+    drawPancakes(dt); if (!lobby && !cine && H.phase === 'play') gorillaShow(dt); drawFx(dt); drawMarks(dt); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
     /* the pile, loose ones and the hideout */
     const left = Math.max(3, H.goal + 6 - H.score);
     if (!Modes.hiding(H)) drawHeap(left / (H.goal + 6));
@@ -1910,10 +1993,10 @@ window.HeistUI = (() => {
       if (performance.now() > a.until) continue;
       const c = id < 0 ? null : H.chimps[id], p = id < 0 ? H.gorilla.pos : c && me && id === me.id ? G.p.pos : c && c.G.p.pos; if (!p || (c && c.state !== 'alive') || (c && c !== me && kong() && Heist.has(c, 'ghost'))) continue;
       const size = id < 0 ? 3.2 : 1, pulse = 1 + Math.sin(T0 * 9) * 0.14;
-      draw_(mesh['aura_' + a.kind], chain(trans(p[0], p[1] + 0.05, p[2]), ry(T0 * 2.4), scale(size * pulse, size, size * pulse)));
-      draw_(mesh['orb_' + a.kind], chain(trans(p[0], p[1] + (0.9 + Math.sin(T0 * 5) * 0.2) * size, p[2]), ry(-T0 * 5), scale(size, size, size)));
-      if (a.kind === 'guard') { gl.uniform1f(worldProg.u('uAlpha'), 0.28); draw_(mesh.bubble, chain(trans(p[0], p[1] + 0.95 * size, p[2]), ry(T0), scale(size * pulse, size * pulse, size * pulse))); gl.uniform1f(worldProg.u('uAlpha'), 1); }
-      if (Math.random() < dt * (a.kind === 'move' ? 34 : 14)) burst([p[0] + (Math.random() - 0.5) * size * 1.6, p[1] + Math.random() * 2 * size, p[2] + (Math.random() - 0.5) * size * 1.6], 1, 'spark', 1, a.kind === 'move' ? 1 : 5, 0.5);
+      draw_(mesh['aura_' + a.kind], chain(seat(p[0], p[1] + 0.06, p[2], T0 * 1.6, size), scale(size * pulse * 0.72, size * 0.6, size * pulse * 0.72)));
+      
+      if (a.kind === 'guard') { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(worldProg.u('uAlpha'), 0.2); draw_(mesh.bubble, chain(trans(p[0], p[1] + 0.95 * size, p[2]), ry(T0), scale(size * pulse, size * pulse, size * pulse))); gl.uniform1f(worldProg.u('uAlpha'), 1); gl.disable(gl.BLEND); gl.depthMask(true); }
+      if (a.kind === 'move' && Math.random() < dt * 8) burst([p[0] + (Math.random() - 0.5) * size * 1.6, p[1] + Math.random() * 2 * size, p[2] + (Math.random() - 0.5) * size * 1.6], 1, 'spark', 1, a.kind === 'move' ? 1 : 5, 0.5);
     }
     for (let i = lumps.length - 1; i >= 0; i--) {          /* they tumble, bounce, and crumble away */
       const q = lumps[i]; q.t += dt; if (q.t > 2.6) { lumps.splice(i, 1); continue; }
