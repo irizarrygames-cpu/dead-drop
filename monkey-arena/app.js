@@ -83,7 +83,7 @@ float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453
 void main(){
   vec3 n=normalize(vN), c=vC;
   if(vK<0.5){ if(distance(vC,vec3(0.34,0.17,0.055))<0.012) c=uFur; else if(distance(vC,vec3(0.24,0.115,0.04))<0.012) c=uFur*0.7; else if(distance(vC,vec3(0.77,0.52,0.22))<0.012) c=uTan; else if(distance(vC,vec3(0.55,0.34,0.14))<0.012||distance(vC,vec3(0.7,0.46,0.19))<0.012) c=uTan*0.75; else if(distance(vC,vec3(0.11,0.12,0.19))<0.012) c=uPant;
-    vec3 q=floor(vL*17.0+0.01); c*=0.86+h(q)*0.22+h(floor(vL*6.0))*0.08; }                     /* skin, fur, cloth */
+    vec3 q=floor(vL*34.0+0.01); c*=0.935+h(q)*0.1+h(floor(vL*9.0))*0.04; }                     /* skin, fur, cloth */
   else if(vK<1.5){ vec3 q=floor(vW*vec3(1.0,0.0,1.0)+0.001); c*=0.84+h(q)*0.24+h(floor(vW*4.0))*0.1; }    /* grass in squares */
   else if(vK<2.5){ float u=abs(n.x)>abs(n.z)?vW.z:vW.x, row=floor(vW.y/0.9), s=u/1.8+mod(row,2.0)*0.5;     /* stone blocks */
     float line=step(fract(s),0.05)+step(fract(vW.y/0.9),0.09); c*=(0.82+h(vec3(floor(s),row,1.0))*0.28+h(floor(vW*5.0))*0.14)*(line>0.0?0.66:1.0); }
@@ -97,6 +97,7 @@ void main(){
   vec3 lit=mix(uGnd,uSky,n.y*0.5+0.5)+uSunCol*diff*sh;
   for(int i=0;i<uLights;i++){ vec3 to=uL[i].xyz-vW; float far=length(to)+0.001, a=clamp(1.0-far/uL[i].w,0.0,1.0); lit+=uLc[i]*a*a*(0.4+0.6*max(dot(n,to/far),0.0)); }
   c*=lit;
+  if(vK<0.5) c+=uSunCol*pow(max(dot(n,normalize(uSunDir+normalize(uEye-vW))),0.0),22.0)*0.2*sh;          /* a soft shine where the sun catches */
   c-=max(c-0.78,0.0)*0.7;          /* bright places roll off instead of going flat white */
   if(vK<0.5){ float rim=pow(1.0-abs(dot(n,normalize(uEye-vW))),3.0); c+=rim*mix(uFog,vec3(1.0,0.92,0.7),0.55)*(0.3+0.25*sh); }          /* a bright edge lifts them off the ground */
   c*=0.93+0.07*clamp(vW.y*0.25+0.4,0.0,1.0);
@@ -234,12 +235,23 @@ function mesh(shape) {
   return { vao, buf, count: shape.v.length / 10, r: Math.sqrt(r) };          /* r: how far the shape reaches from its own middle */
 }
 const drop = m => { gl.deleteBuffer(m.buf); gl.deleteVertexArray(m.vao); };
-const part = build => { const s = new Shape(); build(s); const m = mesh(s); m.v = s.v; return m; };          /* v is kept for the locker's pictures */
+/* rounded things are lit as rounded: where faces meet at a gentle angle their directions are averaged, so skin, leaves and
+   toys lose their facets while boxes keep crisp edges. Ground and stonework (other kinds) are left as they are */
+function soften(v) {
+  const at = new Map();
+  for (let i = 0; i < v.length; i += 10) { const k = v[i + 9]; if (k !== 0 && k !== 3) continue; const key = Math.round(v[i] * 500) + ',' + Math.round(v[i + 1] * 500) + ',' + Math.round(v[i + 2] * 500) + ',' + k; let l = at.get(key); if (!l) at.set(key, l = []); l.push(i); }
+  for (const list of at.values()) {
+    if (list.length < 2) continue; const n = list.map(i => [v[i + 3], v[i + 4], v[i + 5]]);
+    for (let a = 0; a < list.length; a++) { let x = 0, y = 0, z = 0; for (let b = 0; b < n.length; b++) if (n[a][0] * n[b][0] + n[a][1] * n[b][1] + n[a][2] * n[b][2] > 0.45) { x += n[b][0]; y += n[b][1]; z += n[b][2]; }
+      const d = Math.hypot(x, y, z); if (d > 1e-4) { v[list[a] + 3] = x / d; v[list[a] + 4] = y / d; v[list[a] + 5] = z / d; } }
+  }
+}
+const part = build => { const s = new Shape(); s.fine = !(window.Settings && Settings.get('lite')); build(s); soften(s.v); const m = mesh(s); m.v = s.v; return m; };          /* v is kept for the locker's pictures */
 /* a big standing shape cut into squares of land, so that only the squares in view are drawn. Each keeps the middle and
    reach of what is really in it, so a wide wall or a long triangle is never cut off */
 const TILE = 40;
 function tiles(shape) {
-  const v = shape.v, cells = new Map();
+  if (!(window.Settings && Settings.get('lite'))) soften(shape.v); const v = shape.v, cells = new Map();
   for (let i = 0; i < v.length; i += 30) {
     const key = Math.floor((v[i] + v[i + 10] + v[i + 20]) / 3 / TILE) + ',' + Math.floor((v[i + 2] + v[i + 12] + v[i + 22]) / 3 / TILE);
     let list = cells.get(key); if (!list) cells.set(key, list = []); for (let j = 0; j < 30; j++) list.push(v[i + j]);
@@ -1212,6 +1224,7 @@ function react(e) {
   if (e.k === 'pad') { beep(200, 1100, 0.3, 'triangle', 0.14); puff(14, 'spark', 4, 9, 0.6); shake = Math.max(shake, 0.3); }
   if (e.k === 'zip') { beep(300, 900, 0.5, 'sawtooth', 0.07); }
   if (e.k === 'vine') { beep(260, 640, 0.25, 'triangle', 0.1); puff(10, 'grass', 4, 4); }
+  if (e.k === 'hop') { beep(300 + e.n * 160, 620 + e.n * 260, 0.13, 'triangle', 0.09); puff(6 + e.n * 3, 'white', 3, 2, 0.35); shake = Math.max(shake, 0.06 * e.n); }
   if (e.k === 'boost') { beep(200, 900, 0.22, 'square', 0.05); shake = Math.max(shake, 0.25); }
   if (e.k === 'air') { puff(10, 'grass', 4, 3); puff(6, 'white', 2, 1, 0.3); }
   if (e.k === 'grab') { beep(120, 60, 0.1, 'sine', 0.22); puff(6, 'stone', 2, 1, 0.5); }
@@ -1295,7 +1308,7 @@ const input = () => ({
 const emptyVao = gl.createVertexArray();
 let target = null;
 function resize() {
-  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 560 : 800) : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 280 : 380) : 480) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
+  const h = Math.max(2, Math.min(Math.round((LITE() ? 220 : Settings.get('sharp') ? (PHONE ? 640 : 1080) : Settings.get('low') ? (PHONE ? 270 : 240) : PHONE ? (HUI && HUI.inMenu ? 360 : 480) : 720) * ease), Math.round(innerHeight))), w = Math.max(2, Math.round(innerWidth * h / Math.max(1, innerHeight)));      /* few, big pixels */
   if (target && target.w === w && target.h === h) return;
   if (target) { gl.deleteFramebuffer(target.fb); gl.deleteTexture(target.color); gl.deleteTexture(target.depth); }
   canvas.width = w; canvas.height = h;
@@ -1410,7 +1423,7 @@ function render(dt, p) {
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(worldProg.u('uAlpha'), 1);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.useProgram(inkProg.p); gl.bindVertexArray(emptyVao);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, target.depth); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, target.color);
-  gl.uniform1i(inkProg.u('uTex'), 0); gl.uniform1i(inkProg.u('uDepth'), 1); gl.uniform2f(inkProg.u('uPx'), 1 / target.w, 1 / target.h); gl.uniform1f(inkProg.u('uInk'), 1); gl.uniform1f(inkProg.u('uSpeed'), rush); gl.uniform1f(inkProg.u('uTime'), clock);
+  gl.uniform1i(inkProg.u('uTex'), 0); gl.uniform1i(inkProg.u('uDepth'), 1); gl.uniform2f(inkProg.u('uPx'), 1 / target.w, 1 / target.h); gl.uniform1f(inkProg.u('uInk'), Math.max(1, target.h / 560)); gl.uniform1f(inkProg.u('uSpeed'), rush); gl.uniform1f(inkProg.u('uTime'), clock);
   gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
 }
 /* a controller: left stick moves, right stick looks, A jump, B roll, X grab or throw, Y peel, the triggers and bumpers attack and use tools */

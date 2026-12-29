@@ -1038,7 +1038,7 @@ window.HeistUI = (() => {
     for (const [id, a, b] of [['jump', 'JUMP', 'LEAP'], ['slide', 'SLIDE', 'SLAM'], ['roll', 'ROLL', 'SPIN']]) document.getElementById(id).textContent = tr(k ? b : a);
     others = H.chimps.filter(c => c !== me).map(c => ({ c, shown: newShown(), prev: c.G.p.pos.slice(), em: null }));
     gor = { shown: newShown(), prev: H.gorilla.pos.slice(), p: { pos: H.gorilla.pos.slice(), vel: [0, 0, 0], face: H.gorilla.face, stride: 0, grounded: true, airT: 0, roll: 0, flip: 0, hurt: 0, sliding: false, climbing: false, mantle: null, size: RULES.size, heavy: true, poseFn: gorillaPose } };
-    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
+    for (const t of tags.values()) t.remove(); tags = new Map(); bubbles = new Map(); rings = []; active.clear(); rolling2.length = 0; mudAt = 0; slides = 0; pancakes.length = 0; flying.length = 0; freezeT = 0; trails.clear(); steps.clear(); lumps.length = 0; chatShown = -1; el.chat.textContent = ''; watch = (me.id + 1) % H.chimps.length; overAt = 0; latch = 0;
     camDist = 6; el.screen.style.display = 'none'; skinned = '';
     return me.G;
   }
@@ -1116,6 +1116,24 @@ window.HeistUI = (() => {
     return new Float32Array([ax, ay, az, 0, nx, ny, nz, 0, ay * nz - az * ny, az * nx - ax * nz, ax * ny - ay * nx, 0, x, y, z, 1]);
   }
 
+  /* ---------- a big hit: everything stops for a blink, the screen jumps and bananas go everywhere ---------- */
+  let flying = [];
+  function wham(pos, mine) {
+    const close = mine ? 1 : near(pos); if (close < 0.2) return;
+    shake = Math.max(shake, mine ? 1.5 : 0.7 * close); if (mine) freezeT = Math.max(freezeT, 0.09);
+    for (let i = 0, n = mine ? 11 : 5; i < n; i++) { const a = Math.random() * 6.283, out = 3 + Math.random() * 7; flying.push({ p: [pos[0], pos[1] + 1.2, pos[2]], v: [Math.cos(a) * out, 7 + Math.random() * 8, Math.sin(a) * out], t: 0, spin: Math.random() * 6 }); }
+    if (flying.length > 50) flying.splice(0, flying.length - 50);
+  }
+  function drawFlying(dt) {
+    for (let i = flying.length - 1; i >= 0; i--) {
+      const q = flying[i]; q.t += dt; if (q.t > 1.7) { flying.splice(i, 1); continue; }
+      q.v[1] -= 30 * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt;
+      const floor = Arena.height(H.L, q.p[0], q.p[2]) + 0.15; if (q.p[1] < floor) { q.p[1] = floor; q.v = [q.v[0] * 0.55, Math.abs(q.v[1]) * 0.4, q.v[2] * 0.55]; }
+      const size = 0.6 * Math.min(1, (1.7 - q.t) * 3);
+      draw_(mesh.banana, chain(trans(q.p[0], q.p[1], q.p[2]), ry(q.spin + q.t * 7), rz(q.t * 11 + q.spin), scale(size, size, size)));
+    }
+  }
+
   /* ---------- slapstick: stars round a dizzy head, eyes popping out, chimps squashed flat ---------- */
   let gagMesh = null, pancakes = [];
   const gagParts = () => gagMesh || (gagMesh = {
@@ -1138,9 +1156,9 @@ window.HeistUI = (() => {
       const at = headOf(id), key = 'yell' + id; let t = tags.get(key);
       if (clock > y.until || !at) { yells.delete(id); if (t) { t.remove(); tags.delete(key); } continue; }
       if (!VP) continue; t = tag(key); t.classList.add('yell'); const x = at[0][0], h = at[0][1] + at[1], z = at[0][2], w = VP[3] * x + VP[7] * h + VP[11] * z + VP[15];
-      if (w <= 0.1 || cine || (id === me.id && view === 1)) { t.style.display = 'none'; continue; }
+      if (w <= 0.1 || cine || (id === me.id && (view === 1 || el.banner.classList.contains('hype')))) { t.style.display = 'none'; continue; }
       if (t.textContent !== y.text) t.textContent = y.text; t.style.display = 'block';
-      t.style.left = clamp((VP[0] * x + VP[4] * h + VP[8] * z + VP[12]) / w * 0.5 + 0.5, 0.08, 0.92) * innerWidth + 'px'; t.style.top = clamp(0.5 - (VP[1] * x + VP[5] * h + VP[9] * z + VP[13]) / w * 0.5, 0.14, 0.9) * innerHeight + 'px';
+      t.style.left = clamp((VP[0] * x + VP[4] * h + VP[8] * z + VP[12]) / w * 0.5 + 0.5, 0.08, 0.92) * innerWidth + 'px'; t.style.top = clamp(0.5 - (VP[1] * x + VP[5] * h + VP[9] * z + VP[13]) / w * 0.5, 0.36, 0.9) * innerHeight + 'px';
     }
   }
   function toot(sh, p, id, odds) {
@@ -1188,7 +1206,7 @@ window.HeistUI = (() => {
     started = false; inMenu = true; document.body.classList.add('menu'); if (document.pointerLockElement) document.exitPointerLock(); newMap(1 + (Math.random() * 1e6 | 0)); menuSet = makeMenuScene();
   }
   function bowledOver(vx, vz, up) {
-    lobby.safe = 3; Arena.fling(me.G, vx, up, vz, 1.6); daze(me.id, 2.6, 0.9); Music.fx('bonk', 0.9); Music.fx('whistle', 0.8); shout('BONK!'); shake = Math.max(shake, 0.8);
+    lobby.safe = 3; wham(me.G.p.pos.slice(), true); Arena.fling(me.G, vx, up, vz, 1.6); daze(me.id, 2.6, 0.9); Music.fx('bonk', 0.9); Music.fx('whistle', 0.8); shout('BONK!'); shake = Math.max(shake, 0.8);
   }
   function lobbyStep(dt) {
     const p = me.G.p, g = H.gorilla; Arena.step(me.G, input(), dt); Obstacles.wade(H, p); H.t += dt; g.t += dt; lobby.safe -= dt;
@@ -1247,6 +1265,7 @@ window.HeistUI = (() => {
     if (!online && portrait()) return false;          /* phone held upright: the game waits */
     for (const o of others) o.prev = o.c.G.p.pos.slice(); gor.prev = H.gorilla.pos.slice();
     const inp = input(); if (inp.toss) latch = 0.2; else latch = Math.max(0, latch - dt);
+    if (me.G) me.G.p.noHop = !!me.carry;
     if (me.id >= 0 && me.state === 'dead' && inp.jump && !watchHeld) nextWatch(); watchHeld = !!inp.jump;
     let events, keysNow = null, pin = inp;
     if (kong()) { keysNow = gorillaKeys(inp); for (const k in keysNow) if (typeof keysNow[k] === 'boolean') { held[k] = keysNow[k] ? 0.14 : Math.max(0, (held[k] || 0) - dt); } pin = keysNow; }
@@ -1316,7 +1335,7 @@ window.HeistUI = (() => {
     else if (e.k === 'whistle') { const mine_ = e.id === (me && me.id), loud = mine_ ? 0.16 : 0.16 * near(e.pos); beep(1500, 2300, 0.16, 'sine', loud); setTimeout(() => beep(2300, 1700, 0.22, 'sine', loud), 170); burst(e.pos, 8, 'white', 3, 4, 0.5); }
     else if (e.k === 'found') { const c = H.chimps[e.id]; boom(0.35); burst(e.pos, 24, 'spark', 8, 7, 0.8); show(e.id === (me && me.id) ? tr('YOU WERE FOUND!') : tr('{0} WAS FOUND!', label(c ? c.name : ''))); }
     else if (e.k === 'slipped') { boom(0.3); shake = Math.max(shake, near(e.pos)); beep(900, 100, 0.5, 'triangle', 0.14); burst(e.pos, 22, 'spark', 8, 6, 0.8); daze(-1, 1.6, 1); yell(-1, 'WHO PUT THAT THERE?', 2); shout('OOPS!', tr('HE SLIPPED!')); Music.fx('fall', 0.7 * near(e.pos) + 0.1); if (!kong()) Music.hooray(0.5); Music.roar(0.5, 0.3); Music.screech(0.4, 4); }
-    else if (e.k === 'bonked' || e.k === 'oof') { daze(e.k === 'oof' ? -1 : e.id, 2.6, 0.9); if (e.k === 'oof') yell(-1, 'OW OW OW!'); else yell(e.id);
+    else if (e.k === 'bonked' || e.k === 'oof') { wham(e.pos, e.k === 'oof' ? kong() : mineToo); daze(e.k === 'oof' ? -1 : e.id, 2.6, 0.9); if (e.k === 'oof') yell(-1, 'OW OW OW!'); else yell(e.id);
       const loud = near(e.pos), yours = e.k === 'oof' ? kong() : mineToo, lift = e.o === 'fan' || e.o === 'geyser';
       for (const o of H.obs || []) if (o.k === e.o && Math.hypot(o.x - e.pos[0], o.z - e.pos[2]) < 8) o.hit = H.t;
       const fv = yours ? 0.8 : 0.45 * loud; Music.fx(lift || e.k === 'oof' ? 'boing' : 'bonk', fv); if (yours) Music.fx('whistle', 0.8);
@@ -1333,8 +1352,8 @@ window.HeistUI = (() => {
       for (let i = 0; i < 14 && lumps.length < 90; i++) { const a = Math.random() * 6.283, out = 3 + Math.random() * 7; lumps.push({ p: [e.pos[0] + Math.cos(a) * e.w * Math.random(), e.pos[1] - Math.random(), e.pos[2] + Math.sin(a) * e.d * Math.random()], v: [Math.cos(a) * out, 3 + Math.random() * 9, Math.sin(a) * out], s: 0.25 + Math.random() * Math.random() * 0.8, t: 0, spin: Math.random() * 6 }); } }
     else if (e.k === 'slam') { const loud = near(e.pos), dug = Heist.holeOf(e); if (guest()) Heist.dent(H, e.pos[0], e.pos[2], dug.r, dug.deep); window.scar(e.pos[0], e.pos[2], dug.r, 'hole'); if (loud > 0.45 && e.r >= 4) slowT = Math.max(slowT, 0.09); burst(e.pos, Math.round(dug.r * 4), 'grass', dug.r * 2, 10, 0.9); burst(e.pos, Math.round(dug.r * 3), 'stone', dug.r * 2, 12, 1);          /* the ground flies up, and for a blink everything holds */ beep(90, 28, 0.6, 'sine', 0.6 * loud + 0.05); beep(160, 40, 0.3, 'square', 0.15 * loud); shake = Math.max(shake, 1.3 * loud); rings.push({ pos: e.pos, r: e.r, t: 0 }); burst(e.pos, 30, 'dust', e.r * 1.6, 2, 0.7); burst(e.pos, 14, 'stone', 9, 8, 0.8); }
     else if (e.k === 'swing') { beep(420, 90, 0.25, 'sawtooth', 0.14 * near(e.pos)); Music.fx('squawk', 0.75 * near(e.pos) + 0.05); }
-    else if (e.k === 'smack' || e.k === 'thrown') { daze(e.id, 2.8, 0.9); yell(e.id); if (!kong()) yell(-1, 'HA HA HA!', 1.6); if (gor) gor.shown.laugh = clock + 1.8; beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); const fv = mineToo || kong() ? 0.85 : 0.45 * near(e.pos); Music.fx('bonk', fv); if (e.k === 'thrown') Music.fx('whistle', fv); if (mineToo) { shake = 1; slowT = 0.3; shout(e.k === 'thrown' ? 'YEET!' : 'BONK!'); if (Math.random() < 0.5) Music.fx('laugh', 0.6); } else if (kong()) shout(e.k === 'thrown' ? 'HOME RUN!' : 'BONK!', tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
-    else if (e.k === 'squash') { if (who) pancake(who, e.pos); if (gor) gor.shown.laugh = clock + 1.8; Music.fx('squeak', mineToo || kong() ? 0.8 : 0.4 * near(e.pos)); Music.fx('laugh', mineToo || kong() ? 0.7 : 0.45 * near(e.pos)); Music.screech(mineToo ? 0.6 : 0.4 * near(e.pos), 2); Music.roar(0.35 * near(e.pos), 0.2); beep(110, 30, 0.5, 'sine', 0.4 * near(e.pos) + 0.05); burst(e.pos, 22, 'dust', 6, 3, 0.8); burst(e.pos, 8, 'spark', 4, 7, 0.9); if (mineToo) { shake = 1.2; slowT = 0.5; shout('SPLAT!', H.final ? tr('KNOCKED OUT') : tr('SMASHED! BACK IN {0}', RULES.respawn)); } else show(tr('{0} GOT SMASHED', who.name)); }
+    else if (e.k === 'smack' || e.k === 'thrown') { wham(e.pos, mineToo || kong()); daze(e.id, 2.8, 0.9); yell(e.id); if (!kong()) yell(-1, 'HA HA HA!', 1.6); if (gor) gor.shown.laugh = clock + 1.8; beep(520, 80, 0.2, 'square', mineToo ? 0.2 : 0.09 * near(e.pos)); burst(e.pos, 14, 'spark', 7, 5, 0.5); Music.screech((mineToo ? 0.6 : 0.4 * near(e.pos)), e.k === 'thrown' ? 4 : 2); const fv = mineToo || kong() ? 0.85 : 0.45 * near(e.pos); Music.fx('bonk', fv); if (e.k === 'thrown') Music.fx('whistle', fv); if (mineToo) { shake = 1; slowT = 0.3; shout(e.k === 'thrown' ? 'YEET!' : 'BONK!'); if (Math.random() < 0.5) Music.fx('laugh', 0.6); } else if (kong()) shout(e.k === 'thrown' ? 'HOME RUN!' : 'BONK!', tr(e.k === 'thrown' ? 'YEETED {0}' : 'BONKED {0}', who.name.toUpperCase())); }
+    else if (e.k === 'squash') { wham(e.pos, mineToo || kong()); if (who) pancake(who, e.pos); if (gor) gor.shown.laugh = clock + 1.8; Music.fx('squeak', mineToo || kong() ? 0.8 : 0.4 * near(e.pos)); Music.fx('laugh', mineToo || kong() ? 0.7 : 0.45 * near(e.pos)); Music.screech(mineToo ? 0.6 : 0.4 * near(e.pos), 2); Music.roar(0.35 * near(e.pos), 0.2); beep(110, 30, 0.5, 'sine', 0.4 * near(e.pos) + 0.05); burst(e.pos, 22, 'dust', 6, 3, 0.8); burst(e.pos, 8, 'spark', 4, 7, 0.9); if (mineToo) { shake = 1.2; slowT = 0.5; shout('SPLAT!', H.final ? tr('KNOCKED OUT') : tr('SMASHED! BACK IN {0}', RULES.respawn)); } else show(tr('{0} GOT SMASHED', who.name)); }
     else if (e.k === 'spotted' && kong()) { /* his own senses */ }
     else if (e.k === 'spotted' && mineToo) { show(tr('HE SEES YOU!')); Music.fx('uhoh', 0.7); Music.roar(0.5, 0.3); beep(880, 660, 0.18, 'square', 0.08); }
     else if (e.k === 'grabbed' && mineToo) { daze(e.id, 0, 1.2); shout('GOTCHA!', tr('HE GOT YOU!')); Music.fx('laugh', 0.8); Music.roar(0.7, 0.55); Music.screech(0.5, 3); }
@@ -1733,7 +1752,7 @@ window.HeistUI = (() => {
     shown = mine; eyes = view; paint();
     if (me.state === 'alive' && !kong()) { swell(mine, body); toot(mine, G.p, me.id, lobby ? 1 : 0.35); }
     if (me.state === 'alive') { bananaIn(body, dress(G.p), me); if (view !== 1 && !kong()) gags(mine, body, 1); }
-    drawPancakes(dt); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
+    drawPancakes(dt); drawFlying(dt); if (lobby) drawFriends(dt); shown = mine; eyes = view; paint();
     /* the pile, loose ones and the hideout */
     const left = Math.max(3, H.goal + 6 - H.score);
     if (!Modes.hiding(H)) drawHeap(left / (H.goal + 6));
@@ -1982,9 +2001,9 @@ window.HeistUI = (() => {
     const lines = H.chat.filter(m => !Social.isMuted(m.who)).slice(-6), id = lines.length + ':' + (H.chat.length ? H.chat[H.chat.length - 1].at : 0);
     if (chatShown !== id) { chatShown = id; el.chat.innerHTML = lines.map(m => '<div data-who="' + esc(m.who) + '"><b style="color:' + m.col + '">' + esc(label(m.who)) + '</b> <bdi>' + esc(said(m)) + '</bdi></div>').join(''); }
   }
-  let slowT = 0, sayBox = null, sayTick = 0;
+  let slowT = 0, freezeT = 0, sayBox = null, sayTick = 0;
   addEventListener('resize', () => { sayBox = null; for (const t of tags.values()) t._w = 0; });
-  const slow = dt => { if (slowT <= 0 || online) return 1; slowT -= dt; return 0.4; };
+  const slow = dt => { if (online) return 1; if (freezeT > 0) { freezeT -= dt; return 0.06; } if (slowT <= 0) return 1; slowT -= dt; return 0.4; };
   let watchHeld = false;
   function nextWatch() { for (let i = 1; i <= H.chimps.length; i++) { const n = (watch + i) % H.chimps.length; if (n !== me.id && H.chimps[n].state !== 'dead') { watch = n; break; } } }
   /* a ghost watches a friend */

@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const HALF = 100, CELL = 2, N = HALF * 2 / CELL, WALL = 16, R = 0.5, H = 1.5;
-const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 2.4, reach: 1.35, pulls: 2.3, grip: 100, drain: 5.5, hang: 3, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.56, rollV: 18, rollCool: 0.22, slideTurn: 3.2, tick: 1 / 120 };
+const M = { run: 11, sprint: 17, accel: 85, air: 38, friction: 75, turn: 17, airTurn: 6, jump: 12.5, gravity: 30, fall: 40, coyote: 0.13, buffer: 0.18, climb: 2.4, reach: 1.35, pulls: 2.3, grip: 100, drain: 5.5, hang: 3, kickCost: 10, mantle: 0.5, kickOut: 11, kickUp: 12, slideBoost: 4, slideMax: 34, slideDrag: 1.5, slideMin: 8, rollT: 0.56, rollV: 18, rollCool: 0.22, slideTurn: 3.2, hopGain: 1.3, hopStep: 0.9, hopMax: 27, hopKeep: 1.6, tick: 1 / 120 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 
@@ -321,7 +321,7 @@ function pushOut(L, p, was) {          /* was: where he was an instant ago */
 }
 
 /* ---------- the monkey ---------- */
-function newPlayer(pos) { return { pos: pos.slice(), vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false, boostCool: 0, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, roll: 0, rollCool: 0, rollV: 0, rollDir: [0, -1], airRolled: false, rollHeld: false, hurt: 0 }; }
+function newPlayer(pos) { return { pos: pos.slice(), vel: [0, 0, 0], face: 0, grounded: true, coyote: 0, buffer: 0, sliding: false, wall: null, climbing: false, stick: 0, noGrab: 0, flip: 0, stride: 0, airT: 0, jumpHeld: false, slideHeld: false, boostCool: 0, chain: 0, chainT: 0, noHop: false, turn: 0, lock: 0, grip: 100, pull: 0, mantle: null, spent: false, slideSpent: false, roll: 0, rollCool: 0, rollV: 0, rollDir: [0, -1], airRolled: false, rollHeld: false, hurt: 0 }; }
 /* knocked flying: no control for a moment */
 function fling(G, vx, vy, vz, time) { const p = G.p; p.vel = [vx, vy, vz]; p.hurt = time; p.grounded = false; p.coyote = 0; p.climbing = false; p.mantle = null; p.sliding = false; p.roll = 0; p.noGrab = time; p.pos[1] += 0.15; p.face = Math.atan2(vx, vz); }
 function createGame(seed, theme) {
@@ -384,6 +384,8 @@ function step(G, inp, dt) {
     say('roll');
   }
 
+  if (p.chainT > 0 && p.grounded && !p.sliding) p.chainT -= dt * 4; else if (p.chainT > 0) p.chainT -= dt * 0.4;          /* stand about and the chain is soon gone */
+
   /* sliding: hold it, and hills pull you */
   if (p.grounded && inp.slide && p.roll <= 0) {
     const s = Math.hypot(v[0], v[2]), [gx, gz] = slopeAt(L, p.pos[0], p.pos[2]);
@@ -439,7 +441,11 @@ function step(G, inp, dt) {
   if (p.buffer > 0) {
     if (p.climbing) {          /* kick off the wall */
       const n = p.wall.n; v[0] = n[0] * M.kickOut; v[2] = n[1] * M.kickOut; v[1] = M.kickUp; p.climbing = false; p.noGrab = 0.18; p.lock = 0.22; p.grip = Math.max(0, p.grip - M.kickCost); p.face = Math.atan2(-n[0], -n[1]); p.flip = 0.45; p.buffer = 0; say('kick');
-    } else if (p.grounded || p.coyote > 0) { v[1] = (M.jump + (p.sliding ? 1.5 : 0)) * (p.jumpMul || 1); p.grounded = false; p.coyote = 0; p.buffer = 0; p.sliding = false; p.roll = 0; say('jump'); }
+    } else if (p.grounded || p.coyote > 0) { v[1] = (M.jump + (p.sliding ? 1.5 : 0)) * (p.jumpMul || 1); p.grounded = false; p.coyote = 0; p.buffer = 0;
+      /* jumping out of a slide is a hop: keep holding slide, land, hop again, and each one in the chain is faster.
+         Only for people (their input has hands), and not with a banana in your arms */
+      if (p.sliding && inp.hands && !p.noHop) { const s = Math.hypot(v[0], v[2]); p.chain = p.chainT > 0 ? Math.min(4, p.chain + 1) : 1; p.chainT = M.hopKeep; if (s > 3 && s < M.hopMax) { const k = Math.min(M.hopMax, s + M.hopGain + M.hopStep * (p.chain - 1)) / s; v[0] *= k; v[2] *= k; } say('hop', { n: p.chain }); }
+      p.sliding = false; p.roll = 0; say('jump'); }
     else if (p.airT2 > 0 && !p.again) { v[1] = M.jump * (p.jumpMul || 1); p.again = true; p.buffer = 0; p.flip = 0.45; say('jump'); }
   }
 
