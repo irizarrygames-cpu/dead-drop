@@ -45,8 +45,8 @@ window.Menu = (() => {
   let offer = null;
   const installed = () => !!store.get('bh_installed') || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement || navigator.standalone === true;
   const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; store.set('bh_installed', null); if (HeistUI.inMenu) render(); });          /* offered again: it is not installed (any more) */
-  addEventListener('appinstalled', () => { offer = null; store.set('bh_installed', 1); page = 'main'; if (HeistUI.inMenu) render(); });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; store.set('bh_installed', null); if (HeistUI.inMenu || HeistUI.lobby) render(); });          /* offered again: it is not installed (any more) */
+  addEventListener('appinstalled', () => { offer = null; store.set('bh_installed', 1); page = 'main'; if (HeistUI.inMenu || HeistUI.lobby) render(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   /* ---------- your own room's rules ---------- */
@@ -243,7 +243,7 @@ window.Menu = (() => {
       else if (!Party.on) h += '<button class="big" data-a="create">' + T('CREATE ROOM') + '</button><p>' + T("or type a friend's room code") + '</p><div class="line"><input id="code" maxlength="5" placeholder="' + T('CODE') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(code) + '"><button data-a="join">' + T('JOIN') + '</button></div><div class="line"><button data-a="pals">' + T('MY FRIENDS') + (Social.unreadAll() ? ' (' + Social.unreadAll() + ')' : '') + '</button><button data-a="rooms">' + T('OPEN ROOMS') + '</button></div><button data-a="main">' + T('BACK') + '</button>';
       else {
         const list = Party.host || !Party.others.length ? Party.members() : Party.others;
-        h += '<p>' + T('ROOM CODE') + '</p><div class="code">' + esc(Party.code) + '</div><p>' + T('WAITING FOR PLAYERS {0}/5', Math.min(5, list.length)) + '</p><div class="slots">' + [0, 1, 2, 3, 4].map(i => list[i] ? '<div class="on">' + (list[i].id === (Party.host ? Party.me : Party.hostId) ? '<b class="host">' + T('HOST') + '</b> ' : '') + esc(list[i].name) + (list[i].id === Party.me ? ' ' + T('(you)') : '<span class="acts"><button data-a="mute:' + esc(list[i].name) + '">' + T(Social.isMuted(list[i].name) ? 'UNMUTE' : 'MUTE') + '</button><button data-a="rep:' + esc(list[i].name) + '">' + T('REPORT') + '</button></span>') + '</div>' : '<div>' + T('waiting…') + '</div>').join('') + '</div><p>' + T('You need at least 2 players. One is drawn as the gorilla and the rest are chimps.') + '</p>'
+        h = '<p>' + T('ROOM CODE') + '</p><div class="code">' + esc(Party.code) + '</div><p>' + T('WAITING FOR PLAYERS {0}/5', Math.min(5, list.length)) + '</p><div class="slots">' + [0, 1, 2, 3, 4].filter(i => list[i]).map(i => list[i] ? '<div class="on">' + (list[i].id === (Party.host ? Party.me : Party.hostId) ? '<b class="host">' + T('HOST') + '</b> ' : '') + esc(list[i].name) + (list[i].id === Party.me ? ' ' + T('(you)') : '<span class="acts"><button data-a="mute:' + esc(list[i].name) + '">' + T(Social.isMuted(list[i].name) ? 'UNMUTE' : 'MUTE') + '</button><button data-a="rep:' + esc(list[i].name) + '">' + T('REPORT') + '</button></span>') + '</div>' : '<div>' + T('waiting…') + '</div>').join('') + '</div><p>' + T('You need at least 2 players. One is drawn as the gorilla and the rest are chimps.') + '</p>'
           + '<p>' + summary(Party.host ? rules() : shown || rules()) + '</p>' + (Party.host ? '<div class="line"><button data-a="rules">' + T('GAME SETTINGS') + '</button><button class="big" data-a="startroom"' + (list.length < 2 ? ' disabled' : '') + '>' + T('START') + '</button></div>' : '<p>' + T('Waiting for the host to start…') + '</p>') + (Party.host ? '<button data-a="public">' + T(Party.random ? 'OPEN TO ANYONE: ON' : 'OPEN TO ANYONE: OFF') + '</button>' : '') + (Acc.name && !Party.random ? '<button data-a="pals">' + T('INVITE A FRIEND') + '</button>' : '') + '<div class="line"><button data-a="copy">' + T('COPY INVITE') + '</button><button data-a="leave">' + T('LEAVE') + '</button></div>';
       }
     } else if (page === 'account') {
@@ -260,6 +260,7 @@ window.Menu = (() => {
     const at = shownPage === page ? el.scrollTop : 0; if (shownPage !== page) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }          /* a new page eases in; the same page redrawn stays still */
     shownPage = page;
     el.innerHTML = h + (msg ? '<p class="warn">' + T(msg) + '</p>' : '');
+    if (page === 'friends' && Party.on && !busy) HeistUI.beginLobby(Party.code); else HeistUI.endLobby();
     el.scrollTop = at; const after = el.querySelector('.shopgrid'); if (after && was && after.dataset.k === was[0]) after.scrollTop = was[1]; if (after) paintCards(after); const box_ = el.querySelector('.talk'); if (box_) box_.scrollTop = box_.scrollHeight; if (typing) { const i = el.querySelector('#dm'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   }
   /* on a phone: go full screen and stay sideways, where the phone allows it (iPhones do not) */
@@ -411,12 +412,15 @@ window.Menu = (() => {
     sure.querySelector('.yes').addEventListener('click', leave);
     sure.querySelector('.no').addEventListener('click', () => { sure.style.display = 'none'; });
     addEventListener('keydown', e => { if (e.code === 'Escape') sure.style.display = 'none'; });
-    Party.onChange = () => { if (HeistUI.inMenu) render(); };
+    Party.onChange = () => { if (HeistUI.inMenu || HeistUI.lobby) render(); };
     Social.onChange = from => { if (from && HeistUI.inMenu) { if (page === 'talk' && from.toLowerCase() === talkWith.toLowerCase()) { Social.markRead(talkWith); beep(900, 1200, 0.08, 'square', 0.06); render(); } else if (page === 'pals' || page === 'main') { beep(700, 1100, 0.15, 'square', 0.08); render(); } return; } if (HeistUI.inMenu && (page === 'main' || page === 'rooms')) { render(); if (Social.invite) beep(700, 1200, 0.3, 'triangle', 0.12); } };
     Party.onMessage = (d, from) => {
       if (d.t === 'vc') { if (Party.host && d.to && d.to !== Party.me) { Party.send(Object.assign({}, d, { who: from }), d.to); } else Voice.hear(d, Party.host ? from : d.who); return; }
+      if (d.t === 'lob') { HeistUI.lobbyHear(d, from); return; }
+      if (d.t === 'left') HeistUI.lobbyGone(from);
+      if (d.t === 'start' || d.t === 'vote' || d.t === 'roll' || d.t === 'pick' || d.t === 'tally' || d.t === 'chosen') HeistUI.endLobby();
       if (d.t === 'joined') tell();
-      if (d.t === 'rules') { if (!Party.host && d.r) { shown = Object.assign(Heist.rulesOf(d.r), { map: MAPS().includes(d.r.map) ? d.r.map : 'vote' }); if (HeistUI.inMenu) render(); } }
+      if (d.t === 'rules') { if (!Party.host && d.r) { shown = Object.assign(Heist.rulesOf(d.r), { map: MAPS().includes(d.r.map) ? d.r.map : 'vote' }); if (HeistUI.inMenu || HeistUI.lobby) render(); } }
       else if (d.t === 'left') HeistUI.someoneLeft(from);
       else if (d.t === 'gone') { if (!Party.host) HeistUI.gone(d); }
       else if (d.t === 'roll') { if (!Party.host && Array.isArray(d.list) && d.list.length <= 6) { const list = d.list.map(e => ({ name: String(e && e.name).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 16), odds: Math.max(0, Math.min(1, +(e && e.odds) || 0)) })), w = d.winner | 0; if (list[w]) HeistUI.showRoll(list, w, null); } }
