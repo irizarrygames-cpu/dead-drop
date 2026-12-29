@@ -1167,7 +1167,7 @@ const fx = [];
 const banner = document.getElementById('banner');
 const PHONE = matchMedia('(pointer: coarse)').matches;
 /* old-phone mode: the plainest picture at a steady thirty a second, which feels far better than a jerky forty and keeps the phone cool */
-const LITE = () => !!(window.Settings && Settings.get('lite'));
+const LITE = () => !!(window.BH_LITE || (window.Settings && Settings.get('lite')));
 const portrait = () => PHONE && innerHeight > innerWidth;
 /* ?free=1 is the old empty playground */
 const HUI = window.HeistUI && !new URLSearchParams(location.search).has('free') ? window.HeistUI : null;
@@ -1398,7 +1398,7 @@ function render(dt, p) {
     gl.uniform1i(worldProg.u('uLights'), n); if (n) { gl.uniform4fv(worldProg.u('uL[0]'), glowAt); gl.uniform3fv(worldProg.u('uLc[0]'), glowCol); } } gl.uniform3fv(worldProg.u('uEye'), eye); gl.uniform3fv(worldProg.u('uFog'), T.fog); gl.uniform1f(worldProg.u('uDen'), T.den * (HUI && HUI.foggy ? 3.2 : 1)); if (HUI && HUI.dark) gl.uniform3fv(worldProg.u('uFog'), [0.01, 0.01, 0.03]); gl.uniform1f(worldProg.u('uTime'), clock); gl.uniform1f(worldProg.u('uAlpha'), 1);
   mendLand(); world.land.forEach(drawTiles); mendPrints(); world.tracks.forEach(drawTiles); mendWalls(); world.walls.forEach(q => drawTiles(q.mesh));
   drawTiles(world.ground);
-  if (!LITE()) { drawMotes(eye); drawSeason(eye); drawRain(eye); drawTiles(world.deco[0]); drawTiles(world.deco[1 + (Math.floor(clock * 2.5) & 1)]); }
+  if (!LITE()) { if (!window.BH_SLOW) { drawMotes(eye); drawSeason(eye); drawRain(eye); } drawTiles(world.deco[0]); drawTiles(world.deco[1 + (Math.floor(clock * 2.5) & 1)]); }
   emoteFloor();
   /* leaves around him or around the camera go see-through, so you never stare at the inside of a tree */
   const within = (q, d) => q[1] > d.y - (d.depth || 2.2) - 0.3 && q[1] < d.y + 0.4 && Math.hypot(q[0] - d.x, q[2] - d.z) < d.r + 0.6, clear = G.L.discs.map(d => within(eye, d) || (p.pos[1] < d.y - 0.3 && within([p.pos[0], p.pos[1] + 1.2, p.pos[2]], d)));
@@ -1491,11 +1491,13 @@ function frame(now) { requestAnimationFrame(frame); if (window.BH_STOPPED) retur
   if (((PHONE && HUI && HUI.inMenu) || LITE()) && now - last < 31) return;          /* the menu runs at half rate and a smaller picture on a phone */
   safe('frame', () => { advance(now); pace(now); }); }
 /* a device that cannot keep up in a match draws a smaller picture until it can, and sharpens again when there is room */
-let ease = 1, paced = 0, paceAt = 0, spare = 0;
+let ease = 1, paced = 0, paceAt = 0, spare = 0, crawl = 0;
 function pace(now) {
   if (!paceAt || (HUI && HUI.inMenu) || document.hidden || now - paceAt > 6000) { paceAt = now; paced = 0; return; }
   paced++; if (now - paceAt < 2000) return;
   const fps = paced * 1000 / (now - paceAt) * (LITE() ? 2 : 1); paceAt = now; paced = 0;          /* (old-phone mode aims at thirty) */
+  /* this device is struggling: drop the extras for the rest of the visit, and if it is really struggling, the old-phone picture too */
+  if (fps < 45) window.BH_SLOW = true; if (fps < 27) { if (++crawl >= 2) window.BH_LITE = true; } else crawl = 0;
   if (fps < 48) { ease = Math.max(0.55, ease - (fps < 30 ? 0.25 : 0.12)); spare = 0; } else if (fps > 56 && ease < 1) { if (++spare >= 6) { ease = Math.min(1, ease + 0.12); spare = 0; } } else spare = 0;
 }
 /* Alone, a slow device just plays a little slower. Online everyone goes by the host's clock, so it keeps real time:

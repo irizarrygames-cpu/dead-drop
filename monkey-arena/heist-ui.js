@@ -1152,7 +1152,7 @@ window.HeistUI = (() => {
     /* a comic-book hit: a jagged yellow star with a white heart, and a dark rim drawn just behind */
     star: part(s => { const ring = (R, r, z, col) => { const p = i => { const a = i / 18 * 6.283, q = i % 2 ? r : R * (i % 4 ? 0.8 : 1); return [Math.cos(a) * q, Math.sin(a) * q, z]; }; for (let i = 0; i < 18; i++) { s.tri([0, 0, z], p(i), p(i + 1), col, 4); s.tri([0, 0, z], p(i + 1), p(i), col, 4); } }; ring(1.14, 0.62, -0.01, [0.1, 0.05, 0.03]); ring(1, 0.52, 0.01, [1, 0.82, 0.08]); ring(0.55, 0.3, 0.03, [1, 1, 0.94]); })
   }); return fxSet; };
-  const thrifty = () => (Settings.get('lite') ? 0.25 : Settings.get('low') ? 0.4 : 0.6);
+  const thrifty = () => (window.BH_SLOW || Settings.get('lite') ? 0.2 : Settings.get('low') ? 0.4 : 0.6);
   /* bits that fly up, bounce and shrink away. kind: banana, dirt, stone, wood, leaf or confetti */
   function chunks(pos, kind, n, out, up, big, life) {
     n = Math.max(1, Math.round(n * thrifty()));
@@ -1381,7 +1381,7 @@ window.HeistUI = (() => {
       if (!VP) continue; t = tag(key); t.classList.add('yell'); const x = at[0][0], h = at[0][1] + at[1], z = at[0][2], w = VP[3] * x + VP[7] * h + VP[11] * z + VP[15];
       if (w <= 0.1 || cine || (id === me.id && (view === 1 || el.banner.classList.contains('hype')))) { t.style.display = 'none'; continue; }
       if (t.textContent !== y.text) t.textContent = y.text; t.style.display = 'block';
-      const half = t.offsetWidth * 0.7 + 8; t.style.left = clamp(((VP[0] * x + VP[4] * h + VP[8] * z + VP[12]) / w * 0.5 + 0.5) * innerWidth, half, Math.max(half, innerWidth - half)) + 'px'; t.style.top = clamp(0.5 - (VP[1] * x + VP[5] * h + VP[9] * z + VP[13]) / w * 0.5, 0.36, 0.9) * innerHeight + 'px';
+      if (t._said !== y.text) { t._said = y.text; t._half = t.offsetWidth * 0.7 + 8; } const half = t._half; t.style.left = clamp(((VP[0] * x + VP[4] * h + VP[8] * z + VP[12]) / w * 0.5 + 0.5) * innerWidth, half, Math.max(half, innerWidth - half)) + 'px'; t.style.top = clamp(0.5 - (VP[1] * x + VP[5] * h + VP[9] * z + VP[13]) / w * 0.5, 0.36, 0.9) * innerHeight + 'px';
     }
   }
   function toot(sh, p, id, odds) {
@@ -1960,7 +1960,7 @@ window.HeistUI = (() => {
       if (me && me.id >= 0 && me.state === 'alive' && Modes.disguised(me)) drawProp(me.disguise, G.p.pos, me.id * 1.7);
     }
     /* everybody's pets (not while someone is hiding from the gorilla) */
-    if (!cine && !Settings.get('lite')) {
+    if (!cine && !Settings.get('lite') && !window.BH_SLOW) {
       for (const c of H.chimps) { if (c.state !== 'alive' || !c.look || !c.look[7] || c.hidden || Modes.disguised(c) || c.veil || (kong() && Heist.has(c, 'ghost'))) continue; const p = c === me ? G.p : c.G.p; drawPet('c' + c.id, c.look[7], p.pos, p.face, 1, dt); }
       if (gorLook && gorLook[7] && H.gorilla.state !== 'flung') drawPet('gor', gorLook[7], H.gorilla.pos, H.gorilla.face, 2.3, dt);
     }
@@ -2039,7 +2039,7 @@ window.HeistUI = (() => {
     draw_(mesh.flag, chain(trans(H.home[0], H.home[1], H.home[2])));
     if (!cine && !replay && H.phase === 'play') H.gorillas.forEach((q, i) => {          /* the gorilla's weight presses footprints into the dirt */
       const p = i ? q.pos : gor.p.pos, was = steps.get(i);
-      if (Settings.get('lite') || q.state === 'flung' || p[1] - Arena.height(H.L, p[0], p[2]) > 0.4) return;
+      if (Settings.get('lite') || window.BH_SLOW || q.state === 'flung' || p[1] - Arena.height(H.L, p[0], p[2]) > 0.4) return;
       if (!was) { steps.set(i, { x: p[0], z: p[2], side: 1 }); return; }
       const far = Math.hypot(p[0] - was.x, p[2] - was.z); if (far < 2.6) return;
       if (far < 8) { const side = [-(p[2] - was.z) / far, (p[0] - was.x) / far]; window.scar(p[0] + side[0] * was.side * 1.25, p[2] + side[1] * was.side * 1.25, 0.8, 'foot', Math.atan2(-(p[0] - was.x), -(p[2] - was.z))); if (near(p) > 0.6) burst(p, 3, 'dust', 2, 1.5, 0.4); }

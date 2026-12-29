@@ -55,7 +55,7 @@ window.Ambient = (() => {
   }
   /* L: the world. people: where the monkeys and the gorilla are, so the creatures can run from them */
   function draw(L, dt, people) {
-    if (window.Settings && (window.Settings.get('lite') || window.Settings.get('low'))) return;
+    if (window.BH_SLOW || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (window.Settings && (window.Settings.get('lite') || window.Settings.get('low')))) return;
     if (L !== forL) populate(L);
     const few = window.Settings && window.Settings.get('low'), height = (x, z) => Arena.height(L, x, z);
     for (const q of lives) {
