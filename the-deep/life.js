@@ -3,7 +3,7 @@
    and the waterfall. */
 (function (root) {
 root.DeepLife = function (K) {
-const { SKY, G, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, WATER } = K;
+const { SKY, G, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth } = K;
 const W = [1, 1, 1], BLACK = [0.04, 0.03, 0.07], WHITE = [0.97, 0.98, 1];
 let seed = 41; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 /* a smooth curve through a list of rows of numbers, the first number being the position along it */
@@ -188,7 +188,7 @@ function buildGreens(out, lit, onFloor) {
 /* ---------- the waterfall coming out of the roof ---------- */
 function buildFall(onRoof) {
   const x = 8.5, z = -10.5, top = (onRoof(x, z, 6) || 17) + 0.6, out = [], N = 40, S = 14;
-  const pt = (i, j, r) => { const k = i / N, a = j / S * 6.2832, wide = r * (0.6 + k * 0.7); return [x + Math.cos(a) * wide + Math.sin(k * 9) * 0.06, mix(top, WATER, k), z + Math.sin(a) * wide, j / S * 3 + r * 7, k]; };
+  const pt = (i, j, r) => { const k = i / N, a = j / S * 6.2832, wide = r * (0.6 + k * 0.7); return [x + Math.cos(a) * wide + Math.sin(k * 9) * 0.06, mix(top, K.sea(), k), z + Math.sin(a) * wide, j / S * 3 + r * 7, k]; };
   for (const r of [0.55, 0.3]) for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) for (const q of [pt(i, j, r), pt(i, j + 1, r), pt(i + 1, j + 1, r), pt(i, j, r), pt(i + 1, j + 1, r), pt(i + 1, j, r)]) out.push(...q);
   return { out, x, z };
 }
@@ -213,6 +213,6 @@ function drawAir(t) {
     draw(THORAX, body); draw(flaps[i % 3], M(body, rz(flap))); draw(flaps[i % 3], M(body, rz(Math.PI - flap), size(1, -1, 1)));
   }
 }
-return { drawAir, buildStuff, buildGreens, buildFall, drawShark, drawFish, drawFlyers };
+return { KINDS, jellyMesh, BATB, WING, SPECK, flaps, THORAX, drawAir, buildStuff, buildGreens, buildFall, drawShark, drawFish, drawFlyers };
 };
 })(this);

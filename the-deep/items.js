@@ -3,7 +3,7 @@
    A thing is either in the world (it falls, bounces, rolls, floats or sinks), in your hands, or on your back. */
 (function (root) {
 const Deep = typeof module !== 'undefined' && module.exports ? require('./core.js') : root.Deep;
-const { probe, cast, unstick, WATER, clamp } = Deep;
+const { probe, cast, unstick, clamp } = Deep;
 
 /* r size, weight (heavy things need both hands and slow you), bounce, floats, pack = fits in your backpack */
 const TYPES = {
@@ -21,6 +21,7 @@ const TYPES = {
   coil:    { name: 'Rope coil',   r: 0.19, weight: 1,   bounce: 0.15, floats: true,  pack: true },
   chest:   { name: 'Chest',       r: 0.45, weight: 9,   bounce: 0,    floats: false, pack: false, fixed: true },
   friend:  { name: 'Your friend', r: 0.42, weight: 3,  bounce: 0.2,  floats: true,  pack: false },
+  bandage: { name: 'Bandage',     r: 0.11, weight: 0.5, bounce: 0.1,  floats: true,  pack: true, grip: 'cup', low: 0.06, wrap: 0.07, mine: 0.85 },
   buddy:   { name: 'Your buddy',  r: 0.42, weight: 3,   bounce: 0.2,  floats: true,  pack: false }
 };
 /* cup = sits on your open palm, fist = your fingers close round it, hang = dangles from your fingers.
@@ -50,7 +51,7 @@ function create(spots) {
 function body(G, I, it, dt) {
   const T = TYPES[it.type], r = T.r;
   if (it.rest > 0.7) return;
-  const wet = it.y < WATER;
+  const WATER = Deep.sea(it.x, it.y, it.z), wet = it.y < WATER;
   if (wet) {
     it.vy += (T.floats ? 9 * clamp((WATER - it.y) / (r * 1.2), 0, 1.6) - 6 : -4.5) * dt;
     const drag = Math.exp(-(T.floats ? 2.2 : 2.6) * dt); it.vx *= drag; it.vz *= drag; it.vy *= Math.exp(-2.4 * dt);
@@ -157,6 +158,13 @@ function use(G, I, inp) {
     G.ropes.push({ x, y, z, len, hx, hy, hz }); it.where = 'used'; I.hand = null; I.events.push({ e: 'hook', x: hx, y: hy, z: hz });
   }
   else if (it.type === 'flare') { if (!it.lit) { it.lit = true; it.burn = T.burns; I.events.push({ e: 'light' }); } }
+  else if (it.type === 'bandage') {          /* (also reached straight from your pack when you are hurt) */
+    /* a hurt friend within reach first, otherwise yourself */
+    const friend = (G.others || []).find(o => o.hurt && Math.hypot(o.x - G.p.x, o.y - G.p.y, o.z - G.p.z) < 2.4);
+    if (friend) { it.where = 'used'; I.hand = null; I.events.push({ e: 'mend', who: friend.id }); }
+    else if (G.hurt) { if (I.eating <= 0) { I.eating = 0.001; I.events.push({ e: 'wrap' }); } }
+    else I.events.push({ e: 'no', why: 'Nobody needs bandaging' });
+  }
   else if (it.type === 'piton') {
     const p = G.p, cp = Math.cos(inp.pitch || 0), dx = -Math.sin(inp.yaw || 0) * cp, dy = Math.sin(inp.pitch || 0), dz = -Math.cos(inp.yaw || 0) * cp;
     const t = cast(p.x, p.y + 1.45, p.z, dx, dy, dz, 2.2);
@@ -180,14 +188,19 @@ function step(G, I, inp, dt) {
   if (hit('take') && I.focus) take(G, I, I.focus);
   if (inp.slot >= 0 && inp.slot !== I.was.slot) swap(G, I, inp.slot);
   if (hit('drop') && I.hand) { release(G, I, inp, 1.2, 0.6); I.events.push({ e: 'drop' }); }
-  if (hit('use')) use(G, I, inp);
+  if (hit('use')) {
+    if (G.hurt && !I.hand) { const i = I.pack.findIndex(q => q && q.type === 'bandage'); if (i >= 0) { I.hand = I.pack[i]; I.pack[i] = null; I.hand.where = 'hand'; } }          /* hurt: straight to your bandage */
+    use(G, I, inp);
+  }
   /* wind up and throw: the longer you hold, the further it goes */
   if (I.hand && inp.throwing) I.charge = Math.min(1, I.charge + dt / 0.9);
   else if (I.hand && let_go('throwing') && I.charge > 0) { const T = TYPES[I.hand.type], k = I.charge, strong = T.weight >= 3 ? 0.55 : T.weight >= 2 ? 0.75 : 1; release(G, I, inp, (5 + 13 * k) * strong, 1.2 + k * 1.4); I.events.push({ e: 'throw', k }); }
   else I.charge = 0;
   if (I.eating > 0) {
     I.eating += dt;
-    if (I.eating >= 1.3 && I.hand && TYPES[I.hand.type].eat) { G.stamina = Math.min(1, G.stamina + TYPES[I.hand.type].eat); I.hand.where = 'used'; I.hand = null; I.eating = 0; I.events.push({ e: 'ate' }); }
+    /* winding your own bandage on takes a while, and you cannot do it swimming */
+    if (I.hand && I.hand.type === 'bandage') { if (I.eating >= 6.5) { G.mend = true; I.hand.where = 'used'; I.hand = null; I.eating = 0; } }
+    else if (I.eating >= 1.3 && I.hand && TYPES[I.hand.type].eat) { G.stamina = Math.min(1, G.stamina + TYPES[I.hand.type].eat); I.hand.where = 'used'; I.hand = null; I.eating = 0; I.events.push({ e: 'ate' }); }
   }
   /* your hands are needed for climbing, ropes, and a hard fall: things go in the backpack, or on the floor */
   if (I.hand && (G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried' || G.state === 'dead')) {

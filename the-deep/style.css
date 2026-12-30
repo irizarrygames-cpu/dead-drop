@@ -104,3 +104,11 @@ body.menu #depth,body.menu #done{display:none}
 #done{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;text-align:center;padding:22px 30px;background:#f1e2bc;color:#3b2012;border:4px solid #7a5a32;border-radius:6px;box-shadow:0 10px 0 #0006;min-width:260px}
 #done>b{font-size:26px;letter-spacing:2px}
 #done button{font-size:15px;margin:6px;border:3px solid #3b2012;border-radius:7px;padding:9px 18px;background:linear-gradient(#b6e45c,#7fb532);cursor:pointer}
+
+/* hurt: a red edge closing in, what to do about it, and how long you have */
+#hurt{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding-top:13vh;box-shadow:inset 0 0 18vmin 4vmin rgba(150,8,20,.75);z-index:2;text-align:center}
+#hurt[hidden]{display:none}
+#hurt b{font-size:clamp(26px,5vw,46px);color:#fff;text-shadow:0 3px 0 #6d0a14,0 0 18px #c2162a;letter-spacing:2px}
+#hurt span{margin:6px 16px 10px;font-weight:700;color:#ffe9e4;text-shadow:0 2px 3px #000;font-size:clamp(13px,2vw,17px)}
+#hurt i{width:min(300px,60vw);height:10px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden}
+#hurt u{display:block;height:100%;background:linear-gradient(90deg,#ff3b4e,#ff9a6a)}

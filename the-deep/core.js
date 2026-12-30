@@ -149,7 +149,7 @@ function create(camp) {
   return {
     camp: way ? (camp || way.start) : null, far: 0, won: false,
     p: way ? Object.assign({}, camp || way.start) : { x: -9, y: 2.2, z: 3 }, v: { x: 0, y: 0, z: 0 }, state: 'air', face: -Math.PI / 2, stamina: 1, breath: 1, stride: 0, t: 0,
-    jumpWas: false, grabWas: false, noGrab: 0, wall: null, ropes: way ? way.ropes.map(r => Object.assign({}, r)) : [Object.assign({}, ROPE)].concat(vines()), rope: { at: 0, len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
+    jumpWas: false, grabWas: false, noGrab: 0, wall: null, hurt: false, bleed: 0, lair: null, ropes: way ? way.ropes.map(r => Object.assign({}, r)) : [Object.assign({}, ROPE)].concat(vines()), rope: { at: 0, len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
     shark: { x: 14, y: -4.5, z: 0, a: 0, heading: 0, mode: 'circle', timer: 0, anger: 0 }, events: []
   };
 }
@@ -170,8 +170,6 @@ function crumbs(G, dt) {
     else if (q.t > 0) { q.t += dt; if (q.t > 1.1) { q.gone = 7; G.events.push('crumble'); } }
   }
 }
-/* the slab you are on, if it is one of the wet slippery ones */
-const slick = p => !!way && way.shelves.some(s => s.slick && Math.abs(p.y - s.y) < 0.3 && Math.abs((p.x - s.x) * s.c + (p.z - s.z) * s.s) < s.a && Math.abs(-(p.x - s.x) * s.s + (p.z - s.z) * s.c) < s.o);
 function collide(G) {
   const p = G.p, v = G.v; let ground = false, wall = null;
   for (let it = 0; it < 3; it++) {
@@ -209,26 +207,39 @@ function nearRope(G) {
   return 0;
 }
 /* inp: mx (right), mz (forward), yaw, pitch, jump, run, dive, grab */
+/* hurt: you can only drag yourself along. A friend's bandage, your own, or a campfire puts you right */
+const BLEED = 100;
+function hurt(G) { if (G.state === 'dead') return; if (G.hurt) { die(G); return; } G.hurt = true; G.bleed = BLEED; G.stamina = 0; G.events.push('hurt'); }
+function heal(G) { if (!G.hurt) return; G.hurt = false; G.bleed = 0; G.stamina = 0.5; G.events.push('healed'); }
 function step(G, inp, dt) {
   dt = Math.min(dt, 0.05); G.events.length = 0;
+  if (G.mend) { G.mend = false; heal(G); }
+  if (G.hurt && G.state !== 'dead') {
+    inp = Object.assign({}, inp, { jump: false, grab: false, run: false, crouch: false, dive: false, load: (inp.load || 1) * 0.28 });
+    if (G.state === 'climb' || G.state === 'rope') G.state = 'air';
+    G.bleed -= dt; if (G.bleed <= 0) die(G);
+  }
   const n = Math.max(1, Math.ceil(dt / (1 / 90))), h = dt / n, jumpHit = inp.jump && !G.jumpWas, grabHit = inp.grab && !G.grabWas;
   G.jumpWas = !!inp.jump; G.grabWas = !!inp.grab;
   for (let i = 0; i < n; i++) sub(G, inp, h, i === 0 && jumpHit, i === 0 && grabHit);
   if (way) { crumbs(G, dt); descend(G); }
-  else if (!G.netShark) shark(G, dt);          /* in a friend's room the host's shark is the real one */
+  if (!G.netShark && (!way || G.lair)) shark(G, dt);          /* in a friend's room the host's shark is the real one */
 }
 /* a campfire you reach is where you wake up next; the gold at the bottom is the end */
 function descend(G) {
   const p = G.p;
   if (G.state === 'dead') return;
+  const r = way.roomAt(p.x, p.y, p.z); if (r) lair(G, r);
+  for (const f of way.fires) if (G.hurt && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < 2.6) heal(G);
   for (const f of way.fires) if (f.y < (G.camp ? G.camp.y - 3 : 1e9) && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < 3.2) { G.camp = { x: f.x + 1.2, y: f.y + 0.2, z: f.z }; G.events.push('camp'); }
   if (!G.won && Math.hypot(p.x - way.goal.x, p.y - way.goal.y, p.z - way.goal.z) < 3) { G.won = true; G.events.push('won'); }
   if (p.y < way.BOTTOM - 40) die(G);
 }
 /* one bite is the end of you */
-function die(G) { if (G.state === 'dead') return; G.state = 'dead'; G.deadT = 3.4; G.stamina = 0; G.v.x *= 0.2; G.v.z *= 0.2; G.v.y = -0.4; G.events.push('chomp'); G.events.push('dead'); }
+function die(G) { if (G.state === 'dead') return; G.hurt = false; G.state = 'dead'; G.deadT = 3.4; G.stamina = 0; G.v.x *= 0.2; G.v.z *= 0.2; G.v.y = -0.4; G.events.push('chomp'); G.events.push('dead'); }
 function sub(G, inp, dt, jumpHit, grabHit) {
   const p = G.p, v = G.v; G.t += dt; G.noGrab -= dt;
+  const WATER = way ? way.water(p.x, p.y, p.z) : 0;          /* the water level right where you are */
   const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0);
   let wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0); const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
   const moving = wl > 0.1;
@@ -341,7 +352,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (inp.crouch && !G.crouched && grounded && Math.hypot(v.x, v.z) > 5) { G.slide = 0.75; const l = Math.hypot(v.x, v.z); v.x *= 8.5 / l; v.z *= 8.5 / l; G.events.push('slide'); }
   G.crouched = !!inp.crouch; G.slide = grounded ? Math.max(0, (G.slide || 0) - dt) : 0; if (!inp.crouch) G.slide = 0;
   const speed = (inp.crouch ? 1.9 : inp.run && G.stamina > 0.02 ? 6.6 : 4.1) * (wading ? 0.6 : 1) * load;
-  const accel = G.slide > 0 ? 1.3 : grounded ? (way && slick(p) ? 2.2 : 14) : 4, ease = 1 - Math.exp(-accel * dt);
+  const accel = G.slide > 0 ? 1.3 : grounded ? 14 : 4, ease = 1 - Math.exp(-accel * dt);
   if (moving || grounded) { v.x += (wx * speed - v.x) * ease; v.z += (wz * speed - v.z) * ease; }
   if (moving) turnTo(Math.atan2(-wx, -wz));
   if (grounded && inp.run && moving) G.stamina = Math.max(0, G.stamina - dt * 0.13); else if (grounded) G.stamina = Math.min(1, G.stamina + dt * 0.3);
@@ -354,7 +365,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   const c = collide(G);
   if (way && G.state !== 'walk' && v.y < -26) v.y = -26;
   if (c.ground && v.y <= 0.5) {
-    if (way && !grounded && fallSpeed < -16.5) { die(G); G.events.push('splat'); return; }
+    if (way && !grounded && fallSpeed < -17.5) { hurt(G); G.events.push('splat'); G.state = 'walk'; v.x *= 0.2; v.z *= 0.2; v.y = -1.5; return; }
     if (!grounded && fallSpeed < -14) { G.state = 'down'; G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
     else { if (!grounded && fallSpeed < -9) G.events.push('land'); G.state = 'walk'; }
     v.y = -1.5;
@@ -365,9 +376,16 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   }
   if (G.state === 'walk') G.stride += Math.hypot(p.x - ox, p.z - oz) * 2.6;
 }
+/* some chambers have a shark in their lake: it moves in when you arrive */
+function lair(G, r) {
+  if (!r.shark) { G.lair = null; return; }
+  if (G.lair && G.lair.i === r.i) return;
+  G.lair = { i: r.i, x: r.lake[0], z: r.lake[1], level: r.L };
+  Object.assign(G.shark, { x: r.lake[0], y: r.L - 4, z: r.lake[1], a: 0, mode: 'circle', anger: 0, timer: 3 });
+}
 /* the shark: circles the deep water. Splashing about brings it over; swim gently and it leaves you be */
 function shark(G, dt) {
-  const s = G.shark;
+  const s = G.shark, home = G.lair || { x: 14, z: 0, level: 0 };
   /* everyone in the water, you and your friends: it goes for whoever splashes most */
   const all = [{ id: null, x: G.p.x, y: G.p.y, z: G.p.z, in: G.state === 'swim', splash: G.state === 'swim' ? Math.hypot(G.v.x, G.v.z) : 0 }].concat(G.others || []);
   let prey = s.mode === 'hunt' ? all.find(o => o.id === s.prey && o.in) : null;
@@ -379,9 +397,9 @@ function shark(G, dt) {
   if (s.mode === 'circle' && inWater && s.anger > 0.75 && s.timer <= 0) { s.mode = 'hunt'; G.events.push('hunt'); }
   if (s.mode === 'hunt' && (!inWater || s.anger < 0.2)) s.mode = 'circle';
   let tx, ty, tz, speed;
-  if (s.mode === 'hunt') { tx = p.x; ty = Math.min(p.y + 0.5, -1.2); tz = p.z; speed = 5.1; }
-  else if (s.mode === 'leave') { tx = 24; ty = -6; tz = -6; speed = 5; if (s.timer <= 0) s.mode = 'circle'; }
-  else { s.a += dt * 0.27; tx = 14 + Math.cos(s.a) * 8.5; ty = -3.4 + Math.sin(s.a * 1.7) * 1.3; tz = Math.sin(s.a) * 9; speed = 3; }
+  if (s.mode === 'hunt') { tx = p.x; ty = Math.min(p.y + 0.5, home.level - 1.2); tz = p.z; speed = 5.1; }
+  else if (s.mode === 'leave') { tx = home.x + 9; ty = home.level - 6; tz = home.z - 6; speed = 5; if (s.timer <= 0) s.mode = 'circle'; }
+  else { s.a += dt * 0.27; tx = home.x + Math.cos(s.a) * 8; ty = home.level - 3.4 + Math.sin(s.a * 1.7) * 1.3; tz = home.z + Math.sin(s.a) * 8; speed = 3; }
   const want = Math.atan2(-(tx - s.x), -(tz - s.z)), turn = Math.atan2(Math.sin(want - s.heading), Math.cos(want - s.heading));
   const agile = s.mode === 'hunt' ? 2.8 : 1.9; s.heading += clamp(turn, -agile * dt, agile * dt);
   const nx = s.x - Math.sin(s.heading) * speed * dt, nz = s.z - Math.cos(s.heading) * speed * dt;
@@ -389,8 +407,8 @@ function shark(G, dt) {
   const hit = probe(nx, s.y, nz);
   s.x = nx; s.z = nz;
   if (hit.d < 1.1) { s.x += hit.nx * (1.1 - hit.d); s.y += hit.ny * (1.1 - hit.d); s.z += hit.nz * (1.1 - hit.d); }
-  s.y = Math.min(s.y, -0.8);
-  s.x = clamp(s.x, 3, 28); s.z = clamp(s.z, -17, 17);
+  s.y = Math.min(s.y, home.level - 0.8);
+  s.x = clamp(s.x, home.x - 14, home.x + 14); s.z = clamp(s.z, home.z - 17, home.z + 17);
   if (s.mode === 'hunt' && Math.hypot(s.x - p.x, s.y - (p.y + 0.6), s.z - p.z) < 1.5) {
     s.mode = 'leave'; s.timer = 6; s.anger = 0;
     if (prey.id !== null) { s.mode = 'leave'; G.events.push('bite:' + prey.id); return; }
@@ -400,6 +418,6 @@ function shark(G, dt) {
 
 /* switch caves: a built descent, or nothing for the sandbox */
 function world(w) { way = w || null; return way; }
-const Deep = { world, get way() { return way; }, vines, SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
+const Deep = { BLEED, heal, hurt, sea: (x, y, z) => (way ? way.water(x, y, z) : 0), world, get way() { return way; }, vines, SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
 if (typeof module !== 'undefined' && module.exports) module.exports = Deep; else root.Deep = Deep;
 })(this);

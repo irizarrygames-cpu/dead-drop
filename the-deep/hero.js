@@ -193,6 +193,9 @@ function targets(s) {
       if (!side && !back) { H[i].p[2] = -0.04 - sw * (0.22 + run * 0.16) * k; H[i].curl = 0.35 + run * 0.5; H[i].pole = [d * 0.5, -0.3, 1]; }
     }
     if (run > 0.5) q.mouth = 'open';
+  } else if (s.mode === 'crawl') {          /* hurt: dragging yourself along on your hands and knees */
+    q.hipY = 0.36 + Math.sin(t * 2.6) * 0.012; q.lean = -1.3; q.head = 1.05; q.roll = sn * 0.14 * k; q.mouth = 'grit'; q.wide = 0.3;
+    for (let i = 0; i < 2; i++) { const d = i ? 1 : -1, g = sn * d * k; H[i] = { p: [d * 0.27, 0.46 + g * 0.2, -0.34 + Math.max(0, c * d) * 0.1 * k], f: [-d * 0.12, 1, 0], b: [0, 0, 1], curl: 0.2, pole: [d, -0.4, 0.6] }; F[i].p = [d * 0.19, 0.09, 0.5 - g * 0.16]; F[i].toe = [d * 0.2, -0.5, 1]; F[i].pole = [d * 0.2, -1, -0.5]; }
   } else if (s.mode === 'slide') {
     q.hipY = 0.3; q.lean = 0.75; q.head = -0.6; q.mouth = 'open'; q.wide = 0.4;
     F[0].p = [-0.14, 0.16, -0.66]; F[1].p = [0.2, 0.12, -0.35]; F[0].pole = [-0.2, 1, -0.4]; F[1].pole = [0.4, 1, -0.3];

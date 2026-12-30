@@ -3,7 +3,7 @@
    the floor when you walk, the water when you swim. */
 (function (root) {
 root.DeepMoves = function (K) {
-const { G, ball, tube, part, draw, M, size, move, norm, cross, sub, probe, cast, clamp, mix, smooth, WATER } = K;
+const { G, ball, tube, part, draw, M, size, move, norm, cross, sub, probe, cast, clamp, mix, smooth } = K;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], times = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const lerp3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)], len = a => Math.hypot(a[0], a[1], a[2]);
 
@@ -257,12 +257,16 @@ function want(i, t) {
     const a = Math.sin(s) * d;
     return [d * 0.114, -0.23 + d * 0.085 + a * 0.08, -0.374 - Math.max(0, a) * 0.015, -d * 0.45, 0, -0.89, d * 0.93, 0, 0.37, 1];
   }
+  if (G.hurt && G.state === 'walk') {          /* crawling: one hand reaches while the other drags */
+    const q = G.stride * 1.3 + (i ? Math.PI : 0), go = Math.min(1, Math.hypot(v.x, v.z));
+    return [d * 0.27, -0.47 + Math.max(0, Math.cos(q)) * 0.07 * go, -0.5 - Math.sin(q) * 0.17 * go, d * 0.14, 0.12, -1, 0, 1, 0.2, 0.2];
+  }
   if (G.state === 'down') {          /* sprawled: hands out wide on the floor, then pushing you up */
     const up = smooth(1 - clamp((G.downT || 0) / 0.6, 0, 1));
     return [d * mix(0.5, 0.3, up), mix(-0.34, -0.5, up), mix(-0.5, -0.42, up), d * 0.45, 0.25, -1, 0, 1, 0.3, 0.1];
   }
   /* swimming */
-  const under = G.p.y < WATER - 1.75, flat = Math.hypot(v.x, v.z), going = flat > 0.8 || Math.abs(v.y) > 1.2;
+  const under = G.p.y < K.sea() - 1.75, flat = Math.hypot(v.x, v.z), going = flat > 0.8 || Math.abs(v.y) > 1.2;
   if (!going) {          /* treading water: the hands scull little circles, palms down */
     const a = s * 1.3 + i * 0.2;
     return [d * (0.34 + Math.cos(a) * 0.12), -0.34 + Math.sin(a * 2) * 0.025 + breathe, -0.45 + Math.sin(a) * 0.09 * d * d, d * (0.25 - Math.sin(a) * 0.4), 0, -1, d * Math.cos(a) * 0.5, 1, 0, 0.1];

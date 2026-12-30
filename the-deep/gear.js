@@ -64,7 +64,7 @@ function lights(I, eye, t) {
 }
 
 /* ---------- the screen: what you can pick up, what is in your pockets, how hard you are about to throw ---------- */
-const DOT = { rock: '#a79fb4', boulder: '#8d7c99', crystal: '#7ee8ff', gold: '#ffc93a', apple: '#ee3a3a', shroom: '#4ee6d0', flare: '#ff5a3a', lantern: '#ffd25a', piton: '#c3ccdd', ball: '#4ab4ff', crate: '#b07a38', buddy: '#ffd23a', coil: '#e8bc6a', chest: '#ffc93a', friend: '#7dff8a' };
+const DOT = { bandage: '#fff2f0', rock: '#a79fb4', boulder: '#8d7c99', crystal: '#7ee8ff', gold: '#ffc93a', apple: '#ee3a3a', shroom: '#4ee6d0', flare: '#ff5a3a', lantern: '#ffd25a', piton: '#c3ccdd', ball: '#4ab4ff', crate: '#b07a38', buddy: '#ffd23a', coil: '#e8bc6a', chest: '#ffc93a', friend: '#7dff8a' };
 const el = id => document.getElementById(id), seen = {};
 const put = (id, html) => { if (seen[id] !== html) { seen[id] = html; el(id).innerHTML = html; } };
 const chip = it => (it ? '<i style="background:' + DOT[it.type] + '"></i>' + Items.TYPES[it.type].name : '');
@@ -75,9 +75,9 @@ function hud(I, dt, touch) {
   const f = I.focus, h = I.hand, T = h && Items.TYPES[h.type];
   put('prompt', warn > 0 ? warnText : f ? (touch ? '' : '<b>E</b> ') + (f.type === 'chest' ? 'open ' : 'pick up ') + Items.TYPES[f.type].name : '');
   put('slots', I.pack.map((it, i) => '<div class="' + (it ? 'full' : '') + '"><u>' + (i + 1) + '</u>' + chip(it) + '</div>').join(''));
-  put('held', h ? chip(h) + '<small>' + (touch ? '' : 'hold click: throw' + (T.eat ? ' · F eat' : h.type === 'flare' && !h.lit ? ' · F light' : h.type === 'piton' ? ' · F hammer into wall' : h.type === 'coil' ? ' · look up, F to hang a rope' : '') + ' · Q drop') + '</small>' : '');
+  put('held', h ? chip(h) + '<small>' + (touch ? '' : 'hold click: throw' + (T.eat ? ' · F eat' : h.type === 'flare' && !h.lit ? ' · F light' : h.type === 'bandage' ? ' · F bandage yourself or a friend' : h.type === 'piton' ? ' · F hammer into wall' : h.type === 'coil' ? ' · look up, F to hang a rope' : '') + ' · Q drop') + '</small>' : '');
   el('charge').style.opacity = I.charge > 0 ? 1 : 0; el('charge').firstElementChild.style.width = Math.round(I.charge * 100) + '%';
-  el('eat').style.opacity = I.eating > 0 ? 1 : 0; el('eat').firstElementChild.style.width = Math.round(Math.min(1, I.eating / 1.3) * 100) + '%';
+  el('eat').style.opacity = I.eating > 0 ? 1 : 0; el('eat').firstElementChild.style.width = Math.round(Math.min(1, I.eating / (h && h.type === 'bandage' ? 6.5 : 1.3)) * 100) + '%';
 }
 return { attach, drawItems, drawHeld, lights, hud, say, MESH };
 };
