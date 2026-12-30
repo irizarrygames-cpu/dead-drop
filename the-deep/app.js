@@ -161,7 +161,8 @@ function lightAt(p, n, ao) {
 }
 
 /* ---------- the rock: a smooth skin over the cave function ---------- */
-const CELL = 0.4;
+/* a phone carves a slightly coarser cave: less to draw and less to hold in memory */
+const CELL = matchMedia('(pointer: coarse)').matches ? 0.52 : 0.4;
 function rockColour(p, n) {
   const x = p[0], y = p[1], z = p[2], band = noise(x * 0.07, y * 0.9 + noise(x * 0.2, 0, z * 0.2) * 1.6, z * 0.07), patch = noise(x * 0.13 + 9, y * 0.13, z * 0.13);
   /* layers of warm rock, turning cooler and darker lower down */
@@ -303,6 +304,8 @@ function buildProps(crystals, shrooms) {
   /* the rope's anchor */
   { const top = onRoof(ROPE.x, ROPE.z, 9) || 18; tube(out, [ROPE.x, ROPE.y, ROPE.z], [ROPE.x, top + 0.4, ROPE.z], 0.05, 0.05, [0.72, 0.56, 0.3], lit([ROPE.x, ROPE.y, ROPE.z]), 0, 7); ball(out, [ROPE.x, ROPE.y, ROPE.z], [0.17, 0.17, 0.17], [0.35, 0.37, 0.45], lit([ROPE.x, ROPE.y, ROPE.z]), 0, 10, 8); }
   life.buildStuff(out, lit, onFloor);
+  /* the sky, seen up through the hole */
+  for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832, b = (i + 1) / 24 * 6.2832; tri(out, [SKY.x, 23.6, SKY.z], [SKY.x + Math.cos(a) * 9, 23.5, SKY.z + Math.sin(a) * 9], [SKY.x + Math.cos(b) * 9, 23.5, SKY.z + Math.sin(b) * 9], [0.6, 0.82, 1], [1, 1, 1], 1); }
   return out;
 }
 /* things that sway: grass on the dry side, weed under water */
@@ -435,7 +438,8 @@ let dip = 0, outside = 0, back = 3.2;
 const keys = {};
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, held = { jump: false, dive: false, grab: false, run: false, take: false, throwing: false, use: false, drop: false };
 let drag = null;
-addEventListener('keydown', e => { keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); wake(); if (e.code === 'KeyV' && !e.repeat) outside = (outside + 1) % 3; if (e.code === 'KeyR') reset(); });
+let eRope = true;          /* E is for the rope only if there was nothing to pick up when you pressed it */
+addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat) eRope = !items.focus; keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); wake(); if (e.code === 'KeyV' && !e.repeat) outside = (outside + 1) % 3; if (e.code === 'KeyR') reset(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 canvas.addEventListener('pointerdown', e => {
@@ -455,7 +459,7 @@ for (const [id, k] of [['bjump', 'jump'], ['bdive', 'dive'], ['bgrab', 'grab'], 
 const input = () => ({
   mx: clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, -1, 1),
   yaw: cam.yaw, pitch: cam.pitch, fp: true, jump: !!(keys.Space || held.jump), run: !!(keys.ShiftLeft || keys.ShiftRight || held.run), dive: !!(keys.KeyC || keys.ControlLeft || held.dive), crouch: !!(keys.KeyC || keys.ControlLeft || held.dive),
-  take: !!(keys.KeyE || held.take), grab: !!((keys.KeyE && !items.focus) || held.grab), drop: !!(keys.KeyQ || held.drop), use: !!(keys.KeyF || held.use), throwing: !!(keys.KeyT || held.throwing),
+  take: !!(keys.KeyE || held.take), grab: !!((keys.KeyE && eRope) || held.grab), drop: !!(keys.KeyQ || held.drop), use: !!(keys.KeyF || held.use), throwing: !!(keys.KeyT || held.throwing),
   slot: keys.Digit1 ? 0 : keys.Digit2 ? 1 : keys.Digit3 ? 2 : keys.Digit4 ? 3 : -1
 });
 
@@ -601,15 +605,20 @@ function drawBuddy(dt, carried) {
 }
 
 function segment(a, b) { const d = sub(b, a), l = Math.hypot(...d) || 1e-3, y = [-d[0] / l, -d[1] / l, -d[2] / l], x = norm(cross(y, Math.abs(y[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), z = cross(x, y); return new Float32Array([x[0], x[1], x[2], 0, y[0] * l, y[1] * l, y[2] * l, 0, z[0], z[1], z[2], 0, a[0], a[1], a[2], 1]); }
+/* every rope: the one that was here, and the ones you threw up yourself */
 function theRope() {
-  const r = G.rope, held_ = G.state === 'rope'; let prev = [ROPE.x, ROPE.y, ROPE.z];
-  const n = 18;
-  for (let i = 1; i <= n; i++) {
-    const t = i / n * ROPE.len, sway = held_ ? 0 : Math.sin(clock * 1.1 + i * 0.2) * 0.02 * i / n;
-    let q = [ROPE.x + r.dx * t + sway * 4, ROPE.y + r.dy * t, ROPE.z + r.dz * t];
-    if (held_ && t > r.len) { const h = Deep.ropePoint(G, r.len), extra = t - r.len; q = [h.x + Math.sin(clock * 2 + i) * 0.03, h.y - extra, h.z]; }
-    draw(BODY.rope, segment(prev, q)); if (i % 3 === 0 || i === n) draw(BODY.knot, move(q[0], q[1], q[2])); prev = q;
-  }
+  const r = G.rope;
+  G.ropes.forEach((an, at) => {
+    const mine = G.state === 'rope' && r.at === at; let prev = [an.x, an.y, an.z];
+    const n = Math.max(6, Math.round(an.len * 1.4));
+    if (an.hx !== undefined) { draw(BODY.rope, segment([an.hx, an.hy, an.hz], prev)); draw(BODY.knot, move(an.hx, an.hy, an.hz)); draw(BODY.knot, move(an.x, an.y, an.z)); }
+    for (let i = 1; i <= n; i++) {
+      const t = i / n * an.len, sway = mine ? 0 : Math.sin(clock * 1.1 + i * 0.2 + at) * 0.08 * i / n;
+      let q = [an.x + sway, an.y - t, an.z];
+      if (mine) { if (t <= r.len) q = [an.x + r.dx * t, an.y + r.dy * t, an.z + r.dz * t]; else { const h = Deep.ropePoint(G, r.len); q = [h.x + Math.sin(clock * 2 + i) * 0.03, h.y - (t - r.len), h.z]; } }
+      draw(BODY.rope, segment(prev, q)); if (i % 3 === 0 || i === n) draw(BODY.knot, move(q[0], q[1], q[2])); prev = q;
+    }
+  });
 }
 let slowFps = 60;
 let tiltNow = 0, fovNow = 0;
@@ -643,7 +652,7 @@ function render(dt) {
   /* the view turned inside out: where the camera is in the cave, to hang the hands off */
   const camWorld = new Float32Array([view[0], view[4], view[8], 0, view[1], view[5], view[9], 0, view[2], view[6], view[10], 0, eye[0], eye[1], eye[2], 1]);
   const fx = -Math.sin(G.face), fz = -Math.cos(G.face), lamp = [eye[0] + dir[0] * 1.1, eye[1] + 0.2 + dir[1] * 1.1, eye[2] + dir[2] * 1.1];
-  gl.clearColor(under ? 0.02 : 0.62, under ? 0.14 : 0.8, under ? 0.2 : 0.98, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.clearColor(under ? 0.03 : 0.36, under ? 0.2 : 0.31, under ? 0.27 : 0.45, 1)          /* what is too far to draw fades into the haze, not into blue sky */; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE);
   gl.useProgram(solid.p); gl.uniformMatrix4fv(solid.u('uVP'), false, VP); gl.uniform3fv(solid.u('uEye'), eye); gl.uniform3fv(solid.u('uLamp'), lamp); gl.uniform1f(solid.u('uTime'), clock); gl.uniform1f(solid.u('uUnder'), under);
   const lamps = gear.lights(items, eye, clock), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
@@ -675,7 +684,7 @@ function render(dt) {
 function hud() {
   const bar = (id, v, show) => { const el = document.getElementById(id); el.style.opacity = show ? 1 : 0; el.firstElementChild.style.width = Math.round(v * 100) + '%'; };
   bar('stamina', G.stamina, G.stamina < 0.995 || G.state === 'climb'); bar('breath', G.breath, G.breath < 0.995);
-  const hint = document.getElementById('hint'), text = G.state === 'rope' ? 'SPACE up  ·  C down  ·  WASD swing  ·  E let go' : Deep.nearRope(G) ? 'E  grab the rope' : G.state === 'climb' ? 'W A S D climb  ·  SPACE jump off' : G.state === 'swim' ? (G.shark.anger > 0.35 ? 'Swim gently. It hears splashing.' : 'C dive  ·  SPACE up  ·  SHIFT swim fast') : 'WASD move  ·  SHIFT run  ·  C crouch  ·  SPACE jump, hold at a wall to climb  ·  V look at yourself';
+  const hint = document.getElementById('hint'), text = G.state === 'rope' ? 'SPACE up  ·  C down  ·  WASD swing  ·  E let go' : Deep.nearRope(G) ? 'E  grab the rope' : G.state === 'climb' ? 'W A S D climb  ·  SPACE jump off' : G.state === 'swim' ? (G.shark.anger > 0.35 ? 'Swim gently. It hears splashing.' : 'C dive  ·  SPACE up  ·  SHIFT swim fast') : 'WASD move  ·  SHIFT run  ·  C crouch  ·  SPACE jump and climb  ·  V view';
   if (hint.textContent !== text) hint.textContent = text;
   document.getElementById('danger').style.opacity = G.shark.mode === 'hunt' ? 1 : 0;
   if (sayT <= 0) document.getElementById('say').textContent = '';
@@ -708,6 +717,8 @@ function happenings(dt) {
     if (e.e === 'light') { hiss(1.2, 3200, 0.35, 'highpass'); }
     if (e.e === 'hammer') { for (const d of [0, 0.14, 0.28]) tone(900, 500, 0.05, 0.2, 'square', d); for (let i = 0; i < 7; i++) spawn('dust', e.x, e.y, e.z, Math.cos(i) * 1.5, Math.sin(i * 2) * 1.5, Math.sin(i) * 1.5, 0.06, 0.4); }
     if (e.e === 'no') gear.say(e.why);
+    if (e.e === 'open') { say('!'); cheer = 0.9; tone(180, 90, 0.25, 0.25, 'square'); for (let i = 0; i < 3; i++) tone(520 + i * 260, 900 + i * 260, 0.18, 0.14, 'triangle', 0.15 + i * 0.09); for (let i = 0; i < 18; i++) spawn('spark', e.x, e.y + 0.4, e.z, Math.cos(i) * 1.8, 2 + (i % 4), Math.sin(i) * 1.8, 0.022, 0.8); }
+    if (e.e === 'hook') { hiss(0.35, 1500, 0.3); tone(700, 300, 0.1, 0.2, 'square', 0.25); for (let i = 0; i < 9; i++) spawn('dust', e.x, e.y, e.z, Math.cos(i) * 1.3, Math.sin(i * 2), Math.sin(i) * 1.3, 0.09, 0.5); }
   }
   /* a burning flare spits sparks */
   for (const it of items.list) if (it.lit && it.where !== 'pack' && Math.random() < dt * 30) { const x = it.where === 'hand' ? G.p.x - Math.sin(G.face) * 0.6 : it.x, z = it.where === 'hand' ? G.p.z - Math.cos(G.face) * 0.6 : it.z; if (it.where !== 'hand') spawn(it.y < WATER ? 'bubble' : 'spark', x, it.y + 0.1, z, (Math.random() - 0.5) * 1.4, 0.7 + Math.random() * 1.6, (Math.random() - 0.5) * 1.4, it.y < WATER ? 0.014 : 0.012, 0.6); }

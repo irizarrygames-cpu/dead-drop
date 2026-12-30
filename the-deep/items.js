@@ -18,6 +18,8 @@ const TYPES = {
   piton:   { name: 'Piton',       r: 0.13, weight: 0.5, bounce: 0.2,  floats: false, pack: true },
   ball:    { name: 'Beach ball',  r: 0.3,  weight: 0.5, bounce: 0.82, floats: true,  pack: false },
   crate:   { name: 'Crate',       r: 0.36, weight: 3,   bounce: 0.12, floats: true,  pack: false },
+  coil:    { name: 'Rope coil',   r: 0.19, weight: 1,   bounce: 0.15, floats: true,  pack: true },
+  chest:   { name: 'Chest',       r: 0.45, weight: 9,   bounce: 0,    floats: false, pack: false, fixed: true },
   buddy:   { name: 'Your buddy',  r: 0.42, weight: 3,   bounce: 0.2,  floats: true,  pack: false }
 };
 const SLOTS = 4, REACH = 2.5;
@@ -26,10 +28,14 @@ function make(type, x, y, z) { return { type, x, y, z, vx: 0, vy: 0, vz: 0, yaw:
 /* where the things start: most of them round the camp, the good ones far away */
 const START = [['rock', -10.6, 1.2], ['rock', -9.8, 0.4], ['rock', -7.5, 4.2], ['boulder', -8.2, -1.6], ['apple', -11.2, 5.0], ['apple', -11.5, 5.4], ['apple', -19, -9], ['flare', -13.0, 4.4], ['flare', -12.8, 4.0],
   ['lantern', -12.1, 5.2], ['piton', -12.0, 3.0], ['piton', -11.6, 2.7], ['piton', -11.2, 3.1], ['ball', -8.4, 6.4], ['crate', -14.8, 2.6], ['shroom', -17.5, -11.4], ['shroom', -5, 11], ['crystal', -23, -4], ['crystal', 3, -15], ['crystal', 14, 12],
-  ['gold', 23, -3.2], ['rock', 25, 2], ['apple', 27, -5], ['crystal', -27, 8]];
+  ['gold', 23, -3.2], ['coil', -12.4, 1.6], ['coil', -9.6, 5.4], ['rock', -46, 8], ['shroom', -52, -2], ['apple', -16, -34], ['crystal', 2, -40], ['ball', 48, 9], ['rock', 25, 2], ['apple', 27, -5], ['crystal', -27, 8]];
 function create() {
   const list = START.map(([type, x, z]) => { const t = cast(x, 9, z, 0, -1, 0, 30), y = t < 0 ? 2 : 9 - t; return make(type, x, y + TYPES[type].r + 0.05, z); });
   list.push(make('buddy', -12.6, 2.4, 4.6));
+  /* chests, each in a place you have to get to: [x, z, look from this height, what is inside] */
+  for (const [x, z, from, loot] of [[-20.5, 15.5, 6, ['flare', 'coil', 'apple']], [55, 3, 12, ['gold', 'lantern', 'flare']], [-49.5, 3.5, 12, ['coil', 'crystal', 'apple']], [4.5, -43, 12, ['gold', 'piton', 'piton']]]) {
+    const t = cast(x, from, z, 0, -1, 0, 30), c = make('chest', x, (t < 0 ? 2 : from - t) + 0.34, z); c.loot = loot; c.open = 0; c.rest = 9; list.push(c);
+  }
   return { list, hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
 }
 
@@ -42,6 +48,7 @@ function body(G, I, it, dt) {
     it.vy += (T.floats ? 9 * clamp((WATER - it.y) / (r * 1.2), 0, 1.6) - 6 : -4.5) * dt;
     const drag = Math.exp(-(T.floats ? 2.2 : 2.6) * dt); it.vx *= drag; it.vz *= drag; it.vy *= Math.exp(-2.4 * dt);
   } else it.vy -= 17 * dt;
+  let flatness = 0;
   const sp = Math.hypot(it.vx, it.vy, it.vz), n = Math.max(1, Math.ceil(sp * dt / (r * 0.6))), h = dt / n; let touching = false;
   for (let i = 0; i < n; i++) {
     const before = it.y;
@@ -49,7 +56,7 @@ function body(G, I, it, dt) {
     if (before >= WATER && it.y < WATER && it.vy < -2.5) { I.events.push({ e: 'plop', x: it.x, z: it.z, big: clamp(r * 3, 0.3, 1.2) }); it.vy *= 0.5; }
     for (let k = 0; k < 2; k++) {
       const s = probe(it.x, it.y, it.z); if (s.d >= r) break;
-      const push = r - s.d; it.x += s.nx * push; it.y += s.ny * push; it.z += s.nz * push; touching = touching || s.ny > 0.4;
+      const push = r - s.d; it.x += s.nx * push; it.y += s.ny * push; it.z += s.nz * push; touching = touching || s.ny > 0.4; flatness = Math.max(flatness, s.ny);
       const into = it.vx * s.nx + it.vy * s.ny + it.vz * s.nz;
       if (into < 0) {
         const b = into < -2 ? T.bounce : 0; it.vx -= s.nx * into * (1 + b); it.vy -= s.ny * into * (1 + b); it.vz -= s.nz * into * (1 + b);
@@ -58,6 +65,8 @@ function body(G, I, it, dt) {
     }
   }
   if (touching) { const f = Math.exp(-(it.type === 'ball' ? 0.5 : 5) * dt); it.vx *= f; it.vz *= f; }
+  /* on anything short of steep, a slow thing stops where it is instead of creeping down into the dips */
+  if (touching && flatness > 0.72 && it.type !== 'ball' && Math.hypot(it.vx, it.vy, it.vz) < 1) it.vx = it.vy = it.vz = 0;
   it.yaw += it.spin * dt; it.tumble += Math.hypot(it.vx, it.vz) * dt / r; it.spin *= Math.exp(-(touching ? 4 : 0.4) * dt);
   if (!(touching || (wet && T.floats)) || Math.hypot(it.vx, it.vy, it.vz) > 0.25) it.rest = 0; else if (!wet) it.rest += dt;
   if (it.y < -12.5 || !isFinite(it.x + it.y + it.z)) Object.assign(it, { x: -12, y: 3, z: 3, vx: 0, vy: 0, vz: 0 });
@@ -76,12 +85,12 @@ function focusOf(G, I, inp) {
   const p = G.p, ex = p.x, ey = p.y + 1.45, ez = p.z, cp = Math.cos(inp.pitch || 0), dx = -Math.sin(inp.yaw || 0) * cp, dy = Math.sin(inp.pitch || 0), dz = -Math.cos(inp.yaw || 0) * cp;
   let best = null, score = 0;
   for (const it of I.list) {
-    if (it.where !== 'world') continue;
+    if (it.where !== 'world' || it.open > 0) continue;
     const ox = it.x - ex, oy = it.y - ey, oz = it.z - ez, d = Math.hypot(ox, oy, oz), feet = Math.hypot(it.x - p.x, it.y - p.y - 0.3, it.z - p.z);
     if (d > REACH + TYPES[it.type].r && feet > 1.2) continue;
     const look = (ox * dx + oy * dy + oz * dz) / (d || 1);
     if (look < 0.55 && feet > 0.9) continue;
-    const wall = cast(ex, ey, ez, ox / d, oy / d, oz / d, Math.max(0, d - TYPES[it.type].r - 0.15)); if (wall >= 0) continue;
+    const wall = cast(ex, ey, ez, ox / d, oy / d, oz / d, Math.max(0, d - TYPES[it.type].r - 0.35)); if (wall >= 0) continue;
     const s = look * 2 - d * 0.3; if (s > score || !best) { best = it; score = s; }
   }
   return best;
@@ -97,7 +106,14 @@ function release(G, I, inp, speed, up) {
   Object.assign(it, { where: 'world', x, y, z, vx: dx * speed + G.v.x * 0.6, vy: dy * speed + up + Math.max(0, G.v.y) * 0.4, vz: dz * speed + G.v.z * 0.6, rest: 0, spin: speed * 0.9, hitAt: 0 });
   I.hand = null; I.charge = 0; I.eating = 0; return it;
 }
+/* the lid swings up and what was inside hops out */
+function open(G, I, c) {
+  c.open = 0.001; I.events.push({ e: 'open', x: c.x, y: c.y, z: c.z });
+  const to = Math.atan2(G.p.x - c.x, G.p.z - c.z);
+  c.loot.forEach((type, i) => { const a = to + (i - (c.loot.length - 1) / 2) * 0.6, it = make(type, c.x, c.y + 0.55, c.z); it.vx = Math.sin(a) * 1.7; it.vz = Math.cos(a) * 1.7; it.vy = 4.2; it.spin = 5; I.list.push(it); });
+}
 function take(G, I, it) {
+  if (it.type === 'chest') { open(G, I, it); return; }
   if (I.hand) {
     const i = free(I);
     if (TYPES[I.hand.type].pack && i >= 0) { I.hand.where = 'pack'; I.pack[i] = I.hand; I.hand = null; } else release(G, I, { yaw: G.face, pitch: -0.3 }, 1, 0.5);
@@ -117,6 +133,16 @@ function use(G, I, inp) {
   const it = I.hand; if (!it) return;
   const T = TYPES[it.type];
   if (T.eat) { if (I.eating <= 0) { I.eating = 0.001; I.events.push({ e: 'munch' }); } }
+  else if (it.type === 'coil') {
+    const p = G.p, cp = Math.cos(inp.pitch || 0), dx = -Math.sin(inp.yaw || 0) * cp, dy = Math.sin(inp.pitch || 0), dz = -Math.cos(inp.yaw || 0) * cp, t = cast(p.x, p.y + 1.45, p.z, dx, dy, dz, 18);
+    if (t < 0) { I.events.push({ e: 'no', why: 'Aim at rock high up' }); return; }
+    const hx = p.x + dx * t, hy = p.y + 1.45 + dy * t, hz = p.z + dz * t, s = probe(hx, hy, hz);
+    /* it hooks on and hangs a little way out from the rock, so you can climb it */
+    const x = hx + s.nx * 0.75, y = hy + (s.ny < -0.5 ? s.ny * 0.5 : 1.3), z = hz + s.nz * 0.75;
+    const down = cast(x, y, z, 0, -1, 0, 18), len = Math.min(16, (down < 0 ? 18 : down) - 0.25);
+    if (probe(x, y, z).d < 0.2 || len < 2.4) { I.events.push({ e: 'no', why: 'Too low to hang a rope there' }); return; }
+    G.ropes.push({ x, y, z, len, hx, hy, hz }); it.where = 'used'; I.hand = null; I.events.push({ e: 'hook', x: hx, y: hy, z: hz });
+  }
   else if (it.type === 'flare') { if (!it.lit) { it.lit = true; it.burn = T.burns; I.events.push({ e: 'light' }); } }
   else if (it.type === 'piton') {
     const p = G.p, cp = Math.cos(inp.pitch || 0), dx = -Math.sin(inp.yaw || 0) * cp, dy = Math.sin(inp.pitch || 0), dz = -Math.cos(inp.yaw || 0) * cp;
@@ -156,6 +182,7 @@ function step(G, I, inp, dt) {
   }
   for (const it of I.list) {
     if (it.lit && it.burn > 0) { it.burn -= dt; if (it.burn <= 0) { it.lit = false; it.where === 'hand' && (I.hand = null); const i = I.pack.indexOf(it); if (i >= 0) I.pack[i] = null; it.where = 'used'; } }
+    if (it.type === 'chest') { if (it.open > 0) it.open = Math.min(1, it.open + dt * 2.2); continue; }
     if (it.where === 'world') { body(G, I, it, dt); hits(G, I, it); }
     else if (it.where === 'hand') { const p = G.p; it.x = p.x - Math.sin(G.face) * 0.5; it.y = p.y + 1.1; it.z = p.z - Math.cos(G.face) * 0.5; }
   }
@@ -164,6 +191,7 @@ function step(G, I, inp, dt) {
     if (it.where !== 'world') continue;
     const r = TYPES[it.type].r; if (r < 0.25) continue;
     const dx = it.x - G.p.x, dz = it.z - G.p.z, d = Math.hypot(dx, dz), min = r + 0.36;
+    if (TYPES[it.type].fixed) { if (d < min && G.p.y < it.y + 0.3 && G.p.y > it.y - 1.4) { G.p.x -= dx / (d || 1) * (min - d); G.p.z -= dz / (d || 1) * (min - d); } continue; }
     if (d < min && it.y > G.p.y - r && it.y < G.p.y + 1.5) { const k = (min - d) / (d || 1); it.x += dx * k; it.z += dz * k; const push = TYPES[it.type].weight >= 3 ? 1 : 3; it.vx += dx / (d || 1) * push * (0.4 + Math.hypot(G.v.x, G.v.z) * 0.3); it.vz += dz / (d || 1) * push * (0.4 + Math.hypot(G.v.x, G.v.z) * 0.3); it.rest = 0; }
   }
   /* hanging near a piton gets your strength back */

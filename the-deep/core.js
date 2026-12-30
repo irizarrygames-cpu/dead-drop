@@ -98,7 +98,7 @@ function probe(x, y, z) {
 }
 /* the first rock along a line, or -1 */
 function cast(ox, oy, oz, dx, dy, dz, far) {
-  for (let t = 0; t < far;) { const d = sdf(ox + dx * t, oy + dy * t, oz + dz * t); if (d < 0.02) return t; t += Math.max(0.12, d * 0.7); }
+  for (let t = 0; t < far;) { const d = sdf(ox + dx * t, oy + dy * t, oz + dz * t); if (d < 0.02) return t; t += clamp(d * 0.7, 0.12, 1.2); }          /* never a huge step: far off shelves are not counted in d */
   return -1;
 }
 
@@ -106,7 +106,7 @@ const R = 0.38, TALL = 1.5;
 function create() {
   return {
     p: { x: -9, y: 2.2, z: 3 }, v: { x: 0, y: 0, z: 0 }, state: 'air', face: -Math.PI / 2, stamina: 1, breath: 1, stride: 0, t: 0,
-    jumpWas: false, grabWas: false, noGrab: 0, wall: null, rope: { len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
+    jumpWas: false, grabWas: false, noGrab: 0, wall: null, ropes: [Object.assign({}, ROPE)], rope: { at: 0, len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
     shark: { x: 14, y: -4.5, z: 0, a: 0, heading: 0, mode: 'circle', timer: 0, anger: 0 }, events: []
   };
 }
@@ -133,11 +133,16 @@ function wallAhead(G) {
   }
   return null;
 }
-function ropePoint(G, len) { const r = G.rope; return { x: ROPE.x + r.dx * len, y: ROPE.y + r.dy * len, z: ROPE.z + r.dz * len }; }
+function ropePoint(G, len) { const r = G.rope, a = G.ropes[r.at]; return { x: a.x + r.dx * len, y: a.y + r.dy * len, z: a.z + r.dz * len }; }
+/* the rope within reach, if any: returns how far down it you would be holding, and remembers which one */
 function nearRope(G) {
-  const p = G.p, r = G.rope, len = ROPE.len;
-  const ax = p.x - ROPE.x, ay = p.y + 1 - ROPE.y, az = p.z - ROPE.z, t = clamp(ax * r.dx + ay * r.dy + az * r.dz, 2, len);
-  return Math.hypot(ax - r.dx * t, ay - r.dy * t, az - r.dz * t) < 1.25 ? t : 0;
+  const p = G.p, r = G.rope;
+  for (let i = G.ropes.length - 1; i >= 0; i--) {
+    const a = G.ropes[i], mine = G.state === 'rope' && i === r.at, dx = mine ? r.dx : 0, dy = mine ? r.dy : -1, dz = mine ? r.dz : 0;
+    const ax = p.x - a.x, ay = p.y + 1 - a.y, az = p.z - a.z, t = clamp(ax * dx + ay * dy + az * dz, a.hx === undefined ? 2 : 0.5, a.len);
+    if (Math.hypot(ax - dx * t, ay - dy * t, az - dz * t) < 1.25) { G.near = i; return t; }
+  }
+  return 0;
 }
 /* inp: mx (right), mz (forward), yaw, pitch, jump, run, dive, grab */
 function step(G, inp, dt) {
@@ -167,11 +172,11 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   /* grab the rope */
   if (grabHit && G.state !== 'rope') {
     const t = nearRope(G);
-    if (t) { G.state = 'rope'; G.rope.len = t; G.rope.vx = clamp(v.x / t, -1.2, 1.2); G.rope.vz = clamp(v.z / t, -1.2, 1.2); G.events.push('grab'); return; }
+    if (t) { G.state = 'rope'; G.rope.at = G.near; G.rope.len = t; G.rope.dx = 0; G.rope.dy = -1; G.rope.dz = 0; G.rope.vx = clamp(v.x / t, -1.2, 1.2); G.rope.vz = clamp(v.z / t, -1.2, 1.2); G.events.push('grab'); return; }
   }
   if (G.state === 'rope') {
     const r = G.rope;
-    r.len = clamp(r.len + ((inp.dive ? 2.4 : 0) - (inp.jump ? 2.2 : 0)) * dt, 2.5, ROPE.len);
+    r.len = clamp(r.len + ((inp.dive ? 2.4 : 0) - (inp.jump ? 2.2 : 0)) * dt, G.ropes[r.at].hx === undefined ? 2.5 : 0.4, G.ropes[r.at].len);
     if (inp.jump) G.stride += dt * 8; else if (inp.dive) G.stride -= dt * 8;
     /* a pendulum: gravity pulls it straight, your weight thrown about swings it */
     const g = 18 / r.len;
