@@ -34,8 +34,14 @@ function limb(a, joint, b, radii, colour) {
   for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < SIDES; j++) { const A = rings[i][j], B = rings[i][j + 1], C = rings[i + 1][j + 1], D = rings[i + 1][j]; put(A); put(B); put(C); put(A); put(C); put(D); }
   /* rounded off at both ends */
   for (const [at, ri, way] of [[path[0], 0, -1], [path[path.length - 1], rings.length - 1, 1]]) {
-    const i = ri, d = times(norm(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)])), way), r = along(radii, far[i] / total), tip = { p: add(at, times(d, r * 0.6)), n: d, c: colour(far[i] / total, d) };
-    for (let j = 0; j < SIDES; j++) { put(rings[ri][j]); put(rings[ri][j + 1]); put(tip); }
+    const i = ri, d = times(norm(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)])), way), r = along(radii, far[i] / total);
+    /* a real dome, ring by ring, so an arm seen end on is round and not a flat plate */
+    let last = rings[ri];
+    for (let s = 1; s <= 4; s++) {
+      const e = s / 4 * 1.5708, ce = Math.cos(e), se = Math.sin(e), next = rings[ri].map(v => ({ p: add(add(at, times(v.n, r * ce)), times(d, r * 0.85 * se)), n: norm(add(times(v.n, ce), times(d, se))), c: v.c }));
+      for (let j = 0; j < SIDES; j++) { put(last[j]); put(last[j + 1]); put(next[j + 1]); put(last[j]); put(next[j + 1]); put(next[j]); }
+      last = next;
+    }
   }
   K.stream(out);
 }
@@ -239,7 +245,9 @@ function want(i, t) {
     /* sideways: the hand on that side reaches out for balance, the other comes across your middle */
     const lead = d === gait.sg, side = lead ? [d * (0.4 + a * 0.07), -0.3 + c * 0.03, -0.44, d * 0.55, 0.15, -0.8, d * 0.1, 1, 0.1, 0] : [d * (0.19 - a * 0.08), -0.39 - c * 0.03, -0.37, -d * 0.6, 0.15, -0.8, d * 0.3, 0.9, 0.2, 0.45];
     const going = mixAll([[gait.wF, fwd], [gait.wB, back], [gait.wS, side]]);
-    return rest.map((r, c2) => mix(r, going[c2], gait.k));
+    /* looking down, your arms are by your sides where you expect them, not held out in front */
+    const down = smooth((-K.looking() - 0.35) / 0.55), side_ = [d * 0.37, -0.62, -0.17, -d * 0.05, -0.75, -0.65, d, 0, 0.25, 0.35], out = rest.map((r, c2) => mix(r, going[c2], gait.k));
+    return out.map((v, c2) => mix(v, side_[c2] + (c2 === 2 ? swing * 0.16 * gait.k : 0), down));
   }
   if (G.state === 'air') {
     const fall = clamp(-v.y / 9, 0, 1), rise = clamp(v.y / 7, 0, 1), w = Math.sin(t * 15 + i * 3) * fall;
@@ -307,21 +315,36 @@ function update(dt, inp, t) {
 }
 /* camWorld turns "in front of your eyes" into a place in the cave */
 const palms = [null, null];
+/* looking down, your arms grow out of the chest you can see, not out of thin air */
+function shoulderAt(usual, d) {
+  const k = smooth((-K.looking() - 0.3) / 0.45); if (k <= 0) return usual;
+  const F = [-Math.sin(G.face), 0, -Math.cos(G.face)], Rt = [-F[2], 0, F[0]], B = K.ownBody();
+  return lerp3(usual, [G.p.x + Rt[0] * d * 0.17 - F[0] * B.back, G.p.y + B.low + 0.33, G.p.z + Rt[2] * d * 0.17 - F[2] * B.back], k);
+}
 function drawArms(C) {
   const pos = [C[12], C[13], C[14]], R = [C[0], C[1], C[2]], U = [C[4], C[5], C[6]], B = [C[8], C[9], C[10]];
   const dir = v => [R[0] * v[0] + U[0] * v[1] + B[0] * v[2], R[1] * v[0] + U[1] * v[1] + B[1] * v[2], R[2] * v[0] + U[2] * v[1] + B[2] * v[2]], at = v => add(pos, dir(v));
   for (let i = 0; i < 2; i++) {
     const d = i ? 1 : -1;
+    if (G.state === 'rope') {
+      const F = [-Math.sin(G.face), 0, -Math.cos(G.face)], Rt = [-F[2], 0, F[0]], r = G.rope, a = Math.sin(G.stride) * d;
+      /* one hand well above the other, taking turns */
+      const up = (i ? 0.36 : 0.08) + a * 0.07, on = K.ropePoint(G, Math.max(0.2, r.len - up));
+      const fingers = norm(add(times(Rt, -d * 0.45), times(F, 0.89))), back = norm(add(times(Rt, d * 0.93), times(F, -0.37))), thick = G.ropes[r.at].vine ? 0.055 : 0.045;
+      const wrist = add(add([on.x, on.y, on.z], times(fingers, -0.085)), times(back, 0.032 + thick));
+      const B = K.ownBody(), shoulder = [G.p.x + Rt[0] * d * 0.17 - F[0] * B.back, G.p.y + B.low + 0.33, G.p.z + Rt[2] * d * 0.17 - F[2] * B.back];
+      arm(shoulder, wrist, add(times(Rt, d), [0, -0.7, 0]), fingers, back, d, 1, 1, null, gripGlove(thick));
+      continue;
+    }
     if (G.state === 'climb' && wall.on) {
       const g = grips[i], n = wall.n, t = wall.t, open = g.t < 1;
-      const shoulder = add(add(at([d * 0.25, -0.3, 0.12]), times(n, 0.05)), [0, -0.05, 0]), wrist = add(g.cur, add(times(n, 0.035), [0, -0.09, 0]));
+      const shoulder = shoulderAt(add(add(at([d * 0.25, -0.3, 0.12]), times(n, 0.05)), [0, -0.05, 0]), d), wrist = add(g.cur, add(times(n, 0.035), [0, -0.09, 0]));
       arm(shoulder, wrist, add(add(times(t, d), [0, -0.8, 0]), times(n, 0.35)), add([0, 1, 0], times(n, open ? 0.25 : -0.45)), add(n, [0, open ? 0.1 : 0.55, 0]), d, open ? 0 : 0.55, 1.12);
       continue;
     }
     const h = hands[i];
-    const rope = G.state === 'rope' ? gripGlove(G.ropes[G.rope.at].vine ? 0.055 : 0.045) : null;
     const lift = G.state === 'swim' ? 0.02 : 0.095;          /* high enough to be on screen */
-    const fingers = dir([h[3], h[4], h[5]]), back = dir([h[6], h[7], h[8]]), bent = norm(back), held = i === 1 ? K.hold() : null, end = arm(at([d * 0.27, -0.46 + lift, 0.08]), at([h[0], h[1] + lift, h[2] - 0.07]), dir([d, -0.75, 0.1]), fingers, back, d, h[9], 1, null, rope || (held && held.grip ? gripGlove(held.wrap * held.mine) : null));
+    const fingers = dir([h[3], h[4], h[5]]), back = dir([h[6], h[7], h[8]]), bent = norm(back), held = i === 1 ? K.hold() : null, end = arm(shoulderAt(at([d * 0.27, -0.46 + lift, 0.08]), d), at([h[0], h[1] + lift, h[2] - 0.07]), dir([d, -0.75, 0.1]), fingers, back, d, h[9], 1, null, held && held.grip ? gripGlove(held.wrap * held.mine) : null);
     const fw = norm(fingers), bk = norm(sub(bent, times(fw, dot(bent, fw))));
     palms[i] = { wrist: end, fingers: fw, back: bk };
   }
@@ -333,6 +356,15 @@ function drawLegs() {
   for (let i = 0; i < 2; i++) {
     const d = i ? 1 : -1, hip = [p.x + right[0] * d * 0.14 - fx * 0.12, p.y + 0.78, p.z + right[2] * d * 0.14 - fz * 0.12];
     const a = gait.phase + (i ? Math.PI : 0), k = G.state === 'walk' ? gait.k : 0, out = Math.sin(a) * (0.3 + gait.run * 0.12) * k * (gait.wS > 0.6 ? 0.7 : 1), lift = Math.max(0, Math.cos(a)) * (0.14 + gait.run * 0.12) * k;
+    if (G.state === 'rope') {          /* wrapped round the rope */
+      const on = K.ropePoint(G, Math.min(G.ropes[G.rope.at].len + 0.6, G.rope.len + 0.62 + d * 0.1 + Math.sin(G.stride) * d * 0.1));
+      leg([p.x + right[0] * d * 0.13 - fx * 0.3, p.y + 0.72, p.z + right[2] * d * 0.13 - fz * 0.3], [on.x + right[0] * d * 0.09 - fx * 0.05, on.y, on.z + right[2] * d * 0.09 - fz * 0.05], add(times(fwd, 0.5), times(right, d)), add(fwd, times(right, -d * 0.7))); continue;
+    }
+    if (G.state === 'climb' && wall.on) { const g = grips[2 + i]; leg([p.x + right[0] * d * 0.14, p.y + 0.7, p.z + right[2] * d * 0.14], add(g.cur, times(wall.n, 0.1)), add(add(times(right, d * 1.4), [0, 0.35, 0]), times(wall.n, 0.45)), times(wall.n, -1)); continue; }
+    if (G.state === 'swim') {          /* kicking out behind you */
+      const kick = Math.sin(G.stride * 2.1 + i * Math.PI) * 0.18;
+      leg(hip, [p.x + right[0] * d * 0.17 - fx * 0.55, p.y + 0.3 + kick, p.z + right[2] * d * 0.17 - fz * 0.55], add(fwd, [0, 0.5, 0]), add(times(fwd, -0.4), [0, -1, 0])); continue;
+    }
     let ankle = [p.x + right[0] * d * (0.17 + gait.wS * 0.06 * k) + way[0] * out, p.y + 0.12 + lift, p.z + right[2] * d * (0.17 + gait.wS * 0.06 * k) + way[2] * out];
     if (G.state === 'air') ankle = [ankle[0] + fx * (i ? 0.18 : -0.12), p.y + (i ? 0.34 : 0.18), ankle[2] + fz * (i ? 0.18 : -0.12)];
     leg(hip, ankle, add(fwd, times(right, d * 0.15)), add(fwd, times(right, d * 0.18)));

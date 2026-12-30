@@ -420,7 +420,7 @@ const bend = (amp, phase, big) => gl.uniform3f(solid.u('uBend'), amp, phase, big
 const queue = [];
 function carve() { const [i, k] = queue.shift(), data = rockChunk(i, k); if (data.length) world.push({ mesh: upload(data), box: boxed(data) }); }
 function build() {
-  const kit = { sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, WATER, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
+  const kit = { ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, WATER, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
   life = DeepLife(kit); moves = DeepMoves(kit); hero = DeepHero(kit, moves); gear = DeepGear(kit); meP = hero.person(0); budP = hero.person(1);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
@@ -629,6 +629,8 @@ function heldFirstPerson(C) {
     gear.drawHeld(it, gear.attach(it, p.wrist, p.fingers, p.back, 1, T.mine, cam.yaw), clock, items.eating / 1.3);
   }
 }
+/* where your own chest is when you look down: how far behind your eyes, and how high your hips are */
+function ownBody() { return { back: G.state === 'climb' ? 0.04 : G.state === 'rope' ? 0.27 : G.state === 'swim' ? 0.34 : 0.23, low: G.state === 'swim' ? 0.5 : G.crouched && G.state === 'walk' ? 0.45 : G.state === 'rope' ? 0.56 : 0.66 }; }
 /* what each body is doing this frame */
 const myColour = () => (sync ? COLOUR(sync.seat) : 0);
 let meP = null, budP = null, holdSpot = null;
@@ -732,7 +734,10 @@ function render(dt) {
   const lamps = gear.lights(items, eye, clock), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
   gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still);
   gl.uniform1f(solid.u('uBaked'), 0);
-  lastC = camWorld; if (outside || shot) drawMe(dt); else if (cam.pitch < -0.45 && (G.state === 'walk' || G.state === 'air')) moves.drawLegs();
+  lastC = camWorld; if (outside || shot) drawMe(dt); else if (cam.pitch < -0.4 && !shot && G.state !== 'down') {          /* look down and there you are */
+    const { back, low } = ownBody();
+    hero.drawChest(meP, G.p.x + Math.sin(G.face) * back, G.p.y + low, G.p.z + Math.cos(G.face) * back, G.face); moves.drawLegs();
+  }
   drawFriends(dt, eye); if (buddyItem.where === 'world') drawBuddy(dt); theRope(); gear.drawItems(items, clock, eye);
   life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock);
   for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
@@ -753,7 +758,11 @@ function render(dt) {
   if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(light_.vao); gl.drawArrays(gl.TRIANGLES, 0, light_.count); }
   gl.depthMask(true); gl.disable(gl.BLEND);
   /* your hands go on top of everything, except round a rope: there the far side of your fingers must hide behind it */
-  if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot) { moves.drawArms(camWorld); heldFirstPerson(camWorld); } gl.bindVertexArray(null);
+  if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot) {
+    const tip = Math.max(cam.pitch, -0.42), c = Math.cos(tip), v2 = lookAt(eye, [eye[0] - Math.sin(cam.yaw) * c, eye[1] + Math.sin(tip), eye[2] - Math.cos(cam.yaw) * c], tiltNow);
+    const hands = new Float32Array([v2[0], v2[4], v2[8], 0, v2[1], v2[5], v2[9], 0, v2[2], v2[6], v2[10], 0, eye[0], eye[1], eye[2], 1]);
+    moves.drawArms(hands); heldFirstPerson(hands);
+  } gl.bindVertexArray(null);
   if (hush) hush.frequency.value = under ? 900 : 18000;
 }
 function hud() {

@@ -137,19 +137,20 @@ const TRUNK = (() => { const k = [[-0.14, 0.05, 0.06], [-0.11, 0.15, 0.12], [-0.
   for (let i = 0; i < k.length - 1; i++) for (let j = 0; j < 3; j++) { const p = n => k[clamp(i + n, 0, k.length - 1)], a = p(-1), b = p(0), c = p(1), d = p(2), t = j / 3; out.push(b.map((_, n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t))); }
   out.push(k[k.length - 1]); return out; })();
 /* one skin from hips to neck: the twist of the shoulders is shared out up the body instead of happening at a seam */
-function trunk(hips, twist, look, worn) {
-  const N = 40, [JACKET, SHADE, TROUSERS] = look, rings = TRUNK.map(([y, w, d], i) => {
-    const turn = twist * smooth((y - 0.03) / 0.36), ct = Math.cos(turn), st = Math.sin(turn), a = TRUNK[Math.max(0, i - 1)], b = TRUNK[Math.min(TRUNK.length - 1, i + 1)], slope = (b[1] + b[2] - a[1] - a[2]) / 2 / Math.max(0.01, b[0] - a[0]);
+function trunk(hips, twist, look, worn, top) {
+  const N = 40, [JACKET, SHADE, TROUSERS] = look, rings = (top ? TRUNK.filter(r => r[0] <= top).concat([[top + 0.04, 0.228, 0.158], [top + 0.075, 0.19, 0.132], [top + 0.1, 0.13, 0.095], [top + 0.115, 0.06, 0.05], [top + 0.12, 0.002, 0.002]]) : TRUNK).map(([y, w, d], i, all) => {
+    const turn = twist * smooth((y - 0.03) / 0.36), ct = Math.cos(turn), st = Math.sin(turn), a = all[Math.max(0, i - 1)], b = all[Math.min(all.length - 1, i + 1)], slope = (b[1] + b[2] - a[1] - a[2]) / 2 / Math.max(0.01, b[0] - a[0]);
     return Array.from({ length: N + 1 }, (_, j) => {
       const q = j / N * 6.2832, c = Math.cos(q), s = Math.sin(q), x = c * w, z = s * d, nn = norm([c / Math.max(0.03, w), -slope / Math.max(0.06, (w + d) / 2), s / Math.max(0.03, d)]);
       const px = x * ct + z * st, pz = -x * st + z * ct, nx = nn[0] * ct + nn[2] * st, nz = -nn[0] * st + nn[2] * ct;
       const col = y > 0.562 ? SKIN : y < 0.07 ? (y < -0.05 ? TROUSERS.map(v => v * 0.85) : TROUSERS) : y < 0.11 || (y > 0.4 && c * c > 0.45) || y > 0.525 ? SHADE : JACKET;
-      return { p: at(hips, px, y, pz), n: norm(dir(hips, nx, nn[1], nz)), c: col };
+      const over = top && y > top ? Math.min(1, (y - top) / 0.11) : 0;          /* the rounded tops of the shoulders face up */
+      return { p: at(hips, px, y, pz), n: norm(dir(hips, nx * (1 - over), mix(nn[1], 1, over), nz * (1 - over))), c: col };
     });
   });
   const out = [], put = v => out.push(v.p[0], v.p[1], v.p[2], v.n[0], v.n[1], v.n[2], v.c[0], v.c[1], v.c[2], 1, 1, 1, 0);
   for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < N; j++) { const A = rings[i][j], B = rings[i][j + 1], C = rings[i + 1][j + 1], D = rings[i + 1][j]; put(A); put(B); put(C); put(A); put(C); put(D); }
-  for (const v of worn) { const turn = twist * smooth((v[1] - 0.03) / 0.36), ct = Math.cos(turn), st = Math.sin(turn), p = at(hips, v[0] * ct + v[2] * st, v[1], -v[0] * st + v[2] * ct), n = norm(dir(hips, v[3] * ct + v[5] * st, v[4], -v[3] * st + v[5] * ct)); out.push(p[0], p[1], p[2], n[0], n[1], n[2], v[6], v[7], v[8], 1, 1, 1, v[12]); }
+  for (let n_ = 0; n_ < worn.length; n_++) { const v = worn[n_]; if (top && v[1] > top - 0.01) continue; const turn = twist * smooth((v[1] - 0.03) / 0.36), ct = Math.cos(turn), st = Math.sin(turn), p = at(hips, v[0] * ct + v[2] * st, v[1], -v[0] * st + v[2] * ct), n = norm(dir(hips, v[3] * ct + v[5] * st, v[4], -v[3] * st + v[5] * ct)); out.push(p[0], p[1], p[2], n[0], n[1], n[2], v[6], v[7], v[8], 1, 1, 1, v[12]); }
   K.stream(out);
 }
 /* the face moves: eyes, lids, brows and mouths are separate pieces */
@@ -314,6 +315,22 @@ function drawPerson(who, s, dt) {
   const fw = norm(dir(chest, ...hands[1].f)), bk0 = norm(dir(chest, ...hands[1].b)), along = fw[0] * bk0[0] + fw[1] * bk0[1] + fw[2] * bk0[2];
   return { w: J.wrists[1], f: fw, b: norm([bk0[0] - fw[0] * along, bk0[1] - fw[1] * along, bk0[2] - fw[2] * along]), s: scale };
 }
-return { person, drawPerson };
+/* your own chest and belt, seen when you look down */
+function drawChest(who, x, y, z, face) {
+  const set = sets[who.colour], hips = M(move(x, y, z), ry(face), rx(-0.04), size(0.95, 0.95, 0.95));
+  trunk(hips, 0, set.look, set.worn, 0.4);
+  draw(ownTop, hips); draw(shoulders[who.colour], hips);
+}
+/* round shoulders in your own colour, for the sleeves to grow out of */
+const shoulders = COLOURS.map(([JACKET]) => part(o => { for (const x of [-1, 1]) ball(o, [x * 0.178, 0.352, 0], [0.108, 0.098, 0.112], JACKET, null, 0, 28, 20); }));
+/* what is on your shoulders: pack straps, the zip and your neckerchief */
+const ownTop = part(o => {
+  const DARK_ = [0.19, 0.16, 0.25], SCARF = [0.93, 0.25, 0.3];
+  for (const x of [-1, 1]) { path(o, [[x * 0.135, 0.25, -0.196], [x * 0.125, 0.38, -0.19], [x * 0.115, 0.47, -0.14], [x * 0.11, 0.515, -0.06], [x * 0.11, 0.522, 0.03], [x * 0.115, 0.48, 0.13], [x * 0.125, 0.4, 0.18]], 0.022, DARK_, 8); block(o, [x * 0.128, 0.34, -0.2], [0.022, 0.026, 0.008], METAL); }
+  path(o, [[0, 0.1, -0.163], [0, 0.28, -0.19], [0, 0.42, -0.182], [0, 0.49, -0.12], [0, 0.525, -0.07]], 0.009, DARK_, 6);
+  loop(o, [0, 0.522, 0], 0.075, 0.07, 0.026, SCARF, 28); ball(o, [0.012, 0.515, -0.085], [0.032, 0.026, 0.028], SCARF, null, 0, 12, 10);
+  tri(o, [0.012, 0.51, -0.1], [-0.045, 0.46, -0.17], [0.01, 0.47, -0.172], SCARF); tri(o, [0.012, 0.51, -0.1], [0.01, 0.47, -0.172], [-0.045, 0.46, -0.17], SCARF);
+});
+return { person, drawPerson, drawChest };
 };
 })(this);
