@@ -192,18 +192,25 @@ function step(G, inp, dt) {
   for (let i = 0; i < n; i++) sub(G, inp, h, i === 0 && jumpHit, i === 0 && grabHit);
   if (!G.netShark) shark(G, dt);          /* in a friend's room the host's shark is the real one */
 }
+/* one bite is the end of you */
+function die(G) { if (G.state === 'dead') return; G.state = 'dead'; G.deadT = 3.4; G.stamina = 0; G.v.x *= 0.2; G.v.z *= 0.2; G.v.y = -0.4; G.events.push('chomp'); G.events.push('dead'); }
 function sub(G, inp, dt, jumpHit, grabHit) {
   const p = G.p, v = G.v; G.t += dt; G.noGrab -= dt;
   const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0);
   let wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0); const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
   const moving = wl > 0.1;
   const load = inp.load || 1;
-  if (inp.fp && G.state !== 'climb' && G.state !== 'down') G.face = inp.yaw;          /* first person: you face where you look */
+  if (inp.fp && G.state !== 'climb' && G.state !== 'down' && G.state !== 'dead') G.face = inp.yaw;          /* first person: you face where you look */
   const turnTo = a => { if (inp.fp && G.state !== 'climb') return; G.face += Math.atan2(Math.sin(a - G.face), Math.cos(a - G.face)) * (1 - Math.exp(-14 * dt)); };
 
   /* a friend has you over their head: kick (jump) to get free */
   if (G.state === 'carried') { G.breath = Math.min(1, G.breath + dt); G.stamina = Math.min(1, G.stamina + dt * 0.3); v.x = v.y = v.z = 0; if (jumpHit) { G.state = 'air'; v.y = 6; G.noGrab = 0.3; G.events.push('escape'); } return; }
-  if (G.bitten) { const l = Math.hypot(p.x - G.bitten.x, p.z - G.bitten.z) || 1; v.x = (p.x - G.bitten.x) / l * 8; v.z = (p.z - G.bitten.z) / l * 8; v.y = 3; G.stamina = Math.max(0, G.stamina - 0.4); G.bitten = null; G.events.push('chomp'); }
+  if (G.bitten) { G.bitten = null; if (G.state !== 'dead') die(G); }
+  if (G.state === 'dead') {          /* you drift down, then wake up back at camp */
+    G.deadT -= dt; const k = Math.exp(-3 * dt); v.x *= k; v.z *= k; v.y += (-0.7 - v.y) * (1 - Math.exp(-2 * dt)); p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; collide(G);
+    if (G.deadT <= 0) { const n = create(); Object.assign(p, n.p); v.x = v.y = v.z = 0; G.state = 'air'; G.stamina = 1; G.breath = 1; G.gasp = false; G.events.push('respawn'); }
+    return;
+  }
 
   /* knocked flat by a long fall: you lie there, then pick yourself up */
   if (G.state === 'down') {
@@ -220,8 +227,9 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   }
   if (G.state === 'rope') {
     const r = G.rope;
-    r.len = clamp(r.len + ((inp.dive ? 2.4 : 0) - (inp.jump ? 2.2 : 0)) * dt, G.ropes[r.at].hx === undefined && !G.ropes[r.at].vine ? 2.5 : 0.4, G.ropes[r.at].len);
-    if (inp.jump) G.stride += dt * 8; else if (inp.dive) G.stride -= dt * 8;
+    const pull = inp.jump && G.stamina > 0.02;
+    r.len = clamp(r.len + ((inp.dive ? 1.8 : 0) - (pull ? 1.2 : 0)) * dt, G.ropes[r.at].hx === undefined && !G.ropes[r.at].vine ? 2.5 : 0.4, G.ropes[r.at].len);
+    if (pull) G.stride += dt * 4.5; else if (inp.dive) G.stride -= dt * 5.5;
     /* a pendulum: gravity pulls it straight, your weight thrown about swings it */
     const g = 18 / r.len;
     r.vx += (-r.dx * g + wx * 5.5 / r.len) * dt; r.vz += (-r.dz * g + wz * 5.5 / r.len) * dt;
@@ -231,7 +239,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     p.x = q.x; p.y = q.y - 1; p.z = q.z; v.x = (p.x - ox) / dt; v.y = (p.y - oy) / dt; v.z = (p.z - oz) / dt;
     const c = collide(G); if (c.wall || c.ground) { r.vx *= -0.3; r.vz *= -0.3; }
     if (moving) turnTo(Math.atan2(-wx, -wz));
-    G.stamina = Math.min(1, G.stamina + dt * 0.15);
+    G.stamina = pull ? Math.max(0, G.stamina - dt * 0.14) : Math.min(1, G.stamina + dt * 0.08);
     if (grabHit) { G.state = 'air'; v.x = clamp(v.x, -9, 9); v.z = clamp(v.z, -9, 9); v.y = clamp(v.y, -4, 6) + 4.5; G.noGrab = 0.3; G.events.push('jump'); }
     return;
   }
@@ -251,10 +259,10 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     /* stay a hand's width off the rock, and move along it */
     const off = clamp(s.d - 0.02, -0.4, 0.4); p.x -= s.nx * off * Math.min(1, dt * 16); p.z -= s.nz * off * Math.min(1, dt * 16);
     let ux = -s.nx * s.ny, uy = 1 - s.ny * s.ny, uz = -s.nz * s.ny; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
-    const rx = -fz, rz = fx, speed = 2.0 * load;
+    const rx = -fz, rz = fx, speed = 1.15 * load;
     v.x = (ux * up + rx * side) * speed; v.y = uy * up * speed; v.z = (uz * up + rz * side) * speed;
     p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
-    const busy = Math.abs(up) + Math.abs(side) > 0.1; G.stamina -= dt * (busy ? 0.11 : 0.035); if (busy) G.stride += dt * 5.5;
+    const busy = Math.abs(up) + Math.abs(side) > 0.1; G.stamina -= dt * (busy ? 0.165 : 0.065) / load; if (busy) G.stride += dt * 5.5;
     G.face = Math.atan2(s.nx, s.nz);
     const c = collide(G);
     if (c.ground && up < 0) G.state = 'walk';
@@ -267,7 +275,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (G.state === 'swim') {
     if (G.breath <= 0) G.gasp = true; else if (G.breath > 0.5) G.gasp = false;
     const dive = inp.dive && !G.gasp;          /* out of air: no diving until you have breathed */
-    const fast = !!inp.run, speed = (fast ? 4.6 : 2.7) * load, under = p.y < WATER - 1.75;
+    const fast = !!inp.run && G.stamina > 0.02, speed = (fast ? 4.6 : 2.7) * load, under = p.y < WATER - 1.75;
     let tx = wx * speed, tz = wz * speed, ty;
     if (G.gasp && under) ty = 3.4;
     else if (dive) ty = -3.1;
@@ -282,7 +290,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     if (!inp.jump && !dive && !c.ground && p.y > WATER - 1.02) { p.y = WATER - 1.02; v.y = Math.min(v.y, 0); }
     G.stride += dt * (moving || inp.dive || inp.jump ? (fast ? 9 : 5.5) : 2.6);
     G.breath = under ? Math.max(0, G.breath - dt / 25) : Math.min(1, G.breath + dt * 0.6);
-    G.stamina = Math.min(1, G.stamina + dt * 0.12);
+    G.stamina = fast && moving ? Math.max(0, G.stamina - dt * 0.09) : Math.min(1, G.stamina + dt * 0.1);
     /* out of the water: jump out at the top, grab the rock, or just walk up the beach */
     if (jumpHit && p.y > WATER - 1.45) {
       const w = wallAhead(G);
@@ -303,7 +311,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   const accel = G.slide > 0 ? 1.3 : grounded ? 14 : 4, ease = 1 - Math.exp(-accel * dt);
   if (moving || grounded) { v.x += (wx * speed - v.x) * ease; v.z += (wz * speed - v.z) * ease; }
   if (moving) turnTo(Math.atan2(-wx, -wz));
-  if (grounded && inp.run && moving) G.stamina = Math.max(0, G.stamina - dt * 0.05); else if (grounded) G.stamina = Math.min(1, G.stamina + dt * 0.45);
+  if (grounded && inp.run && moving) G.stamina = Math.max(0, G.stamina - dt * 0.13); else if (grounded) G.stamina = Math.min(1, G.stamina + dt * 0.3);
   G.breath = Math.min(1, G.breath + dt);
   if (jumpHit && (grounded || (G.coyote > 0 && v.y <= 0))) { G.coyote = 0; v.y = 7.4 * (0.6 + 0.4 * load); G.state = 'air'; G.slide = 0; G.events.push('jump'); }
   else if ((jumpHit || (inp.jump && G.state === 'air' && v.y < 2)) && G.noGrab <= 0 && G.stamina > 0.05) { if (wallAhead(G)) { G.state = 'climb'; v.x = v.y = v.z = 0; G.events.push('grab'); return; } }
@@ -349,9 +357,9 @@ function shark(G, dt) {
   s.y = Math.min(s.y, -0.8);
   s.x = clamp(s.x, 3, 28); s.z = clamp(s.z, -17, 17);
   if (s.mode === 'hunt' && Math.hypot(s.x - p.x, s.y - (p.y + 0.6), s.z - p.z) < 1.5) {
-    s.mode = 'leave'; s.timer = 6; s.anger = 0; if (prey.id === null) G.events.push('chomp');
+    s.mode = 'leave'; s.timer = 6; s.anger = 0;
     if (prey.id !== null) { s.mode = 'leave'; G.events.push('bite:' + prey.id); return; }
-    const l = Math.hypot(p.x - s.x, p.z - s.z) || 1; G.v.x = (p.x - s.x) / l * 8; G.v.z = (p.z - s.z) / l * 8; G.v.y = 3; G.stamina = Math.max(0, G.stamina - 0.4);
+    die(G);
   }
 }
 

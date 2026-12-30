@@ -219,7 +219,7 @@ function climb(dt, inp) {
   grips.forEach((g, i) => {
     const q = SPOT[i];
     if (g.t >= 1 && (Math.abs(g.cur[1] - (p.y + q.y)) > 0.55 || Math.hypot(g.cur[0] - p.x, g.cur[2] - p.z) > 1.05)) move_(i);
-    if (g.t < 1) { g.t = Math.min(1, g.t + dt / 0.2); const e = smooth(g.t), lift = Math.sin(e * Math.PI) * 0.13; g.cur = add(lerp3(g.from, g.to, e), times(wall.n, lift)); if (g.t >= 1 && i < 2) wall.grabbed = true; }
+    if (g.t < 1) { g.t = Math.min(1, g.t + dt / 0.34); const e = smooth(g.t), lift = Math.sin(e * Math.PI) * 0.13; g.cur = add(lerp3(g.from, g.to, e), times(wall.n, lift)); if (g.t >= 1 && i < 2) wall.grabbed = true; }
   });
   const moving = grips[0].t < 1 ? 1 : grips[1].t < 1 ? -1 : 0;
   wall.sway += (moving * 0.9 - wall.sway) * (1 - Math.exp(-7 * dt)); wall.tug = Math.max(0, wall.tug - dt * 4);

@@ -578,6 +578,8 @@ function effects(dt) {
     if (e === 'splash') { splashAt(p.x, p.z, 1.3); hiss(0.6, 1500, 0.45); }
     if (e === 'jump') tone(260, 520, 0.14, 0.12, 'triangle');
     if (e === 'grab' || e === 'mantle') { tone(150, 90, 0.1, 0.18); hiss(0.06, 800, 0.2); }
+    if (e === 'dead') { say('THE SHARK GOT YOU'); sayT = 3.2; tone(150, 40, 1.1, 0.4, 'sawtooth'); tone(90, 30, 1.6, 0.3, 'sine', 0.3); for (let i = 0; i < 30; i++) spawn('bubble', p.x + Math.cos(i) * 0.4, p.y + Math.random() * 1.4, p.z + Math.sin(i) * 0.4, Math.cos(i) * 0.6, 0.6 + Math.random(), Math.sin(i) * 0.6, 0.02 + Math.random() * 0.05, 2.5); }
+    if (e === 'respawn') { cam.yaw = 2.6; cam.pitch = -0.05; say('TRY AGAIN'); tone(330, 660, 0.3, 0.2, 'triangle'); }
     if (e === 'tumble') { say('OOF!'); tone(160, 50, 0.4, 0.35, 'square'); hiss(0.5, 400, 0.5); }
     if (e === 'slide') hiss(0.6, 700, 0.3);
     if (e === 'land') { landed = 1; dip = 1; hiss(0.16, 500, 0.4); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; spawn('dust', p.x + Math.cos(a) * 0.35, p.y + 0.1, p.z + Math.sin(a) * 0.35, Math.cos(a) * 1.8, 0.5, Math.sin(a) * 1.8, 0.14, 0.45); } }
@@ -637,7 +639,7 @@ let meP = null, budP = null, holdSpot = null;
 function myState() {
   const g = moves.gait, climbing = G.state === 'climb' && moves.wall.on, it = items.hand, T = it && DeepItems.TYPES[it.type];
   return { me: true, x: G.p.x, y: G.p.y, z: G.p.z, face: G.face, t: clock, f: g.f, s: g.s, k: g.k, run: g.run, phase: G.state === 'walk' ? g.phase : G.stride, vy: G.v.y,
-    mode: G.state === 'walk' ? (G.slide > 0 ? 'slide' : G.crouched ? 'crouch' : 'walk') : G.state, under: G.p.y < WATER - 1.75, sway: moves.wall.sway, stamina: G.stamina, tired: G.stamina < 0.2, downT: G.downT || 0,
+    mode: G.state === 'dead' ? 'down' : G.state === 'walk' ? (G.slide > 0 ? 'slide' : G.crouched ? 'crouch' : 'walk') : G.state, under: G.p.y < WATER - 1.75, sway: moves.wall.sway, stamina: G.stamina, tired: G.stamina < 0.2, downT: G.state === 'dead' ? 3 : G.downT || 0,
     grips: climbing ? moves.grips : null, normal: moves.wall.n, cheer: cheer > 0,
     hold: it ? { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating } : null };
 }
@@ -734,7 +736,7 @@ function render(dt) {
   const lamps = gear.lights(items, eye, clock), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
   gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still);
   gl.uniform1f(solid.u('uBaked'), 0);
-  lastC = camWorld; if (outside || shot) drawMe(dt); else if (cam.pitch < -0.4 && !shot && G.state !== 'down') {          /* look down and there you are */
+  lastC = camWorld; if (outside || shot) drawMe(dt); else if (cam.pitch < -0.4 && !shot && G.state !== 'down' && G.state !== 'dead') {          /* look down and there you are */
     const { back, low } = ownBody();
     hero.drawChest(meP, G.p.x + Math.sin(G.face) * back, G.p.y + low, G.p.z + Math.cos(G.face) * back, G.face); moves.drawLegs();
   }
@@ -758,7 +760,7 @@ function render(dt) {
   if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(light_.vao); gl.drawArrays(gl.TRIANGLES, 0, light_.count); }
   gl.depthMask(true); gl.disable(gl.BLEND);
   /* your hands go on top of everything, except round a rope: there the far side of your fingers must hide behind it */
-  if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot) {
+  if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot && G.state !== 'dead') {
     const tip = Math.max(cam.pitch, -0.42), c = Math.cos(tip), v2 = lookAt(eye, [eye[0] - Math.sin(cam.yaw) * c, eye[1] + Math.sin(tip), eye[2] - Math.cos(cam.yaw) * c], tiltNow);
     const hands = new Float32Array([v2[0], v2[4], v2[8], 0, v2[1], v2[5], v2[9], 0, v2[2], v2[6], v2[10], 0, eye[0], eye[1], eye[2], 1]);
     moves.drawArms(hands); heldFirstPerson(hands);
@@ -770,7 +772,7 @@ function hud() {
   bar('stamina', G.stamina, G.stamina < 0.995 || G.state === 'climb'); bar('breath', G.breath, G.breath < 0.995);
   const hint = document.getElementById('hint'), text = G.state === 'rope' ? 'SPACE up  ·  C down  ·  WASD swing  ·  E let go' : Deep.nearRope(G) ? (G.ropes[G.near].vine ? 'E  grab the vine' : 'E  grab the rope') : G.state === 'climb' ? 'W A S D climb  ·  SPACE jump off' : G.state === 'swim' ? (G.shark.anger > 0.35 ? 'Swim gently. It hears splashing.' : 'C dive  ·  SPACE up  ·  SHIFT swim fast') : 'WASD move  ·  SHIFT run  ·  C crouch  ·  SPACE jump and climb  ·  V view';
   if (hint.textContent !== text) hint.textContent = text;
-  document.getElementById('danger').style.opacity = G.shark.mode === 'hunt' ? 1 : 0;
+  const dz = document.getElementById('danger'); dz.style.opacity = G.shark.mode === 'hunt' || G.state === 'dead' ? 1 : 0; dz.style.background = G.state === 'dead' ? 'rgba(60,0,8,' + Math.min(0.85, (3.4 - G.deadT) / 2).toFixed(2) + ')' : 'none';
   if (sayT <= 0) document.getElementById('say').textContent = '';
   marks();
   gear.hud(items, 1 / 60, document.body.classList.contains('touch'));
@@ -829,7 +831,7 @@ function drawFriends(dt, eye) {
     if (!lift && Math.hypot(p.x - eye[0], p.z - eye[2]) > 55 || (!outside && !lift && Math.hypot(p.x - eye[0], p.y + 1.3 - eye[1], p.z - eye[2]) < 0.6)) continue;          /* never draw someone inside your own eyes */
     let who = others.get(id); if (!who || who.colour !== COLOUR(p.seat)) others.set(id, who = hero.person(COLOUR(p.seat)));
     const held = items.list.find(i => i.where === 'other' && i.held && i.by === id), T = held && DeepItems.TYPES[held.type], sp = Math.hypot(p.f, p.s), carrying = p.rope && p.rope[0] === 1;
-    const st = { x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'walk' ? (p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.downT, grips: null, normal: null,
+    const st = { x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'dead' ? 'down' : p.state === 'walk' ? (p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.state === 'dead' ? 3 : p.downT, grips: null, normal: null,
       hold: carrying ? { r: 0.42, over: true, charge: p.charge, eating: 0 } : held && held.type !== 'buddy' ? { wrap: T.wrap, grip: T.grip, r: T.half || T.r, big: T.weight >= 3, over: false, charge: p.charge, eating: p.eating } : held ? { r: T.r, over: true, charge: p.charge, eating: 0 } : null };
     if (p.state === 'climb') { const g = theirGrips(p); st.grips = g.grips; st.normal = g.n; }
     if (p.state === 'carried') { st.vy = -9; const c = lift ? lift.p : [p.x, p.y, p.z], f = lift ? lift.face + 1.57 : p.face; st.base = M(move(c[0], c[1], c[2]), ry(f), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); }

@@ -172,7 +172,9 @@ function step(G, I, inp, dt) {
   dt = Math.min(dt, 0.05); I.events.length = 0;
   const hit = k => inp[k] && !I.was[k], let_go = k => !inp[k] && I.was[k];
   if (I.hand && G.events.includes('chomp')) { release(G, I, inp, 2, 2); I.events.push({ e: 'drop' }); }
-  I.focus = G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried' ? null : focusOf(G, I, inp);
+  /* eaten: everything in your backpack spills out where it happened */
+  if (G.events.includes('dead')) I.pack.forEach((it, i) => { if (it) { Object.assign(it, { where: 'world', x: G.p.x, y: G.p.y + 0.8, z: G.p.z, vx: Math.cos(i * 1.7) * 1.5, vy: 2, vz: Math.sin(i * 1.7) * 1.5, rest: 0 }); I.pack[i] = null; } });
+  I.focus = G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried' || G.state === 'dead' ? null : focusOf(G, I, inp);
   if (hit('take') && I.focus) take(G, I, I.focus);
   if (inp.slot >= 0 && inp.slot !== I.was.slot) swap(G, I, inp.slot);
   if (hit('drop') && I.hand) { release(G, I, inp, 1.2, 0.6); I.events.push({ e: 'drop' }); }
@@ -186,7 +188,7 @@ function step(G, I, inp, dt) {
     if (I.eating >= 1.3 && I.hand && TYPES[I.hand.type].eat) { G.stamina = Math.min(1, G.stamina + TYPES[I.hand.type].eat); I.hand.where = 'used'; I.hand = null; I.eating = 0; I.events.push({ e: 'ate' }); }
   }
   /* your hands are needed for climbing, ropes, and a hard fall: things go in the backpack, or on the floor */
-  if (I.hand && (G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried')) {
+  if (I.hand && (G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried' || G.state === 'dead')) {
     const i = free(I);
     if (TYPES[I.hand.type].pack && i >= 0 && G.state !== 'down') { I.hand.where = 'pack'; I.pack[i] = I.hand; I.hand = null; I.events.push({ e: 'stow' }); }
     else { release(G, I, { yaw: G.face, pitch: -0.2 }, 1.5, 1); I.events.push({ e: 'drop' }); }

@@ -8,7 +8,7 @@ const Items = typeof module !== 'undefined' && module.exports ? require('./items
 const num = (v, lo, hi) => (Number.isFinite(v) ? (v < lo ? lo : v > hi ? hi : v) : 0);
 const pos = (o, m) => { o.x = num(m.x, -80, 80); o.y = num(m.y, -14, 40); o.z = num(m.z, -60, 40); };
 const vel = (o, m) => { o.vx = num(m.vx, -30, 30); o.vy = num(m.vy, -30, 30); o.vz = num(m.vz, -30, 30); };
-const STATES = ['walk', 'air', 'climb', 'rope', 'swim', 'down', 'carried'];
+const STATES = ['walk', 'air', 'climb', 'rope', 'swim', 'down', 'carried', 'dead'];
 
 function create(me, host, G, I) {
   const S = { me, host, G, I, out: [], players: new Map(), was: new Map(), seat: host ? 0 : -1, seats: new Map(), ropes: G.ropes.length, pitons: I.pitons.length, t: 0, posAt: 0, movedAt: 0, carriedBy: null, synced: host };
