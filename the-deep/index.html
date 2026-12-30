@@ -4,36 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>The Deep</title>
-<style>
-html,body{margin:0;height:100%;overflow:hidden;background:#140f1e;font-family:"Trebuchet MS",system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
-canvas{display:block;width:100vw;height:100vh;touch-action:none}
-#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:800 24px "Trebuchet MS",sans-serif;background:#140f1e;z-index:5}
-.bar{position:fixed;left:50%;transform:translateX(-50%);width:220px;height:12px;border-radius:9px;background:#0008;padding:3px;transition:opacity .25s;opacity:0}
-.bar i{display:block;height:100%;border-radius:6px}
-#stamina{bottom:128px}#stamina i{background:#9ef05a}
-#breath{bottom:148px}#breath i{background:#5fd6ff}
-#hint{position:fixed;left:0;right:0;bottom:10px;text-align:center;font-weight:700;font-size:14px;text-shadow:0 2px 4px #000c;pointer-events:none;padding:0 12px}
-#say{position:fixed;left:0;right:0;top:18%;text-align:center;font-weight:900;font-size:54px;color:#ffd83a;text-shadow:0 4px 0 #3a1020,0 0 14px #0008;pointer-events:none}
-#say.pop{animation:pop .3s ease-out}
-@keyframes pop{from{transform:scale(2)}to{transform:scale(1)}}
-#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 55%,#0b061466 100%)}
-#danger{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px #e0203088;opacity:0;transition:opacity .3s}
-.t{position:fixed;display:none;width:68px;height:68px;border-radius:50%;background:#0007;border:3px solid #fff9;color:#fff;font:800 13px "Trebuchet MS",sans-serif;touch-action:none}
-.touch .t{display:block}.touch #hint{display:none}
-#bjump{right:20px;bottom:30px;width:84px;height:84px}#bdive{right:116px;bottom:22px}#bgrab{right:36px;bottom:128px}#brun{right:122px;bottom:102px}
-#prompt{position:fixed;left:0;right:0;top:calc(50% + 26px);text-align:center;font-weight:800;font-size:16px;text-shadow:0 2px 4px #000,0 0 6px #000;pointer-events:none}
-#prompt b,#slots u{display:inline-block;background:#fff;color:#1a1428;border-radius:6px;padding:0 7px;text-decoration:none;text-shadow:none}
-#slots{position:fixed;left:50%;transform:translateX(-50%);bottom:40px;display:flex;gap:6px;pointer-events:none}
-#slots div{width:92px;height:40px;border-radius:12px;background:#0007;border:2px solid #fff3;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px;position:relative;white-space:nowrap}
-#slots div.full{border-color:#fffa}#slots u{position:absolute;left:-2px;top:-7px;font-size:10px;padding:0 4px}
-#slots i,#held i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;flex:none}
-#held{position:fixed;left:0;right:0;bottom:86px;text-align:center;font-weight:900;font-size:15px;text-shadow:0 2px 4px #000,0 0 6px #000;pointer-events:none}
-#held small{display:block;font-size:12px;font-weight:700;opacity:.85}
-#charge{top:calc(50% + 56px);width:140px}#charge i{background:#ffb13a}#eat{top:calc(50% + 56px);width:140px}#eat i{background:#ff6a5a}
-#btake{right:206px;bottom:30px}#bthrow{right:196px;bottom:110px}#buse{right:120px;bottom:184px}#bdrop{right:36px;bottom:206px}
-.touch #slots{bottom:auto;top:10px}.touch #held{bottom:auto;top:60px}
-#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fffc;box-shadow:0 0 3px #000}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -44,6 +15,16 @@ canvas{display:block;width:100vw;height:100vh;touch-action:none}
 <div class="bar" id="breath"><i></i></div>
 <div class="bar" id="stamina"><i></i></div>
 <div id="hint"></div>
+<div id="corner"><button id="friends">FRIENDS</button><button id="tomenu">MENU</button></div>
+<div id="marks"></div>
+<div id="room" hidden>
+  <b>PLAY WITH FRIENDS</b>
+  <div id="rout"><button id="rmake">Make a room</button><div class="or">or type a friend's code</div><div class="row"><input id="rcode" maxlength="5" autocomplete="off" spellcheck="false" placeholder="CODE"><button id="rjoin">Join</button></div></div>
+  <div id="rin" hidden><div class="code" id="rshow"></div><div id="rwho"></div><button id="rcopy">Copy invite link</button><button id="rleave">Leave</button></div>
+  <div id="rmsg"></div>
+  <small>Only share your code with people you know. Up to 4 players.</small>
+  <button id="rclose">Close</button>
+</div>
 <div id="prompt"></div>
 <div id="held"></div>
 <div id="slots"></div>
@@ -57,6 +38,9 @@ canvas{display:block;width:100vw;height:100vh;touch-action:none}
 <script src="hero.js"></script>
 <script src="gear.js"></script>
 <script src="life.js"></script>
+<script src="sync.js"></script>
+<script src="room.js"></script>
+<script src="menu.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

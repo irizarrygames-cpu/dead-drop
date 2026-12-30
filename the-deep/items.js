@@ -20,6 +20,7 @@ const TYPES = {
   crate:   { name: 'Crate',       r: 0.36, weight: 3,   bounce: 0.12, floats: true,  pack: false },
   coil:    { name: 'Rope coil',   r: 0.19, weight: 1,   bounce: 0.15, floats: true,  pack: true },
   chest:   { name: 'Chest',       r: 0.45, weight: 9,   bounce: 0,    floats: false, pack: false, fixed: true },
+  friend:  { name: 'Your friend', r: 0.42, weight: 3,  bounce: 0.2,  floats: true,  pack: false },
   buddy:   { name: 'Your buddy',  r: 0.42, weight: 3,   bounce: 0.2,  floats: true,  pack: false }
 };
 const SLOTS = 4, REACH = 2.5;
@@ -84,7 +85,7 @@ function hits(G, I, it) {
 function focusOf(G, I, inp) {
   const p = G.p, ex = p.x, ey = p.y + 1.45, ez = p.z, cp = Math.cos(inp.pitch || 0), dx = -Math.sin(inp.yaw || 0) * cp, dy = Math.sin(inp.pitch || 0), dz = -Math.cos(inp.yaw || 0) * cp;
   let best = null, score = 0;
-  for (const it of I.list) {
+  for (const it of I.friends ? I.list.concat(I.friends) : I.list) {
     if (it.where !== 'world' || it.open > 0) continue;
     const ox = it.x - ex, oy = it.y - ey, oz = it.z - ez, d = Math.hypot(ox, oy, oz), feet = Math.hypot(it.x - p.x, it.y - p.y - 0.3, it.z - p.z);
     if (d > REACH + TYPES[it.type].r && feet > 1.2) continue;
@@ -100,11 +101,14 @@ const free = I => I.pack.indexOf(null);
 /* let go of what you hold, in front of you */
 function release(G, I, inp, speed, up) {
   const it = I.hand; if (!it) return null;
+  const friend = it.type === 'friend';
   const p = G.p, cp = Math.cos(inp.pitch || 0), dx = -Math.sin(inp.yaw || 0) * cp, dy = Math.sin(inp.pitch || 0), dz = -Math.cos(inp.yaw || 0) * cp, r = TYPES[it.type].r;
   let x = p.x, y = p.y + 1.15, z = p.z;
   for (let t = 0.15; t <= 0.85; t += 0.1) { const nx = p.x + dx * t, ny = p.y + 1.15 + dy * t, nz = p.z + dz * t, s = probe(nx, ny, nz); if (s.d < r * 0.9) break; x = nx; y = ny; z = nz; }
   Object.assign(it, { where: 'world', x, y, z, vx: dx * speed + G.v.x * 0.6, vy: dy * speed + up + Math.max(0, G.v.y) * 0.4, vz: dz * speed + G.v.z * 0.6, rest: 0, spin: speed * 0.9, hitAt: 0 });
-  I.hand = null; I.charge = 0; I.eating = 0; return it;
+  I.hand = null; I.charge = 0; I.eating = 0;
+  if (friend) I.events.push({ e: 'toss', who: it.who, x: it.x, y: it.y, z: it.z, vx: it.vx, vy: it.vy, vz: it.vz });
+  return it;
 }
 /* the lid swings up and what was inside hops out */
 function open(G, I, c) {
@@ -114,10 +118,12 @@ function open(G, I, c) {
 }
 function take(G, I, it) {
   if (it.type === 'chest') { open(G, I, it); return; }
+  const friend = it.type === 'friend' ? it.who : null;
   if (I.hand) {
     const i = free(I);
     if (TYPES[I.hand.type].pack && i >= 0) { I.hand.where = 'pack'; I.pack[i] = I.hand; I.hand = null; } else release(G, I, { yaw: G.face, pitch: -0.3 }, 1, 0.5);
   }
+  if (friend) { it = make('friend', it.x, it.y, it.z); it.who = friend; I.events.push({ e: 'carry', who: friend }); }
   it.where = 'hand'; it.rest = 0; it.spin = 0; I.hand = it; I.charge = 0; I.events.push({ e: 'pick', type: it.type });
 }
 /* 1-4: swap what is in your hands with that pocket */
@@ -161,7 +167,7 @@ function step(G, I, inp, dt) {
   dt = Math.min(dt, 0.05); I.events.length = 0;
   const hit = k => inp[k] && !I.was[k], let_go = k => !inp[k] && I.was[k];
   if (I.hand && G.events.includes('chomp')) { release(G, I, inp, 2, 2); I.events.push({ e: 'drop' }); }
-  I.focus = G.state === 'climb' || G.state === 'rope' || G.state === 'down' ? null : focusOf(G, I, inp);
+  I.focus = G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried' ? null : focusOf(G, I, inp);
   if (hit('take') && I.focus) take(G, I, I.focus);
   if (inp.slot >= 0 && inp.slot !== I.was.slot) swap(G, I, inp.slot);
   if (hit('drop') && I.hand) { release(G, I, inp, 1.2, 0.6); I.events.push({ e: 'drop' }); }
@@ -175,7 +181,7 @@ function step(G, I, inp, dt) {
     if (I.eating >= 1.3 && I.hand && TYPES[I.hand.type].eat) { G.stamina = Math.min(1, G.stamina + TYPES[I.hand.type].eat); I.hand.where = 'used'; I.hand = null; I.eating = 0; I.events.push({ e: 'ate' }); }
   }
   /* your hands are needed for climbing, ropes, and a hard fall: things go in the backpack, or on the floor */
-  if (I.hand && (G.state === 'climb' || G.state === 'rope' || G.state === 'down')) {
+  if (I.hand && (G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried')) {
     const i = free(I);
     if (TYPES[I.hand.type].pack && i >= 0 && G.state !== 'down') { I.hand.where = 'pack'; I.pack[i] = I.hand; I.hand = null; I.events.push({ e: 'stow' }); }
     else { release(G, I, { yaw: G.face, pitch: -0.2 }, 1.5, 1); I.events.push({ e: 'drop' }); }
@@ -183,7 +189,7 @@ function step(G, I, inp, dt) {
   for (const it of I.list) {
     if (it.lit && it.burn > 0) { it.burn -= dt; if (it.burn <= 0) { it.lit = false; it.where === 'hand' && (I.hand = null); const i = I.pack.indexOf(it); if (i >= 0) I.pack[i] = null; it.where = 'used'; } }
     if (it.type === 'chest') { if (it.open > 0) it.open = Math.min(1, it.open + dt * 2.2); continue; }
-    if (it.where === 'world') { body(G, I, it, dt); hits(G, I, it); }
+    if (it.where === 'world') { if (!I.sim || I.sim(it)) { body(G, I, it, dt); hits(G, I, it); } }
     else if (it.where === 'hand') { const p = G.p; it.x = p.x - Math.sin(G.face) * 0.5; it.y = p.y + 1.1; it.z = p.z - Math.cos(G.face) * 0.5; }
   }
   /* big things lying about are solid: you shove them out of the way */
@@ -192,7 +198,7 @@ function step(G, I, inp, dt) {
     const r = TYPES[it.type].r; if (r < 0.25) continue;
     const dx = it.x - G.p.x, dz = it.z - G.p.z, d = Math.hypot(dx, dz), min = r + 0.36;
     if (TYPES[it.type].fixed) { if (d < min && G.p.y < it.y + 0.3 && G.p.y > it.y - 1.4) { G.p.x -= dx / (d || 1) * (min - d); G.p.z -= dz / (d || 1) * (min - d); } continue; }
-    if (d < min && it.y > G.p.y - r && it.y < G.p.y + 1.5) { const k = (min - d) / (d || 1); it.x += dx * k; it.z += dz * k; const push = TYPES[it.type].weight >= 3 ? 1 : 3; it.vx += dx / (d || 1) * push * (0.4 + Math.hypot(G.v.x, G.v.z) * 0.3); it.vz += dz / (d || 1) * push * (0.4 + Math.hypot(G.v.x, G.v.z) * 0.3); it.rest = 0; }
+    if (d < min && it.y > G.p.y - r && it.y < G.p.y + 1.5) { if (I.claim && !I.sim(it)) I.claim(it); const k = (min - d) / (d || 1); it.x += dx * k; it.z += dz * k; const push = TYPES[it.type].weight >= 3 ? 1 : 3; it.vx += dx / (d || 1) * push * (0.4 + Math.hypot(G.v.x, G.v.z) * 0.3); it.vz += dz / (d || 1) * push * (0.4 + Math.hypot(G.v.x, G.v.z) * 0.3); it.rest = 0; }
   }
   /* hanging near a piton gets your strength back */
   if (G.state === 'climb') for (const q of I.pitons) if (Math.hypot(q.x - G.p.x, q.y - G.p.y - 1, q.z - G.p.z) < 1.2) { G.stamina = Math.min(1, G.stamina + dt * 0.45); break; }

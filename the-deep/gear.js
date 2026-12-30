@@ -69,7 +69,7 @@ function lights(I, eye, t) {
 }
 
 /* ---------- the screen: what you can pick up, what is in your pockets, how hard you are about to throw ---------- */
-const DOT = { rock: '#a79fb4', boulder: '#8d7c99', crystal: '#7ee8ff', gold: '#ffc93a', apple: '#ee3a3a', shroom: '#4ee6d0', flare: '#ff5a3a', lantern: '#ffd25a', piton: '#c3ccdd', ball: '#4ab4ff', crate: '#b07a38', buddy: '#ffd23a', coil: '#e8bc6a', chest: '#ffc93a' };
+const DOT = { rock: '#a79fb4', boulder: '#8d7c99', crystal: '#7ee8ff', gold: '#ffc93a', apple: '#ee3a3a', shroom: '#4ee6d0', flare: '#ff5a3a', lantern: '#ffd25a', piton: '#c3ccdd', ball: '#4ab4ff', crate: '#b07a38', buddy: '#ffd23a', coil: '#e8bc6a', chest: '#ffc93a', friend: '#7dff8a' };
 const el = id => document.getElementById(id), seen = {};
 const put = (id, html) => { if (seen[id] !== html) { seen[id] = html; el(id).innerHTML = html; } };
 const chip = it => (it ? '<i style="background:' + DOT[it.type] + '"></i>' + Items.TYPES[it.type].name : '');

@@ -150,7 +150,7 @@ function step(G, inp, dt) {
   const n = Math.max(1, Math.ceil(dt / (1 / 90))), h = dt / n, jumpHit = inp.jump && !G.jumpWas, grabHit = inp.grab && !G.grabWas;
   G.jumpWas = !!inp.jump; G.grabWas = !!inp.grab;
   for (let i = 0; i < n; i++) sub(G, inp, h, i === 0 && jumpHit, i === 0 && grabHit);
-  shark(G, dt);
+  if (!G.netShark) shark(G, dt);          /* in a friend's room the host's shark is the real one */
 }
 function sub(G, inp, dt, jumpHit, grabHit) {
   const p = G.p, v = G.v; G.t += dt; G.noGrab -= dt;
@@ -160,6 +160,10 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   const load = inp.load || 1;
   if (inp.fp && G.state !== 'climb' && G.state !== 'down') G.face = inp.yaw;          /* first person: you face where you look */
   const turnTo = a => { if (inp.fp && G.state !== 'climb') return; G.face += Math.atan2(Math.sin(a - G.face), Math.cos(a - G.face)) * (1 - Math.exp(-14 * dt)); };
+
+  /* a friend has you over their head: kick (jump) to get free */
+  if (G.state === 'carried') { G.breath = Math.min(1, G.breath + dt); G.stamina = Math.min(1, G.stamina + dt * 0.3); v.x = v.y = v.z = 0; if (jumpHit) { G.state = 'air'; v.y = 6; G.noGrab = 0.3; G.events.push('escape'); } return; }
+  if (G.bitten) { const l = Math.hypot(p.x - G.bitten.x, p.z - G.bitten.z) || 1; v.x = (p.x - G.bitten.x) / l * 8; v.z = (p.z - G.bitten.z) / l * 8; v.y = 3; G.stamina = Math.max(0, G.stamina - 0.4); G.bitten = null; G.events.push('chomp'); }
 
   /* knocked flat by a long fall: you lie there, then pick yourself up */
   if (G.state === 'down') {
@@ -280,7 +284,13 @@ function sub(G, inp, dt, jumpHit, grabHit) {
 }
 /* the shark: circles the deep water. Splashing about brings it over; swim gently and it leaves you be */
 function shark(G, dt) {
-  const s = G.shark, p = G.p, inWater = G.state === 'swim', splash = inWater ? Math.hypot(G.v.x, G.v.z) : 0;
+  const s = G.shark;
+  /* everyone in the water, you and your friends: it goes for whoever splashes most */
+  const all = [{ id: null, x: G.p.x, y: G.p.y, z: G.p.z, in: G.state === 'swim', splash: G.state === 'swim' ? Math.hypot(G.v.x, G.v.z) : 0 }].concat(G.others || []);
+  let prey = s.mode === 'hunt' ? all.find(o => o.id === s.prey && o.in) : null;
+  if (!prey) prey = all.reduce((a, b) => ((b.in ? b.splash + 1 : 0) > (a.in ? a.splash + 1 : 0) ? b : a));
+  s.prey = prey.id;
+  const p = prey, inWater = prey.in, splash = inWater ? prey.splash : 0;
   s.anger = clamp(s.anger + (splash > 3.4 ? dt * 0.7 : inWater && splash > 1.2 ? dt * 0.08 : -dt * 0.45), 0, 1);
   s.timer -= dt;
   if (s.mode === 'circle' && inWater && s.anger > 0.75 && s.timer <= 0) { s.mode = 'hunt'; G.events.push('hunt'); }
@@ -299,7 +309,8 @@ function shark(G, dt) {
   s.y = Math.min(s.y, -0.8);
   s.x = clamp(s.x, 3, 28); s.z = clamp(s.z, -17, 17);
   if (s.mode === 'hunt' && Math.hypot(s.x - p.x, s.y - (p.y + 0.6), s.z - p.z) < 1.5) {
-    s.mode = 'leave'; s.timer = 6; s.anger = 0; G.events.push('chomp');
+    s.mode = 'leave'; s.timer = 6; s.anger = 0; if (prey.id === null) G.events.push('chomp');
+    if (prey.id !== null) { s.mode = 'leave'; G.events.push('bite:' + prey.id); return; }
     const l = Math.hypot(p.x - s.x, p.z - s.z) || 1; G.v.x = (p.x - s.x) / l * 8; G.v.z = (p.z - s.z) / l * 8; G.v.y = 3; G.stamina = Math.max(0, G.stamina - 0.4);
   }
 }
