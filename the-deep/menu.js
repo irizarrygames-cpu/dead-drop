@@ -50,7 +50,7 @@ root.DeepMenu = function (K) {
   const { G } = K, body = document.body;
   const wrap = document.createElement('div'); wrap.id = 'menu';
   wrap.innerHTML = '<div id="fade"></div><div id="board"><div id="sign">' + SIGN + '</div>' +
-    '<div id="tags">' + tag('mplay', 'play', 'CLIMB DOWN', 'a new cave every time') + tag('msand', 'how', 'SANDBOX', 'mess about') + tag('mfriends', 'friends', 'FRIENDS', 'up to four of you') + tag('mhow', 'how', 'HOW TO', 'every button') + '</div></div>' +
+    '<div id="tags">' + tag('mcont', 'play', 'CONTINUE', 'your climb') + tag('mplay', 'play', 'CLIMB DOWN', 'a new cave every time') + tag('msand', 'how', 'SANDBOX', 'mess about') + tag('mfriends', 'friends', 'FRIENDS', 'up to four of you') + tag('mhow', 'how', 'HOW TO', 'every button') + '</div></div>' +
     '<div id="how" hidden><b>FIELD NOTES</b><dl>' + HOW.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl><button id="mback">BACK</button></div>';
   body.appendChild(wrap);
   const $ = id => document.getElementById(id), M = { on: false, t: 0, i: 0 };
@@ -91,7 +91,9 @@ root.DeepMenu = function (K) {
     Object.assign(G, { state: s.from[1] < -0.5 ? 'swim' : 'air', face: s.face, stamina: 1, breath: 1 });
     if (s.shark) Object.assign(G.shark, { x: s.from[0] + 5, y: s.from[1] + 0.6, z: s.from[2] - 2, heading: 1.6, a: -0.6, mode: 'circle' });
   }
-  M.show = () => { M.on = true; body.classList.add('menu'); $('how').hidden = true; $('board').hidden = false; scene(0); };
+  /* CONTINUE only hangs there when there is a climb to go back to */
+  const offer = () => { const s = K.saved(), el = $('mcont'); el.closest('.hang').hidden = !s; if (s) el.querySelector('small').textContent = s.depth + ' m down, ' + Math.max(1, Math.round(s.time / 60)) + ' min in'; };
+  M.show = () => { M.on = true; body.classList.add('menu'); $('how').hidden = true; $('board').hidden = false; offer(); scene(0); };
   M.hide = () => { M.on = false; body.classList.remove('menu'); $('how').hidden = true; };
   /* what your explorer is "pressing" while the picture plays */
   M.input = dt => {
@@ -107,6 +109,7 @@ root.DeepMenu = function (K) {
     if (innerWidth > innerHeight) { const fx = at[0] - eye[0], fz = at[2] - eye[2], far = Math.hypot(fx, fz) || 1, k = 0.17 * Math.hypot(fx, at[1] - eye[1], fz); at[0] += fz / far * k; at[2] -= fx / far * k; }
     return { eye, at, cheer: !!s.cheer && M.t % 4 > 2.4 };
   };
+  $('mcont').addEventListener('click', () => K.play('continue'));
   $('mplay').addEventListener('click', () => K.play('down'));
   $('msand').addEventListener('click', () => K.play('sand'));
   $('mfriends').addEventListener('click', () => K.friends());

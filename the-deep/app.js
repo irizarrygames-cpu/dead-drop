@@ -942,16 +942,18 @@ $('rcode').addEventListener('keydown', e => { if (e.key === 'Enter') enter('join
 $('rleave').addEventListener('click', () => { DeepRoom.leave(); alone(); roomUI(''); });
 $('rclose').addEventListener('click', () => toggleRoom(false));
 $('rcopy').addEventListener('click', () => { const link = location.origin + location.pathname + '?room=' + DeepRoom.code; (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => roomUI('Link copied!'), () => roomUI(link)); });
-addEventListener('pagehide', () => DeepRoom.leave());
+addEventListener('pagehide', () => { keep(); DeepRoom.leave(); });
 /* ---------- the front door ---------- */
 let menu = null;
 function play(mode, seed) {
   if (!menu || !menu.on) return;
-  menu.hide(); toggleRoom(false); setCave(mode === 'down' ? seed || DeepDescent.random() : null); click();
-  if (cave) { say('FOLLOW YOUR GUIDE'); sayT = 3.5; }
+  menu.hide(); toggleRoom(false);
+  const from = mode === 'continue' ? saved() : null;
+  setCave(from ? from.seed : mode === 'sand' ? null : seed || DeepDescent.random(), from); click(); saveIn = 4;
+  if (cave) { say(from ? 'WELCOME BACK' : 'FOLLOW YOUR GUIDE'); sayT = 3.5; }
 }
 function click() { wake(); tone(190, 110, 0.09, 0.25, 'triangle'); hiss(0.05, 900, 0.2); }
-$('tomenu').addEventListener('click', () => { if (sync) { DeepRoom.leave(); alone(); roomUI(''); } toggleRoom(false); if (document.exitPointerLock) document.exitPointerLock(); setCave(null); if (menu) menu.show(); click(); });
+$('tomenu').addEventListener('click', () => { keep(); if (sync) { DeepRoom.leave(); alone(); roomUI(''); } toggleRoom(false); if (document.exitPointerLock) document.exitPointerLock(); setCave(null); if (menu) menu.show(); click(); });
 /* an invite link brings you straight in */
 { const code = new URLSearchParams(location.search).get('room'); if (code) { setTimeout(() => { $('rcode').value = code; toggleRoom(true); enter('join'); }, 600); } }
 const items = DeepItems.create(); let buddyItem = items.list.find(i => i.type === 'buddy');
@@ -994,14 +996,29 @@ function supplies(way) {
   for (const r of way.rooms) if (r.pocket) { const q = r.pocket.loot; list.push([r.pocket.type, q.x, q.y, q.z], ['bandage', q.x + 0.5, q.y, q.z + 0.4]); }
   return list;
 }
-function setCave(seed) {
+/* ---------- keeping your place ---------- */
+let saveIn = 4;
+const saved = () => DeepSave.load(DeepDescent.GEN, DeepItems.TYPES);
+function keep() {
+  if (!cave || !Deep.way || (menu && menu.on) || (sync && !sync.host)) return;          /* a friend's climb is theirs to keep */
+  const s = DeepSave.snapshot(G, items, guide, Deep.way, climbTime, DeepDescent.GEN);
+  if (s && DeepSave.replaces(saved(), s)) DeepSave.store(s);
+}
+function setCave(seed, from) {
   const way = seed ? Deep.world(DeepDescent.build(seed, Deep.noise)) : Deep.world(null);
   guide = way ? DeepGuide.create(way) : null;
   if (way) { DeepGuide.plan(guide, 250); const q = guide.path[guide.path.length > 3 ? 3 : 0]; if (guide.path.length > 1) { guide.x = q.x; guide.y = q.y; guide.z = q.z; guide.n = guide.path.length > 3 ? 3 : 0; } }
   cave = seed || null; climbTime = 0;
   Object.assign(G, Deep.create()); if (!way) G.ropes.length && (G.way = null);
   const fresh = DeepItems.create(way ? supplies(way) : undefined); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy') || null;
-  if (way) { garden.enter(way); view3.enter(way); garden.around(G.p, 120); view3.around(G.p, 700); cam.yaw = Math.atan2(-way.start.ahead[0], -way.start.ahead[1]); } else { garden.leave(); view3.leave(); cam.yaw = 2.6; }
+  if (way && from) {          /* back where you left off */
+    Object.assign(G.p, from.at); G.camp = from.camp; G.tank = from.tank; G.fins = from.fins; climbTime = from.time;
+    const thing = (type, where) => { const it = DeepItems.make(type, from.at.x, from.at.y + 0.5, from.at.z); it.where = where; items.list.push(it); return it; };
+    if (from.hand) items.hand = thing(from.hand, 'hand');
+    from.pack.forEach((type, i) => { if (type) items.pack[i] = thing(type, 'pack'); });
+    if (from.guide) { DeepGuide.resume(guide, from.guide); DeepGuide.plan(guide, 250); }
+  }
+  if (way) { garden.enter(way); view3.enter(way); garden.around(G.p, 120); view3.around(G.p, 700); cam.yaw = from && from.guide ? Math.atan2(from.at.x - from.guide.x, from.at.z - from.guide.z) : Math.atan2(-way.start.ahead[0], -way.start.ahead[1]); } else { garden.leave(); view3.leave(); cam.yaw = 2.6; }
   cam.pitch = -0.1; const done = document.getElementById('done'); done.hidden = true;
 }
 function reset() { if (sync || cave) { const n = Deep.create(G.camp); Object.assign(G, { p: n.p, v: n.v, state: 'air', stamina: 1, breath: 1 }); return; }          /* in a room you only send yourself back to camp */
@@ -1037,9 +1054,10 @@ function happenings(dt) {
 
 function frame(dt) {
   clock += dt;
+  if ((saveIn -= dt) <= 0) { saveIn = 4; keep(); }
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
   if (Deep.way) { view3.around(G.p, 8); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
-  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); Deep.step(G, inp, dt); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
+  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) DeepSave.clear(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
   if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;
@@ -1052,9 +1070,9 @@ setTimeout(() => {
   document.getElementById('load').remove();
   $('dagain').addEventListener('click', () => { setCave(DeepDescent.random()); click(); });
   $('dmenu').addEventListener('click', () => $('tomenu').click());
-  menu = DeepMenu({ G, play, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
+  menu = DeepMenu({ G, play, saved, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
   menu.show();
-  window.DEEP = { get guide() { return guide; }, get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, view3, setCave, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
+  window.DEEP = { keep, saved, get guide() { return guide; }, get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, view3, setCave, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
   requestAnimationFrame(loop);
 }, 30);
 })();

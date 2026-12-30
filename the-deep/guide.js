@@ -20,10 +20,15 @@ function plan(g, ms) {
   do {
     if (!g.job) { if (g.mark >= g.way.marks.length) return; g.world.memo.clear(); g.job = Route.search(g.world, g.path[g.path.length - 1], g.way.marks[g.mark]); }
     const r = g.job.next();
-    if (r.done) { g.job = null; g.mark++; if (r.value) for (let i = 1; i < r.value.length; i++) g.path.push(r.value[i]);
+    if (r.done) { g.job = null; g.mark++; if (r.value) for (let i = 1; i < r.value.length; i++) g.path.push(Object.assign(r.value[i], { m: g.mark - 1 }));
       /* no way found: skip a sightseeing spot; for one that matters, carry on to it anyway so he is never stuck for good */
-      else { const m = g.way.marks[g.mark - 1]; if (!m.tour) g.path.push({ x: m.x, y: m.y, z: m.z, kind: 0 }); } if (g.path.length - g.n > 60) return; }
+      else { const m = g.way.marks[g.mark - 1]; if (!m.tour) g.path.push({ x: m.x, y: m.y, z: m.z, kind: 0, m: g.mark - 1 }); } if (g.path.length - g.n > 60) return; }
   } while (Date.now() - t0 < ms);
+}
+/* carry on from where he was: at this spot, heading for that place on the way down */
+function resume(g, at) {
+  g.mark = Math.min(at.mark, g.way.marks.length - 1); g.x = at.x; g.y = at.y; g.z = at.z; g.n = 0; g.t = 0; g.job = null; g.trail.length = 0; g.started = false; g.age = 0; g.from = null;
+  g.path = [{ x: at.x, y: at.y, z: at.z, kind: 0, m: g.mark }];
 }
 const away = (g, p) => Math.hypot(p.x - g.x, p.y - g.y, p.z - g.z);
 /* players: [{x, y, z, hold}], the first one is you */
@@ -33,7 +38,7 @@ function update(g, players, dt, ms) {
   for (let i = g.trail.length - 1; i >= 0; i--) if ((g.trail[i].t += dt) > 45) g.trail.splice(i, 1);
   const near = players.reduce((a, p) => Math.min(a, away(g, p)), 1e9);
   g.wait = players.some(p => p.hold && away(g, p) < REACH);
-  if (!g.started) { const s = g.way.start; if (g.age > 7 || players.some(p => Math.hypot(p.x - s.x, p.z - s.z) > 2.5)) g.started = true; }
+  if (!g.started) { const s = g.from || (g.from = { x: players[0].x, z: players[0].z }); if (g.age > 7 || players.some(p => Math.hypot(p.x - s.x, p.z - s.z) > 2.5)) g.started = true; }
   g.done = g.mark >= g.way.marks.length && g.n >= g.path.length - 1;
 
   /* nobody has seen him for a while: he doubles back (or hurries ahead) to the way just in front of you */
@@ -68,6 +73,6 @@ function update(g, players, dt, ms) {
   g.walked += moved; if (g.walked > 2.2) { g.walked = 0; g.trail.push({ x: g.x, y: g.y, z: g.z, t: 0 }); }
 }
 
-const Guide = { create, update, plan, REACH, LOST, PATIENCE };
+const Guide = { create, update, plan, resume, REACH, LOST, PATIENCE };
 if (typeof module !== 'undefined' && module.exports) module.exports = Guide; else root.DeepGuide = Guide;
 })(this);

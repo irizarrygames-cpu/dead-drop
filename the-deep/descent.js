@@ -221,6 +221,8 @@ const random = () => 1 + Math.floor(Math.random() * 2147483645);
 const dayNumber = now => Math.floor((now === undefined ? Date.now() : now) / 864e5);
 const daily = now => ((Math.imul(dayNumber(now), 2654435761) >>> 0) % 2147483646) + 1;
 const hoursLeft = now => { const t = now === undefined ? Date.now() : now; return Math.ceil(((dayNumber(t) + 1) * 864e5 - t) / 36e5); };
-const Descent = { build, depth, random, daily, dayNumber, hoursLeft, ROOMS };
+/* bump this whenever the shape of the caves changes, so an old save is not dropped into a different cave */
+const GEN = 1;
+const Descent = { GEN, build, depth, random, daily, dayNumber, hoursLeft, ROOMS };
 if (typeof module !== 'undefined' && module.exports) module.exports = Descent; else root.DeepDescent = Descent;
 })(this);
