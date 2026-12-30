@@ -1,5 +1,5 @@
 'use strict';
-/* The Deep: the way down. A new cave every day, the same for everyone. Sixteen caverns, some small, some enormous,
+/* The Deep: the way down. A new random cave every run (friends share the host's). Thirty-two caverns, some small, some enormous,
    each half lake and half land and each lower than the last. 3D noise pushes their walls about so no two are the same
    shape ("cheese"); winding passages join them ("spaghetti"); some are walled off so you must dive through; and off to
    the side are drowned tunnels leading to air pockets with gear in them.
@@ -8,7 +8,7 @@
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mix = (a, b, k) => a + (b - a) * k;
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-const ROOMS = 16, DROP = 24, TOP_LEVEL = 420, MOUTH = 12;          /* MOUTH: how far above the next lake a passage opens */
+const ROOMS = 32, DROP = 24, TOP_LEVEL = 820, MOUTH = 12;          /* MOUTH: how far above the next lake a passage opens */
 /* half length, half width and height: the least and most of each */
 const SIZES = { small: [[18, 21], [15, 18], [13, 15]], mid: [[24, 30], [19, 23], [17, 21]], huge: [[36, 44], [27, 33], [24, 28]] };
 
@@ -55,7 +55,7 @@ function build(seed, noise) {
     for (let k = 0; k < 3 + big; k++) { const a = rnd() * 6.2832, p = at(Math.cos(a) * rx * 0.9, Math.sin(a) * rz * 0.9); room.holes.push([p[0], L + pick(5, ry * 0.8), p[1], pick(4, 8), pick(3, 6), pick(4, 8)]); }
     rooms.push(room);
     /* some caverns are walled off down the middle: the only way on is to dive and swim through */
-    if (i === 2 || i === 6 || i === 9 || i === 13) {
+    if (i % 4 === 2) {
       const u = rx * 0.12, v = side * rz * 0.36, y = L - 4.3, e = at(u - 4.5, v), o = at(u + 4.5, v);
       room.sump = { u, v, y, T: 2.8, r: 2.5, in: { x: e[0], y, z: e[1] }, out: { x: o[0], y, z: o[1] } };
     }
@@ -108,6 +108,8 @@ function build(seed, noise) {
   /* each cavern and passage only matters near itself: checking that first is much quicker */
   for (const r of rooms) r.far = (Math.max(r.rx, r.rz) * 1.55 + 8) ** 2;
   for (const t of tunnels) { t.x0 = Math.min(t.ax, t.bx) - t.r - 2; t.x1 = Math.max(t.ax, t.bx) + t.r + 2; t.z0 = Math.min(t.az, t.bz) - t.r - 2; t.z1 = Math.max(t.az, t.bz) + t.r + 2; t.y0 = Math.min(t.ay, t.by) - 4; t.y1 = Math.max(t.ay, t.by) + 7; }
+  const BAND = 12, shelfOf = new Map(), NONE = [];
+  for (const t of tunnels) for (let b = Math.floor(t.y0 / BAND); b <= Math.floor(t.y1 / BAND); b++) { let l = shelfOf.get(b); if (!l) shelfOf.set(b, l = []); l.push(t); }
   const inRoom = (r, px, py, pz) => {
     const dx = px - r.x, dz = pz - r.z; if (dx * dx + dz * dz > r.far) return -20;
     const u = dx * r.c + dz * r.s, v = -dx * r.s + dz * r.c, L = r.L;
@@ -153,8 +155,9 @@ function build(seed, noise) {
     const near = [];
     for (const r of rooms) if (py > r.L - 14 && py < r.top) { const v = inRoom(r, px, py, pz); if (v > -4) near.push(r); if (v > d) d = v; }
     /* every passage has solid rock under its floor, even where it comes out into a cavern: no holes to fall through */
-    for (const t of tunnels) if (px > t.x0 && px < t.x1 && pz > t.z0 && pz < t.z1 && py > t.y0 && py < t.y1) { const bx = t.bx - t.ax, bz = t.bz - t.az, k = clamp(((px - t.ax) * bx + (pz - t.az) * bz) / (bx * bx + bz * bz || 1), 0, 1), floor = mix(t.ay, t.by, k), side = Math.hypot(px - t.ax - bx * k, pz - t.az - bz * k); if (py < floor + 0.6 && py > floor - 4) d = Math.min(d, Math.max(py - floor, floor - 2.4 - py, side - t.r * 0.8)); }
-    for (const t of tunnels) if (px > t.x0 && px < t.x1 && pz > t.z0 && pz < t.z1 && py > t.y0 && py < t.y1) { const v = inTunnel(t, px, py, pz); if (v > d) d = v; }
+    const tubes = shelfOf.get(Math.floor(py / BAND)) || NONE;
+    for (const t of tubes) if (px > t.x0 && px < t.x1 && pz > t.z0 && pz < t.z1 && py > t.y0 && py < t.y1) { const bx = t.bx - t.ax, bz = t.bz - t.az, k = clamp(((px - t.ax) * bx + (pz - t.az) * bz) / (bx * bx + bz * bz || 1), 0, 1), floor = mix(t.ay, t.by, k), side = Math.hypot(px - t.ax - bx * k, pz - t.az - bz * k); if (py < floor + 0.6 && py > floor - 4) d = Math.min(d, Math.max(py - floor, floor - 2.4 - py, side - t.r * 0.8)); }
+    for (const t of tubes) if (px > t.x0 && px < t.x1 && pz > t.z0 && pz < t.z1 && py > t.y0 && py < t.y1) { const v = inTunnel(t, px, py, pz); if (v > d) d = v; }
     /* a bank of solid rock all round each lake, so the water is always held by something */
     for (const r of rooms) { if (py < r.L - 14 || py > r.L + 3) continue; const dx = px - r.x, dz = pz - r.z; if (dx * dx + dz * dz > r.far) continue; const e = Math.hypot((dx * r.c + dz * r.s) / r.rx, (-dx * r.s + dz * r.c) / r.rz); if (e > 0.75 && e < 1.4) d = Math.min(d, Math.max((0.92 - e) * r.rz, (e - 1.18) * r.rz, py - r.L - 0.8)); }
     for (const r of rooms) { const q = r.pocket; if (q && py > r.L - 9 && py < r.L + 7 && (px - q.x) ** 2 + (pz - q.z) ** 2 < (Math.abs(q.v1 - q.v0) + 12) ** 2) { const v = inPocket(q, r.L, px, py, pz); if (v > d) d = v; } }
@@ -186,10 +189,23 @@ function build(seed, noise) {
   /* the places the way down goes through, in order: what the guide walks between */
   const marks = [];
   const flat = (u, v, r, near) => { const [mx, mz] = r.at(u, v); return { x: mx, y: r.L + 1.2, z: mz, room: r.i, near }; };
+  /* the long way round: he shows you the whole of each cavern, across the lake and along the far side. Only spots
+     there is really room at are used (ground to stand on, or water to swim in) */
+  const see = (r, u, v) => {
+    for (const [du, dv] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [5, 5], [-5, -5]]) {
+      const [mx, mz] = r.at(u * r.rx + du, v * r.side * r.rz + dv);
+      for (let y = r.L + 3.6; y > r.L + 0.2; y -= 0.3) if (sdf(mx, y - 0.4, mz) < 0 && sdf(mx, y + 0.5, mz) > 0.5 && sdf(mx, y + 1.3, mz) > 0.5) { marks.push({ x: mx, y, z: mz, room: r.i, near: 4, tour: true }); return; }
+      if (sdf(mx, r.L - 0.8, mz) > 0.6 && sdf(mx, r.L + 0.3, mz) > 0.6 && water(mx, r.L - 1.2, mz) === r.L) { marks.push({ x: mx, y: r.L - 1.2, z: mz, room: r.i, near: 4, tour: true }); return; }
+    }
+  };
   for (const r of rooms) {
     if (r.i > 0) marks.push({ x: r.mouth.x, y: r.mouth.y, z: r.mouth.z, room: r.i });
     marks.push(flat(-r.rx * 0.2, -r.side * r.rz * 0.3, r, 5));
-    if (r.sump) marks.push({ x: r.sump.in.x, y: r.sump.y - 0.7, z: r.sump.in.z, room: r.i }, { x: r.sump.out.x, y: r.sump.y - 0.7, z: r.sump.out.z, room: r.i }, flat(r.rx * 0.45, -r.side * r.rz * 0.3, r, 5));
+    if (r.sump) {
+      see(r, -0.45, -0.45); see(r, -0.35, 0.4);
+      marks.push({ x: r.sump.in.x, y: r.sump.y - 0.7, z: r.sump.in.z, room: r.i }, { x: r.sump.out.x, y: r.sump.y - 0.7, z: r.sump.out.z, room: r.i });
+      see(r, 0.5, 0.4); see(r, 0.45, -0.4);
+    } else { see(r, 0.45, -0.45); see(r, 0.4, 0.45); see(r, -0.4, 0.45); see(r, -0.45, -0.45); see(r, 0.15, -0.5); }
     const way = legs[r.i + 1];
     if (way) for (let k = 0; k < way.length - 2; k++) marks.push({ x: way[k][0], y: way[k][1], z: way[k][2], room: r.i });
   }
@@ -200,10 +216,11 @@ function build(seed, noise) {
 
 /* how far down you are, in metres */
 const depth = (p, way) => Math.max(0, Math.round((way ? way.TOP : TOP_LEVEL + 1.2) - p.y));
-/* one cave a day, the same for everyone on Earth: it changes at midnight UTC */
+/* a fresh cave each time; the daily number is kept for tests */
+const random = () => 1 + Math.floor(Math.random() * 2147483645);
 const dayNumber = now => Math.floor((now === undefined ? Date.now() : now) / 864e5);
 const daily = now => ((Math.imul(dayNumber(now), 2654435761) >>> 0) % 2147483646) + 1;
 const hoursLeft = now => { const t = now === undefined ? Date.now() : now; return Math.ceil(((dayNumber(t) + 1) * 864e5 - t) / 36e5); };
-const Descent = { build, depth, daily, dayNumber, hoursLeft, ROOMS };
+const Descent = { build, depth, random, daily, dayNumber, hoursLeft, ROOMS };
 if (typeof module !== 'undefined' && module.exports) module.exports = Descent; else root.DeepDescent = Descent;
 })(this);

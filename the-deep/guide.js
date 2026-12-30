@@ -4,7 +4,7 @@
    No drawing here, so it can be tested in Node. */
 (function (root) {
 const Route = typeof module !== 'undefined' && module.exports ? require('./route.js') : root.DeepRoute;
-const SPEED = [2.7, 6, 2.3, 3.4, 1.0];          /* walk, drop, swim, vine, climb: no faster than you can do it */
+const SPEED = [2.5, 6, 2.1, 3.4, 1.0];          /* walk, drop, swim, vine, climb: no faster than you can do it */
 const LOST = 55, PATIENCE = 14, REACH = 4;
 
 function create(way) {
@@ -20,7 +20,9 @@ function plan(g, ms) {
   do {
     if (!g.job) { if (g.mark >= g.way.marks.length) return; g.world.memo.clear(); g.job = Route.search(g.world, g.path[g.path.length - 1], g.way.marks[g.mark]); }
     const r = g.job.next();
-    if (r.done) { g.job = null; g.mark++; if (r.value) for (let i = 1; i < r.value.length; i++) g.path.push(r.value[i]); if (g.path.length - g.n > 60) return; }
+    if (r.done) { g.job = null; g.mark++; if (r.value) for (let i = 1; i < r.value.length; i++) g.path.push(r.value[i]);
+      /* no way found: skip a sightseeing spot; for one that matters, carry on to it anyway so he is never stuck for good */
+      else { const m = g.way.marks[g.mark - 1]; if (!m.tour) g.path.push({ x: m.x, y: m.y, z: m.z, kind: 0 }); } if (g.path.length - g.n > 60) return; }
   } while (Date.now() - t0 < ms);
 }
 const away = (g, p) => Math.hypot(p.x - g.x, p.y - g.y, p.z - g.z);

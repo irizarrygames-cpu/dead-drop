@@ -809,7 +809,7 @@ function hud() {
   const dz = document.getElementById('danger'); dz.style.opacity = G.shark.mode === 'hunt' || G.state === 'dead' ? 1 : 0; dz.style.background = G.state === 'dead' ? 'rgba(60,0,8,' + Math.min(0.85, (3.4 - G.deadT) / 2).toFixed(2) + ')' : 'none';
   if (sayT <= 0) document.getElementById('say').textContent = '';
   marks();
-  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<small>gold at ' + Math.round(Deep.way.TOP - Deep.way.BOTTOM) + ' m · new cave in ' + DeepDescent.hoursLeft() + 'h</small>' + (guide ? '<small>guide ' + Math.round(Math.hypot(guide.x - G.p.x, guide.y - G.p.y, guide.z - G.p.z)) + ' m away' + (G.tank ? ' · air tank' : '') + (G.fins ? ' · fins' : '') + '</small>' : ''); if (dp.innerHTML !== t) dp.innerHTML = t; }
+  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<small>gold at ' + Math.round(Deep.way.TOP - Deep.way.BOTTOM) + ' m</small>' + (guide ? '<small>guide ' + Math.round(Math.hypot(guide.x - G.p.x, guide.y - G.p.y, guide.z - G.p.z)) + ' m away' + (G.tank ? ' · air tank' : '') + (G.fins ? ' · fins' : '') + '</small>' : ''); if (dp.innerHTML !== t) dp.innerHTML = t; }
   gear.hud(items, 1 / 60, document.body.classList.contains('touch'));
 }
 /* the waterfall's spray, specks in the water, and the noise of a hand taking hold */
@@ -947,7 +947,7 @@ addEventListener('pagehide', () => DeepRoom.leave());
 let menu = null;
 function play(mode, seed) {
   if (!menu || !menu.on) return;
-  menu.hide(); toggleRoom(false); setCave(mode === 'down' ? seed || DeepDescent.daily() : null); click();
+  menu.hide(); toggleRoom(false); setCave(mode === 'down' ? seed || DeepDescent.random() : null); click();
   if (cave) { say('FOLLOW YOUR GUIDE'); sayT = 3.5; }
 }
 function click() { wake(); tone(190, 110, 0.09, 0.25, 'triangle'); hiss(0.05, 900, 0.2); }
@@ -989,7 +989,7 @@ function drawGuide(dt) {
 function supplies(way) {
   const s = way.start, list = [['flare', s.x + 1.6, s.y, s.z - 1], ['flare', s.x + 2, s.y, s.z - 0.6], ['coil', s.x - 0.5, s.y, s.z - 2], ['coil', s.x + 0.4, s.y, s.z - 2.2], ['piton', s.x + 2.4, s.y, s.z + 1], ['piton', s.x + 2.7, s.y, s.z + 0.6], ['piton', s.x + 3, s.y, s.z + 1.2], ['apple', s.x - 2, s.y, s.z - 1], ['apple', s.x - 2.3, s.y, s.z - 0.7], ['lantern', s.x + 0.5, s.y, s.z + 2.4], ['bandage', s.x + 1.2, s.y, s.z - 1.8], ['bandage', s.x + 1.6, s.y, s.z - 1.9], ['bandage', s.x + 2, s.y, s.z - 1.8], ['bandage', s.x + 2.4, s.y, s.z - 1.6]];
   /* every campfire has a little left by whoever came before */
-  way.fires.slice(1).forEach(f => list.push(['apple', f.x - 0.9, f.y, f.z], ['coil', f.x, f.y, f.z - 1], ['piton', f.x + 0.3, f.y, f.z + 1], ['flare', f.x - 0.4, f.y, f.z + 0.9], ['bandage', f.x - 1, f.y, f.z + 0.3], ['bandage', f.x - 1.3, f.y, f.z - 0.2]));
+  way.fires.slice(1).forEach(f => list.push(['apple', f.x - 0.9, f.y, f.z], ['coil', f.x, f.y, f.z - 1], ['flare', f.x - 0.4, f.y, f.z + 0.9], ['bandage', f.x - 1, f.y, f.z + 0.3], ['bandage', f.x - 1.3, f.y, f.z - 0.2]));
   /* what is waiting at the end of each drowned side cave */
   for (const r of way.rooms) if (r.pocket) { const q = r.pocket.loot; list.push([r.pocket.type, q.x, q.y, q.z], ['bandage', q.x + 0.5, q.y, q.z + 0.4]); }
   return list;
@@ -1050,7 +1050,7 @@ function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt =
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();
-  $('dagain').addEventListener('click', () => { setCave(DeepDescent.daily()); click(); });
+  $('dagain').addEventListener('click', () => { setCave(DeepDescent.random()); click(); });
   $('dmenu').addEventListener('click', () => $('tomenu').click());
   menu = DeepMenu({ G, play, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
   menu.show();
