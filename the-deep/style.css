@@ -112,3 +112,6 @@ body.menu #depth,body.menu #done{display:none}
 #hurt span{margin:6px 16px 10px;font-weight:700;color:#ffe9e4;text-shadow:0 2px 3px #000;font-size:clamp(13px,2vw,17px)}
 #hurt i{width:min(300px,60vw);height:10px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden}
 #hurt u{display:block;height:100%;background:linear-gradient(90deg,#ff3b4e,#ff9a6a)}
+
+#marks i.lead{color:#ffe27a;text-align:center;line-height:1.1;font-weight:800;letter-spacing:1px;white-space:nowrap}
+#depth small{display:block}

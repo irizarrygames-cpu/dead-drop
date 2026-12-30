@@ -150,7 +150,7 @@ const SUN = norm([-0.05, 1, 0.04]);
 const GLOWS = [];          /* crystals and mushrooms that light the rock round them */
 /* the same light for a chamber on the way down: cool over its lake, warm over its land, and its own daylight */
 function lightIn(p, n, ao, room, glows) {
-  const up = n[1] * 0.5 + 0.5, v = -(p[0] - room.x) * room.s + (p[2] - room.z) * room.c, wet = smooth((v * room.side + 6) / 16);
+  const up = n[1] * 0.5 + 0.5, v = -(p[0] - room.x) * room.s + (p[2] - room.z) * room.c, u = (p[0] - room.x) * room.c + (p[2] - room.z) * room.s, out_ = clamp((1.3 - Math.hypot(u / room.rx, v / room.rz)) * 4, 0, 1), wet = smooth((v * room.side + 6) / 16) * out_;          /* the cool light belongs to the lake, not the passages */
   const a = [mix(0.62, 0.42, wet), mix(0.46, 0.55, wet), mix(0.5, 0.82, wet)], b = [mix(0.92, 0.68, wet), mix(0.86, 0.9, wet), mix(0.92, 1.16, wet)];
   const L = [mix(a[0], b[0], up) * ao, mix(a[1], b[1], up) * ao, mix(a[2], b[2], up) * ao];
   const off = Math.hypot(p[0] - room.sky.x, p[2] - room.sky.z), spill = Math.pow(clamp(1 - off / 26, 0, 1), 1.5) * ao * (0.4 + up * 0.55);
@@ -254,7 +254,7 @@ function inBlocks(data, lift) {
   return [...bins.values()].map(d => { const box = boxed(d); if (lift) { box.lo[1] = -12; box.hi[1] = 24; } return { data: d, box }; });
 }
 function seen(box, VP, eye) {
-  if (Math.hypot(Math.max(box.lo[0] - eye[0], 0, eye[0] - box.hi[0]), Math.max(box.lo[2] - eye[2], 0, eye[2] - box.hi[2])) > 62) return false;
+  if (Math.hypot(Math.max(box.lo[0] - eye[0], 0, eye[0] - box.hi[0]), Math.max(box.lo[2] - eye[2], 0, eye[2] - box.hi[2])) > (Deep.way ? 100 : 62)) return false;
   let l = 0, r = 0, t = 0, b = 0, back = 0;
   for (let c = 0; c < 8; c++) { const x = c & 1 ? box.hi[0] : box.lo[0], y = c & 2 ? box.hi[1] : box.lo[1], z = c & 4 ? box.hi[2] : box.lo[2]; const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], cy = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; if (cx < -w) l++; if (cx > w) r++; if (cy < -w) b++; if (cy > w) t++; if (w < 0) back++; }
   return l < 8 && r < 8 && t < 8 && b < 8 && back < 8;
@@ -441,7 +441,7 @@ const queue = [];
 function carve() { const [i, k] = queue.shift(), data = rockChunk(i, k); if (data.length) world.push({ mesh: upload(data), box: boxed(data) }); }
 function build() {
   const kit = { ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
-  life = DeepLife(kit); moves = DeepMoves(kit); kit.free = free; kit.ident = ident; hero = DeepHero(kit, moves); gear = DeepGear(kit); kit.life = life; meP = hero.person(0); budP = hero.person(1); kit.gear = gear; garden = DeepGarden(kit); kit.garden = garden; view3 = DeepView(kit);
+  life = DeepLife(kit); moves = DeepMoves(kit); kit.free = free; kit.ident = ident; hero = DeepHero(kit, moves); gear = DeepGear(kit); kit.life = life; meP = hero.person(0); budP = hero.person(1); guideP = hero.person(1); kit.gear = gear; garden = DeepGarden(kit); kit.garden = garden; view3 = DeepView(kit);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
   const prop = buildProps(crystals, shrooms);
@@ -764,14 +764,14 @@ function render(dt) {
   gl.useProgram(solid.p); gl.uniformMatrix4fv(solid.u('uVP'), false, VP); gl.uniform3fv(solid.u('uEye'), eye); gl.uniform3fv(solid.u('uLamp'), lamp); gl.uniform1f(solid.u('uTime'), clock); gl.uniform1f(solid.u('uUnder'), under);
   const down = Deep.way, level = Math.max(sea, -999); gl.uniform1f(solid.u('uSea'), level); gl.uniform1f(solid.u('uLampK'), down ? 0.45 : 0.3);
   if (down && !under) { gl.clearColor(0.21, 0.17, 0.27, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
-  const lamps = gear.lights(items, eye, clock).concat(down ? view3.glows(eye, clock).concat(garden.glows(eye, clock)).sort((a, b) => a.d - b.d) : []).slice(0, 6), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
+  const lamps = gear.lights(items, eye, clock).concat(down ? view3.glows(eye, clock).concat(garden.glows(eye, clock), guide ? [{ d: Math.hypot(guide.x - eye[0], guide.y - eye[1], guide.z - eye[2]) - 14, p: [guide.x, guide.y + 1.1, guide.z, 9], c: [0.9, 0.7, 0.35] }] : []).sort((a, b) => a.d - b.d) : []).slice(0, 6), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
   gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); if (down) { view3.drawRock(VP, eye, seen); for (const z of garden.ready()) for (const m of z.solid) draw(m, still); } else { for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still); }
   gl.uniform1f(solid.u('uBaked'), 0);
   lastC = camWorld; if (outside || shot) drawMe(dt); else if (cam.pitch < -0.4 && !shot && !G.hurt && G.state !== 'down' && G.state !== 'dead') {          /* look down and there you are */
     const { back, low } = ownBody();
     hero.drawChest(meP, G.p.x + Math.sin(G.face) * back, G.p.y + low, G.p.z + Math.cos(G.face) * back, G.face); moves.drawLegs();
   }
-  drawFriends(dt, eye); if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
+  drawFriends(dt, eye); if (down) drawGuide(dt); if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
   if (down) { for (const z of garden.ready()) garden.drawZone(z, dt, clock, bend, G); if (G.lair) life.drawShark(dt, bend, clock); }
   else { life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock); }
   for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
@@ -809,7 +809,7 @@ function hud() {
   const dz = document.getElementById('danger'); dz.style.opacity = G.shark.mode === 'hunt' || G.state === 'dead' ? 1 : 0; dz.style.background = G.state === 'dead' ? 'rgba(60,0,8,' + Math.min(0.85, (3.4 - G.deadT) / 2).toFixed(2) + ')' : 'none';
   if (sayT <= 0) document.getElementById('say').textContent = '';
   marks();
-  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<small>gold at ' + Math.round(Deep.way.TOP - Deep.way.BOTTOM) + ' m · new cave in ' + DeepDescent.hoursLeft() + 'h</small>'; if (dp.innerHTML !== t) dp.innerHTML = t; }
+  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<small>gold at ' + Math.round(Deep.way.TOP - Deep.way.BOTTOM) + ' m · new cave in ' + DeepDescent.hoursLeft() + 'h</small>' + (guide ? '<small>guide ' + Math.round(Math.hypot(guide.x - G.p.x, guide.y - G.p.y, guide.z - G.p.z)) + ' m away' + (G.tank ? ' · air tank' : '') + (G.fins ? ' · fins' : '') + '</small>' : ''); if (dp.innerHTML !== t) dp.innerHTML = t; }
   gear.hud(items, 1 / 60, document.body.classList.contains('touch'));
 }
 /* the waterfall's spray, specks in the water, and the noise of a hand taking hold */
@@ -864,7 +864,7 @@ function together(dt) {
   /* the host's shark */
   if (!sync.host && sync.shark) { const s = G.shark, q = sync.shark, k = 1 - Math.exp(-10 * dt); G.netShark = true; s.x += (q.x - s.x) * k; s.y += (q.y - s.y) * k; s.z += (q.z - s.z) * k; s.heading += Math.atan2(Math.sin(q.heading - s.heading), Math.cos(q.heading - s.heading)) * k; s.mode = q.mode; }
   const carried = items.hand && items.hand.type === 'friend';
-  const info = { x: +G.p.x.toFixed(2), y: +G.p.y.toFixed(2), z: +G.p.z.toFixed(2), face: +G.face.toFixed(2), state: G.state, hurt: G.hurt ? 1 : 0, stride: +G.stride.toFixed(2), f: +moves.gait.f.toFixed(1), s: +moves.gait.s.toFixed(1), vy: +G.v.y.toFixed(1), pitch: +cam.pitch.toFixed(2), crouch: !!G.crouched, slide: +(G.slide || 0).toFixed(2), downT: +(G.downT || 0).toFixed(2), charge: +items.charge.toFixed(2), eating: +items.eating.toFixed(2), rope: carried ? [1] : null, who: carried ? items.hand.who : null };
+  const info = { x: +G.p.x.toFixed(2), y: +G.p.y.toFixed(2), z: +G.p.z.toFixed(2), face: +G.face.toFixed(2), state: G.state, hurt: G.hurt ? 1 : 0, hold: holding() ? 1 : 0, stride: +G.stride.toFixed(2), f: +moves.gait.f.toFixed(1), s: +moves.gait.s.toFixed(1), vy: +G.v.y.toFixed(1), pitch: +cam.pitch.toFixed(2), crouch: !!G.crouched, slide: +(G.slide || 0).toFixed(2), downT: +(G.downT || 0).toFixed(2), charge: +items.charge.toFixed(2), eating: +items.eating.toFixed(2), rope: carried ? [1] : null, who: carried ? items.hand.who : null };
   for (const o of DeepSync.tick(sync, info, dt)) DeepRoom.send(o.msg, o.to);
 }
 /* where a friend's hands and feet would be on the rock */
@@ -899,6 +899,11 @@ function marks() {
     const V = lastVP, x = p.x, y = p.y + (p.hurt ? 1.35 : 2.35), z = p.z, w = V[3] * x + V[7] * y + V[11] * z + V[15]; if (w <= 0.2) continue;
     const sx = (V[0] * x + V[4] * y + V[8] * z + V[12]) / w, sy = (V[1] * x + V[5] * y + V[9] * z + V[13]) / w; if (Math.abs(sx) > 0.98 || Math.abs(sy) > 0.95) continue;
     html += '<i style="left:' + ((sx * 0.5 + 0.5) * 100).toFixed(1) + '%;top:' + ((0.5 - sy * 0.5) * 100).toFixed(1) + '%;color:' + HEX[COLOUR(p.seat)] + '">' + (p.hurt ? '✚ HURT' : '▼') + '</i>';
+  }
+  if (guide && lastVP) {
+    const V = lastVP, x = guide.x, y = guide.y + 2.3, z = guide.z, w = V[3] * x + V[7] * y + V[11] * z + V[15], e = cam.eye, dx = x - e[0], dy = guide.y + 1.2 - e[1], dz = z - e[2], d = Math.hypot(dx, dy, dz);
+    guideSeen = d < 40 && (d < 1 || cast(e[0], e[1], e[2], dx / d, dy / d, dz / d, d - 0.6) < 0);
+    if (guideSeen && w > 0.2) { const sx = (V[0] * x + V[4] * y + V[8] * z + V[12]) / w, sy = (V[1] * x + V[5] * y + V[9] * z + V[13]) / w; if (Math.abs(sx) < 0.95 && Math.abs(sy) < 0.9) html += '<i class="lead" style="left:' + ((sx * 0.5 + 0.5) * 100).toFixed(1) + '%;top:' + ((0.5 - sy * 0.5) * 100).toFixed(1) + '%">' + (guide.wait ? 'WAITING' : d < DeepGuide.REACH ? 'HOLD E' : 'GUIDE') + '<br>▼</i>'; }
   }
   if (el.innerHTML !== html) el.innerHTML = html;
 }
@@ -943,7 +948,7 @@ let menu = null;
 function play(mode, seed) {
   if (!menu || !menu.on) return;
   menu.hide(); toggleRoom(false); setCave(mode === 'down' ? seed || DeepDescent.daily() : null); click();
-  if (cave) { say("TODAY'S CAVE"); sayT = 2.4; }
+  if (cave) { say('FOLLOW YOUR GUIDE'); sayT = 3.5; }
 }
 function click() { wake(); tone(190, 110, 0.09, 0.25, 'triangle'); hiss(0.05, 900, 0.2); }
 $('tomenu').addEventListener('click', () => { if (sync) { DeepRoom.leave(); alone(); roomUI(''); } toggleRoom(false); if (document.exitPointerLock) document.exitPointerLock(); setCave(null); if (menu) menu.show(); click(); });
@@ -952,18 +957,51 @@ $('tomenu').addEventListener('click', () => { if (sync) { DeepRoom.leave(); alon
 const items = DeepItems.create(); let buddyItem = items.list.find(i => i.type === 'buddy');
 /* which cave: 'sand' the sandbox, or 'down' the long way (its number says which one) */
 let cave = null, climbTime = 0;
+/* the guide, and how he looks */
+let guide = null, guideP = null, guideSeen = false;
+const holding = () => !!(keys.KeyE || held.take);
+function leadOn(dt) {
+  if (!guide) return;
+  if (sync && !sync.host) {          /* in a friend's room the host's guide is the real one */
+    const q = sync.lead; if (!q) return; const k = 1 - Math.exp(-12 * dt);
+    if (Math.hypot(q.x - guide.x, q.y - guide.y, q.z - guide.z) > 6) Object.assign(guide, { x: q.x, y: q.y, z: q.z });
+    guide.x += (q.x - guide.x) * k; guide.y += (q.y - guide.y) * k; guide.z += (q.z - guide.z) * k; guide.face += Math.atan2(Math.sin(q.face - guide.face), Math.cos(q.face - guide.face)) * k; guide.stride = q.stride; guide.speed = q.speed; guide.vy = q.vy; guide.wait = q.wait;
+    if (q.kind !== undefined) guide.kind = q.kind; guide.walked += q.speed * dt; if (guide.walked > 2.2) { guide.walked = 0; guide.trail.push({ x: guide.x, y: guide.y, z: guide.z, t: 0 }); } for (let i = guide.trail.length - 1; i >= 0; i--) if ((guide.trail[i].t += dt) > 45) guide.trail.splice(i, 1);
+    return;
+  }
+  const friends = sync ? [...sync.players.values()].map(p => ({ x: p.x, y: p.y, z: p.z, hold: p.hold })) : [];
+  const was = guide.wait;
+  DeepGuide.update(guide, [{ x: G.p.x, y: G.p.y, z: G.p.z, hold: holding() }].concat(friends), dt, 3);
+  if (guide.wait && !was) { say('HE WAITS'); sayT = 1.2; tone(520, 660, 0.12, 0.12, 'triangle'); }
+  if (sync) sync.guide = guide;
+}
+function drawGuide(dt) {
+  const g = guide; if (!g) return;
+  const eye = cam.eye, d = Math.hypot(g.x - eye[0], g.y - eye[1], g.z - eye[2]);
+  for (const q of g.trail) if (Math.hypot(q.x - eye[0], q.y - eye[1], q.z - eye[2]) < 30) draw(BODY.spore, M(move(q.x, q.y + 0.12 + Math.sin(clock * 3 + q.x) * 0.03, q.z), size(0.038 * (1 - q.t / 45) + 0.012)));
+  if (d > 55 || d < 0.7) return;
+  const water_ = Deep.way.water(g.x, g.y, g.z), moving = g.speed > 0.4, under = g.y < water_ - 1.75;
+  const mode = g.kind === 4 && !g.wait && Math.abs(g.vy) > 0.2 ? 'climb' : g.y < water_ - 0.9 ? 'swim' : g.kind === 1 && g.vy < -2 ? 'air' : g.kind === 3 && Math.abs(g.vy) > 1 ? 'rope' : 'walk';
+  const st = { x: g.x, y: g.y, z: g.z, face: g.face, t: clock, f: moving ? g.speed : 0, s: 0, k: clamp(g.speed / 3.4, 0, 1), run: 0, phase: g.stride, vy: g.vy, mode, under, sway: Math.sin(g.stride * 1.6) * 0.8, stamina: 1, downT: 0, grips: null, normal: null, hold: null, wave: !moving && mode === 'walk' && d < 14 };
+  if (mode === 'climb') { const t = theirGrips(st); st.grips = t.grips; st.normal = t.n; }
+  hero.drawPerson(guideP, st, dt);
+}
 function supplies(way) {
   const s = way.start, list = [['flare', s.x + 1.6, s.y, s.z - 1], ['flare', s.x + 2, s.y, s.z - 0.6], ['coil', s.x - 0.5, s.y, s.z - 2], ['coil', s.x + 0.4, s.y, s.z - 2.2], ['piton', s.x + 2.4, s.y, s.z + 1], ['piton', s.x + 2.7, s.y, s.z + 0.6], ['piton', s.x + 3, s.y, s.z + 1.2], ['apple', s.x - 2, s.y, s.z - 1], ['apple', s.x - 2.3, s.y, s.z - 0.7], ['lantern', s.x + 0.5, s.y, s.z + 2.4], ['bandage', s.x + 1.2, s.y, s.z - 1.8], ['bandage', s.x + 1.6, s.y, s.z - 1.9], ['bandage', s.x + 2, s.y, s.z - 1.8], ['bandage', s.x + 2.4, s.y, s.z - 1.6]];
   /* every campfire has a little left by whoever came before */
   way.fires.slice(1).forEach(f => list.push(['apple', f.x - 0.9, f.y, f.z], ['coil', f.x, f.y, f.z - 1], ['piton', f.x + 0.3, f.y, f.z + 1], ['flare', f.x - 0.4, f.y, f.z + 0.9], ['bandage', f.x - 1, f.y, f.z + 0.3], ['bandage', f.x - 1.3, f.y, f.z - 0.2]));
+  /* what is waiting at the end of each drowned side cave */
+  for (const r of way.rooms) if (r.pocket) { const q = r.pocket.loot; list.push([r.pocket.type, q.x, q.y, q.z], ['bandage', q.x + 0.5, q.y, q.z + 0.4]); }
   return list;
 }
 function setCave(seed) {
   const way = seed ? Deep.world(DeepDescent.build(seed, Deep.noise)) : Deep.world(null);
+  guide = way ? DeepGuide.create(way) : null;
+  if (way) { DeepGuide.plan(guide, 250); const q = guide.path[guide.path.length > 3 ? 3 : 0]; if (guide.path.length > 1) { guide.x = q.x; guide.y = q.y; guide.z = q.z; guide.n = guide.path.length > 3 ? 3 : 0; } }
   cave = seed || null; climbTime = 0;
   Object.assign(G, Deep.create()); if (!way) G.ropes.length && (G.way = null);
   const fresh = DeepItems.create(way ? supplies(way) : undefined); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy') || null;
-  if (way) { garden.enter(way); view3.enter(way); garden.around(G.p, 120); view3.around(G.p, 700); cam.yaw = Math.atan2(G.p.x - way.tunnels[0].ax, G.p.z - way.tunnels[0].az); } else { garden.leave(); view3.leave(); cam.yaw = 2.6; }
+  if (way) { garden.enter(way); view3.enter(way); garden.around(G.p, 120); view3.around(G.p, 700); cam.yaw = Math.atan2(-way.start.ahead[0], -way.start.ahead[1]); } else { garden.leave(); view3.leave(); cam.yaw = 2.6; }
   cam.pitch = -0.1; const done = document.getElementById('done'); done.hidden = true;
 }
 function reset() { if (sync || cave) { const n = Deep.create(G.camp); Object.assign(G, { p: n.p, v: n.v, state: 'air', stamina: 1, breath: 1 }); return; }          /* in a room you only send yourself back to camp */
@@ -986,6 +1024,7 @@ function happenings(dt) {
     if (e.e === 'light') { hiss(1.2, 3200, 0.35, 'highpass'); }
     if (e.e === 'hammer') { for (const d of [0, 0.14, 0.28]) tone(900, 500, 0.05, 0.2, 'square', d); for (let i = 0; i < 7; i++) spawn('dust', e.x, e.y, e.z, Math.cos(i) * 1.5, Math.sin(i * 2) * 1.5, Math.sin(i) * 1.5, 0.06, 0.4); }
     if (e.e === 'no') gear.say(e.why);
+    if (e.e === 'wear') { say(e.type === 'tank' ? 'AIR TANK ON' : 'FINS ON'); sayT = 2; tone(420, 840, 0.25, 0.2, 'triangle'); gear.say(e.type === 'tank' ? 'You can stay under three times as long' : 'You swim much faster'); }
     if (e.e === 'wrap') { act('stow'); hiss(0.5, 2400, 0.18, 'highpass'); gear.say('Winding the bandage on…'); }
     if (e.e === 'mend') { act('open'); hiss(0.6, 2400, 0.22, 'highpass'); say('BANDAGED THEM'); sayT = 1.8; }
     if (e.e === 'open') { say('!'); cheer = 0.9; tone(180, 90, 0.25, 0.25, 'square'); for (let i = 0; i < 3; i++) tone(520 + i * 260, 900 + i * 260, 0.18, 0.14, 'triangle', 0.15 + i * 0.09); for (let i = 0; i < 18; i++) spawn('spark', e.x, e.y + 0.4, e.z, Math.cos(i) * 1.8, 2 + (i % 4), Math.sin(i) * 1.8, 0.022, 0.8); }
@@ -1000,7 +1039,7 @@ function frame(dt) {
   clock += dt;
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
   if (Deep.way) { view3.around(G.p, 8); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
-  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); Deep.step(G, inp, dt); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); ambient(dt); render(dt); hud();
+  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); Deep.step(G, inp, dt); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
   if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;
@@ -1015,7 +1054,7 @@ setTimeout(() => {
   $('dmenu').addEventListener('click', () => $('tomenu').click());
   menu = DeepMenu({ G, play, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
   menu.show();
-  window.DEEP = { get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, view3, setCave, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
+  window.DEEP = { get guide() { return guide; }, get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, view3, setCave, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
   requestAnimationFrame(loop);
 }, 30);
 })();

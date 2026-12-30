@@ -319,7 +319,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (G.state === 'swim') {
     if (G.breath <= 0) G.gasp = true; else if (G.breath > 0.5) G.gasp = false;
     const dive = inp.dive && !G.gasp;          /* out of air: no diving until you have breathed */
-    const fast = !!inp.run && G.stamina > 0.02, speed = (fast ? 4.6 : 2.7) * load, under = p.y < WATER - 1.75;
+    const fast = !!inp.run && G.stamina > 0.02, speed = (fast ? 4.6 : 2.7) * load * (G.fins ? 1.5 : 1), under = p.y < WATER - 1.75;
     let tx = wx * speed, tz = wz * speed, ty;
     if (G.gasp && under) ty = 3.4;
     else if (dive) ty = -3.1;
@@ -333,7 +333,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     const c = collide(G);
     if (!inp.jump && !dive && !c.ground && p.y > WATER - 1.02) { p.y = WATER - 1.02; v.y = Math.min(v.y, 0); }
     G.stride += dt * (moving || inp.dive || inp.jump ? (fast ? 9 : 5.5) : 2.6);
-    G.breath = under ? Math.max(0, G.breath - dt / 25) : Math.min(1, G.breath + dt * 0.6);
+    G.breath = under ? Math.max(0, G.breath - dt / (G.tank ? 80 : 25)) : Math.min(1, G.breath + dt * 0.6);
     G.stamina = fast && moving ? Math.max(0, G.stamina - dt * 0.09) : Math.min(1, G.stamina + dt * 0.1);
     /* out of the water: jump out at the top, grab the rock, or just walk up the beach */
     if (jumpHit && p.y > WATER - 1.45) {

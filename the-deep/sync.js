@@ -80,6 +80,7 @@ function tick(S, info, dt) {
     const moving = I.list.filter(it => it.where === 'world' && it.type !== 'chest' && I.sim(it) && Math.hypot(it.vx, it.vy, it.vz) > 0.25).slice(0, 24);
     if (moving.length) send(S, { t: 'm', list: moving.map(it => [it.id, +it.x.toFixed(2), +it.y.toFixed(2), +it.z.toFixed(2), +it.vx.toFixed(1), +it.vy.toFixed(1), +it.vz.toFixed(1), +it.yaw.toFixed(1), it.ver]) });
     if (S.host && S.players.size) { const s = G.shark; send(S, { t: 'shark', s: [s.x, s.y, s.z, s.heading].map(v => +v.toFixed(2)), mode: s.mode }); }
+    const g = S.guide; if (S.host && S.players.size && g) send(S, { t: 'guide', s: [g.x, g.y, g.z, g.face, g.stride, g.speed, g.vy].map(v => +v.toFixed(2)), k: g.kind, w: g.wait ? 1 : 0 });
   }
   const out = S.out; S.out = []; return out;
 }
@@ -93,7 +94,7 @@ function receive(S, m, from) {
     let p = S.players.get(from); if (!p) { if (S.players.size >= 3) return; p = person(from); S.players.set(from, p); }
     p.seat = num(m.seat, 0, 3) | 0; p.tx = num(m.x, -4000, 4000); p.ty = num(m.y, -60, 460); p.tz = num(m.z, -4000, 4000); p.face = num(m.face, -1e4, 1e4);
     p.state = STATES.includes(m.state) ? m.state : 'walk'; p.stride = num(m.stride, -1e6, 1e6); p.f = num(m.f, -12, 12); p.s = num(m.s, -12, 12); p.vy = num(m.vy, -30, 30); p.pitch = num(m.pitch, -2, 2);
-    p.hurt = !!m.hurt; p.crouch = !!m.crouch; p.slide = num(m.slide, 0, 1); p.downT = num(m.downT, 0, 3); p.charge = num(m.charge, 0, 1); p.eating = num(m.eating, 0, 2);
+    p.hurt = !!m.hurt; p.hold = !!m.hold; p.crouch = !!m.crouch; p.slide = num(m.slide, 0, 1); p.downT = num(m.downT, 0, 3); p.charge = num(m.charge, 0, 1); p.eating = num(m.eating, 0, 2);
     p.who = typeof m.who === 'string' ? m.who.slice(0, 16) : null; p.rope = Array.isArray(m.rope) ? m.rope.map(v => num(v, -60, 460)) : null; p.seen = S.t;
     if (p.fresh) { p.fresh = false; p.x = p.tx; p.y = p.ty; p.z = p.tz; }
   } else if (m.t === 'i') accept(S, m.it, from);
@@ -106,6 +107,7 @@ function receive(S, m, from) {
   else if (m.t === 'shark' && !S.host && Array.isArray(m.s)) { S.shark = { x: num(m.s[0], -4000, 4000), y: num(m.s[1], -60, 460), z: num(m.s[2], -4000, 4000), heading: num(m.s[3], -1e4, 1e4), mode: ['circle', 'hunt', 'leave'].includes(m.mode) ? m.mode : 'circle' }; }
   /* a friend has bandaged you */
   else if (m.t === 'mend') { if (S.players.has(from)) G.mend = true; }
+  else if (m.t === 'guide' && !S.host && Array.isArray(m.s)) S.lead = { x: num(m.s[0], -4000, 4000), y: num(m.s[1], -60, 460), z: num(m.s[2], -4000, 4000), face: num(m.s[3], -1e4, 1e4), stride: num(m.s[4], -1e7, 1e7), speed: num(m.s[5], 0, 12), vy: num(m.s[6], -30, 30), kind: num(m.k, 0, 4) | 0, wait: !!m.w };
   else if (m.t === 'chomp' && !S.host) G.bitten = { x: num(m.x, -4000, 4000), z: num(m.z, -4000, 4000) };
   /* being picked up and thrown about by a friend */
   else if (m.t === 'carry') { if (!S.carriedBy && !(I.hand && I.hand.type === 'friend') && G.state !== 'carried') { S.carriedBy = from; G.state = 'carried'; G.v.x = G.v.y = G.v.z = 0; } else send(S, { t: 'escape' }, from); }

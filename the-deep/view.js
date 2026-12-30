@@ -7,7 +7,7 @@ const { ball, tube, tri, corner, part, upload, free, draw, M, size, move, ry, rz
 const CELL = matchMedia('(pointer: coarse)').matches ? 0.62 : 0.44, N = 24, S = N * CELL;
 const W1 = [1, 1, 1];
 const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-let way = null;
+let way = null, reach_ = 0;
 const chunks = new Map();
 
 function chunk(ci, cj, ck) {
@@ -65,7 +65,9 @@ const HOARD = part(o => {
 /* carve what is near, a little each frame, and let go of what is far behind */
 function around(p, ms) {
   if (!way) return 0;
-  const R = matchMedia('(pointer: coarse)').matches ? 36 : 60, want = [], ci = Math.floor(p.x / S), cj = Math.floor(p.y / S), ck = Math.floor(p.z / S), span = Math.ceil(R / S);
+  /* see as far as the cavern you are in is wide */
+  const room = way.roomAt(p.x, p.y, p.z), phone = matchMedia('(pointer: coarse)').matches; if (room) reach_ = phone ? clamp(room.rx * 1.4, 36, 52) : clamp(room.rx * 1.9, 56, 80);
+  const R = reach_ || (phone ? 36 : 60), want = [], ci = Math.floor(p.x / S), cj = Math.floor(p.y / S), ck = Math.floor(p.z / S), span = Math.ceil(R / S);
   for (let i = ci - span; i <= ci + span; i++) for (let j = cj - span; j <= cj + span; j++) for (let k = ck - span; k <= ck + span; k++) {
     const d = Math.hypot((i + 0.5) * S - p.x, ((j + 0.5) * S - p.y) * 0.9, (k + 0.5) * S - p.z), key = i + ',' + j + ',' + k;
     if (d < R && !chunks.has(key)) want.push([d, i, j, k, key]);

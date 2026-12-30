@@ -22,6 +22,8 @@ const TYPES = {
   chest:   { name: 'Chest',       r: 0.45, weight: 9,   bounce: 0,    floats: false, pack: false, fixed: true },
   friend:  { name: 'Your friend', r: 0.42, weight: 3,  bounce: 0.2,  floats: true,  pack: false },
   bandage: { name: 'Bandage',     r: 0.11, weight: 0.5, bounce: 0.1,  floats: true,  pack: true, grip: 'cup', low: 0.06, wrap: 0.07, mine: 0.85 },
+  tank:    { name: 'Air tank',    r: 0.17, weight: 1,   bounce: 0.1,  floats: false, pack: false, wear: 'tank', low: 0.17 },
+  fins:    { name: 'Swim fins',   r: 0.19, weight: 0.5, bounce: 0.1,  floats: false, pack: false, wear: 'fins', low: 0.04 },
   buddy:   { name: 'Your buddy',  r: 0.42, weight: 3,   bounce: 0.2,  floats: true,  pack: false }
 };
 /* cup = sits on your open palm, fist = your fingers close round it, hang = dangles from your fingers.
@@ -126,6 +128,7 @@ function open(G, I, c) {
 }
 function take(G, I, it) {
   if (it.type === 'chest') { open(G, I, it); return; }
+  if (TYPES[it.type].wear) { G[TYPES[it.type].wear] = true; it.where = 'used'; I.events.push({ e: 'wear', type: it.type }); return; }          /* goes straight on */
   const friend = it.type === 'friend' ? it.who : null;
   if (I.hand) {
     const i = free(I);
