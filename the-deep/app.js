@@ -37,16 +37,29 @@ void main(){ vec4 w=uModel*vec4(aP,1.0);
 in vec3 vW, vN, vC, vL; in float vG; uniform vec3 uEye, uLamp, uAt; uniform float uTime, uBaked, uUnder; out vec4 o;
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
 float nz(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float relief(vec3 p){ return nz(p*1.7)*0.16+nz(p*4.3+7.0)*0.055; }
 void main(){
   vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
   vec3 c=vC, light=vL;
-  if(uBaked>0.5){ c*=0.94+nz(vW*1.3)*0.12;
-    /* chunky rock: each flat face catches the light its own way */
-    vec3 f=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(f,uEye-vW)<0.0) f=-f; float side=dot(f,normalize(vec3(0.35,0.8,0.45)));
-    light*=mix(vec3(0.62,0.58,0.86),vec3(1.18,1.1,0.98),smoothstep(-0.35,0.85,side));
-    /* stripes of rock on the walls, grit and pebbles underfoot */
-    float wall=1.0-smoothstep(0.45,0.75,abs(n.y)); float band=fract(vW.y*0.34+nz(vW*0.2)*2.4+nz(vW*0.7)*0.5); c*=1.0+wall*(smoothstep(0.0,0.14,band)*(1.0-smoothstep(0.5,0.7,band))*0.2-0.11);
-    float flatness=smoothstep(0.6,0.85,n.y); c*=1.0+flatness*(smoothstep(0.55,0.75,nz(vW*1.6))-0.5)*0.07; }
+  if(uBaked>0.5){
+    /* surface detail made per pixel, so the rock is smooth in shape and rich up close */
+    float near=clamp(1.0-length(vW-uEye)/34.0,0.0,1.0), wall=1.0-smoothstep(0.45,0.78,abs(n.y)), flat_=smoothstep(0.62,0.88,n.y);
+    float big=nz(vW*0.55), mid=nz(vW*1.9+3.0), fine=nz(vW*6.5);
+    c*=0.9+big*0.1+mid*0.09+(fine-0.5)*0.12*near;
+    /* bumps: tilt the normal by the slope of the noise and light the difference */
+    float e=0.09; float h0=relief(vW); vec3 g=vec3(relief(vW+vec3(e,0,0))-h0, relief(vW+vec3(0,e,0))-h0, relief(vW+vec3(0,0,e))-h0)/e;
+    vec3 bn=normalize(n-(g-n*dot(g,n))*(0.35+wall*0.25)*near);
+    vec3 key=normalize(vec3(0.35,0.75,0.5));
+    light*=clamp(1.0+(dot(bn,key)-dot(n,key))*0.85,0.55,1.45);
+    /* soft layers of stone and a few dark cracks on the walls */
+    float y_=vW.y*0.62+nz(vW*0.22)*2.6+mid*0.35, band=fract(y_);
+    c*=1.0+wall*(smoothstep(0.0,0.1,band)*(1.0-smoothstep(0.55,0.9,band))*0.16-0.08);
+    c*=1.0-wall*(1.0-smoothstep(0.0,0.05,band))*0.14*near;
+    float crack=1.0-smoothstep(0.0,0.035,abs(nz(vW*vec3(0.9,0.55,0.9)+11.0)-0.5));
+    c*=1.0-wall*crack*smoothstep(0.45,0.7,big)*0.28*near;
+    /* grit underfoot */
+    c*=1.0+flat_*near*(smoothstep(0.72,0.8,nz(vW*11.0))*0.16-smoothstep(0.74,0.82,nz(vW*9.0+5.0))*0.13);
+    n=bn; }
   else { /* the explorer and the shark are lit as they move */
     float sky=n.y*0.5+0.5, sun=max(dot(n,normalize(vec3(0.3,0.85,0.35))),0.0);
     light=vL*(mix(vec3(0.46,0.34,0.3),vec3(0.62,0.72,0.9),sky)+vec3(1.0,0.86,0.62)*smoothstep(0.0,0.9,sun)*0.62);
@@ -137,7 +150,7 @@ function lightAt(p, n, ao) {
 }
 
 /* ---------- the rock: a smooth skin over the cave function ---------- */
-const CELL = 0.55;
+const CELL = 0.38;
 function rockColour(p, n) {
   const x = p[0], y = p[1], z = p[2], band = noise(x * 0.07, y * 0.9 + noise(x * 0.2, 0, z * 0.2) * 1.6, z * 0.07), patch = noise(x * 0.13 + 9, y * 0.13, z * 0.13);
   /* layers of warm rock, turning cooler and darker lower down */
@@ -157,7 +170,12 @@ function rockColour(p, n) {
 function buildRock() {
   const nx = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / CELL) + 1, ny = Math.ceil((BOUNDS.y1 - BOUNDS.y0) / CELL) + 1, nz = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / CELL) + 1;
   const val = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) val[id(i, j, k)] = sdf(BOUNDS.x0 + i * CELL, BOUNDS.y0 + j * CELL, BOUNDS.z0 + k * CELL);
+  /* look once in the middle of every block of cells; only blocks near the surface are looked at cell by cell */
+  const at = (i, j, k) => sdf(BOUNDS.x0 + i * CELL, BOUNDS.y0 + j * CELL, BOUNDS.z0 + k * CELL), B = 4;
+  for (let c = 0; c < nz; c += B) for (let b = 0; b < ny; b += B) for (let e = 0; e < nx; e += B) {
+    const mid = at(e + 1.5, b + 1.5, c + 1.5), far = Math.abs(mid) > 3.2;
+    for (let k = c; k < Math.min(c + B, nz); k++) for (let j = b; j < Math.min(b + B, ny); j++) for (let i = e; i < Math.min(e + B, nx); i++) val[id(i, j, k)] = far ? mid : at(i, j, k);
+  }
   const vert = new Int32Array((nx - 1) * (ny - 1) * (nz - 1)).fill(-1), cid = (i, j, k) => i + (nx - 1) * (j + (ny - 1) * k), V = [];
   const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   const cube = new Float64Array(8);
@@ -174,8 +192,7 @@ function buildRock() {
   }
   const out = [];
   const quad = (a, b, c, d, flip) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; const t = flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d];
-    /* every flat face gets one crisp colour of its own, so the rock reads as cut stone and not as a blur */
-    for (let f = 0; f < 6; f += 3) { const v3 = [V[t[f]], V[t[f + 1]], V[t[f + 2]]], shade = 0.93 + Deep.hash(t[f], t[f + 1], t[f + 2]) * 0.14, col = [0, 1, 2].map(i => (v3[0].c[i] + v3[1].c[i] + v3[2].c[i]) / 3 * shade); for (const v of v3) corner(out, v.p, v.n, col, v.l, 0); } };
+    for (const q of t) { const v = V[q]; corner(out, v.p, v.n, v.c, v.l, 0); } };
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const a = val[id(i, j, k)] < 0;
     if (i < nx - 1 && a !== (val[id(i + 1, j, k)] < 0)) quad(vert[cid(i, j - 1, k - 1)], vert[cid(i, j, k - 1)], vert[cid(i, j, k)], vert[cid(i, j - 1, k)], !a);
@@ -216,15 +233,15 @@ function buildProps(crystals, shrooms) {
   for (const [x, y, z] of shrooms) for (let i = 0; i < 5; i++) {
     const a = i * 2.4, d = i ? 0.3 + rnd() * 0.6 : 0, h = i ? 0.25 + rnd() * 0.45 : 0.95, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, py = onFloor(px, pz, y + 1.5);
     if (py === null) continue;
-    tube(out, [px, py - 0.1, pz], [px + 0.04, py + h, pz], h * 0.13, h * 0.09, [0.95, 0.88, 0.76], lit([px, py + 0.5, pz]), 0.15, 8);
-    ball(out, [px + 0.04, py + h, pz], [h * 0.48, h * 0.27, h * 0.48], [1, 0.52, 0.2], WHITE1, 0.62, 14, 8);
+    tube(out, [px, py - 0.1, pz], [px + 0.04, py + h, pz], h * 0.13, h * 0.09, [0.95, 0.88, 0.76], lit([px, py + 0.5, pz]), 0.15, 14);
+    ball(out, [px + 0.04, py + h, pz], [h * 0.48, h * 0.27, h * 0.48], [1, 0.52, 0.2], WHITE1, 0.62, 24, 14);
     for (let k = 0; k < 4; k++) ball(out, [px + Math.cos(k * 1.7) * h * 0.28, py + h + h * 0.2, pz + Math.sin(k * 1.7) * h * 0.28], [h * 0.07, h * 0.05, h * 0.07], [1, 0.93, 0.75], WHITE1, 0.8, 8, 6);
   }
   /* stalactites */
   for (let i = 0; i < 150; i++) {
     const x = -27 + rnd() * 54, z = -17 + rnd() * 34; if (Math.hypot(x - SKY.x, z - SKY.z) < 6 || Math.hypot(x - ROPE.x, z - ROPE.z) < 3) continue;
     const y = onRoof(x, z, 9); if (y === null) continue; const len = 0.5 + rnd() * rnd() * 3, col = rockColour([x, y - 1, z], [0, -1, 0]), l = lightAt([x, y - len * 0.6, z], [0, -0.3, 0.95], 0.85);
-    tube(out, [x, y + 0.3, z], [x + (rnd() - 0.5) * 0.2, y - len, z + (rnd() - 0.5) * 0.2], 0.2 + len * 0.12, 0.02, col, l, 0, 7);
+    tube(out, [x, y + 0.3, z], [x + (rnd() - 0.5) * 0.2, y - len, z + (rnd() - 0.5) * 0.2], 0.2 + len * 0.12, 0.02, col, l, 0, 14);
   }
   /* vines hanging from the lip of the hole */
   for (let i = 0; i < 26; i++) {
@@ -235,7 +252,7 @@ function buildProps(crystals, shrooms) {
   /* pebbles and boulders */
   for (let i = 0; i < 230; i++) {
     const x = -28 + rnd() * 56, z = -18 + rnd() * 36, y = onFloor(x, z, 6); if (y === null) continue;
-    const r = 0.08 + rnd() * rnd() * 0.42; ball(out, [x, y + r * 0.25, z], [r, r * 0.7, r * (0.8 + rnd() * 0.5)], rockColour([x, y + 0.4, z], [1, 0, 0]), lit([x, y + 0.6, z], 0.85), 0, 9, 6, 0.55);
+    const r = 0.08 + rnd() * rnd() * 0.42; ball(out, [x, y + r * 0.25, z], [r, r * 0.7, r * (0.8 + rnd() * 0.5)], rockColour([x, y + 0.4, z], [1, 0, 0]), lit([x, y + 0.6, z], 0.85), 0, 16, 11, 0.22);
   }
   /* an old camp by the start: a tent, a fire ring, crates */
   { const gy = onFloor(-15, 6, 8), L = lit([-15, gy + 1, 6]);
@@ -259,7 +276,11 @@ function buildProps(crystals, shrooms) {
 /* things that sway: grass on the dry side, weed under water */
 function buildPlants() {
   const out = [];
-  const blade = (x, y, z, h, w, col, L, a) => { const dx = Math.cos(a) * w, dz = Math.sin(a) * w, lean = Math.sin(a * 3) * h * 0.22; const p = [[x - dx, 0, z - dz], [x + dx, 0, z + dz], [x + lean, h, z + lean * 0.6]].map(q => [q[0], y + q[1], q[2]]); const n = norm([Math.sin(a), 0.7, -Math.cos(a)]); [p[0], p[1], p[2]].forEach((q, i) => { out.push(q[0], i === 2 ? h : 0, q[2], n[0], n[1], n[2], col[0] * (i === 2 ? 1.3 : 0.85), col[1] * (i === 2 ? 1.3 : 0.85), col[2] * (i === 2 ? 1.3 : 0.85), L[0], L[1], L[2], y); }); };
+  const blade = (x, y, z, h, w, col, L, a) => {
+    const sx = Math.cos(a), sz = Math.sin(a), bend = (0.25 + Math.abs(Math.sin(a * 3)) * 0.35) * h * (Math.sin(a * 7) < 0 ? -1 : 1), n = norm([sz, 1.1, -sx]), N = 4;
+    const pt = (i, side) => { const k = i / N, wide = w * 1.25 * (1 - k * k) + 0.004, o = bend * k * k; return [x + sx * wide * side - sz * o, h * (k - 0.12 * k * k), z + sz * wide * side + sx * o, k]; };
+    for (let i = 0; i < N; i++) { const A = pt(i, -1), B = pt(i, 1), C = pt(i + 1, 1), D = pt(i + 1, -1); for (const q of [A, B, C, A, C, D]) { const t = 0.62 + q[3] * 0.78; out.push(q[0], q[1], q[2], n[0], n[1], n[2], col[0] * t, col[1] * t, col[2] * t, L[0], L[1], L[2], y); } }
+  };
   for (let i = 0; i < 1500; i++) {
     const x = -28 + rnd() * 57, z = -18 + rnd() * 36, y = onFloor(x, z, 12); if (y === null) continue;
     const s = probe(x, y + 0.05, z); if (s.ny < 0.75) continue;
@@ -538,7 +559,7 @@ function effects(dt) {
 }
 
 /* ---------- drawing ---------- */
-function resize() { const r = Math.min(window.devicePixelRatio || 1, 1.5), k = Math.min(1, 1600 / Math.max(innerWidth * r, 1)), w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
+function resize() { const r = Math.min(window.devicePixelRatio || 1, 2), k = Math.min(1, 2000 / Math.max(innerWidth * r, 1)), w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 function draw(mesh, model) { gl.uniformMatrix4fv(solid.u('uModel'), false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); }
 let blink = 2, look = [0, 0], lookV = [0, 0];
 function explorer(who) {
