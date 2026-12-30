@@ -91,7 +91,7 @@ const smallFish = (body, stripe) => part(o => {
   for (const x of [-1, 1]) { ball(o, [x * 0.028, 0.018, -0.115], [0.014, 0.016, 0.014], WHITE, W, 0.6, 10, 8); ball(o, [x * 0.04, 0.018, -0.12], [0.006, 0.009, 0.008], BLACK, W, 0, 8, 6); }
 });
 const KINDS = [smallFish([1, 0.55, 0.12], [1, 0.97, 0.9]), smallFish([0.2, 0.72, 1], [0.05, 0.12, 0.45]), smallFish([1, 0.86, 0.15], [0.16, 0.14, 0.22]), smallFish([0.95, 0.36, 0.66], [0.45, 0.1, 0.5])];
-const HOMES = [[9, -2.6, 2, 3.5], [17, -4.5, -9, 4], [6, -2.2, -8, 2.6], [21, -5.5, 4, 3], [13, -3.2, 10, 3.2]];
+const HOMES = [[46, -3, 6, 4], [57, -4, -5, 3.5], [9, -2.6, 2, 3.5], [17, -4.5, -9, 4], [6, -2.2, -8, 2.6], [21, -5.5, 4, 3], [13, -3.2, 10, 3.2]];
 const fish = [];
 HOMES.forEach((h, k) => { for (let i = 0; i < 16; i++) fish.push({ h, kind: k % KINDS.length, a: rnd() * 6.28, r: 0.3 + rnd() * 0.7, y: rnd() - 0.5, w: (0.35 + rnd() * 0.25) * (k % 2 ? -1 : 1), s: 0.8 + rnd() * 0.6, p: [h[0], h[1], h[2]], look: 0 }); });
 function drawFish(dt, set, t) {
@@ -134,8 +134,8 @@ function buildStuff(out, lit, onFloor) {
   const deep = (x, z) => { const y = onFloor(x, z, -1.5); return y !== null && y < -3 ? y : null; };
   /* coral in clumps: branching, round and fan shaped */
   const CORAL = [[1, 0.42, 0.45], [1, 0.62, 0.15], [0.72, 0.4, 0.95], [0.2, 0.85, 0.75], [1, 0.85, 0.3]];
-  for (let n = 0; n < 130; n++) {
-    const x = 3 + rnd() * 24, z = -16 + rnd() * 32, y = deep(x, z); if (y === null) continue;
+  for (let n = 0; n < 230; n++) {
+    const x = 3 + rnd() * 60, z = -20 + rnd() * 38, y = deep(x, z); if (y === null) continue;
     const col = CORAL[n % CORAL.length], L = [0.85, 1.05, 1.2], kind = n % 4;
     if (kind === 0) { const grow = (p, dir, len, r, d) => { const q = [p[0] + dir[0] * len, p[1] + dir[1] * len, p[2] + dir[2] * len]; tube(out, p, q, r, r * 0.78, col, L, 0.12, 8); if (d > 0) for (let b = 0; b < 2; b++) grow(q, norm([dir[0] + (rnd() - 0.5) * 1.5, dir[1] + 0.3, dir[2] + (rnd() - 0.5) * 1.5]), len * 0.74, r * 0.72, d - 1); else ball(out, q, [r * 1.4, r * 1.4, r * 1.4], [1, 0.95, 0.85], W, 0.4, 8, 6); }; grow([x, y - 0.1, z], [0, 1, 0], 0.3 + rnd() * 0.3, 0.085, 2); }
     else if (kind === 1) { const r = 0.25 + rnd() * 0.4; ball(out, [x, y + r * 0.3, z], [r, r * 0.75, r], col.map(c => c * 0.85), L, 0.1, 26, 18, 0.16); for (let k = 0; k < 26; k++) { const a = k * 2.4, e = rnd() * 1.3; ball(out, [x + Math.cos(a) * Math.cos(e) * r, y + r * 0.3 + Math.sin(e) * r * 0.75, z + Math.sin(a) * Math.cos(e) * r], [r * 0.09, r * 0.09, r * 0.09], col.map(c => Math.min(1, c * 1.25)), W, 0.2, 7, 5); } }
@@ -162,18 +162,18 @@ function buildGreens(out, lit, onFloor) {
   const leaf = (base, h0, x, z, a, len, w, rise, col, L) => { const dx = Math.cos(a), dz = Math.sin(a); const at = (k, s) => { const wide = Math.sin(Math.min(1, k * 0.92 + 0.08) * Math.PI) * w; return [x + dx * len * k - dz * wide * s, h0 + rise * Math.sin(k * 2.4) * 0.9, z + dz * len * k + dx * wide * s, k]; };
     for (let i = 0; i < 6; i++) { const A = at(i / 6, -1), B = at(i / 6, 1), C = at((i + 1) / 6, 1), D = at((i + 1) / 6, -1); for (const q of [A, B, C, A, C, D]) { const t = 0.72 + q[3] * 0.62; out.push(q[0], q[1], q[2], 0, 1, 0, col[0] * t, col[1] * t, col[2] * t, L[0], L[1], L[2], base); } } };
   /* vines: each one starts inside the rock of the roof, so none of them floats */
-  for (let n = 0; n < 130; n++) {
-    const lip = n < 70, a = rnd() * 6.2832, x = lip ? SKY.x + Math.cos(a) * (SKY.r + 0.4 + rnd() * 1.8) : -26 + rnd() * 50, z = lip ? SKY.z + Math.sin(a) * (SKY.r + 0.4 + rnd() * 1.8) : -16 + rnd() * 32, t = cast(x, 9, z, 0, 1, 0, 20); if (t < 0) continue;
+  for (let n = 0; n < 250; n++) {
+    const lip = n < 70, a = rnd() * 6.2832, x = lip ? SKY.x + Math.cos(a) * (SKY.r + 0.4 + rnd() * 1.8) : -64 + rnd() * 128, z = lip ? SKY.z + Math.sin(a) * (SKY.r + 0.4 + rnd() * 1.8) : -49 + rnd() * 68, t = cast(x, 9, z, 0, 1, 0, 20); if (t < 0) continue;
     const roof = 9 + t + 0.25, len = lip ? 2 + rnd() * 6 : 0.8 + rnd() * 3, L = lip ? [1.1, 1.02, 0.78] : lit([x, roof - 1.5, z], 0.9), col = n % 3 ? [0.26, 0.5, 0.14] : [0.4, 0.62, 0.16];
     let k = 0; for (let h = 0; h < len; h += 0.16, k++) { const sx = Math.sin(h * 2.1 + n) * 0.09, sz = Math.cos(h * 1.6 + n) * 0.09; leaf(roof, -h, x + sx, z + sz, n, 0.035, 0.028, -0.19, col, L); if (k % 2) leaf(roof, -h, x + sx, z + sz, k * 2.4 + n, 0.24, 0.07, -0.08, col, L); }
   }
   for (let n = 0; n < 150; n++) {          /* kelp */
-    const x = 2 + rnd() * 25, z = -17 + rnd() * 34, y = onFloor(x, z, -1.2); if (y === null || y > -3) continue;
+    const x = 2 + rnd() * 62, z = -22 + rnd() * 42, y = onFloor(x, z, -1.2); if (y === null || y > -3) continue;
     const top = Math.min(1.5 + rnd() * 4.5, -y - 0.8), L = lit([x, y + 1, z], 1), col = n % 4 ? [0.3, 0.55, 0.14] : [0.66, 0.5, 0.12];
     for (let h = 0; h < top; h += 0.2) { const sx = Math.sin(h * 1.7 + n) * 0.1, sz = Math.cos(h * 1.3 + n) * 0.1; leaf(y, h, x + sx, z + sz, n + h * 9, 0.34, 0.07, 0.14, col, L); leaf(y, h, x + sx, z + sz, n, 0.05, 0.02, 0.22, col, L); }
   }
-  for (let n = 0; n < 190; n++) {          /* ferns on the damp side of the dry ground */
-    const x = -28 + rnd() * 27, z = -17 + rnd() * 34, y = onFloor(x, z, 12); if (y === null || y < 0.5 || probe(x, y + 0.05, z).ny < 0.75) continue;
+  for (let n = 0; n < 520; n++) {          /* ferns on the damp side of the dry ground */
+    const x = -64 + rnd() * 70, z = -49 + rnd() * 68, y = onFloor(x, z, 12); if (y === null || y < 0.5 || probe(x, y + 0.05, z).ny < 0.75) continue;
     if (noise(x * 0.3, y * 0.3, z * 0.3) < 0.52) continue;
     const L = lit([x, y + 0.4, z], 0.95), col = n % 3 ? [0.2, 0.55, 0.22] : [0.5, 0.66, 0.16], s = 0.4 + rnd() * 0.55;
     for (let k = 0; k < 7; k++) { const a = k * 0.9 + n; leaf(y, 0, x, z, a, s, s * 0.13, s * 0.62, col, L); }

@@ -13,7 +13,20 @@ function noise(x, y, z) {
   return mix(mix(a, b, fy), mix(c, d, fy), fz);
 }
 const WATER = 0;
-const BOUNDS = { x0: -33, x1: 33, y0: -13, y1: 24, z0: -23, z1: 23 };
+const BOUNDS = { x0: -68, x1: 69, y0: -13, y1: 24, z0: -53, z1: 23 };
+/* more rooms off the big cave: [x, y, z, half width, half height, half depth] */
+const ROOMS = [
+  [-49, 7, 3, 18, 12, 16],          /* the mushroom grotto, west */
+  [-9, 7, -37, 21, 12, 14],         /* the crystal gallery, north */
+  [50, 3, -2, 17, 13, 17]           /* the sunken hall, east, mostly water */
+];
+/* round tunnels between them: [x0,y0,z0, x1,y1,z1, radius] */
+const TUNNELS = [
+  [-18, 4.2, 17, -41, 4.2, 13, 4.7],
+  [-14, 4.8, -8, -13, 4.2, -30, 4.8],
+  [-45, 4, -8, -26, 4, -36, 4.2],
+  [25, 1, 10, 42, 1, 6, 5.2]
+];
 const SKY = { x: -5, z: 1, r: 3.6 };          /* the hole in the roof the sun comes through */
 const ROPE = { x: 6.5, y: 14.6, z: -2.5, len: 13 };
 
@@ -26,24 +39,37 @@ function floorY(x, z) {
 const LUMPS = [
   [9.5, -3.4, 4.5, 3, 4.7, 3], [15.5, -5, -5.5, 3.4, 6.2, 3.2], [12, -7, -12, 4, 6, 3.5], [21, -6.5, 8, 4.5, 8.3, 4],
   [-12, 1.2, 9, 2.4, 1.9, 2.2], [-9.5, 1, 11.2, 1.4, 1.2, 1.4], [-16, 1.3, -14, 3, 2.6, 2.4], [-3, 0.7, -10, 1.7, 1.4, 1.6],
-  [-18, 17, 8, 4, 3.4, 4], [13, 18.5, -6, 4.5, 4, 4.5]
+  [-18, 17, 8, 4, 3.4, 4], [13, 18.5, -6, 4.5, 4, 4.5],
+  [-55, 0.5, 10, 3, 2.6, 3], [-44, 0.6, -4, 2, 1.7, 2], [1, 0.8, -42, 2.4, 2.2, 2.2], [-18, 0.6, -44, 3, 2, 2.6], [46, -5, 7, 4, 7, 4], [57, -6, -8, 4.5, 8.5, 4]
 ];
 /* flat topped shelves: [x, y, z, half width, half height, half depth, roundness] */
 const SHELVES = [
   [-23, 3.2, -5, 7.5, 3.8, 8.5, 1.4],            /* the first cliff: top at 7 */
   [-28, 6.4, 7, 6, 5.4, 6, 1.3],                 /* the high ledge: top at 11.8 */
   [28, -2, -3, 5.5, 4.6, 7, 1.2],                /* the far bank across the water: top at 2.6 */
-  [1.5, 6, -19.5, 4.5, 1.2, 3.4, 0.9]            /* a balcony on the back wall */
+  [1.5, 6, -19.5, 4.5, 1.2, 3.4, 0.9],           /* a balcony on the back wall */
+  [-58, 3, -3, 4.5, 3.6, 4.5, 1.4],              /* grotto steps: 6.6, then 10 */
+  [-62, 6.5, 4, 4, 3.6, 5, 1.3],
+  [-6, 2.6, -46, 7, 3, 3.6, 1.2],                /* gallery terraces: 5.6, then 9 */
+  [4, 5.5, -43, 4, 3.6, 3.4, 1.1],
+  [55, -1, 3, 4, 3.6, 4, 1.3],                   /* islands in the sunken hall */
+  [44, -4, -11, 3, 5.4, 3, 1.2],
+  [-49.5, 8, 3.5, 3.8, 0.8, 3.8, 0.75],
+  [-51, 5.4, -7.5, 2.6, 0.65, 2.6, 0.6]
 ];
 /* round bars of rock: [x0,y0,z0, x1,y1,z1, radius]: the arch under water and two pillars */
 const BARS = [
   [17, -10, 0.5, 18, -3.4, 1.4, 1.15], [18, -3.4, 1.4, 20, -3.2, 4.2, 1.05], [20, -3.2, 4.2, 21, -10, 5.4, 1.15],
-  [-8, -1, -15, -7.4, 19, -14, 1.5], [24, -9, -14, 22.6, 20, -12.5, 1.9]
+  [-8, -1, -15, -7.4, 19, -14, 1.5], [24, -9, -14, 22.6, 20, -12.5, 1.9],
+  [-49, -1, 3, -49.5, 7.5, 3.5, 1.7], [-52, -1, -7, -51, 5, -7.5, 1.1],          /* giant mushroom stalks to climb */
+  [49, -10, -3, 50, 9, -2, 2.2]                                                   /* the tower in the sunken hall */
 ];
 function sdf(x, y, z) {
   /* the hollow: one big uneven bubble, plus a shaft to the sky */
   const rx = x / 31, ry = (y - 4) / 17, rz = z / 20.5, k = Math.sqrt(rx * rx + ry * ry + rz * rz);
   let air = (k - 1) * 16;
+  for (const m of ROOMS) { const ax = (x - m[0]) / m[3], ay = (y - m[1]) / m[4], az = (z - m[2]) / m[5], q = ax * ax + ay * ay + az * az; if (q < 2.6) air = Math.min(air, (Math.sqrt(q) - 1) * Math.min(m[3], m[4], m[5])); }
+  for (const t of TUNNELS) { const bx = t[3] - t[0], by = t[4] - t[1], bz = t[5] - t[2], k_ = clamp(((x - t[0]) * bx + (y - t[1]) * by + (z - t[2]) * bz) / (bx * bx + by * by + bz * bz), 0, 1); air = Math.min(air, Math.hypot(x - t[0] - bx * k_, y - t[1] - by * k_, z - t[2] - bz * k_) - t[6]); }
   if (y > 12) air = Math.min(air, Math.hypot(x - SKY.x, z - SKY.z) - SKY.r - (y - 12) * 0.07);
   let d = -air;
   d = Math.min(d, y - floorY(x, z));
@@ -126,8 +152,17 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   const sy = Math.sin(inp.yaw || 0), cy = Math.cos(inp.yaw || 0);
   let wx = -sy * (inp.mz || 0) + cy * (inp.mx || 0), wz = -cy * (inp.mz || 0) - sy * (inp.mx || 0); const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
   const moving = wl > 0.1;
-  if (inp.fp && G.state !== 'climb') G.face = inp.yaw;          /* first person: you face where you look */
+  const load = inp.load || 1;
+  if (inp.fp && G.state !== 'climb' && G.state !== 'down') G.face = inp.yaw;          /* first person: you face where you look */
   const turnTo = a => { if (inp.fp && G.state !== 'climb') return; G.face += Math.atan2(Math.sin(a - G.face), Math.cos(a - G.face)) * (1 - Math.exp(-14 * dt)); };
+
+  /* knocked flat by a long fall: you lie there, then pick yourself up */
+  if (G.state === 'down') {
+    G.downT -= dt; const k = Math.exp(-5 * dt); v.x *= k; v.z *= k; v.y = Math.max(-18, v.y - 19 * dt);
+    p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; collide(G);
+    if (G.downT <= 0) { G.state = 'walk'; v.y = -1.5; } else if (p.y < WATER - 1.4) G.state = 'swim';
+    return;
+  }
 
   /* grab the rope */
   if (grabHit && G.state !== 'rope') {
@@ -167,7 +202,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     /* stay a hand's width off the rock, and move along it */
     const off = clamp(s.d - 0.02, -0.4, 0.4); p.x -= s.nx * off * Math.min(1, dt * 16); p.z -= s.nz * off * Math.min(1, dt * 16);
     let ux = -s.nx * s.ny, uy = 1 - s.ny * s.ny, uz = -s.nz * s.ny; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
-    const rx = -fz, rz = fx, speed = 2.0;
+    const rx = -fz, rz = fx, speed = 2.0 * load;
     v.x = (ux * up + rx * side) * speed; v.y = uy * up * speed; v.z = (uz * up + rz * side) * speed;
     p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
     const busy = Math.abs(up) + Math.abs(side) > 0.1; G.stamina -= dt * (busy ? 0.11 : 0.035); if (busy) G.stride += dt * 5.5;
@@ -183,7 +218,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (G.state === 'swim') {
     if (G.breath <= 0) G.gasp = true; else if (G.breath > 0.5) G.gasp = false;
     const dive = inp.dive && !G.gasp;          /* out of air: no diving until you have breathed */
-    const fast = !!inp.run, speed = fast ? 4.6 : 2.7, under = p.y < WATER - 1.75;
+    const fast = !!inp.run, speed = (fast ? 4.6 : 2.7) * load, under = p.y < WATER - 1.75;
     let tx = wx * speed, tz = wz * speed, ty;
     if (G.gasp && under) ty = 3.4;
     else if (dive) ty = -3.1;
@@ -211,21 +246,26 @@ function sub(G, inp, dt, jumpHit, grabHit) {
 
   /* on foot */
   if (G.state === 'walk') G.coyote = 0.14; else G.coyote = (G.coyote || 0) - dt;
-  const grounded = G.state === 'walk', wading = p.y < WATER - 0.25, speed = (inp.run && G.stamina > 0.02 ? 6.6 : 4.1) * (wading ? 0.6 : 1);
-  const accel = grounded ? 14 : 4, ease = 1 - Math.exp(-accel * dt);
+  const grounded = G.state === 'walk', wading = p.y < WATER - 0.25;
+  /* crouch, or slide on your bottom if you were running */
+  if (inp.crouch && !G.crouched && grounded && Math.hypot(v.x, v.z) > 5) { G.slide = 0.75; const l = Math.hypot(v.x, v.z); v.x *= 8.5 / l; v.z *= 8.5 / l; G.events.push('slide'); }
+  G.crouched = !!inp.crouch; G.slide = grounded ? Math.max(0, (G.slide || 0) - dt) : 0; if (!inp.crouch) G.slide = 0;
+  const speed = (inp.crouch ? 1.9 : inp.run && G.stamina > 0.02 ? 6.6 : 4.1) * (wading ? 0.6 : 1) * load;
+  const accel = G.slide > 0 ? 1.3 : grounded ? 14 : 4, ease = 1 - Math.exp(-accel * dt);
   if (moving || grounded) { v.x += (wx * speed - v.x) * ease; v.z += (wz * speed - v.z) * ease; }
   if (moving) turnTo(Math.atan2(-wx, -wz));
   if (grounded && inp.run && moving) G.stamina = Math.max(0, G.stamina - dt * 0.05); else if (grounded) G.stamina = Math.min(1, G.stamina + dt * 0.45);
   G.breath = Math.min(1, G.breath + dt);
-  if (jumpHit && (grounded || (G.coyote > 0 && v.y <= 0))) { G.coyote = 0; v.y = 7.4; G.state = 'air'; G.events.push('jump'); }
+  if (jumpHit && (grounded || (G.coyote > 0 && v.y <= 0))) { G.coyote = 0; v.y = 7.4 * (0.6 + 0.4 * load); G.state = 'air'; G.slide = 0; G.events.push('jump'); }
   else if ((jumpHit || (inp.jump && G.state === 'air' && v.y < 2)) && G.noGrab <= 0 && G.stamina > 0.05) { if (wallAhead(G)) { G.state = 'climb'; v.x = v.y = v.z = 0; G.events.push('grab'); return; } }
   v.y = Math.max(-18, v.y - 19 * dt);
   const fallSpeed = v.y, ox = p.x, oz = p.z;
   p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
   const c = collide(G);
   if (c.ground && v.y <= 0.5) {
-    if (!grounded && fallSpeed < -9) G.events.push('land');
-    G.state = 'walk'; v.y = -1.5;
+    if (!grounded && fallSpeed < -14) { G.state = 'down'; G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
+    else { if (!grounded && fallSpeed < -9) G.events.push('land'); G.state = 'walk'; }
+    v.y = -1.5;
   } else if (G.state === 'walk') {
     /* small dips are walked down, not fallen off */
     const s = probe(p.x, p.y + R - 0.3, p.z);
@@ -259,6 +299,6 @@ function shark(G, dt) {
   }
 }
 
-const Deep = { sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
+const Deep = { ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
 if (typeof module !== 'undefined' && module.exports) module.exports = Deep; else root.Deep = Deep;
 })(this);

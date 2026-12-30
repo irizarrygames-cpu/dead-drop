@@ -129,6 +129,10 @@ function want(i, t) {
     const a = Math.sin(s) * d;
     return [d * 0.075, -0.23 + d * 0.085 + a * 0.08, -0.5 - Math.max(0, a) * 0.05, -d, 0.12, -0.3, 0, 0.1, 1, a > 0.55 ? 0.45 : 1];
   }
+  if (G.state === 'down') {          /* sprawled: hands out wide on the floor, then pushing you up */
+    const up = smooth(1 - clamp((G.downT || 0) / 0.6, 0, 1));
+    return [d * mix(0.5, 0.3, up), mix(-0.34, -0.5, up), mix(-0.5, -0.42, up), d * 0.45, 0.25, -1, 0, 1, 0.3, 0.1];
+  }
   /* swimming */
   const under = G.p.y < WATER - 1.75, flat = Math.hypot(v.x, v.z), going = flat > 0.8 || Math.abs(v.y) > 1.2;
   if (!going) {          /* treading water: the hands scull little circles, palms down */
@@ -144,10 +148,22 @@ function want(i, t) {
   return loop([[d * 0.17, -0.13, -0.72, 0, -0.15, -1, d * 0.2, 1, 0, 0], [d * 0.14, -0.33, -0.62, 0, -0.75, -0.7, 0, 0.6, -0.8, 0.15], [d * 0.2, -0.55, -0.3, 0, -1, 0, 0, 0, -1, 0.15], [d * 0.38, -0.46, -0.08, d * 0.1, -0.8, 0.6, d * 0.5, 0.2, -0.8, 0.3], [d * 0.55, -0.1, -0.26, -d * 0.2, -0.5, -0.8, d * 0.7, 0.7, 0, 0.45], [d * 0.36, 0.03, -0.55, -d * 0.1, -0.3, -1, d * 0.3, 1, 0, 0.2]], (s * 0.55) / 6.2832 + i * 0.5);
 }
 
+/* full hands: one for a small thing, both for a big one, both up high for your buddy */
+function holding(i, t, h, base) {
+  if (!h || G.state === 'climb' || G.state === 'rope') return base;
+  const d = i ? 1 : -1, bob = G.state === 'walk' ? Math.abs(Math.cos(gait.phase)) * 0.02 * gait.k : 0;
+  if (h.over) return [d * 0.36, -0.06 + bob + Math.sin(t * 9 + i) * 0.012, -0.55, -d * 0.3, 1, -0.45, 0, 0.3, 1, 0.1];
+  if (h.big) return [d * (h.r * 0.85 + 0.04), -0.43 + bob, -0.6, -d * 0.35, 0.25, -1, d, 0.3, 0.1, 0.15];
+  if (i === 0) return base;
+  if (h.eating > 0) return [0.085, -0.27 + Math.sin(t * 17) * 0.03, -0.33, -0.55, 0.55, -0.55, 0.3, 0.5, 0.8, 0.65];
+  const c = h.charge, shake = c > 0.98 ? Math.sin(t * 45) * 0.008 : 0;
+  return [mix(0.21, 0.4, c) + shake, mix(-0.38, -0.14, c) + bob, mix(-0.47, -0.3, c), -0.15, mix(0.3, 0.9, c), mix(-1, -0.1, c), 1, 0.35, 0.1, 0.65];
+}
 function update(dt, inp, t) {
   direction(dt); climb(dt, inp);
+  const h_ = K.hold();
   const k = 1 - Math.exp(-(G.state === 'swim' || G.state === 'walk' ? 14 : 18) * dt);
-  hands.forEach((h, i) => { const w = want(i, t); for (let c = 0; c < h.length; c++) h[c] += (w[c] - h[c]) * k; });
+  hands.forEach((h, i) => { const w = holding(i, t, h_, want(i, t)); for (let c = 0; c < h.length; c++) h[c] += (w[c] - h[c]) * k; });
 }
 /* camWorld turns "in front of your eyes" into a place in the cave */
 function drawArms(C) {
@@ -189,6 +205,6 @@ function climberLimbs(chest, hips) {
   }
 }
 function tookHold() { const g = wall.grabbed; wall.grabbed = false; return g; }
-return { update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
+return { arm, leg, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
 };
 })(this);
