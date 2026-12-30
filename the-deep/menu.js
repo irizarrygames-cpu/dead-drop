@@ -34,7 +34,7 @@ const ICON = {
   friends: '<svg viewBox="0 0 48 48"><g stroke="#3b2a22" stroke-width="3"><circle cx="17" cy="21" r="9" fill="#ffd9b5"/><path d="M6 19 Q9 7 18 9 Q27 8 29 19 Z" fill="#ee4436"/><circle cx="32" cy="27" r="9" fill="#ffd9b5"/><path d="M21 25 Q24 13 33 15 Q42 14 44 25 Z" fill="#3daef2"/></g></svg>',
   how: '<svg viewBox="0 0 48 48"><path d="M6 10 L17 6 L31 11 L42 7 L42 38 L31 42 L17 37 L6 41 Z" fill="#f4e4bd" stroke="#3b2a22" stroke-width="3" stroke-linejoin="round"/><path d="M13 30 q6 -10 11 -4 t11 -9" stroke="#c43a2a" stroke-width="3" stroke-dasharray="3 4" fill="none"/><path d="M32 14 l6 6 m0 -6 l-6 6" stroke="#c43a2a" stroke-width="3.5"/></svg>'
 };
-const tag = (id, icon, big, small) => '<div class="hang"><button id="' + id + '" class="tag">' + ICON[icon] + '<span><b>' + big + '</b><small>' + small + '</small></span></button></div>';
+const tag = (id, icon, big, small) => '<div class="hang"><svg class="string"><path class="a"/><path class="b"/><circle r="5"/></svg><button id="' + id + '" class="tag">' + ICON[icon] + '<span><b>' + big + '</b><small>' + small + '</small></span></button></div>';
 const HOW = [['WASD', 'walk'], ['SHIFT', 'run'], ['SPACE', 'jump, hold on a wall to climb'], ['C', 'crouch, slide, dive'], ['E', 'pick up, open, grab rope'], ['HOLD CLICK', 'wind up and throw'], ['Q', 'drop'], ['F', 'eat, light, hammer, hang rope'], ['1-4', 'backpack'], ['V', 'look at yourself'], ['P', 'friends'], ['M', 'sound']];
 
 /* ---------- the four scenes the camera drifts round: where you stand, what you do, where we look from ---------- */
@@ -54,6 +54,37 @@ root.DeepMenu = function (K) {
     '<div id="how" hidden><b>FIELD NOTES</b><dl>' + HOW.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl><button id="mback">BACK</button></div>';
   body.appendChild(wrap);
   const $ = id => document.getElementById(id), M = { on: false, t: 0, i: 0 };
+  /* the tags hang on real strings: the wind shoves them about, your pointer bats them, a press yanks them */
+  const hang = [...wrap.querySelectorAll('.hang')].map((el, i) => ({ el, tag: el.querySelector('button'), path: el.querySelectorAll('path'), nail: el.querySelector('circle'), a: -6 + i * 5, va: 0, x: -40, vx: 0, y: -30 - i * 20, vy: 0, over: false, gust: 0.5 + i * 0.4 }));
+  const sign = { el: $('sign'), a: 0, va: 0, gust: 1.5 };
+  let clock = 0;
+  for (const h of hang) {
+    h.tag.addEventListener('pointerenter', () => { h.over = true; h.va -= 45; h.vy -= 40; });
+    h.tag.addEventListener('pointerleave', () => { h.over = false; h.va += 30; });
+    h.tag.addEventListener('pointerdown', () => { h.vy += 190; h.va += 80; for (const o of hang) if (o !== h) o.va += (Math.random() - 0.5) * 60; sign.va += 9; });
+  }
+  addEventListener('pointermove', e => {
+    if (!M.on) return;
+    for (const h of hang) { const r = h.tag.getBoundingClientRect(); if (e.clientX > r.left - 30 && e.clientX < r.right + 30 && e.clientY > r.top - 16 && e.clientY < r.bottom + 16) { h.va += Math.max(-9, Math.min(9, (e.movementY || 0) * 0.55)); h.vx += Math.max(-25, Math.min(25, (e.movementX || 0) * 1.2)); } }
+  });
+  M.sway = dt => {
+    dt = Math.min(dt, 0.05); clock += dt;
+    sign.gust -= dt; if (sign.gust <= 0) { sign.gust = 2 + Math.random() * 2.5; sign.va += (Math.random() - 0.5) * 9; }
+    sign.va += (-sign.a * 7 - sign.va * 0.55 + Math.sin(clock * 1.25) * 9) * dt; sign.a += sign.va * dt;
+    sign.el.style.transform = 'rotate(' + Math.max(-5, Math.min(5, sign.a)).toFixed(2) + 'deg)';
+    hang.forEach((h, i) => {
+      h.gust -= dt; if (h.gust <= 0) { h.gust = 1.2 + Math.random() * 2.2; h.va += (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 26); h.vy += (Math.random() - 0.3) * 40; }
+      const breeze = Math.sin(clock * 2.1 + i * 1.9) * 34 + Math.sin(clock * 0.9 + i) * 18, restX = h.over ? 16 : 0;
+      h.va += (-h.a * 22 - h.va * 1.5 + breeze) * dt; h.a += h.va * dt;
+      h.vx += ((restX - h.x) * 70 - h.vx * 7 + Math.sin(clock * 1.6 + i * 2.4) * 280) * dt; h.x += h.vx * dt;
+      h.vy += (-h.y * 110 - h.vy * 6 + Math.sin(clock * 2.6 + i * 1.3) * 420) * dt; h.y += h.vy * dt;
+      const a = Math.max(-11, Math.min(11, h.a)), flutter = Math.max(-4, Math.min(4, h.va * 0.05)), tall = h.tag.offsetHeight;
+      h.tag.style.transform = 'translate(' + h.x.toFixed(1) + 'px,' + h.y.toFixed(1) + 'px) rotate(' + a.toFixed(2) + 'deg) skewX(' + flutter.toFixed(2) + 'deg)';
+      /* the string runs from a nail to the hole in the tag, sagging when slack and pulled straight when the tag tugs */
+      const nx = -40, ny = tall / 2 - 26, ex = 18 + h.x, ey = tall / 2 + h.y, sag = Math.max(2, 16 - h.x * 0.6 - h.y * 0.4), d = 'M' + nx + ' ' + ny + ' Q' + ((nx + ex) / 2 - h.vx * 0.04).toFixed(1) + ' ' + ((ny + ey) / 2 + sag).toFixed(1) + ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1);
+      h.path[0].setAttribute('d', d); h.path[1].setAttribute('d', d); h.nail.setAttribute('cx', nx); h.nail.setAttribute('cy', ny);
+    });
+  };
   function scene(i) {
     M.i = i % SCENES.length; M.t = 0; const s = SCENES[M.i];
     Object.assign(G.p, { x: s.from[0], y: s.from[1], z: s.from[2] }); Object.assign(G.v, { x: 0, y: 0, z: 0 });
@@ -64,7 +95,7 @@ root.DeepMenu = function (K) {
   M.hide = () => { M.on = false; body.classList.remove('menu'); $('how').hidden = true; };
   /* what your explorer is "pressing" while the picture plays */
   M.input = dt => {
-    M.t += dt; if (M.t > LENGTH) scene(M.i + 1);
+    M.sway(dt); M.t += dt; if (M.t > LENGTH) scene(M.i + 1);
     const s = SCENES[M.i], k = s.keys(M.t);
     $('fade').style.opacity = Math.max(0, 1 - M.t / 0.6, (M.t - (LENGTH - 0.6)) / 0.6);
     G.breath = 1; G.stamina = 1; if (s.shark) { G.shark.anger = 0; G.shark.mode = 'circle'; }
