@@ -108,12 +108,12 @@ function sculpt(fingers, thumb) {
     vert.set(key, v); return v;
   };
   return part(o => {
-    const quad = (a, b, c, d) => { if (a && b && c && d) for (const v of [a, b, c, a, c, d]) K.corner(o, v.p, v.n, v.c, [1, 1, 1], 0); };
+    const quad = (a, b, c, d, flip) => { if (a && b && c && d) for (const v of flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d]) K.corner(o, v.p, v.n, v.c, [1, 1, 1], 0); };
     for (let k = 1; k < N[2] - 1; k++) for (let j = 1; j < N[1] - 1; j++) for (let i = 1; i < N[0] - 1; i++) {
       const a = val[id(i, j, k)] < 0;
-      if (a !== (val[id(i + 1, j, k)] < 0)) quad(vertex(i, j - 1, k - 1), vertex(i, j, k - 1), vertex(i, j, k), vertex(i, j - 1, k));
-      if (a !== (val[id(i, j + 1, k)] < 0)) quad(vertex(i - 1, j, k - 1), vertex(i - 1, j, k), vertex(i, j, k), vertex(i, j, k - 1));
-      if (a !== (val[id(i, j, k + 1)] < 0)) quad(vertex(i - 1, j - 1, k), vertex(i, j - 1, k), vertex(i, j, k), vertex(i - 1, j, k));
+      if (a !== (val[id(i + 1, j, k)] < 0)) quad(vertex(i, j - 1, k - 1), vertex(i, j, k - 1), vertex(i, j, k), vertex(i, j - 1, k), !a);
+      if (a !== (val[id(i, j + 1, k)] < 0)) quad(vertex(i - 1, j, k - 1), vertex(i - 1, j, k), vertex(i, j, k), vertex(i, j, k - 1), !a);
+      if (a !== (val[id(i, j, k + 1)] < 0)) quad(vertex(i - 1, j - 1, k), vertex(i, j - 1, k), vertex(i, j, k), vertex(i - 1, j, k), !a);
     }
     /* the cuff, with its strap and buckle */
     tube(o, [0, -0.001, 0.046], [0, -0.001, 0.012], 0.046, 0.043, CUFF, null, 0, 24); tube(o, [0, -0.001, 0.03], [0, -0.001, 0.02], 0.0485, 0.0485, PAD, null, 0, 24); ball(o, [0, 0.047, 0.025], [0.014, 0.006, 0.011], [0.85, 0.88, 0.96], null, 0, 12, 8);
@@ -247,7 +247,7 @@ function want(i, t) {
   }
   if (G.state === 'rope') {
     const a = Math.sin(s) * d;
-    return [d * 0.088, -0.23 + d * 0.085 + a * 0.08, -0.315 - Math.max(0, a) * 0.02, -d, 0.04, -0.02, 0, 0.05, 1, a > 0.55 ? 0.6 : 1];
+    return [d * 0.114, -0.23 + d * 0.085 + a * 0.08, -0.374 - Math.max(0, a) * 0.015, -d * 0.45, 0, -0.89, d * 0.93, 0, 0.37, 1];
   }
   if (G.state === 'down') {          /* sprawled: hands out wide on the floor, then pushing you up */
     const up = smooth(1 - clamp((G.downT || 0) / 0.6, 0, 1));
@@ -319,8 +319,9 @@ function drawArms(C) {
       continue;
     }
     const h = hands[i];
+    const rope = G.state === 'rope' ? gripGlove(G.ropes[G.rope.at].vine ? 0.055 : 0.045) : null;
     const lift = G.state === 'swim' ? 0.02 : 0.095;          /* high enough to be on screen */
-    const fingers = dir([h[3], h[4], h[5]]), back = dir([h[6], h[7], h[8]]), bent = norm(back), held = i === 1 ? K.hold() : null, end = arm(at([d * 0.27, -0.46 + lift, 0.08]), at([h[0], h[1] + lift, h[2] - 0.07]), dir([d, -0.75, 0.1]), fingers, back, d, h[9], 1, null, held && held.grip ? gripGlove(held.wrap * held.mine) : null);
+    const fingers = dir([h[3], h[4], h[5]]), back = dir([h[6], h[7], h[8]]), bent = norm(back), held = i === 1 ? K.hold() : null, end = arm(at([d * 0.27, -0.46 + lift, 0.08]), at([h[0], h[1] + lift, h[2] - 0.07]), dir([d, -0.75, 0.1]), fingers, back, d, h[9], 1, null, rope || (held && held.grip ? gripGlove(held.wrap * held.mine) : null));
     const fw = norm(fingers), bk = norm(sub(bent, times(fw, dot(bent, fw))));
     palms[i] = { wrist: end, fingers: fw, back: bk };
   }

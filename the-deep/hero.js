@@ -210,7 +210,7 @@ function targets(s) {
     q.hipY = 0.66; q.lean = -0.1; q.twist = s.sway * 0.22; q.roll = s.sway * 0.1; q.head = 0.42; q.turn = -s.sway * 0.2; q.mouth = 'grit'; q.wide = s.stamina < 0.25 ? 1 : 0;
   } else if (s.mode === 'rope') {
     q.lean = 0.06; q.head = 0.3; q.mouth = 'grit';
-    for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * 0.05, 0.36 + d * 0.11 + sn * d * 0.11, -0.3], f: [-d, 0, -0.3], b: [0, 0, 1], curl: 1, pole: [d, -0.6, 0.2] }; F[i].p = [d * 0.05, 0.34 - d * 0.07 - sn * d * 0.14, -0.3]; F[i].pole = [d * 0.8, 0.3, -1]; }
+    for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * 0.13, 0.36 + d * 0.11 + sn * d * 0.11, -0.165], f: [-d * 0.37, 0, -0.93], b: [d * 0.95, 0, 0.3], curl: 1, pole: [d, -0.6, 0.2] }; F[i].p = [d * 0.05, 0.34 - d * 0.07 - sn * d * 0.14, -0.3]; F[i].pole = [d * 0.8, 0.3, -1]; }
   } else if (s.mode === 'swim') {
     const flat = Math.hypot(s.f, s.s), going = flat > 0.8 || Math.abs(s.vy) > 1.2;
     if (!going) { q.lean = -0.14; q.lift = 0.05; for (let i = 0; i < 2; i++) { const d = i ? 1 : -1, b = a * 1.3 + i * 3.14; H[i] = { p: [d * (0.55 + Math.cos(b) * 0.14), -0.03 + Math.sin(b * 2) * 0.03, -0.14 + Math.sin(b) * 0.17], f: [d * 0.5, 0, -1], b: [0, 1, 0], curl: 0.1, pole: [d * 0.4, -1, 0.4] }; F[i].p = [d * 0.22 + Math.sin(b) * 0.1, 0.24 + Math.cos(b) * 0.13, Math.sin(b * 1.0) * 0.2]; F[i].toe = [0, -0.7, -1]; } }
@@ -293,7 +293,7 @@ function drawPerson(who, s, dt) {
     const d = i ? 1 : -1, shoulder = at(chest, d * 0.205, 0.41, 0), h = hands[i];
     let wrist = at(chest, h.p[0], h.p[1] + 0.02, h.p[2]), fingers = dir(chest, h.f[0], h.f[1], h.f[2]), back = dir(chest, h.b[0], h.b[1], h.b[2]), curl = h.curl, pole = dir(chest, h.pole[0], h.pole[1], h.pole[2]);
     if (s.grips) { const g = s.grips[i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; wrist = [g.cur[0] + nn[0] * 0.05, g.cur[1] - 0.07, g.cur[2] + nn[2] * 0.05]; fingers = [-nn[0] * 0.4, 1, -nn[2] * 0.4]; back = nn; curl = g.t < 1 ? 0 : 0.65; pole = [tt[0] * d + nn[0] * 0.5, -0.6, tt[2] * d + nn[2] * 0.5]; }
-    J.wrists.push(moves.arm(shoulder, wrist, pole, fingers, back, d, curl, scale, set.look, i === 1 && q.holdHand && s.hold.grip ? moves.gripGlove(s.hold.wrap / scale) : null));
+    J.wrists.push(moves.arm(shoulder, wrist, pole, fingers, back, d, curl, scale, set.look, s.mode === 'rope' ? moves.gripGlove(0.05 / scale) : i === 1 && q.holdHand && s.hold.grip ? moves.gripGlove(s.hold.wrap / scale) : null));
   }
   for (let i = 0; i < 2; i++) {
     const d = i ? 1 : -1, hip = at(hips, d * 0.105, -0.035, 0), f = feet[i];

@@ -405,12 +405,12 @@ function sculpt(out, field, colour, lo, hi, C, glow) {
     }
     vert.set(key, v); return v;
   };
-  const quad = (a, b, c, d) => { if (a && b && c && d) for (const v of [a, b, c, a, c, d]) corner(out, v.p, v.n, v.c, WHITE1, glow || 0); };
+  const quad = (a, b, c, d, flip) => { if (a && b && c && d) for (const v of flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d]) corner(out, v.p, v.n, v.c, WHITE1, glow || 0); };
   for (let k = 1; k < N[2] - 1; k++) for (let j = 1; j < N[1] - 1; j++) for (let i = 1; i < N[0] - 1; i++) {
     const a = val[id(i, j, k)] < 0;
-    if (a !== (val[id(i + 1, j, k)] < 0)) quad(vertex(i, j - 1, k - 1), vertex(i, j, k - 1), vertex(i, j, k), vertex(i, j - 1, k));
-    if (a !== (val[id(i, j + 1, k)] < 0)) quad(vertex(i - 1, j, k - 1), vertex(i - 1, j, k), vertex(i, j, k), vertex(i, j, k - 1));
-    if (a !== (val[id(i, j, k + 1)] < 0)) quad(vertex(i - 1, j - 1, k), vertex(i, j - 1, k), vertex(i, j, k), vertex(i - 1, j, k));
+    if (a !== (val[id(i + 1, j, k)] < 0)) quad(vertex(i, j - 1, k - 1), vertex(i, j, k - 1), vertex(i, j, k), vertex(i, j - 1, k), !a);
+    if (a !== (val[id(i, j + 1, k)] < 0)) quad(vertex(i - 1, j, k - 1), vertex(i - 1, j, k), vertex(i, j, k), vertex(i, j, k - 1), !a);
+    if (a !== (val[id(i, j, k + 1)] < 0)) quad(vertex(i - 1, j - 1, k), vertex(i, j - 1, k), vertex(i, j, k), vertex(i - 1, j, k), !a);
   }
 }
 
@@ -612,7 +612,10 @@ function stream(data) {
   if (!bendy) { bendy = upload(data); bendy.buf = null; gl.bindVertexArray(bendy.vao); bendy.buf = gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); }
   gl.bindBuffer(gl.ARRAY_BUFFER, bendy.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW); bendy.count = data.length / 13; draw(bendy, ident());
 }
-function draw(mesh, model) { gl.uniformMatrix4fv(solid.u('uModel'), false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); }
+function draw(mesh, model) {
+  /* a mirrored thing (your right hand) winds the other way round: say so, or it is lit from the wrong side */
+  const m = model; gl.frontFace(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0 ? gl.CW : gl.CCW);
+  gl.uniformMatrix4fv(solid.u('uModel'), false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); }
 /* lying across your two palms, as you see it */
 const overhead = C => [C[12] - C[8] * 0.82 + C[4] * 0.46, C[13] - C[9] * 0.82 + C[5] * 0.46, C[14] - C[10] * 0.82 + C[6] * 0.46];
 /* the thing in your hands, as you see it */
@@ -704,7 +707,7 @@ function render(dt) {
   if (Math.abs(eye[1] - WATER) < 0.16) eye[1] = eye[1] >= WATER ? WATER + 0.16 : WATER - 0.16;
   if (shot) eye.splice(0, 3, shot.eye[0], shot.eye[1], shot.eye[2]);
   /* on a rope your face is beside it, not in it */
-  if (G.state === 'rope' && !outside) { eye[0] += Math.sin(cam.yaw) * 0.42; eye[2] += Math.cos(cam.yaw) * 0.42; }
+  if (G.state === 'rope' && !outside) { eye[0] += Math.sin(cam.yaw) * 0.55; eye[2] += Math.cos(cam.yaw) * 0.55; }
   cam.eye = eye;
   if (outside && !shot) {
     const flatDir = Math.cos(cam.pitch), flip = outside === 2 ? -1 : 1, d = [-Math.sin(cam.yaw) * flatDir * flip, Math.sin(cam.pitch) * flip, -Math.cos(cam.yaw) * flatDir * flip], from = [eye[0], eye[1] - 0.15, eye[2]]; let far = back;
@@ -749,7 +752,8 @@ function render(dt) {
   if (under) { gl.useProgram(rays.p); gl.uniformMatrix4fv(rays.u('uVP'), false, VP); gl.uniform1f(rays.u('uTime'), clock); gl.uniform3fv(rays.u('uEye'), eye); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(shafts.vao); gl.drawArrays(gl.TRIANGLES, 0, shafts.count); }
   if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(light_.vao); gl.drawArrays(gl.TRIANGLES, 0, light_.count); }
   gl.depthMask(true); gl.disable(gl.BLEND);
-  gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot) { moves.drawArms(camWorld); heldFirstPerson(camWorld); } gl.bindVertexArray(null);
+  /* your hands go on top of everything, except round a rope: there the far side of your fingers must hide behind it */
+  if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot) { moves.drawArms(camWorld); heldFirstPerson(camWorld); } gl.bindVertexArray(null);
   if (hush) hush.frequency.value = under ? 900 : 18000;
 }
 function hud() {
