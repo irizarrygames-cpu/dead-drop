@@ -164,6 +164,19 @@ function onCrumb(p, v) {
   }
   return false;
 }
+/* loose rock: it creaks when you walk under it, waits a moment, then comes down. One hit flattens you, two is the end */
+function rocks(G, dt) {
+  const p = G.p;
+  for (const q of way.traps) {
+    if (q.gone > 0) { q.gone -= dt; continue; }
+    if (q.t === 0) { if (Math.abs(p.x - q.x) < 1.2 && Math.abs(p.z - q.z) < 1.2 && p.y < q.y - 1.5 && p.y > q.floor - 2 && G.state !== 'dead') { q.t = 0.001; q.hit = false; q.fall = 0; G.events.push('creak'); } continue; }
+    q.t += dt; if (q.t < 0.8) continue;
+    q.fall = 12 * (q.t - 0.8) * (q.t - 0.8);
+    const tip = q.y - q.fall - 1;
+    if (!q.hit && G.state !== 'dead' && Math.hypot(p.x - q.x, p.z - q.z) < 1.05 && tip < p.y + 1.6 && tip > p.y - 0.6) { q.hit = true; G.events.push('crush'); hurt(G); }
+    if (tip <= q.floor) { q.gone = 14; q.t = 0; q.fall = 0; G.events.push('smash'); }
+  }
+}
 function crumbs(G, dt) {
   for (const q of way.crumbs) {
     if (q.gone > 0) { q.gone -= dt; if (q.gone <= 0) { q.t = 0; G.events.push('mended'); } }
@@ -222,7 +235,7 @@ function step(G, inp, dt) {
   const n = Math.max(1, Math.ceil(dt / (1 / 90))), h = dt / n, jumpHit = inp.jump && !G.jumpWas, grabHit = inp.grab && !G.grabWas;
   G.jumpWas = !!inp.jump; G.grabWas = !!inp.grab;
   for (let i = 0; i < n; i++) sub(G, inp, h, i === 0 && jumpHit, i === 0 && grabHit);
-  if (way) { crumbs(G, dt); descend(G); }
+  if (way) { crumbs(G, dt); rocks(G, dt); descend(G); }
   if (!G.netShark && (!way || G.lair)) shark(G, dt);          /* in a friend's room the host's shark is the real one */
 }
 /* a campfire you reach is where you wake up next; the gold at the bottom is the end */
@@ -234,6 +247,7 @@ function descend(G) {
   for (const f of way.fires) if (f.y < (G.camp ? G.camp.y - 3 : 1e9) && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < 3.2) { G.camp = { x: f.x + 1.2, y: f.y + 0.2, z: f.z }; G.events.push('camp'); }
   if (!G.won && Math.hypot(p.x - way.goal.x, p.y - way.goal.y, p.z - way.goal.z) < 3) { G.won = true; G.events.push('won'); }
   if (p.y < way.BOTTOM - 40) die(G);
+  else if (way.deadly(p.x, p.y, p.z)) { const q = way.roomAt(p.x, p.y, p.z); G.events.push(q.hazard.kind === 'lava' ? 'burnt' : 'spiked'); die(G); }
 }
 /* one bite is the end of you */
 function die(G) { if (G.state === 'dead') return; G.hurt = false; G.state = 'dead'; G.deadT = 3.4; G.stamina = 0; G.v.x *= 0.2; G.v.z *= 0.2; G.v.y = -0.4; G.events.push('chomp'); G.events.push('dead'); }
@@ -352,7 +366,8 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (inp.crouch && !G.crouched && grounded && Math.hypot(v.x, v.z) > 5) { G.slide = 0.75; const l = Math.hypot(v.x, v.z); v.x *= 8.5 / l; v.z *= 8.5 / l; G.events.push('slide'); }
   G.crouched = !!inp.crouch; G.slide = grounded ? Math.max(0, (G.slide || 0) - dt) : 0; if (!inp.crouch) G.slide = 0;
   const speed = (inp.crouch ? 1.9 : inp.run && G.stamina > 0.02 ? 6.6 : 4.1) * (wading ? 0.6 : 1) * load;
-  const accel = G.slide > 0 ? 1.3 : grounded ? 14 : 4, ease = 1 - Math.exp(-accel * dt);
+  const accel = G.slide > 0 ? 1.3 : grounded ? (way && way.slickAt(p.x, p.y, p.z) ? 2.6 : 14) : 4,          /* ice: hard to start, harder to stop */
+     ease = 1 - Math.exp(-accel * dt);
   if (moving || grounded) { v.x += (wx * speed - v.x) * ease; v.z += (wz * speed - v.z) * ease; }
   if (moving) turnTo(Math.atan2(-wx, -wz));
   if (grounded && inp.run && moving) G.stamina = Math.max(0, G.stamina - dt * 0.13); else if (grounded) G.stamina = Math.min(1, G.stamina + dt * 0.3);
@@ -365,6 +380,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   const c = collide(G);
   if (way && G.state !== 'walk' && v.y < -26) v.y = -26;
   if (c.ground && v.y <= 0.5) {
+    if (way && !grounded && fallSpeed < -24) { G.events.push('splat'); die(G); return; }          /* nobody gets up from that */
     if (way && !grounded && fallSpeed < -17.5) { hurt(G); G.events.push('splat'); G.state = 'walk'; v.x *= 0.2; v.z *= 0.2; v.y = -1.5; return; }
     if (!grounded && fallSpeed < -14) { G.state = 'down'; G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
     else { if (!grounded && fallSpeed < -9) G.events.push('land'); G.state = 'walk'; }

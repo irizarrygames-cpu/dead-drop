@@ -4,8 +4,11 @@
    of daylight) and filled with animals. Built a little at a time as you get near, and thrown away when you are past. */
 (function (root) {
 root.DeepGarden = function (K) {
-const { ball, tube, tri, part, upload, uploadPlants, strip, free, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, clamp, mix, smooth, rockColour, lightIn, life } = K;
-const W = [1, 1, 1], BLACK = [0.04, 0.03, 0.07], PHONE = matchMedia('(pointer: coarse)').matches, FEW = PHONE ? 0.55 : 1;
+const { ball: ball_, tube: tube_, tri, part, upload, uploadPlants, strip, free, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, clamp, mix, smooth, rockColour, lightIn, life } = K;
+const lean = n => Math.max(4, Math.round(n * 0.72));
+const ball = (o, at, rad, col, l, glow, seg, rows, lump) => ball_(o, at, rad, col, l, glow, lean(seg || 14), lean(rows || 10), lump);
+const tube = (o, a, b, r0, r1, col, l, glow, seg) => tube_(o, a, b, r0, r1, col, l, glow, lean(seg || 10));
+const W = [1, 1, 1], BLACK = [0.04, 0.03, 0.07], PHONE = matchMedia('(pointer: coarse)').matches, FEW = PHONE ? 0.45 : 0.75;
 let way = null; const zones = new Map();
 const maker = s => { let n = s % 2147483646 + 1; return () => (n = (n * 16807) % 2147483647) / 2147483647; };
 
@@ -27,6 +30,7 @@ function zone(i) {
   z.paths = way.tunnels.filter(t => t.room === i); z.lamps = [];
   { let gone = 0; for (const t of z.paths) { const len = Math.hypot(t.bx - t.ax, t.bz - t.az); for (let d = 0; d < len; d += 1, gone++) { if (gone % 7 !== 3) continue; const k = d / len, side = gone % 14 < 7 ? 1 : -1, x = t.ax + (t.bx - t.ax) * k - (t.bz - t.az) / len * side * t.r * 0.62, zz = t.az + (t.bz - t.az) * k + (t.bx - t.ax) / len * side * t.r * 0.62, y = floorAt(x, zz, t.ay + (t.by - t.ay) * k + 2.4); if (y === null) continue; const c = gone % 3 ? [1, 0.6, 0.22] : [0.35, 0.95, 0.85]; z.lamps.push({ x, y, z: zz, c }); z.glows.push({ p: [x, y + 0.9, zz], c: c.map(v => v * 0.55), r: 5.5 }); } } }
   if (r.pocket) { const q = r.pocket, lx = q.loot.x - q.x, lz = q.loot.z - q.z, n = Math.hypot(lx, lz) || 1; for (const [a, b, c] of [[1, 2.1, [0.35, 0.95, 0.85]], [1.6, -2.1, [1, 0.6, 0.22]], [3.2, 0.9, [0.9, 0.55, 1]]]) { const x = q.x + lx / n * a - lz / n * b, zz = q.z + lz / n * a + lx / n * b, y = floorAt(x, zz, r.L + 3.2); if (y === null) continue; z.lamps.push({ x, y, z: zz, c }); z.glows.push({ p: [x, y + 0.9, zz], c: c.map(v => v * 0.6), r: 6 }); } }          /* a little light round what was left there */
+  if (r.theme === 'lava') for (let n = 0; n < 10; n++) { const [x, zz] = spot(r, rnd, 0, 0.7); z.glows.push({ p: [x, r.L + 0.4, zz], c: [0.9, 0.28, 0.05], r: 8 }); }
   zones.set(i, z); return z;
 }
 /* how the light falls in this chamber, for the rock being carved and the things put on it */
@@ -34,10 +38,10 @@ const light = (z, p, n, ao) => lightIn(p, n, ao === undefined ? 1 : ao, z.r, z.g
 
 /* ---------- dressing a chamber, a bit per frame ---------- */
 function* dress(z) {
-  const r = z.r, L = r.L, rnd = z.rnd, FEW_ = FEW * clamp(r.rx * r.rz / 570, 0.55, 2), lit = (p, ao) => light(z, p, [0, 1, 0], ao);
+  const r = z.r, L = r.L, rnd = z.rnd, T = r.theme, look = r.look, FEW_ = FEW * clamp(r.rx * r.rz / 570, 0.55, 2), wetRoom = !r.hazard, GREEN = look.green, lit = (p, ao) => light(z, p, [0, 1, 0], ao);
   const rocks = [], tufts = [];
   let out = [];
-  const flush = () => { if (out.length) rocks.push(upload(out)); out = []; };
+  const flush = () => { if (out.length) rocks.push(upload(out)); out.length = 0; };          /* the same list, emptied: others are holding it */
   const green = [];
   const flushG = () => { if (green.length) tufts.push(uploadPlants(green)); green.length = 0; };
 
@@ -63,13 +67,29 @@ function* dress(z) {
   for (let i = 0; i < 150 * FEW_; i++) {
     const [x, zz] = spot(r, rnd, 0, 0.95); if (Math.hypot(x - r.sky.x, zz - r.sky.z) < 5) continue;
     const y = roofAt(x, zz, L + 8); if (y === null) continue; const len = 0.5 + rnd() * rnd() * 3.2;
-    tube(out, [x, y + 0.3, zz], [x + (rnd() - 0.5) * 0.2, y - len, zz + (rnd() - 0.5) * 0.2], 0.2 + len * 0.12, 0.02, rockColour([x, y - 1, zz], [0, -1, 0], L, r.sky), light(z, [x, y - len * 0.6, zz], [0, -0.3, 0.95], 0.85), 0, 11);
+    tube(out, [x, y + 0.3, zz], [x + (rnd() - 0.5) * 0.2, y - len, zz + (rnd() - 0.5) * 0.2], 0.2 + len * 0.12, 0.02, rockColour([x, y - 1, zz], [0, -1, 0], L, r.sky, look), light(z, [x, y - len * 0.6, zz], [0, -0.3, 0.95], 0.85), 0, 11);
     if (i % 8 === 7) { flush(); yield; }
+  }
+  /* handholds up every cliff, so you can see at a glance where you can climb: pale knobs, and a tuft here and there */
+  for (const w of r.walls) {
+    for (const face of [-1, 1]) {
+      let n = 0;
+      for (let v = -r.rz * 0.75; v <= r.rz * 0.75; v += 2.3) {
+        for (let y = L + 2; y < L + 1 + w.h; y += 0.85, n++) {
+          const off = (noise(v * 0.13, w.seed, 1) - 0.5) * 3.2, vv = v + Math.sin(n * 2.4) * 0.55, [x, zz] = r.at(w.u + off + face * (w.T + 4.6), vv);
+          if (sdf(x, y, zz) < 0.3) continue;
+          const dx = -face * r.c, dz = -face * r.s, t = cast(x, y, zz, dx, 0, dz, 5.5); if (t < 0) continue;
+          const px = x + dx * t, pz = zz + dz * t, col = n % 7 === 3 ? [0.42, 0.66, 0.24] : [1, 0.93, 0.74];
+          ball_(out, [px - dx * 0.03, y, pz - dz * 0.03], n % 7 === 3 ? [0.2, 0.09, 0.2] : [0.14, 0.075, 0.14], col, lit([px - dx * 0.3, y, pz - dz * 0.3], 0.95), 0.18, 7, 5, 0.3);
+        }
+        flush(); yield;
+      }
+    }
   }
   /* pebbles and boulders */
   for (let i = 0; i < 190 * FEW_; i++) {
     const [x, zz] = spot(r, rnd, 0, 0.95), y = floorAt(x, zz, L + 5); if (y === null) continue;
-    const s = 0.08 + rnd() * rnd() * 0.42; ball(out, [x, y + s * 0.25, zz], [s, s * 0.7, s * (0.8 + rnd() * 0.5)], rockColour([x, y + 0.4, zz], [1, 0, 0], L, r.sky), lit([x, y + 0.6, zz], 0.85), 0, 12, 9, 0.22);
+    const s = 0.08 + rnd() * rnd() * 0.42; ball(out, [x, y + s * 0.25, zz], [s, s * 0.7, s * (0.8 + rnd() * 0.5)], rockColour([x, y + 0.4, zz], [1, 0, 0], L, r.sky, look), lit([x, y + 0.6, zz], 0.85), 0, 12, 9, 0.22);
     if (i % 12 === 11) { flush(); yield; }
   }
   flush();
@@ -85,7 +105,7 @@ function* dress(z) {
   }
   /* coral on the lake bed */
   const CORAL = [[1, 0.42, 0.45], [1, 0.62, 0.15], [0.72, 0.4, 0.95], [0.2, 0.85, 0.75], [1, 0.85, 0.3]];
-  for (let n = 0; n < 90 * FEW_; n++) {
+  for (let n = 0; wetRoom && n < 90 * FEW_; n++) {
     const [x, zz] = spot(r, rnd, 1, 0.85), y = floorAt(x, zz, L - 2); if (y === null || y > L - 3) continue;
     const col = CORAL[n % 5], l = [0.85, 1.05, 1.2], kind = n % 3;
     if (kind === 0) { const grow = (p, dir, len, rad, d) => { const q = [p[0] + dir[0] * len, p[1] + dir[1] * len, p[2] + dir[2] * len]; tube(out, p, q, rad, rad * 0.78, col, l, 0.14, 7); if (d > 0) for (let b = 0; b < 2; b++) grow(q, norm([dir[0] + (rnd() - 0.5) * 1.5, 1, dir[2] + (rnd() - 0.5) * 1.5]), len * 0.75, rad * 0.75, d - 1); }; grow([x, y - 0.1, zz], [0, 1, 0], 0.45, 0.11, 2); }
@@ -111,7 +131,7 @@ function* dress(z) {
     for (let i = 0; i < 6; i++) { const A = at(i / 6, -1), B = at(i / 6, 1), C = at((i + 1) / 6, 1), D = at((i + 1) / 6, -1); for (const q of [A, B, C, A, C, D]) push(q[0], q[1], q[2], n, col, 0.72 + q[3] * 0.62, l, base); }
   };
   /* grass, flowers and lake weed */
-  for (let i = 0; i < 850 * FEW_; i++) {
+  for (let i = 0; i < 850 * FEW_ * GREEN; i++) {
     const wet = i % 3 === 0, [x, zz] = spot(r, rnd, wet ? 1 : -1, 0.96), y = floorAt(x, zz, wet ? L - 0.6 : L + 6); if (y === null) continue;
     if (probe(x, y + 0.05, zz).ny < 0.7) continue;
     const under = y < L - 1; if (!under && y < L + 0.3) continue;
@@ -121,14 +141,14 @@ function* dress(z) {
     if (i % 25 === 24) { flushG(); yield; }
   }
   /* ferns and big leafy plants */
-  for (let n = 0; n < 170 * FEW_; n++) {
+  for (let n = 0; n < 170 * FEW_ * GREEN; n++) {
     const [x, zz] = spot(r, rnd, -1, 0.97), y = floorAt(x, zz, L + 8); if (y === null || y < L + 0.4 || probe(x, y + 0.05, zz).ny < 0.65) continue;
     const l = lit([x, y + 0.4, zz], 0.95), col = n % 3 ? [0.2, 0.55, 0.22] : [0.5, 0.66, 0.16], s = 0.4 + rnd() * (n % 11 === 0 ? 1.3 : 0.6);
     for (let k = 0; k < 7; k++) leaf(y, 0, x, zz, k * 0.9 + n, s, s * 0.13, s * 0.62, col, l);
     if (n % 8 === 7) { flushG(); yield; }
   }
   /* vines hanging from the roof, growing out of the rock */
-  for (let n = 0; n < 110 * FEW_; n++) {
+  for (let n = 0; n < 110 * FEW_ * Math.min(1, GREEN + 0.05); n++) {
     const lip = n < 26, a = rnd() * 6.2832, q = lip ? [r.sky.x + Math.cos(a) * (2.5 + rnd() * 2.5), r.sky.z + Math.sin(a) * (2.5 + rnd() * 2.5)] : spot(r, rnd, 0, 0.95);
     const top = roofAt(q[0], q[1], L + 9); if (top === null) continue;
     const roof = top + 0.25, len = lip ? 2 + rnd() * 6 : 1 + rnd() * 4, l = lit([q[0], roof - 1.5, q[1]], 0.9), col = n % 3 ? [0.26, 0.5, 0.14] : [0.4, 0.62, 0.16];
@@ -136,22 +156,22 @@ function* dress(z) {
     if (n % 5 === 4) { flushG(); yield; }
   }
   /* kelp forest */
-  for (let n = 0; n < 70 * FEW_; n++) {
+  for (let n = 0; wetRoom && n < 70 * FEW_; n++) {
     const [x, zz] = spot(r, rnd, 1, 0.92), y = floorAt(x, zz, L - 1.5); if (y === null || y > L - 3) continue;
     const top = Math.min(1.5 + rnd() * 5, L - y - 0.8), l = lit([x, y + 1, zz], 1), col = n % 4 ? [0.3, 0.55, 0.14] : [0.66, 0.5, 0.12];
     for (let h = 0; h < top; h += 0.22) { const sx = Math.sin(h * 1.7 + n) * 0.1, sz = Math.cos(h * 1.3 + n) * 0.1; leaf(y, h, x + sx, zz + sz, n + h * 9, 0.34, 0.07, 0.14, col, l); leaf(y, h, x + sx, zz + sz, n, 0.05, 0.02, 0.25, col, l); }
     if (n % 4 === 3) { flushG(); yield; }
   }
   /* anemones */
-  for (let n = 0; n < 30 * FEW_; n++) { const [x, zz] = spot(r, rnd, 1, 0.8), y = floorAt(x, zz, L - 1.5); if (y === null || y > L - 3) continue; const col = n % 2 ? [1, 0.4, 0.66] : [0.45, 0.9, 0.55]; for (let k = 0; k < 16; k++) leaf(y, 0, x + Math.cos(k * 2.4) * 0.06, zz + Math.sin(k * 2.4) * 0.06, k * 2.4, 0.2 + rnd() * 0.14, 0.022, 0.36, col, [1, 1.15, 1.25]); }
+  for (let n = 0; wetRoom && n < 30 * FEW_; n++) { const [x, zz] = spot(r, rnd, 1, 0.8), y = floorAt(x, zz, L - 1.5); if (y === null || y > L - 3) continue; const col = n % 2 ? [1, 0.4, 0.66] : [0.45, 0.9, 0.55]; for (let k = 0; k < 16; k++) leaf(y, 0, x + Math.cos(k * 2.4) * 0.06, zz + Math.sin(k * 2.4) * 0.06, k * 2.4, 0.2 + rnd() * 0.14, 0.022, 0.36, col, [1, 1.15, 1.25]); }
   /* lily pads with flowers, riding the lake, and reeds along the shore */
-  for (let n = 0; n < 34 * FEW_; n++) {
+  for (let n = 0; wetRoom && !look.ice && n < 34 * FEW_; n++) {
     const [x, zz] = spot(r, rnd, 1, 0.8); if (sdf(x, L - 0.5, zz) < 0.6 || sdf(x, L + 0.4, zz) < 0.4) continue;
     const s = 0.28 + rnd() * 0.3, a0 = rnd() * 6.28, col = [0.3, 0.62, 0.2], l = lit([x, L + 0.3, zz], 1);
     for (let k = 0; k < 9; k++) { const a = a0 + k * 0.62, b = a + 0.64; for (const [px, pz] of [[0, 0], [Math.cos(a) * s, Math.sin(a) * s], [Math.cos(b) * s, Math.sin(b) * s]]) push(x + px, 0.075, zz + pz, [0, 1, 0], col, px || pz ? 1.15 : 0.8, l, L); }
     if (n % 4 === 0) for (let k = 0; k < 7; k++) leaf(L, 0.08, x, zz, k * 0.9, 0.17, 0.05, 0.11, [1, 0.62, 0.8], l);
   }
-  for (let n = 0, got = 0; n < 500 && got < 40 * FEW_; n++) {
+  for (let n = 0, got = 0; n < 500 && wetRoom && got < 40 * FEW_; n++) {
     const [x, zz] = spot(r, rnd, 0, 0.9), y = floorAt(x, zz, L + 3); if (y === null || Math.abs(y - L + 0.15) > 0.55) continue; got++;
     const l = lit([x, L + 0.5, zz], 1);
     for (let k = 0; k < 5; k++) { const px = x + (rnd() - 0.5) * 0.5, pz = zz + (rnd() - 0.5) * 0.5, h = 0.7 + rnd() * 0.9; blade(px, y - 0.05, pz, h, 0.035, [0.45, 0.6, 0.2], l, rnd() * 6); if (k < 2) for (let j = 0; j < 6; j++) { const a = j * 1.047, b = a + 1.047; for (const [ox, oh, oz] of [[Math.cos(a) * 0.045, h * 0.62, Math.sin(a) * 0.045], [Math.cos(b) * 0.045, h * 0.62, Math.sin(b) * 0.045], [Math.cos(b) * 0.045, h * 0.86, Math.sin(b) * 0.045], [Math.cos(a) * 0.045, h * 0.62, Math.sin(a) * 0.045], [Math.cos(b) * 0.045, h * 0.86, Math.sin(b) * 0.045], [Math.cos(a) * 0.045, h * 0.86, Math.sin(a) * 0.045]]) push(px + ox, oh, pz + oz, [Math.cos(a), 0, Math.sin(a)], [0.5, 0.3, 0.16], 1, l, y - 0.05); } }
@@ -166,7 +186,7 @@ function* dress(z) {
     for (let d = 0; d < len; d += 1.1) {
       const k = d / len, off = (rnd() * 2 - 1) * t.r * 0.8, x = t.ax + (t.bx - t.ax) * k - (t.bz - t.az) / len * off, zz = t.az + (t.bz - t.az) * k + (t.bx - t.ax) / len * off, deck = t.ay + (t.by - t.ay) * k, y = floorAt(x, zz, deck + 2);
       if (y === null || y < deck - 3) continue;
-      const s = 0.07 + rnd() * rnd() * 0.25; ball(out, [x + 0.3, y + s * 0.2, zz], [s, s * 0.7, s], rockColour([x, y + 0.4, zz], [1, 0, 0], L, r.sky), lit([x, y + 0.6, zz], 0.85), 0, 9, 7, 0.22);
+      const s = 0.07 + rnd() * rnd() * 0.25; ball(out, [x + 0.3, y + s * 0.2, zz], [s, s * 0.7, s], rockColour([x, y + 0.4, zz], [1, 0, 0], L, r.sky, look), lit([x, y + 0.6, zz], 0.85), 0, 9, 7, 0.22);
       if (Math.abs(off) > t.r * 0.3) { const l = lit([x, y + 0.3, zz], 0.95), col = rnd() < 0.5 ? [0.36, 0.62, 0.2] : [0.2, 0.55, 0.4]; for (let j = 0; j < 6; j++) blade(x + (rnd() - 0.5) * 0.5, y - 0.05, zz + (rnd() - 0.5) * 0.5, 0.2 + rnd() * 0.45, 0.045, col, l, rnd() * 6.28); }
       const top = roofAt(x, zz, y + 1.5);
       if (top !== null && rnd() < 0.35) { const roof = top + 0.2, long_ = 0.6 + rnd() * 1.6, l = lit([x, roof - 1, zz], 0.9); for (let h = 0; h < long_; h += 0.18) { leaf(roof, -h, x, zz, h * 7, 0.04, 0.028, -0.19, [0.26, 0.5, 0.14], l); leaf(roof, -h, x, zz, h * 13 + d, 0.18, 0.055, -0.07, [0.4, 0.62, 0.16], l); } }
@@ -177,7 +197,7 @@ function* dress(z) {
   const wat = [], S = 0.75, R = Math.ceil(Math.max(r.rx, r.rz)) + 1;
   const at = (x, zz) => [x, L, zz, Math.max(0, sdf(x, L - 0.05, zz))], raw = (x, zz) => sdf(x, L - 0.05, zz);
   let row = 0;
-  for (let x = r.x - R; x < r.x + R; x += S) {
+  if (wetRoom) for (let x = r.x - R; x < r.x + R; x += S) {
     for (let zz = r.z - R; zz < r.z + R; zz += S) {
       const dx = x - r.x, dz = zz - r.z, u = dx * r.c + dz * r.s, v = -dx * r.s + dz * r.c; if ((u / r.rx) ** 2 + (v / r.rz) ** 2 > 1.05) continue;
       if (raw(x, zz) < -0.5 && raw(x + S, zz) < -0.5 && raw(x + S, zz + S) < -0.5 && raw(x, zz + S) < -0.5) continue;
@@ -186,7 +206,7 @@ function* dress(z) {
     }
     if (++row % 6 === 0) yield;
   }
-  for (let n = 0; n < 60 && z.puddles.length < 14; n++) {
+  for (let n = 0; wetRoom && !look.ice && n < 60 && z.puddles.length < 14; n++) {
     const [x, zz] = spot(r, rnd, -1, 0.85), y = floorAt(x, zz, L + 6); if (y === null || y < L + 0.45 || probe(x, y + 0.05, zz).ny < 0.85) continue;
     const s = 0.6 + rnd() * 1.1, rings = 3, seg = 14, pts = [];
     for (let j = 0; j <= rings; j++) for (let k = 0; k < seg; k++) { const a = k / seg * 6.2832, rad = s * j / rings * (0.75 + 0.35 * noise(Math.cos(a) * 2 + n, 4, Math.sin(a) * 2)), px = x + Math.cos(a) * rad, pz = zz + Math.sin(a) * rad, fy = floorAt(px, pz, y + 0.8); pts.push([px, (fy === null || Math.abs(fy - y) > 0.5 ? y - 0.3 : fy) + 0.05, pz, -1 - j / rings]); }
@@ -195,10 +215,21 @@ function* dress(z) {
     z.puddles.push({ x, y, z: zz, r: s, roof: roof === null ? y + 14 : roof - 0.1, t: rnd() * 4 });
     yield;
   }
+  if (T === 'lava') {          /* a sheet of it across the whole floor */
+    const y = L - 1, s = 1.4;
+    for (let x = r.x - R; x < r.x + R; x += s) for (let zz = r.z - R; zz < r.z + R; zz += s) { const dx = x - r.x, dz = zz - r.z, u = dx * r.c + dz * r.s, v = -dx * r.s + dz * r.c; if ((u / r.rx) ** 2 + (v / r.rz) ** 2 > 1.1) continue; for (const [a, b] of [[0, 0], [s, 0], [s, s], [0, 0], [s, s], [0, s]]) wat.push(x + a, y, zz + b, -10); }
+    yield;
+  }
   if (wat.length) z.water = strip(wat, [3, 1]);
+  if (T === 'chasm') {          /* a forest of spikes at the bottom */
+    for (let n = 0; n < 420 * FEW_; n++) { const [x, zz] = spot(r, rnd, 0, 0.98), y = floorAt(x, zz, L - 5); if (y === null) continue; const h = 0.8 + rnd() * 1.6; tube(out, [x, y - 0.2, zz], [x + (rnd() - 0.5) * 0.3, y + h, zz + (rnd() - 0.5) * 0.3], 0.16 + rnd() * 0.14, 0.01, [0.86, 0.8, 0.72], lit([x, y + h, zz], 0.9), 0.12, 6); if (n % 30 === 29) { flush(); yield; } }
+    flush();
+  }
+  yield* things(z, out, flush, lit);
+  flush();
 
   /* a waterfall out of the roof into the lake */
-  for (let n = 0; n < 40 && !z.fall; n++) {
+  for (let n = 0; wetRoom && n < 40 && !z.fall; n++) {
     const [x, zz] = spot(r, rnd, 1, 0.75); if (sdf(x, L + 0.5, zz) < 1.5 || sdf(x, L - 1, zz) < 0.5) continue;
     const top = roofAt(x, zz, L + 1); if (top === null || top < L + 8) continue;
     const data = []; const N = 30, Sg = 12, pt = (i, j, rad) => { const k = i / N, a = j / Sg * 6.2832, wide = rad * (0.6 + k * 0.7); return [x + Math.cos(a) * wide + Math.sin(k * 9) * 0.06, mix(top + 0.6, L, k), zz + Math.sin(a) * wide, j / Sg * 3 + rad * 7, k]; };
@@ -211,12 +242,44 @@ function* dress(z) {
     z.beam = strip(beam, [3, 1]);
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, b = (i + 1) / 16 * 6.2832; tri(out, [r.sky.x, top - 0.05, r.sky.z], [r.sky.x + Math.cos(a) * 2.4, top - 0.1, r.sky.z + Math.sin(a) * 2.4], [r.sky.x + Math.cos(b) * 2.4, top - 0.1, r.sky.z + Math.sin(b) * 2.4], [0.72, 0.88, 1], W, 1); }
     flush();
-    const sh = []; for (let n = 0; n < 12; n++) { const [x, zz] = spot(r, rnd, 1, 0.7), w = 0.4 + (n % 3) * 0.3; for (const [dx, dz] of [[w, 0], [0, w]]) { const t0 = [x - dx, L - 0.1, zz - dz, 0.05], t1 = [x + dx, L - 0.1, zz + dz, 0.05], b0 = [x - dx * 2 + 1.6, L - 8.5, zz - dz * 2, 0], b1 = [x + dx * 2 + 1.6, L - 8.5, zz + dz * 2, 0]; for (const q of [t0, t1, b1, t0, b1, b0]) sh.push(...q); } }
-    z.shafts = strip(sh, [3, 1]); }
+    const sh = []; for (let n = 0; wetRoom && n < 12; n++) { const [x, zz] = spot(r, rnd, 1, 0.7), w = 0.4 + (n % 3) * 0.3; for (const [dx, dz] of [[w, 0], [0, w]]) { const t0 = [x - dx, L - 0.1, zz - dz, 0.05], t1 = [x + dx, L - 0.1, zz + dz, 0.05], b0 = [x - dx * 2 + 1.6, L - 8.5, zz - dz * 2, 0], b1 = [x + dx * 2 + 1.6, L - 8.5, zz + dz * 2, 0]; for (const q of [t0, t1, b1, t0, b1, b0]) sh.push(...q); } }
+    z.shafts = sh.length ? strip(sh, [3, 1]) : null; }
   z.solid = rocks; z.plants = tufts;
   yield;
   z.critters = animals(z);
   z.done = true;
+}
+
+/* what makes each cavern its own: big things, standing on the floor or hanging from the roof */
+function* things(z, out, flush, lit) {
+  const r = z.r, L = r.L, rnd = z.rnd, look = r.look, kind = look.thing; if (kind === 'none') return;
+  const many = n => Math.round(n * 1.6 * clamp(r.rx * r.rz / 570, 0.6, 1.8) * (PHONE ? 0.5 : 1));
+  const pick = (a, b) => a + rnd() * (b - a), one = list => list[Math.floor(rnd() * list.length)];
+  /* a spot on solid ground above the water (or on the roof) */
+  const ground = side => { for (let k = 0; k < 14; k++) { const [x, zz] = spot(r, rnd, r.stones ? 0 : side, 0.9), y = floorAt(x, zz, L + 6); if (y !== null && y > L + 0.3) return [x, y, zz]; } return null; };
+  const roof = () => { const [x, zz] = spot(r, rnd, 0, 0.9), y = roofAt(x, zz, L + 8); return y === null ? null : [x, y, zz]; };
+  const put = function* (count, side, make) { for (let n = 0; n < count; n++) { const p = ground(side); if (!p) continue; make(p[0], p[1], p[2], n); if (n % 3 === 2) { flush(); yield; } } };
+  const hang = function* (count, make) { for (let n = 0; n < count; n++) { const p = roof(); if (!p) continue; make(p[0], p[1], p[2], n); if (n % 4 === 3) { flush(); yield; } } };
+  const L_ = (x, y, zz) => lit([x, y, zz], 0.95), bone = [0.95, 0.92, 0.8], wood = [0.5, 0.33, 0.18];
+  const spear = (x, y, zz, len, thick, col, glow) => { for (let k = 0; k < 3; k++) { const a = k * 2.1 + x, d = k * 0.3, s = len * (1 - k * 0.3); tube(out, [x + Math.cos(a) * d, y - Math.sign(len) * 0.25, zz + Math.sin(a) * d], [x + Math.cos(a) * d * 2.2, y + s, zz + Math.sin(a) * d * 2.2], Math.abs(s) * thick + 0.05, 0.02, col, W, glow, 6); } };
+  const line = (pts, rad, col, l, glow) => { for (let i = 1; i < pts.length; i++) tube(out, pts[i - 1], pts[i], rad, rad * 0.85, col, l, glow || 0, 7); };
+
+  if (kind === 'mushrooms') yield* put(many(20), -1, (x, y, zz, n) => { const h = pick(1.8, 6.5), cap = [[1, 0.36, 0.3], [0.72, 0.42, 1], [0.3, 0.85, 0.95], [1, 0.66, 0.18]][n % 4]; tube(out, [x, y - 0.2, zz], [x + 0.2, y + h, zz], h * 0.075, h * 0.05, [0.95, 0.9, 0.8], L_(x, y + h * 0.5, zz), 0.12, 12); ball(out, [x + 0.2, y + h, zz], [h * 0.36, h * 0.15, h * 0.36], cap, W, 0.45, 24, 14); for (let k = 0; k < 7; k++) ball(out, [x + 0.2 + Math.cos(k * 0.9) * h * 0.23, y + h * 1.11, zz + Math.sin(k * 0.9) * h * 0.23], [h * 0.04, h * 0.025, h * 0.04], [1, 0.95, 0.85], W, 0.7, 8, 6); });
+  else if (kind === 'crystals') { const gem = () => look.gem || one([[0.55, 0.9, 1], [0.86, 0.55, 1], [1, 0.6, 0.85]]); yield* put(many(26), 0, (x, y, zz) => spear(x, y, zz, pick(1, 6), 0.09, gem(), 0.72)); yield* hang(many(16), (x, y, zz) => spear(x, y, zz, -pick(0.8, 4), 0.09, gem(), 0.72)); }
+  else if (kind === 'icicles') { yield* hang(many(70), (x, y, zz) => spear(x, y, zz, -pick(0.6, 4.5), 0.06, [0.8, 0.93, 1.08], 0.35)); yield* put(many(18), 0, (x, y, zz) => spear(x, y, zz, pick(0.6, 3), 0.14, [0.74, 0.9, 1.05], 0.3)); }
+  else if (kind === 'salt') { yield* put(many(34), 0, (x, y, zz) => { for (let k = 0; k < 4; k++) { const s = pick(0.25, 1.1), px = x + pick(-0.6, 0.6), pz = zz + pick(-0.6, 0.6); ball(out, [px, y + s * 0.6, pz], [s * 0.7, s, s * 0.7], k % 2 ? [1, 0.98, 0.96] : [1, 0.82, 0.8], L_(px, y + 1, pz), 0.3, 5, 3, 0.3); } }); yield* hang(many(30), (x, y, zz) => spear(x, y, zz, -pick(0.5, 2.4), 0.07, [1, 0.96, 0.95], 0.3)); }
+  else if (kind === 'obsidian') { yield* put(many(30), 0, (x, y, zz) => spear(x, y, zz, pick(1, 4.5), 0.16, [0.17, 0.1, 0.24], 0.05)); yield* put(many(12), 0, (x, y, zz) => { ball(out, [x, y + 0.1, zz], [0.35, 0.18, 0.35], [1, 0.45, 0.08], W, 0.95, 9, 6, 0.4); }); }
+  else if (kind === 'spires') yield* put(many(24), 0, (x, y, zz) => { const h = pick(2, 8), w = pick(0.35, 0.9), c = look.tint; let prev = y - 0.4; for (let k = 0; k < 5; k++) { const top = y + h * (k + 1) / 5, rad = w * (1 - k * 0.17); tube(out, [x, prev, zz], [x, top, zz], rad, rad * 0.78, c.map(v => v * (0.75 + (k % 2) * 0.35)), L_(x, top, zz), 0, 9); prev = top; } });
+  else if (kind === 'bones') { yield* put(many(5), -1, (x, y, zz) => { const a = pick(0, 6.28), dx = Math.cos(a), dz = Math.sin(a), l = L_(x, y + 1.5, zz); line([[x - dx * 3, y + 0.5, zz - dz * 3], [x + dx * 3, y + 0.7, zz + dz * 3]], 0.22, bone, l, 0.08); for (let k = -2; k <= 2; k++) for (const s of [-1, 1]) { const h = 2.6 - Math.abs(k) * 0.35, pts = []; for (let j = 0; j <= 5; j++) { const q = j / 5 * 2.6; pts.push([x + dx * k * 1.2 - dz * s * Math.sin(q) * 1.5, y + (1 - Math.cos(q)) * h * 0.55, zz + dz * k * 1.2 + dx * s * Math.sin(q) * 1.5]); } line(pts, 0.11, bone, l, 0.08); } const hx = x + dx * 4, hz = zz + dz * 4; ball(out, [hx, y + 0.85, hz], [0.9, 0.8, 0.9], bone, l, 0.08, 18, 12, 0.1); for (const s of [-1, 1]) ball(out, [hx + dx * 0.72 - dz * s * 0.34, y + 1, hz + dz * 0.72 + dx * s * 0.34], [0.24, 0.26, 0.24], [0.08, 0.05, 0.08], W, 0, 9, 7); }); yield* put(many(30), 0, (x, y, zz) => { const a = pick(0, 6.28); line([[x, y + 0.08, zz], [x + Math.cos(a) * 0.7, y + 0.1, zz + Math.sin(a) * 0.7]], 0.06, bone, L_(x, y + 0.4, zz)); for (const p of [[x, zz], [x + Math.cos(a) * 0.7, zz + Math.sin(a) * 0.7]]) ball(out, [p[0], y + 0.09, p[1]], [0.11, 0.09, 0.11], bone, L_(x, y + 0.4, zz), 0, 7, 5); }); }
+  else if (kind === 'roots') { yield* hang(many(34), (x, y, zz) => { const len = pick(3, 13), pts = [[x, y + 0.3, zz]]; for (let j = 1; j <= 6; j++) pts.push([x + Math.sin(j * 1.3 + x) * j * 0.16, y - len * j / 6, zz + Math.cos(j + zz) * j * 0.16]); line(pts, pick(0.07, 0.3), wood, L_(x, y - len * 0.5, zz)); }); yield* put(many(10), -1, (x, y, zz) => { for (let k = 0; k < 5; k++) { const a = k * 1.3 + x, pts = []; for (let j = 0; j <= 4; j++) pts.push([x + Math.cos(a) * j * 0.55, y + Math.sin(j / 4 * Math.PI) * 0.55 - 0.05, zz + Math.sin(a) * j * 0.55]); line(pts, 0.14, wood, L_(x, y + 0.5, zz)); } }); }
+  else if (kind === 'flowers') yield* put(many(26), -1, (x, y, zz, n) => { const h = pick(0.8, 3.2), col = [[1, 0.42, 0.6], [1, 0.86, 0.2], [0.55, 0.65, 1], [1, 0.5, 0.2], [0.95, 0.95, 1]][n % 5], l = L_(x, y + h, zz); line([[x, y - 0.1, zz], [x + 0.12, y + h * 0.55, zz], [x, y + h, zz]], h * 0.03 + 0.02, [0.3, 0.62, 0.2], l); for (let k = 0; k < 9; k++) { const a = k * 0.698; ball(out, [x + Math.cos(a) * h * 0.2, y + h + 0.03, zz + Math.sin(a) * h * 0.2], [h * 0.14, h * 0.045, h * 0.14], col, W, 0.35, 10, 6); } ball(out, [x, y + h + h * 0.05, zz], [h * 0.11, h * 0.09, h * 0.11], [1, 0.75, 0.1], W, 0.6, 10, 8); });
+  else if (kind === 'ruins') { const st = look.tint.map(v => Math.min(1.1, v * 0.5 + 0.5)); yield* put(many(16), 0, (x, y, zz, n) => { const h = n % 3 === 0 ? pick(0.6, 1.5) : pick(3, 7), l = L_(x, y + h * 0.6, zz); tube(out, [x, y - 0.2, zz], [x, y + 0.3, zz], 0.75, 0.7, st.map(v => v * 0.8), l, 0, 12); tube(out, [x, y + 0.3, zz], [x, y + h, zz], 0.45, 0.4, st, l, 0, 12); for (let k = 0; k < 8; k++) { const a = k * 0.785; tube(out, [x + Math.cos(a) * 0.45, y + 0.35, zz + Math.sin(a) * 0.45], [x + Math.cos(a) * 0.41, y + h - 0.1, zz + Math.sin(a) * 0.41], 0.06, 0.06, st.map(v => v * 0.7), l, 0, 5); } if (n % 3) { tube(out, [x, y + h, zz], [x, y + h + 0.35, zz], 0.72, 0.75, st.map(v => v * 0.85), l, 0, 12); ball(out, [x, y + h + 0.75, zz], [0.32, 0.4, 0.32], [1, 0.82, 0.25], W, 0.7, 12, 9); } else line([[x + 0.9, y + 0.25, zz], [x + 2.6, y + 0.3, zz + 0.6]], 0.38, st, l); }); }
+  else if (kind === 'bamboo') yield* put(many(34), 0, (x, y, zz) => { for (let k = 0; k < 4; k++) { const px = x + pick(-0.7, 0.7), pz = zz + pick(-0.7, 0.7), h = pick(2.5, 7), l = L_(px, y + h * 0.5, pz); for (let s = 0; s < h; s += 0.9) { tube(out, [px, y + s - 0.1, pz], [px, y + Math.min(h, s + 0.85), pz], 0.09, 0.085, [0.55, 0.8, 0.22], l, 0.06, 7); tube(out, [px, y + s + 0.82, pz], [px, y + s + 0.9, pz], 0.12, 0.12, [0.8, 0.9, 0.4], l, 0, 7); } for (let j = 0; j < 5; j++) { const a = j * 1.26; tri(out, [px, y + h, pz], [px + Math.cos(a) * 0.9, y + h + 0.25, pz + Math.sin(a) * 0.9], [px + Math.cos(a + 0.35) * 0.5, y + h - 0.1, pz + Math.sin(a + 0.35) * 0.5], [0.4, 0.74, 0.18], W, 0.12); tri(out, [px, y + h, pz], [px + Math.cos(a + 0.35) * 0.5, y + h - 0.1, pz + Math.sin(a + 0.35) * 0.5], [px + Math.cos(a) * 0.9, y + h + 0.25, pz + Math.sin(a) * 0.9], [0.4, 0.74, 0.18], W, 0.12); } } });
+  else if (kind === 'eggs') { yield* put(many(22), 0, (x, y, zz, n) => { const col = n % 2 ? [0.45, 1, 0.85] : [0.85, 0.55, 1]; for (let k = 0; k < 5; k++) { const s = pick(0.16, 0.5), px = x + pick(-0.8, 0.8), pz = zz + pick(-0.8, 0.8); ball(out, [px, y + s * 0.9, pz], [s * 0.75, s, s * 0.75], col, W, 0.78, 12, 10); ball(out, [px, y + s * 0.9, pz], [s * 0.25, s * 0.3, s * 0.78], [0.1, 0.1, 0.25], W, 0.2, 8, 6); } }); yield* hang(many(30), (x, y, zz) => { const len = pick(1, 6); line([[x, y + 0.2, zz], [x, y - len, zz]], 0.025, [0.5, 0.6, 0.9], W, 0.3); ball(out, [x, y - len, zz], [0.16, 0.22, 0.16], [0.6, 0.95, 1], W, 0.9, 10, 8); }); }
+  else if (kind === 'mine') { yield* put(many(9), -1, (x, y, zz) => { const a = pick(0, 6.28), dx = Math.cos(a) * 1.5, dz = Math.sin(a) * 1.5, l = L_(x, y + 2, zz); for (const s of [-1, 1]) line([[x + dx * s, y - 0.3, zz + dz * s], [x + dx * s, y + 3.1, zz + dz * s]], 0.2, wood, l); line([[x - dx * 1.3, y + 3.15, zz - dz * 1.3], [x + dx * 1.3, y + 3.15, zz + dz * 1.3]], 0.24, wood.map(v => v * 1.15), l); line([[x, y + 3, zz], [x, y + 2.45, zz]], 0.02, [0.3, 0.3, 0.3], l); ball(out, [x, y + 2.25, zz], [0.2, 0.25, 0.2], [1, 0.78, 0.3], W, 0.97, 12, 9); }); yield* put(many(20), 0, (x, y, zz, n) => { const l = L_(x, y + 1, zz); if (n % 2) { for (const dy of [0.32, 0.86]) if (dy < 0.5 || n % 4 === 1) { ball(out, [x, y + dy, zz], [0.42, 0.3, 0.42], wood.map(v => v * 1.2), l, 0, 4, 3); tube(out, [x - 0.4, y + dy, zz], [x + 0.4, y + dy, zz], 0.05, 0.05, [0.3, 0.3, 0.34], l, 0, 5); } } else { const a = pick(0, 6.28), dx = Math.cos(a), dz = Math.sin(a); for (const s of [-0.45, 0.45]) line([[x - dx * 1.6 - dz * s, y + 0.12, zz - dz * 1.6 + dx * s], [x + dx * 1.6 - dz * s, y + 0.12, zz + dz * 1.6 + dx * s]], 0.06, [0.45, 0.45, 0.52], l); for (let k = -2; k <= 2; k++) line([[x + dx * k * 0.7 - dz * 0.7, y + 0.05, zz + dz * k * 0.7 + dx * 0.7], [x + dx * k * 0.7 + dz * 0.7, y + 0.05, zz + dz * k * 0.7 - dx * 0.7]], 0.09, wood, l); } }); }
+  else if (kind === 'webs') { const silk = [0.92, 0.93, 1]; yield* hang(many(16), (x, y, zz) => { const R_ = pick(2.4, 5.5), a = pick(0, 3.14), cx = x, cy = y - R_ * 1.05, cz = zz, at = (q, rad) => [cx + Math.cos(a) * Math.cos(q) * rad, cy + Math.sin(q) * rad, cz + Math.sin(a) * Math.cos(q) * rad]; for (let k = 0; k < 10; k++) line([[cx, cy, cz], at(k * 0.628, R_)], 0.014, silk, W, 0.55); for (let ring = 1; ring <= 4; ring++) for (let k = 0; k < 10; k++) line([at(k * 0.628, R_ * ring / 4.4), at((k + 1) * 0.628, R_ * ring / 4.4)], 0.01, silk, W, 0.55); line([at(1.5708, R_), [x, y + 0.2, zz]], 0.016, silk, W, 0.55); }); yield* put(many(20), 0, (x, y, zz) => { const s = pick(0.3, 0.75); ball(out, [x, y + s * 0.8, zz], [s * 0.7, s, s * 0.7], [0.9, 0.9, 0.94], L_(x, y + 1, zz), 0.3, 12, 10, 0.16); for (let k = 0; k < 6; k++) line([[x, y + s * 1.2, zz], [x + Math.cos(k * 1.05) * s * 2, y + 0.02, zz + Math.sin(k * 1.05) * s * 2]], 0.01, silk, W, 0.5); }); }
+  else if (kind === 'coral') { const C = [[1, 0.42, 0.45], [1, 0.62, 0.15], [0.72, 0.4, 0.95], [0.2, 0.85, 0.75], [1, 0.85, 0.3]]; yield* put(many(30), 0, (x, y, zz, n) => { const col = C[n % 5], l = L_(x, y + 1, zz); if (n % 3 === 2) { const s = pick(0.4, 1.1); ball(out, [x, y + s * 0.4, zz], [s, s * 0.75, s], col, l, 0.15, 20, 14, 0.25); } else { const grow = (p, dir, len, rad, d) => { const q = [p[0] + dir[0] * len, p[1] + dir[1] * len, p[2] + dir[2] * len]; tube(out, p, q, rad, rad * 0.75, col, l, 0.2, 7); if (d > 0) for (let b = 0; b < 2; b++) grow(q, norm([dir[0] + (rnd() - 0.5) * 1.6, 1, dir[2] + (rnd() - 0.5) * 1.6]), len * 0.75, rad * 0.72, d - 1); else ball(out, q, [rad * 1.3, rad * 1.3, rad * 1.3], col, W, 0.55, 7, 5); }; grow([x, y - 0.1, zz], [0, 1, 0], pick(0.6, 1.4), 0.18, 2); } }); }
+  flush();
 }
 
 /* ---------- animals ---------- */
@@ -236,8 +299,9 @@ const FLY = part(o => { tube(o, [0, 0, -0.04], [0, 0, 0.14], 0.016, 0.006, [0.25
 const PANE = part(o => { const c = [0.8, 0.95, 1]; for (const zz of [-0.025, 0.025]) { tri(o, [0.008, 0, zz], [0.14, 0, zz - 0.03], [0.13, 0, zz + 0.015], c, [1.2, 1.2, 1.2], 0.4); tri(o, [0.008, 0, zz], [0.13, 0, zz + 0.015], [0.14, 0, zz - 0.03], c, [1.2, 1.2, 1.2], 0.4); } });
 
 function animals(z) {
-  const r = z.r, L = r.L, rnd = z.rnd, a = { fish: [], jellies: [], frogs: [], crabs: [], snails: [], flies: [], bats: [], flutter: [], glow: [] };
+  const r = z.r, L = r.L, rnd = z.rnd, T = r.theme, a = { fish: [], jellies: [], frogs: [], crabs: [], snails: [], flies: [], bats: [], flutter: [], glow: [] };
   const clear = (x, y, zz, m) => sdf(x, y, zz) > (m || 0.6);
+  if (r.hazard) { for (let n = 0; n < 12 * FEW; n++) a.bats.push({ i: n, R: 4 + (n % 5) * 1.7, y: L + 11 + (n % 3) * 1.3 }); for (let n = 0; n < 60 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.75); a.glow.push([x, L + 0.4 + rnd() * 5, zz]); } return a; }
   for (let n = 0, homes = 0; n < 40 && homes < 4; n++) { const [x, zz] = spot(r, rnd, 1, 0.65), y = L - 2 - rnd() * 3; if (!clear(x, y, zz, 2)) continue; homes++; const kind = Math.floor(rnd() * 4); for (let i = 0; i < 14 * FEW; i++) a.fish.push({ h: [x, y, zz, 2.2 + rnd() * 2], kind, a: rnd() * 6.28, r: 0.3 + rnd() * 0.7, y: rnd() - 0.5, w: (0.35 + rnd() * 0.25) * (homes % 2 ? -1 : 1), s: 0.8 + rnd() * 0.6, p: [x, y, zz], look: 0 }); }
   for (let n = 0; n < 30 && a.jellies.length < 6; n++) { const [x, zz] = spot(r, rnd, 1, 0.7), y = L - 3 - rnd() * 3; if (clear(x, y, zz, 1.2)) a.jellies.push({ p: [x, y, zz], i: a.jellies.length }); }
   for (let n = 0; n < 120 && a.frogs.length < 8 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 4); if (y !== null && y > L && y < L + 2) a.frogs.push({ x, y, z: zz, fx: x, fy: y, fz: zz, t: rnd() * 4, hop: 1, face: rnd() * 6.28 }); }
@@ -259,6 +323,7 @@ function drawZone(z, dt, t, set, G) {
     const k = 1 - Math.exp(-3 * dt), old = f.p.slice(); for (let i = 0; i < 3; i++) f.p[i] += (want[i] - f.p[i]) * k;
     const mx = f.p[0] - old[0], mz = f.p[2] - old[2]; if (Math.hypot(mx, mz) > 1e-4) { const look = Math.atan2(-mx, -mz); f.look += Math.atan2(Math.sin(look - f.look), Math.cos(look - f.look)) * (1 - Math.exp(-9 * dt)); }
     if (!close(f.p[0], f.p[2], 28)) continue;
+    if (Math.hypot(f.p[0] - p.x, f.p[2] - p.z) > 20) continue;
     set(0.045, t * 14 + f.a * 3, 0); draw(life.KINDS[f.kind], M(move(f.p[0], f.p[1], f.p[2]), ry(f.look), size(f.s)));
   }
   set(0, 0, 0);
@@ -325,7 +390,8 @@ function around(p, ms) {
 }
 /* for the rock being carved: which chamber lights it */
 const zoneFor = p => zone(nearest({ x: p[0], y: p[1], z: p[2] }));
-const ready = () => [...zones.values()].filter(z => z.done);
+/* dressed, and close enough to be seen: the ones above and below are behind solid rock */
+const ready = eye => [...zones.values()].filter(z => z.done && (!eye || Math.hypot(eye[0] - z.r.x, eye[2] - z.r.z) < Math.max(z.r.rx, z.r.rz) + 34));
 function glows(p, t) {
   const all = [];
   for (const z of zones.values()) for (const g of z.glows) { const d = Math.hypot(g.p[0] - p[0], g.p[1] - p[1], g.p[2] - p[2]); if (d < 24) all.push({ d, p: [g.p[0], g.p[1], g.p[2], g.r * 1.2], c: g.c.map((v, i) => v * 0.45 * (1 + Math.sin(t * 2.4 + g.p[0] + i) * 0.16)) }); }

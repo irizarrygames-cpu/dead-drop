@@ -360,6 +360,9 @@ function drawLegs() {
   for (let i = 0; i < 2; i++) {
     const d = i ? 1 : -1, hip = [p.x + right[0] * d * 0.14 - fx * 0.12, p.y + 0.78, p.z + right[2] * d * 0.14 - fz * 0.12];
     const a = gait.phase + (i ? Math.PI : 0), k = G.state === 'walk' ? gait.k : 0, out = Math.sin(a) * (0.3 + gait.run * 0.12) * k * (gait.wS > 0.6 ? 0.7 : 1), lift = Math.max(0, Math.cos(a)) * (0.14 + gait.run * 0.12) * k;
+    if (G.slide > 0 && G.state === 'walk') {          /* sliding: sat back, both legs out ahead of you, one knee up */
+      leg([p.x + right[0] * d * 0.24 - fx * 0.2, p.y + 0.1, p.z + right[2] * d * 0.24 - fz * 0.2], [p.x + fx * (i ? 1.05 : 1.3) + right[0] * d * 0.3, p.y + 0.06, p.z + fz * (i ? 1.05 : 1.3) + right[2] * d * 0.3], add(fwd, [0, 0.9, 0]), add([0, 0.45, 0], times(right, d * 0.6))); continue;
+    }
     if (G.state === 'rope') {          /* wrapped round the rope */
       const on = K.ropePoint(G, Math.min(G.ropes[G.rope.at].len + 0.6, G.rope.len + 0.62 + d * 0.1 + Math.sin(G.stride) * d * 0.1));
       leg([p.x + right[0] * d * 0.13 - fx * 0.3, p.y + 0.72, p.z + right[2] * d * 0.13 - fz * 0.3], [on.x + right[0] * d * 0.09 - fx * 0.05, on.y, on.z + right[2] * d * 0.09 - fz * 0.05], add(times(fwd, 0.5), times(right, d)), add(fwd, times(right, -d * 0.7))); continue;

@@ -100,6 +100,9 @@ void main(){
   vec3 n=normalize(vec3(-sx*0.55,1.0,-sz*0.55)), v=normalize(uEye-vW);
   if(uUnder>0.5){ float up=clamp(-v.y,0.0,1.0); vec3 c=mix(vec3(0.02,0.14,0.2),vec3(0.5,0.85,0.88),smoothstep(0.55,0.95,up+s*0.05)); o=vec4(c,0.55); return; }
   float fres=pow(1.0-max(dot(n,v),0.0),3.0);
+  if(vShore<-4.0){ float a=sin(p.x*0.9+uTime*0.5+sin(p.y*0.7-uTime*0.4)*2.0), b=sin(p.y*1.1-uTime*0.35+sin(p.x*0.6+uTime*0.3)*2.0), hot=smoothstep(0.2,1.7,a+b), crust=smoothstep(0.1,-1.3,a+b);
+    vec3 c=mix(vec3(0.95,0.28,0.03),vec3(1.0,0.82,0.18),hot); c=mix(c,vec3(0.3,0.05,0.04),crust*0.85); float pop=smoothstep(0.985,1.0,sin(p.x*3.1+uTime*1.7)*sin(p.y*2.7-uTime*1.3)); c+=vec3(1.0,0.7,0.2)*pop;
+    float d=length(vW-uEye); c=mix(c,vec3(0.5,0.16,0.12),clamp(1.0-exp(-pow(d*0.013,1.5)),0.0,0.6)); o=vec4(c,1.0); return; }
   if(vShore<-0.5){ float edge=-vShore-1.0; vec3 c=mix(vec3(0.05,0.3,0.36),vec3(0.62,0.75,0.9),fres*0.8+smoothstep(1.3,2.0,s)*0.22);
     float ripple=0.0; for(int k=0;k<2;k++){ float a=fract(uTime*0.45+float(k)*0.5+floor(p.x*0.3+p.y*0.3)*0.37); ripple+=(1.0-a)*smoothstep(0.035,0.0,abs(fract(length(fract(p*0.55)-0.5)*1.0-a*0.6)-0.5)); }
     for(int i=0;i<8;i++){ if(uRings[i].w<=0.0) continue; float d=length(p-uRings[i].xy); ripple+=smoothstep(0.07,0.0,abs(d-uRings[i].z))*uRings[i].w; }
@@ -160,6 +163,8 @@ function lightIn(p, n, ao, room, glows) {
     const k = Math.pow(1 - d / g.r, 2) * (0.45 + 0.55 * Math.max(0, (dx * n[0] + dy * n[1] + dz * n[2]) / (d || 1)));
     L[0] += g.c[0] * k; L[1] += g.c[1] * k; L[2] += g.c[2] * k;
   }
+  if (room.theme === 'lava') { const k = clamp(1 - (p[1] - room.L + 1) / 14, 0, 1) * (0.6 - n[1] * 0.25) * ao; L[0] += k * 0.62; L[1] += k * 0.2; L[2] += k * 0.05; }          /* lit from underneath */
+  if (room.theme === 'chasm') { const k = 0.45 + 0.55 * clamp((p[1] - room.L + 9) / 11, 0, 1); L[0] *= k; L[1] *= k; L[2] *= k; }          /* it gets dark down the pit */
   return L;
 }
 function lightAt(p, n, ao) {
@@ -183,7 +188,16 @@ function lightAt(p, n, ao) {
 /* ---------- the rock: a smooth skin over the cave function ---------- */
 /* a phone carves a slightly coarser cave: less to draw and less to hold in memory */
 const CELL = matchMedia('(pointer: coarse)').matches ? 0.52 : 0.4;
-function rockColour(p, n, base, sky) {
+/* each cavern has its own stone */
+function rockColour(p, n, base, sky, look) {
+  const c = stone(p, n, base, sky), k = look && look.tint, theme = look && look.layout;
+  if (!k) return c;
+  const lum = c[0] * 0.35 + c[1] * 0.5 + c[2] * 0.15, mix_ = 0.8, out = c.map((v, i) => mix(v, k[i] * (0.45 + lum * 0.95), mix_));
+  if (look.ice && n[1] > 0.6) { const snow = smooth((noise(p[0] * 0.4, 0, p[2] * 0.4) - 0.3) / 0.3); return out.map((v, i) => mix(v, [0.94, 0.97, 1.04][i], snow)); }
+  if (theme === 'lava') { const hot = clamp(1 - (p[1] - base + 1) / 7, 0, 1), crack = smooth((0.06 - Math.abs(noise(p[0] * 0.9, p[1] * 0.9, p[2] * 0.9) - 0.5)) / 0.05); return out.map((v, i) => v * 0.8 + [0.6, 0.2, 0.03][i] * (hot * hot * 0.8 + crack * 0.25)); }
+  return out;
+}
+function stone(p, n, base, sky) {
   const x = p[0], y = p[1] - (base || 0), z = p[2], SUNLIT = sky || SKY, band = noise(x * 0.07, y * 0.9 + noise(x * 0.2, 0, z * 0.2) * 1.6, z * 0.07), patch = noise(x * 0.13 + 9, y * 0.13, z * 0.13);
   /* layers of warm rock, turning cooler and darker lower down */
   const stops = [[0.3, 0.27, 0.52], [0.52, 0.34, 0.55], [0.86, 0.42, 0.32], [0.98, 0.62, 0.28], [0.99, 0.82, 0.46]];
@@ -254,7 +268,7 @@ function inBlocks(data, lift) {
   return [...bins.values()].map(d => { const box = boxed(d); if (lift) { box.lo[1] = -12; box.hi[1] = 24; } return { data: d, box }; });
 }
 function seen(box, VP, eye) {
-  if (Math.hypot(Math.max(box.lo[0] - eye[0], 0, eye[0] - box.hi[0]), Math.max(box.lo[2] - eye[2], 0, eye[2] - box.hi[2])) > (Deep.way ? 100 : 62)) return false;
+  if (Math.hypot(Math.max(box.lo[0] - eye[0], 0, eye[0] - box.hi[0]), Math.max(box.lo[2] - eye[2], 0, eye[2] - box.hi[2])) > (Deep.way ? 80 : 62)) return false;
   let l = 0, r = 0, t = 0, b = 0, back = 0;
   for (let c = 0; c < 8; c++) { const x = c & 1 ? box.hi[0] : box.lo[0], y = c & 2 ? box.hi[1] : box.lo[1], z = c & 4 ? box.hi[2] : box.lo[2]; const cx = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], cy = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; if (cx < -w) l++; if (cx > w) r++; if (cy < -w) b++; if (cy > w) t++; if (w < 0) back++; }
   return l < 8 && r < 8 && t < 8 && b < 8 && back < 8;
@@ -601,6 +615,11 @@ function effects(dt) {
     if (e === 'dead' && !Deep.way) { say('THE SHARK GOT YOU'); sayT = 3.2; tone(150, 40, 1.1, 0.4, 'sawtooth'); tone(90, 30, 1.6, 0.3, 'sine', 0.3); for (let i = 0; i < 30; i++) spawn('bubble', p.x + Math.cos(i) * 0.4, p.y + Math.random() * 1.4, p.z + Math.sin(i) * 0.4, Math.cos(i) * 0.6, 0.6 + Math.random(), Math.sin(i) * 0.6, 0.02 + Math.random() * 0.05, 2.5); }
     if (e === 'healed') { say('PATCHED UP'); tone(440, 880, 0.3, 0.2, 'triangle'); tone(660, 1320, 0.3, 0.14, 'triangle', 0.14); }
     if (e === 'dead' && Deep.way && G.bleed <= 0) { say('YOU PASSED OUT'); sayT = 3.2; tone(150, 40, 1.1, 0.35, 'sawtooth'); }
+    if (e === 'creak') { hiss(0.5, 700, 0.3); tone(110, 70, 0.4, 0.16, 'sawtooth'); for (let i = 0; i < 8; i++) spawn('dust', p.x + Math.cos(i) * 0.4, p.y + 3.2, p.z + Math.sin(i) * 0.4, 0, -1.2, 0, 0.06, 0.8); }
+    if (e === 'smash') { hiss(0.5, 400, 0.5); tone(100, 40, 0.3, 0.3, 'square'); for (let i = 0; i < 14; i++) spawn('dust', p.x + Math.cos(i) * 0.9, p.y + 0.2, p.z + Math.sin(i) * 0.9, Math.cos(i) * 2, 1, Math.sin(i) * 2, 0.12, 0.6); }
+    if (e === 'crush') { say('CRUSHED!'); sayT = 1.8; tone(90, 30, 0.5, 0.6, 'square'); }
+    if (e === 'burnt') { say('YOU FELL IN THE LAVA'); sayT = 3.2; hiss(1.4, 2600, 0.5, 'highpass'); tone(300, 40, 0.9, 0.4, 'sawtooth'); for (let i = 0; i < 24; i++) spawn('spark', p.x + Math.cos(i) * 0.5, p.y + 0.4, p.z + Math.sin(i) * 0.5, Math.cos(i), 3 + (i % 4), Math.sin(i), 0.05, 1.2); }
+    if (e === 'spiked') { say('THE SPIKES GOT YOU'); sayT = 3.2; tone(160, 40, 0.7, 0.5, 'square'); hiss(0.4, 900, 0.5); }
     if (e === 'splat') { say('OUCH!'); sayT = 1.8; tone(90, 30, 0.5, 0.6, 'square'); hiss(0.7, 300, 0.8); }
     if (e === 'crumble') { hiss(0.7, 500, 0.5); tone(120, 45, 0.3, 0.3, 'square'); for (let i = 0; i < 12; i++) spawn('dust', p.x + Math.cos(i) * 0.7, p.y, p.z + Math.sin(i) * 0.7, Math.cos(i), 0.4, Math.sin(i), 0.12, 0.6); }
     if (e === 'camp') { say('CAMP REACHED'); tone(440, 880, 0.3, 0.2, 'triangle'); tone(660, 1320, 0.3, 0.14, 'triangle', 0.16); }
@@ -634,7 +653,7 @@ function effects(dt) {
 
 /* ---------- drawing ---------- */
 let sharp = 1, slow = 0, quick = 0;
-function resize() { const r = Math.min(window.devicePixelRatio || 1, 2), k = Math.min(1, 2000 / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
+function resize() { const r = Math.min(window.devicePixelRatio || 1, Deep.way ? 1.1 : 2), k = Math.min(1, (Deep.way ? 1600 : 2000) / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 let bendy = null;
 function stream(data) {
   if (!bendy) { bendy = upload(data); bendy.buf = null; gl.bindVertexArray(bendy.vao); bendy.buf = gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); }
@@ -685,7 +704,7 @@ function drawBuddy(dt, carried) {
 
 function segment(a, b) { const d = sub(b, a), l = Math.hypot(...d) || 1e-3, y = [-d[0] / l, -d[1] / l, -d[2] / l], x = norm(cross(y, Math.abs(y[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), z = cross(x, y); return new Float32Array([x[0], x[1], x[2], 0, y[0] * l, y[1] * l, y[2] * l, 0, z[0], z[1], z[2], 0, a[0], a[1], a[2], 1]); }
 /* every rope: one smooth twisted line, however it bends */
-function cord(points, thick, green) {
+function cord(points, thick, green, keep) {
   const path = [];
   for (let i = 0; i < points.length - 1; i++) { const a = points[Math.max(0, i - 1)], b = points[i], c = points[i + 1], d = points[Math.min(points.length - 1, i + 2)], steps = Math.max(3, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]) / (green ? 0.2 : 0.09)));
     for (let s = 0; s < steps; s++) { const t = s / steps; path.push([0, 1, 2].map(n => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t))); } }
@@ -700,13 +719,28 @@ function cord(points, thick, green) {
     if (prev) for (let j = 0; j < SIDES; j++) out.push(...prev[j], ...prev[j + 1], ...ring[j + 1], ...prev[j], ...ring[j + 1], ...ring[j]);
     prev = ring;
   });
+  if (keep) return out;
   stream(out);
+}
+/* a vine that is not being swung on never changes shape: build it once, leaves and all, and just swing the whole thing
+   gently from where it hangs */
+function stillVine(an, at) {
+  const points = [], n = Math.max(6, Math.round(an.len * 1.2));
+  for (let i = 0; i <= n; i++) points.push([an.x, an.y - i / n * an.len, an.z]);
+  const out = cord(points, 0.055, true, true);
+  for (let i = 1; i < points.length; i++) for (const k of [0.25, 0.75]) {
+    const a = points[i - 1], b = points[i], y = a[1] + (b[1] - a[1]) * k, turn = i * 2.4 + k * 5 + at, c = Math.cos(turn), s = Math.sin(turn);
+    const pt = (x, h, z) => [an.x + x * c + z * s, y + h - x * 0.45, an.z - x * s + z * c], L = [1.1, 1.1, 0.9];
+    for (const [p, q, r_] of [[pt(0.04, 0, 0), pt(0.17, 0.02, -0.085), pt(0.32, 0, 0)], [pt(0.04, 0, 0), pt(0.32, 0, 0), pt(0.17, 0.02, 0.085)]]) { tri(out, p, q, r_, [0.38, 0.68, 0.18], L); tri(out, p, r_, q, [0.3, 0.56, 0.14], L); }
+  }
+  return upload(out);
 }
 function theRope() {
   const r = G.rope;
   G.ropes.forEach((an, at) => {
     if (Math.hypot(an.x - cam.eye[0], an.z - cam.eye[2]) > 34 || cam.eye[1] > an.y + 30 || cam.eye[1] < an.y - an.len - 30) return;          /* too far off to see */
     const mine = G.state === 'rope' && r.at === at, points = [];
+    if (an.vine && !mine) { if (!an.mesh) an.mesh = stillVine(an, at); const q = Math.sin(clock * 1.1 + at) * 0.008; draw(an.mesh, M(move(an.x, an.y, an.z), rz(q), rx(q * 0.7), move(-an.x, -an.y, -an.z))); return; }
     if (an.hx !== undefined) points.push([an.hx, an.hy, an.hz], [(an.hx + an.x) / 2, (an.hy + an.y) / 2 + 0.08, (an.hz + an.z) / 2]);
     const n = Math.max(6, Math.round(an.len * 1.2));
     for (let i = 0; i <= n; i++) {
@@ -726,13 +760,15 @@ let slowFps = 60;
 let tiltNow = 0, fovNow = 0;
 let crouchNow = 0;
 function render(dt) {
+  /* swinging looks wrong from your own eyes: step outside until you let go */
+  const chosen = outside; if (!outside && !shot && G.state === 'rope') outside = 1;
   resize(); gl.viewport(0, 0, canvas.width, canvas.height);
   const p = G.p, swim = G.state === 'swim';
   /* your eyes: a small bob when walking, a dip when you land, a sway on the rope and rock */
   const flat = Math.hypot(G.v.x, G.v.z), bob = G.state === 'walk' ? Math.abs(Math.cos(G.stride)) * clamp(flat / 6, 0, 1) * 0.055 : G.state === 'climb' || G.state === 'rope' ? Math.abs(Math.sin(G.stride)) * 0.035 : swim ? Math.sin(clock * 2) * 0.012 : 0;
   dip = Math.max(0, dip - dt * 3.5);
   const lying = G.state === 'down' ? Math.min(1, G.downT / 0.9) * 0.85 : 0;
-  crouchNow += ((G.hurt && G.state === 'walk' ? 0.85 : G.slide > 0 ? 0.75 : G.crouched && G.state === 'walk' ? 0.5 : 0) - crouchNow) * (1 - Math.exp(-12 * dt));
+  crouchNow += ((G.hurt && G.state === 'walk' ? 0.85 : G.slide > 0 ? 0.5 : G.crouched && G.state === 'walk' ? 0.5 : 0) - crouchNow) * (1 - Math.exp(-12 * dt));
   const eye = [p.x, p.y + 1.45 + bob - dip * dip * 0.3 - crouchNow - lying * 1.05, p.z];
   /* never let the eyes sink into the rock, or sit exactly on the waterline */
   for (let i = 0; i < 2; i++) { const hit = probe(eye[0], eye[1], eye[2]); if (hit.d < 0.24) { const push = 0.24 - hit.d; eye[0] += hit.nx * push; eye[1] += hit.ny * push; eye[2] += hit.nz * push; } }
@@ -765,20 +801,20 @@ function render(dt) {
   const down = Deep.way, level = Math.max(sea, -999); gl.uniform1f(solid.u('uSea'), level); gl.uniform1f(solid.u('uLampK'), down ? 0.45 : 0.3);
   if (down && !under) { gl.clearColor(0.21, 0.17, 0.27, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
   const lamps = gear.lights(items, eye, clock).concat(down ? view3.glows(eye, clock).concat(garden.glows(eye, clock), guide ? [{ d: Math.hypot(guide.x - eye[0], guide.y - eye[1], guide.z - eye[2]) - 14, p: [guide.x, guide.y + 1.1, guide.z, 9], c: [0.9, 0.7, 0.35] }] : []).sort((a, b) => a.d - b.d) : []).slice(0, 6), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
-  gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); if (down) { view3.drawRock(VP, eye, seen); for (const z of garden.ready()) for (const m of z.solid) draw(m, still); } else { for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still); }
+  gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); if (down) { view3.drawRock(VP, eye, seen); for (const z of garden.ready(eye)) for (const m of z.solid) draw(m, still); } else { for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still); }
   gl.uniform1f(solid.u('uBaked'), 0);
-  lastC = camWorld; if (outside || shot) drawMe(dt); else if (cam.pitch < -0.4 && !shot && !G.hurt && G.state !== 'down' && G.state !== 'dead') {          /* look down and there you are */
+  lastC = camWorld; if (outside || shot) drawMe(dt); else if (G.slide > 0 && G.state === 'walk') { if (cam.pitch < -0.12) moves.drawLegs(); } else if (cam.pitch < -0.4 && !shot && !G.hurt && G.state !== 'down' && G.state !== 'dead') {          /* look down and there you are */
     const { back, low } = ownBody();
     hero.drawChest(meP, G.p.x + Math.sin(G.face) * back, G.p.y + low, G.p.z + Math.cos(G.face) * back, G.face); moves.drawLegs();
   }
-  drawFriends(dt, eye); if (down) drawGuide(dt); if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
-  if (down) { for (const z of garden.ready()) garden.drawZone(z, dt, clock, bend, G); if (G.lair) life.drawShark(dt, bend, clock); }
+  drawFriends(dt, eye); if (down) { drawGuide(dt); drawTraps(); } if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
+  if (down) { for (const z of garden.ready(eye)) garden.drawZone(z, dt, clock, bend, G); if (G.lair) life.drawShark(dt, bend, clock); }
   else { life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock); }
   for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
   /* grass and weed */
   gl.useProgram(plantProg.p); gl.uniformMatrix4fv(plantProg.u('uVP'), false, VP); gl.uniform1f(plantProg.u('uTime'), clock); gl.uniform3fv(plantProg.u('uEye'), eye); gl.uniform3fv(plantProg.u('uLamp'), lamp); gl.uniform1f(plantProg.u('uUnder'), under); gl.uniform1f(plantProg.u('uSea'), level);
   for (const b of down ? [] : plants) if (seen(b.box, VP, eye)) { gl.bindVertexArray(b.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, b.mesh.count); }
-  if (down) for (const z of garden.ready()) for (const m of z.plants) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
+  if (down) for (const z of garden.ready(eye)) for (const m of z.plants) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
   gl.enable(gl.BLEND); gl.depthMask(false);
   /* your shadow on the ground */
   if (!swim) { const t = cast(p.x, p.y + 0.5, p.z, 0, -1, 0, 14); if (t >= 0 && (p.y + 0.5 - t > WATER - 0.3 || p.y < WATER)) { const gy = p.y + 0.5 - t, n = probe(p.x, gy, p.z), a = clamp(1 - (t - 0.5) / 9, 0, 1);
@@ -787,10 +823,10 @@ function render(dt) {
     draw(BODY.shadow, new Float32Array([ax[0] * r, ax[1] * r, ax[2] * r, 0, n.nx, n.ny, n.nz, 0, az[0] * r, az[1] * r, az[2] * r, 0, p.x + n.nx * 0.06, gy + n.ny * 0.06, p.z + n.nz * 0.06, 1])); } }
   gl.useProgram(water.p); gl.uniformMatrix4fv(water.u('uVP'), false, VP); gl.uniform1f(water.u('uTime'), clock); gl.uniform3fv(water.u('uEye'), eye); gl.uniform1f(water.u('uUnder'), under);
   const rr = new Float32Array(32); rings.forEach((r, i) => { rr[i * 4] = r.x; rr[i * 4 + 1] = r.z; rr[i * 4 + 2] = r.r; rr[i * 4 + 3] = r.a; }); gl.uniform4fv(water.u('uRings[0]'), rr);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); const sheets = down ? garden.ready().map(z => z.water).filter(Boolean) : [sheet]; for (const m of sheets) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
-  gl.useProgram(fall.p); gl.uniformMatrix4fv(fall.u('uVP'), false, VP); gl.uniform1f(fall.u('uTime'), clock); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of down ? garden.ready().map(z => z.fall && z.fall.mesh).filter(Boolean) : [cascade]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
-  if (under) { gl.useProgram(rays.p); gl.uniformMatrix4fv(rays.u('uVP'), false, VP); gl.uniform1f(rays.u('uTime'), clock); gl.uniform3fv(rays.u('uEye'), eye); gl.blendFunc(gl.ONE, gl.ONE); for (const m of down ? garden.ready().map(z => z.shafts) : [shafts]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); } }
-  if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); for (const m of down ? garden.ready().map(z => z.beam) : [light_]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); } }
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); const sheets = down ? garden.ready(eye).map(z => z.water).filter(Boolean) : [sheet]; for (const m of sheets) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
+  gl.useProgram(fall.p); gl.uniformMatrix4fv(fall.u('uVP'), false, VP); gl.uniform1f(fall.u('uTime'), clock); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of down ? garden.ready(eye).map(z => z.fall && z.fall.mesh).filter(Boolean) : [cascade]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
+  if (under) { gl.useProgram(rays.p); gl.uniformMatrix4fv(rays.u('uVP'), false, VP); gl.uniform1f(rays.u('uTime'), clock); gl.uniform3fv(rays.u('uEye'), eye); gl.blendFunc(gl.ONE, gl.ONE); for (const m of down ? garden.ready(eye).map(z => z.shafts).filter(Boolean) : [shafts]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); } }
+  if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); for (const m of down ? garden.ready(eye).map(z => z.beam) : [light_]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); } }
   gl.depthMask(true); gl.disable(gl.BLEND);
   /* your hands go on top of everything, except round a rope: there the far side of your fingers must hide behind it */
   if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot && G.state !== 'dead') {
@@ -799,6 +835,7 @@ function render(dt) {
     moves.drawArms(hands); heldFirstPerson(hands);
   } gl.bindVertexArray(null);
   if (hush) hush.frequency.value = under ? 900 : 18000;
+  outside = chosen;
 }
 function hud() {
   { const el = document.getElementById('hurt'), on = G.hurt && G.state !== 'dead' && !(menu && menu.on); el.hidden = !on; if (on) { const has = items.hand && items.hand.type === 'bandage' || items.pack.some(q => q && q.type === 'bandage'), text = has ? 'Press F to bandage yourself (slow), or get a friend to' : sync && sync.players.size ? 'Get a friend with a bandage, or crawl to a campfire' : 'Crawl to a campfire or find a bandage'; if (el.children[1].textContent !== text) el.children[1].textContent = text; el.children[2].firstChild.style.width = Math.max(0, G.bleed / Deep.BLEED * 100) + '%'; } }
@@ -977,6 +1014,17 @@ function leadOn(dt) {
   if (guide.wait && !was) { say('HE WAITS'); sayT = 1.2; tone(520, 660, 0.12, 0.12, 'triangle'); }
   if (sync) sync.guide = guide;
 }
+/* the loose rock: hanging quietly, shaking when you are under it, then on its way down */
+let ICICLE = null, FANG = null;
+function drawTraps() {
+  if (!ICICLE) { const make = (col, tip) => part(o => { tube(o, [0, 0.9, 0], [0, 0.2, 0], 0.42, 0.3, col, WHITE1, 0, 9); tube(o, [0, 0.2, 0], [0, -1, 0], 0.3, 0.02, tip, WHITE1, 0.15, 9); }); FANG = make([0.5, 0.36, 0.4], [0.74, 0.55, 0.45]); ICICLE = make([0.62, 0.82, 1], [0.9, 0.97, 1.1]); }
+  const eye = cam.eye;
+  for (const q of Deep.way.traps) {
+    if (q.gone > 0 || Math.hypot(q.x - eye[0], q.z - eye[2]) > 34 || Math.abs(q.floor - eye[1]) > 30) continue;
+    const shake = q.t > 0 && q.t < 0.8 ? Math.sin(q.t * 70) * 0.07 : 0, ice = Deep.way.rooms[q.room].theme === 'ice';
+    draw(ice ? ICICLE : FANG, M(move(q.x + shake, q.y - q.fall, q.z + shake * 0.6), rz(shake * 0.8)));
+  }
+}
 function drawGuide(dt) {
   const g = guide; if (!g) return;
   const eye = cam.eye, d = Math.hypot(g.x - eye[0], g.y - eye[1], g.z - eye[2]);
@@ -997,7 +1045,12 @@ function supplies(way) {
   return list;
 }
 /* ---------- keeping your place ---------- */
-let saveIn = 4;
+let saveIn = 4, inRoom = -1;
+function announce() {
+  if (!Deep.way || (menu && menu.on)) return;
+  const r = Deep.way.roomAt(G.p.x, G.p.y, G.p.z); if (!r || r.i === inRoom) return;
+  const first = inRoom < 0; inRoom = r.i; if (!first) { say(r.look.name.toUpperCase()); sayT = 2.6; tone(330, 495, 0.5, 0.1, 'triangle'); }
+}
 const saved = () => DeepSave.load(DeepDescent.GEN, DeepItems.TYPES);
 function keep() {
   if (!cave || !Deep.way || (menu && menu.on) || (sync && !sync.host)) return;          /* a friend's climb is theirs to keep */
@@ -1005,10 +1058,11 @@ function keep() {
   if (s && DeepSave.replaces(saved(), s)) DeepSave.store(s);
 }
 function setCave(seed, from) {
+  for (const an of G.ropes || []) if (an.mesh) free(an.mesh);
   const way = seed ? Deep.world(DeepDescent.build(seed, Deep.noise)) : Deep.world(null);
   guide = way ? DeepGuide.create(way) : null;
   if (way) { DeepGuide.plan(guide, 250); const q = guide.path[guide.path.length > 3 ? 3 : 0]; if (guide.path.length > 1) { guide.x = q.x; guide.y = q.y; guide.z = q.z; guide.n = guide.path.length > 3 ? 3 : 0; } }
-  cave = seed || null; climbTime = 0;
+  cave = seed || null; climbTime = 0; inRoom = -1;
   Object.assign(G, Deep.create()); if (!way) G.ropes.length && (G.way = null);
   const fresh = DeepItems.create(way ? supplies(way) : undefined); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy') || null;
   if (way && from) {          /* back where you left off */
@@ -1055,6 +1109,7 @@ function happenings(dt) {
 function frame(dt) {
   clock += dt;
   if ((saveIn -= dt) <= 0) { saveIn = 4; keep(); }
+  announce();
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
   if (Deep.way) { view3.around(G.p, 8); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
   const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) DeepSave.clear(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
@@ -1063,8 +1118,8 @@ function frame(dt) {
 let last = 0, running = true;
 function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
   /* a slower device draws a slightly softer picture rather than stuttering */
-  if (dt > 0.027) { slow += dt; quick = 0; } else if (dt < 0.019) { quick += dt; slow = Math.max(0, slow - dt); }
-  if (slow > 1.5) { sharp = Math.max(0.5, sharp - 0.12); slow = 0; } if (quick > 6) { sharp = Math.min(1, sharp + 0.08); quick = 0; } frame(dt); }
+  if (dt > 0.024) { slow += dt; quick = 0; } else if (dt < 0.019) { quick += dt; slow = Math.max(0, slow - dt); }
+  if (slow > 0.8) { sharp = Math.max(0.55, sharp - 0.14); slow = 0; } if (quick > 6) { sharp = Math.min(1, sharp + 0.08); quick = 0; } frame(dt); }
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();

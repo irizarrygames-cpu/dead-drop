@@ -214,7 +214,7 @@ function step(G, I, inp, dt) {
   for (const it of I.list) {
     if (it.lit && it.burn > 0) { it.burn -= dt; if (it.burn <= 0) { it.lit = false; it.where === 'hand' && (I.hand = null); const i = I.pack.indexOf(it); if (i >= 0) I.pack[i] = null; it.where = 'used'; } }
     if (it.type === 'chest') { if (it.open > 0) it.open = Math.min(1, it.open + dt * 2.2); continue; }
-    if (it.where === 'world') { if (!I.sim || I.sim(it)) { body(G, I, it, dt); hits(G, I, it); } }
+    if (it.where === 'world') { if (Math.hypot(it.x - G.p.x, it.z - G.p.z) < 40 && Math.abs(it.y - G.p.y) < 30 && (!I.sim || I.sim(it))) { body(G, I, it, dt); hits(G, I, it); } }          /* far-off things sleep until you are near */
     else if (it.where === 'hand') { const p = G.p; it.x = p.x - Math.sin(G.face) * 0.5; it.y = p.y + 1.1; it.z = p.z - Math.cos(G.face) * 0.5; }
   }
   /* two things cannot share a spot: the lighter one gives way */
@@ -231,7 +231,7 @@ function step(G, I, inp, dt) {
   /* big things lying about are solid: you shove them out of the way */
   for (const it of I.list) {
     if (it.where !== 'world') continue;
-    const r = TYPES[it.type].r; if (r < 0.25) continue;
+    const r = TYPES[it.type].r; if (r < 0.25 || Math.abs(it.x - G.p.x) > 40 || Math.abs(it.z - G.p.z) > 40) continue;
     const dx = it.x - G.p.x, dz = it.z - G.p.z, d = Math.hypot(dx, dz), min = r + 0.36;
     if (TYPES[it.type].fixed) { if (d < min && G.p.y < it.y + 0.3 && G.p.y > it.y - 1.4) { G.p.x -= dx / (d || 1) * (min - d); G.p.z -= dz / (d || 1) * (min - d); } continue; }
     if (d < min && it.y > G.p.y - r && it.y < G.p.y + 1.5) { if (I.claim && !I.sim(it)) I.claim(it); const k = (min - d) / (d || 1); it.x += dx * k; it.z += dz * k; const push = TYPES[it.type].weight >= 3 ? 1 : 3; it.vx += dx / (d || 1) * push * (0.4 + Math.hypot(G.v.x, G.v.z) * 0.3); it.vz += dz / (d || 1) * push * (0.4 + Math.hypot(G.v.x, G.v.z) * 0.3); it.rest = 0; }
