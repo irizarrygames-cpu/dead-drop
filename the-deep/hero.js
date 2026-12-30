@@ -199,7 +199,7 @@ function drawPerson(who, s, dt) {
   const bob = s.mode === 'walk' ? -Math.abs(Math.sin(s.phase)) * 0.018 * s.k : 0;
 
   const lying = clamp(-lean / 1.38, 0, 1);
-  const base = s.base || M(move(s.x, s.y + lift + (s.mode === 'swim' ? lying * 0.45 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, 0));
+  const base = s.base || M(move(s.x, s.y + lift + (s.mode === 'swim' ? lying * 0.45 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.3 : 0));
   const hips = M(base, move(0, hipY, s.mode === 'swim' ? lying * 0.3 : 0), rx(lean), rz(roll));
   const chest = M(hips, ry(twist), move(0, -0.02, 0));
   draw(set.hips, hips); draw(set.torso, chest); draw(set.pack, M(chest, move(0, who.bounce + bob, 0), rz(who.bounce * 0.6), size(1, 1, 1)));

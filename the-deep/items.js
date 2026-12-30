@@ -33,7 +33,7 @@ function create() {
   const list = START.map(([type, x, z]) => { const t = cast(x, 9, z, 0, -1, 0, 30), y = t < 0 ? 2 : 9 - t; return make(type, x, y + TYPES[type].r + 0.05, z); });
   list.push(make('buddy', -12.6, 2.4, 4.6));
   /* chests, each in a place you have to get to: [x, z, look from this height, what is inside] */
-  for (const [x, z, from, loot] of [[-20.5, 15.5, 6, ['flare', 'coil', 'apple']], [55, 3, 12, ['gold', 'lantern', 'flare']], [-49.5, 3.5, 12, ['coil', 'crystal', 'apple']], [4.5, -43, 12, ['gold', 'piton', 'piton']]]) {
+  for (const [x, z, from, loot] of [[-20.5, 15.5, 6, ['flare', 'coil', 'apple']], [55, 3, 12, ['gold', 'lantern', 'flare']], [-49.5, 3.5, 12, ['coil', 'crystal', 'apple']], [4.5, -43, 12, ['gold', 'piton', 'piton']], [19, -2, -5, ['gold', 'coil', 'lantern']]]) {
     const t = cast(x, from, z, 0, -1, 0, 30), c = make('chest', x, (t < 0 ? 2 : from - t) + 0.34, z); c.loot = loot; c.open = 0; c.rest = 9; list.push(c);
   }
   return { list, hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };

@@ -177,7 +177,7 @@ function rockColour(p, n) {
   for (const [mx, my, mz, mr] of [[-49.5, 8, 3.5, 4.2], [-51, 5.4, -7.5, 3]]) {
     const d = Math.hypot(x - mx, z - mz);
     if (d < mr && Math.abs(y - my) < 1.3) c = y < my - 0.3 ? [0.95, 0.86, 0.72] : noise(x * 1.1, 5, z * 1.1) > 0.66 ? [1, 0.93, 0.8] : mr > 4 ? [0.9, 0.24, 0.3] : [0.25, 0.7, 0.75];
-    else if (d < 2.3 && y < my && y > 1.3) c = [0.92, 0.84, 0.7];
+    else if (d < 2.1 && y < my && y > 1.9) c = [0.92, 0.84, 0.7];
   }
   if (y < 1.5 && y > -1.2 && n[1] > 0.5 && x > -6) c = noise(x * 1.4, 0, z * 1.4) > 0.6 ? [0.74, 0.56, 0.38] : [0.83, 0.65, 0.44];          /* the beach */
   if (y < 0.35) { const d = smooth((0.35 - y) / 1.2); c = [mix(c[0], c[0] * 0.78 + 0.04, d), mix(c[1], c[1] * 0.86 + 0.05, d), mix(c[2], c[2] * 0.82 + 0.08, d)]; }
@@ -297,8 +297,8 @@ function buildProps(crystals, shrooms) {
     GLOWS.push({ p: [-13.6, gy + 0.7, 6.4], c: [0.9, 0.42, 0.14], r: 7 });
   }
   /* the chest at the bottom of the lake, and the flag on the far bank */
-  { const y = onFloor(23.5, -4.5, -3), x = 23.5, z = -4.5, L = [0.75, 0.95, 1.1], box = (cx, cy, cz, w, h, d, col, g) => { const p = i => [cx + (i & 1 ? w : -w), cy + (i & 2 ? h : -h), cz + (i & 4 ? d : -d)]; for (const f of [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]) { tri(out, p(f[0]), p(f[1]), p(f[2]), col, L, g); tri(out, p(f[0]), p(f[2]), p(f[3]), col, L, g); } };
-    if (y !== null) { box(x, y + 0.35, z, 0.75, 0.4, 0.45, [0.55, 0.3, 0.12]); box(x, y + 0.85, z, 0.78, 0.13, 0.48, [0.66, 0.38, 0.16]); for (const dx of [-0.55, 0.55]) box(x + dx, y + 0.55, z, 0.08, 0.47, 0.5, [1, 0.78, 0.2], 0.35); box(x, y + 0.66, z - 0.47, 0.13, 0.13, 0.03, [1, 0.85, 0.3], 0.6); GLOWS.push({ p: [x, y + 1.5, z], c: [0.8, 0.6, 0.15], r: 6 }); for (let i = 0; i < 14; i++) ball(out, [x + (rnd() - 0.5) * 2.4, y + 0.08, z + (rnd() - 0.5) * 2], [0.13, 0.035, 0.13], [1, 0.8, 0.22], WHITE1, 0.55, 8, 5); }
+  { const y = onFloor(19, -2, -5), x = 19, z = -2, L = [0.75, 0.95, 1.1], box = (cx, cy, cz, w, h, d, col, g) => { const p = i => [cx + (i & 1 ? w : -w), cy + (i & 2 ? h : -h), cz + (i & 4 ? d : -d)]; for (const f of [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]) { tri(out, p(f[0]), p(f[1]), p(f[2]), col, L, g); tri(out, p(f[0]), p(f[2]), p(f[3]), col, L, g); } };
+    if (y !== null) { GLOWS.push({ p: [x, y + 1.5, z], c: [0.8, 0.6, 0.15], r: 6 }); for (let i = 0; i < 14; i++) ball(out, [x + (rnd() - 0.5) * 2.4, y + 0.08, z + (rnd() - 0.5) * 2], [0.13, 0.035, 0.13], [1, 0.8, 0.22], WHITE1, 0.55, 8, 5); }
     const fy = onFloor(26, -3, 8); if (fy !== null) { tube(out, [26, fy - 0.2, -3], [26, fy + 3.2, -3], 0.07, 0.05, [0.62, 0.45, 0.24], lit([26, fy + 2, -3]), 0, 8); tri(out, [26, fy + 3.15, -3], [27.6, fy + 2.7, -3], [26, fy + 2.25, -3], [1, 0.82, 0.14], lit([26, fy + 3, -3]), 0.2); }
   }
   /* the rope's anchor */
@@ -433,7 +433,7 @@ void main(){ vec3 col=vC*vL; float far=length(uLamp-vW); col+=vC*vec3(1.0,0.78,0
 /* ---------- game, camera, controls ---------- */
 const G = Deep.create();
 const cam = { yaw: 2.6, pitch: -0.05, eye: [0, 0, 0] };
-const CHEST = [23.5, -7.6, -4.5], CAMP = [-14, 2, 6.6];
+const CHEST = [19, -9, -2], CAMP = [-14, 2, 6.6];
 let dip = 0, outside = 0, back = 3.2;
 const keys = {};
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, held = { jump: false, dive: false, grab: false, run: false, take: false, throwing: false, use: false, drop: false };
@@ -635,6 +635,8 @@ function render(dt) {
   /* never let the eyes sink into the rock, or sit exactly on the waterline */
   for (let i = 0; i < 2; i++) { const hit = probe(eye[0], eye[1], eye[2]); if (hit.d < 0.24) { const push = 0.24 - hit.d; eye[0] += hit.nx * push; eye[1] += hit.ny * push; eye[2] += hit.nz * push; } }
   if (Math.abs(eye[1] - WATER) < 0.16) eye[1] = eye[1] >= WATER ? WATER + 0.16 : WATER - 0.16;
+  /* on a rope your face is beside it, not in it */
+  if (G.state === 'rope' && !outside) { eye[0] += Math.sin(cam.yaw) * 0.42; eye[2] += Math.cos(cam.yaw) * 0.42; }
   cam.eye = eye;
   if (outside) {
     const flatDir = Math.cos(cam.pitch), flip = outside === 2 ? -1 : 1, d = [-Math.sin(cam.yaw) * flatDir * flip, Math.sin(cam.pitch) * flip, -Math.cos(cam.yaw) * flatDir * flip], from = [eye[0], eye[1] - 0.15, eye[2]]; let far = back;
