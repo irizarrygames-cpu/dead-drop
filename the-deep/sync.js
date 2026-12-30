@@ -94,7 +94,7 @@ function receive(S, m, from) {
     p.seat = num(m.seat, 0, 3) | 0; p.tx = num(m.x, -80, 80); p.ty = num(m.y, -14, 40); p.tz = num(m.z, -60, 40); p.face = num(m.face, -1e4, 1e4);
     p.state = STATES.includes(m.state) ? m.state : 'walk'; p.stride = num(m.stride, -1e6, 1e6); p.f = num(m.f, -12, 12); p.s = num(m.s, -12, 12); p.vy = num(m.vy, -30, 30); p.pitch = num(m.pitch, -2, 2);
     p.crouch = !!m.crouch; p.slide = num(m.slide, 0, 1); p.downT = num(m.downT, 0, 3); p.charge = num(m.charge, 0, 1); p.eating = num(m.eating, 0, 2);
-    p.rope = Array.isArray(m.rope) ? m.rope.map(v => num(v, -40, 40)) : null; p.seen = S.t;
+    p.who = typeof m.who === 'string' ? m.who.slice(0, 16) : null; p.rope = Array.isArray(m.rope) ? m.rope.map(v => num(v, -40, 40)) : null; p.seen = S.t;
     if (p.fresh) { p.fresh = false; p.x = p.tx; p.y = p.ty; p.z = p.tz; }
   } else if (m.t === 'i') accept(S, m.it, from);
   else if (m.t === 'm' && Array.isArray(m.list)) {

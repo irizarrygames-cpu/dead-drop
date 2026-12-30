@@ -391,11 +391,13 @@ const bend = (amp, phase, big) => gl.uniform3f(solid.u('uBend'), amp, phase, big
 const queue = [];
 function carve() { const [i, k] = queue.shift(), data = rockChunk(i, k); if (data.length) world.push({ mesh: upload(data), box: boxed(data) }); }
 function build() {
-  const kit = { SKY, draw, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, WATER, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { r: T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
+  const kit = { SKY, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, WATER, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
   life = DeepLife(kit); moves = DeepMoves(kit); hero = DeepHero(kit, moves); gear = DeepGear(kit); meP = hero.person(0); budP = hero.person(1);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
   const prop = buildProps(crystals, shrooms);
+  for (const q of crystals) Deep.solid(q.p[0], q.p[2], 0.34, q.p[1] - 0.6, q.p[1] + 1.4);
+  for (const [x, y, z] of shrooms) Deep.solid(x, z, 0.2, y - 0.6, y + 0.8);
   props = inBlocks(prop).map(b => ({ mesh: upload(b.data), box: b.box }));
   world = []; queue.length = 0;
   for (let i = 1; i < NX - 1; i += CHUNK) for (let k = 1; k < NZ - 1; k += CHUNK) queue.push([i, k, Math.hypot(BOUNDS.x0 + (i + CHUNK / 2) * CELL + 9, BOUNDS.z0 + (k + CHUNK / 2) * CELL - 3)]);
@@ -576,14 +578,25 @@ function effects(dt) {
 /* ---------- drawing ---------- */
 let sharp = 1, slow = 0, quick = 0;
 function resize() { const r = Math.min(window.devicePixelRatio || 1, 2), k = Math.min(1, 2000 / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
+let bendy = null;
+function stream(data) {
+  if (!bendy) { bendy = upload(data); bendy.buf = null; gl.bindVertexArray(bendy.vao); bendy.buf = gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, bendy.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW); bendy.count = data.length / 13; draw(bendy, ident());
+}
 function draw(mesh, model) { gl.uniformMatrix4fv(solid.u('uModel'), false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); }
+/* lying across your two palms, as you see it */
+const overhead = C => [C[12] - C[8] * 0.82 + C[4] * 0.46, C[13] - C[9] * 0.82 + C[5] * 0.46, C[14] - C[10] * 0.82 + C[6] * 0.46];
 /* the thing in your hands, as you see it */
 function heldFirstPerson(C) {
   const it = items.hand; if (!it || it.type === 'friend') return;
   const T = DeepItems.TYPES[it.type], h = moves.hands[1];
-  if (it.type === 'buddy') { drawBuddy(0.016, [C[12] - C[8] * 1.25 + C[4] * 0.95, C[13] - C[9] * 1.25 + C[5] * 0.95, C[14] - C[10] * 1.25 + C[6] * 0.95]); return; }
-  if (T.weight >= 3) gear.drawHeld(it, M(C, move(0, -0.36, -0.82), ry(0.4)), clock);
-  else gear.drawHeld(it, M(C, move(h[0] - 0.035, h[1] + 0.155, h[2] - 0.19), ry(1.9), rz(it.type === 'flare' ? 0.5 : it.type === 'piton' ? -0.3 : 0), size(it.type === 'gold' || it.type === 'lantern' ? 0.66 : 0.9)), clock);
+  if (it.type === 'buddy') { drawBuddy(0.016, overhead(C)); return; }
+  if (T.weight >= 3) gear.drawHeld(it, M(C, move(0, -0.34, -0.72 - (T.half || T.r) * 0.25)), clock);
+  else {
+    const p = moves.palms[1]; if (!p) return; const sc = it.type === 'gold' || it.type === 'lantern' ? 0.66 : 0.9, out = T.r * sc + 0.03;
+    const at = [0, 1, 2].map(i => p.wrist[i] + p.fingers[i] * 0.1 - p.back[i] * out);
+    gear.drawHeld(it, M(move(at[0], at[1], at[2]), ry(cam.yaw + 1.9), rz(it.type === 'flare' ? 0.5 : it.type === 'piton' ? -0.3 : 0), size(sc)), clock);
+  }
 }
 /* what each body is doing this frame */
 const myColour = () => (sync ? COLOUR(sync.seat) : 0);
@@ -593,9 +606,10 @@ function myState() {
   return { me: true, x: G.p.x, y: G.p.y, z: G.p.z, face: G.face, t: clock, f: g.f, s: g.s, k: g.k, run: g.run, phase: G.state === 'walk' ? g.phase : G.stride, vy: G.v.y,
     mode: G.state === 'walk' ? (G.slide > 0 ? 'slide' : G.crouched ? 'crouch' : 'walk') : G.state, under: G.p.y < WATER - 1.75, sway: moves.wall.sway, stamina: G.stamina, tired: G.stamina < 0.2, downT: G.downT || 0,
     grips: climbing ? moves.grips : null, normal: moves.wall.n, cheer: cheer > 0,
-    hold: it ? { r: T.r, big: T.weight >= 3 && it.type !== 'buddy', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating } : null };
+    hold: it ? { r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating } : null };
 }
-function drawMe(dt) { meP.colour = Math.max(0, myColour()); holdSpot = hero.drawPerson(meP, myState(), dt); const it = items.hand; if (it && holdSpot && it.type !== 'friend') { if (it.type === 'buddy') drawBuddy(dt, holdSpot); else gear.drawHeld(it, M(move(holdSpot[0], holdSpot[1], holdSpot[2]), ry(G.face + 1.57)), clock); } }
+let lastC = null, theirSpot = null;
+function drawMe(dt) { meP.colour = Math.max(0, myColour()); const st = myState(); if (G.state === 'carried' && theirSpot) { st.mode = 'air'; st.vy = -9; st.base = M(move(theirSpot.p[0], theirSpot.p[1], theirSpot.p[2]), ry(theirSpot.face + 1.57), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); } holdSpot = hero.drawPerson(meP, st, dt); const it = items.hand; if (it && holdSpot && it.type !== 'friend') { if (it.type === 'buddy') drawBuddy(dt, holdSpot); else gear.drawHeld(it, M(move(holdSpot[0], holdSpot[1], holdSpot[2]), ry(G.face + 1.57)), clock); } }
 /* your buddy: waves when you are near, flails when you carry him, tumbles when thrown */
 function drawBuddy(dt, carried) {
   const b = buddyItem, p = G.p, t = clock, flying = !carried && Math.hypot(b.vx, b.vy, b.vz) > 2.2, d = Math.hypot(p.x - b.x, p.z - b.z);
@@ -607,19 +621,39 @@ function drawBuddy(dt, carried) {
 }
 
 function segment(a, b) { const d = sub(b, a), l = Math.hypot(...d) || 1e-3, y = [-d[0] / l, -d[1] / l, -d[2] / l], x = norm(cross(y, Math.abs(y[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), z = cross(x, y); return new Float32Array([x[0], x[1], x[2], 0, y[0] * l, y[1] * l, y[2] * l, 0, z[0], z[1], z[2], 0, a[0], a[1], a[2], 1]); }
-/* every rope: the one that was here, and the ones you threw up yourself */
+/* every rope: one smooth twisted line, however it bends */
+function cord(points, thick) {
+  const path = [];
+  for (let i = 0; i < points.length - 1; i++) { const a = points[Math.max(0, i - 1)], b = points[i], c = points[i + 1], d = points[Math.min(points.length - 1, i + 2)], steps = Math.max(3, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]) / 0.09));
+    for (let s = 0; s < steps; s++) { const t = s / steps; path.push([0, 1, 2].map(n => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t))); } }
+  path.push(points[points.length - 1]);
+  const SIDES = 9, out = []; let side = null, far = 0, prev = null;
+  path.forEach((p, i) => {
+    const d = norm(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)]));
+    if (!side) side = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    const k = side[0] * d[0] + side[1] * d[1] + side[2] * d[2]; side = norm([side[0] - d[0] * k, side[1] - d[1] * k, side[2] - d[2] * k]);
+    const up = cross(d, side); if (i) far += Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1], p[2] - path[i - 1][2]);
+    const ring = Array.from({ length: SIDES + 1 }, (_, j) => { const q = j / SIDES * 6.2832, n = [0, 1, 2].map(c => side[c] * Math.cos(q) + up[c] * Math.sin(q)), stripe = 0.84 + 0.22 * Math.max(-1, Math.min(1, Math.sin(q * 3 + far * 26) * 2.2)); return [p[0] + n[0] * thick, p[1] + n[1] * thick, p[2] + n[2] * thick, n[0], n[1], n[2], 0.82 * stripe, 0.63 * stripe, 0.35 * stripe, 1, 1, 1, 0]; });
+    if (prev) for (let j = 0; j < SIDES; j++) out.push(...prev[j], ...prev[j + 1], ...ring[j + 1], ...prev[j], ...ring[j + 1], ...ring[j]);
+    prev = ring;
+  });
+  stream(out);
+}
 function theRope() {
   const r = G.rope;
   G.ropes.forEach((an, at) => {
-    const mine = G.state === 'rope' && r.at === at; let prev = [an.x, an.y, an.z];
-    const n = Math.max(6, Math.round(an.len * 1.4));
-    if (an.hx !== undefined) { draw(BODY.rope, segment([an.hx, an.hy, an.hz], prev)); draw(BODY.knot, move(an.hx, an.hy, an.hz)); draw(BODY.knot, move(an.x, an.y, an.z)); }
-    for (let i = 1; i <= n; i++) {
-      const t = i / n * an.len, sway = mine ? 0 : Math.sin(clock * 1.1 + i * 0.2 + at) * 0.08 * i / n;
+    const mine = G.state === 'rope' && r.at === at, points = [];
+    if (an.hx !== undefined) points.push([an.hx, an.hy, an.hz], [(an.hx + an.x) / 2, (an.hy + an.y) / 2 + 0.08, (an.hz + an.z) / 2]);
+    const n = Math.max(6, Math.round(an.len * 1.2));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n * an.len, sway = mine ? 0 : Math.sin(clock * 1.1 + t * 0.5 + at) * 0.07 * i / n;
       let q = [an.x + sway, an.y - t, an.z];
-      if (mine) { if (t <= r.len) q = [an.x + r.dx * t, an.y + r.dy * t, an.z + r.dz * t]; else { const h = Deep.ropePoint(G, r.len); q = [h.x + Math.sin(clock * 2 + i) * 0.03, h.y - (t - r.len), h.z]; } }
-      draw(BODY.rope, segment(prev, q)); if (i % 3 === 0 || i === n) draw(BODY.knot, move(q[0], q[1], q[2])); prev = q;
+      /* straight down to your hands, then the tail hangs and drifts */
+      if (mine) { if (t <= r.len) q = [an.x + r.dx * t, an.y + r.dy * t, an.z + r.dz * t]; else { const h = Deep.ropePoint(G, r.len), e = t - r.len; q = [h.x + r.dx * e * Math.exp(-e) + Math.sin(clock * 2 + e) * 0.03 * Math.min(1, e), h.y + r.dy * e * Math.exp(-e * 0.8) - e * (1 - Math.exp(-e * 0.8)), h.z + r.dz * e * Math.exp(-e)]; } }
+      points.push(q);
     }
+    cord(points, 0.045);
+    draw(BODY.knot, move(points[0][0], points[0][1], points[0][2])); const end = points[points.length - 1]; draw(BODY.knot, move(end[0], end[1], end[2]));
   });
 }
 let slowFps = 60;
@@ -664,8 +698,8 @@ function render(dt) {
   const lamps = gear.lights(items, eye, clock), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
   gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still);
   gl.uniform1f(solid.u('uBaked'), 0);
-  if (outside || shot) drawMe(dt); else if (cam.pitch < -0.45 && (G.state === 'walk' || G.state === 'air')) moves.drawLegs();
-  if (buddyItem.where === 'world' || buddyItem.where === 'other') drawFriends(dt, eye); if (buddyItem.where === 'world') drawBuddy(dt); theRope(); gear.drawItems(items, clock, eye);
+  lastC = camWorld; if (outside || shot) drawMe(dt); else if (cam.pitch < -0.45 && (G.state === 'walk' || G.state === 'air')) moves.drawLegs();
+  drawFriends(dt, eye); if (buddyItem.where === 'world') drawBuddy(dt); theRope(); gear.drawItems(items, clock, eye);
   life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock);
   for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
   /* grass and weed */
@@ -731,7 +765,7 @@ function together(dt) {
   /* the host's shark */
   if (!sync.host && sync.shark) { const s = G.shark, q = sync.shark, k = 1 - Math.exp(-10 * dt); G.netShark = true; s.x += (q.x - s.x) * k; s.y += (q.y - s.y) * k; s.z += (q.z - s.z) * k; s.heading += Math.atan2(Math.sin(q.heading - s.heading), Math.cos(q.heading - s.heading)) * k; s.mode = q.mode; }
   const carried = items.hand && items.hand.type === 'friend';
-  const info = { x: +G.p.x.toFixed(2), y: +G.p.y.toFixed(2), z: +G.p.z.toFixed(2), face: +G.face.toFixed(2), state: G.state, stride: +G.stride.toFixed(2), f: +moves.gait.f.toFixed(1), s: +moves.gait.s.toFixed(1), vy: +G.v.y.toFixed(1), pitch: +cam.pitch.toFixed(2), crouch: !!G.crouched, slide: +(G.slide || 0).toFixed(2), downT: +(G.downT || 0).toFixed(2), charge: +items.charge.toFixed(2), eating: +items.eating.toFixed(2), rope: carried ? [1] : null };
+  const info = { x: +G.p.x.toFixed(2), y: +G.p.y.toFixed(2), z: +G.p.z.toFixed(2), face: +G.face.toFixed(2), state: G.state, stride: +G.stride.toFixed(2), f: +moves.gait.f.toFixed(1), s: +moves.gait.s.toFixed(1), vy: +G.v.y.toFixed(1), pitch: +cam.pitch.toFixed(2), crouch: !!G.crouched, slide: +(G.slide || 0).toFixed(2), downT: +(G.downT || 0).toFixed(2), charge: +items.charge.toFixed(2), eating: +items.eating.toFixed(2), rope: carried ? [1] : null, who: carried ? items.hand.who : null };
   for (const o of DeepSync.tick(sync, info, dt)) DeepRoom.send(o.msg, o.to);
 }
 /* where a friend's hands and feet would be on the rock */
@@ -742,15 +776,20 @@ function theirGrips(p) {
 }
 function drawFriends(dt, eye) {
   if (!sync) return;
-  for (const [id, p] of sync.players) {
-    if (Math.hypot(p.x - eye[0], p.z - eye[2]) > 55 || (!outside && Math.hypot(p.x - eye[0], p.y + 1.3 - eye[1], p.z - eye[2]) < 0.6)) continue;          /* never draw someone inside your own eyes */
+  /* those doing the carrying are drawn first, so the carried can be laid on their hands */
+  const spots = new Map(); theirSpot = null;
+  const h = items.hand; if (h && h.type === 'friend') { const c = outside ? holdSpot : lastC && overhead(lastC); if (c) spots.set(h.who, { p: c, face: G.face }); }
+  for (const [id, p] of [...sync.players].sort((a, b) => (a[1].state === 'carried' ? 1 : 0) - (b[1].state === 'carried' ? 1 : 0))) {
+    const lift = p.state === 'carried' && spots.get(id);
+    if (!lift && Math.hypot(p.x - eye[0], p.z - eye[2]) > 55 || (!outside && !lift && Math.hypot(p.x - eye[0], p.y + 1.3 - eye[1], p.z - eye[2]) < 0.6)) continue;          /* never draw someone inside your own eyes */
     let who = others.get(id); if (!who || who.colour !== COLOUR(p.seat)) others.set(id, who = hero.person(COLOUR(p.seat)));
     const held = items.list.find(i => i.where === 'other' && i.held && i.by === id), T = held && DeepItems.TYPES[held.type], sp = Math.hypot(p.f, p.s), carrying = p.rope && p.rope[0] === 1;
     const st = { x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'walk' ? (p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.downT, grips: null, normal: null,
-      hold: carrying ? { r: 0.42, over: true, charge: p.charge, eating: 0 } : held && held.type !== 'buddy' ? { r: T.r, big: T.weight >= 3, over: false, charge: p.charge, eating: p.eating } : held ? { r: T.r, over: true, charge: p.charge, eating: 0 } : null };
+      hold: carrying ? { r: 0.42, over: true, charge: p.charge, eating: 0 } : held && held.type !== 'buddy' ? { r: T.half || T.r, big: T.weight >= 3, over: false, charge: p.charge, eating: p.eating } : held ? { r: T.r, over: true, charge: p.charge, eating: 0 } : null };
     if (p.state === 'climb') { const g = theirGrips(p); st.grips = g.grips; st.normal = g.n; }
-    if (p.state === 'carried') { st.vy = -9; st.base = M(move(p.x, p.y, p.z), ry(p.face), rx(-1.5 + Math.sin(clock * 7) * 0.12), move(0, -0.82, 0)); }
+    if (p.state === 'carried') { st.vy = -9; const c = lift ? lift.p : [p.x, p.y, p.z], f = lift ? lift.face + 1.57 : p.face; st.base = M(move(c[0], c[1], c[2]), ry(f), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); }
     const spot = hero.drawPerson(who, st, dt);
+    if (carrying && spot && p.who) { if (p.who === sync.me) theirSpot = { p: spot, face: p.face }; else spots.set(p.who, { p: spot, face: p.face }); }
     if (held && spot) { if (held.type === 'buddy') drawBuddy(dt, spot); else gear.drawHeld(held, M(move(spot[0], spot[1], spot[2]), ry(p.face + 1.57)), clock); }
   }
 }
@@ -852,7 +891,7 @@ setTimeout(() => {
   document.getElementById('load').remove();
   menu = DeepMenu({ G, play, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
   menu.show();
-  window.DEEP = { play, menu, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
+  window.DEEP = { get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
   requestAnimationFrame(loop);
 }, 30);
 })();

@@ -3,12 +3,12 @@
    A thing is either in the world (it falls, bounces, rolls, floats or sinks), in your hands, or on your back. */
 (function (root) {
 const Deep = typeof module !== 'undefined' && module.exports ? require('./core.js') : root.Deep;
-const { probe, cast, WATER, clamp } = Deep;
+const { probe, cast, unstick, WATER, clamp } = Deep;
 
 /* r size, weight (heavy things need both hands and slow you), bounce, floats, pack = fits in your backpack */
 const TYPES = {
   rock:    { name: 'Rock',        r: 0.15, weight: 1,   bounce: 0.3,  floats: false, pack: true },
-  boulder: { name: 'Big rock',    r: 0.34, weight: 3,   bounce: 0.15, floats: false, pack: false },
+  boulder: { name: 'Big rock',    r: 0.34, half: 0.33, weight: 3,   bounce: 0.15, floats: false, pack: false },
   crystal: { name: 'Crystal',     r: 0.15, weight: 1,   bounce: 0.25, floats: false, pack: true },
   gold:    { name: 'Gold idol',   r: 0.2,  weight: 2,   bounce: 0.15, floats: false, pack: true },
   apple:   { name: 'Cave apple',  r: 0.13, weight: 0.5, bounce: 0.35, floats: true,  pack: true, eat: 0.55 },
@@ -17,7 +17,7 @@ const TYPES = {
   lantern: { name: 'Lantern',     r: 0.18, weight: 1,   bounce: 0.2,  floats: false, pack: true },
   piton:   { name: 'Piton',       r: 0.13, weight: 0.5, bounce: 0.2,  floats: false, pack: true },
   ball:    { name: 'Beach ball',  r: 0.3,  weight: 0.5, bounce: 0.82, floats: true,  pack: false },
-  crate:   { name: 'Crate',       r: 0.36, weight: 3,   bounce: 0.12, floats: true,  pack: false },
+  crate:   { name: 'Crate',       r: 0.36, half: 0.32, weight: 3,   bounce: 0.12, floats: true,  pack: false },
   coil:    { name: 'Rope coil',   r: 0.19, weight: 1,   bounce: 0.15, floats: true,  pack: true },
   chest:   { name: 'Chest',       r: 0.45, weight: 9,   bounce: 0,    floats: false, pack: false, fixed: true },
   friend:  { name: 'Your friend', r: 0.42, weight: 3,  bounce: 0.2,  floats: true,  pack: false },
@@ -65,6 +65,7 @@ function body(G, I, it, dt) {
       }
     }
   }
+  { const q = { x: it.x, y: it.y - r, z: it.z }, w = { x: 0, y: it.vy, z: 0 }; if (unstick(q, w, r, r * 2)) { touching = true; flatness = 1; it.vy = 0; } it.x = q.x; it.y = q.y + r; it.z = q.z; }
   if (touching) { const f = Math.exp(-(it.type === 'ball' ? 0.5 : 5) * dt); it.vx *= f; it.vz *= f; }
   /* on anything short of steep, a slow thing stops where it is instead of creeping down into the dips */
   if (touching && flatness > 0.72 && it.type !== 'ball' && Math.hypot(it.vx, it.vy, it.vz) < 1) it.vx = it.vy = it.vz = 0;
@@ -191,6 +192,17 @@ function step(G, I, inp, dt) {
     if (it.type === 'chest') { if (it.open > 0) it.open = Math.min(1, it.open + dt * 2.2); continue; }
     if (it.where === 'world') { if (!I.sim || I.sim(it)) { body(G, I, it, dt); hits(G, I, it); } }
     else if (it.where === 'hand') { const p = G.p; it.x = p.x - Math.sin(G.face) * 0.5; it.y = p.y + 1.1; it.z = p.z - Math.cos(G.face) * 0.5; }
+  }
+  /* two things cannot share a spot: the lighter one gives way */
+  const loose = I.list.filter(i => i.where === 'world' && (!I.sim || I.sim(i) || TYPES[i.type].fixed));
+  for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) {
+    const a = loose[i], b = loose[j], A = TYPES[a.type], B = TYPES[b.type], min = (A.half || A.r) + (B.half || B.r), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    if (Math.abs(dx) >= min || Math.abs(dz) >= min || Math.abs(dy) >= min) continue;
+    const flat = Math.hypot(dx, dz), d = Math.hypot(flat, dy); if (d >= min) continue;
+    /* sideways, so a pile does not fire things into the air */
+    const nx = flat > 1e-3 ? dx / flat : Math.cos(i), nz = flat > 1e-3 ? dz / flat : Math.sin(i), push = Math.sqrt(Math.max(0, min * min - dy * dy)) - flat, wa = A.fixed ? 0 : B.fixed ? 1 : B.weight / (A.weight + B.weight);
+    if (push <= 0.001) continue;
+    a.x -= nx * push * wa; a.z -= nz * push * wa; b.x += nx * push * (1 - wa); b.z += nz * push * (1 - wa); if (push > 0.03) { a.rest = 0; b.rest = 0; }
   }
   /* big things lying about are solid: you shove them out of the way */
   for (const it of I.list) {

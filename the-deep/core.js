@@ -103,6 +103,21 @@ function cast(ox, oy, oz, dx, dy, dz, far) {
 }
 
 const R = 0.38, TALL = 1.5;
+/* camp gear, crystals and the like are not part of the rock, so they are listed here to be solid too */
+const SOLIDS = [];
+function solid(x, z, r, y0, y1) { SOLIDS.push({ x, z, r, y0, y1 }); }
+for (const [x, z, r, h] of [[-16.4, 4.4, 0.5, 1.25], [-17.2, 5.6, 0.38, 0.85], [-16.6, 7.4, 1.3, 1.6], [-13.6, 6.4, 0.55, 0.45], [-14.9, 4.9, 0.1, 1.3]]) { const y = floorY(x, z); solid(x, z, r, y - 0.6, y + h); }
+/* push something round (at x, y, z, with its own radius and height) out of them. Returns true if it stood on one */
+function unstick(p, v, r, tall) {
+  let on = false;
+  for (const s of SOLIDS) {
+    if (p.y > s.y1 || p.y + tall < s.y0) continue;
+    const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), min = s.r + r; if (d >= min) continue;
+    if (p.y > s.y1 - 0.3) { p.y = s.y1; if (v.y < 0) v.y = 0; on = true; continue; }          /* near the top: stand on it */
+    const k = d > 1e-4 ? (min - d) / d : 0; p.x += d > 1e-4 ? dx * k : min; p.z += dz * k;
+  }
+  return on;
+}
 function create() {
   return {
     p: { x: -9, y: 2.2, z: 3 }, v: { x: 0, y: 0, z: 0 }, state: 'air', face: -Math.PI / 2, stamina: 1, breath: 1, stride: 0, t: 0,
@@ -121,6 +136,7 @@ function collide(G) {
       const into = v.x * s.nx + v.y * s.ny + v.z * s.nz; if (into < 0) { v.x -= s.nx * into; v.y -= s.ny * into; v.z -= s.nz * into; }
     }
   }
+  if (unstick(p, v, 0.3, TALL)) ground = true;
   const under = probe(p.x, p.y + R - 0.1, p.z); if (under.d < R && under.ny > 0.55) ground = true;
   return { ground, wall };
 }
@@ -315,6 +331,6 @@ function shark(G, dt) {
   }
 }
 
-const Deep = { ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
+const Deep = { SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
 if (typeof module !== 'undefined' && module.exports) module.exports = Deep; else root.Deep = Deep;
 })(this);

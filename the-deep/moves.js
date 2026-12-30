@@ -10,10 +10,36 @@ const lerp3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[
 /* ---------- the pieces ---------- */
 const JACKET = [1, 0.72, 0.1], SEAM = [0.82, 0.52, 0.06], TEAL = [0.1, 0.55, 0.6], TEAL2 = [0.06, 0.4, 0.47], GLOVE = [0.92, 0.3, 0.2], PAD = [0.72, 0.21, 0.16], CUFF = [1, 0.88, 0.55], BOOT = [0.46, 0.25, 0.13], SOLE = [0.16, 0.12, 0.14], LACE = [1, 0.9, 0.7], PATCH = [0.95, 0.5, 0.2];
 const ring = (o, y, r, t, col) => { const n = 18; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832; tube(o, [Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(b) * r, y, Math.sin(b) * r], t, t, col, null, 0, 6); } };
-const UPPER = part(o => { tube(o, [0, 0, 0], [0, -1, 0], 0.078, 0.064, JACKET, null, 0, 20); ring(o, -0.93, 0.066, 0.006, SEAM); ring(o, -0.86, 0.068, 0.006, SEAM); });
-const FORE = part(o => { tube(o, [0, 0, 0], [0, -0.8, 0], 0.066, 0.052, JACKET, null, 0, 20); ring(o, -0.1, 0.066, 0.008, SEAM); ring(o, -0.19, 0.063, 0.006, SEAM); tube(o, [0, -0.76, 0], [0, -0.93, 0], 0.06, 0.055, TEAL, null, 0, 20); ring(o, -0.77, 0.061, 0.008, TEAL2); ring(o, -0.85, 0.059, 0.005, TEAL2); tube(o, [0, -0.9, 0], [0, -1, 0], 0.047, 0.045, CUFF, null, 0, 18); });
-const THIGH = part(o => { tube(o, [0, 0, 0], [0, -1, 0], 0.125, 0.092, TEAL, null, 0, 20); ball(o, [0.085, -0.45, -0.05], [0.04, 0.17, 0.07], TEAL2, null, 0, 12, 10); });
-const SHIN = part(o => { tube(o, [0, 0, 0], [0, -1, 0], 0.092, 0.075, TEAL, null, 0, 20); ball(o, [0, -0.04, -0.078], [0.07, 0.11, 0.035], PATCH, null, 0, 14, 10); ring(o, -0.84, 0.084, 0.012, TEAL2); });
+/* ---------- a whole arm or leg is ONE bending tube, so there are no joints to poke through each other ---------- */
+const ONE = [1, 1, 1];
+function along(rows, k) { let i = 0; while (i < rows.length - 2 && k > rows[i + 1][0]) i++; const a = rows[i], b = rows[i + 1], u = smooth((k - a[0]) / (b[0] - a[0])); return mix(a[1], b[1], u); }
+function limb(a, joint, b, radii, colour) {
+  const l1 = len(sub(joint, a)) || 1e-3, l2 = len(sub(b, joint)) || 1e-3, round = Math.min(l1, l2) * 0.42;
+  const c0 = lerp3(joint, a, round / l1), c1 = lerp3(joint, b, round / l2), path = [];
+  /* straight, then a smooth curve through the elbow or knee, then straight again */
+  for (let i = 0; i < 7; i++) path.push(lerp3(a, c0, i / 7));
+  for (let i = 0; i <= 10; i++) { const t = i / 10; path.push(lerp3(lerp3(c0, joint, t), lerp3(joint, c1, t), t)); }
+  for (let i = 1; i <= 8; i++) path.push(lerp3(c1, b, i / 8));
+  const far = [0]; for (let i = 1; i < path.length; i++) far.push(far[i - 1] + len(sub(path[i], path[i - 1])));
+  const total = far[far.length - 1] || 1, SIDES = 16, rings = [];
+  let side = null;
+  path.forEach((p, i) => {
+    const d = norm(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)]));
+    if (!side) side = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    side = norm(sub(side, times(d, dot(side, d))));          /* carried along the limb, so it never twists */
+    const up = cross(d, side), k = far[i] / total, r = along(radii, k);
+    rings.push(Array.from({ length: SIDES + 1 }, (_, j) => { const q = j / SIDES * 6.2832, n = [side[0] * Math.cos(q) + up[0] * Math.sin(q), side[1] * Math.cos(q) + up[1] * Math.sin(q), side[2] * Math.cos(q) + up[2] * Math.sin(q)]; return { p: [p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, c: colour(k, n) }; }));
+  });
+  const out = [], put = v => out.push(v.p[0], v.p[1], v.p[2], v.n[0], v.n[1], v.n[2], v.c[0], v.c[1], v.c[2], ONE[0], ONE[1], ONE[2], 0);
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < SIDES; j++) { const A = rings[i][j], B = rings[i][j + 1], C = rings[i + 1][j + 1], D = rings[i + 1][j]; put(A); put(B); put(C); put(A); put(C); put(D); }
+  /* rounded off at both ends */
+  for (const [at, ri, way] of [[path[0], 0, -1], [path[path.length - 1], rings.length - 1, 1]]) {
+    const i = ri, d = times(norm(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)])), way), r = along(radii, far[i] / total), tip = { p: add(at, times(d, r * 0.6)), n: d, c: colour(far[i] / total, d) };
+    for (let j = 0; j < SIDES; j++) { put(rings[ri][j]); put(rings[ri][j + 1]); put(tip); }
+  }
+  K.stream(out);
+}
+const TROUSER = TEAL;
 /* a hiking boot, toe towards -z, ankle at the origin */
 const BOOTM = part(o => { ball(o, [0, -0.04, -0.06], [0.105, 0.085, 0.175], BOOT, null, 0, 24, 16); tube(o, [0, 0.07, 0], [0, -0.04, 0], 0.085, 0.092, BOOT, null, 0, 18); ball(o, [0, -0.1, -0.055], [0.118, 0.032, 0.195], SOLE, null, 0, 24, 8); ring(o, 0.07, 0.087, 0.018, [0.66, 0.4, 0.2]); ball(o, [0, -0.055, -0.19], [0.078, 0.055, 0.052], [0.56, 0.32, 0.17], null, 0, 14, 10); for (let i = 0; i < 3; i++) { const z = -0.075 - i * 0.033, y = 0.043 - i * 0.012; tube(o, [-0.042, y, z], [0.042, y, z - 0.012], 0.008, 0.008, LACE, null, 0, 5); } });
 /* a glove: wrist at the origin, fingers towards -z, the back of the hand up, thumb on +x. curl 0 open .. 1 gripping */
@@ -47,14 +73,18 @@ function frame(p, fwd, up) {
   const z = norm(times(fwd, -1)); let y = sub(up, times(z, dot(up, z))); if (len(y) < 0.01) y = [0, 0, 1]; y = norm(y); const x = cross(y, z);
   return new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1]);
 }
-function arm(shoulder, wrist, pole, fingers, back, side, curl, scale) {
-  const [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1;
-  draw(UPPER, bone(shoulder, elbow, back)); draw(FORE, bone(elbow, end, back));
+const SLEEVE = [[0, 0.098], [0.12, 0.08], [0.45, 0.062], [0.55, 0.068], [0.86, 0.052], [0.9, 0.061], [0.96, 0.052], [1, 0.043]], LEGR = [[0, 0.128], [0.2, 0.118], [0.48, 0.09], [0.6, 0.096], [0.9, 0.074], [0.95, 0.088], [1, 0.078]];
+/* look = [jacket, jacket shade, trousers] so the sleeves and legs match the body they grow out of */
+function arm(shoulder, wrist, pole, fingers, back, side, curl, scale, look) {
+  const [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1, J = look ? look[0] : JACKET, D = look ? look[1] : SEAM;
+  limb(shoulder, elbow, end, SLEEVE, k => (k > 0.955 ? CUFF : k > 0.87 ? TEAL : (k > 0.84 || (k > 0.14 && k < 0.165)) ? D : J));
   draw(GLOVES[curl > 0.7 ? 2 : curl > 0.25 ? 1 : 0], M(frame(end, fingers, back), size(side < 0 ? s : -s, s, s)));
+  return end;
 }
-function leg(hip, ankle, pole, toe) {
-  const [knee, end] = reach(hip, ankle, 0.4, 0.4, pole);
-  draw(THIGH, bone(hip, knee, times(pole, -1))); draw(SHIN, bone(knee, end, times(pole, -1))); draw(BOOTM, frame(end, toe, [0, 1, 0]));
+function leg(hip, ankle, pole, toe, look) {
+  const [knee, end] = reach(hip, ankle, 0.4, 0.4, pole), T = look ? look[2] : TROUSER, front = norm(pole), dim = [T[0] * 0.7, T[1] * 0.7, T[2] * 0.7];
+  limb(hip, knee, end, LEGR, (k, n) => (k > 0.91 ? dim : k > 0.46 && k < 0.66 && dot(n, front) > 0.55 ? PATCH : T));
+  draw(BOOTM, frame(end, toe, [0, 1, 0]));
 }
 
 /* ---------- which way you are going, compared with which way you face ---------- */
@@ -152,8 +182,8 @@ function want(i, t) {
 function holding(i, t, h, base) {
   if (!h || G.state === 'climb' || G.state === 'rope') return base;
   const d = i ? 1 : -1, bob = G.state === 'walk' ? Math.abs(Math.cos(gait.phase)) * 0.02 * gait.k : 0;
-  if (h.over) return [d * 0.36, -0.06 + bob + Math.sin(t * 9 + i) * 0.012, -0.55, -d * 0.3, 1, -0.45, 0, 0.3, 1, 0.1];
-  if (h.big) return [d * (h.r * 0.85 + 0.04), -0.43 + bob, -0.6, -d * 0.35, 0.25, -1, d, 0.3, 0.1, 0.15];
+  if (h.over) return [d * 0.37, 0.085 + bob, -0.66, -d * 0.45, 0.05, -1, 0, -1, 0, 0.2];          /* palms up under them */
+  if (h.big) return [d * (h.r + 0.047), -0.43 + bob, -0.6, -d * 0.05, 0.1, -1, d, 0.1, 0, 0.1];
   if (i === 0) return base;
   if (h.eating > 0) return [0.085, -0.27 + Math.sin(t * 17) * 0.03, -0.33, -0.55, 0.55, -0.55, 0.3, 0.5, 0.8, 0.65];
   const c = h.charge, shake = c > 0.98 ? Math.sin(t * 45) * 0.008 : 0;
@@ -166,6 +196,7 @@ function update(dt, inp, t) {
   hands.forEach((h, i) => { const w = holding(i, t, h_, want(i, t)); for (let c = 0; c < h.length; c++) h[c] += (w[c] - h[c]) * k; });
 }
 /* camWorld turns "in front of your eyes" into a place in the cave */
+const palms = [null, null];
 function drawArms(C) {
   const pos = [C[12], C[13], C[14]], R = [C[0], C[1], C[2]], U = [C[4], C[5], C[6]], B = [C[8], C[9], C[10]];
   const dir = v => [R[0] * v[0] + U[0] * v[1] + B[0] * v[2], R[1] * v[0] + U[1] * v[1] + B[1] * v[2], R[2] * v[0] + U[2] * v[1] + B[2] * v[2]], at = v => add(pos, dir(v));
@@ -179,7 +210,8 @@ function drawArms(C) {
     }
     const h = hands[i];
     const lift = G.state === 'swim' ? 0.02 : 0.095;          /* high enough to be on screen */
-    arm(at([d * 0.27, -0.46 + lift, 0.08]), at([h[0], h[1] + lift, h[2] - 0.07]), dir([d, -0.75, 0.1]), dir([h[3], h[4], h[5]]), dir([h[6], h[7], h[8]]), d, h[9], 1);
+    const fingers = dir([h[3], h[4], h[5]]), back = dir([h[6], h[7], h[8]]), end = arm(at([d * 0.27, -0.46 + lift, 0.08]), at([h[0], h[1] + lift, h[2] - 0.07]), dir([d, -0.75, 0.1]), fingers, back, d, h[9], 1);
+    palms[i] = { wrist: end, fingers: norm(fingers), back: norm(back) };
   }
 }
 /* your own legs, when you look down or from outside: they step the way you are really going */
@@ -205,6 +237,6 @@ function climberLimbs(chest, hips) {
   }
 }
 function tookHold() { const g = wall.grabbed; wall.grabbed = false; return g; }
-return { arm, leg, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
+return { arm, leg, palms, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
 };
 })(this);

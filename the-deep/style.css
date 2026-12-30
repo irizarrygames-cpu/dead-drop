@@ -9,11 +9,13 @@ button,input{font-family:inherit;font-weight:900}
 /* ---------- in the game ---------- */
 .bar{position:fixed;left:50%;transform:translateX(-50%);width:220px;height:11px;border-radius:4px;background:#2a1a10;border:3px solid #efe0b8;box-shadow:0 0 0 2px #2a1a10,0 3px 0 2px #0006;transition:opacity .25s;opacity:0}
 .bar i{display:block;height:100%}
-#stamina{bottom:128px}#stamina i{background:repeating-linear-gradient(115deg,#9ee04a 0 9px,#86c93a 9px 18px)}
-#breath{bottom:150px}#breath i{background:repeating-linear-gradient(115deg,#62d2f2 0 9px,#45b6da 9px 18px)}
+#hud{position:fixed;left:0;right:0;bottom:8px;display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:none}
+#hud .bar{position:static;transform:none;flex:none}
+#stamina{}#stamina i{background:repeating-linear-gradient(115deg,#9ee04a 0 9px,#86c93a 9px 18px)}
+#breath{}#breath i{background:repeating-linear-gradient(115deg,#62d2f2 0 9px,#45b6da 9px 18px)}
 #charge{top:calc(50% + 56px);width:140px}#charge i{background:repeating-linear-gradient(115deg,#ffb13a 0 9px,#ee9420 9px 18px)}
 #eat{top:calc(50% + 56px);width:140px}#eat i{background:#ff6a5a}
-#hint{position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:13px;text-shadow:0 2px 0 #000,0 0 4px #000;pointer-events:none;padding:0 12px}
+#hint{text-align:center;font-size:13px;text-shadow:0 2px 0 #000,0 0 4px #000;pointer-events:none;padding:0 12px}
 #say{position:fixed;left:0;right:0;top:18%;text-align:center;font-weight:900;font-size:52px;letter-spacing:2px;color:#ffc933;-webkit-text-stroke:8px #3b1d0e;paint-order:stroke fill;text-shadow:0 6px 0 #00000066;pointer-events:none}
 #say.pop{animation:pop .3s ease-out}
 @keyframes pop{from{transform:scale(2) rotate(-6deg)}to{transform:none}}
@@ -21,12 +23,12 @@ button,input{font-family:inherit;font-weight:900}
 #prompt{position:fixed;left:0;right:0;top:calc(50% + 24px);text-align:center;font-size:15px;pointer-events:none;text-shadow:0 2px 0 #000,0 0 5px #000}
 #prompt b{display:inline-block;background:#efe0b8;color:#2a1a10;border-radius:4px;padding:0 7px;margin-right:4px;text-shadow:none;box-shadow:0 3px 0 #7a5a32}
 /* the four backpack pockets: canvas with stitching */
-#slots{position:fixed;left:50%;transform:translateX(-50%);bottom:40px;display:flex;gap:8px;pointer-events:none}
+#slots{display:flex;gap:8px;margin-top:5px}
 #slots div{position:relative;width:88px;height:42px;border-radius:5px 5px 14px 14px;background:linear-gradient(#6d5637 0 9px,#59452b 9px);border:2px solid #2a1a10;outline:1px dashed #efe0b899;outline-offset:-6px;box-shadow:0 4px 0 #0006;font-size:11px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
 #slots div.full{background:linear-gradient(#b98f52 0 9px,#96703c 9px);color:#fff7e2}
 #slots u{position:absolute;left:50%;top:-8px;transform:translateX(-50%);text-decoration:none;font-size:10px;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:#c9d0dc;color:#2a1a10;border:2px solid #2a1a10}
 #slots i,#held i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;flex:none;border:2px solid #2a1a10}
-#held{position:fixed;left:0;right:0;bottom:90px;text-align:center;font-size:15px;pointer-events:none;text-shadow:0 2px 0 #000,0 0 5px #000}
+#held{padding:0 12px;text-align:center;font-size:15px;pointer-events:none;text-shadow:0 2px 0 #000,0 0 5px #000}
 #held small{display:block;font-size:12px;opacity:.9}
 #marks i{position:fixed;transform:translate(-50%,-100%);font-size:18px;font-style:normal;text-shadow:0 2px 3px #000,0 0 4px #000;pointer-events:none}
 /* little wooden pegs in the corner */
@@ -37,7 +39,7 @@ button,input{font-family:inherit;font-weight:900}
 .touch .t{display:block}.touch #hint{display:none}
 #bjump{right:20px;bottom:30px;width:84px;height:84px}#bdive{right:116px;bottom:22px}#bgrab{right:36px;bottom:128px}#brun{right:122px;bottom:102px}
 #btake{right:206px;bottom:30px}#bthrow{right:196px;bottom:110px}#buse{right:120px;bottom:184px}#bdrop{right:36px;bottom:206px}
-.touch #slots{bottom:auto;top:12px}.touch #held{bottom:auto;top:64px}.touch #corner{top:64px}
+.touch #hud{bottom:auto;top:12px;flex-direction:column}.touch #slots{order:-1;margin-top:8px}.touch #corner{top:64px}
 /* the friends board */
 #room{position:fixed;top:56px;right:10px;z-index:7;width:260px;max-height:calc(100vh - 80px);overflow:auto;padding:16px 14px;box-sizing:border-box;text-align:center;font-size:13px;background:repeating-linear-gradient(0deg,#8a5630 0 38px,#6b3f21 38px 41px);border:5px solid #3b2012;border-radius:10px;box-shadow:0 8px 0 #0006,inset 0 0 0 2px #ffffff22;text-shadow:0 2px 0 #3b2012}
 #room[hidden],#rin[hidden],#rout[hidden]{display:none}
@@ -52,7 +54,7 @@ button,input{font-family:inherit;font-weight:900}
 /* ---------- the front door ---------- */
 #menu{display:none;position:fixed;inset:0;z-index:5;pointer-events:none}
 body.menu #menu{display:block}
-body.menu :is(#slots,#held,#prompt,#hint,#cross,#say,#corner,#marks,.bar,.t){display:none}
+body.menu :is(#hud,#slots,#held,#prompt,#hint,#cross,#say,#corner,#marks,.bar,.t){display:none}
 #fade{position:absolute;inset:0;background:#120b07;opacity:0}
 #board{position:absolute;left:max(18px,4vw);top:0;bottom:0;width:min(400px,86vw,calc(88vh * .74));display:flex;flex-direction:column;justify-content:center;pointer-events:auto}
 #board[hidden]{display:none}
@@ -90,3 +92,5 @@ body.menu #room{top:50%;transform:translateY(-50%);right:max(14px,5vw);max-heigh
 @media (max-height:470px){#tags{gap:6px}.tag{padding-top:5px;padding-bottom:5px}.tag svg{width:28px;height:28px}.tag b{font-size:17px}.tag small{font-size:10px}#sign{margin-bottom:2px}#board{width:min(400px,60vw,118vh)}}
 /* the notes go in two columns so the way back is always on screen */
 @media (max-height:520px){#how{width:min(720px,94vw);padding:10px 16px}#how dl{grid-template-columns:auto 1fr auto 1fr;gap:3px 10px;margin:8px 0;font-size:12px}#how>b{font-size:17px}#how button{padding:5px 20px}}
+/* narrow screens: smaller pockets */
+@media (max-width:520px){#slots{gap:5px}#slots div{width:70px;height:38px;font-size:9px}#hint{font-size:11px}}

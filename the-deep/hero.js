@@ -3,7 +3,7 @@
    the hips, hands and feet should be, and the limbs reach for them. */
 (function (root) {
 root.DeepHero = function (K, moves) {
-const { ball, tube, tri, corner, part, draw, M, size, move, rx, ry, rz, norm, cross, sub, clamp, mix, smooth, hash } = K;
+const { probe, ball, tube, tri, corner, part, draw, M, size, move, rx, ry, rz, norm, cross, sub, clamp, mix, smooth, hash } = K;
 const W = [1, 1, 1];
 const SKIN = [0.93, 0.62, 0.43], SKIN2 = [0.85, 0.5, 0.35], BLUSH = [1, 0.5, 0.47], HAIR = [0.45, 0.22, 0.1], HAIR2 = [0.6, 0.32, 0.13], DARK = [0.19, 0.16, 0.25], METAL = [0.66, 0.7, 0.8], BRASS = [1, 0.82, 0.32], LEATHER = [0.5, 0.29, 0.14], ROPE = [0.9, 0.72, 0.42], LIP = [0.55, 0.14, 0.16], TOOTH = [1, 1, 0.97], IRIS = [0.24, 0.5, 0.42], BLACK = [0.05, 0.04, 0.08];
 
@@ -29,7 +29,6 @@ const sets = COLOURS.map(([JACKET, SHADE, TROUSERS, HELM, PACK]) => {
   const dim = (c, k) => c.map(v => v * k);
   return {
     hips: part(o => {
-      lathe(o, [[-0.14, 0.09, 0.1, 0], [-0.08, 0.2, 0.15, 0], [0.02, 0.215, 0.165, 0], [0.11, 0.2, 0.158, 0]], 32, v => dim(TROUSERS, v.y < -0.05 ? 0.85 : 1));
       loop(o, [0, 0.085, 0], 0.212, 0.172, 0.032, DARK, 32);
       block(o, [0, 0.085, -0.19], [0.045, 0.034, 0.014], BRASS); block(o, [0, 0.085, -0.202], [0.022, 0.015, 0.006], DARK);
       for (const x of [-1, 1]) { block(o, [x * 0.205, 0.03, -0.06], [0.045, 0.062, 0.05], LEATHER, true); block(o, [x * 0.232, 0.066, -0.066], [0.032, 0.017, 0.048], dim(LEATHER, 1.25), true); ball(o, [x * 0.25, 0.055, -0.09], [0.012, 0.012, 0.012], BRASS, null, 0, 8, 6); }
@@ -38,7 +37,6 @@ const sets = COLOURS.map(([JACKET, SHADE, TROUSERS, HELM, PACK]) => {
       ball(o, [-0.06, -0.005, 0.2], [0.065, 0.078, 0.055], [0.92, 0.9, 0.82], null, 0, 16, 12); loop(o, [-0.06, 0.055, 0.2], 0.05, 0.042, 0.012, PACK, 16);
     }),
     torso: part(o => {
-      lathe(o, [[0.06, 0.197, 0.155, 0], [0.16, 0.2, 0.16, 0], [0.28, 0.238, 0.182, -0.008], [0.38, 0.262, 0.185, -0.006], [0.46, 0.235, 0.165, 0], [0.52, 0.14, 0.12, 0], [0.55, 0.075, 0.075, 0]], 40, v => (v.y < 0.11 ? SHADE : v.y > 0.4 && v.c * v.c > 0.45 ? SHADE : JACKET));
       /* zipper, pockets with flaps and buttons, hem and side seams */
       path(o, [[0, 0.08, -0.162], [0, 0.16, -0.168], [0, 0.28, -0.196], [0, 0.38, -0.196], [0, 0.48, -0.162]], 0.009, DARK);
       for (let i = 0; i < 16; i++) { const y = 0.1 + i * 0.024, z = y < 0.28 ? mix(-0.175, -0.205, (y - 0.1) / 0.18) : -0.205; ball(o, [i % 2 ? 0.008 : -0.008, y, z], [0.006, 0.006, 0.004], METAL, null, 0, 6, 4); }
@@ -69,6 +67,7 @@ const sets = COLOURS.map(([JACKET, SHADE, TROUSERS, HELM, PACK]) => {
       for (let k = 0; k < 4; k++) { const pts = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * 6.2832; pts.push([Math.cos(a) * (0.092 - k * 0.006), 0.2 + Math.sin(a) * (0.11 - k * 0.006) + k * 0.004, 0.455 + k * 0.011 + Math.sin(a * 2) * 0.008]); } path(o, pts, 0.014, k % 2 ? ROPE : dim(ROPE, 0.85), 6); }
       tube(o, [-0.012, 0.31, 0.47], [0.012, 0.31, 0.47], 0.026, 0.026, LEATHER, null, 0, 10);
     }),
+    look: [JACKET, SHADE, TROUSERS],
     head: part(o => {
       /* the skull and jaw as one shape, wide cheeks and a little chin */
       lathe(o, [[0.015, 0.03, 0.035, -0.075], [0.04, 0.14, 0.14, -0.04], [0.1, 0.235, 0.225, -0.022], [0.18, 0.285, 0.265, -0.012], [0.28, 0.295, 0.28, 0], [0.38, 0.275, 0.265, 0.004], [0.46, 0.22, 0.215, 0.008], [0.52, 0.1, 0.1, 0.01]], 48, v => (v.y > 0.14 && v.y < 0.23 && v.s < -0.55 && Math.abs(v.c) > 0.42 && Math.abs(v.c) < 0.78 ? [mix(SKIN[0], BLUSH[0], 0.6), mix(SKIN[1], BLUSH[1], 0.6), mix(SKIN[2], BLUSH[2], 0.6)] : SKIN));
@@ -88,11 +87,27 @@ const sets = COLOURS.map(([JACKET, SHADE, TROUSERS, HELM, PACK]) => {
       /* the lamp */
       block(o, [0, 0.51, -0.3], [0.075, 0.055, 0.035], DARK); tube(o, [0, 0.51, -0.32], [0, 0.51, -0.37], 0.062, 0.068, METAL, null, 0, 24); ball(o, [0, 0.51, -0.385], [0.052, 0.052, 0.02], [1, 0.96, 0.72], null, 1, 24, 14); for (let i = 0; i < 6; i++) ball(o, [Math.cos(i * 1.05) * 0.066, 0.51 + Math.sin(i * 1.05) * 0.066, -0.372], [0.008, 0.008, 0.006], DARK, null, 0, 6, 4);
     }),
-    /* shoulder, elbow and knee caps so the joints never gape */
-    cap: part(o => ball(o, [0, 0, 0], [1, 1, 1], JACKET, null, 0, 20, 14)),
-    knee: part(o => ball(o, [0, 0, 0], [1, 1, 1], TROUSERS, null, 0, 20, 14))
   };
 });
+/* [height, half width, half depth] from the seat of the trousers up to the chin */
+const TRUNK = (() => { const k = [[-0.14, 0.05, 0.06], [-0.11, 0.15, 0.12], [-0.06, 0.205, 0.152], [0.02, 0.212, 0.163], [0.085, 0.198, 0.156], [0.16, 0.201, 0.16], [0.28, 0.238, 0.182], [0.37, 0.262, 0.185], [0.44, 0.25, 0.174], [0.49, 0.205, 0.15], [0.53, 0.13, 0.112], [0.56, 0.08, 0.08], [0.63, 0.072, 0.072]], out = [];
+  for (let i = 0; i < k.length - 1; i++) for (let j = 0; j < 3; j++) { const p = n => k[clamp(i + n, 0, k.length - 1)], a = p(-1), b = p(0), c = p(1), d = p(2), t = j / 3; out.push(b.map((_, n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t))); }
+  out.push(k[k.length - 1]); return out; })();
+/* one skin from hips to neck: the twist of the shoulders is shared out up the body instead of happening at a seam */
+function trunk(hips, twist, look) {
+  const N = 40, [JACKET, SHADE, TROUSERS] = look, rings = TRUNK.map(([y, w, d], i) => {
+    const turn = twist * smooth((y - 0.03) / 0.36), ct = Math.cos(turn), st = Math.sin(turn), a = TRUNK[Math.max(0, i - 1)], b = TRUNK[Math.min(TRUNK.length - 1, i + 1)], slope = (b[1] + b[2] - a[1] - a[2]) / 2 / Math.max(0.01, b[0] - a[0]);
+    return Array.from({ length: N + 1 }, (_, j) => {
+      const q = j / N * 6.2832, c = Math.cos(q), s = Math.sin(q), x = c * w, z = s * d, nn = norm([c / Math.max(0.03, w), -slope / Math.max(0.06, (w + d) / 2), s / Math.max(0.03, d)]);
+      const px = x * ct + z * st, pz = -x * st + z * ct, nx = nn[0] * ct + nn[2] * st, nz = -nn[0] * st + nn[2] * ct;
+      const col = y > 0.562 ? SKIN : y < 0.07 ? (y < -0.05 ? TROUSERS.map(v => v * 0.85) : TROUSERS) : y < 0.11 || (y > 0.4 && c * c > 0.45) || y > 0.525 ? SHADE : JACKET;
+      return { p: at(hips, px, y, pz), n: norm(dir(hips, nx, nn[1], nz)), c: col };
+    });
+  });
+  const out = [], put = v => out.push(v.p[0], v.p[1], v.p[2], v.n[0], v.n[1], v.n[2], v.c[0], v.c[1], v.c[2], 1, 1, 1, 0);
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < N; j++) { const A = rings[i][j], B = rings[i][j + 1], C = rings[i + 1][j + 1], D = rings[i + 1][j]; put(A); put(B); put(C); put(A); put(C); put(D); }
+  K.stream(out);
+}
 /* the face moves: eyes, lids, brows and mouths are separate pieces */
 const eye = part(o => ball(o, [0, 0, 0], [0.074, 0.086, 0.045], W, [1.2, 1.2, 1.2], 0.3, 24, 18));
 const pupil = part(o => { ball(o, [0, 0, 0], [0.041, 0.051, 0.016], IRIS, null, 0.15, 18, 14); ball(o, [0, 0, -0.01], [0.026, 0.033, 0.012], BLACK, null, 0, 14, 10); ball(o, [-0.014, 0.019, -0.022], [0.012, 0.014, 0.006], W, null, 1, 8, 6); ball(o, [0.011, -0.014, -0.022], [0.006, 0.007, 0.004], W, null, 1, 6, 4); });
@@ -107,7 +122,7 @@ const MOUTHS = {
 const at = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
 const dir = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z];
 /* everything about one person's body that carries over from frame to frame */
-const person = colour => ({ colour, blink: 2, look: [0, 0], lookV: [0, 0], bounce: 0, bounceV: 0, lastY: 0, vy: 0, pose: null });
+const person = colour => ({ push: [0, 0, 0], colour, blink: 2, look: [0, 0], lookV: [0, 0], bounce: 0, bounceV: 0, lastY: 0, vy: 0, pose: null });
 
 /* where the hips, hands and feet go. All in the body's own space: x right, y up, -z forward.
    hands are measured from the chest, feet from the ground */
@@ -172,8 +187,8 @@ function targets(s) {
   /* carrying: one hand for a small thing, both arms for a big one */
   if (s.hold) {
     q.holdAt = null;
-    if (s.hold.over) { for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * 0.26, 0.78, -0.02], f: [-d * 0.3, 1, 0], b: [d, 0, 0], curl: 0.15, pole: [d, -0.2, 0.3] }; } q.holdAt = [0, 1.22 + s.hold.r * 0.9, -0.02]; if (s.mode !== 'swim') q.mouth = 'grit'; }
-    else if (s.hold.big) { for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * (s.hold.r + 0.02), 0.1, -0.4], f: [-d * 0.2, 0, -1], b: [d, 0, 0], curl: 0.2, pole: [d, -0.5, 0.4] }; } q.holdAt = [0, 0.13, -0.52]; q.lean += 0.12; q.mouth = 'grit'; }
+    if (s.hold.over) { for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * 0.56, OVER - 0.265, -0.02], f: [-d * 0.6, 0.05, -1], b: [0, -1, 0], curl: 0.2, pole: [d, -0.35, 0.15] }; } q.holdAt = [0, OVER, -0.02]; if (s.mode !== 'swim') q.mouth = 'grit'; }
+    else if (s.hold.big) { const w = s.hold.r; for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * (w + 0.05), 0.1, -(w + 0.11)], f: [-d * 0.1, 0.05, -1], b: [d, 0, 0], curl: 0.1, pole: [d, -0.5, 0.4] }; } q.holdAt = [0, 0.12, -(w + 0.22)]; q.lean += 0.12; q.mouth = 'grit'; }
     else {
       const ch = s.hold.charge, eat = s.hold.eating;
       H[1] = { p: [mix(0.26, 0.42, ch), mix(0.1, 0.55, ch), mix(-0.36, 0.18, ch)], f: [0, ch, -1 + ch], b: [1, 0, 0], curl: 0.65, pole: [1, -0.6, 0.4] };
@@ -184,6 +199,8 @@ function targets(s) {
   return q;
 }
 
+/* how high above the chest a carried friend lies */
+const OVER = 1.58;
 /* s: where they are and what they are doing. Returns where a held thing should be drawn */
 function drawPerson(who, s, dt) {
   const set = sets[who.colour], q = targets(s);
@@ -202,9 +219,11 @@ function drawPerson(who, s, dt) {
   const bob = s.mode === 'walk' ? -Math.abs(Math.sin(s.phase)) * 0.018 * s.k : 0;
 
   const lying = clamp(-lean / 1.38, 0, 1);
-  const base = s.base || M(move(s.x, s.y + lift + (s.mode === 'swim' ? lying * 0.45 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.3 : 0));
+  const shove = s.base || s.grips ? [0, 0, 0] : who.push;
+  const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.42 + lift + (s.mode === 'swim' ? lying * 0.45 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.3 : 0));
   const hips = M(base, move(0, hipY, s.mode === 'swim' ? lying * 0.3 : 0), rx(lean), rz(roll));
   const chest = M(hips, ry(twist), move(0, -0.02, 0));
+  trunk(hips, twist, set.look);
   draw(set.hips, hips); draw(set.torso, chest); draw(set.pack, M(chest, move(0, who.bounce + bob, 0), rz(who.bounce * 0.6), size(1, 1, 1)));
   /* head */
   const hm = M(chest, move(0, 0.55, -0.01), ry(clamp(turn - twist * 0.5, -0.9, 0.9)), rx(head), rz(Math.sin(s.t * 1.7) * 0.015 + who.bounce * 0.5));
@@ -221,24 +240,34 @@ function drawPerson(who, s, dt) {
     draw(brow, M(hm, move(x * 0.112, 0.408 + wide * 0.02 + (q.mouth === 'grit' ? -0.016 : 0), -0.29), rz(x * (q.mouth === 'grit' ? 0.3 : wide ? -0.3 : -0.04)), ry(x * -0.25)));
   }
   draw(MOUTHS[q.mouth], M(hm, move(0, q.mouth === 'open' ? 0.108 : 0.118, q.mouth === 'open' ? -0.268 : -0.277)));
+  /* where everything ended up, so it can be checked for going inside things */
+  const J = who.j = { head: at(hm, 0, 0.3, 0), chest: at(chest, 0, 0.3, 0), hips: at(hips, 0, 0, 0), pack: at(chest, 0, 0.25, 0.36 + who.bounce), wrists: [], ankles: [] };
   /* arms and legs */
   const scale = 1.42;
   for (let i = 0; i < 2; i++) {
-    const d = i ? 1 : -1, shoulder = at(chest, d * 0.268, 0.425, 0), h = hands[i];
-    draw(set.cap, M(move(shoulder[0], shoulder[1], shoulder[2]), size(0.094)));
+    const d = i ? 1 : -1, shoulder = at(chest, d * 0.205, 0.41, 0), h = hands[i];
     let wrist = at(chest, h.p[0], h.p[1] + 0.02, h.p[2]), fingers = dir(chest, h.f[0], h.f[1], h.f[2]), back = dir(chest, h.b[0], h.b[1], h.b[2]), curl = h.curl, pole = dir(chest, h.pole[0], h.pole[1], h.pole[2]);
     if (s.grips) { const g = s.grips[i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; wrist = [g.cur[0] + nn[0] * 0.05, g.cur[1] - 0.07, g.cur[2] + nn[2] * 0.05]; fingers = [-nn[0] * 0.4, 1, -nn[2] * 0.4]; back = nn; curl = g.t < 1 ? 0 : 0.65; pole = [tt[0] * d + nn[0] * 0.5, -0.6, tt[2] * d + nn[2] * 0.5]; }
-    moves.arm(shoulder, wrist, pole, fingers, back, d, curl, scale);
+    J.wrists.push(moves.arm(shoulder, wrist, pole, fingers, back, d, curl, scale, set.look));
   }
   for (let i = 0; i < 2; i++) {
-    const d = i ? 1 : -1, hip = at(hips, d * 0.115, -0.05, 0), f = feet[i];
+    const d = i ? 1 : -1, hip = at(hips, d * 0.105, -0.035, 0), f = feet[i];
     let ankle = at(base, f.p[0], f.p[1], f.p[2]), toe = dir(base, f.toe[0], f.toe[1], f.toe[2]), pole = dir(base, f.pole[0], f.pole[1], f.pole[2]);
     if (s.mode === 'swim') { ankle = at(hips, f.p[0], f.p[1] - 0.74, f.p[2]); toe = dir(hips, f.toe[0], f.toe[1], f.toe[2]); pole = dir(hips, f.pole[0], f.pole[1], f.pole[2]); }
     if (s.grips) { const g = s.grips[2 + i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; ankle = [g.cur[0] + nn[0] * 0.1, g.cur[1] + 0.02, g.cur[2] + nn[2] * 0.1]; toe = [-nn[0], 0, -nn[2]]; pole = [tt[0] * d * 1.4 + nn[0] * 0.5, 0.35, tt[2] * d * 1.4 + nn[2] * 0.5]; }
-    draw(set.knee, M(move(hip[0], hip[1], hip[2]), size(0.112)));
-    moves.leg(hip, ankle, pole, toe);
+    if (!s.base && !s.grips && s.mode !== 'swim') for (let n = 0; n < 2; n++) { const q = probe(ankle[0], ankle[1], ankle[2]); if (q.d >= 0.115) break; const k = 0.115 - q.d; ankle = [ankle[0] + q.nx * k, ankle[1] + q.ny * k, ankle[2] + q.nz * k]; }
+    J.ankles.push(ankle); moves.leg(hip, ankle, pole, toe, set.look);
   }
-  return q.holdAt ? at(chest, q.holdAt[0], q.holdAt[1], q.holdAt[2]) : q.holdHand ? at(chest, hands[1].p[0] - 0.01, hands[1].p[1] + 0.09, hands[1].p[2] - 0.1) : null;
+  /* anything now inside rock shoves the whole body clear, a little at a time */
+  if (!s.base && !s.grips) {
+    const want = [0, 0, 0];
+    for (const [p, r] of [[J.head, 0.31], [J.pack, 0.17], [J.chest, 0.2], [J.hips, 0.18]]) { const q = probe(p[0], p[1], p[2]); if (q.d < r) { const k = r - q.d, n = [q.nx, q.ny, q.nz]; for (let c = 0; c < 3; c++) { const v = who.push[c] + n[c] * k; if (Math.abs(v) > Math.abs(want[c])) want[c] = v; } } else for (let c = 0; c < 3; c++) if (q.d < r + 0.06 && Math.abs(who.push[c]) > Math.abs(want[c])) want[c] = who.push[c]; }
+    const e2 = 1 - Math.exp(-18 * dt); for (let c = 0; c < 3; c++) who.push[c] = clamp(who.push[c] + (want[c] - who.push[c]) * e2, -0.6, 0.6);
+  }
+  if (q.holdAt) return at(chest, q.holdAt[0], q.holdAt[1], q.holdAt[2]);
+  if (!q.holdHand) return null;
+  const w = J.wrists[1], f = norm(dir(chest, ...hands[1].f)), b = norm(dir(chest, ...hands[1].b)), out = (s.hold.r || 0.15) + 0.045;
+  return [w[0] + f[0] * 0.13 - b[0] * out, w[1] + f[1] * 0.13 - b[1] * out, w[2] + f[2] * 0.13 - b[2] * out];
 }
 return { person, drawPerson };
 };
