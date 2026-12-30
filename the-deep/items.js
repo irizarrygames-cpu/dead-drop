@@ -165,7 +165,7 @@ function use(G, I, inp) {
     /* a hurt friend within reach first, otherwise yourself */
     const friend = (G.others || []).find(o => o.hurt && Math.hypot(o.x - G.p.x, o.y - G.p.y, o.z - G.p.z) < 2.4);
     if (friend) { it.where = 'used'; I.hand = null; I.events.push({ e: 'mend', who: friend.id }); }
-    else if (G.hurt) { if (I.eating <= 0) { I.eating = 0.001; I.events.push({ e: 'wrap' }); } }
+    else if (G.hurt || G.lamps < 3) { if (I.eating <= 0) { I.eating = 0.001; I.events.push({ e: 'wrap' }); } }
     else I.events.push({ e: 'no', why: 'Nobody needs bandaging' });
   }
   else if (it.type === 'piton') {
@@ -203,7 +203,7 @@ function step(G, I, inp, dt) {
     I.eating += dt;
     /* winding your own bandage on takes a while, and you cannot do it swimming */
     if (I.hand && I.hand.type === 'bandage') { if (I.eating >= 6.5) { G.mend = true; I.hand.where = 'used'; I.hand = null; I.eating = 0; } }
-    else if (I.eating >= 1.3 && I.hand && TYPES[I.hand.type].eat) { G.stamina = Math.min(1, G.stamina + TYPES[I.hand.type].eat); I.hand.where = 'used'; I.hand = null; I.eating = 0; I.events.push({ e: 'ate' }); }
+    else if (I.eating >= 1.3 && I.hand && TYPES[I.hand.type].eat) { G.bite = true; G.stamina = Math.min(1, G.stamina + TYPES[I.hand.type].eat); I.hand.where = 'used'; I.hand = null; I.eating = 0; I.events.push({ e: 'ate' }); }
   }
   /* your hands are needed for climbing, ropes, and a hard fall: things go in the backpack, or on the floor */
   if (I.hand && (G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried' || G.state === 'dead')) {

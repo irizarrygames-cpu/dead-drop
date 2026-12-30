@@ -94,7 +94,7 @@ function receive(S, m, from) {
     let p = S.players.get(from); if (!p) { if (S.players.size >= 3) return; p = person(from); S.players.set(from, p); }
     p.seat = num(m.seat, 0, 3) | 0; p.tx = num(m.x, -9000, 9000); p.ty = num(m.y, -60, 1200); p.tz = num(m.z, -9000, 9000); p.face = num(m.face, -1e4, 1e4);
     p.state = STATES.includes(m.state) ? m.state : 'walk'; p.stride = num(m.stride, -1e6, 1e6); p.f = num(m.f, -12, 12); p.s = num(m.s, -12, 12); p.vy = num(m.vy, -30, 30); p.pitch = num(m.pitch, -2, 2);
-    p.hurt = !!m.hurt; p.hold = !!m.hold; p.crouch = !!m.crouch; p.slide = num(m.slide, 0, 1); p.downT = num(m.downT, 0, 3); p.charge = num(m.charge, 0, 1); p.eating = num(m.eating, 0, 2);
+    p.hurt = !!m.hurt; p.act = typeof m.a === 'string' ? m.a.slice(0, 8) : ''; p.actT = num(m.at, 0, 9); p.lamps = num(m.l, 0, 3) | 0; p.name = typeof m.n === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(m.n) ? m.n : ''; p.hold = !!m.hold; p.crouch = !!m.crouch; p.slide = num(m.slide, 0, 1); p.downT = num(m.downT, 0, 3); p.charge = num(m.charge, 0, 1); p.eating = num(m.eating, 0, 2);
     p.who = typeof m.who === 'string' ? m.who.slice(0, 16) : null; p.rope = Array.isArray(m.rope) ? m.rope.map(v => num(v, -60, 1200)) : null; p.seen = S.t;
     if (p.fresh) { p.fresh = false; p.x = p.tx; p.y = p.ty; p.z = p.tz; }
   } else if (m.t === 'i') accept(S, m.it, from);
@@ -127,7 +127,7 @@ function receive(S, m, from) {
 function welcome(S, id) {
   let seat = S.seats.get(id);
   if (!seat) { const used = new Set(S.seats.values()); for (seat = 1; used.has(seat) && seat < 3; seat++); S.seats.set(id, seat); }
-  send(S, { t: 'world', cave: S.cave || null, seat, open: S.I.list.filter(i => i.type === 'chest' && i.open > 0).map(i => i.id), items: S.I.list.filter(i => i.type !== 'chest' && i.id !== undefined).map(i => wire(S, i)), ropes: S.G.ropes.filter(r => r.hx !== undefined), pitons: S.I.pitons }, id);
+  send(S, { t: 'world', solo: !!S.noGuide, cave: S.cave || null, seat, open: S.I.list.filter(i => i.type === 'chest' && i.open > 0).map(i => i.id), items: S.I.list.filter(i => i.type !== 'chest' && i.id !== undefined).map(i => wire(S, i)), ropes: S.G.ropes.filter(r => r.hx !== undefined), pitons: S.I.pitons }, id);
 }
 /* someone has gone: what they held drops where they were */
 function left(S, id) {

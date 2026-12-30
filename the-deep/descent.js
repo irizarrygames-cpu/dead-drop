@@ -79,7 +79,7 @@ function build(seed, noise) {
       const tall = () => wall(rx * 0.4, pick(7.2, 8.2), { tier: true }), low = u => wall(u, pick(3.8, 4.8));
       if (i === 0) wall(rx * 0.42, 3.2);
       else if (stones) wall(rx * 0.02, pick(3.8, 4.6), { ledge: true });
-      else if (layout === 'river') wall(rx * 0.56, pick(7.2, 8), { tier: true });
+      else if (layout === 'river') wall(rx * 0.56, pick(3.6, 4.6));
       else if (i % 4 === 2) wall(-rx * 0.52, pick(7.2, 8.2), { tier: true });
       else { if (i % 2) tall(); else low(rx * 0.4); if (rx > 21) low(rx * 0.04); }
     }
@@ -271,10 +271,10 @@ function build(seed, noise) {
   /* the places the way down goes through, in order: what the guide walks between */
   const marks = [];
   const flat = (u, v, r, near) => { const [mx, mz] = r.at(u, v); return { x: mx, y: r.L + 1.2, z: mz, room: r.i, near }; };
-  /* the long way round: he shows you the whole of each cavern, across the lake and along the far side. Only spots
-     there is really room at are used (ground to stand on, or water to swim in) */
+  /* the way across each cavern: always onwards, weaving from the land to the lake and back, never doubling back on
+     itself. Only spots there is really room at are used (ground to stand on, or water to swim in) */
   const see = (r, u, v) => {
-    for (const [du, dv] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [5, 5], [-5, -5]]) {
+    for (const [du, dv] of [[0, 0], [1.5, 0], [0, 3], [0, -3], [1.5, 4], [1.5, -4]]) {
       const [mx, mz] = r.at(u * r.rx + du, v * r.side * r.rz + dv);
       for (let y = r.L + 3.6; y > r.L + 0.2; y -= 0.3) if (sdf(mx, y - 0.4, mz) < 0 && sdf(mx, y + 0.5, mz) > 0.5 && sdf(mx, y + 1.3, mz) > 0.5) { marks.push({ x: mx, y, z: mz, room: r.i, near: 4, tour: true }); return; }
       if (sdf(mx, r.L - 0.8, mz) > 0.6 && sdf(mx, r.L + 0.3, mz) > 0.6 && water(mx, r.L - 1.2, mz) === r.L) { marks.push({ x: mx, y: r.L - 1.2, z: mz, room: r.i, near: 4, tour: true }); return; }
@@ -284,13 +284,14 @@ function build(seed, noise) {
     if (r.i > 0) marks.push({ x: r.mouth.x, y: r.mouth.y, z: r.mouth.z, room: r.i });
     /* (a stepping stone swallowed by the cliff is not somewhere to aim for) */
     if (r.path) { for (const q of r.path) if (q.mark && sdf(q.x, q.y + 0.6, q.z) > 0.4 && sdf(q.x, q.y + 1.3, q.z) > 0.4) marks.push({ x: q.x, y: q.y, z: q.z, room: r.i, near: 2 }); }
-    else marks.push(flat(-r.rx * 0.2, -r.side * r.rz * 0.3, r, 5));
-    if (r.path) { /* the causeway is the tour */ }
-    else if (r.sump) {
-      see(r, -0.45, -0.45); see(r, -0.35, 0.4);
-      marks.push({ x: r.sump.in.x, y: r.sump.y - 0.7, z: r.sump.in.z, room: r.i }, { x: r.sump.out.x, y: r.sump.y - 0.7, z: r.sump.out.z, room: r.i });
-      see(r, 0.5, 0.4); see(r, 0.45, -0.4);
-    } else { see(r, 0.45, -0.45); see(r, 0.4, 0.45); see(r, -0.4, 0.45); see(r, -0.45, -0.45); see(r, 0.15, -0.5); }
+    else {
+      marks.push(flat(-r.rx * 0.2, -r.side * r.rz * 0.3, r, 5));
+      if (r.sump) {
+        marks.push({ x: r.sump.in.x, y: r.sump.y - 0.7, z: r.sump.in.z, room: r.i }, { x: r.sump.out.x, y: r.sump.y - 0.7, z: r.sump.out.z, room: r.i });
+        see(r, 0.48, 0.3); see(r, 0.58, -0.35);
+      } else if (r.theme === 'river') { see(r, 0.14, -0.35); see(r, 0.42, 0.3); }
+      else { see(r, 0.1, 0.38); see(r, 0.24, -0.45); see(r, 0.56, 0.2); }
+    }
     const way = legs[r.i + 1];
     if (way) for (let k = 0; k < way.length - 2; k++) marks.push({ x: way[k][0], y: way[k][1], z: way[k][2], room: r.i });
   }
@@ -317,7 +318,7 @@ function build(seed, noise) {
 
   const slickAt = (px, py, pz) => { const r = roomAt(px, py, pz); return !!(r && r.look.ice); };
 
-  return { seed, sdf, water, deadly, slickAt, traps: rooms.flatMap(r => r.traps), roomAt, rooms, tunnels, ropes: ropes.filter(q => q.len > 3), crumbs, fires, goal, start, marks, TOP: rooms[0].L + 1.2, BOTTOM: last.L + 1.2 };
+  return { seed, sdf, water, deadly, slickAt, traps: rooms.flatMap(r => r.traps), roomAt, rooms, tunnels, ropes: ropes.filter(q => q.len > 3 && Math.hypot(q.x - start.x, q.z - start.z) > 7), crumbs, fires, goal, start, marks, TOP: rooms[0].L + 1.2, BOTTOM: last.L + 1.2 };
 }
 
 /* how far down you are, in metres */
@@ -328,7 +329,7 @@ const dayNumber = now => Math.floor((now === undefined ? Date.now() : now) / 864
 const daily = now => ((Math.imul(dayNumber(now), 2654435761) >>> 0) % 2147483646) + 1;
 const hoursLeft = now => { const t = now === undefined ? Date.now() : now; return Math.ceil(((dayNumber(t) + 1) * 864e5 - t) / 36e5); };
 /* bump this whenever the shape of the caves changes, so an old save is not dropped into a different cave */
-const GEN = 11;
+const GEN = 12;
 const Descent = { GEN, build, depth, random, daily, dayNumber, hoursLeft, ROOMS };
 if (typeof module !== 'undefined' && module.exports) module.exports = Descent; else root.DeepDescent = Descent;
 })(this);

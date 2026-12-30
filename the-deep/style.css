@@ -118,3 +118,29 @@ body.menu #depth,body.menu #done{display:none}
 
 .hang[hidden]{display:none}
 @media (max-height:560px){#tags{gap:5px}#tags .tag{padding-top:5px;padding-bottom:5px}}
+
+/* the account panel, and the little name tag that opens it */
+#mtop{position:fixed;top:14px;right:14px;z-index:6;display:flex;gap:9px}
+#macct,#mguide{font:800 15px/1 inherit;letter-spacing:1px;color:#fff3dc;background:linear-gradient(#a9703c,#7c4a24);border:3px solid #3b2012;border-radius:8px;padding:10px 16px;cursor:pointer;box-shadow:0 3px 0 #0006}
+body:not(.menu) #mtop{display:none}
+#acct{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(18,8,14,.72);padding:10px}
+#acct .card{width:min(360px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:9px;background:#e9cf98;color:#3b2012;border:4px solid #3b2012;border-radius:14px;padding:18px 20px;box-shadow:0 8px 0 #0006;text-align:center}
+#acct b{font-size:24px;letter-spacing:2px}
+#acct input[type=text],#acct input[type=password],#acct input:not([type]),#acct select{font:600 16px inherit;padding:10px;border:3px solid #7a4a22;border-radius:8px;background:#fff8ea;color:#3b2012;min-width:0}
+#acct .lang,#acct .tick{display:flex;gap:8px;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+#acct p{margin:0}#acct strong{font-size:22px}
+#acct a{color:#7a3a12;font-size:13px}
+#acct .row{display:flex;gap:9px}#acct .row button{flex:1}
+#acct button{font:900 15px inherit;letter-spacing:1px;padding:11px 8px;border:3px solid #3b2012;border-radius:9px;background:#ffc933;color:#3b2012;cursor:pointer}
+#acct button.quiet{background:transparent;border-color:#7a4a2288;font-size:13px}
+#amsg{min-height:1.3em;font-weight:700;color:#8d1c1c;font-size:14px}
+#marks s{text-decoration:none;font-size:13px;letter-spacing:.5px}
+[lang=ar] #say,[lang=ar] #hurt,[lang=ar] #room,[lang=ar] #how,[lang=ar] #acct,[lang=ar] #hint,[lang=ar] #depth,[lang=ar] #prompt,[lang=ar] #held,[lang=ar] .tag{direction:rtl}
+[lang=ar] *,[lang=hi] *,[lang=bn] *,[lang=zh] *{letter-spacing:0!important}
+[lang=ar] #say,[lang=hi] #say,[lang=bn] #say,[lang=zh] #say{-webkit-text-stroke:4px #3b1d0e}
+
+/* the three lights of your lamp */
+#lamps{display:flex;gap:7px;justify-content:center}
+#lamps[hidden]{display:none}
+#lamps i{width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fffbe0,#ffd93a 55%,#e8a100);border:3px solid #3b2012;box-shadow:0 0 10px #ffd93a}
+#lamps i.out{background:#4a3f52;box-shadow:none}

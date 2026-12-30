@@ -46,20 +46,6 @@ function limb(a, joint, b, radii, colour) {
   K.stream(out);
 }
 const TROUSER = TEAL;
-/* a fat cartoon hiking boot in one piece, toe towards -z, ankle at the origin */
-const BOOTM = part(o => {
-  const rbox = (x, y, z, c, h, r) => { const qx = Math.abs(x - c[0]) - h[0] + r, qy = Math.abs(y - c[1]) - h[1] + r, qz = Math.abs(z - c[2]) - h[2] + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r; };
-  const melt_ = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return mix(b, a, h) - k * h * (1 - h); };
-  const field = (x, y, z) => {
-    const ankle = Math.max(Math.hypot(x, z * 1.05) - 0.088, Math.abs(y - 0.01) - 0.072);
-    let d = melt_(ankle, rbox(x, y, z, [0, -0.048, -0.055], [0.1, 0.055, 0.15], 0.05), 0.05);
-    d = melt_(d, Math.hypot(x / 1.1, (y + 0.043) * 1.35, z + 0.165) - 0.072, 0.04);          /* round toe */
-    d = melt_(d, Math.hypot(x, y - 0.082, z) - 0.02 > 0.2 ? 1 : Math.hypot(Math.hypot(x, z) - 0.082, y - 0.08) - 0.02, 0.012);          /* padded collar */
-    return Math.min(d, rbox(x, y, z, [0, -0.105, -0.062], [0.112, 0.024, 0.198], 0.022));          /* thick sole */
-  };
-  K.sculpt(o, field, (x, y, z, n) => (y < -0.086 ? (y < -0.112 ? [0.1, 0.08, 0.1] : [0.2, 0.15, 0.17]) : y > 0.062 ? [0.72, 0.45, 0.22] : z < -0.165 ? [0.36, 0.19, 0.1] : [0.52, 0.29, 0.14]), [-0.13, -0.14, -0.28], [0.13, 0.12, 0.11], 0.012);
-  for (let i = 0; i < 3; i++) { const z = -0.07 - i * 0.036, y = 0.045 - i * 0.016; tube(o, [-0.04, y - 0.006, z], [0.04, y + 0.004, z - 0.02], 0.0085, 0.0085, LACE, null, 0, 6); tube(o, [0.04, y - 0.006, z], [-0.04, y + 0.004, z - 0.02], 0.0085, 0.0085, LACE, null, 0, 6); for (const s of [-1, 1]) ball(o, [s * 0.047, y - 0.008, z - 0.008], [0.011, 0.011, 0.011], [0.8, 0.84, 0.95], null, 0, 8, 6); }
-});
 /* ---------- gloves: each one is sculpted as a single skin, so there is no ball with sticks on it ----------
    wrist at the origin, fingers towards -z, the back of the hand up, thumb on +x. The palm, knuckles, fingers and
    thumb are melted together and then the surface of the whole lot is built in one go */
@@ -68,119 +54,50 @@ function capsule(px, py, pz, c) {
   return Math.hypot(x - bx * t, y - by * t, z - bz * t) - mix(c[6], c[7], t);
 }
 const melt = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return mix(b, a, h) - k * h * (1 - h); };
-const chain = (pts, radii) => pts.slice(1).map((p, i) => [...pts[i], ...p, radii[i], radii[i + 1]]);
-/* fingers: four lists of joints, thumb: one more */
-function sculpt(fingers, thumb) {
-  const F = fingers.map(pts => { const n = pts.length - 1, radii = pts.map((_, i) => { const k = i / n; return mix(0.0142, 0.0108, k) + Math.max(0, 1 - Math.abs(k - 0.42) * 7) * 0.0012 + Math.max(0, 1 - Math.abs(k - 0.74) * 9) * 0.0008; }); return chain(pts, radii); });
-  const T = chain(thumb, thumb.map((_, i) => { const k = i / (thumb.length - 1); return k < 0.3 ? mix(0.026, 0.0175, k / 0.3) : mix(0.0175, 0.012, (k - 0.3) / 0.7); }));
-  const knuckles = fingers.map(p => [p[0][0], 0.005, p[0][2] + 0.006]);
-  const palm = (x, y, z) => {
-    /* a flat pad, wider at the knuckles than at the wrist, with rounded edges */
-    const w = 0.041 + clamp((-z - 0.01) / 0.08, 0, 1) * 0.013, r = 0.015, qx = Math.abs(x) - w + r, qy = Math.abs(y + 0.001) - 0.0185 + r * 0.9, qz = Math.abs(z + 0.046) - 0.043 + r;
-    let d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
-    d = melt(d, capsule(x, y, z, [0, -0.001, 0.02, 0, -0.001, -0.02, 0.034, 0.038]), 0.016);
-    d = melt(d, capsule(x, y, z, [0.026, -0.008, -0.012, 0.045, -0.012, -0.05, 0.022, 0.018]), 0.014);          /* the fleshy base of the thumb */
-    for (const k of knuckles) d = melt(d, Math.hypot(x - k[0], y - k[1], z - k[2]) - 0.0152, 0.009);
-    return d;
-  };
-  const one = (list, x, y, z) => { let d = 1; for (const c of list) d = Math.min(d, capsule(x, y, z, c)); return d; };
-  const parts = (x, y, z) => ({ p: palm(x, y, z), f: F.map(f => one(f, x, y, z)), t: one(T, x, y, z) });
-  const field = (x, y, z) => { const P = parts(x, y, z); let d = Math.min(...P.f); d = melt(P.p, d, 0.011); return melt(d, P.t, 0.012); };
-  /* surface nets over a box round the hand */
-  const all = fingers.concat([thumb]).flat(), lo = [-0.07, -0.045, -0.11], hi = [0.075, 0.04, 0.045];
-  for (const p of all) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], p[c] - 0.03); hi[c] = Math.max(hi[c], p[c] + 0.03); }
-  const C = 0.0046, N = lo.map((v, c) => Math.ceil((hi[c] - v) / C) + 1), val = new Float32Array(N[0] * N[1] * N[2]), id = (i, j, k) => i + N[0] * (j + N[1] * k);
-  for (let k = 0; k < N[2]; k++) for (let j = 0; j < N[1]; j++) for (let i = 0; i < N[0]; i++) val[id(i, j, k)] = field(lo[0] + i * C, lo[1] + j * C, lo[2] + k * C);
-  const vert = new Map(), EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], cube = new Float64Array(8);
-  const LEATHER = [0.8, 0.47, 0.25];
-  const colour = (x, y, z, n) => {
-    const P = parts(x, y, z), blend = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
-    /* a leather palm and finger pads underneath, a padded patch over each knuckle, shade down between the fingers */
-    let col = blend(GLOVE, LEATHER, smooth((-n[1] - 0.25) / 0.45));
-    for (const k of knuckles) col = blend(col, PAD, smooth((0.015 - Math.hypot((x - k[0]) * 1.2, z - k[2] - 0.002)) / 0.006) * smooth((n[1] - 0.2) / 0.4));
-    const near = P.f.slice().sort((a, b) => a - b), shade = 1 - 0.3 * smooth((0.006 - near[1]) / 0.006) * smooth((0.004 - near[0]) / 0.004);
-    return [col[0] * shade, col[1] * shade, col[2] * shade];
-  };
-  const vertex = (i, j, k) => {
-    const key = id(i, j, k); let v = vert.get(key); if (v !== undefined) return v;
-    for (let c = 0; c < 8; c++) cube[c] = val[id(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2 & 1))];
-    let x = 0, y = 0, z = 0, n = 0;
-    for (const [a, b] of EDGES) { if ((cube[a] < 0) === (cube[b] < 0)) continue; const t = cube[a] / (cube[a] - cube[b]); x += (a & 1) + ((b & 1) - (a & 1)) * t; y += (a >> 1 & 1) + ((b >> 1 & 1) - (a >> 1 & 1)) * t; z += (a >> 2 & 1) + ((b >> 2 & 1) - (a >> 2 & 1)) * t; n++; }
-    if (!n) v = null; else {
-      const p = [lo[0] + (i + x / n) * C, lo[1] + (j + y / n) * C, lo[2] + (k + z / n) * C], e = 0.0022;
-      const no = norm([field(p[0] + e, p[1], p[2]) - field(p[0] - e, p[1], p[2]), field(p[0], p[1] + e, p[2]) - field(p[0], p[1] - e, p[2]), field(p[0], p[1], p[2] + e) - field(p[0], p[1], p[2] - e)]);
-      v = { p, n: no, c: colour(p[0], p[1], p[2], no) };
-    }
-    vert.set(key, v); return v;
-  };
-  return part(o => {
-    const quad = (a, b, c, d, flip) => { if (a && b && c && d) for (const v of flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d]) K.corner(o, v.p, v.n, v.c, [1, 1, 1], 0); };
-    for (let k = 1; k < N[2] - 1; k++) for (let j = 1; j < N[1] - 1; j++) for (let i = 1; i < N[0] - 1; i++) {
-      const a = val[id(i, j, k)] < 0;
-      if (a !== (val[id(i + 1, j, k)] < 0)) quad(vertex(i, j - 1, k - 1), vertex(i, j, k - 1), vertex(i, j, k), vertex(i, j - 1, k), !a);
-      if (a !== (val[id(i, j + 1, k)] < 0)) quad(vertex(i - 1, j, k - 1), vertex(i - 1, j, k), vertex(i, j, k), vertex(i, j, k - 1), !a);
-      if (a !== (val[id(i, j, k + 1)] < 0)) quad(vertex(i - 1, j - 1, k), vertex(i, j - 1, k), vertex(i, j, k), vertex(i - 1, j, k), !a);
-    }
-    /* the cuff, with its strap and buckle */
-    tube(o, [0, -0.001, 0.046], [0, -0.001, 0.012], 0.046, 0.043, CUFF, null, 0, 24); tube(o, [0, -0.001, 0.03], [0, -0.001, 0.02], 0.0485, 0.0485, PAD, null, 0, 24); ball(o, [0, 0.047, 0.025], [0.014, 0.006, 0.011], [0.85, 0.88, 0.96], null, 0, 12, 8);
-  });
-}
-/* a free hand: curl 0 open .. 1 a fist */
-function glove(curl) {
-  const fingers = [0, 1, 2, 3].map(i => {
-    const x = -0.0405 + i * 0.027, L = [0.082, 0.096, 0.091, 0.07][i], splay = (i - 1.5) * 0.11 * (1 - curl), pts = [[x * 0.92, 0.002, -0.06], [x, 0.004, -0.088]];
-    let a = curl * 0.25, at = pts[1];
-    for (const [share, bend] of [[0.44, 0.9], [0.32, 1.25], [0.24, 0.95]]) { a += curl * bend; const l = L * share; at = [at[0] + Math.sin(splay) * l * Math.cos(a), at[1] - Math.sin(a) * l, at[2] - Math.cos(a) * l * Math.cos(splay)]; pts.push(at); }
-    return pts;
-  });
-  return sculpt(fingers, [[0.028, -0.006, -0.018], [0.058, -0.012 - curl * 0.012, -0.05], [mix(0.078, 0.05, curl), -0.016 - curl * 0.026, mix(-0.072, -0.082, curl)], [mix(0.094, 0.028, curl), -0.016 - curl * 0.034, mix(-0.092, -0.096, curl)]]);
-}
-const GLOVES = [glove(0), glove(0.45), glove(1)];
-/* a hand closed round something R thick: the palm lies against it, four fingers hug round the far side and the thumb
-   comes over from the other. The middle of the thing is at y -(0.032+R), z -0.085 */
-const grips_ = new Map();
-function gripGlove(R) {
-  const key = R.toFixed(3); let mesh = grips_.get(key); if (mesh) return mesh;
-  const cy = -0.032 - R, cz = -0.085, reach_ = R + 0.013;
-  const fingers = [0, 1, 2, 3].map(i => {
-    const x = -0.0405 + i * 0.027, L = clamp(reach_ * [2.6, 2.85, 2.75, 2.3][i], 0.08, 0.21), turn = Math.min(4.3, L / reach_), pts = [[x * 0.92, 0.002, -0.06], [x, 0.001, -0.086]];
-    for (let k = 1; k <= 6; k++) { const a = k / 6 * turn; pts.push([x * 1.03, cy + Math.cos(a) * reach_, cz - 0.006 - Math.sin(a) * reach_]); }
-    return pts;
-  });
-  const far = R + 0.016, sweep = Math.min(2.3, 0.14 / far + 0.55), thumb = [[0.028, -0.006, -0.018], [0.05, -0.012, -0.04]];
-  for (let k = 1; k <= 5; k++) { const u = k / 5, a = mix(0.35, sweep, u); thumb.push([mix(0.056, 0.042, u), cy + Math.cos(a) * far, cz + Math.sin(a) * far]); }
-  mesh = sculpt(fingers, thumb); grips_.set(key, mesh); return mesh;
-}
-
-/* ---------- joints ---------- */
 /* two bones from a root to a target; the joint bends towards pole. Returns [joint, end] */
 function reach(a, to, l1, l2, pole) {
   let d = sub(to, a), dist = len(d) || 1e-4; const dir = times(d, 1 / dist), stretch = clamp(dist / ((l1 + l2) * 0.985), 1, 1.45), x = l1 * stretch, y = l2 * stretch, far = clamp(dist, Math.abs(x - y) + 0.01, x + y - 0.002);
   const along = (x * x - y * y + far * far) / (2 * far), off = Math.sqrt(Math.max(0, x * x - along * along)), side = norm(sub(pole, times(dir, dot(pole, dir))));
   return [add(add(a, times(dir, along)), times(side, off)), add(a, times(dir, far))];
 }
-/* stretch a unit long mesh (hanging down its own -y) from a to b */
-function bone(a, b, back) {
-  const y = sub(a, b), u = norm(y); let z = sub(back, times(u, dot(back, u))); if (len(z) < 0.01) z = [u[1], -u[0], 0]; z = norm(z); const x = cross(u, z);
-  return new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, a[0], a[1], a[2], 1]);
-}
-/* a frame at p with its -z along fwd and its +y towards up */
 function frame(p, fwd, up) {
   const z = norm(times(fwd, -1)); let y = sub(up, times(z, dot(up, z))); if (len(y) < 0.01) y = [0, 0, 1]; y = norm(y); const x = cross(y, z);
   return new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, p[0], p[1], p[2], 1]);
 }
-const SLEEVE = [[0, 0.098], [0.12, 0.08], [0.45, 0.062], [0.55, 0.068], [0.86, 0.052], [0.9, 0.061], [0.96, 0.052], [1, 0.043]], LEGR = [[0, 0.128], [0.2, 0.118], [0.48, 0.09], [0.6, 0.096], [0.9, 0.074], [0.95, 0.088], [1, 0.078]];
 /* look = [jacket, jacket shade, trousers] so the sleeves and legs match the body they grow out of */
+/* a mitten: one soft paddle of a hand with a stubby thumb, the same colour as you. Wrist at the origin, fingers towards
+   -z, the back of the hand up, the thumb on +x. curl bends it over; with R it wraps round something that thick */
+const mitts_ = new Map();
+function mittMesh(col, curl, R) {
+  const key = col.join() + '|' + curl + '|' + (R || 0); let mesh = mitts_.get(key); if (mesh) return mesh;
+  const bone = [[0, 0, 0.01], [0, 0, -0.055]];
+  if (R) { const cy = -0.028 - R, cz = -0.075, far = R + 0.028; for (let i = 0; i <= 5; i++) { const a = -0.15 + i / 5 * 3.2; bone.push([0, cy + Math.cos(a) * far, cz - Math.sin(a) * far]); } }
+  else for (let i = 1; i <= 4; i++) { const t = i / 4, a = curl * t * 2.3; const p = bone[bone.length - 1]; bone.push([0, p[1] - Math.sin(a) * 0.022, p[2] - Math.cos(a) * 0.022]); }
+  const thumb = R ? [[0.04, -0.012, -0.02], [0.062, -0.03, -0.05], [0.045, -0.028 - R, -0.075 + R * 0.8]] : [[0.042, -0.01, -0.02], [0.072, -0.018 - curl * 0.02, -0.055], [0.074 - curl * 0.03, -0.022 - curl * 0.035, -0.08]];
+  const field = (x, y, z) => {
+    let d = 1; for (let i = 1; i < bone.length; i++) { const a = bone[i - 1], b = bone[i]; const squash = 1.55; d = Math.min(d, capsule(x / squash, y, z, [a[0], a[1], a[2], b[0], b[1], b[2], 0.025, 0.023])); }
+    for (let i = 1; i < thumb.length; i++) d = melt(d, capsule(x, y, z, [...thumb[i - 1], ...thumb[i], 0.017, 0.014]), 0.014);
+    return d;
+  };
+  const lo = [-0.09, -0.06, -0.18], hi = [0.105, 0.05, 0.05]; if (R) { lo[1] = -0.09 - R * 2; lo[2] = -0.14 - R; }
+  const out = []; K.sculpt(out, field, () => col, lo, hi, 0.0085); mesh = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); }); mitts_.set(key, mesh); return mesh;
+}
+const gripGlove = (R, col) => mittMesh(col || K.tint(), 1, Math.round(R * 200) / 200 || 0.005);
+/* put a mitt on the end of an arm */
+function mitt(wrist, fingers, back, side, curl, s, col, shaped) { draw(shaped || mittMesh(col || K.tint(), curl > 0.7 ? 1 : curl > 0.25 ? 0.5 : 0), M(frame(wrist, fingers, back), size(side < 0 ? s : -s, s, s))); }
+const ARMR = [[0, 0.07], [0.5, 0.047], [1, 0.04]], LEGR = [[0, 0.115], [0.5, 0.09], [1, 0.08]];
 function arm(shoulder, wrist, pole, fingers, back, side, curl, scale, look, shaped) {
-  const [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1, J = look ? look[0] : JACKET, D = look ? look[1] : SEAM;
-  limb(shoulder, elbow, end, SLEEVE, k => (k > 0.955 ? CUFF : k > 0.87 ? TEAL : (k > 0.84 || (k > 0.14 && k < 0.165)) ? D : J));
-  draw(shaped || GLOVES[curl > 0.7 ? 2 : curl > 0.25 ? 1 : 0], M(frame(end, fingers, back), size(side < 0 ? s : -s, s, s)));
+  const [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1, col = look ? look[0] : K.tint();
+  limb(shoulder, elbow, end, ARMR, () => col);
+  mitt(end, fingers, back, side, curl, s, col, shaped);
   return end;
 }
+const feet_ = new Map();
+const footMesh = col => { let f = feet_.get(col.join()); if (!f) feet_.set(col.join(), f = part(o => ball(o, [0, -0.028, -0.05], [0.102, 0.072, 0.142], col.map(c => c * 0.82), null, 0, 18, 12))); return f; };
 function leg(hip, ankle, pole, toe, look) {
-  const [knee, end] = reach(hip, ankle, 0.4, 0.4, pole), T = look ? look[2] : TROUSER, front = norm(pole), dim = [T[0] * 0.7, T[1] * 0.7, T[2] * 0.7];
-  limb(hip, knee, end, LEGR, (k, n) => (k > 0.91 ? dim : k > 0.47 && k < 0.63 && dot(n, front) > 0.62 ? [T[0] * 0.78, T[1] * 0.78, T[2] * 0.82] : T));
-  draw(BOOTM, frame(end, toe, [0, 1, 0]));
+  const [knee, end] = reach(hip, ankle, 0.4, 0.4, pole), col = look ? look[0] : K.tint();
+  limb(hip, knee, end, LEGR, () => col);
+  draw(footMesh(col), frame(end, toe, [0, 1, 0]));
 }
 
 /* ---------- which way you are going, compared with which way you face ---------- */
@@ -199,7 +116,9 @@ const wall = { on: false, n: [0, 0, 1], t: [1, 0, 0], travel: 0, step: 0, last: 
 const SPOT = [{ side: -0.27, y: 1.64, proud: 0.012 }, { side: 0.27, y: 1.47, proud: 0.012 }, { side: -0.34, y: 0.22, proud: 0.14 }, { side: 0.34, y: 0.42, proud: 0.14 }];
 function holdAt(side, y, proud) {
   const p = G.p, n = wall.n, t = wall.t, from = [p.x + t[0] * side + n[0] * 0.55, p.y + y, p.z + t[2] * side + n[2] * 0.55];
-  const d = cast(from[0], from[1], from[2], -n[0], 0, -n[2], 1.5);
+  /* a hand or foot only goes where there is rock: if there is none there (the top of a ledge), reach lower for it */
+  let d = -1;
+  for (let k = 0; k < 7; k++) { d = cast(from[0], from[1], from[2], -n[0], 0, -n[2], 1.5); if (d >= 0 && d < 1.05) break; from[1] -= 0.16; }
   const far = d < 0 ? 0.55 + 0.36 : d;
   return [from[0] - n[0] * (far - proud), from[1], from[2] - n[2] * (far - proud)];
 }
@@ -283,6 +202,10 @@ function want(i, t) {
 /* full hands: one for a small thing, both for a big one, both up high for your buddy */
 function holding(i, t, h, base) {
   if (!h || G.state === 'climb' || G.state === 'rope') return base;
+  const A = K.action();
+  if (h.wrapping) {          /* your left arm held out across you, your right winding round it */
+    const a = t * 6; return i === 0 ? [-0.04, -0.27, -0.56, 0.75, 0.05, -0.66, 0, 1, 0, 0.3] : [-0.06 + Math.cos(a) * 0.05, -0.27 + Math.sin(a) * 0.14, -0.44 + Math.cos(a) * 0.1, -0.9, 0.1, -0.4, 0, 1, 0.3, 0.8];
+  }
   const d = i ? 1 : -1, bob = G.state === 'walk' ? Math.abs(Math.cos(gait.phase)) * 0.02 * gait.k : 0;
   if (h.over) return [d * 0.37, 0.085 + bob, -0.66, -d * 0.45, 0.05, -1, 0, -1, 0, 0.2];          /* palms up under them */
   if (h.big) return [d * (h.r + 0.047), -0.54 + bob, -0.72, -d * 0.05, 0.1, -1, d, 0.1, 0, 0.1];
@@ -388,6 +311,6 @@ function climberLimbs(chest, hips) {
   }
 }
 function tookHold() { const g = wall.grabbed; wall.grabbed = false; return g; }
-return { gripGlove, arm, leg, palms, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
+return { gripGlove, mitt, arm, leg, palms, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
 };
 })(this);

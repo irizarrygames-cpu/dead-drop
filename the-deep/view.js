@@ -4,7 +4,7 @@
 (function (root) {
 root.DeepView = function (K) {
 const { ball, tube, tri, corner, part, upload, free, draw, M, size, move, ry, rz, norm, noise, clamp, gear, rockColour, garden } = K;
-const CELL = matchMedia('(pointer: coarse)').matches ? 0.68 : 0.55, N = 24, S = N * CELL;
+const CELL = matchMedia('(pointer: coarse)').matches ? 0.66 : 0.5, N = 24, S = N * CELL;
 const W1 = [1, 1, 1];
 const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 let way = null, reach_ = 0;
