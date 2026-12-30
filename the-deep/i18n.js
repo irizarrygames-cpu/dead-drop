@@ -267,16 +267,16 @@ function node(n) {
     for (const c of n.childNodes) node(c);
   }
 }
-function set(to) {
+function set(to, quiet) {
   lang = LANGS.some(l => l[0] === to) ? to : 'en';
-  try { root.localStorage.setItem('deep_lang', lang); } catch (e) { /* not kept */ }
+  if (!quiet) try { root.localStorage.setItem('deep_lang', lang); } catch (e) { /* not kept */ }          /* (only a choice you made is kept) */
   if (root.document) { root.document.documentElement.lang = lang; node(root.document.body); }
 }
 function start() {
   let saved = null; try { saved = root.localStorage.getItem('deep_lang'); } catch (e) { /* none */ }
   const guess = ((root.navigator && root.navigator.language) || 'en').slice(0, 2).toLowerCase();
   new root.MutationObserver(list => { for (const m of list) { if (m.type === 'characterData') node(m.target); else if (m.type === 'attributes') node(m.target); else for (const n of m.addedNodes) node(n); } }).observe(root.document.body, { childList: true, characterData: true, subtree: true });
-  set(saved || (LANGS.some(l => l[0] === guess) ? guess : 'en'));
+  set(saved || (LANGS.some(l => l[0] === guess) ? guess : 'en'), !saved);
 }
 const I18n = { LANGS, tr, set, start, table, patterns, get lang() { return lang; }, get chosen() { try { return !!root.localStorage.getItem('deep_lang'); } catch (e) { return false; } } };
 if (typeof module !== 'undefined' && module.exports) module.exports = I18n; else root.DeepI18n = I18n;
