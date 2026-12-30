@@ -167,7 +167,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     /* stay a hand's width off the rock, and move along it */
     const off = clamp(s.d - 0.02, -0.4, 0.4); p.x -= s.nx * off * Math.min(1, dt * 16); p.z -= s.nz * off * Math.min(1, dt * 16);
     let ux = -s.nx * s.ny, uy = 1 - s.ny * s.ny, uz = -s.nz * s.ny; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
-    const rx = -fz, rz = fx, speed = 2.5;
+    const rx = -fz, rz = fx, speed = 2.0;
     v.x = (ux * up + rx * side) * speed; v.y = uy * up * speed; v.z = (uz * up + rz * side) * speed;
     p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
     const busy = Math.abs(up) + Math.abs(side) > 0.1; G.stamina -= dt * (busy ? 0.11 : 0.035); if (busy) G.stride += dt * 5.5;

@@ -18,7 +18,7 @@ const persp = (fov, asp, n, f) => { const t = 1 / Math.tan(fov / 2); return new 
 const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-function lookAt(eye, at) { const f = norm(sub(at, eye)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f); return new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -(r[0] * eye[0] + r[1] * eye[1] + r[2] * eye[2]), -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]), f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2], 1]); }
+function lookAt(eye, at, tilt) { const f = norm(sub(at, eye)), r0 = norm(cross(f, [0, 1, 0])), u0 = cross(r0, f), c = Math.cos(tilt || 0), s = Math.sin(tilt || 0), r = r0.map((v, i) => v * c + u0[i] * s), u = u0.map((v, i) => v * c - r0[i] * s); return new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -(r[0] * eye[0] + r[1] * eye[1] + r[2] * eye[2]), -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]), f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2], 1]); }
 
 /* ---------- shaders ---------- */
 function program(vs, fs) {
@@ -30,11 +30,14 @@ function program(vs, fs) {
 /* each corner carries: where, which way it faces, its colour, the light already worked out for it, and how much it glows */
 const solid = program(`
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec3 aL; layout(location=4) in float aG;
-uniform mat4 uVP, uModel; uniform float uTime, uSway; out vec3 vW, vN, vC, vL; out float vG;
-void main(){ vec4 w=uModel*vec4(aP,1.0);
+uniform mat4 uVP, uModel; uniform float uTime, uSway; uniform vec3 uBend; out vec3 vW, vN, vC, vL; out float vG; out vec3 vM;
+void main(){ vec3 q=aP; vM=aP;
+  /* a swimming body waves from the head to the tail */
+  if(uBend.x>0.0){ float k=uBend.z>0.5 ? smoothstep(-1.5,2.6,aP.z) : smoothstep(-0.15,0.22,aP.z); q.x+=sin(uBend.y-aP.z*(uBend.z>0.5?1.9:9.0))*uBend.x*k*(uBend.z>0.5?k:1.0); }
+  vec4 w=uModel*vec4(q,1.0);
   if(uSway>0.0){ float k=max(aP.y,0.0)*uSway; w.x+=sin(uTime*1.4+w.x*0.7+w.z)*0.09*k; w.z+=cos(uTime*1.1+w.z*0.8)*0.07*k; }
   vW=w.xyz; vN=mat3(uModel)*aN; vC=aC; vL=aL; vG=aG; gl_Position=uVP*w; }`, `
-in vec3 vW, vN, vC, vL; in float vG; uniform vec3 uEye, uLamp, uAt; uniform float uTime, uBaked, uUnder; out vec4 o;
+in vec3 vW, vN, vC, vL; in float vG; in vec3 vM; uniform vec3 uEye, uLamp, uAt, uBend; uniform float uTime, uBaked, uUnder; out vec4 o;
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
 float nz(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float relief(vec3 p){ return nz(p*1.7)*0.16+nz(p*4.3+7.0)*0.055; }
@@ -59,10 +62,16 @@ void main(){
     c*=1.0-wall*crack*smoothstep(0.45,0.7,big)*0.28*near;
     /* grit underfoot */
     c*=1.0+flat_*near*(smoothstep(0.72,0.8,nz(vW*11.0))*0.16-smoothstep(0.74,0.82,nz(vW*9.0+5.0))*0.13);
+    /* pits and pale flecks you only see with your nose on the rock */
+    float close=clamp(1.0-length(vW-uEye)/4.0,0.0,1.0);
+    c*=1.0+close*(smoothstep(0.66,0.8,nz(vW*19.0))*0.14-smoothstep(0.68,0.82,nz(vW*13.0+9.0))*0.2+(nz(vW*34.0)-0.5)*0.12);
     n=bn; }
   else { /* the explorer and the shark are lit as they move */
     float sky=n.y*0.5+0.5, sun=max(dot(n,normalize(vec3(0.3,0.85,0.35))),0.0);
     light=vL*(mix(vec3(0.46,0.34,0.3),vec3(0.62,0.72,0.9),sky)+vec3(1.0,0.86,0.62)*smoothstep(0.0,0.9,sun)*0.62);
+    /* weave on the cloth, grain on the leather, and the shark's rough hide with a wet shine */
+    c*=0.95+nz(vM*55.0)*0.1;
+    if(uBend.z>0.5){ c*=0.9+nz(vM*23.0)*0.2; vec3 v_=normalize(uEye-vW); light+=vec3(0.5,0.7,0.85)*pow(max(dot(n,normalize(v_+vec3(0.2,0.9,0.3))),0.0),28.0)*0.9; }
   }
   /* the lamp on your helmet lights what is near */
   vec3 to=uLamp-vW; float far=length(to); light+=vec3(1.0,0.78,0.5)*pow(clamp(1.0-far/11.0,0.0,1.0),2.0)*(0.25+0.75*max(dot(n,to/max(far,0.01)),0.0))*(uBaked>0.5?0.3:0.16);
@@ -72,7 +81,7 @@ void main(){
   float rim=pow(1.0-max(dot(n,normalize(uEye-vW)),0.0),3.0); col+=rim*(uBaked>0.5?0.05:0.22)*vec3(0.75,0.85,1.0);
   col=mix(col,vC*1.25,clamp(vG,0.0,1.0));
   float d=length(vW-uEye);
-  if(uUnder>0.5){ vec3 sea=mix(vec3(0.015,0.085,0.14),vec3(0.06,0.32,0.4),smoothstep(-9.0,0.0,uEye.y)); col*=vec3(0.62,0.9,1.0); col=mix(col,sea,clamp(1.0-exp(-d*0.075),0.0,0.95)*(1.0-vG*0.5)); }
+  if(uUnder>0.5){ vec3 sea=mix(vec3(0.015,0.13,0.2),vec3(0.08,0.46,0.52),smoothstep(-9.0,0.0,uEye.y)); col*=vec3(0.82,1.0,1.04); col=mix(col,sea,clamp(1.0-exp(-d*0.052),0.0,0.95)*(1.0-vG*0.5)); }
   else { vec3 haze=mix(vec3(0.2,0.19,0.36),vec3(0.55,0.5,0.62),smoothstep(-4.0,16.0,vW.y)); col=mix(col,haze,clamp(1.0-exp(-pow(d*0.0105,1.6)),0.0,0.8)*(1.0-vG*0.6)); }
   col=col/(1.0+max(col-0.62,0.0)*0.8);          /* bright places roll off softly */
   float lum=dot(col,vec3(0.3,0.6,0.1)); col=mix(vec3(lum),col,1.22);
@@ -163,7 +172,7 @@ function rockColour(p, n) {
     const g = smooth((moss - 0.5) / 0.22), t = smooth((moss - 0.74) / 0.16), sand = [0.8, 0.56, 0.38], deep = [0.22, 0.47, 0.27], lime = [0.4, 0.6, 0.22]; c = sand.map((v, i) => mix(mix(v, deep[i], g), lime[i], t));
   }
   if (y < 1.5 && y > -1.2 && n[1] > 0.5 && x > -6) c = noise(x * 1.4, 0, z * 1.4) > 0.6 ? [0.74, 0.56, 0.38] : [0.83, 0.65, 0.44];          /* the beach */
-  if (y < 0.35) { const d = smooth((0.35 - y) / 1.2); c = [mix(c[0], c[0] * 0.5 + 0.02, d), mix(c[1], c[1] * 0.68 + 0.05, d), mix(c[2], c[2] * 0.8 + 0.1, d)]; }
+  if (y < 0.35) { const d = smooth((0.35 - y) / 1.2); c = [mix(c[0], c[0] * 0.78 + 0.04, d), mix(c[1], c[1] * 0.86 + 0.05, d), mix(c[2], c[2] * 0.82 + 0.08, d)]; }
   return c;
 }
 /* surface nets: one corner inside every cell the surface passes through, joined across each crossed edge */
@@ -243,12 +252,6 @@ function buildProps(crystals, shrooms) {
     const y = onRoof(x, z, 9); if (y === null) continue; const len = 0.5 + rnd() * rnd() * 3, col = rockColour([x, y - 1, z], [0, -1, 0]), l = lightAt([x, y - len * 0.6, z], [0, -0.3, 0.95], 0.85);
     tube(out, [x, y + 0.3, z], [x + (rnd() - 0.5) * 0.2, y - len, z + (rnd() - 0.5) * 0.2], 0.2 + len * 0.12, 0.02, col, l, 0, 14);
   }
-  /* vines hanging from the lip of the hole */
-  for (let i = 0; i < 26; i++) {
-    const a = i / 26 * 6.2832 + rnd() * 0.2, x = SKY.x + Math.cos(a) * (SKY.r + 0.1), z = SKY.z + Math.sin(a) * (SKY.r + 0.1), top = 19.5 + rnd() * 1.5, len = 2.5 + rnd() * 6;
-    let prev = [x, top, z];
-    for (let k = 1; k <= 8; k++) { const q = [x + Math.sin(k * 0.9 + i) * 0.16, top - len * k / 8, z + Math.cos(k * 0.7 + i) * 0.16]; tube(out, prev, q, 0.045, 0.04, [0.24, 0.45, 0.16], [1, 0.95, 0.75], 0, 5); if (k % 2) ball(out, [q[0] + 0.1, q[1], q[2]], [0.17, 0.05, 0.1], [0.42, 0.68, 0.2], [1.05, 1, 0.75], 0, 8, 5); prev = q; }
-  }
   /* pebbles and boulders */
   for (let i = 0; i < 230; i++) {
     const x = -28 + rnd() * 56, z = -18 + rnd() * 36, y = onFloor(x, z, 6); if (y === null) continue;
@@ -271,6 +274,7 @@ function buildProps(crystals, shrooms) {
   }
   /* the rope's anchor */
   { const top = onRoof(ROPE.x, ROPE.z, 9) || 18; tube(out, [ROPE.x, ROPE.y, ROPE.z], [ROPE.x, top + 0.4, ROPE.z], 0.05, 0.05, [0.72, 0.56, 0.3], lit([ROPE.x, ROPE.y, ROPE.z]), 0, 7); ball(out, [ROPE.x, ROPE.y, ROPE.z], [0.17, 0.17, 0.17], [0.35, 0.37, 0.45], lit([ROPE.x, ROPE.y, ROPE.z]), 0, 10, 8); }
+  life.buildStuff(out, lit, onFloor);
   return out;
 }
 /* things that sway: grass on the dry side, weed under water */
@@ -291,13 +295,14 @@ function buildPlants() {
     for (let k = 0; k < many; k++) blade(x + (rnd() - 0.5) * 0.7, y - 0.05, z + (rnd() - 0.5) * 0.7, under ? Math.min(0.8 + rnd() * 1.9, -y - 0.35) : 0.25 + rnd() * 0.5, under ? 0.09 : 0.045, col, L, rnd() * 6.28);
     if (!under && i % 9 === 0) { const fc = i % 18 ? [1, 0.45, 0.6] : [1, 0.92, 0.5]; for (let k = 0; k < 3; k++) { const fx = x + (rnd() - 0.5) * 0.6, fz = z + (rnd() - 0.5) * 0.6, h = 0.35 + rnd() * 0.25; blade(fx, y - 0.05, fz, h, 0.02, [0.3, 0.55, 0.18], L, rnd() * 6); for (let q = 0; q < 5; q++) { const a = q * 1.2566; [[0, 0], [Math.cos(a) * 0.13, Math.sin(a) * 0.13], [Math.cos(a + 1.1) * 0.13, Math.sin(a + 1.1) * 0.13]].forEach(([ox, oz]) => out.push(fx + ox, h, fz + oz, 0, 1, 0, fc[0], fc[1], fc[2], L[0], L[1], L[2], y - 0.05)); } } }
   }
+  life.buildGreens(out, (p, ao) => lightAt(p, [0, 1, 0], ao), onFloor);
   return out;
 }
 /* plants are stored with their height above the ground in y (so only the tips sway); put them back at their real height */
 function raisePlants(data) { const out = []; for (let i = 0; i < data.length; i += 13) { const v = data.slice(i, i + 13); out.push(v); } return out; }
 function uploadPlants(data) {
   const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-  [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 3, 9]].forEach(([i, n, at]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 52, at * 4); });
+  [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 3, 9], [4, 1, 12]].forEach(([i, n, at]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 52, at * 4); });
   gl.bindVertexArray(null); return { vao, count: data.length / 13 };
 }
 
@@ -350,6 +355,7 @@ const BODY = {
   knot: part(o => ball(o, [0, 0, 0], [0.085, 0.085, 0.085], [0.6, 0.44, 0.22], null, 0, 10, 8)),
   bubble: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.8, 0.96, 1], [1.2, 1.2, 1.2], 0.55, 8, 6)),
   drop: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.85, 0.96, 1], null, 0.75, 7, 5)),
+  mote: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.75, 0.95, 0.9], null, 0.55, 6, 4)),
   dust: part(o => ball(o, [0, 0, 0], [1, 0.75, 1], [0.86, 0.7, 0.5], null, 0.1, 9, 7)),
   shadow: part(o => { for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = (i + 1) / 20 * 6.2832; tri(o, [0, 0, 0], [Math.cos(b), 0, Math.sin(b)], [Math.cos(a), 0, Math.sin(a)], [0, 0, 0], [0, 0, 0]); } }),
   shark: part(o => { const BACK = [0.3, 0.4, 0.55], BELLY = [0.93, 0.95, 0.98];
@@ -364,8 +370,11 @@ const BODY = {
 };
 
 /* ---------- the cave, built once ---------- */
-let world, props, plants, sheet, light_;
+let world, props, plants, sheet, light_, cascade, shafts, life, moves, fallAt;
+const bend = (amp, phase, big) => gl.uniform3f(solid.u('uBend'), amp, phase, big || 0);
 function build() {
+  const kit = { SKY, draw, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, WATER, get G() { return G; } };
+  life = DeepLife(kit); moves = DeepMoves(kit);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
   const prop = buildProps(crystals, shrooms);
@@ -375,14 +384,29 @@ function build() {
   const grass = buildPlants(), moved = [];
   for (let i = 0; i < grass.length; i += 13) { const v = grass.slice(i, i + 13); moved.push(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12]); }
   plants = uploadPlants(moved);
-  sheet = buildWater(); light_ = buildBeam();
+  sheet = buildWater(); light_ = buildBeam(); shafts = buildShafts();
+  fallAt = life.buildFall(onRoof); cascade = strip(fallAt.out, [3, 2]);
 }
+const fall = program(`
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aU; uniform mat4 uVP; out vec2 vU; void main(){ vU=aU; gl_Position=uVP*vec4(aP,1.0); }`, `
+in vec2 vU; uniform float uTime; out vec4 o;
+float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+float nz(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+void main(){ float s=nz(vec2(vU.x*9.0, vU.y*14.0-uTime*7.0)), t=nz(vec2(vU.x*23.0, vU.y*40.0-uTime*13.0));
+  float a=smoothstep(0.35,0.85,s*0.7+t*0.45); vec3 c=mix(vec3(0.35,0.7,0.82),vec3(0.95,0.99,1.0),a); o=vec4(c, (0.16+a*0.55)*smoothstep(0.0,0.04,vU.y)+smoothstep(0.9,1.0,vU.y)*0.35); }`);
+const rays = program(`
+layout(location=0) in vec3 aP; layout(location=1) in float aA; uniform mat4 uVP; uniform float uTime; out float vA; out vec3 vW;
+void main(){ vA=aA; vec3 w=aP; w.x+=sin(uTime*0.4+aP.z)*0.6*step(aP.y,-1.0); vW=w; gl_Position=uVP*vec4(w,1.0); }`, `
+in float vA; in vec3 vW; uniform float uTime; uniform vec3 uEye; out vec4 o;
+void main(){ float k=0.6+0.4*sin(uTime*1.1+vW.x*0.9+vW.z*0.7); o=vec4(vec3(0.35,0.8,0.85)*vA*k*smoothstep(0.5,4.0,length(vW-uEye)),1.0); }`);
+function strip(data, sizes) { const vao = gl.createVertexArray(), buf = gl.createBuffer(), n = sizes.reduce((x, y) => x + y, 0); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); let at = 0; sizes.forEach((c, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, c, gl.FLOAT, false, n * 4, at * 4); at += c; }); gl.bindVertexArray(null); return { vao, count: data.length / n }; }
+function buildShafts() { const out = []; for (let n = 0; n < 16; n++) { const x = 3 + (n * 5.7) % 23, z = -13 + (n * 9.3) % 26, w = 0.4 + (n % 3) * 0.3, lean = 1.6; for (const [dx, dz] of [[w, 0], [0, w]]) { const t0 = [x - dx, -0.1, z - dz, 0.05], t1 = [x + dx, -0.1, z + dz, 0.05], b0 = [x - dx * 2 + lean, -8.5, z - dz * 2, 0], b1 = [x + dx * 2 + lean, -8.5, z + dz * 2, 0]; for (const q of [t0, t1, b1, t0, b1, b0]) out.push(...q); } } return strip(out, [3, 1]); }
 const plantProg = program(`
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec3 aL; layout(location=4) in float aBase;
-uniform mat4 uVP; uniform float uTime; out vec3 vW, vC, vL; void main(){ vec3 w=vec3(aP.x, aBase+aP.y, aP.z); float k=aP.y*(aBase<-1.0?0.16:0.1); w.x+=sin(uTime*1.5+aP.x*0.8+aP.z)*k; w.z+=cos(uTime*1.2+aP.z*0.9)*k*0.8; vW=w; vC=aC; vL=aL; gl_Position=uVP*vec4(w,1.0); }`, `
+uniform mat4 uVP; uniform float uTime; out vec3 vW, vC, vL; void main(){ vec3 w=vec3(aP.x, aBase+aP.y, aP.z); float k=aP.y<0.0 ? aP.y*0.035 : aP.y*(aBase<-1.0?0.14:0.1); w.x+=sin(uTime*1.5+aP.x*0.8+aP.z)*k; w.z+=cos(uTime*1.2+aP.z*0.9)*k*0.8; vW=w; vC=aC; vL=aL; gl_Position=uVP*vec4(w,1.0); }`, `
 in vec3 vW, vC, vL; uniform vec3 uEye, uLamp; uniform float uUnder; out vec4 o;
 void main(){ vec3 col=vC*vL; float far=length(uLamp-vW); col+=vC*vec3(1.0,0.78,0.5)*pow(clamp(1.0-far/11.0,0.0,1.0),2.0)*0.55; float d=length(vW-uEye);
-  if(uUnder>0.5){ col*=vec3(0.62,0.9,1.0); col=mix(col,vec3(0.04,0.2,0.28),clamp(1.0-exp(-d*0.075),0.0,0.95)); } else col=mix(col,vec3(0.22,0.19,0.26),clamp(1.0-exp(-pow(d*0.017,1.5)),0.0,0.9));
+  if(uUnder>0.5){ col*=vec3(0.62,0.9,1.0); col=mix(col,vec3(0.05,0.3,0.38),clamp(1.0-exp(-d*0.052),0.0,0.95)); } else col=mix(col,vec3(0.22,0.19,0.26),clamp(1.0-exp(-pow(d*0.017,1.5)),0.0,0.9));
   o=vec4(col,1.0); }`);
 
 /* ---------- game, camera, controls ---------- */
@@ -440,6 +464,9 @@ function pose(dt) {
       q.y = 0.55 + Math.abs(c) * (0.05 + run * 0.05) * k; q.lean = -(0.08 + run * 0.3) * k; q.twist = a * 0.14 * k; q.roll = c * 0.035 * k; q.head = (0.04 + run * 0.18) * k;
       q.ll = [a * (0.75 + run * 0.35) * k, 0.04, 0.12 + Math.max(0, c) * (0.8 + run * 0.7) * k]; q.lr = [-a * (0.75 + run * 0.35) * k, 0.04, 0.12 + Math.max(0, -c) * (0.8 + run * 0.7) * k];
       q.al = [-a * (0.7 + run * 0.5) * k, 0.16, 0.35 + run * 1.0]; q.ar = [a * (0.7 + run * 0.5) * k, 0.16, 0.35 + run * 1.0];
+      const g = moves.gait;
+      if (g.wB > 0.5) { q.lean = 0.16 * k; q.head = -0.06; q.twist = -a * 0.08; q.ll = [-a * 0.55 * k, 0.07, 0.15 + Math.max(0, c) * 1.1 * k]; q.lr = [a * 0.55 * k, 0.07, 0.15 + Math.max(0, -c) * 1.1 * k]; q.al = [0.5 + a * 0.15, 0.6, 0.7]; q.ar = [0.5 - a * 0.15, 0.6, 0.7]; }
+      else if (g.wS > 0.5) { const d = g.sg; q.lean = -0.04; q.twist = -d * 0.18; q.roll = -d * 0.11 * k; q.ll = [Math.max(0, c) * 0.3, 0.04 + a * 0.45 * -d * k, 0.15 + Math.max(0, c) * 0.8 * k]; q.lr = [Math.max(0, -c) * 0.3, 0.04 + a * 0.45 * -d * k, 0.15 + Math.max(0, -c) * 0.8 * k]; q.al = [0.15, (d < 0 ? 1.25 : 0.35) + a * 0.2, 0.4]; q.ar = [0.15, (d > 0 ? 1.25 : 0.35) + a * 0.2, 0.4]; }
     } else {          /* standing: breathe, look about */
       q.y = 0.55 + Math.sin(t * 2.2) * 0.008; q.turn = Math.sin(t * 0.45) * 0.45 * smooth((Math.sin(t * 0.21) + 0.2)); q.head = Math.sin(t * 0.9) * 0.05;
       q.al = [0.04, 0.14 + Math.sin(t * 2.2) * 0.025, 0.22]; q.ar = [0.04, 0.14 + Math.sin(t * 2.2) * 0.025, 0.22];
@@ -482,50 +509,9 @@ function pose(dt) {
   for (const key in q) { if (Array.isArray(q[key])) now[key] = now[key].map((a, i) => ease(a, q[key][i], i === 0)); else now[key] = ease(now[key], q[key]); }
 }
 
-/* ---------- your own hands, placed in front of your eyes: x right, y up, z forward is negative ---------- */
-const hands = [{ p: [-0.34, -0.42, -0.45], g: 0 }, { p: [0.34, -0.42, -0.45], g: 0 }];
-function handsPose(dt) {
-  const v = G.v, s = G.stride, t = clock, flat = Math.hypot(v.x, v.z), want = [[-0.34, -0.4, -0.46], [0.34, -0.4, -0.46]], grip = [0, 0];
-  if (G.state === 'walk') {
-    const run = clamp((flat - 4.2) / 2.2, 0, 1), k = clamp(flat / 4.1, 0, 1), a = Math.sin(s);
-    for (const [i, d] of [[0, -1], [1, 1]]) { want[i] = [d * (0.33 - run * 0.05), -0.43 + run * 0.13 + Math.abs(Math.cos(s)) * 0.03 * k + Math.max(0, a * d) * 0.14 * run + (flat < 0.3 ? Math.sin(t * 2.2) * 0.008 : 0), -0.46 - a * d * (0.1 + run * 0.14) * k]; grip[i] = run > 0.5 ? 1 : 0; }
-  } else if (G.state === 'air') {
-    const falling = clamp(-v.y / 9, 0, 1), w = Math.sin(t * 16) * 0.08 * falling;
-    for (const [i, d] of [[0, -1], [1, 1]]) want[i] = [d * (0.3 + falling * 0.2), -0.2 - (v.y > 0 ? 0 : 0.02) + w * d, -0.52];
-  } else if (G.state === 'climb') {
-    const a = Math.sin(s), tired = G.stamina < 0.25 ? Math.sin(t * 40) * 0.012 : 0;
-    for (const [i, d] of [[0, -1], [1, 1]]) { const up = a * d; want[i] = [d * 0.27 + tired, -0.04 + up * 0.2 + tired, -0.55 - Math.max(0, up) * 0.08]; grip[i] = Math.cos(s) * d > 0.5 ? 0 : 1; }
-  } else if (G.state === 'rope') {
-    const a = Math.sin(s);
-    for (const [i, d] of [[0, -1], [1, 1]]) { want[i] = [d * 0.05, -0.27 + d * 0.09 + a * d * 0.09, -0.66]; grip[i] = 1; }
-  } else {
-    const under = G.p.y < WATER - 1.75, going = flat > 0.8 || Math.abs(v.y) > 1.2;
-    if (!going) for (const [i, d] of [[0, -1], [1, 1]]) want[i] = [d * (0.42 + Math.cos(s) * 0.12), -0.36 + Math.sin(s * 2) * 0.03, -0.5 + Math.sin(s) * d * d * 0.1];
-    else if (under || flat < 3.3) {          /* breaststroke: push both hands out, sweep them wide, bring them home */
-      const c = ((s * 0.75) % 6.2832) / 6.2832, reach = c < 0.45 ? 1 - smooth(c / 0.45) : smooth((c - 0.45) / 0.45), wide = c < 0.45 ? Math.sin(c / 0.45 * Math.PI) : 0;
-      for (const [i, d] of [[0, -1], [1, 1]]) want[i] = [d * (0.07 + wide * 0.55), -0.24 - wide * 0.17 - (1 - reach) * 0.08, -0.32 - reach * 0.45];
-    } else for (const [i, ph] of [[0, 0], [1, 0.5]]) {          /* front crawl: one reaches over while the other pulls under */
-      const d = i ? 1 : -1, c = ((s * 0.55) / 6.2832 + ph) % 1, pull = c < 0.55, k = pull ? c / 0.55 : (c - 0.55) / 0.45;
-      want[i] = pull ? [d * (0.24 - Math.sin(k * Math.PI) * 0.06), mix(-0.14, -0.52, k), mix(-0.82, -0.2, k)] : [d * (0.3 + Math.sin(k * Math.PI) * 0.18), mix(-0.52, -0.14, k) + Math.sin(k * Math.PI) * 0.4, mix(-0.2, -0.82, k)];
-    }
-  }
-  const k = 1 - Math.exp(-(G.state === 'swim' ? 13 : 18) * dt);
-  hands.forEach((h, i) => { h.p = h.p.map((x, n) => x + (want[i][n] - x) * k); h.g = grip[i]; });
-}
-function drawHands(camWorld) {
-  hands.forEach((h, i) => {
-    const d = i ? 1 : -1, shoulder = [d * 0.42, -0.62, 0.02], f = sub(h.p, shoulder), len = Math.hypot(...f);
-    const z = norm([-f[0], -f[1], -f[2]]), x = norm(cross([0, 1, 0], z)), y = cross(z, x), at = shoulder;
-    draw(BODY.sleeve, M(camWorld, new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0] * len, z[1] * len, z[2] * len, 0, at[0], at[1], at[2], 1])));
-    /* climbing and hanging turn the knuckles to the rock or rope */
-    const flatHand = G.state === 'climb' ? 1.1 : G.state === 'rope' ? 0.5 : G.state === 'swim' ? -0.15 : 0, roll_ = G.state === 'rope' ? d * -1.35 : G.state === 'walk' ? d * -0.35 : d * -0.2;
-    draw(h.g ? BODY.fist : BODY.open, M(camWorld, new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, h.p[0], h.p[1], h.p[2], 1]), rx(flatHand), rz(roll_), size(d < 0 ? 0.86 : -0.86, 0.86, 0.86)));
-  });
-}
-
 /* ---------- specks: bubbles, spray, dust and rings on the water ---------- */
 const bits = [], rings = [];
-function spawn(kind, x, y, z, vx, vy, vz, s, life) { bits.push({ kind, p: [x, y, z], v: [vx, vy, vz], s, t: 0, life }); if (bits.length > 260) bits.shift(); }
+function spawn(kind, x, y, z, vx, vy, vz, s, life) { bits.push({ kind, p: [x, y, z], v: [vx, vy, vz], s, t: 0, life }); if (bits.length > 420) bits.shift(); }
 function splashAt(x, z, big) { for (let i = 0; i < 26 * big; i++) { const a = Math.random() * 6.28, r = Math.random() * 2.6 * big; spawn('drop', x, WATER + 0.1, z, Math.cos(a) * r, 2 + Math.random() * 5 * big, Math.sin(a) * r, 0.035 + Math.random() * 0.055, 0.9); } rings.push({ x, z, r: 0.3, a: 1 }); rings.push({ x, z, r: 0.05, a: 0.8 }); while (rings.length > 8) rings.shift(); }
 let spray = 0, ringT = 0, bubbleT = 0, said = null, sayT = 0;
 function say(text) { const el = document.getElementById('say'); el.textContent = text; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sayT = 1.6; }
@@ -543,7 +529,7 @@ function effects(dt) {
   G.wasY = p.y;
   if (swim && p.y > WATER - 1.6) { ringT -= dt; if (ringT <= 0) { ringT = flat > 1 ? 0.22 : 0.7; rings.push({ x: p.x, z: p.z, r: 0.35, a: flat > 1 ? 0.75 : 0.4 }); while (rings.length > 8) rings.shift(); }
     if (flat > 3.3) { spray -= dt; if (spray <= 0) { spray = 0.06; const fx = -Math.sin(G.face), fz = -Math.cos(G.face); for (const d of [0.7, -0.6]) spawn('drop', p.x + fx * d, WATER + 0.05, p.z + fz * d, (Math.random() - 0.5) * 1.5, 1.4 + Math.random() * 1.8, (Math.random() - 0.5) * 1.5, 0.04, 0.6); if (Math.random() < 0.3) hiss(0.18, 1400, 0.12); } } }
-  if (swim && p.y < WATER - 1.7) { bubbleT -= dt; if (bubbleT <= 0) { bubbleT = 0.12 + Math.random() * 0.2; const fx = -Math.sin(G.face), fz = -Math.cos(G.face); spawn('bubble', p.x + fx * 0.6, p.y + 0.9, p.z + fz * 0.6, (Math.random() - 0.5) * 0.3, 0.9, (Math.random() - 0.5) * 0.3, 0.025 + Math.random() * 0.045, 3); if (Math.random() < 0.15) tone(500 + Math.random() * 500, 1300, 0.07, 0.05); } }
+  if (swim && p.y < WATER - 1.7) { bubbleT -= dt; if (bubbleT <= 0) { bubbleT = 0.12 + Math.random() * 0.2; const fx = -Math.sin(G.face), fz = -Math.cos(G.face); spawn('bubble', p.x + fx * 0.9 + (Math.random() - 0.5) * 0.5, p.y + 0.55, p.z + fz * 0.9 + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, 0.9, (Math.random() - 0.5) * 0.3, 0.008 + Math.random() * 0.018, 3); if (Math.random() < 0.15) tone(500 + Math.random() * 500, 1300, 0.07, 0.05); } }
   if (G.state === 'walk' && flat > 1) { const b = Math.floor(G.stride / Math.PI); if (b !== stepBeat) { stepBeat = b; if (p.y < WATER) { splashAt(p.x, p.z, 0.25); hiss(0.1, 1800, 0.18); } else { hiss(0.05, 600, 0.22); if (flat > 5) spawn('dust', p.x, p.y + 0.08, p.z, 0, 0.5, 0, 0.11, 0.35); } } }
   drip -= dt; if (drip <= 0) { drip = 0.8 + Math.random() * 3; const f = 700 + Math.random() * 900; tone(f, f * 1.9, 0.09, 0.05); tone(f, f * 1.9, 0.09, 0.015, 'sine', 0.28); }
   if (G.shark.mode === 'hunt') { pulse -= dt; if (pulse <= 0) { const d = Math.hypot(G.shark.x - p.x, G.shark.z - p.z); pulse = clamp(d / 14, 0.16, 0.6); tone(82, 76, 0.17, 0.4, 'sawtooth'); } }
@@ -551,7 +537,7 @@ function effects(dt) {
     const q = bits[i]; q.t += dt; if (q.t > q.life) { bits.splice(i, 1); continue; }
     if (q.kind === 'drop') { q.v[1] -= 16 * dt; if (q.p[1] < WATER && q.v[1] < 0) { bits.splice(i, 1); continue; } }
     else if (q.kind === 'bubble') { q.p[0] += Math.sin(q.t * 9 + i) * dt * 0.2; if (q.p[1] > WATER - 0.05) { bits.splice(i, 1); continue; } }
-    else { q.v[0] *= Math.exp(-4 * dt); q.v[2] *= Math.exp(-4 * dt); }
+    else if (q.kind === 'dust') { q.v[0] *= Math.exp(-4 * dt); q.v[2] *= Math.exp(-4 * dt); }
     for (let n = 0; n < 3; n++) q.p[n] += q.v[n] * dt;
   }
   for (let i = rings.length - 1; i >= 0; i--) { rings[i].r += dt * 1.6; rings[i].a -= dt * 0.55; if (rings[i].a <= 0) rings.splice(i, 1); }
@@ -559,7 +545,8 @@ function effects(dt) {
 }
 
 /* ---------- drawing ---------- */
-function resize() { const r = Math.min(window.devicePixelRatio || 1, 2), k = Math.min(1, 2000 / Math.max(innerWidth * r, 1)), w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
+let sharp = 1, slow = 0, quick = 0;
+function resize() { const r = Math.min(window.devicePixelRatio || 1, 2), k = Math.min(1, 2000 / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 function draw(mesh, model) { gl.uniformMatrix4fv(solid.u('uModel'), false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); }
 let blink = 2, look = [0, 0], lookV = [0, 0];
 function explorer(who) {
@@ -569,6 +556,7 @@ function explorer(who) {
   const hips = M(root, move(0, q.y, 0), rx(q.lean), rz(q.roll));
   const chest = M(hips, ry(q.twist));
   draw(BODY.torso, chest); draw(BODY.pack, chest);
+  const climbing = me && G.state === 'climb' && moves.wall.on;
   /* the head is too big for him, and it wobbles */
   const scared = me && (G.shark.mode === 'hunt' || (G.state === 'air' && G.v.y < -7) || (G.state === 'climb' && G.stamina < 0.25));
   const wob = me ? clamp(G.v.y, -8, 8) * 0.012 : Math.sin(clock * 3) * 0.02;
@@ -582,6 +570,7 @@ function explorer(who) {
     draw(BODY.brow, M(head, move(x * 0.13, scared ? 0.475 : 0.438, -0.325), rz(x * (scared ? -0.35 : 0.1))));
   }
   draw(scared ? BODY.yell : BODY.smile, M(head, move(0, 0.095, -0.308)));
+  if (climbing) { moves.climberLimbs(chest, hips); return; }          /* knees out, hand over hand */
   for (const [side, a] of [[-1, q.al], [1, q.ar]]) {
     const up = M(chest, move(side * 0.35, 0.35, 0), rz(side * a[1]), rx(a[0])), fore = M(up, move(0, -0.25, 0), rx(a[2]));
     draw(BODY.upper, up); draw(BODY.fore, fore);
@@ -623,8 +612,9 @@ function theRope() {
   }
 }
 let slowFps = 60;
+let tiltNow = 0, fovNow = 0;
 function render(dt) {
-  handsPose(dt); goofy(dt);
+  goofy(dt);
   resize(); gl.viewport(0, 0, canvas.width, canvas.height);
   const p = G.p, swim = G.state === 'swim';
   /* your eyes: a small bob when walking, a dip when you land, a sway on the rope and rock */
@@ -642,7 +632,12 @@ function render(dt) {
     if (Math.abs(eye[1] - WATER) < 0.18) eye[1] = eye[1] >= WATER ? WATER + 0.18 : WATER - 0.18;
   }
   const cp = Math.cos(cam.pitch), dir = [-Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp], at = [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]];
-  const view = lookAt(eye, at), under = eye[1] < WATER ? 1 : 0, asp = canvas.width / canvas.height, proj = persp(asp < 1 ? 1.5 : 1.2, asp, 0.04, 140), VP = mul(proj, view);
+  /* your head leans into a side step, sways from hand to hand on the rock, and rolls with each stroke */
+  const g = moves.gait, lean = G.state === 'walk' ? g.s * 0.0085 + Math.sin(g.phase) * 0.006 * g.k : G.state === 'climb' ? moves.wall.sway * 0.045 : swim ? Math.sin(G.stride * 0.55) * 0.02 * clamp(flat / 4, 0, 1) - g.s * 0.012 : 0;
+  tiltNow += (lean - tiltNow) * (1 - Math.exp(-7 * dt));
+  if (!outside && G.state === 'climb') { const w = moves.wall; for (let i = 0; i < 3; i++) eye[i] += w.t[i] * w.sway * 0.06 + w.n[i] * 0.26; eye[1] -= w.tug * w.tug * 0.035; }
+  fovNow += (((G.state === 'walk' && g.speed > 5) || (swim && g.speed > 3.6) ? 0.12 : 0) - fovNow) * (1 - Math.exp(-5 * dt));
+  const view = lookAt(eye, at, tiltNow), under = eye[1] < WATER ? 1 : 0, asp = canvas.width / canvas.height, proj = persp((asp < 1 ? 1.5 : 1.2) + fovNow, asp, 0.04, 140), VP = mul(proj, view);
   /* the view turned inside out: where the camera is in the cave, to hang the hands off */
   const camWorld = new Float32Array([view[0], view[4], view[8], 0, view[1], view[5], view[9], 0, view[2], view[6], view[10], 0, eye[0], eye[1], eye[2], 1]);
   const fx = -Math.sin(G.face), fz = -Math.cos(G.face), lamp = [eye[0] + dir[0] * 1.1, eye[1] + 0.2 + dir[1] * 1.1, eye[2] + dir[2] * 1.1];
@@ -651,10 +646,8 @@ function render(dt) {
   gl.useProgram(solid.p); gl.uniformMatrix4fv(solid.u('uVP'), false, VP); gl.uniform3fv(solid.u('uEye'), eye); gl.uniform3fv(solid.u('uLamp'), lamp); gl.uniform1f(solid.u('uTime'), clock); gl.uniform1f(solid.u('uUnder'), under);
   gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); draw(world, ident()); draw(props, ident());
   gl.uniform1f(solid.u('uBaked'), 0);
-  if (outside) explorer(); else if (cam.pitch < -0.55 && !swim && G.state !== 'rope') legs(); theBuddy(); theRope();
-  const s = G.shark, swimAngle = Math.sin(clock * (s.mode === 'hunt' ? 11 : 5));
-  const fish = M(move(s.x, s.y, s.z), ry(s.heading + swimAngle * 0.07), rz(swimAngle * 0.05));
-  draw(BODY.shark, fish); draw(BODY.tail, M(fish, move(0, 0, 1.65), ry(swimAngle * -0.5)));
+  if (outside) explorer(); else if (cam.pitch < -0.45 && (G.state === 'walk' || G.state === 'air')) moves.drawLegs(); theBuddy(); theRope();
+  life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock);
   for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
   /* grass and weed */
   gl.useProgram(plantProg.p); gl.uniformMatrix4fv(plantProg.u('uVP'), false, VP); gl.uniform1f(plantProg.u('uTime'), clock); gl.uniform3fv(plantProg.u('uEye'), eye); gl.uniform3fv(plantProg.u('uLamp'), lamp); gl.uniform1f(plantProg.u('uUnder'), under);
@@ -668,9 +661,11 @@ function render(dt) {
   gl.useProgram(water.p); gl.uniformMatrix4fv(water.u('uVP'), false, VP); gl.uniform1f(water.u('uTime'), clock); gl.uniform3fv(water.u('uEye'), eye); gl.uniform1f(water.u('uUnder'), under);
   const rr = new Float32Array(32); rings.forEach((r, i) => { rr[i * 4] = r.x; rr[i * 4 + 1] = r.z; rr[i * 4 + 2] = r.r; rr[i * 4 + 3] = r.a; }); gl.uniform4fv(water.u('uRings[0]'), rr);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(sheet.vao); gl.drawArrays(gl.TRIANGLES, 0, sheet.count);
+  gl.useProgram(fall.p); gl.uniformMatrix4fv(fall.u('uVP'), false, VP); gl.uniform1f(fall.u('uTime'), clock); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(cascade.vao); gl.drawArrays(gl.TRIANGLES, 0, cascade.count);
+  if (under) { gl.useProgram(rays.p); gl.uniformMatrix4fv(rays.u('uVP'), false, VP); gl.uniform1f(rays.u('uTime'), clock); gl.uniform3fv(rays.u('uEye'), eye); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(shafts.vao); gl.drawArrays(gl.TRIANGLES, 0, shafts.count); }
   if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(light_.vao); gl.drawArrays(gl.TRIANGLES, 0, light_.count); }
   gl.depthMask(true); gl.disable(gl.BLEND);
-  gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside) drawHands(camWorld); gl.bindVertexArray(null);
+  gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside) moves.drawArms(camWorld); gl.bindVertexArray(null);
   if (hush) hush.frequency.value = under ? 900 : 18000;
 }
 function hud() {
@@ -681,17 +676,28 @@ function hud() {
   document.getElementById('danger').style.opacity = G.shark.mode === 'hunt' ? 1 : 0;
   if (sayT <= 0) document.getElementById('say').textContent = '';
 }
+/* the waterfall's spray, specks in the water, and the noise of a hand taking hold */
+let mist = 0, motes = 0;
+function ambient(dt) {
+  mist -= dt; while (mist <= 0) { mist += 0.04; const a = Math.random() * 6.28, r = 0.5 + Math.random() * 0.7; spawn('drop', fallAt.x + Math.cos(a) * r, WATER + 0.1, fallAt.z + Math.sin(a) * r, Math.cos(a) * 1.4, 1 + Math.random() * 2.6, Math.sin(a) * 1.4, 0.03 + Math.random() * 0.05, 0.8); }
+  if (Math.random() < dt * 2.5) { rings.push({ x: fallAt.x, z: fallAt.z, r: 0.6, a: 0.7 }); while (rings.length > 8) rings.shift(); }
+  if (G.p.y < WATER - 1.3) { motes -= dt; while (motes <= 0) { motes += 0.07; spawn('mote', G.p.x + (Math.random() - 0.5) * 9, Math.min(WATER - 0.2, G.p.y + (Math.random() - 0.3) * 4), G.p.z + (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 0.12, -0.04, (Math.random() - 0.5) * 0.12, 0.008 + Math.random() * 0.01, 5); } }
+  if (moves.tookHold()) { hiss(0.05, 900, 0.16); tone(130, 85, 0.06, 0.1); }
+}
 function frame(dt) {
   clock += dt;
-  Deep.step(G, input(), dt); effects(dt); pose(dt); render(dt); hud();
+  const inp = input(); Deep.step(G, inp, dt); effects(dt); pose(dt); moves.update(dt, inp, clock); ambient(dt); render(dt); hud();
   if (G.p.y < -12 || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;
-function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; frame(dt); }
+function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
+  /* a slower device draws a slightly softer picture rather than stuttering */
+  if (dt > 0.027) { slow += dt; quick = 0; } else if (dt < 0.019) { quick += dt; slow = Math.max(0, slow - dt); }
+  if (slow > 1.5) { sharp = Math.max(0.5, sharp - 0.12); slow = 0; } if (quick > 6) { sharp = Math.min(1, sharp + 0.08); quick = 0; } frame(dt); }
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();
-  window.DEEP = { G, cam, frame, keys, outside(v) { outside = v; }, hands, stop() { running = false; }, get pose() { return now; } };
+  window.DEEP = { G, cam, frame, keys, outside(v) { outside = v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
   requestAnimationFrame(loop);
 }, 30);
 })();
