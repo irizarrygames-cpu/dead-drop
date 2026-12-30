@@ -37,7 +37,7 @@ void main(){ vec3 q=aP; vM=aP;
   vec4 w=uModel*vec4(q,1.0);
   if(uSway>0.0){ float k=max(aP.y,0.0)*uSway; w.x+=sin(uTime*1.4+w.x*0.7+w.z)*0.09*k; w.z+=cos(uTime*1.1+w.z*0.8)*0.07*k; }
   vW=w.xyz; vN=mat3(uModel)*aN; vC=aC; vL=aL; vG=aG; gl_Position=uVP*w; }`, `
-in vec3 vW, vN, vC, vL; in float vG; in vec3 vM; uniform vec4 uPL[6]; uniform vec3 uPC[6]; uniform vec3 uEye, uLamp, uAt, uBend; uniform float uTime, uBaked, uUnder; out vec4 o;
+in vec3 vW, vN, vC, vL; in float vG; in vec3 vM; uniform vec4 uPL[6]; uniform vec3 uPC[6]; uniform vec3 uEye, uLamp, uAt, uBend; uniform float uTime, uBaked, uUnder, uLampK; uniform vec3 uHaze; out vec4 o;
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
 float nz(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float relief(vec3 p){ return nz(p*1.7)*0.16+nz(p*4.3+7.0)*0.055; }
@@ -74,7 +74,7 @@ void main(){
     if(uBend.z>0.5){ c*=0.9+nz(vM*23.0)*0.2; vec3 v_=normalize(uEye-vW); light+=vec3(0.5,0.7,0.85)*pow(max(dot(n,normalize(v_+vec3(0.2,0.9,0.3))),0.0),28.0)*0.9; }
   }
   /* the lamp on your helmet lights what is near */
-  vec3 to=uLamp-vW; float far=length(to); light+=vec3(1.0,0.78,0.5)*pow(clamp(1.0-far/11.0,0.0,1.0),2.0)*(0.25+0.75*max(dot(n,to/max(far,0.01)),0.0))*(uBaked>0.5?0.3:0.16);
+  vec3 to=uLamp-vW; float far=length(to); light+=vec3(1.0,0.78,0.5)*pow(clamp(1.0-far/11.0,0.0,1.0),2.0)*(0.25+0.75*max(dot(n,to/max(far,0.01)),0.0))*(uBaked>0.5?uLampK:0.16+uLampK*0.2);
   /* flares, lanterns and glowing things you carry */
   for(int i=0;i<6;i++){ if(uPL[i].w<=0.0) continue; vec3 q=uPL[i].xyz-vW; float r=length(q); if(r>uPL[i].w) continue; light+=uPC[i]*pow(1.0-r/uPL[i].w,2.0)*(0.3+0.9*max(dot(n,q/max(r,0.01)),0.0)); }
   /* sunlight through waves, dancing on anything under water */
@@ -84,7 +84,7 @@ void main(){
   col=mix(col,vC*1.25,clamp(vG,0.0,1.0));
   float d=length(vW-uEye);
   if(uUnder>0.5){ vec3 sea=mix(vec3(0.015,0.13,0.2),vec3(0.08,0.46,0.52),smoothstep(-9.0,0.0,uEye.y)); col*=vec3(0.82,1.0,1.04); col=mix(col,sea,clamp(1.0-exp(-d*0.052),0.0,0.95)*(1.0-vG*0.5)); }
-  else { vec3 haze=mix(vec3(0.2,0.19,0.36),vec3(0.55,0.5,0.62),smoothstep(-4.0,16.0,vW.y)); col=mix(col,haze,clamp(1.0-exp(-pow(d*0.0105,1.6)),0.0,0.8)*(1.0-vG*0.6)); }
+  else { vec3 haze=uHaze.r>=0.0 ? uHaze : mix(vec3(0.2,0.19,0.36),vec3(0.55,0.5,0.62),smoothstep(-4.0,16.0,vW.y)); col=mix(col,haze,clamp(1.0-exp(-pow(d*0.0105,1.6)),0.0,0.8)*(1.0-vG*0.6)); }
   col=col/(1.0+max(col-0.62,0.0)*0.8);          /* bright places roll off softly */
   float lum=dot(col,vec3(0.3,0.6,0.1)); col=mix(vec3(lum),col,1.22);
   o=vec4(pow(col,vec3(0.95)),1.0); }`);
@@ -415,13 +415,13 @@ function sculpt(out, field, colour, lo, hi, C, glow) {
 }
 
 /* ---------- the cave, built once ---------- */
-let world, props, plants, sheet, light_, cascade, shafts, life, moves, fallAt, hero, gear;
+let world, props, plants, sheet, light_, cascade, shafts, life, moves, fallAt, hero, gear, view3;
 const bend = (amp, phase, big) => gl.uniform3f(solid.u('uBend'), amp, phase, big || 0);
 const queue = [];
 function carve() { const [i, k] = queue.shift(), data = rockChunk(i, k); if (data.length) world.push({ mesh: upload(data), box: boxed(data) }); }
 function build() {
   const kit = { ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, WATER, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
-  life = DeepLife(kit); moves = DeepMoves(kit); hero = DeepHero(kit, moves); gear = DeepGear(kit); meP = hero.person(0); budP = hero.person(1);
+  life = DeepLife(kit); moves = DeepMoves(kit); kit.free = free; kit.ident = ident; hero = DeepHero(kit, moves); gear = DeepGear(kit); meP = hero.person(0); budP = hero.person(1); kit.gear = gear; view3 = DeepView(kit);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
   const prop = buildProps(crystals, shrooms);
@@ -578,7 +578,11 @@ function effects(dt) {
     if (e === 'splash') { splashAt(p.x, p.z, 1.3); hiss(0.6, 1500, 0.45); }
     if (e === 'jump') tone(260, 520, 0.14, 0.12, 'triangle');
     if (e === 'grab' || e === 'mantle') { tone(150, 90, 0.1, 0.18); hiss(0.06, 800, 0.2); }
-    if (e === 'dead') { say('THE SHARK GOT YOU'); sayT = 3.2; tone(150, 40, 1.1, 0.4, 'sawtooth'); tone(90, 30, 1.6, 0.3, 'sine', 0.3); for (let i = 0; i < 30; i++) spawn('bubble', p.x + Math.cos(i) * 0.4, p.y + Math.random() * 1.4, p.z + Math.sin(i) * 0.4, Math.cos(i) * 0.6, 0.6 + Math.random(), Math.sin(i) * 0.6, 0.02 + Math.random() * 0.05, 2.5); }
+    if (e === 'dead' && !Deep.way) { say('THE SHARK GOT YOU'); sayT = 3.2; tone(150, 40, 1.1, 0.4, 'sawtooth'); tone(90, 30, 1.6, 0.3, 'sine', 0.3); for (let i = 0; i < 30; i++) spawn('bubble', p.x + Math.cos(i) * 0.4, p.y + Math.random() * 1.4, p.z + Math.sin(i) * 0.4, Math.cos(i) * 0.6, 0.6 + Math.random(), Math.sin(i) * 0.6, 0.02 + Math.random() * 0.05, 2.5); }
+    if (e === 'splat') { say('YOU FELL'); sayT = 3.2; tone(90, 30, 0.5, 0.6, 'square'); hiss(0.7, 300, 0.8); }
+    if (e === 'crumble') { hiss(0.7, 500, 0.5); tone(120, 45, 0.3, 0.3, 'square'); for (let i = 0; i < 12; i++) spawn('dust', p.x + Math.cos(i) * 0.7, p.y, p.z + Math.sin(i) * 0.7, Math.cos(i), 0.4, Math.sin(i), 0.12, 0.6); }
+    if (e === 'camp') { say('CAMP REACHED'); tone(440, 880, 0.3, 0.2, 'triangle'); tone(660, 1320, 0.3, 0.14, 'triangle', 0.16); }
+    if (e === 'won') { if (document.exitPointerLock) document.exitPointerLock(); document.getElementById('dtime').textContent = 'You reached the gold in ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0') + '.'; document.getElementById('done').hidden = false; for (const [i, f] of [523, 659, 784, 1046].entries()) tone(f, f * 1.5, 0.35, 0.2, 'triangle', i * 0.13); }
     if (e === 'respawn') { cam.yaw = 2.6; cam.pitch = -0.05; say('TRY AGAIN'); tone(330, 660, 0.3, 0.2, 'triangle'); }
     if (e === 'tumble') { say('OOF!'); tone(160, 50, 0.4, 0.35, 'square'); hiss(0.5, 400, 0.5); }
     if (e === 'slide') hiss(0.6, 700, 0.3);
@@ -614,6 +618,8 @@ function stream(data) {
   if (!bendy) { bendy = upload(data); bendy.buf = null; gl.bindVertexArray(bendy.vao); bendy.buf = gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); }
   gl.bindBuffer(gl.ARRAY_BUFFER, bendy.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW); bendy.count = data.length / 13; draw(bendy, ident());
 }
+/* give a mesh's memory back */
+function free(mesh) { gl.bindVertexArray(mesh.vao); const buf = gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); if (buf) gl.deleteBuffer(buf); gl.deleteVertexArray(mesh.vao); }
 function draw(mesh, model) {
   /* a mirrored thing (your right hand) winds the other way round: say so, or it is lit from the wrong side */
   const m = model; gl.frontFace(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0 ? gl.CW : gl.CCW);
@@ -677,7 +683,7 @@ function cord(points, thick, green) {
 function theRope() {
   const r = G.rope;
   G.ropes.forEach((an, at) => {
-    if (Math.hypot(an.x - cam.eye[0], an.z - cam.eye[2]) > 34) return;          /* too far off to see */
+    if (Math.hypot(an.x - cam.eye[0], an.z - cam.eye[2]) > 34 || cam.eye[1] > an.y + 30 || cam.eye[1] < an.y - an.len - 30) return;          /* too far off to see */
     const mine = G.state === 'rope' && r.at === at, points = [];
     if (an.hx !== undefined) points.push([an.hx, an.hy, an.hz], [(an.hx + an.x) / 2, (an.hy + an.y) / 2 + 0.08, (an.hz + an.z) / 2]);
     const n = Math.max(6, Math.round(an.len * 1.2));
@@ -733,19 +739,21 @@ function render(dt) {
   gl.clearColor(under ? 0.03 : 0.36, under ? 0.2 : 0.31, under ? 0.27 : 0.45, 1)          /* what is too far to draw fades into the haze, not into blue sky */; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE);
   gl.useProgram(solid.p); gl.uniformMatrix4fv(solid.u('uVP'), false, VP); gl.uniform3fv(solid.u('uEye'), eye); gl.uniform3fv(solid.u('uLamp'), lamp); gl.uniform1f(solid.u('uTime'), clock); gl.uniform1f(solid.u('uUnder'), under);
-  const lamps = gear.lights(items, eye, clock), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
-  gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still);
+  const down = Deep.way, hz = down ? view3.haze(eye[1]) : [-1, -1, -1]; gl.uniform3fv(solid.u('uHaze'), hz); gl.uniform1f(solid.u('uLampK'), down ? 0.3 + (1 - view3.day(eye[1])) * 1.4 : 0.3);
+  if (down) { gl.clearColor(hz[0], hz[1], hz[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
+  const lamps = gear.lights(items, eye, clock).concat(down ? view3.glows(eye, clock) : []).slice(0, 6), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
+  gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); if (down) view3.drawRock(VP, eye, seen); else { for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still); }
   gl.uniform1f(solid.u('uBaked'), 0);
   lastC = camWorld; if (outside || shot) drawMe(dt); else if (cam.pitch < -0.4 && !shot && G.state !== 'down' && G.state !== 'dead') {          /* look down and there you are */
     const { back, low } = ownBody();
     hero.drawChest(meP, G.p.x + Math.sin(G.face) * back, G.p.y + low, G.p.z + Math.cos(G.face) * back, G.face); moves.drawLegs();
   }
-  drawFriends(dt, eye); if (buddyItem.where === 'world') drawBuddy(dt); theRope(); gear.drawItems(items, clock, eye);
-  life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock);
+  drawFriends(dt, eye); if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
+  if (!down) { life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock); }
   for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
   /* grass and weed */
   gl.useProgram(plantProg.p); gl.uniformMatrix4fv(plantProg.u('uVP'), false, VP); gl.uniform1f(plantProg.u('uTime'), clock); gl.uniform3fv(plantProg.u('uEye'), eye); gl.uniform3fv(plantProg.u('uLamp'), lamp); gl.uniform1f(plantProg.u('uUnder'), under);
-  for (const b of plants) if (seen(b.box, VP, eye)) { gl.bindVertexArray(b.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, b.mesh.count); }
+  for (const b of down ? [] : plants) if (seen(b.box, VP, eye)) { gl.bindVertexArray(b.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, b.mesh.count); }
   gl.enable(gl.BLEND); gl.depthMask(false);
   /* your shadow on the ground */
   if (!swim) { const t = cast(p.x, p.y + 0.5, p.z, 0, -1, 0, 14); if (t >= 0 && (p.y + 0.5 - t > WATER - 0.3 || p.y < WATER)) { const gy = p.y + 0.5 - t, n = probe(p.x, gy, p.z), a = clamp(1 - (t - 0.5) / 9, 0, 1);
@@ -754,10 +762,10 @@ function render(dt) {
     draw(BODY.shadow, new Float32Array([ax[0] * r, ax[1] * r, ax[2] * r, 0, n.nx, n.ny, n.nz, 0, az[0] * r, az[1] * r, az[2] * r, 0, p.x + n.nx * 0.06, gy + n.ny * 0.06, p.z + n.nz * 0.06, 1])); } }
   gl.useProgram(water.p); gl.uniformMatrix4fv(water.u('uVP'), false, VP); gl.uniform1f(water.u('uTime'), clock); gl.uniform3fv(water.u('uEye'), eye); gl.uniform1f(water.u('uUnder'), under);
   const rr = new Float32Array(32); rings.forEach((r, i) => { rr[i * 4] = r.x; rr[i * 4 + 1] = r.z; rr[i * 4 + 2] = r.r; rr[i * 4 + 3] = r.a; }); gl.uniform4fv(water.u('uRings[0]'), rr);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(sheet.vao); gl.drawArrays(gl.TRIANGLES, 0, sheet.count);
-  gl.useProgram(fall.p); gl.uniformMatrix4fv(fall.u('uVP'), false, VP); gl.uniform1f(fall.u('uTime'), clock); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(cascade.vao); gl.drawArrays(gl.TRIANGLES, 0, cascade.count);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (!down) { gl.bindVertexArray(sheet.vao); gl.drawArrays(gl.TRIANGLES, 0, sheet.count); }
+  gl.useProgram(fall.p); gl.uniformMatrix4fv(fall.u('uVP'), false, VP); gl.uniform1f(fall.u('uTime'), clock); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (!down) { gl.bindVertexArray(cascade.vao); gl.drawArrays(gl.TRIANGLES, 0, cascade.count); }
   if (under) { gl.useProgram(rays.p); gl.uniformMatrix4fv(rays.u('uVP'), false, VP); gl.uniform1f(rays.u('uTime'), clock); gl.uniform3fv(rays.u('uEye'), eye); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(shafts.vao); gl.drawArrays(gl.TRIANGLES, 0, shafts.count); }
-  if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(light_.vao); gl.drawArrays(gl.TRIANGLES, 0, light_.count); }
+  if (!under && !down) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(light_.vao); gl.drawArrays(gl.TRIANGLES, 0, light_.count); }
   gl.depthMask(true); gl.disable(gl.BLEND);
   /* your hands go on top of everything, except round a rope: there the far side of your fingers must hide behind it */
   if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot && G.state !== 'dead') {
@@ -775,11 +783,13 @@ function hud() {
   const dz = document.getElementById('danger'); dz.style.opacity = G.shark.mode === 'hunt' || G.state === 'dead' ? 1 : 0; dz.style.background = G.state === 'dead' ? 'rgba(60,0,8,' + Math.min(0.85, (3.4 - G.deadT) / 2).toFixed(2) + ')' : 'none';
   if (sayT <= 0) document.getElementById('say').textContent = '';
   marks();
+  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<small>gold at ' + Math.round(Deep.way.TOP - Deep.way.BOTTOM) + ' m · new cave in ' + DeepDescent.hoursLeft() + 'h</small>'; if (dp.innerHTML !== t) dp.innerHTML = t; }
   gear.hud(items, 1 / 60, document.body.classList.contains('touch'));
 }
 /* the waterfall's spray, specks in the water, and the noise of a hand taking hold */
 let mist = 0, motes = 0;
 function ambient(dt) {
+  if (Deep.way) return;
   mist -= dt; while (mist <= 0) { mist += 0.04; const a = Math.random() * 6.28, r = 0.5 + Math.random() * 0.7; spawn('drop', fallAt.x + Math.cos(a) * r, WATER + 0.1, fallAt.z + Math.sin(a) * r, Math.cos(a) * 1.4, 1 + Math.random() * 2.6, Math.sin(a) * 1.4, 0.03 + Math.random() * 0.05, 0.8); }
   if (Math.random() < dt * 2.5) { rings.push({ x: fallAt.x, z: fallAt.z, r: 0.6, a: 0.7 }); while (rings.length > 8) rings.shift(); }
   if (G.p.y < WATER - 1.3) { motes -= dt; while (motes <= 0) { motes += 0.07; spawn('mote', G.p.x + (Math.random() - 0.5) * 9, Math.min(WATER - 0.2, G.p.y + (Math.random() - 0.3) * 4), G.p.z + (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 0.12, -0.04, (Math.random() - 0.5) * 0.12, 0.008 + Math.random() * 0.01, 5); } }
@@ -865,15 +875,15 @@ function alone() {
   items.sim = null; items.claim = null; items.friends = []; G.others = []; G.netShark = false; if (G.state === 'carried') G.state = 'air'; if (items.hand && items.hand.type === 'friend') items.hand = null; sync = null;
 }
 function enter(how) {
-  const fromMenu = menu && menu.on; if (fromMenu) { play(); toggleRoom(true); }
+  const fromMenu = menu && menu.on; if (fromMenu) { play('down'); toggleRoom(true); }
   alone(); wake(); roomUI('Connecting…');
   /* someone joining starts from a fresh cave, then hears what has changed */
-  if (how !== 'make') { Object.assign(G, Deep.create()); Object.assign(items, DeepItems.create()); buddyItem = items.list.find(i => i.type === 'buddy'); }
+  if (how !== 'make') setCave(cave);
   const go = how === 'make' ? DeepRoom.create() : DeepRoom.join($('rcode').value);
   roomUI('');
-  go.then(() => { if (!DeepRoom.on) return; sync = DeepSync.create(DeepRoom.me, DeepRoom.host, G, items); roomUI(''); }).catch(e => { DeepRoom.leave(); alone(); roomUI(e.message); });
+  go.then(() => { if (!DeepRoom.on) return; sync = DeepSync.create(DeepRoom.me, DeepRoom.host, G, items); sync.cave = cave; roomUI(''); }).catch(e => { DeepRoom.leave(); alone(); roomUI(e.message); });
 }
-DeepRoom.onMessage = (m, from) => { if (!sync) return; if (m.t === 'gone') { DeepSync.left(sync, m.id); others.delete(m.id); roomUI(); return; } const n = sync.players.size; DeepSync.receive(sync, m, from); if (sync.players.size !== n) roomUI(); };
+DeepRoom.onMessage = (m, from) => { if (!sync) return; if (m.t === 'world' && !sync.host && (m.cave || null) !== cave) { setCave(m.cave || null); sync = DeepSync.create(DeepRoom.me, false, G, items); sync.cave = cave; } if (m.t === 'gone') { DeepSync.left(sync, m.id); others.delete(m.id); roomUI(); return; } const n = sync.players.size; DeepSync.receive(sync, m, from); if (sync.players.size !== n) roomUI(); };
 DeepRoom.onJoin = id => { if (sync) DeepSync.welcome(sync, id); say('A FRIEND!'); tone(520, 1040, 0.25, 0.2, 'triangle'); };
 DeepRoom.onLeave = id => { if (sync) { DeepSync.left(sync, id); others.delete(id); } roomUI(); };
 DeepRoom.onEnd = why => { alone(); roomUI(why); toggleRoom(true); };
@@ -888,16 +898,33 @@ $('rcopy').addEventListener('click', () => { const link = location.origin + loca
 addEventListener('pagehide', () => DeepRoom.leave());
 /* ---------- the front door ---------- */
 let menu = null;
-function play() {
+function play(mode, seed) {
   if (!menu || !menu.on) return;
-  menu.hide(); toggleRoom(false); Object.assign(G, Deep.create()); cam.yaw = 2.6; cam.pitch = -0.05; click();
+  menu.hide(); toggleRoom(false); setCave(mode === 'down' ? seed || DeepDescent.daily() : null); click();
+  if (cave) { say("TODAY'S CAVE"); sayT = 2.4; }
 }
 function click() { wake(); tone(190, 110, 0.09, 0.25, 'triangle'); hiss(0.05, 900, 0.2); }
-$('tomenu').addEventListener('click', () => { if (sync) { DeepRoom.leave(); alone(); roomUI(''); } toggleRoom(false); if (document.exitPointerLock) document.exitPointerLock(); if (menu) menu.show(); click(); });
+$('tomenu').addEventListener('click', () => { if (sync) { DeepRoom.leave(); alone(); roomUI(''); } toggleRoom(false); if (document.exitPointerLock) document.exitPointerLock(); setCave(null); if (menu) menu.show(); click(); });
 /* an invite link brings you straight in */
 { const code = new URLSearchParams(location.search).get('room'); if (code) { setTimeout(() => { $('rcode').value = code; toggleRoom(true); enter('join'); }, 600); } }
 const items = DeepItems.create(); let buddyItem = items.list.find(i => i.type === 'buddy');
-function reset() { if (sync) { const n = Deep.create(); Object.assign(G, { p: n.p, v: n.v, state: 'air', stamina: 1, breath: 1 }); return; }          /* in a room you only send yourself back to camp */
+/* which cave: 'sand' the sandbox, or 'down' the long way (its number says which one) */
+let cave = null, climbTime = 0;
+function supplies(way) {
+  const s = way.start, list = [['flare', s.x + 1.6, s.y, s.z - 1], ['flare', s.x + 2, s.y, s.z - 0.6], ['coil', s.x - 0.5, s.y, s.z - 2], ['coil', s.x + 0.4, s.y, s.z - 2.2], ['piton', s.x + 2.4, s.y, s.z + 1], ['piton', s.x + 2.7, s.y, s.z + 0.6], ['piton', s.x + 3, s.y, s.z + 1.2], ['apple', s.x - 2, s.y, s.z - 1], ['apple', s.x - 2.3, s.y, s.z - 0.7], ['lantern', s.x + 0.5, s.y, s.z + 2.4]];
+  /* every campfire has a little left by whoever came before */
+  way.fires.slice(1).forEach(f => list.push(['apple', f.x - 0.9, f.y, f.z], ['coil', f.x, f.y, f.z - 1], ['piton', f.x + 0.3, f.y, f.z + 1], ['flare', f.x - 0.4, f.y, f.z + 0.9]));
+  return list;
+}
+function setCave(seed) {
+  const way = seed ? Deep.world(DeepDescent.build(seed, Deep.noise)) : Deep.world(null);
+  cave = seed || null; climbTime = 0;
+  Object.assign(G, Deep.create()); if (!way) G.ropes.length && (G.way = null);
+  const fresh = DeepItems.create(way ? supplies(way) : undefined); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy') || null;
+  if (way) { view3.enter(way); view3.around(G.p, 900); cam.yaw = Math.atan2(-way.route[1].x, -way.route[1].z); } else { view3.leave(); cam.yaw = 2.6; }
+  cam.pitch = -0.1; const done = document.getElementById('done'); done.hidden = true;
+}
+function reset() { if (sync || cave) { const n = Deep.create(G.camp); Object.assign(G, { p: n.p, v: n.v, state: 'air', stamina: 1, breath: 1 }); return; }          /* in a room you only send yourself back to camp */
   Object.assign(G, Deep.create()); const fresh = DeepItems.create(); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy'); }
 /* noises and puffs for whatever just happened to the things */
 function happenings(dt) {
@@ -927,8 +954,9 @@ function happenings(dt) {
 
 function frame(dt) {
   clock += dt;
+  if (Deep.way) { view3.around(G.p, 9); if (!G.won && !(menu && menu.on)) climbTime += dt; }
   const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); Deep.step(G, inp, dt); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); ambient(dt); render(dt); hud();
-  if (G.p.y < -12 || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
+  if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;
 function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
@@ -938,9 +966,11 @@ function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt =
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();
+  $('dagain').addEventListener('click', () => { setCave(DeepDescent.daily()); click(); });
+  $('dmenu').addEventListener('click', () => $('tomenu').click());
   menu = DeepMenu({ G, play, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
   menu.show();
-  window.DEEP = { get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
+  window.DEEP = { get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, view3, setCave, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
   requestAnimationFrame(loop);
 }, 30);
 })();

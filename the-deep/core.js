@@ -64,7 +64,10 @@ const BARS = [
   [-49, -1, 3, -49.5, 7.5, 3.5, 1.7], [-52, -1, -7, -51, 5, -7.5, 1.1],          /* giant mushroom stalks to climb */
   [49, -10, -3, 50, 9, -2, 2.2]                                                   /* the tower in the sunken hall */
 ];
+/* the sandbox cave, or the long way down: whichever is in play */
+let way = null;
 function sdf(x, y, z) {
+  if (way) return way.sdf(x, y, z);
   /* the hollow: one big uneven bubble, plus a shaft to the sky */
   const rx = x / 31, ry = (y - 4) / 17, rz = z / 20.5, k = Math.sqrt(rx * rx + ry * ry + rz * rz);
   let air = (k - 1) * 16;
@@ -142,13 +145,33 @@ function unstick(p, v, r, tall) {
   }
   return on;
 }
-function create() {
+function create(camp) {
   return {
-    p: { x: -9, y: 2.2, z: 3 }, v: { x: 0, y: 0, z: 0 }, state: 'air', face: -Math.PI / 2, stamina: 1, breath: 1, stride: 0, t: 0,
-    jumpWas: false, grabWas: false, noGrab: 0, wall: null, ropes: [Object.assign({}, ROPE)].concat(vines()), rope: { at: 0, len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
+    camp: way ? (camp || way.start) : null, far: 0, won: false,
+    p: way ? Object.assign({}, camp || way.start) : { x: -9, y: 2.2, z: 3 }, v: { x: 0, y: 0, z: 0 }, state: 'air', face: -Math.PI / 2, stamina: 1, breath: 1, stride: 0, t: 0,
+    jumpWas: false, grabWas: false, noGrab: 0, wall: null, ropes: way ? way.ropes.map(r => Object.assign({}, r)) : [Object.assign({}, ROPE)].concat(vines()), rope: { at: 0, len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
     shark: { x: 14, y: -4.5, z: 0, a: 0, heading: 0, mode: 'circle', timer: 0, anger: 0 }, events: []
   };
 }
+/* loose slabs: solid from above until a moment after you stand on one, then they drop away */
+let standing = null;
+function onCrumb(p, v) {
+  for (const q of way.crumbs) {
+    if (q.gone > 0 || Math.abs(p.y - q.y) > 0.5) continue;
+    const rx = p.x - q.x, rz = p.z - q.z, along = rx * q.c + rz * q.s, out = -rx * q.s + rz * q.c;
+    if (Math.abs(along) > q.a + 0.2 || out < -q.o - 0.2 || out > q.o + 0.6) continue;
+    if (p.y <= q.y + 0.02 && p.y > q.y - 0.45 && v.y <= 0.1) { p.y = q.y; v.y = 0; standing = q; if (!q.t) q.t = 0.001; return true; }
+  }
+  return false;
+}
+function crumbs(G, dt) {
+  for (const q of way.crumbs) {
+    if (q.gone > 0) { q.gone -= dt; if (q.gone <= 0) { q.t = 0; G.events.push('mended'); } }
+    else if (q.t > 0) { q.t += dt; if (q.t > 1.1) { q.gone = 7; G.events.push('crumble'); } }
+  }
+}
+/* the slab you are on, if it is one of the wet slippery ones */
+const slick = p => !!way && way.shelves.some(s => s.slick && Math.abs(p.y - s.y) < 0.3 && Math.abs((p.x - s.x) * s.c + (p.z - s.z) * s.s) < s.a && Math.abs(-(p.x - s.x) * s.s + (p.z - s.z) * s.c) < s.o);
 function collide(G) {
   const p = G.p, v = G.v; let ground = false, wall = null;
   for (let it = 0; it < 3; it++) {
@@ -160,7 +183,8 @@ function collide(G) {
       const into = v.x * s.nx + v.y * s.ny + v.z * s.nz; if (into < 0) { v.x -= s.nx * into; v.y -= s.ny * into; v.z -= s.nz * into; }
     }
   }
-  if (unstick(p, v, 0.3, TALL)) ground = true;
+  if (way) { if (onCrumb(p, v)) ground = true; }
+  else if (unstick(p, v, 0.3, TALL)) ground = true;
   const under = probe(p.x, p.y + R - 0.1, p.z); if (under.d < R && under.ny > 0.55) ground = true;
   return { ground, wall };
 }
@@ -190,7 +214,16 @@ function step(G, inp, dt) {
   const n = Math.max(1, Math.ceil(dt / (1 / 90))), h = dt / n, jumpHit = inp.jump && !G.jumpWas, grabHit = inp.grab && !G.grabWas;
   G.jumpWas = !!inp.jump; G.grabWas = !!inp.grab;
   for (let i = 0; i < n; i++) sub(G, inp, h, i === 0 && jumpHit, i === 0 && grabHit);
-  if (!G.netShark) shark(G, dt);          /* in a friend's room the host's shark is the real one */
+  if (way) { crumbs(G, dt); descend(G); }
+  else if (!G.netShark) shark(G, dt);          /* in a friend's room the host's shark is the real one */
+}
+/* a campfire you reach is where you wake up next; the gold at the bottom is the end */
+function descend(G) {
+  const p = G.p;
+  if (G.state === 'dead') return;
+  for (const f of way.fires) if (f.y < (G.camp ? G.camp.y - 3 : 1e9) && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < 3.2) { G.camp = { x: f.x + 1.2, y: f.y + 0.2, z: f.z }; G.events.push('camp'); }
+  if (!G.won && Math.hypot(p.x - way.goal.x, p.y - way.goal.y, p.z - way.goal.z) < 3) { G.won = true; G.events.push('won'); }
+  if (p.y < way.BOTTOM - 40) die(G);
 }
 /* one bite is the end of you */
 function die(G) { if (G.state === 'dead') return; G.state = 'dead'; G.deadT = 3.4; G.stamina = 0; G.v.x *= 0.2; G.v.z *= 0.2; G.v.y = -0.4; G.events.push('chomp'); G.events.push('dead'); }
@@ -208,7 +241,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (G.bitten) { G.bitten = null; if (G.state !== 'dead') die(G); }
   if (G.state === 'dead') {          /* you drift down, then wake up back at camp */
     G.deadT -= dt; const k = Math.exp(-3 * dt); v.x *= k; v.z *= k; v.y += (-0.7 - v.y) * (1 - Math.exp(-2 * dt)); p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; collide(G);
-    if (G.deadT <= 0) { const n = create(); Object.assign(p, n.p); v.x = v.y = v.z = 0; G.state = 'air'; G.stamina = 1; G.breath = 1; G.gasp = false; G.events.push('respawn'); }
+    if (G.deadT <= 0) { const n = create(G.camp); Object.assign(p, n.p); v.x = v.y = v.z = 0; G.state = 'air'; G.stamina = 1; G.breath = 1; G.gasp = false; G.events.push('respawn'); }
     return;
   }
 
@@ -308,18 +341,20 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (inp.crouch && !G.crouched && grounded && Math.hypot(v.x, v.z) > 5) { G.slide = 0.75; const l = Math.hypot(v.x, v.z); v.x *= 8.5 / l; v.z *= 8.5 / l; G.events.push('slide'); }
   G.crouched = !!inp.crouch; G.slide = grounded ? Math.max(0, (G.slide || 0) - dt) : 0; if (!inp.crouch) G.slide = 0;
   const speed = (inp.crouch ? 1.9 : inp.run && G.stamina > 0.02 ? 6.6 : 4.1) * (wading ? 0.6 : 1) * load;
-  const accel = G.slide > 0 ? 1.3 : grounded ? 14 : 4, ease = 1 - Math.exp(-accel * dt);
+  const accel = G.slide > 0 ? 1.3 : grounded ? (way && slick(p) ? 2.2 : 14) : 4, ease = 1 - Math.exp(-accel * dt);
   if (moving || grounded) { v.x += (wx * speed - v.x) * ease; v.z += (wz * speed - v.z) * ease; }
   if (moving) turnTo(Math.atan2(-wx, -wz));
   if (grounded && inp.run && moving) G.stamina = Math.max(0, G.stamina - dt * 0.13); else if (grounded) G.stamina = Math.min(1, G.stamina + dt * 0.3);
   G.breath = Math.min(1, G.breath + dt);
   if (jumpHit && (grounded || (G.coyote > 0 && v.y <= 0))) { G.coyote = 0; v.y = 7.4 * (0.6 + 0.4 * load); G.state = 'air'; G.slide = 0; G.events.push('jump'); }
   else if ((jumpHit || (inp.jump && G.state === 'air' && v.y < 2)) && G.noGrab <= 0 && G.stamina > 0.05) { if (wallAhead(G)) { G.state = 'climb'; v.x = v.y = v.z = 0; G.events.push('grab'); return; } }
-  v.y = Math.max(-18, v.y - 19 * dt);
+  v.y = Math.max(way ? -26 : -18, v.y - 19 * dt);
   const fallSpeed = v.y, ox = p.x, oz = p.z;
   p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
   const c = collide(G);
+  if (way && G.state !== 'walk' && v.y < -26) v.y = -26;
   if (c.ground && v.y <= 0.5) {
+    if (way && !grounded && fallSpeed < -16.5) { die(G); G.events.push('splat'); return; }
     if (!grounded && fallSpeed < -14) { G.state = 'down'; G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
     else { if (!grounded && fallSpeed < -9) G.events.push('land'); G.state = 'walk'; }
     v.y = -1.5;
@@ -363,6 +398,8 @@ function shark(G, dt) {
   }
 }
 
-const Deep = { vines, SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
+/* switch caves: a built descent, or nothing for the sandbox */
+function world(w) { way = w || null; return way; }
+const Deep = { world, get way() { return way; }, vines, SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
 if (typeof module !== 'undefined' && module.exports) module.exports = Deep; else root.Deep = Deep;
 })(this);

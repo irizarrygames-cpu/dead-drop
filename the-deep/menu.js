@@ -35,7 +35,7 @@ const ICON = {
   how: '<svg viewBox="0 0 48 48"><path d="M6 10 L17 6 L31 11 L42 7 L42 38 L31 42 L17 37 L6 41 Z" fill="#f4e4bd" stroke="#3b2a22" stroke-width="3" stroke-linejoin="round"/><path d="M13 30 q6 -10 11 -4 t11 -9" stroke="#c43a2a" stroke-width="3" stroke-dasharray="3 4" fill="none"/><path d="M32 14 l6 6 m0 -6 l-6 6" stroke="#c43a2a" stroke-width="3.5"/></svg>'
 };
 const tag = (id, icon, big, small) => '<div class="hang"><svg class="string"><path class="a"/><path class="b"/><circle r="5"/></svg><button id="' + id + '" class="tag">' + ICON[icon] + '<span><b>' + big + '</b><small>' + small + '</small></span></button></div>';
-const HOW = [['WASD', 'walk'], ['SHIFT', 'run'], ['SPACE', 'jump, hold on a wall to climb'], ['C', 'crouch, slide, dive'], ['E', 'pick up, open, grab rope'], ['HOLD CLICK', 'wind up and throw'], ['Q', 'drop'], ['F', 'eat, light, hammer, hang rope'], ['1-4', 'backpack'], ['V', 'look at yourself'], ['P', 'friends'], ['M', 'sound']];
+const HOW = [['WASD', 'walk'], ['SHIFT', 'run'], ['SPACE', 'jump, hold on a wall to climb'], ['C', 'crouch, slide, dive'], ['FALLING', 'face a wall and hold SPACE to catch it'], ['E', 'pick up, open, grab rope'], ['HOLD CLICK', 'wind up and throw'], ['Q', 'drop'], ['F', 'eat, light, hammer, hang rope'], ['1-4', 'backpack'], ['V', 'look at yourself'], ['P', 'friends'], ['M', 'sound']];
 
 /* ---------- the four scenes the camera drifts round: where you stand, what you do, where we look from ---------- */
 const SCENES = [
@@ -50,7 +50,7 @@ root.DeepMenu = function (K) {
   const { G } = K, body = document.body;
   const wrap = document.createElement('div'); wrap.id = 'menu';
   wrap.innerHTML = '<div id="fade"></div><div id="board"><div id="sign">' + SIGN + '</div>' +
-    '<div id="tags">' + tag('mplay', 'play', 'EXPLORE', 'jump straight in') + tag('mfriends', 'friends', 'FRIENDS', 'up to four of you') + tag('mhow', 'how', 'HOW TO', 'every button') + '</div></div>' +
+    '<div id="tags">' + tag('mplay', 'play', 'CLIMB DOWN', 'a new cave every day') + tag('msand', 'how', 'SANDBOX', 'mess about') + tag('mfriends', 'friends', 'FRIENDS', 'up to four of you') + tag('mhow', 'how', 'HOW TO', 'every button') + '</div></div>' +
     '<div id="how" hidden><b>FIELD NOTES</b><dl>' + HOW.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl><button id="mback">BACK</button></div>';
   body.appendChild(wrap);
   const $ = id => document.getElementById(id), M = { on: false, t: 0, i: 0 };
@@ -107,7 +107,8 @@ root.DeepMenu = function (K) {
     if (innerWidth > innerHeight) { const fx = at[0] - eye[0], fz = at[2] - eye[2], far = Math.hypot(fx, fz) || 1, k = 0.17 * Math.hypot(fx, at[1] - eye[1], fz); at[0] += fz / far * k; at[2] -= fx / far * k; }
     return { eye, at, cheer: !!s.cheer && M.t % 4 > 2.4 };
   };
-  $('mplay').addEventListener('click', () => K.play());
+  $('mplay').addEventListener('click', () => K.play('down'));
+  $('msand').addEventListener('click', () => K.play('sand'));
   $('mfriends').addEventListener('click', () => K.friends());
   $('mhow').addEventListener('click', () => { $('how').hidden = false; $('board').hidden = true; K.click(); });
   $('mback').addEventListener('click', () => { $('how').hidden = true; $('board').hidden = false; K.click(); });

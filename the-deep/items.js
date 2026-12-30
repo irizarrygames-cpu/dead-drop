@@ -34,7 +34,9 @@ function make(type, x, y, z) { return { type, x, y, z, vx: 0, vy: 0, vz: 0, yaw:
 const START = [['rock', -10.6, 1.2], ['rock', -9.8, 0.4], ['rock', -7.5, 4.2], ['boulder', -8.2, -1.6], ['apple', -11.2, 5.0], ['apple', -11.5, 5.4], ['apple', -19, -9], ['flare', -13.0, 4.4], ['flare', -12.8, 4.0],
   ['lantern', -12.1, 5.2], ['piton', -12.0, 3.0], ['piton', -11.6, 2.7], ['piton', -11.2, 3.1], ['ball', -8.4, 6.4], ['crate', -14.8, 2.6], ['shroom', -17.5, -11.4], ['shroom', -5, 11], ['crystal', -23, -4], ['crystal', 3, -15], ['crystal', 14, 12],
   ['gold', 23, -3.2], ['coil', -12.4, 1.6], ['coil', -9.6, 5.4], ['rock', -46, 8], ['shroom', -52, -2], ['apple', -16, -34], ['crystal', 2, -40], ['ball', 48, 9], ['rock', 25, 2], ['apple', 27, -5], ['crystal', -27, 8]];
-function create() {
+/* spots: given for the way down, left out for the sandbox */
+function create(spots) {
+  if (spots) return { list: spots.map(([type, x, y, z]) => make(type, x, y + TYPES[type].r + 0.05, z)), hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
   const list = START.map(([type, x, z]) => { const t = cast(x, 9, z, 0, -1, 0, 30), y = t < 0 ? 2 : 9 - t; return make(type, x, y + TYPES[type].r + 0.05, z); });
   list.push(make('buddy', -12.6, 2.4, 4.6));
   /* chests, each in a place you have to get to: [x, z, look from this height, what is inside] */
@@ -75,7 +77,7 @@ function body(G, I, it, dt) {
   if (touching && flatness > 0.72 && it.type !== 'ball' && Math.hypot(it.vx, it.vy, it.vz) < 1) it.vx = it.vy = it.vz = 0;
   it.yaw += it.spin * dt; it.tumble += Math.hypot(it.vx, it.vz) * dt / r; it.spin *= Math.exp(-(touching ? 4 : 0.4) * dt);
   if (!(touching || (wet && T.floats)) || Math.hypot(it.vx, it.vy, it.vz) > 0.25) it.rest = 0; else if (!wet) it.rest += dt;
-  if (it.y < -12.5 || !isFinite(it.x + it.y + it.z)) Object.assign(it, { x: -12, y: 3, z: 3, vx: 0, vy: 0, vz: 0 });
+  if (it.y < (Deep.way ? Deep.way.BOTTOM - 30 : -12.5) || !isFinite(it.x + it.y + it.z)) Object.assign(it, { x: -12, y: 3, z: 3, vx: 0, vy: 0, vz: 0 });
 }
 /* what a flying thing does to the shark and your buddy */
 function hits(G, I, it) {
