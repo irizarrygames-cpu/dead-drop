@@ -104,6 +104,7 @@ const MOUTHS = {
 const sets = COLOURS.map(([BODY, SHADE, SPOT]) => ({
   BODY, SHADE, SPOT, look: [BODY, SHADE, BODY],
   lid: part(o => ball(o, [0, 0, 0], [0.077, 0.1, 0.042], BODY, null, 0, 18, 14)),
+  brow: part(o => K.tube(o, [-0.036, -0.004, 0.006], [0.036, 0.004, 0.002], 0.013, 0.01, SHADE.map(c => c * 0.62), null, 0, 8)),
   dot: part(o => ball(o, [0, 0, 0], [1, 1, 0.45], SPOT, null, 0.12, 12, 8)),
   stalk: part(o => { let prev = [0, 0, 0]; for (let i = 1; i <= 7; i++) { const t = i / 7, p = [0, Math.sin(t * 2.2) * 0.2, t * t * 0.16 - t * 0.02]; K.tube(o, prev, p, 0.022 - t * 0.008, 0.022 - (i + 1) / 7 * 0.008, SHADE, null, 0, 7); prev = p; } }),
   bulb: part(o => ball(o, [0, 0, 0], [0.062, 0.068, 0.062], [1, 0.95, 0.55], [1.3, 1.3, 1.3], 1, 16, 12)),
@@ -114,6 +115,12 @@ const person = colour => ({ push: [0, 0, 0], colour, blink: 2, look: [0, 0], loo
 
 /* how high above the chest a carried friend lies */
 const OVER = 1.58;
+/* skin is never one flat colour: warmer and deeper where it faces down or tucks in, brighter on top, and mottled a
+   little, so the body reads as round and alive instead of a cut-out shape */
+function tone(rgb, p, n, deep) {
+  const up = n[1] * 0.5 + 0.5, m = 0.965 + K.noise(p[0] * 17, p[1] * 17, p[2] * 17) * 0.07, k = (0.7 + 0.42 * up) * m * (deep === undefined ? 1 : deep);
+  return [Math.min(1, rgb[0] * (k + 0.05 * (1 - up))), Math.min(1, rgb[1] * k), Math.min(1, rgb[2] * (k - 0.03 * (1 - up)))];
+}
 /* one smooth skin round a line of rings: [point, radius], sides going round; rgb one colour */
 function skin(out, rings, side, rgb, flat) {
   const pts = [];
@@ -127,10 +134,10 @@ function skin(out, rings, side, rgb, flat) {
     const slope = (pts[Math.max(0, i - 1)].r - pts[Math.min(pts.length - 1, i + 1)].r) / (Math.hypot(...sub(pts[Math.min(pts.length - 1, i + 1)].p, pts[Math.max(0, i - 1)].p)) || 1);
     return Array.from({ length: N }, (_, j) => { const a = j / N * 6.2832, c = Math.cos(a), s = Math.sin(a) * (flat || 1); const rn = [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s]; return { p: [q.p[0] + rn[0] * q.r, q.p[1] + rn[1] * q.r, q.p[2] + rn[2] * q.r], n: norm([rn[0] + d[0] * slope, rn[1] + d[1] * slope, rn[2] + d[2] * slope]) }; });
   });
-  for (let i = 0; i < loops.length - 1; i++) for (let j = 0; j < N; j++) { const a = loops[i][j], b = loops[i][(j + 1) % N], c = loops[i + 1][(j + 1) % N], e = loops[i + 1][j]; for (const q of [a, b, c, a, c, e]) corner(out, q.p, q.n, rgb, W, 0); }
+  for (let i = 0; i < loops.length - 1; i++) for (let j = 0; j < N; j++) { const a = loops[i][j], b = loops[i][(j + 1) % N], c = loops[i + 1][(j + 1) % N], e = loops[i + 1][j]; for (const q of [a, b, c, a, c, e]) corner(out, q.p, q.n, tone(rgb, q.p, q.n), W, 0); }
   /* close both ends */
   for (const [end, ring, dirn] of [[0, loops[0], -1], [pts.length - 1, loops[loops.length - 1], 1]]) { const d = norm(sub(pts[Math.min(pts.length - 1, end + 1)].p, pts[Math.max(0, end - 1)].p)), tip = [0, 1, 2].map(n => pts[end].p[n] + d[n] * dirn * pts[end].r * 0.55), tn = d.map(x => x * dirn);
-    for (let j = 0; j < N; j++) { const a = ring[j], b = ring[(j + 1) % N]; for (const q of dirn > 0 ? [a, b, { p: tip, n: tn }] : [b, a, { p: tip, n: tn }]) corner(out, q.p, q.n, rgb, W, 0); } }
+    for (let j = 0; j < N; j++) { const a = ring[j], b = ring[(j + 1) % N]; for (const q of dirn > 0 ? [a, b, { p: tip, n: tn }] : [b, a, { p: tip, n: tn }]) corner(out, q.p, q.n, tone(rgb, q.p, q.n), W, 0); } }
 }
 /* a soft limb from the body to a hand or a foot, bowing towards the pole */
 function noodle(out, from, to, pole, r0, r1, rgb) {
@@ -143,15 +150,23 @@ function noodle(out, from, to, pole, r0, r1, rgb) {
 /* a squashed ball anywhere, in the body's own colour: feet and mitts */
 function pad(out, at_, ax, ay, az, rx_, ry_, rz_, rgb) {
   const pt = (i, j) => { const v = i / 9 * Math.PI, u = j / 14 * 6.2832, x = Math.sin(v) * Math.cos(u), y = -Math.cos(v), z = Math.sin(v) * Math.sin(u); return { p: [0, 1, 2].map(n => at_[n] + ax[n] * x * rx_ + ay[n] * y * ry_ + az[n] * z * rz_), n: norm([0, 1, 2].map(n => ax[n] * x / rx_ + ay[n] * y / ry_ + az[n] * z / rz_)) }; };
-  for (let i = 0; i < 9; i++) for (let j = 0; j < 14; j++) { const a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j + 1), d = pt(i + 1, j); for (const q of [a, c, b, a, d, c]) corner(out, q.p, q.n, rgb, W, 0); }
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 14; j++) { const a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j + 1), d = pt(i + 1, j); for (const q of [a, c, b, a, d, c]) corner(out, q.p, q.n, tone(rgb, q.p, q.n), W, 0); }
 }
-/* the gumdrop body, from its round bottom to the top of its head */
-function body(out, hips, chest, hm, set, fat, headless) {
-  const side = [chest[0], chest[1], chest[2]];
-  const rings = [[at(hips, 0, -0.19, 0), 0.09], [at(hips, 0, -0.11, 0), 0.27 * fat], [at(hips, 0, 0.04, 0.008), 0.355 * fat], [at(chest, 0, 0.17, 0.01), 0.33 * fat], [at(chest, 0, 0.3, 0.006), 0.27 * fat]];
-  if (headless) rings.push([at(chest, 0, 0.47, 0), 0.19], [at(chest, 0, 0.53, 0), 0.09]);
-  else rings.push([at(hm, 0, 0.18, 0), 0.235], [at(hm, 0, 0.31, 0), 0.228], [at(hm, 0, 0.42, 0), 0.175], [at(hm, 0, 0.49, 0), 0.075]);
-  skin(out, rings, side, set.BODY, 0.94);
+/* the body of a little person, all in one skin: seat, waist, chest, sloping shoulders, a neck, then a round head */
+function body(out, hips, chest, hm, set, fat, headless, breath) {
+  const side = [chest[0], chest[1], chest[2]], puff = 1 + (breath || 0);
+  const rings = [[at(hips, 0, -0.13, 0.004), 0.09], [at(hips, 0, -0.07, 0.008), 0.178 * fat], [at(hips, 0, 0.04, 0.006), 0.188 * fat], [at(hips, 0, 0.15, 0.002), 0.183 * fat],
+    [at(chest, 0, 0.25, -0.004), 0.192 * fat * puff], [at(chest, 0, 0.36, -0.006), 0.198 * fat * puff], [at(chest, 0, 0.455, 0), 0.168 * fat], [at(chest, 0, 0.52, 0), 0.088]];
+  if (!headless) rings.push([at(hm, 0, 0.09, -0.004), 0.07], [at(hm, 0, 0.14, -0.004), 0.082]);
+  skin(out, rings, side, set.BODY, 0.82);
+  /* round shoulders for the arms to grow from */
+  for (const x of [-1, 1]) pad(out, at(chest, x * 0.19 * fat, 0.39, 0), [chest[0], chest[1], chest[2]], [chest[4], chest[5], chest[6]], [chest[8], chest[9], chest[10]], 0.075, 0.07, 0.075, set.BODY);
+  if (headless) return;
+  /* the head: wider at the cheeks, rounded on top, with ears and a button nose */
+  skin(out, [[at(hm, 0, 0.1, -0.01), 0.07], [at(hm, 0, 0.145, -0.018), 0.15], [at(hm, 0, 0.225, -0.015), 0.205], [at(hm, 0, 0.32, -0.002), 0.213], [at(hm, 0, 0.41, 0.006), 0.182], [at(hm, 0, 0.475, 0.008), 0.105], [at(hm, 0, 0.5, 0.008), 0.04]], [hm[0], hm[1], hm[2]], set.BODY, 0.95);
+  const X = norm([hm[0], hm[1], hm[2]]), Y = norm([hm[4], hm[5], hm[6]]), Z = norm([hm[8], hm[9], hm[10]]);
+  for (const x of [-1, 1]) { pad(out, at(hm, x * 0.213, 0.29, 0.012), X, Y, Z, 0.032, 0.058, 0.044, set.BODY); pad(out, at(hm, x * 0.228, 0.29, 0.0), X, Y, Z, 0.012, 0.032, 0.024, set.SHADE); }
+  pad(out, at(hm, 0, 0.255, -0.212), X, Y, Z, 0.034, 0.03, 0.034, set.BODY);
 }
 /* the throw, seen from outside: wound right back over the shoulder, then whipped through */
 function throwing(who, s, q, dt) {
@@ -199,10 +214,12 @@ function drawPerson(who, s, dt) {
   const shove = s.base || s.grips ? [0, 0, 0] : who.push;
   const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.42 + lift + (s.mode === 'swim' ? lying * 0.45 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.3 : 0));
   const hips = M(base, move(0, hipY * (1 + stretch), s.mode === 'swim' ? lying * 0.3 : 0), rx(lean), rz(roll), size(1, 1 + stretch, 1));
-  const chest = M(hips, ry(twist), move(0, -0.02, 0));
-  const hm = M(chest, move(0, 0.4, -0.01), ry(clamp(turn - twist * 0.5, -0.5, 0.5)), rx(head * 0.6), rz(Math.sin(s.t * 1.7) * 0.02 + who.bounce * 0.4));
+  const sway = s.mode === 'walk' && s.k < 0.1 ? Math.sin(s.t * 0.9 + who.colour * 2) : 0;
+  const chest = M(hips, ry(twist + sway * 0.05), move(0, -0.02, 0), rz(sway * 0.035));
+  const hm = M(chest, move(0, 0.47, -0.012), ry(clamp(turn - twist * 0.5, -0.5, 0.5)), rx(head * 0.6), rz(Math.sin(s.t * 1.7) * 0.02 + who.bounce * 0.4));
   const out = [];
-  body(out, hips, chest, hm, set, fat);
+  const breath = Math.sin(s.t * 2.3 + who.colour) * (s.tired ? 0.05 : 0.018);
+  body(out, hips, chest, hm, set, fat, false, breath);
   /* arms and legs, grown straight out of the body */
   const J = who.j = { head: at(hm, 0, 0.3, 0), chest: at(chest, 0, 0.3, 0), hips: at(hips, 0, 0, 0), pack: at(chest, 0, 0.25, 0.2), wrists: [], ankles: [] };
   const mitts = [];
@@ -210,21 +227,21 @@ function drawPerson(who, s, dt) {
     const d = i ? 1 : -1, h = hands[i];
     let wrist = at(chest, h.p[0], h.p[1] + 0.02, h.p[2]), fingers = dir(chest, h.f[0], h.f[1], h.f[2]), back = dir(chest, h.b[0], h.b[1], h.b[2]), curl = h.curl, pole = dir(chest, h.pole[0], h.pole[1], h.pole[2]);
     if (s.grips) { const g = s.grips[i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; wrist = [g.cur[0] + nn[0] * 0.05, g.cur[1] - 0.07, g.cur[2] + nn[2] * 0.05]; fingers = [-nn[0] * 0.4, 1, -nn[2] * 0.4]; back = nn; curl = g.t < 1 ? 0 : 0.65; pole = [tt[0] * d + nn[0] * 0.5, -0.6, tt[2] * d + nn[2] * 0.5]; }
-    const shoulder = at(chest, d * 0.23, 0.22, 0);
-    noodle(out, shoulder, wrist, pole, 0.105, 0.066, set.BODY);
+    const shoulder = at(chest, d * 0.205, 0.39, 0);
+    noodle(out, shoulder, wrist, pole, 0.084, 0.047, set.BODY);
     J.wrists.push(wrist);
     mitts.push({ wrist, fingers, back, d, curl, shaped: s.mode === 'rope' ? moves.gripGlove(0.05 / 1.42, set.BODY) : i === 1 && q.holdHand && s.hold && s.hold.grip ? moves.gripGlove(s.hold.wrap / 1.42, set.BODY) : null });
   }
   for (let i = 0; i < 2; i++) {
-    const d = i ? 1 : -1, hip = at(hips, d * 0.15, -0.05, 0), f = feet[i];
+    const d = i ? 1 : -1, hip = at(hips, d * 0.095, -0.045, 0), f = feet[i];
     let ankle = at(base, f.p[0], f.p[1], f.p[2]), toe = dir(base, f.toe[0], f.toe[1], f.toe[2]), pole = dir(base, f.pole[0], f.pole[1], f.pole[2]);
     if (s.mode === 'swim') { ankle = at(hips, f.p[0], f.p[1] - 0.74, f.p[2]); toe = dir(hips, f.toe[0], f.toe[1], f.toe[2]); pole = dir(hips, f.pole[0], f.pole[1], f.pole[2]); }
     if (s.grips) { const g = s.grips[2 + i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; ankle = [g.cur[0] + nn[0] * 0.1, g.cur[1] + 0.02, g.cur[2] + nn[2] * 0.1]; toe = [-nn[0], 0, -nn[2]]; pole = [tt[0] * d * 1.4 + nn[0] * 0.5, 0.35, tt[2] * d * 1.4 + nn[2] * 0.5]; }
     if (!s.base && !s.grips && s.mode !== 'swim') for (let n_ = 0; n_ < 2; n_++) { const p_ = probe(ankle[0], ankle[1], ankle[2]); if (p_.d >= 0.09) break; const k = 0.09 - p_.d; ankle = [ankle[0] + p_.nx * k, ankle[1] + p_.ny * k, ankle[2] + p_.nz * k]; }
     J.ankles.push(ankle);
-    noodle(out, hip, ankle, pole, 0.14, 0.088, set.BODY);
+    noodle(out, hip, ankle, pole, 0.122, 0.06, set.BODY);
     const fw = norm(toe), side = norm(cross(fw, [0, 1, 0])), sx = Number.isFinite(side[0]) && Math.hypot(...side) > 0.5 ? side : [1, 0, 0], up = cross(sx, fw);
-    pad(out, [ankle[0] + fw[0] * 0.05, ankle[1] + fw[1] * 0.05 - 0.03, ankle[2] + fw[2] * 0.05], sx, up, fw, 0.105, 0.072, 0.145, set.SHADE);
+    pad(out, [ankle[0] + fw[0] * 0.05, ankle[1] + fw[1] * 0.05 - 0.03, ankle[2] + fw[2] * 0.05], sx, up, fw, 0.088, 0.064, 0.135, set.BODY);
   }
   if (s.wrap > 0) bandage(out, at(chest, -0.23, 0.22, 0), J.wrists[0], Math.min(1, s.wrap));
   stream(out);
@@ -234,25 +251,28 @@ function drawPerson(who, s, dt) {
   const push = [Math.sin(s.face - (who.lastFace === undefined ? s.face : who.lastFace)) * 7, -vy * 0.035]; who.lastFace = s.face;
   for (let i = 0; i < 2; i++) { who.lookV[i] += ((push[i] - who.look[i]) * 55 - who.lookV[i] * 7) * dt; who.look[i] = clamp(who.look[i] + who.lookV[i] * dt, -1, 1); }
   const shut = who.blink < 0 ? 1 : s.tired ? 0.45 : 0, wide = q.wide;
+  /* idle eyes wander; brows lift in surprise and knot with effort */
+  const idle = s.k < 0.1 && s.mode === 'walk', gaze = idle ? [Math.sin(s.t * 0.7 + who.colour) * 0.6, Math.sin(s.t * 1.1) * 0.25] : who.look, strain = q.mouth === 'grit';
   for (const x of [-1, 1]) {
-    const e_ = M(hm, move(x * 0.092, 0.305, -0.207), ry(x * -0.38), size(1 + wide * 0.18));
-    draw(eye, e_); draw(pupil, M(e_, move(who.look[0] * 0.02, who.look[1] * 0.025, -0.032), size(1 - wide * 0.3)));
+    const e_ = M(hm, move(x * 0.078, 0.31, -0.19), ry(x * -0.34), size(0.82 + wide * 0.16));
+    draw(eye, e_); draw(pupil, M(e_, move(clamp(gaze[0], -1, 1) * 0.022, clamp(gaze[1], -1, 1) * 0.026, -0.032), size(1 - wide * 0.3)));
     if (shut > 0) draw(set.lid, M(e_, move(0, 0.095 * (1 - shut), -0.02), size(1, shut, 1)));
-    draw(cheek, M(hm, move(x * 0.15, 0.2, -0.17), ry(x * -0.75)));
+    draw(set.brow, M(hm, move(x * 0.082, 0.405 + wide * 0.022 - (strain ? 0.012 : 0), -0.186), ry(x * -0.34), rz(x * (strain ? 0.34 : wide ? -0.26 : -0.08))));
+    draw(cheek, M(hm, move(x * 0.135, 0.245, -0.158), ry(x * -0.72), size(0.85)));
   }
-  draw(MOUTHS[q.mouth], M(hm, move(0, q.mouth === 'open' ? 0.19 : 0.2, -0.224)));
-  /* a few spots */
-  for (const [m, px, py, pz, r, turn_] of [[chest, 0.14, 0.24, 0.255, 0.06, 0.55], [chest, -0.17, 0.12, 0.28, 0.045, -0.55], [chest, -0.02, 0.02, 0.345, 0.034, 0], [hm, -0.1, 0.39, 0.165, 0.045, -0.55], [hm, 0.212, 0.29, 0.06, 0.032, 1.3]]) draw(set.dot, M(m, move(px * fat, py, pz * fat), ry(turn_), size(r, r, r)));
+  draw(MOUTHS[q.mouth], M(hm, move(0, q.mouth === 'open' ? 0.19 : 0.202, q.mouth === 'open' ? -0.2 : -0.208)));
+  /* a few freckles of colour, on the shoulder, the back and the crown */
+  for (const [m, px, py, pz, r, turn_] of [[chest, 0.125, 0.36, 0.142, 0.032, 0.6], [chest, -0.09, 0.27, 0.152, 0.024, -0.4], [chest, -0.15, 0.4, 0.108, 0.018, -0.9], [hm, -0.11, 0.42, 0.14, 0.032, -0.6]]) draw(set.dot, M(m, move(px * fat, py, pz * fat), ry(turn_), size(r, r, r)));
   /* the lamp on its stalk: three beads and a bulb for the knocks it can still take */
   const lamps = s.lamps === undefined ? 3 : s.lamps;
-  const sm = M(hm, move(0, 0.48, 0.02), rz(who.bounce * 2.4 + Math.sin(s.t * 2.1) * 0.08), rx(clamp(-who.bounce * 1.6 + (s.f || 0) * 0.04, -0.5, 0.5)));
+  const sm = M(hm, move(0, 0.485, 0.02), rz(who.bounce * 2.4 + Math.sin(s.t * 2.1) * 0.08), rx(clamp(-who.bounce * 1.6 + (s.f || 0) * 0.04, -0.5, 0.5)));
   draw(set.stalk, sm);
   const flick = lamps === 1 && Math.sin(s.t * 23) > 0.2;
   draw(lamps > 0 && !flick ? set.bulb : set.off, M(sm, move(0, 0.175, 0.135), size(lamps === 3 ? 1.15 : lamps === 2 ? 0.95 : 0.78)));
   /* anything now inside rock shoves the whole body clear, a little at a time */
   if (!s.base && !s.grips) {
     const want_ = [0, 0, 0];
-    for (const [p, r] of [[J.head, 0.25], [J.chest, 0.27], [J.hips, 0.3]]) { const p_ = probe(p[0], p[1], p[2]); if (p_.d < r) { const k = r - p_.d, nn = [p_.nx, p_.ny, p_.nz]; for (let c = 0; c < 3; c++) { const v = who.push[c] + nn[c] * k; if (Math.abs(v) > Math.abs(want_[c])) want_[c] = v; } } else for (let c = 0; c < 3; c++) if (p_.d < r + 0.06 && Math.abs(who.push[c]) > Math.abs(want_[c])) want_[c] = who.push[c]; }
+    for (const [p, r] of [[J.head, 0.24], [J.chest, 0.21], [J.hips, 0.19]]) { const p_ = probe(p[0], p[1], p[2]); if (p_.d < r) { const k = r - p_.d, nn = [p_.nx, p_.ny, p_.nz]; for (let c = 0; c < 3; c++) { const v = who.push[c] + nn[c] * k; if (Math.abs(v) > Math.abs(want_[c])) want_[c] = v; } } else for (let c = 0; c < 3; c++) if (p_.d < r + 0.06 && Math.abs(who.push[c]) > Math.abs(want_[c])) want_[c] = who.push[c]; }
     const e2 = 1 - Math.exp(-18 * dt); for (let c = 0; c < 3; c++) who.push[c] = clamp(who.push[c] + (want_[c] - who.push[c]) * e2, -0.6, 0.6);
   }
   if (q.holdAt) return at(chest, q.holdAt[0], q.holdAt[1], q.holdAt[2]);
@@ -269,7 +289,7 @@ function bandage(out, shoulder, wrist, done) {
 /* your own round front, seen when you look down */
 function drawChest(who, x, y, z, face) {
   const set = sets[who.colour], hips = M(move(x, y, z), ry(face), rx(-0.04), size(0.92, 0.92, 0.92)), out = [];
-  body(out, hips, hips, hips, set, 1, true); stream(out);
+  body(out, hips, hips, hips, set, 1, true, 0); stream(out);
 }
 return { person, drawPerson, drawChest, bandage, colours: COLOURS.map(c => c[0]) };
 };
