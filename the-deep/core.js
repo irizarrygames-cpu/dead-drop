@@ -102,6 +102,30 @@ function cast(ox, oy, oz, dx, dy, dz, far) {
   return -1;
 }
 
+/* vines you can grab and swing on: [x, z]. Each hangs from the roof above it down to within reach */
+const VINE_SPOTS = [
+  [-10, -6], [-7, 8], [-12.5, 10],                              /* round the camp */
+  [-13.4, -6], [-13.4, -1], [-19, -3], [-20.5, 5],              /* up and along the cliffs */
+  [2, 5], [6.5, 3], [10, -5], [13, 6], [17, -2], [21, 5], [7, -11], [1, -15],   /* over the lake */
+  [-46, 9], [-53, 6], [-45, -2], [-57, 2],                      /* mushroom grotto */
+  [-2, -40], [-12, -38], [5, -36], [-18, -33],                  /* crystal gallery */
+  [43, 4], [49, 6], [55, 9], [46, -8]                           /* sunken hall */
+];
+let vineList = null;
+function vines() {
+  if (!vineList) {
+    vineList = [];
+    for (const [x, z] of VINE_SPOTS) {
+      let low = Math.max(floorY(x, z), WATER) + 1.6; while (low < 12 && sdf(x, low, z) < 0.5) low += 0.5;          /* start in open air */
+      const t = cast(x, low, z, 0, 1, 0, 24); if (t < 0) continue;
+      const y = low + t + 0.1, len = y - (Math.max(floorY(x, z), WATER) + 0.9);
+      let clear = len; for (let d = 0.6; d < len; d += 0.3) if (sdf(x, y - d, z) < 0.15) { clear = d - 0.3; }
+      if (clear > 2.5) vineList.push({ x, y, z, len: Math.min(23, clear), vine: true });
+    }
+  }
+  return vineList.map(v => Object.assign({}, v));
+}
+
 const R = 0.38, TALL = 1.5;
 /* camp gear, crystals and the like are not part of the rock, so they are listed here to be solid too */
 const SOLIDS = [];
@@ -121,7 +145,7 @@ function unstick(p, v, r, tall) {
 function create() {
   return {
     p: { x: -9, y: 2.2, z: 3 }, v: { x: 0, y: 0, z: 0 }, state: 'air', face: -Math.PI / 2, stamina: 1, breath: 1, stride: 0, t: 0,
-    jumpWas: false, grabWas: false, noGrab: 0, wall: null, ropes: [Object.assign({}, ROPE)], rope: { at: 0, len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
+    jumpWas: false, grabWas: false, noGrab: 0, wall: null, ropes: [Object.assign({}, ROPE)].concat(vines()), rope: { at: 0, len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
     shark: { x: 14, y: -4.5, z: 0, a: 0, heading: 0, mode: 'circle', timer: 0, anger: 0 }, events: []
   };
 }
@@ -155,8 +179,8 @@ function nearRope(G) {
   const p = G.p, r = G.rope;
   for (let i = G.ropes.length - 1; i >= 0; i--) {
     const a = G.ropes[i], mine = G.state === 'rope' && i === r.at, dx = mine ? r.dx : 0, dy = mine ? r.dy : -1, dz = mine ? r.dz : 0;
-    const ax = p.x - a.x, ay = p.y + 1 - a.y, az = p.z - a.z, t = clamp(ax * dx + ay * dy + az * dz, a.hx === undefined ? 2 : 0.5, a.len);
-    if (Math.hypot(ax - dx * t, ay - dy * t, az - dz * t) < 1.25) { G.near = i; return t; }
+    const ax = p.x - a.x, ay = p.y + 1 - a.y, az = p.z - a.z, t = clamp(ax * dx + ay * dy + az * dz, a.hx === undefined && !a.vine ? 2 : 0.5, a.len);
+    if (Math.hypot(ax - dx * t, ay - dy * t, az - dz * t) < (a.vine ? 1.6 : 1.25)) { G.near = i; return t; }
   }
   return 0;
 }
@@ -196,7 +220,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   }
   if (G.state === 'rope') {
     const r = G.rope;
-    r.len = clamp(r.len + ((inp.dive ? 2.4 : 0) - (inp.jump ? 2.2 : 0)) * dt, G.ropes[r.at].hx === undefined ? 2.5 : 0.4, G.ropes[r.at].len);
+    r.len = clamp(r.len + ((inp.dive ? 2.4 : 0) - (inp.jump ? 2.2 : 0)) * dt, G.ropes[r.at].hx === undefined && !G.ropes[r.at].vine ? 2.5 : 0.4, G.ropes[r.at].len);
     if (inp.jump) G.stride += dt * 8; else if (inp.dive) G.stride -= dt * 8;
     /* a pendulum: gravity pulls it straight, your weight thrown about swings it */
     const g = 18 / r.len;
@@ -331,6 +355,6 @@ function shark(G, dt) {
   }
 }
 
-const Deep = { SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
+const Deep = { vines, SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
 if (typeof module !== 'undefined' && module.exports) module.exports = Deep; else root.Deep = Deep;
 })(this);

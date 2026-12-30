@@ -4,7 +4,7 @@
 (function (root) {
 root.DeepHero = function (K, moves) {
 const { probe, ball, tube, tri, corner, part, draw, M, size, move, rx, ry, rz, norm, cross, sub, clamp, mix, smooth, hash } = K;
-const W = [1, 1, 1];
+const W = [1, 1, 1], dim = (c, k) => c.map(v => v * k);
 const SKIN = [0.93, 0.62, 0.43], SKIN2 = [0.85, 0.5, 0.35], BLUSH = [1, 0.5, 0.47], HAIR = [0.45, 0.22, 0.1], HAIR2 = [0.6, 0.32, 0.13], DARK = [0.19, 0.16, 0.25], METAL = [0.66, 0.7, 0.8], BRASS = [1, 0.82, 0.32], LEATHER = [0.5, 0.29, 0.14], ROPE = [0.9, 0.72, 0.42], LIP = [0.55, 0.14, 0.16], TOOTH = [1, 1, 0.97], IRIS = [0.24, 0.5, 0.42], BLACK = [0.05, 0.04, 0.08];
 
 /* a smooth skin over ovals stacked upwards: rows of [y, half width, half depth, centre z] */
@@ -17,6 +17,29 @@ const path = (o, pts, r, col, seg) => { for (let i = 1; i < pts.length; i++) tub
 const loop = (o, at, rx_, rz_, r, col, n, tilt) => { const pts = []; for (let i = 0; i <= (n || 24); i++) { const a = i / (n || 24) * 6.2832; pts.push([at[0] + Math.cos(a) * rx_, at[1] + Math.sin(a) * (tilt || 0), at[2] + Math.sin(a) * rz_]); } path(o, pts, r, col); };
 const block = (o, c, h, col, round) => { ball(o, c, [h[0] * 1.12, h[1] * 1.12, h[2] * 1.12], col, null, 0, 16, 12); if (!round) { const p = i => [c[0] + (i & 1 ? h[0] : -h[0]) * 0.86, c[1] + (i & 2 ? h[1] : -h[1]) * 0.86, c[2] + (i & 4 ? h[2] : -h[2]) * 0.86]; for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) tube(o, p(a), p(b), Math.min(h[0], h[1], h[2]) * 0.32, Math.min(h[0], h[1], h[2]) * 0.32, col, null, 0, 8); } };
 
+/* the shape of the body, so that clothes can lie flat on it: a point on it at height y and angle q (front is -1.57) */
+const BODYK = [[-0.14, 0.05, 0.06], [-0.11, 0.15, 0.12], [-0.06, 0.205, 0.152], [0.02, 0.212, 0.163], [0.085, 0.198, 0.156], [0.16, 0.201, 0.16], [0.28, 0.238, 0.182], [0.37, 0.262, 0.185], [0.44, 0.25, 0.174], [0.49, 0.205, 0.15], [0.53, 0.13, 0.112], [0.56, 0.08, 0.08], [0.63, 0.072, 0.072]];
+function surf(y, q, off) {
+  let i = 0; while (i < BODYK.length - 2 && y > BODYK[i + 1][0]) i++;
+  const a = BODYK[i], b = BODYK[i + 1], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1), w = mix(a[1], b[1], t), d = mix(a[2], b[2], t);
+  return [Math.cos(q) * (w + off), y, Math.sin(q) * (d + off)];
+}
+/* a flat strap along a path of [height, angle] points: width wide, standing off proud of the cloth */
+function ribbon(o, way, width, off, col) {
+  const pts = []; for (let i = 0; i < way.length - 1; i++) for (let k = 0; k < 6; k++) pts.push([mix(way[i][0], way[i + 1][0], k / 6), mix(way[i][1], way[i + 1][1], k / 6)]); pts.push(way[way.length - 1]);
+  const rows = pts.map((p, i) => {
+    const c = surf(p[0], p[1], off + 0.004), a = surf(...pts[Math.max(0, i - 1)], off), b = surf(...pts[Math.min(pts.length - 1, i + 1)], off), n = norm(sub(surf(p[0], p[1], 0.05), surf(p[0], p[1], 0))), along = norm(sub(b, a)), side = norm(cross(n, along));
+    const nn = Math.hypot(...n) > 0.5 ? n : [0, 1, 0];
+    return { n: nn, v: [-1, -0.72, 0.72, 1].map((s, j) => { const lift = j === 0 || j === 3 ? -off - 0.002 : 0; return [c[0] + side[0] * s * width / 2 + nn[0] * lift, c[1] + side[1] * s * width / 2 + nn[1] * lift, c[2] + side[2] * s * width / 2 + nn[2] * lift]; }) };
+  });
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < 3; j++) { const A = rows[i], B = rows[i + 1], k = j === 1 ? 1 : 0.7; for (const [r, s] of [[A, j], [A, j + 1], [B, j + 1], [A, j], [B, j + 1], [B, j]]) corner(o, r.v[s], r.n, col.map(v => v * k), W, 0); }
+}
+/* a rounded flap or pocket lying on the body, centred at height y, angle q */
+function patch(o, y, q, width, height, off, col) {
+  const e = surf(y, q, 0), r = Math.max(0.06, Math.hypot(e[0], e[2])), N = 8, M_ = 8;
+  const at_ = (u, v) => { const round = 1 - Math.pow(Math.max(0, Math.hypot(Math.pow(Math.abs(u), 4), Math.pow(Math.abs(v), 4))), 1), lift = off * Math.min(1, 0.25 + Math.max(0, round) * 3); const squash = Math.sqrt(1 - 0.18 * u * u * v * v); return surf(y + v * height / 2 * squash, q + u * squash * width / 2 / r, lift); };
+  for (let i = 0; i < N; i++) for (let j = 0; j < M_; j++) { const u = i / N * 2 - 1, v = j / M_ * 2 - 1, A = at_(u, v), B = at_(u + 2 / N, v), C = at_(u + 2 / N, v + 2 / M_), D = at_(u, v + 2 / M_); let n = norm(cross(sub(C, A), sub(D, B))); const out = [A[0], 0, A[2]]; if (n[0] * out[0] + n[2] * out[2] < 0) n = [-n[0], -n[1], -n[2]]; const edge = Math.abs(u + 1 / N) > 0.75 || Math.abs(v + 1 / M_) > 0.75 ? 0.82 : 1; for (const p of [A, B, C, A, C, D]) corner(o, p, n, col.map(x => x * edge), W, 0); }
+}
 /* one of each crew colour: [jacket, jacket shade, trousers, helmet, pack] */
 const COLOURS = [
   [[1, 0.72, 0.1], [0.85, 0.54, 0.06], [0.1, 0.52, 0.6], [0.95, 0.27, 0.2], [0.88, 0.3, 0.22]],
@@ -26,46 +49,62 @@ const COLOURS = [
   [[0.64, 0.46, 0.95], [0.46, 0.3, 0.75], [0.16, 0.36, 0.32], [1, 0.56, 0.16], [0.9, 0.9, 0.96]]
 ];
 const sets = COLOURS.map(([JACKET, SHADE, TROUSERS, HELM, PACK]) => {
-  const dim = (c, k) => c.map(v => v * k);
   return {
-    hips: part(o => {
-      loop(o, [0, 0.085, 0], 0.212, 0.172, 0.032, DARK, 32);
-      block(o, [0, 0.085, -0.19], [0.045, 0.034, 0.014], BRASS); block(o, [0, 0.085, -0.202], [0.022, 0.015, 0.006], DARK);
-      for (const x of [-1, 1]) { block(o, [x * 0.205, 0.03, -0.06], [0.045, 0.062, 0.05], LEATHER, true); block(o, [x * 0.232, 0.066, -0.066], [0.032, 0.017, 0.048], dim(LEATHER, 1.25), true); ball(o, [x * 0.25, 0.055, -0.09], [0.012, 0.012, 0.012], BRASS, null, 0, 8, 6); }
-      /* a carabiner and a chalk bag */
-      loop(o, [0.16, 0.0, -0.17], 0.032, 0.008, 0.009, METAL, 16, 0.048);
-      ball(o, [-0.06, -0.005, 0.2], [0.065, 0.078, 0.055], [0.92, 0.9, 0.82], null, 0, 16, 12); loop(o, [-0.06, 0.055, 0.2], 0.05, 0.042, 0.012, PACK, 16);
-    }),
-    torso: part(o => {
-      /* zipper, pockets with flaps and buttons, hem and side seams */
-      path(o, [[0, 0.08, -0.162], [0, 0.16, -0.168], [0, 0.28, -0.196], [0, 0.38, -0.196], [0, 0.48, -0.162]], 0.009, DARK);
-      for (let i = 0; i < 16; i++) { const y = 0.1 + i * 0.024, z = y < 0.28 ? mix(-0.175, -0.205, (y - 0.1) / 0.18) : -0.205; ball(o, [i % 2 ? 0.008 : -0.008, y, z], [0.006, 0.006, 0.004], METAL, null, 0, 6, 4); }
-      block(o, [0.004, 0.47, -0.178], [0.012, 0.026, 0.006], BRASS);
-      for (const x of [-1, 1]) { block(o, [x * 0.112, 0.2, -0.168], [0.062, 0.05, 0.014], dim(JACKET, 0.95)); block(o, [x * 0.112, 0.252, -0.18], [0.068, 0.018, 0.016], SHADE); ball(o, [x * 0.112, 0.247, -0.2], [0.012, 0.012, 0.008], DARK, null, 0, 8, 6); path(o, [[x * 0.19, 0.09, -0.06], [x * 0.2, 0.2, -0.05], [x * 0.235, 0.34, -0.02]], 0.006, SHADE, 5); }
-      loop(o, [0, 0.085, 0], 0.203, 0.162, 0.016, SHADE, 36);
-      /* collar and scarf */
-      for (const x of [-1, 1]) { const a = [x * 0.02, 0.5, -0.135], b = [x * 0.13, 0.545, -0.075], c = [x * 0.115, 0.46, -0.16]; tri(o, a, b, c, SHADE); tri(o, a, c, b, SHADE); path(o, [a, c, b], 0.008, SHADE, 5); }
-      loop(o, [0, 0.535, 0.004], 0.092, 0.092, 0.034, [0.9, 0.24, 0.3], 24); ball(o, [0.015, 0.505, -0.11], [0.034, 0.03, 0.028], [0.9, 0.24, 0.3], null, 0, 10, 8);
-      for (const x of [-0.035, 0.055]) { tri(o, [0.01, 0.5, -0.135], [x - 0.028, 0.41, -0.185], [x + 0.022, 0.42, -0.19], [0.82, 0.2, 0.28]); tri(o, [0.01, 0.5, -0.135], [x + 0.022, 0.42, -0.19], [x - 0.028, 0.41, -0.185], [0.82, 0.2, 0.28]); }
-      /* shoulder straps and a chest strap */
-      for (const x of [-1, 1]) { path(o, [[x * 0.135, 0.3, 0.2], [x * 0.15, 0.49, 0.1], [x * 0.16, 0.515, -0.03], [x * 0.155, 0.44, -0.155], [x * 0.16, 0.32, -0.19], [x * 0.175, 0.18, -0.165], [x * 0.19, 0.12, -0.08], [x * 0.17, 0.13, 0.12]], 0.024, DARK); block(o, [x * 0.158, 0.34, -0.205], [0.022, 0.028, 0.008], METAL); }
-      path(o, [[-0.155, 0.385, -0.2], [0, 0.385, -0.215], [0.155, 0.385, -0.2]], 0.012, DARK); block(o, [0, 0.385, -0.227], [0.026, 0.018, 0.008], PACK);
-    }),
+    /* the belt, pockets, zip, collar, scarf and straps: all flat on the body, and bent with it */
+    worn: (() => {
+      const o = [], BELT = [0.24, 0.17, 0.22], SCARF = [0.93, 0.25, 0.3], F = -1.5708;
+      /* belt, buckle, pouches, chalk bag, carabiner */
+      ribbon(o, Array.from({ length: 33 }, (_, i) => [0.085, i / 32 * 6.2832]), 0.058, 0.012, BELT);
+      patch(o, 0.085, F, 0.095, 0.07, 0.03, BRASS); patch(o, 0.085, F, 0.045, 0.028, 0.04, BELT);
+      for (const x of [-1, 1]) { patch(o, 0.04, F + x * 0.92, 0.085, 0.105, 0.045, LEATHER); patch(o, 0.083, F + x * 0.92, 0.098, 0.04, 0.056, dim(LEATHER, 1.3)); patch(o, 0.07, F + x * 0.92, 0.02, 0.02, 0.066, BRASS); }
+      patch(o, -0.02, 1.5708 - 0.45, 0.11, 0.12, 0.055, [0.94, 0.92, 0.84]); patch(o, 0.035, 1.5708 - 0.45, 0.12, 0.028, 0.064, PACK);
+      loop(o, [0.165, -0.005, -0.185], 0.03, 0.012, 0.0085, METAL, 18, 0.045);
+      /* zip and pockets */
+      ribbon(o, [[0.11, F], [0.2, F], [0.3, F], [0.4, F], [0.5, F]], 0.022, 0.005, DARK);
+      for (let i = 0; i < 18; i++) patch(o, 0.12 + i * 0.0215, F + (i % 2 ? 0.022 : -0.022), 0.008, 0.009, 0.008, METAL);
+      patch(o, 0.485, F, 0.022, 0.05, 0.016, BRASS);
+      for (const x of [-1, 1]) { patch(o, 0.205, F + x * 0.56, 0.12, 0.105, 0.016, dim(JACKET, 0.93)); patch(o, 0.262, F + x * 0.56, 0.135, 0.038, 0.026, SHADE); patch(o, 0.257, F + x * 0.56, 0.026, 0.026, 0.034, BRASS); ribbon(o, [[0.11, F + x * 1.35], [0.2, F + x * 1.33], [0.3, F + x * 1.3], [0.37, F + x * 1.3]], 0.012, 0.004, SHADE); }
+      ribbon(o, Array.from({ length: 33 }, (_, i) => [0.115, i / 32 * 6.2832]), 0.028, 0.006, SHADE);
+      /* shoulder straps: up the back, over the top and down the front, then a strap across the chest */
+      for (const x of [-1, 1]) { const front = F + x * 0.6, back = 1.5708 - x * 0.6; ribbon(o, [[0.13, F + x * 1.15], [0.22, F + x * 0.82], [0.32, front], [0.42, front], [0.49, front + x * 0.05], [0.522, front + x * 0.45], [0.53, F + x * 1.57], [0.515, back - x * 0.3], [0.45, back], [0.32, back]], 0.052, 0.013, DARK); patch(o, 0.34, front, 0.052, 0.05, 0.026, METAL); }
+      ribbon(o, [[0.385, F - 0.55], [0.385, F - 0.2], [0.385, F], [0.385, F + 0.2], [0.385, F + 0.55]], 0.024, 0.02, DARK); patch(o, 0.385, F, 0.06, 0.042, 0.034, PACK);
+      /* collar and neckerchief */
+      for (const x of [-1, 1]) { ribbon(o, [[0.55, F + x * 0.1], [0.52, F + x * 0.55], [0.49, F + x * 0.95]], 0.045, 0.02, SHADE); }
+      ribbon(o, Array.from({ length: 33 }, (_, i) => [0.552 + Math.sin(i / 32 * 6.2832) * 0.008, i / 32 * 6.2832]), 0.05, 0.018, SCARF);
+      patch(o, 0.515, F + 0.04, 0.06, 0.05, 0.036, SCARF);
+      for (const x of [-1, 1]) { const top = surf(0.5, F, 0.034), a = surf(0.405, F + x * 0.36, 0.032), b = surf(0.425, F + x * 0.04, 0.034); tri(o, top, a, b, dim(SCARF, 0.92)); tri(o, top, b, a, dim(SCARF, 0.92)); }
+      const list = []; for (let i = 0; i < o.length; i += 13) list.push(o.slice(i, i + 13)); return list;
+    })(),
     pack: part(o => {
-      lathe(o, [[0.02, 0.1, 0.06, 0.24], [0.06, 0.18, 0.11, 0.27], [0.2, 0.21, 0.13, 0.29], [0.34, 0.2, 0.125, 0.285], [0.45, 0.16, 0.1, 0.265], [0.49, 0.08, 0.05, 0.25]], 36, v => (v.y < 0.09 ? LEATHER : PACK));
-      block(o, [0, 0.43, 0.32], [0.155, 0.045, 0.085], dim(PACK, 1.18), true); loop(o, [0, 0.4, 0.29], 0.185, 0.118, 0.008, DARK, 32);
-      block(o, [0, 0.17, 0.42], [0.11, 0.08, 0.028], dim(PACK, 0.9)); path(o, [[-0.1, 0.23, 0.45], [0.1, 0.23, 0.45]], 0.007, DARK);
-      for (const x of [-1, 1]) { path(o, [[x * 0.075, 0.46, 0.36], [x * 0.08, 0.39, 0.425], [x * 0.08, 0.27, 0.43]], 0.014, LEATHER); block(o, [x * 0.08, 0.36, 0.44], [0.019, 0.016, 0.008], BRASS); }
-      /* a water bottle on one side, a little pickaxe on the other */
-      tube(o, [-0.23, 0.08, 0.28], [-0.23, 0.25, 0.28], 0.045, 0.045, [0.3, 0.75, 0.85], null, 0, 18); tube(o, [-0.23, 0.29, 0.28], [-0.23, 0.32, 0.28], 0.018, 0.018, DARK, null, 0, 10); loop(o, [-0.23, 0.11, 0.28], 0.052, 0.052, 0.01, DARK, 16);
-      tube(o, [0.235, 0.04, 0.27], [0.235, 0.42, 0.3], 0.017, 0.019, [0.72, 0.5, 0.26], null, 0, 10); tube(o, [0.235, 0.42, 0.3], [0.235, 0.43, 0.2], 0.028, 0.008, METAL, null, 0, 10); tube(o, [0.235, 0.42, 0.3], [0.235, 0.4, 0.4], 0.028, 0.012, METAL, null, 0, 10);
-      /* bedroll on top */
-      tube(o, [-0.19, 0.545, 0.27], [0.19, 0.545, 0.27], 0.072, 0.072, [0.22, 0.6, 0.55], null, 0, 22);
-      for (const x of [-0.1, 0.1]) tube(o, [x - 0.012, 0.545, 0.27], [x + 0.012, 0.545, 0.27], 0.078, 0.078, LEATHER, null, 0, 22);
-      for (const x of [-0.262, 0.262]) { const pts = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * 12.56, r = 0.066 * (1 - i / 34); pts.push([x, 0.545 + Math.sin(a) * r, 0.27 + Math.cos(a) * r]); } path(o, pts, 0.006, [0.95, 0.85, 0.6], 4); }
+      const rbox = (x, y, z, c, hf, r) => { const qx = Math.abs(x - c[0]) - hf[0] + r, qy = Math.abs(y - c[1]) - hf[1] + r, qz = Math.abs(z - c[2]) - hf[2] + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r; };
+      const melt = (a, b, k) => { const u = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return mix(b, a, u) - k * u * (1 - u); };
+      const bits = (x, y, z) => ({
+        body: rbox(x, y, z, [0, 0.235, 0.292], [0.19, 0.215, 0.108], 0.085),
+        lid: rbox(x, y, z, [0, 0.415, 0.305], [0.198, 0.062, 0.128], 0.058),
+        front: rbox(x, y, z, [0, 0.17, 0.405], [0.125, 0.088, 0.042], 0.038),
+        side: rbox(Math.abs(x), y, z, [0.198, 0.165, 0.292], [0.042, 0.088, 0.074], 0.036)
+      });
+      const field = (x, y, z) => { const b = bits(x, y, z); return melt(melt(melt(b.body, b.lid, 0.016), b.front, 0.012), b.side, 0.012); };
+      K.sculpt(o, field, (x, y, z) => {
+        const b = bits(x, y, z), least = Math.min(b.body, b.lid, b.front, b.side);
+        let col = y < 0.075 ? LEATHER : least === b.lid ? dim(PACK, 1.2) : least === b.front ? dim(PACK, 0.86) : least === b.side ? dim(PACK, 0.78) : PACK;
+        if (Math.abs(b.lid - b.body) < 0.007) col = dim(PACK, 0.55);          /* shadow under the flap */
+        return col;
+      }, [-0.26, 0.0, 0.16], [0.26, 0.5, 0.47], 0.015);
+      const flat = (c, hf, col, r) => K.sculpt(o, (x, y, z) => rbox(x, y, z, c, hf, r), () => col, [c[0] - hf[0] - 0.01, c[1] - hf[1] - 0.01, c[2] - hf[2] - 0.01], [c[0] + hf[0] + 0.01, c[1] + hf[1] + 0.01, c[2] + hf[2] + 0.01], Math.min(hf[0], hf[1], hf[2]) * 0.55);
+      for (const x of [-1, 1]) { path(o, [[x * 0.082, 0.478, 0.3], [x * 0.085, 0.474, 0.38], [x * 0.086, 0.43, 0.432], [x * 0.086, 0.35, 0.44]], 0.017, LEATHER, 8); flat([x * 0.086, 0.37, 0.448], [0.032, 0.028, 0.012], BRASS, 0.01); flat([x * 0.086, 0.37, 0.458], [0.015, 0.012, 0.006], DARK, 0.004); }
+      path(o, [[-0.098, 0.226, 0.443], [0, 0.232, 0.452], [0.098, 0.226, 0.443]], 0.008, DARK, 6); flat([0.07, 0.216, 0.455], [0.01, 0.018, 0.006], BRASS, 0.004);
+      /* a water bottle in one side pocket, a little pickaxe in the other */
+      K.sculpt(o, (x, y, z) => melt(Math.max(Math.hypot(x + 0.232, z - 0.29) - 0.046, Math.abs(y - 0.2) - 0.075) - 0.008, Math.max(Math.hypot(x + 0.232, z - 0.29) - 0.018, Math.abs(y - 0.295) - 0.022), 0.02), (x, y) => (y > 0.295 ? DARK : y > 0.215 && y < 0.245 ? [0.95, 0.95, 1] : [0.28, 0.76, 0.88]), [-0.3, 0.11, 0.22], [-0.16, 0.33, 0.36], 0.01);
+      tube(o, [0.235, 0.05, 0.285], [0.235, 0.43, 0.305], 0.017, 0.02, [0.74, 0.52, 0.27], null, 0, 12);
+      path(o, [[0.235, 0.385, 0.2], [0.235, 0.425, 0.25], [0.235, 0.436, 0.305], [0.235, 0.425, 0.36], [0.235, 0.39, 0.405]], 0.014, METAL, 8); ball(o, [0.235, 0.433, 0.305], [0.03, 0.03, 0.036], dim(METAL, 0.75), null, 0, 14, 10);
+      /* the bedroll, strapped on top, with its rolled ends */
+      const roll = (x, y, z) => Math.max(Math.hypot(y - 0.555, z - 0.285) - 0.078, Math.abs(x) - 0.205) - 0.006;
+      K.sculpt(o, roll, (x, y, z) => { if (Math.abs(Math.abs(x) - 0.105) < 0.02) return LEATHER; if (Math.abs(x) > 0.198) { const r = Math.hypot(y - 0.555, z - 0.285), a = Math.atan2(y - 0.555, z - 0.285); return ((r * 62 - a / 6.2832 + 10) % 1) < 0.45 ? [0.95, 0.86, 0.62] : [0.2, 0.55, 0.5]; } return [0.24, 0.64, 0.57]; }, [-0.22, 0.46, 0.19], [0.22, 0.65, 0.38], 0.011);
+      for (const x of [-0.105, 0.105]) flat([x, 0.555, 0.366], [0.026, 0.022, 0.008], BRASS, 0.006);
       /* a coil of rope */
-      for (let k = 0; k < 4; k++) { const pts = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * 6.2832; pts.push([Math.cos(a) * (0.092 - k * 0.006), 0.2 + Math.sin(a) * (0.11 - k * 0.006) + k * 0.004, 0.455 + k * 0.011 + Math.sin(a * 2) * 0.008]); } path(o, pts, 0.014, k % 2 ? ROPE : dim(ROPE, 0.85), 6); }
-      tube(o, [-0.012, 0.31, 0.47], [0.012, 0.31, 0.47], 0.026, 0.026, LEATHER, null, 0, 10);
+      for (let k = 0; k < 5; k++) { const pts = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.2832 + k; pts.push([Math.cos(a) * (0.092 - k * 0.0045), 0.2 + Math.sin(a) * (0.108 - k * 0.0045), 0.452 + k * 0.0085 + Math.sin(a * 2) * 0.005]); } path(o, pts, 0.0125, dim(ROPE, 0.84 + (k % 3) * 0.09), 7); }
+      flat([0, 0.312, 0.468], [0.02, 0.034, 0.018], LEATHER, 0.012);
     }),
     look: [JACKET, SHADE, TROUSERS],
     head: part(o => {
@@ -75,10 +114,14 @@ const sets = COLOURS.map(([JACKET, SHADE, TROUSERS, HELM, PACK]) => {
       for (const x of [-1, 1]) { ball(o, [x * 0.29, 0.25, 0.01], [0.035, 0.088, 0.066], SKIN, null, 0, 18, 14); ball(o, [x * 0.318, 0.247, 0.006], [0.012, 0.055, 0.038], SKIN2, null, 0, 12, 10); ball(o, [x * 0.305, 0.215, -0.02], [0.02, 0.022, 0.018], SKIN, null, 0, 8, 6); }
       /* freckles */
       for (const x of [-1, 1]) for (const [dx, dy] of [[0, 0], [0.028, 0.012], [0.014, -0.018]]) ball(o, [x * (0.125 + dx), 0.205 + dy, -0.262 + dx * 0.5], [0.006, 0.006, 0.004], [0.72, 0.42, 0.28], null, 0, 6, 4);
-      /* hair: a fringe under the helmet, side tufts and a thatch at the back */
-      for (let i = 0; i < 11; i++) { const t = i / 10 - 0.5, a = [t * 0.4, 0.45, -0.205 - (0.25 - t * t) * 0.24], b = [t * 0.46 + 0.028, 0.385 + Math.abs(Math.sin(i * 2.3)) * 0.022, -0.235 - (0.25 - t * t) * 0.19]; tube(o, a, b, 0.034, 0.006, i % 3 ? HAIR : HAIR2, null, 0, 8); }
-      for (const x of [-1, 1]) for (let i = 0; i < 4; i++) tube(o, [x * 0.265, 0.42 - i * 0.02, -0.08 + i * 0.05], [x * 0.3, 0.31 - i * 0.015, -0.085 + i * 0.075], 0.035, 0.006, i % 2 ? HAIR : HAIR2, null, 0, 8);
-      for (let i = 0; i < 26; i++) { const a = 0.35 + (i % 13) / 12 * 2.45, row = i < 13 ? 0 : 1, y = 0.36 - row * 0.1, r = 0.27 - row * 0.012; tube(o, [Math.cos(a) * r, y + 0.07, Math.sin(a) * r], [Math.cos(a) * (r + 0.035), y - 0.045 - hash(i, 3, 5) * 0.03, Math.sin(a) * (r + 0.035)], 0.045, 0.008, i % 3 ? HAIR : HAIR2, null, 0, 8); }
+      /* hair: one thick mop under the helmet, with a fringe, side bits and a shaggy back */
+      const locks = [];
+      for (let i = 0; i < 9; i++) { const t = i / 8 - 0.5; locks.push([t * 0.36, 0.455, -0.2 - (0.25 - t * t) * 0.24, t * 0.43 + 0.03, 0.39 + Math.abs(Math.sin(i * 2.3)) * 0.02, -0.235 - (0.25 - t * t) * 0.19, 0.036, 0.01]); }
+      for (const x of [-1, 1]) for (let i = 0; i < 3; i++) locks.push([x * 0.25, 0.43 - i * 0.025, -0.06 + i * 0.07, x * 0.29, 0.31 - i * 0.02, -0.065 + i * 0.1, 0.042, 0.011]);
+      for (let i = 0; i < 9; i++) { const a = 0.45 + i / 8 * 2.25; locks.push([Math.cos(a) * 0.235, 0.4, Math.sin(a) * 0.23, Math.cos(a) * 0.29, 0.21 - hash(i, 3, 5) * 0.045, Math.sin(a) * 0.29, 0.074, 0.032]); }
+      const cap = (px, py, pz, c) => { const x = px - c[0], y = py - c[1], z = pz - c[2], bx = c[3] - c[0], by = c[4] - c[1], bz = c[5] - c[2], t = clamp((x * bx + y * by + z * bz) / (bx * bx + by * by + bz * bz), 0, 1); return Math.hypot(x - bx * t, y - by * t, z - bz * t) - mix(c[6], c[7], t); };
+      const melt = (a, b, k) => { const u = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return mix(b, a, u) - k * u * (1 - u); };
+      K.sculpt(o, (x, y, z) => { let d = 1; for (const c of locks) d = melt(d, cap(x, y, z, c), 0.032); return d; }, (x, y, z) => { const s = Math.sin(Math.atan2(z, x) * 26 + y * 40); return s > 0.8 ? HAIR2 : HAIR; }, [-0.38, 0.14, -0.33], [0.38, 0.5, 0.38], 0.014);
     }),
     helmet: part(o => {
       lathe(o, [[0.415, 0.33, 0.325, 0.012], [0.45, 0.325, 0.32, 0.012], [0.53, 0.29, 0.29, 0.015], [0.62, 0.21, 0.215, 0.02], [0.68, 0.1, 0.105, 0.022], [0.695, 0.01, 0.01, 0.022]], 48, v => (Math.abs(v.c) < 0.16 ? [1, 0.93, 0.85] : HELM));
@@ -94,7 +137,7 @@ const TRUNK = (() => { const k = [[-0.14, 0.05, 0.06], [-0.11, 0.15, 0.12], [-0.
   for (let i = 0; i < k.length - 1; i++) for (let j = 0; j < 3; j++) { const p = n => k[clamp(i + n, 0, k.length - 1)], a = p(-1), b = p(0), c = p(1), d = p(2), t = j / 3; out.push(b.map((_, n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t))); }
   out.push(k[k.length - 1]); return out; })();
 /* one skin from hips to neck: the twist of the shoulders is shared out up the body instead of happening at a seam */
-function trunk(hips, twist, look) {
+function trunk(hips, twist, look, worn) {
   const N = 40, [JACKET, SHADE, TROUSERS] = look, rings = TRUNK.map(([y, w, d], i) => {
     const turn = twist * smooth((y - 0.03) / 0.36), ct = Math.cos(turn), st = Math.sin(turn), a = TRUNK[Math.max(0, i - 1)], b = TRUNK[Math.min(TRUNK.length - 1, i + 1)], slope = (b[1] + b[2] - a[1] - a[2]) / 2 / Math.max(0.01, b[0] - a[0]);
     return Array.from({ length: N + 1 }, (_, j) => {
@@ -106,6 +149,7 @@ function trunk(hips, twist, look) {
   });
   const out = [], put = v => out.push(v.p[0], v.p[1], v.p[2], v.n[0], v.n[1], v.n[2], v.c[0], v.c[1], v.c[2], 1, 1, 1, 0);
   for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < N; j++) { const A = rings[i][j], B = rings[i][j + 1], C = rings[i + 1][j + 1], D = rings[i + 1][j]; put(A); put(B); put(C); put(A); put(C); put(D); }
+  for (const v of worn) { const turn = twist * smooth((v[1] - 0.03) / 0.36), ct = Math.cos(turn), st = Math.sin(turn), p = at(hips, v[0] * ct + v[2] * st, v[1], -v[0] * st + v[2] * ct), n = norm(dir(hips, v[3] * ct + v[5] * st, v[4], -v[3] * st + v[5] * ct)); out.push(p[0], p[1], p[2], n[0], n[1], n[2], v[6], v[7], v[8], 1, 1, 1, v[12]); }
   K.stream(out);
 }
 /* the face moves: eyes, lids, brows and mouths are separate pieces */
@@ -191,8 +235,9 @@ function targets(s) {
     else if (s.hold.big) { const w = s.hold.r; for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * (w + 0.05), 0.1, -(w + 0.11)], f: [-d * 0.1, 0.05, -1], b: [d, 0, 0], curl: 0.1, pole: [d, -0.5, 0.4] }; } q.holdAt = [0, 0.12, -(w + 0.22)]; q.lean += 0.12; q.mouth = 'grit'; }
     else {
       const ch = s.hold.charge, eat = s.hold.eating;
-      H[1] = { p: [mix(0.26, 0.42, ch), mix(0.1, 0.55, ch), mix(-0.36, 0.18, ch)], f: [0, ch, -1 + ch], b: [1, 0, 0], curl: 0.65, pole: [1, -0.6, 0.4] };
-      if (eat) { H[1].p = [0.06, 0.44 + Math.sin(t * 17) * 0.025, -0.34]; H[1].f = [-0.5, 0.6, -0.3]; q.mouth = Math.sin(t * 17) > 0 ? 'open' : 'smile'; }
+      const g = s.hold.grip;
+      H[1] = { p: [mix(0.27, 0.42, ch), mix(g === 'hang' ? 0.14 : 0.08, 0.55, ch), mix(-0.36, 0.18, ch)], f: [0, ch, -1 + ch], b: g === 'hang' ? [0, 1, 0] : [1, -0.25, 0], curl: g === 'cup' ? 0.45 : 1, pole: [1, -0.6, 0.4] };
+      if (eat) { H[1].p = [0.09, 0.42 + Math.sin(t * 17) * 0.025, -0.33]; H[1].f = [-0.7, 0.4, -0.45]; q.mouth = Math.sin(t * 17) > 0 ? 'open' : 'smile'; }
       q.holdHand = 1;
     }
   }
@@ -223,8 +268,8 @@ function drawPerson(who, s, dt) {
   const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.42 + lift + (s.mode === 'swim' ? lying * 0.45 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.3 : 0));
   const hips = M(base, move(0, hipY, s.mode === 'swim' ? lying * 0.3 : 0), rx(lean), rz(roll));
   const chest = M(hips, ry(twist), move(0, -0.02, 0));
-  trunk(hips, twist, set.look);
-  draw(set.hips, hips); draw(set.torso, chest); draw(set.pack, M(chest, move(0, who.bounce + bob, 0), rz(who.bounce * 0.6), size(1, 1, 1)));
+  trunk(hips, twist, set.look, set.worn);
+  draw(set.pack, M(chest, move(0, who.bounce + bob, 0), rz(who.bounce * 0.6), size(1, 1, 1)));
   /* head */
   const hm = M(chest, move(0, 0.55, -0.01), ry(clamp(turn - twist * 0.5, -0.9, 0.9)), rx(head), rz(Math.sin(s.t * 1.7) * 0.015 + who.bounce * 0.5));
   draw(set.head, hm); draw(set.helmet, M(hm, move(0, who.bounce * 0.22, 0)));
@@ -248,7 +293,7 @@ function drawPerson(who, s, dt) {
     const d = i ? 1 : -1, shoulder = at(chest, d * 0.205, 0.41, 0), h = hands[i];
     let wrist = at(chest, h.p[0], h.p[1] + 0.02, h.p[2]), fingers = dir(chest, h.f[0], h.f[1], h.f[2]), back = dir(chest, h.b[0], h.b[1], h.b[2]), curl = h.curl, pole = dir(chest, h.pole[0], h.pole[1], h.pole[2]);
     if (s.grips) { const g = s.grips[i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; wrist = [g.cur[0] + nn[0] * 0.05, g.cur[1] - 0.07, g.cur[2] + nn[2] * 0.05]; fingers = [-nn[0] * 0.4, 1, -nn[2] * 0.4]; back = nn; curl = g.t < 1 ? 0 : 0.65; pole = [tt[0] * d + nn[0] * 0.5, -0.6, tt[2] * d + nn[2] * 0.5]; }
-    J.wrists.push(moves.arm(shoulder, wrist, pole, fingers, back, d, curl, scale, set.look));
+    J.wrists.push(moves.arm(shoulder, wrist, pole, fingers, back, d, curl, scale, set.look, i === 1 && q.holdHand && s.hold.grip ? moves.gripGlove(s.hold.wrap / scale) : null));
   }
   for (let i = 0; i < 2; i++) {
     const d = i ? 1 : -1, hip = at(hips, d * 0.105, -0.035, 0), f = feet[i];
@@ -266,8 +311,8 @@ function drawPerson(who, s, dt) {
   }
   if (q.holdAt) return at(chest, q.holdAt[0], q.holdAt[1], q.holdAt[2]);
   if (!q.holdHand) return null;
-  const w = J.wrists[1], f = norm(dir(chest, ...hands[1].f)), b = norm(dir(chest, ...hands[1].b)), out = (s.hold.r || 0.15) + 0.045;
-  return [w[0] + f[0] * 0.13 - b[0] * out, w[1] + f[1] * 0.13 - b[1] * out, w[2] + f[2] * 0.13 - b[2] * out];
+  const fw = norm(dir(chest, ...hands[1].f)), bk0 = norm(dir(chest, ...hands[1].b)), along = fw[0] * bk0[0] + fw[1] * bk0[1] + fw[2] * bk0[2];
+  return { w: J.wrists[1], f: fw, b: norm([bk0[0] - fw[0] * along, bk0[1] - fw[1] * along, bk0[2] - fw[2] * along]), s: scale };
 }
 return { person, drawPerson };
 };

@@ -99,7 +99,7 @@ function receive(S, m, from) {
   } else if (m.t === 'i') accept(S, m.it, from);
   else if (m.t === 'm' && Array.isArray(m.list)) {
     for (const a of m.list.slice(0, 24)) { const it = find(I, a[0]); if (!it || it.where !== 'world' || I.sim(it) || a[8] < it.ver) continue; pos(it, { x: a[1], y: a[2], z: a[3] }); vel(it, { vx: a[4], vy: a[5], vz: a[6] }); it.yaw = num(a[7], -1e4, 1e4); it.rest = 0; }
-  } else if (m.t === 'rope' && m.r && G.ropes.length < 24) {
+  } else if (m.t === 'rope' && m.r && G.ropes.length < 64) {
     const r = m.r, o = { x: num(r.x, -80, 80), y: num(r.y, -14, 40), z: num(r.z, -60, 40), len: num(r.len, 1, 18), hx: num(r.hx, -80, 80), hy: num(r.hy, -14, 40), hz: num(r.hz, -60, 40) };
     G.ropes.push(o); S.ropes = G.ropes.length;
   } else if (m.t === 'pit' && m.q && I.pitons.length < 40) { const q = m.q; I.pitons.push({ x: num(q.x, -80, 80), y: num(q.y, -14, 40), z: num(q.z, -60, 40), nx: num(q.nx, -1, 1), ny: num(q.ny, -1, 1), nz: num(q.nz, -1, 1) }); S.pitons = I.pitons.length; }
@@ -115,7 +115,7 @@ function receive(S, m, from) {
     G.p.z = 3 - S.seat * 1.5; G.p.x = -9; G.p.y = 2.2; G.state = 'air';          /* each arrives on their own patch */
     for (const c of I.list) if (c.type === 'chest' && Array.isArray(m.open) && m.open.includes(c.id)) { c.open = 1; c.named = true; S.was.set(c.id, sig(c)); }
     for (const it of Array.isArray(m.items) ? m.items.slice(0, 200) : []) accept(S, it, from);
-    for (const r of Array.isArray(m.ropes) ? m.ropes.slice(0, 24) : []) receive(S, { t: 'rope', r }, from);
+    for (const r of Array.isArray(m.ropes) ? m.ropes.slice(0, 40) : []) receive(S, { t: 'rope', r }, from);
     for (const q of Array.isArray(m.pitons) ? m.pitons.slice(0, 40) : []) receive(S, { t: 'pit', q }, from);
   }
 }
@@ -123,7 +123,7 @@ function receive(S, m, from) {
 function welcome(S, id) {
   let seat = S.seats.get(id);
   if (!seat) { const used = new Set(S.seats.values()); for (seat = 1; used.has(seat) && seat < 3; seat++); S.seats.set(id, seat); }
-  send(S, { t: 'world', seat, open: S.I.list.filter(i => i.type === 'chest' && i.open > 0).map(i => i.id), items: S.I.list.filter(i => i.type !== 'chest' && i.id !== undefined).map(i => wire(S, i)), ropes: S.G.ropes.slice(1), pitons: S.I.pitons }, id);
+  send(S, { t: 'world', seat, open: S.I.list.filter(i => i.type === 'chest' && i.open > 0).map(i => i.id), items: S.I.list.filter(i => i.type !== 'chest' && i.id !== undefined).map(i => wire(S, i)), ropes: S.G.ropes.filter(r => r.hx !== undefined), pitons: S.I.pitons }, id);
 }
 /* someone has gone: what they held drops where they were */
 function left(S, id) {

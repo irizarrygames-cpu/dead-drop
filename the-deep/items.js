@@ -23,6 +23,10 @@ const TYPES = {
   friend:  { name: 'Your friend', r: 0.42, weight: 3,  bounce: 0.2,  floats: true,  pack: false },
   buddy:   { name: 'Your buddy',  r: 0.42, weight: 3,   bounce: 0.2,  floats: true,  pack: false }
 };
+/* cup = sits on your open palm, fist = your fingers close round it, hang = dangles from your fingers.
+   low = how far the drawn shape reaches below its middle, so it rests on things instead of hovering over them */
+for (const [type, grip, low] of [['rock', 'cup', 0.12], ['crystal', 'cup', 0.165], ['gold', 'cup', 0.205], ['apple', 'cup', 0.105], ['ball', 'cup', 0.3], ['shroom', 'fist', 0.12], ['flare', 'fist', 0.036], ['piton', 'fist', 0.07], ['lantern', 'hang', 0.12], ['coil', 'hang', 0.1], ['boulder', null, 0.29], ['crate', null, 0.325], ['chest', null, 0.32]]) Object.assign(TYPES[type], { grip, low });
+for (const [type, wrap, mine] of [['rock', 0.125, 0.6], ['crystal', 0.095, 0.62], ['gold', 0.09, 0.6], ['apple', 0.105, 0.68], ['ball', 0.29, 0.4], ['shroom', 0.042, 0.75], ['flare', 0.034, 0.95], ['piton', 0.027, 1], ['lantern', 0.012, 0.62], ['coil', 0.018, 0.62]]) Object.assign(TYPES[type], { wrap, mine });
 const SLOTS = 4, REACH = 2.5;
 
 function make(type, x, y, z) { return { type, x, y, z, vx: 0, vy: 0, vz: 0, yaw: 0, spin: 0, tumble: 0, where: 'world', rest: 0, burn: 0, lit: false, hitAt: 0 }; }
