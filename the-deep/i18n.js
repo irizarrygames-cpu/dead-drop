@@ -124,6 +124,12 @@ SHIFT run|SHIFT 奔跑|SHIFT दौड़ें|SHIFT correr|SHIFT courir|SHIFT 
 C crouch|C 下蹲|C झुकें|C agacharse|C s'accroupir|C انحناء|C বসুন|C agachar
 SPACE jump and climb|空格 跳跃攀爬|SPACE कूदें और चढ़ें|SPACE saltar y trepar|SPACE sauter et grimper|SPACE قفز وتسلق|SPACE লাফ ও চড়া|SPACE pular e escalar
 V view|V 视角|V दृश्य|V cámara|V vue|V المنظور|V দৃশ্য|V visão
+Z dance|Z 跳舞|Z नाचें|Z bailar|Z danser|Z ارقص|Z নাচ|Z dançar
+FLEX|秀肌肉|मांसपेशी|MÚSCULOS|MUSCLES|استعراض|পেশী|MÚSCULOS
+DISCO|迪斯科|डिस्को|DISCO|DISCO|ديسكو|ডিস্কো|DISCO
+FLOSS|甩臂舞|फ्लॉस|FLOSS|FLOSS|فلوس|ফ্লস|FLOSS
+THE WAVE|人浪|लहर|LA OLA|LA VAGUE|الموجة|ঢেউ|A ONDA
+BACKFLIP|后空翻|बैकफ्लिप|VOLTERETA|SALTO ARRIÈRE|شقلبة خلفية|ব্যাকফ্লিপ|MORTAL
 ▼ # m|▼ # 米|▼ # मी|▼ # m|▼ # m|▼ # م|▼ # মি|▼ # m
 gold at # m|黄金在 # 米|सोना # मी पर|oro a # m|or à # m|الذهب على عمق # م|সোনা # মিটারে|ouro a # m
 guide # m away|向导距离 # 米|गाइड # मी दूर|guía a # m|guide à # m|المرشد على بعد # م|গাইড # মি দূরে|guia a # m

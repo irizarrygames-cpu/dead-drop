@@ -8,7 +8,7 @@ const { inked, ball: ball_, tube: tube_, tri, part, upload, uploadPlants, strip,
 const lean = n => Math.max(4, Math.round(n * 0.72));
 const ball = (o, at, rad, col, l, glow, seg, rows, lump) => ball_(o, at, rad, col, l, glow, lean(seg || 14), lean(rows || 10), lump);
 const tube = (o, a, b, r0, r1, col, l, glow, seg) => tube_(o, a, b, r0, r1, col, l, glow, lean(seg || 10));
-const W = [1, 1, 1], BLACK = [0.04, 0.03, 0.07], PHONE = matchMedia('(pointer: coarse)').matches, FEW = PHONE ? 0.45 : 0.75;
+const W = [1, 1, 1], BLACK = [0.04, 0.03, 0.07], PHONE = matchMedia('(pointer: coarse)').matches, FEW = PHONE ? 0.55 : 1;
 let way = null; const zones = new Map();
 const maker = s => { let n = s % 2147483646 + 1; return () => (n = (n * 16807) % 2147483647) / 2147483647; };
 
@@ -40,7 +40,7 @@ const light = (z, p, n, ao) => lightIn(p, n, ao === undefined ? 1 : ao, z.r, z.g
 
 /* ---------- dressing a chamber, a bit per frame ---------- */
 function* dress(z) {
-  const r = z.r, L = r.L, rnd = z.rnd, T = r.theme, look = r.look, FEW_ = FEW * clamp(r.rx * r.rz / 570, 0.55, 2), wetRoom = !r.hazard, GREEN = look.green, lit = (p, ao) => light(z, p, [0, 1, 0], ao);
+  const r = z.r, L = r.L, rnd = z.rnd, T = r.theme, look = r.look, FEW_ = FEW * clamp(r.rx * r.rz / 570, 0.55, 2), wetRoom = !r.hazard, GREEN = wetRoom ? Math.max(look.green, look.ice ? 0.45 : 0.85) : look.green, lit = (p, ao) => light(z, p, [0, 1, 0], ao);
   const rocks = [], tufts = [];
   let out = [];
   const flush = () => { if (out.length) rocks.push(upload(out)); out.length = 0; };          /* the same list, emptied: others are holding it */
@@ -134,7 +134,7 @@ function* dress(z) {
     for (let i = 0; i < 6; i++) { const A = at(i / 6, -1), B = at(i / 6, 1), C = at((i + 1) / 6, 1), D = at((i + 1) / 6, -1); for (const q of [A, B, C, A, C, D]) push(q[0], q[1], q[2], n, col, 0.72 + q[3] * 0.62, l, base); }
   };
   /* grass, flowers and lake weed */
-  for (let i = 0; i < 850 * FEW_ * GREEN; i++) {
+  for (let i = 0; i < 1100 * FEW_ * GREEN; i++) {
     const wet = i % 3 === 0, [x, zz] = spot(r, rnd, wet ? 1 : -1, 0.96), y = floorAt(x, zz, wet ? L - 0.6 : L + 6); if (y === null) continue;
     if (probe(x, y + 0.05, zz).ny < 0.7) continue;
     const under = y < L - 1; if (!under && y < L + 0.3) continue;
@@ -146,7 +146,9 @@ function* dress(z) {
   /* ferns and big leafy plants */
   for (let n = 0; n < 170 * FEW_ * GREEN; n++) {
     const [x, zz] = spot(r, rnd, -1, 0.97), y = floorAt(x, zz, L + 8); if (y === null || y < L + 0.4 || probe(x, y + 0.05, zz).ny < 0.65) continue;
-    const l = lit([x, y + 0.4, zz], 0.95), col = n % 3 ? [0.2, 0.55, 0.22] : [0.5, 0.66, 0.16], s = 0.4 + rnd() * (n % 11 === 0 ? 1.3 : 0.6);
+    /* no great ferns over a camp: you would wake up with your face in one */
+    const camp = way && [way.start, ...way.fires].some(f => Math.hypot(x - f.x, zz - f.z) < 6 && Math.abs(y - f.y) < 4);
+    const l = lit([x, y + 0.4, zz], 0.95), col = n % 3 ? [0.2, 0.55, 0.22] : [0.5, 0.66, 0.16], s = camp ? 0.25 : 0.4 + rnd() * (n % 11 === 0 ? 1.3 : 0.6);
     for (let k = 0; k < 7; k++) leaf(y - 0.09, 0, x, zz, k * 0.9 + n, s, s * 0.13, s * 0.62, col, l);
     if (n % 8 === 7) { flushG(); yield; }
   }
@@ -168,7 +170,7 @@ function* dress(z) {
   /* anemones */
   for (let n = 0; wetRoom && n < 30 * FEW_; n++) { const [x, zz] = spot(r, rnd, 1, 0.8), y = floorAt(x, zz, L - 1.5); if (y === null || y > L - 3) continue; const col = n % 2 ? [1, 0.4, 0.66] : [0.45, 0.9, 0.55]; for (let k = 0; k < 16; k++) leaf(y, 0, x + Math.cos(k * 2.4) * 0.06, zz + Math.sin(k * 2.4) * 0.06, k * 2.4, 0.2 + rnd() * 0.14, 0.022, 0.36, col, [1, 1.15, 1.25]); }
   /* lily pads with flowers, riding the lake, and reeds along the shore */
-  for (let n = 0; wetRoom && !look.ice && n < 34 * FEW_; n++) {
+  for (let n = 0; wetRoom && !look.ice && n < 75 * FEW_; n++) {
     const [x, zz] = spot(r, rnd, 1, 0.8); if (sdf(x, L - 0.5, zz) < 0.6 || sdf(x, L + 0.4, zz) < 0.4) continue;
     const s = 0.28 + rnd() * 0.3, a0 = rnd() * 6.28, col = [0.3, 0.62, 0.2], l = lit([x, L + 0.3, zz], 1);
     for (let k = 0; k < 9; k++) { const a = a0 + k * 0.62, b = a + 0.64; for (const [px, pz] of [[0, 0], [Math.cos(a) * s, Math.sin(a) * s], [Math.cos(b) * s, Math.sin(b) * s]]) push(x + px, 0.075, zz + pz, [0, 1, 0], col, px || pz ? 1.15 : 0.8, l, L); }
@@ -307,12 +309,12 @@ function animals(z) {
   if (r.hazard) { for (let n = 0; n < 12 * FEW; n++) a.bats.push({ i: n, R: 4 + (n % 5) * 1.7, y: L + 11 + (n % 3) * 1.3 }); for (let n = 0; n < 60 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.75); a.glow.push([x, L + 0.4 + rnd() * 5, zz]); } return a; }
   for (let n = 0, homes = 0; n < 40 && homes < 4; n++) { const [x, zz] = spot(r, rnd, 1, 0.65), y = L - 2 - rnd() * 3; if (!clear(x, y, zz, 2)) continue; homes++; const kind = Math.floor(rnd() * 4); for (let i = 0; i < 14 * FEW; i++) a.fish.push({ h: [x, y, zz, 2.2 + rnd() * 2], kind, a: rnd() * 6.28, r: 0.3 + rnd() * 0.7, y: rnd() - 0.5, w: (0.35 + rnd() * 0.25) * (homes % 2 ? -1 : 1), s: 0.8 + rnd() * 0.6, p: [x, y, zz], look: 0 }); }
   for (let n = 0; n < 30 && a.jellies.length < 6; n++) { const [x, zz] = spot(r, rnd, 1, 0.7), y = L - 3 - rnd() * 3; if (clear(x, y, zz, 1.2)) a.jellies.push({ p: [x, y, zz], i: a.jellies.length }); }
-  for (let n = 0; n < 120 && a.frogs.length < 8 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 4); if (y !== null && y > L && y < L + 2) a.frogs.push({ x, y, z: zz, fx: x, fy: y, fz: zz, t: rnd() * 4, hop: 1, face: rnd() * 6.28 }); }
-  for (let n = 0; n < 120 && a.crabs.length < 9 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 3); if (y !== null && y > L - 2.5 && y < L + 1.8) a.crabs.push({ x, y, z: zz, home: [x, zz], face: rnd() * 6.28, t: rnd() * 6, speed: 0 }); }
+  for (let n = 0; n < 300 && a.frogs.length < 20 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 4); if (y !== null && y > L && y < L + 2) a.frogs.push({ x, y, z: zz, fx: x, fy: y, fz: zz, t: rnd() * 4, hop: 1, face: rnd() * 6.28 }); }
+  for (let n = 0; n < 120 && a.crabs.length < 15 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 3); if (y !== null && y > L - 2.5 && y < L + 1.8) a.crabs.push({ x, y, z: zz, home: [x, zz], face: rnd() * 6.28, t: rnd() * 6, speed: 0 }); }
   for (let n = 0; n < 80 && a.snails.length < 6; n++) { const [x, zz] = spot(r, rnd, -1, 0.9), y = floorAt(x, zz, L + 7); if (y !== null && y > L + 0.4) a.snails.push({ x, y, z: zz, home: [x, zz], face: rnd() * 6.28, t: rnd() * 9 }); }
-  for (let n = 0; n < 40 && a.flies.length < 7 * FEW; n++) { const [x, zz] = spot(r, rnd, 1, 0.7); if (clear(x, L + 1.2, zz, 1)) a.flies.push({ x, y: L + 0.9 + rnd(), z: zz, k: rnd() * 9 }); }
-  for (let n = 0; n < 60 && a.flutter.length < 10 * FEW; n++) { const [x, zz] = spot(r, rnd, -1, 0.7), y = L + 2.5 + rnd() * 3; if (clear(x, y, zz, 1.5)) a.flutter.push({ x, y, z: zz, i: a.flutter.length }); }
-  for (let n = 0; n < 12 * FEW; n++) a.bats.push({ i: n, R: 4 + (n % 5) * 1.7, y: L + 13 + (n % 3) * 1.3 });
+  for (let n = 0; n < 120 && a.flies.length < 18 * FEW; n++) { const [x, zz] = spot(r, rnd, 1, 0.7); if (clear(x, L + 1.2, zz, 1)) a.flies.push({ x, y: L + 0.9 + rnd(), z: zz, k: rnd() * 9 }); }
+  for (let n = 0; n < 200 && a.flutter.length < 26 * FEW; n++) { const [x, zz] = spot(r, rnd, -1, 0.7), y = L + 2.5 + rnd() * 3; if (clear(x, y, zz, 1.5)) a.flutter.push({ x, y, z: zz, i: a.flutter.length }); }
+  for (let n = 0; n < 18 * FEW; n++) a.bats.push({ i: n, R: 4 + (n % 5) * 1.7, y: L + 13 + (n % 3) * 1.3 });
   for (let n = 0; n < 50 * FEW; n++) { const [x, zz] = spot(r, rnd, n % 4 === 0 ? 1 : -1, 0.75); a.glow.push([x, L + 1.4 + rnd() * 4, zz]); }
   return a;
 }

@@ -211,9 +211,18 @@ function wallAhead(G) {
 /* a lip or a lump no higher than your knee: you just step up it */
 function stepUp(G, dx, dz, dt) {
   const p = G.p, x = p.x + dx * 0.45, z = p.z + dz * 0.45;
+  /* a lip that threw you back three times over is not a step: leave it alone for a while, or it lifts you and drops you */
+  const bad = G.badStep; if (bad && G.t < bad.until && Math.hypot(p.x - bad.x, p.z - bad.z) < 0.9) return false;
   for (let h = 0.12; h <= 0.8; h += 0.08) {
     if (probe(x, p.y + h + R, z).d < R * 0.9 || probe(x, p.y + h + TALL - R, z).d < R * 0.9) continue;
     if (probe(x, p.y + h + R - 0.3, z).d >= R + 0.2) return false;          /* nothing there to stand on */
+    /* and what is there has to be flat enough to stay on */
+    if (![0.45, 0.65, 0.85].some(far => { const fx = p.x + dx * far, fz = p.z + dz * far, t = cast(fx, p.y + h + 0.5, fz, 0, -1, 0, 0.9); return t >= 0 && probe(fx, p.y + h + 0.5 - t, fz).ny > 0.62; })) return false;
+    if (G.t - (G.stepAt || -9) > 0.12) {
+      const log = (G.steps || []).filter(q => G.t - q.t < 2.5 && Math.hypot(p.x - q.x, p.z - q.z) < 0.8 && Math.abs(p.y - q.y) < 0.45); log.push({ x: p.x, y: p.y, z: p.z, t: G.t }); G.steps = log;
+      if (log.length >= 3) { G.badStep = { x: p.x, z: p.z, until: G.t + 4 }; G.steps = []; return false; }
+    }
+    G.stepAt = G.t;
     p.y += Math.min(h, 5 * dt); p.x += dx * 1.6 * dt; p.z += dz * 1.6 * dt; return true;
   }
   return false;
@@ -368,7 +377,8 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     if (jumpHit) { G.state = 'air'; v.x = s.nx * 4.5; v.z = s.nz * 4.5; v.y = 6; G.noGrab = 0.35; G.face = Math.atan2(-s.nx, -s.nz); G.events.push('jump'); return; }
     if (lost || G.stamina <= 0 || (inp.dive && !inp.mz)) {
       G.state = 'air';
-      if (lost && up > 0) { v.y = 6.2; v.x = fx * 3.4; v.z = fz * 3.4; G.noGrab = 0.45; G.events.push('mantle'); }          /* over the top */
+      if (lost && up > 0) { v.y = 6.2; v.x = fx * 3.4; v.z = fz * 3.4; G.noGrab = 0.45; G.events.push('mantle');
+        const log = (G.tops || []).filter(q => G.t - q.t < 5 && Math.hypot(p.x - q.x, p.z - q.z) < 1.2 && Math.abs(p.y - q.y) < 0.6); log.push({ x: p.x, y: p.y, z: p.z, t: G.t }); G.tops = log; if (log.length >= 4) { G.noGrab = 0.9; G.tops = []; } }          /* over the top */
       else { v.x = s.nx * 1.5; v.z = s.nz * 1.5; v.y = 0; G.noGrab = 0.5; }
       return;
     }
@@ -423,10 +433,13 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (jumpHit && !grounded) G.brace = G.t;
   if (!grounded && inp.jump && v.y < -5 && G.noGrab <= 0 && !G.hurt && G.stamina > 0.05) { const t = nearRope(G); if (t) { G.state = 'rope'; G.rope.at = G.near; G.rope.len = t; G.rope.dx = 0; G.rope.dy = -1; G.rope.dz = 0; G.rope.vx = G.rope.vz = 0; v.y = 0; G.events.push('grab'); return; } }
   /* crouch, or slide on your bottom if you were running */
-  if (inp.crouch && !G.crouched && grounded && Math.hypot(v.x, v.z) > 5) { G.slide = 0.75; const l = Math.hypot(v.x, v.z); v.x *= 8.5 / l; v.z *= 8.5 / l; G.events.push('slide'); }
-  G.crouched = !!inp.crouch; G.slide = grounded ? Math.max(0, (G.slide || 0) - dt) : 0; if (!inp.crouch) G.slide = 0;
+  if (inp.crouch && !G.crouched && grounded && Math.hypot(v.x, v.z) > 5) { G.slide = 0.3; const l = Math.hypot(v.x, v.z); v.x *= 9 / l; v.z *= 9 / l; G.events.push('slide'); }
+  G.crouched = !!inp.crouch;
+  G.slide = grounded && inp.crouch && G.slide > 0 && Math.hypot(v.x, v.z) > 3 ? 0.3 : 0;
+  if (G.slide) { const drop = (G.slideY === undefined ? p.y : G.slideY) - p.y, l = Math.hypot(v.x, v.z); if (drop > 0 && drop < 0.2) { const k = Math.min(11, l + drop * 6) / l; if (k > 1) { v.x *= k; v.z *= k; } } }
+  G.slideY = p.y;
   const speed = (inp.crouch ? 1.9 : inp.run && G.stamina > 0.02 ? 6.6 : 4.1) * (wading ? 0.6 : 1) * load * (G.lamps === 1 && !G.hurt ? 0.75 : 1);
-  const accel = G.slide > 0 ? 1.3 : grounded ? (way && way.slickAt(p.x, p.y, p.z) ? 2.6 : 14) : 4,          /* ice: hard to start, harder to stop */
+  const accel = G.slide > 0 ? 1.1 : grounded ? (way && way.slickAt(p.x, p.y, p.z) ? 2.6 : 14) : 4,          /* ice: hard to start, harder to stop */
      ease = 1 - Math.exp(-accel * dt);
   if (moving || grounded) { v.x += (wx * speed - v.x) * ease; v.z += (wz * speed - v.z) * ease; }
   if (moving) turnTo(Math.atan2(-wx, -wz));

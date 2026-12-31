@@ -510,7 +510,7 @@ const bend = (amp, phase, big) => gl.uniform3f(solid.u('uBend'), amp, phase, big
 const queue = [];
 function carve() { const [i, k] = queue.shift(), data = rockChunk(i, k); if (data.length) world.push({ mesh: upload(data), box: boxed(data) }); }
 function build() {
-  kit = { inked, culled, hide, kindOf, ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrapping: it.type === 'bandage' && items.eating > 0, wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
+  kit = { sound: monkeySound, beat: () => myBeat(), inked, culled, hide, kindOf, ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrapping: it.type === 'bandage' && items.eating > 0, wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
   kit.tint = () => hero ? hero.colours[Math.max(0, myColour())] : [1, 0.66, 0.1]; life = DeepLife(kit); kit.chimp = DeepChimp(kit); moves = DeepMoves(kit); kit.free = free; kit.ident = ident; hero = DeepHero(kit, moves); gear = DeepGear(kit); kit.life = life; meP = hero.person(0); budP = hero.person(1); guideP = hero.person(1); kit.gear = gear; garden = DeepGarden(kit); kit.garden = garden; view3 = DeepView(kit);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
@@ -576,7 +576,7 @@ const keys = {};
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, held = { jump: false, dive: false, grab: false, run: false, take: false, throwing: false, use: false, drop: false };
 let drag = null;
 let eRope = true;          /* E is for the rope only if there was nothing to pick up when you pressed it */
-addEventListener('keydown', e => { if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') || DeepAccounts.open()) return; if (e.code === 'KeyP' && !e.repeat) { toggleRoom(); return; } if (menu && menu.on) { if (e.code === 'Enter') play(); return; } if (e.code === 'KeyE' && !e.repeat) eRope = !items.focus; keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); wake(); if (e.code === 'KeyV' && !e.repeat) outside = (outside + 1) % 3; if (e.code === 'KeyR') reset(); });
+addEventListener('keydown', e => { if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') || DeepAccounts.open()) return; if (e.code === 'KeyP' && !e.repeat) { toggleRoom(); return; } if (menu && menu.on) { if (e.code === 'Enter') play(); return; } if (e.code === 'KeyE' && !e.repeat) eRope = !items.focus; keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); wake(); if (e.code === 'KeyV' && !e.repeat) outside = (outside + 1) % 3; if (e.code === 'KeyZ' && !e.repeat) startEmote(); if (e.code === 'KeyR') reset(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 canvas.addEventListener('pointerdown', e => {
@@ -614,6 +614,35 @@ function tone(f0, f1, dur, vol, type, delay) { if (!ac) return; const t = ac.cur
 let noiseBuf = null;
 function hiss(dur, freq, vol, type) { if (!ac) return; if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = type || 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 0.4); s.stop(t + dur + 0.02); }
 let drip = 1.5, pulse = 0, stepBeat = 0;
+
+/* ---------- the chimp's own noises, all made up on the spot ---------- */
+function monkeySound(kind, x, y, z) {
+  if (!ac) return;
+  const near_ = x === undefined ? 1 : clamp(1 - Math.hypot(x - G.p.x, y - G.p.y, z - G.p.z) / 18, 0, 1); if (near_ <= 0) return;
+  if (kind === 'thump') { tone(120, 40, 0.22, 0.45 * near_); hiss(0.07, 260, 0.35 * near_); }
+  else if (kind === 'step' || kind === 'farstep') hiss(0.05, 320, (kind === 'step' ? 0.13 : 0.07) * near_);
+  else if (kind === 'hoot') { tone(300, 520, 0.11, 0.09 * near_, 'triangle'); tone(420, 700, 0.12, 0.09 * near_, 'triangle', 0.13); }
+  else if (kind === 'grunt') { tone(150, 85, 0.13, 0.14 * near_, 'sawtooth'); }
+  else if (kind === 'ooh') { for (let i = 0; i < 4; i++) tone(330 + i * 55, 470 + i * 70, 0.1, 0.08 * near_, 'triangle', i * 0.14); tone(700, 980, 0.28, 0.09 * near_, 'sawtooth', 0.58); }
+  else if (kind === 'screech') { for (let i = 0; i < 3; i++) tone(900 + i * 120, 620, 0.16, 0.07 * near_, 'sawtooth', i * 0.12); }
+}
+/* standing still: after four seconds you pound your chest, and again every so often. Z starts a dance */
+let still = 0, emote = null, emoteNext = 0, struck = -1, falling = false;
+const EMOTES = ['FLEX', 'DISCO', 'FLOSS', 'THE WAVE', 'BACKFLIP'];
+const myBeat = () => { if (still < 4 || emote || Math.floor((still - 4) / 6) % 2) return -1; const k = ((still - 4) % 6) / 0.34; return k < 4 ? k : -1; };
+function alive(dt, inp) {
+  const moving = Math.abs(inp.mx) + Math.abs(inp.mz) > 0.1 || inp.jump || inp.dive || inp.grab || inp.throwing || inp.use;
+  still = G.state === 'walk' && !moving && !G.hurt && !items.hand && Math.hypot(G.v.x, G.v.z) < 0.4 ? still + dt : 0;
+  if (emote && (moving || G.state !== 'walk' || G.hurt || items.hand || clock - emote.at > 8)) emote = null;
+  const beat = myBeat(), hit = beat >= 0 && beat % 1 >= 0.6 ? Math.floor(beat) : -1;
+  if (hit >= 0 && hit !== struck) monkeySound('thump'); struck = hit;
+  if (G.state === 'air' && G.v.y < -13) { if (!falling) monkeySound('screech'); falling = true; } else if (G.state !== 'air') falling = false;
+}
+function startEmote() {
+  if (G.state !== 'walk' || G.hurt || items.hand || (menu && menu.on) || Math.hypot(G.v.x, G.v.z) > 0.6) return;
+  emote = { i: emoteNext, at: clock }; emoteNext = (emoteNext + 1) % EMOTES.length; still = 0;
+  monkeySound('ooh'); say(EMOTES[emote.i]); sayT = 1.6;
+}
 
 /* ---------- animation: where every joint should be, eased so nothing ever snaps ---------- */
 const POSE = { y: 0.55, lean: 0, roll: 0, twist: 0, head: 0, turn: 0, lift: 0, al: [0, 0.12, 0.25], ar: [0, 0.12, 0.25], ll: [0, 0.04, 0.1], lr: [0, 0.04, 0.1] };          /* limbs: swing, spread, bend */
@@ -681,8 +710,8 @@ function effects(dt) {
   const p = G.p, flat = Math.hypot(G.v.x, G.v.z), swim = G.state === 'swim';
   for (const e of G.events) {
     if (e === 'splash') { splashAt(p.x, p.z, 1.3); hiss(0.6, 1500, 0.45); }
-    if (e === 'jump') tone(260, 520, 0.14, 0.12, 'triangle');
-    if (e === 'grab' || e === 'mantle') { tone(150, 90, 0.1, 0.18); hiss(0.06, 800, 0.2); }
+    if (e === 'jump') { tone(260, 520, 0.14, 0.12, 'triangle'); monkeySound('hoot'); }
+    if (e === 'grab' || e === 'mantle') { monkeySound('grunt'); tone(150, 90, 0.1, 0.18); hiss(0.06, 800, 0.2); }
     if (e === 'dead' && !Deep.way) { say('THE SHARK GOT YOU'); sayT = 3.2; tone(150, 40, 1.1, 0.4, 'sawtooth'); tone(90, 30, 1.6, 0.3, 'sine', 0.3); for (let i = 0; i < 30; i++) spawn('bubble', p.x + Math.cos(i) * 0.4, p.y + Math.random() * 1.4, p.z + Math.sin(i) * 0.4, Math.cos(i) * 0.6, 0.6 + Math.random(), Math.sin(i) * 0.6, 0.02 + Math.random() * 0.05, 2.5); }
     if (e === 'wriggle') { hiss(0.3, 700, 0.3); }
     if (e === 'boing') { tone(180, 520, 0.22, 0.3, 'sine'); hiss(0.15, 500, 0.3); for (let i = 0; i < 10; i++) spawn('dust', p.x + Math.cos(i) * 0.5, p.y + 0.1, p.z + Math.sin(i) * 0.5, Math.cos(i) * 2, 0.6, Math.sin(i) * 2, 0.1, 0.45); }
@@ -702,7 +731,7 @@ function effects(dt) {
     if (e === 'respawn') { cam.yaw = 2.6; cam.pitch = -0.05; say('TRY AGAIN'); tone(330, 660, 0.3, 0.2, 'triangle'); }
     if (e === 'tumble') { say('OOF!'); tone(160, 50, 0.4, 0.35, 'square'); hiss(0.5, 400, 0.5); }
     if (e === 'slide') hiss(0.6, 700, 0.3);
-    if (e === 'land') { landed = 1; dip = 1; hiss(0.16, 500, 0.4); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; spawn('dust', p.x + Math.cos(a) * 0.35, p.y + 0.1, p.z + Math.sin(a) * 0.35, Math.cos(a) * 1.8, 0.5, Math.sin(a) * 1.8, 0.14, 0.45); } }
+    if (e === 'land') { monkeySound('grunt'); landed = 1; dip = 1; hiss(0.16, 500, 0.4); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; spawn('dust', p.x + Math.cos(a) * 0.35, p.y + 0.1, p.z + Math.sin(a) * 0.35, Math.cos(a) * 1.8, 0.5, Math.sin(a) * 1.8, 0.14, 0.45); } }
     if (e === 'hunt') { say('!!'); }
     if (e === 'chomp') { say('CHOMP!'); tone(200, 60, 0.35, 0.4, 'square'); hiss(0.4, 1200, 0.5); splashAt(p.x, p.z, 1.4); }
   }
@@ -761,7 +790,7 @@ const myColour = () => (sync ? COLOUR(sync.seat) : 0);
 let meP = null, budP = null, holdSpot = null;
 function myState() {
   const g = moves.gait, climbing = G.state === 'climb' && moves.wall.on, it = items.hand, T = it && DeepItems.TYPES[it.type];
-  return { me: true, act: action, wrap: it && it.type === 'bandage' && items.eating > 0 ? items.eating / 6.5 : 0, lamps: G.lamps, x: G.p.x, y: G.p.y + lag, z: G.p.z, face: G.face, t: clock, f: g.f, s: g.s, k: g.k, run: g.run, phase: G.state === 'walk' ? g.phase : G.stride, vy: G.v.y,
+  return { me: true, idle: still, emote: emote ? { i: emote.i, t: clock - emote.at } : null, act: action, wrap: it && it.type === 'bandage' && items.eating > 0 ? items.eating / 6.5 : 0, lamps: G.lamps, x: G.p.x, y: G.p.y + lag, z: G.p.z, face: G.face, t: clock, f: g.f, s: g.s, k: g.k, run: g.run, phase: G.state === 'walk' ? g.phase : G.stride, vy: G.v.y,
     mode: G.state === 'dead' ? 'down' : G.state === 'walk' ? (G.hurt ? 'crawl' : G.slide > 0 ? 'slide' : G.crouched ? 'crouch' : 'walk') : G.state, under: G.p.y < WATER - 1.75, sway: moves.wall.sway, stamina: G.stamina, tired: G.stamina < 0.2, downT: G.state === 'dead' ? 3 : G.downT || 0,
     grips: climbing ? moves.grips : null, normal: moves.wall.n, cheer: cheer > 0,
     hold: it ? { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: it.type === 'bandage' ? 0 : items.eating } : null };
@@ -837,7 +866,7 @@ let tiltNow = 0, fovNow = 0;
 let crouchNow = 0;
 function render(dt) {
   /* swinging looks wrong from your own eyes: step outside until you let go */
-  const chosen = outside; if (!outside && !shot && G.state === 'rope') outside = 1;
+  const chosen = outside; if (!outside && !shot && (G.state === 'rope' || emote)) outside = emote ? 2 : 1;          /* (and you turn round to watch yourself dance) */
   resize(); gl.viewport(0, 0, canvas.width, canvas.height);
   const p = G.p, swim = G.state === 'swim';
   /* your eyes: a small bob when walking, a dip when you land, a sway on the rope and rock */
@@ -920,7 +949,7 @@ function hud() {
   { const el = document.getElementById('hurt'), on = G.hurt && G.state !== 'dead' && !(menu && menu.on); el.hidden = !on; if (on) { const has = items.hand && items.hand.type === 'bandage' || items.pack.some(q => q && q.type === 'bandage'), text = has ? 'Press F to bandage yourself (slow), or get a friend to' : sync && sync.players.size ? 'Get a friend with a bandage, or crawl to a campfire' : 'Crawl to a campfire or find a bandage'; if (el._k !== text) el.children[1].textContent = el._k = text; el.children[2].firstChild.style.width = Math.max(0, G.bleed / Deep.BLEED * 100) + '%'; } }
   const bar = (id, v, show) => { const el = document.getElementById(id); el.style.opacity = show ? 1 : 0; el.firstElementChild.style.width = Math.round(v * 100) + '%'; };
   bar('stamina', G.stamina, G.stamina < 0.995 || G.state === 'climb'); bar('breath', G.breath, G.breath < 0.995);
-  const hint = document.getElementById('hint'), text = G.state === 'rope' ? 'SPACE up  ·  C down  ·  WASD swing  ·  E let go' : Deep.nearRope(G) ? (G.ropes[G.near].vine ? 'E  grab the vine' : 'E  grab the rope') : G.state === 'climb' ? 'W A S D climb  ·  SPACE jump off' : G.state === 'swim' ? (G.shark.anger > 0.35 ? 'Swim gently. It hears splashing.' : 'C dive  ·  SPACE up  ·  SHIFT swim fast') : 'WASD move  ·  SHIFT run  ·  C crouch  ·  SPACE jump and climb  ·  V view';
+  const hint = document.getElementById('hint'), text = G.state === 'rope' ? 'SPACE up  ·  C down  ·  WASD swing  ·  E let go' : Deep.nearRope(G) ? (G.ropes[G.near].vine ? 'E  grab the vine' : 'E  grab the rope') : G.state === 'climb' ? 'W A S D climb  ·  SPACE jump off' : G.state === 'swim' ? (G.shark.anger > 0.35 ? 'Swim gently. It hears splashing.' : 'C dive  ·  SPACE up  ·  SHIFT swim fast') : 'WASD move  ·  SHIFT run  ·  C crouch  ·  SPACE jump and climb  ·  V view  ·  Z dance';
   if (hint._k !== text) hint.textContent = hint._k = text;
   const dz = document.getElementById('danger'); dz.style.opacity = G.shark.mode === 'hunt' || G.state === 'dead' ? 1 : 0; dz.style.background = G.state === 'dead' ? 'rgba(60,0,8,' + Math.min(0.85, (3.4 - G.deadT) / 2).toFixed(2) + ')' : 'none';
   if (sayT <= 0 && document.getElementById('say').textContent) document.getElementById('say').textContent = '';
@@ -989,13 +1018,13 @@ function together(dt) {
   /* the host's shark */
   if (!sync.host && sync.shark) { const s = G.shark, q = sync.shark, k = 1 - Math.exp(-10 * dt); G.netShark = true; s.x += (q.x - s.x) * k; s.y += (q.y - s.y) * k; s.z += (q.z - s.z) * k; s.heading += Math.atan2(Math.sin(q.heading - s.heading), Math.cos(q.heading - s.heading)) * k; s.mode = q.mode; }
   const carried = items.hand && items.hand.type === 'friend';
-  const info = { x: +G.p.x.toFixed(2), y: +G.p.y.toFixed(2), z: +G.p.z.toFixed(2), face: +G.face.toFixed(2), state: G.state, hurt: G.hurt ? 1 : 0, l: G.lamps, n: account.name || undefined, a: action.t < 0.8 ? action.name : '', at: +action.t.toFixed(2), hold: holding() ? 1 : 0, stride: +G.stride.toFixed(2), f: +moves.gait.f.toFixed(1), s: +moves.gait.s.toFixed(1), vy: +G.v.y.toFixed(1), pitch: +cam.pitch.toFixed(2), crouch: !!G.crouched, slide: +(G.slide || 0).toFixed(2), downT: +(G.downT || 0).toFixed(2), charge: +items.charge.toFixed(2), eating: +items.eating.toFixed(2), rope: carried ? [1] : null, who: carried ? items.hand.who : null };
+  const info = { x: +G.p.x.toFixed(2), y: +G.p.y.toFixed(2), z: +G.p.z.toFixed(2), face: +G.face.toFixed(2), state: G.state, hurt: G.hurt ? 1 : 0, em: emote ? emote.i + 1 : 0, et: emote ? +(clock - emote.at).toFixed(2) : 0, l: G.lamps, n: account.name || undefined, a: action.t < 0.8 ? action.name : '', at: +action.t.toFixed(2), hold: holding() ? 1 : 0, stride: +G.stride.toFixed(2), f: +moves.gait.f.toFixed(1), s: +moves.gait.s.toFixed(1), vy: +G.v.y.toFixed(1), pitch: +cam.pitch.toFixed(2), crouch: !!G.crouched, slide: +(G.slide || 0).toFixed(2), downT: +(G.downT || 0).toFixed(2), charge: +items.charge.toFixed(2), eating: +items.eating.toFixed(2), rope: carried ? [1] : null, who: carried ? items.hand.who : null };
   for (const o of DeepSync.tick(sync, info, dt)) DeepRoom.send(o.msg, o.to);
 }
 /* where a friend's hands and feet would be on the rock */
 function theirGrips(p) {
   const fx = -Math.sin(p.face), fz = -Math.cos(p.face), s = probe(p.x + fx * 0.45, p.y + 0.9, p.z + fz * 0.45), l = Math.hypot(s.nx, s.nz), n = l > 0.2 ? [s.nx / l, 0, s.nz / l] : [-fx, 0, -fz];
-  const grips = [[-0.27, 1.64, 0.07], [0.27, 1.47, 0.07], [-0.34, 0.22, 0.14], [0.34, 0.42, 0.14]].map(([side, y, proud], i) => { const a = Math.sin(p.stride * 1.6 + (i === 0 || i === 3 ? 0 : Math.PI)), from = [p.x + n[2] * side + n[0] * 0.55, p.y + y + a * 0.14, p.z - n[0] * side + n[2] * 0.55], d = cast(from[0], from[1], from[2], -n[0], 0, -n[2], 1.5), far = d < 0 ? 0.9 : d; return { cur: [from[0] - n[0] * (far - proud), from[1], from[2] - n[2] * (far - proud)], t: 1 }; });
+  const t = [n[2], 0, -n[0]], grips = [[-0.27, 1.64, 0.07], [0.27, 1.47, 0.07], [-0.42, 0.06, 0.14], [0.42, 0.28, 0.14]].map(([side, y, proud], i) => ({ cur: moves.gripFor(p, n, t, side, y + Math.sin(p.stride * 1.6 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.14, proud, i < 2), t: 1 }));
   return { grips, n };
 }
 function drawFriends(dt, eye) {
@@ -1008,7 +1037,7 @@ function drawFriends(dt, eye) {
     if (!lift && Math.hypot(p.x - eye[0], p.z - eye[2]) > 55 || (!outside && !lift && Math.hypot(p.x - eye[0], p.y + 1.3 - eye[1], p.z - eye[2]) < 0.6)) continue;          /* never draw someone inside your own eyes */
     let who = others.get(id); if (!who || who.colour !== COLOUR(p.seat)) others.set(id, who = hero.person(COLOUR(p.seat)));
     const held = items.list.find(i => i.where === 'other' && i.held && i.by === id), T = held && DeepItems.TYPES[held.type], sp = Math.hypot(p.f, p.s), carrying = p.rope && p.rope[0] === 1;
-    const wraps = held && held.type === 'bandage' && p.eating > 0; const st = { act: p.act ? { name: p.act, t: p.actT } : null, wrap: wraps ? p.eating / 6.5 : 0, lamps: p.lamps, x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'dead' ? 'down' : p.state === 'walk' ? (p.hurt ? 'crawl' : p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.state === 'dead' ? 3 : p.downT, grips: null, normal: null,
+    const wraps = held && held.type === 'bandage' && p.eating > 0; const st = { emote: p.em ? { i: p.em - 1, t: p.emT } : null, act: p.act ? { name: p.act, t: p.actT } : null, wrap: wraps ? p.eating / 6.5 : 0, lamps: p.lamps, x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'dead' ? 'down' : p.state === 'walk' ? (p.hurt ? 'crawl' : p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.state === 'dead' ? 3 : p.downT, grips: null, normal: null,
       hold: carrying ? { r: 0.42, over: true, charge: p.charge, eating: 0 } : held && held.type !== 'buddy' ? { wrap: T.wrap, grip: T.grip, r: T.half || T.r, big: T.weight >= 3, over: false, charge: p.charge, eating: wraps ? 0 : p.eating } : held ? { r: T.r, over: true, charge: p.charge, eating: 0 } : null };
     if (p.state === 'climb') { const g = theirGrips(p); st.grips = g.grips; st.normal = g.n; }
     if (p.state === 'carried') { st.vy = -9; const c = lift ? lift.p : [p.x, p.y, p.z], f = lift ? lift.face + 1.57 : p.face; st.base = M(move(c[0], c[1], c[2]), ry(f), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); }
@@ -1224,7 +1253,7 @@ function frame(dt) {
   announce();
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
   if (Deep.way) { view3.around(G.p, 8); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
-  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) DeepSave.clear(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
+  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); alive(dt, inp); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) DeepSave.clear(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
   if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;

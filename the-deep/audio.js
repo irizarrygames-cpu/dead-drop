@@ -43,12 +43,16 @@ root.DeepMusic = function (ac, out) {
     to(air, where.under ? 0.02 : 0.1); air.f.frequency.value = 260 + Math.sin(now * 0.21) * 110;
     to(water, where.under ? 0 : where.water * 0.075); water.f.frequency.value = 1300 + Math.sin(now * 2.7) * 300 + Math.sin(now * 7.3) * 180;
     to(lava, where.lava ? 0.5 : 0); if (where.lava && Math.random() < dt * 3) note(70 + Math.random() * 60, now, 0.18, 0.12, 'sine', 0.01);
-    /* birds where it is green and bright, frogs by the water, a chime where it is cold */
+    /* the cave is full of things calling: birds, frogs, crickets and now and then a whoop, all over each other */
     chirp -= dt; if (chirp <= 0) {
-      chirp = 2.5 + Math.random() * 6;
-      if (!where.under && where.mood === 'sunny') for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) { const f = 2100 + Math.random() * 1400; note(f, now + i * 0.11, 0.09, 0.018, 'sine', 0.01, true); note(f * 1.3, now + i * 0.11 + 0.04, 0.07, 0.012, 'sine', 0.01); }
-      else if (!where.under && where.water > 0.3 && where.mood !== 'hot') for (let i = 0; i < 3; i++) note(170 - i * 12, now + i * 0.13, 0.11, 0.05, 'sawtooth', 0.01);
-      else if (where.mood === 'cool') { const f = 1500 + Math.random() * 900; note(f, now, 2.2, 0.016, 'sine', 0.01, true); note(f * 1.5, now + 0.09, 1.8, 0.01, 'sine', 0.01, true); }
+      chirp = 0.5 + Math.random() * 1.6;
+      const birds = () => { for (let i = 0; i < 2 + Math.floor(Math.random() * 4); i++) { const f = 2000 + Math.random() * 1600; note(f, now + i * 0.11, 0.09, 0.04, 'sine', 0.01, true); note(f * 1.3, now + i * 0.11 + 0.04, 0.07, 0.026, 'sine', 0.01); } };
+      const frogs = () => { const f = 130 + Math.random() * 90; for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) note(f - i * 6, now + i * 0.12, 0.11, 0.085, 'sawtooth', 0.01); };
+      const crickets = () => { const f = 3800 + Math.random() * 700; for (let i = 0; i < 9; i++) note(f, now + i * 0.055 + (i > 4 ? 0.12 : 0), 0.035, 0.016, 'square', 0.004); };
+      const whoop = () => { const f = 480 + Math.random() * 300; for (let i = 0; i < 3; i++) { note(f + i * 90, now + i * 0.2, 0.17, 0.035, 'triangle', 0.03, true); } };
+      const chime = () => { const f = 1500 + Math.random() * 900; note(f, now, 2.2, 0.03, 'sine', 0.01, true); note(f * 1.5, now + 0.09, 1.8, 0.018, 'sine', 0.01, true); };
+      const drip = () => { note(900 + Math.random() * 700, now, 0.14, 0.07, 'sine', 0.004, true); };
+      if (!where.under) pick(where.mood === 'hot' ? [drip, whoop, crickets] : where.mood === 'cool' ? [frogs, frogs, crickets, birds, chime, drip, whoop] : [birds, birds, birds, frogs, frogs, crickets, crickets, whoop, drip])();
     }
   }
   return { update };

@@ -116,23 +116,22 @@ function direction(dt) {
 /* ---------- climbing: each hand and foot takes hold of a real spot on the rock and stays there ---------- */
 const grips = [0, 1, 2, 3].map(() => ({ cur: [0, 0, 0], from: [0, 0, 0], to: [0, 0, 0], t: 1 }));
 const wall = { on: false, n: [0, 0, 1], t: [1, 0, 0], travel: 0, step: 0, last: [0, 0, 0], sway: 0, tug: 0, grabbed: false };
-const SPOT = [{ side: -0.27, y: 1.64, proud: 0.012 }, { side: 0.27, y: 1.47, proud: 0.012 }, { side: -0.34, y: 0.22, proud: 0.14 }, { side: 0.34, y: 0.42, proud: 0.14 }];
-function holdAt(side, y, proud) {
-  const p = G.p, n = wall.n, t = wall.t, from = [p.x + t[0] * side + n[0] * 0.55, p.y + y, p.z + t[2] * side + n[2] * 0.55];
-  /* a hand or foot only goes where there is rock: if there is none there (the top of a ledge), reach lower for it */
-  let d = -1;
-  for (let k = 0; k < 7; k++) { d = cast(from[0], from[1], from[2], -n[0], 0, -n[2], 1.5); if (d >= 0 && d < 1.05) break; from[1] -= 0.16; }
-  const far = d < 0 ? 0.55 + 0.36 : d;
-  return [from[0] - n[0] * (far - proud), from[1], from[2] - n[2] * (far - proud)];
+const SPOT = [{ side: -0.27, y: 1.64, proud: 0.012 }, { side: 0.27, y: 1.47, proud: 0.012 }, { side: -0.42, y: 0.06, proud: 0.14 }, { side: 0.42, y: 0.28, proud: 0.14 }];
+/* a place for a hand or a foot on the rock. It never gives up and hangs in the air: it looks straight ahead, then
+   round the side (a narrow pillar gets your arms and legs wrapped round it), then closer in, then the top edge */
+function gripFor(p, n, t, side, y, proud, hand) {
+  const at_ = (k, out, up) => [p.x + t[0] * side * k + n[0] * out, p.y + y + up, p.z + t[2] * side * k + n[2] * out];
+  const on = (from, d, way_) => [from[0] + way_[0] * (d - proud), from[1], from[2] + way_[2] * (d - proud)];
+  const straight = [-n[0], 0, -n[2]], round = norm([-t[0] * Math.sign(side) * 0.8 - n[0] * 0.6, 0, -t[2] * Math.sign(side) * 0.8 - n[2] * 0.6]);
+  for (const up of hand ? [0, -0.14, -0.26, 0.14] : [0, 0.14, -0.14, 0.3]) for (const k of [1, 0.65, 0.35, 0.08]) {
+    const from = at_(k, 0.55, up), d = cast(from[0], from[1], from[2], straight[0], 0, straight[2], 1.6); if (d >= 0 && d < 1.2) return on(from, d, straight);
+    const near = at_(k, 0.08, up), e = cast(near[0], near[1], near[2], round[0], 0, round[2], 0.9); if (e >= 0) return on(near, e, round);
+  }
+  if (hand) { const x = p.x + t[0] * side - n[0] * 0.3, z = p.z + t[2] * side - n[2] * 0.3, down = cast(x, p.y + y + 0.45, z, 0, -1, 0, 0.9); if (down > 0) return [x, Math.max(p.y + 1.15, p.y + y + 0.45 - down + 0.02), z]; }
+  return at_(0.6, -0.32 + proud, 0);
 }
-/* hands stay up where you can see them */
-function handAt(side, y, proud) {
-  const p = G.p, n = wall.n, t = wall.t, from = [p.x + t[0] * side + n[0] * 0.55, p.y + y, p.z + t[2] * side + n[2] * 0.55];
-  for (const up of [0, -0.14, -0.28]) { const d = cast(from[0], from[1] + up, from[2], -n[0], 0, -n[2], 1.6); if (d >= 0 && d < 1.3) return [from[0] - n[0] * (d - proud), from[1] + up, from[2] - n[2] * (d - proud)]; }
-  /* nothing in front: hook over the top edge, or reach up and on */
-  const x = p.x + t[0] * side - n[0] * 0.3, z = p.z + t[2] * side - n[2] * 0.3, down = cast(x, p.y + y + 0.45, z, 0, -1, 0, 0.9);
-  return [x, down > 0 ? Math.max(p.y + 1.15, p.y + y + 0.45 - down + 0.02) : p.y + y - 0.1, z];
-}
+const holdAt = (side, y, proud) => gripFor(G.p, wall.n, wall.t, side, y, proud, false);
+const handAt = (side, y, proud) => gripFor(G.p, wall.n, wall.t, side, y, proud, true);
 function climb(dt, inp) {
   if (G.state !== 'climb') { wall.on = false; wall.sway *= Math.exp(-8 * dt); wall.tug = 0; return; }
   const p = G.p, fx = -Math.sin(G.face), fz = -Math.cos(G.face), s = probe(p.x + fx * 0.45, p.y + 0.9, p.z + fz * 0.45);
@@ -165,6 +164,9 @@ function loop(keys, u) {
 const hands = [-1, 1].map(d => [d * 0.3, -0.42, -0.38, -d * 0.18, 0.1, -1, d * 0.5, 0.85, 0.1, 0.2]);
 function want(i, t) {
   const d = i ? 1 : -1, v = G.v, s = G.stride, breathe = Math.sin(t * 2.1 + i * 0.4) * 0.008;
+  /* stood still a while: you beat your chest, and it happens in front of your own eyes */
+  const beat = G.state === 'walk' && !K.hold() ? K.beat() : -1;
+  if (beat >= 0) { const f = beat % 1, hit = f < 0.6 ? Math.pow(f / 0.6, 3) : 1 - (f - 0.6) / 0.4 * 0.75, k = Math.floor(beat) % 2 === i ? hit : 0.2; return [d * (0.24 - k * 0.14), -0.27 - k * 0.09, -0.56 + k * 0.24, -d * 0.9, 0.4, -0.1, 0, 0.15, -1, 1]; }
   const rest = [d * 0.29, -0.4 + breathe, -0.36, -d * 0.2, 0.15, -1, d * 0.6, 0.8, 0.1, 0.25];
   const mixAll = (list) => rest.map((r, c) => list.reduce((sum, [w, p]) => sum + p[c] * w, 0));
   if (G.state === 'walk') {
@@ -325,6 +327,6 @@ function climberLimbs(chest, hips) {
   }
 }
 function tookHold() { const g = wall.grabbed; wall.grabbed = false; return g; }
-return { reach, gripGlove, mitt, arm, leg, palms, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
+return { gripFor, reach, gripGlove, mitt, arm, leg, palms, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
 };
 })(this);
