@@ -722,7 +722,7 @@ function effects(dt) {
     if (e === 'spiked') { say('THE SPIKES GOT YOU'); sayT = 3.2; tone(160, 40, 0.7, 0.5, 'square'); hiss(0.4, 900, 0.5); }
     if (e === 'splat') { tone(90, 30, 0.5, 0.6, 'square'); hiss(0.7, 300, 0.8); }
     if (e === 'crumble') { hiss(0.7, 500, 0.5); tone(120, 45, 0.3, 0.3, 'square'); for (let i = 0; i < 12; i++) spawn('dust', p.x + Math.cos(i) * 0.7, p.y, p.z + Math.sin(i) * 0.7, Math.cos(i), 0.4, Math.sin(i), 0.12, 0.6); }
-    if (e === 'camp') { say('CAMP REACHED'); tone(440, 880, 0.3, 0.2, 'triangle'); tone(660, 1320, 0.3, 0.14, 'triangle', 0.16); }
+    if (e === 'camp') { say('CAMP REACHED  ·  ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0')); tone(440, 880, 0.3, 0.2, 'triangle'); tone(660, 1320, 0.3, 0.14, 'triangle', 0.16); }
     if (e === 'won') { if (document.exitPointerLock) document.exitPointerLock(); document.getElementById('dtime').textContent = 'You reached the gold in ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0') + '.'; document.getElementById('done').hidden = false; for (const [i, f] of [523, 659, 784, 1046].entries()) tone(f, f * 1.5, 0.35, 0.2, 'triangle', i * 0.13); }
     if (e === 'respawn') { cam.yaw = 2.6; cam.pitch = -0.05; say('TRY AGAIN'); tone(330, 660, 0.3, 0.2, 'triangle'); }
     if (e === 'tumble') { say('OOF!'); tone(160, 50, 0.4, 0.35, 'square'); hiss(0.5, 400, 0.5); }
@@ -1240,7 +1240,7 @@ function toggleGuide() { wantGuide = !wantGuide; try { localStorage.setItem('dee
 function announce() {
   if (!Deep.way || (menu && menu.on)) return;
   const r = Deep.way.roomAt(G.p.x, G.p.y, G.p.z); if (!r || r.i === inRoom) return;
-  const first = inRoom < 0; inRoom = r.i; if (!first) { say(r.look.name.toUpperCase()); sayT = 2.6; tone(330, 495, 0.5, 0.1, 'triangle'); }
+  const first = inRoom < 0; inRoom = r.i; if (!first) { say(r.look.name.toUpperCase() + '  ·  ' + (r.i + 1) + '/' + Deep.way.rooms.length); sayT = 2.6; tone(330, 495, 0.5, 0.1, 'triangle'); }
 }
 const saved = () => DeepSave.load(DeepDescent.GEN, DeepItems.TYPES);
 function keep() {
@@ -1308,7 +1308,7 @@ function frame(dt) {
   if ((saveIn -= dt) <= 0) { saveIn = 4; keep(); }
   announce();
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
-  if (Deep.way) { view3.around(G.p, 8); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
+  if (Deep.way) { view3.around(G.p, 8, cam.yaw); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
   const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); alive(dt, inp); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) finished(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
   if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }

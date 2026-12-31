@@ -69,20 +69,21 @@ const HOARD = part(o => {
 });
 
 /* carve what is near, a little each frame, and let go of what is far behind */
-function around(p, ms) {
+function around(p, ms, yaw) {
   if (!way) return 0;
   /* see as far as the cavern you are in is wide */
   const room = way.roomAt(p.x, p.y, p.z), phone = matchMedia('(pointer: coarse)').matches; if (room) reach_ = phone ? clamp(room.rx * 1.2, 32, 44) : clamp(room.rx * 1.65, 46, 68);
   const R = reach_ || (phone ? 36 : 60), want = [], ci = Math.floor(p.x / S), cj = Math.floor(p.y / S), ck = Math.floor(p.z / S), span = Math.ceil(R / S);
   for (let i = ci - span; i <= ci + span; i++) for (let j = cj - span; j <= cj + span; j++) for (let k = ck - span; k <= ck + span; k++) {
     const d = Math.hypot((i + 0.5) * S - p.x, ((j + 0.5) * S - p.y) * 0.9, (k + 0.5) * S - p.z), key = i + ',' + j + ',' + k;
-    if (d < R && !chunks.has(key) && !(job && job.key === key)) want.push([d, i, j, k, key]);
+    if (d < R && !chunks.has(key) && !(job && job.key === key)) { /* what you are looking at is carved first; what is behind you can wait */
+      const facing = yaw === undefined ? 0 : -((i + 0.5) * S - p.x) * Math.sin(yaw) - ((k + 0.5) * S - p.z) * Math.cos(yaw); want.push([d, i, j, k, key, d * (1.6 - facing / (d || 1) * 0.6)]); }
   }
-  want.sort((a, b) => a[0] - b[0]);
+  want.sort((a, b) => a[5] - b[5]); let near_ = 1e9; for (const w of want) if (w[0] < near_) near_ = w[0];
   /* carry on with the block in hand, unless it is out of sight now, or there is a hole at your feet and it is far off */
-  if (job) { const d = Math.hypot(job.at[0] - p.x, (job.at[1] - p.y) * 0.9, job.at[2] - p.z); if (d > R || (d > 30 && want.length && want[0][0] < 14)) job = null; }
+  if (job) { const d = Math.hypot(job.at[0] - p.x, (job.at[1] - p.y) * 0.9, job.at[2] - p.z); if (d > R || (d > 30 && near_ < 14)) job = null; }
   /* a missing block close by is worth a longer frame */
-  if (ms && ((job && Math.hypot(job.at[0] - p.x, job.at[1] - p.y, job.at[2] - p.z) < 32) || (want.length && want[0][0] < 32))) ms = Math.max(ms, BOOST);
+  if (ms && ((job && Math.hypot(job.at[0] - p.x, job.at[1] - p.y, job.at[2] - p.z) < 32) || (near_ < 32))) ms = Math.max(ms, BOOST);
   if (was && Math.hypot(p.x - was[0], p.y - was[1], p.z - was[2]) > 12) hurry = 20; was = [p.x, p.y, p.z];
   if (hurry > 0 && ms) { hurry--; ms = Math.max(ms, 60); }
   const t0 = performance.now(); let done = 0;
