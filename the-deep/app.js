@@ -1026,7 +1026,7 @@ function hud() {
   const dz = document.getElementById('danger'); dz.style.opacity = G.shark.mode === 'hunt' || G.state === 'dead' ? 1 : 0; dz.style.background = G.state === 'dead' ? 'rgba(60,0,8,' + Math.min(0.85, (3.4 - G.deadT) / 2).toFixed(2) + ')' : 'none';
   if (sayT <= 0 && document.getElementById('say').textContent) document.getElementById('say').textContent = '';
   marks();
-  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<small>gold at ' + Math.round(Deep.way.TOP - Deep.way.BOTTOM) + ' m</small>' + (guide ? '<small>guide ' + Math.round(Math.hypot(guide.x - G.p.x, guide.y - G.p.y, guide.z - G.p.z)) + ' m away' + (G.tank ? ' · air tank' : '') + (G.fins ? ' · fins' : '') + '</small>' : ''); if (dp._k !== t) dp.innerHTML = dp._k = t; }
+  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<small>gold at ' + Math.round(Deep.way.TOP - Deep.way.BOTTOM) + ' m</small><span class="prog"><b style="width:' + Math.round(clamp(DeepDescent.depth(G.p) / (Deep.way.TOP - Deep.way.BOTTOM), 0, 1) * 100) + '%"></b></span>' + (guide ? '<small>guide ' + Math.round(Math.hypot(guide.x - G.p.x, guide.y - G.p.y, guide.z - G.p.z)) + ' m away' + (G.tank ? ' · air tank' : '') + (G.fins ? ' · fins' : '') + '</small>' : ''); if (dp._k !== t) dp.innerHTML = dp._k = t; }
   gear.hud(items, 1 / 60, document.body.classList.contains('touch'));
 }
 /* the waterfall's spray, specks in the water, and the noise of a hand taking hold */
@@ -1063,7 +1063,7 @@ function ambient(dt) {
   if (G.p.y < WATER - 1.3) { motes -= dt; while (motes <= 0) { motes += 0.07; spawn('mote', G.p.x + (Math.random() - 0.5) * 9, Math.min(WATER - 0.2, G.p.y + (Math.random() - 0.3) * 4), G.p.z + (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 0.12, -0.04, (Math.random() - 0.5) * 0.12, 0.008 + Math.random() * 0.01, 5); } }
   if (moves.tookHold()) { hiss(0.05, 900, 0.16); tone(130, 85, 0.06, 0.1); }
 }
-let cheer = 0, action = { name: '', t: 9 }, crumbs = 0, mote = 0;
+let cheer = 0, action = { name: '', t: 9 }, crumbs = 0, mote = 0, spark = 0;
 const act = name => { action = { name, t: 0 }; };
 
 /* ---------- playing with friends ---------- */
@@ -1367,6 +1367,7 @@ function happenings(dt) {
     const vy = air === 'snow' ? -0.55 - Math.random() * 0.3 : air === 'ember' ? 0.7 + Math.random() * 0.9 : air === 'petal' || air === 'leafbit' || air === 'ash' ? -0.45 - Math.random() * 0.35 : air === 'drip' ? -4.5 : 0.08 + Math.random() * 0.22;
     spawn(air, G.p.x + Math.cos(a) * d, G.p.y + up, G.p.z + Math.sin(a) * d, (Math.random() - 0.5) * 0.35, vy, (Math.random() - 0.5) * 0.35, air === 'firefly' ? 0.014 + Math.random() * 0.016 : air === 'drip' ? 0.02 : air === 'snow' || air === 'ember' ? 0.014 + Math.random() * 0.016 : 0.03 + Math.random() * 0.028, air === 'drip' ? 1 : 4.5);
   }
+  if (Deep.way && (spark -= dt) <= 0) { spark = 0.07 + Math.random() * 0.12; for (const f of Deep.way.fires) { const far = Math.hypot(f.x - G.p.x, f.y - G.p.y, f.z - G.p.z); if (far > 16) continue; spawn('ember', f.x + (Math.random() - 0.5) * 0.4, f.y + 0.7, f.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.5, 0.9 + Math.random() * 1.3, (Math.random() - 0.5) * 0.5, 0.012 + Math.random() * 0.012, 1.3); if (Math.random() < 0.55) hiss(0.02 + Math.random() * 0.03, 1200 + Math.random() * 2400, 0.16 * (1 - far / 16)); break; } }
   if (items.eating > 0 && (crumbs -= dt) <= 0) { crumbs = 0.18; const x = G.p.x - Math.sin(cam.yaw) * 0.42, z = G.p.z - Math.cos(cam.yaw) * 0.42, apple = items.hand && items.hand.type === 'apple'; for (let i = 0; i < 4; i++) spawn(apple ? 'crumb' : 'spore', x, G.p.y + 1.24, z, (Math.random() - 0.5) * 1.2, Math.random() * 0.8, (Math.random() - 0.5) * 1.2, 0.012 + Math.random() * 0.012, 0.45); }
   for (const e of items.events) {
     if (e.e === 'pick') { tone(380, 620, 0.08, 0.14, 'triangle'); hiss(0.05, 1200, 0.15); if (e.type === 'gold') { cheer = 1.6; say('TREASURE!'); tone(520, 1040, 0.3, 0.2, 'triangle'); tone(780, 1560, 0.3, 0.15, 'triangle', 0.14); } }

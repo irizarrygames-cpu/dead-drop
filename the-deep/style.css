@@ -161,3 +161,4 @@ body.dancing #prompt { display: none; }
 @media (max-height:700px){#how{padding:10px 16px}#how dl{margin:6px 0;gap:3px 10px;font-size:12px}#how>b{font-size:17px}#how button{padding:5px 20px}}
 body.reading #mtop{display:none}
 #say{word-spacing:.3em}
+#depth .prog{display:block;height:6px;margin:5px 0 3px;border-radius:4px;background:#3b2012;overflow:hidden}#depth .prog b{display:block;height:100%;background:linear-gradient(90deg,#ffd34d,#ffa51f);transition:width .6s}

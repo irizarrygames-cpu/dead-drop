@@ -33,6 +33,10 @@ root.DeepMusic = function (ac, out) {
     while (next < now + 0.3) {
       const beat = step % 8, chord = M.chords[bar % M.chords.length];
       if (beat === 0) for (const [i, n] of chord.entries()) note(hz(n - 12), next + i * 0.05, M.beat * 9.5, i ? 0.022 : 0.045, 'sine', 1.1);
+      /* a soft round bass under it, and a wooden tick that keeps the walk going */
+      if (beat % 4 === 0) note(hz(chord[0] - 24), next, M.beat * 3.2, 0.06, 'sine', 0.05);
+      if (beat === 6) note(hz(chord[2] - 24), next, M.beat * 1.6, 0.038, 'sine', 0.04);
+      if (beat % 2 === 1 && mood !== 'cool') note(hz(chord[0] + 24), next, 0.07, 0.014, 'triangle', 0.003);
       /* a gentle plucked walk up the chord */
       if (beat % 2 === 0) note(hz(chord[(beat / 2) % chord.length]), next, 1.2, 0.035, 'triangle', 0.012, true);
       /* and now and then a little tune over the top */
