@@ -444,7 +444,8 @@ const BODY = {
   drop: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.85, 0.96, 1], null, 0.75, 7, 5)),
   mote: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.75, 0.95, 0.9], null, 0.55, 6, 4)),
   crumb: part(o => ball(o, [0, 0, 0], [1, 0.8, 1], [1, 0.94, 0.66], null, 0.15, 6, 4)),
-  mote: part(o => ball(o, [0, 0, 0], [1, 1, 1], [1, 0.94, 0.62], null, 1, 6, 4)),
+  firefly: part(o => ball(o, [0, 0, 0], [1, 1, 1], [1, 0.94, 0.62], null, 1, 6, 4)),
+  grit: part(o => ball(o, [0, 0, 0], [1, 0.6, 0.8], [0.8, 0.66, 0.45], null, 0, 5, 3)),
   spore: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.6, 1, 0.92], null, 0.8, 6, 4)),
   spark: part(o => ball(o, [0, 0, 0], [1, 1, 1], [1, 0.72, 0.3], null, 1, 6, 4)),
   dust: part(o => ball(o, [0, 0, 0], [1, 0.75, 1], [0.86, 0.7, 0.5], null, 0.1, 9, 7)),
@@ -714,7 +715,7 @@ function effects(dt) {
     if (e === 'wriggle') { hiss(0.3, 700, 0.3); }
     if (e === 'pound') { tone(520, 180, 0.22, 0.16, 'triangle'); monkeySound('hoot'); }
     if (e === 'lunge') { monkeySound('grunt'); hiss(0.18, 900, 0.22); }
-    if (e === 'slam') { monkeySound('thump'); tone(80, 32, 0.4, 0.55, 'square'); hiss(0.35, 350, 0.55); dip = 1.6; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; spawn('dust', p.x + Math.cos(a) * 0.5, p.y + 0.12, p.z + Math.sin(a) * 0.5, Math.cos(a) * (3 + Math.random() * 2.2), 0.5 + Math.random() * 0.9, Math.sin(a) * (3 + Math.random() * 2.2), 0.022 + Math.random() * 0.028, 0.3 + Math.random() * 0.2); }
+    if (e === 'slam') { monkeySound('thump'); tone(80, 32, 0.4, 0.55, 'square'); hiss(0.35, 350, 0.55); dip = 1.6; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; spawn('grit', p.x + Math.cos(a) * 0.5, p.y + 0.12, p.z + Math.sin(a) * 0.5, Math.cos(a) * (3 + Math.random() * 2.2), 0.5 + Math.random() * 0.9, Math.sin(a) * (3 + Math.random() * 2.2), 0.022 + Math.random() * 0.028, 0.3 + Math.random() * 0.2); }
       for (const it of items.list) if (it.where === 'world' && it.type !== 'chest' && Math.hypot(it.x - p.x, it.y - p.y, it.z - p.z) < 3 && DeepItems.TYPES[it.type].weight < 3) { const d = Math.hypot(it.x - p.x, it.z - p.z) || 1; it.vx += (it.x - p.x) / d * 3; it.vz += (it.z - p.z) / d * 3; it.vy += 3.5; it.rest = 0; } }
     if (e === 'boing') { tone(180, 520, 0.22, 0.3, 'sine'); hiss(0.15, 500, 0.3); for (let i = 0; i < 10; i++) spawn('dust', p.x + Math.cos(i) * 0.5, p.y + 0.1, p.z + Math.sin(i) * 0.5, Math.cos(i) * 2, 0.6, Math.sin(i) * 2, 0.1, 0.45); }
     if (e === 'knock' && !G.hurt) { say(G.lamps === 2 ? 'SQUISHED!' : 'ONE LIGHT LEFT!'); sayT = 1.8; tone(420, 90, 0.35, 0.35, 'square'); }
@@ -742,14 +743,14 @@ function effects(dt) {
   if (swim && p.y > WATER - 1.6) { ringT -= dt; if (ringT <= 0) { ringT = flat > 1 ? 0.22 : 0.7; rings.push({ x: p.x, z: p.z, r: 0.35, a: flat > 1 ? 0.75 : 0.4 }); while (rings.length > 8) rings.shift(); }
     if (flat > 3.3) { spray -= dt; if (spray <= 0) { spray = 0.06; const fx = -Math.sin(G.face), fz = -Math.cos(G.face); for (const d of [0.7, -0.6]) spawn('drop', p.x + fx * d, WATER + 0.05, p.z + fz * d, (Math.random() - 0.5) * 1.5, 1.4 + Math.random() * 1.8, (Math.random() - 0.5) * 1.5, 0.04, 0.6); if (Math.random() < 0.3) hiss(0.18, 1400, 0.12); } } }
   if (swim && p.y < WATER - 1.7) { bubbleT -= dt; if (bubbleT <= 0) { bubbleT = 0.12 + Math.random() * 0.2; const fx = -Math.sin(G.face), fz = -Math.cos(G.face); spawn('bubble', p.x + fx * 0.9 + (Math.random() - 0.5) * 0.5, p.y + 0.55, p.z + fz * 0.9 + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, 0.9, (Math.random() - 0.5) * 0.3, 0.008 + Math.random() * 0.018, 3); if (Math.random() < 0.15) tone(500 + Math.random() * 500, 1300, 0.07, 0.05); } }
-  if (G.state === 'walk' && flat > 1) { const b = Math.floor(G.stride / Math.PI); if (b !== stepBeat) { stepBeat = b; if (flat > 5.2 && p.y >= WATER) for (let i = 0; i < 3; i++) spawn('dust', p.x - G.v.x * 0.05 + (Math.random() - 0.5) * 0.4, p.y + 0.08, p.z - G.v.z * 0.05 + (Math.random() - 0.5) * 0.4, -G.v.x * 0.12, 0.5 + Math.random() * 0.4, -G.v.z * 0.12, 0.025 + Math.random() * 0.02, 0.28); if (p.y < WATER) { splashAt(p.x, p.z, 0.25); hiss(0.1, 1800, 0.18); } else { hiss(0.07, 500 + Math.random() * 350, 0.34); tone(90 + Math.random() * 30, 60, 0.05, 0.1); if (flat > 5) spawn('dust', p.x, p.y + 0.08, p.z, 0, 0.5, 0, 0.11, 0.35); } } }
+  if (G.state === 'walk' && flat > 1) { const b = Math.floor(G.stride / Math.PI); if (b !== stepBeat) { stepBeat = b; if (flat > 5.2 && p.y >= WATER) for (let i = 0; i < 3; i++) spawn('grit', p.x - G.v.x * 0.05 + (Math.random() - 0.5) * 0.4, p.y + 0.08, p.z - G.v.z * 0.05 + (Math.random() - 0.5) * 0.4, -G.v.x * 0.12, 0.5 + Math.random() * 0.4, -G.v.z * 0.12, 0.025 + Math.random() * 0.02, 0.28); if (p.y < WATER) { splashAt(p.x, p.z, 0.25); hiss(0.1, 1800, 0.18); } else { hiss(0.07, 500 + Math.random() * 350, 0.34); tone(90 + Math.random() * 30, 60, 0.05, 0.1); if (flat > 5) spawn('dust', p.x, p.y + 0.08, p.z, 0, 0.5, 0, 0.11, 0.35); } } }
   drip -= dt; if (drip <= 0) { drip = 0.8 + Math.random() * 3; const f = 700 + Math.random() * 900; tone(f, f * 1.9, 0.09, 0.05); tone(f, f * 1.9, 0.09, 0.015, 'sine', 0.28); }
   if (G.shark.mode === 'hunt') { pulse -= dt; if (pulse <= 0) { const d = Math.hypot(G.shark.x - p.x, G.shark.z - p.z); pulse = clamp(d / 14, 0.16, 0.6); tone(82, 76, 0.17, 0.4, 'sawtooth'); } }
   for (let i = bits.length - 1; i >= 0; i--) {
     const q = bits[i]; q.t += dt; if (q.t > q.life) { bits.splice(i, 1); continue; }
     if (q.kind === 'drop') { q.v[1] -= 16 * dt; if (q.p[1] < WATER && q.v[1] < 0) { bits.splice(i, 1); continue; } }
     else if (q.kind === 'bubble') { q.p[0] += Math.sin(q.t * 9 + i) * dt * 0.2; if (q.p[1] > WATER - 0.05) { bits.splice(i, 1); continue; } }
-    else if (q.kind === 'spark' || q.kind === 'crumb' || q.kind === 'spore') q.v[1] -= 6 * dt;
+    else if (q.kind === 'spark' || q.kind === 'crumb' || q.kind === 'spore' || q.kind === 'grit') q.v[1] -= 6 * dt;
     else if (q.kind === 'dust') { q.v[0] *= Math.exp(-4 * dt); q.v[2] *= Math.exp(-4 * dt); }
     for (let n = 0; n < 3; n++) q.p[n] += q.v[n] * dt;
   }
@@ -1323,7 +1324,7 @@ function reset() { if (Deep.way) return;          /* (the R key is only for the 
 function happenings(dt) {
   cheer -= dt; action.t += dt;
   for (const e of items.events) { if (e.e === 'pick') act('pick'); if (e.e === 'stow') act('stow'); if (e.e === 'throw') act('throw'); if (e.e === 'drop') act('drop'); if (e.e === 'light') act('strike'); if (e.e === 'hammer') act('hammer'); if (e.e === 'hook') act('toss'); if (e.e === 'open') act('open'); }
-  if ((mote -= dt) <= 0) { mote = 0.16; const a = Math.random() * 6.283, d = 2 + Math.random() * 11; spawn('mote', G.p.x + Math.cos(a) * d, G.p.y + 0.3 + Math.random() * 4, G.p.z + Math.sin(a) * d, (Math.random() - 0.5) * 0.35, 0.08 + Math.random() * 0.22, (Math.random() - 0.5) * 0.35, 0.014 + Math.random() * 0.016, 4.5); }
+  if ((mote -= dt) <= 0) { mote = 0.16; const a = Math.random() * 6.283, d = 2 + Math.random() * 11; spawn('firefly', G.p.x + Math.cos(a) * d, G.p.y + 0.3 + Math.random() * 4, G.p.z + Math.sin(a) * d, (Math.random() - 0.5) * 0.35, 0.08 + Math.random() * 0.22, (Math.random() - 0.5) * 0.35, 0.014 + Math.random() * 0.016, 4.5); }
   if (items.eating > 0 && (crumbs -= dt) <= 0) { crumbs = 0.18; const x = G.p.x - Math.sin(cam.yaw) * 0.42, z = G.p.z - Math.cos(cam.yaw) * 0.42, apple = items.hand && items.hand.type === 'apple'; for (let i = 0; i < 4; i++) spawn(apple ? 'crumb' : 'spore', x, G.p.y + 1.24, z, (Math.random() - 0.5) * 1.2, Math.random() * 0.8, (Math.random() - 0.5) * 1.2, 0.012 + Math.random() * 0.012, 0.45); }
   for (const e of items.events) {
     if (e.e === 'pick') { tone(380, 620, 0.08, 0.14, 'triangle'); hiss(0.05, 1200, 0.15); if (e.type === 'gold') { cheer = 1.6; say('TREASURE!'); tone(520, 1040, 0.3, 0.2, 'triangle'); tone(780, 1560, 0.3, 0.15, 'triangle', 0.14); } }
