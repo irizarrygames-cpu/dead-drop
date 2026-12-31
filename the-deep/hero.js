@@ -292,7 +292,7 @@ function emotePose(q, i, t) {
     const w = k => Math.sin(t * 6 - k * 1.6); q.roll = Math.sin(t * 6) * 0.1; q.head = 0.3 + Math.sin(t * 6 - 0.8) * 0.1;
     q.to = [[-1.1, 0.75 + w(0) * 0.35, -0.25], [1.1, 0.75 + w(1) * 0.35, -0.25]]; q.pole = d => [0, -w(d > 0 ? 1 : 0), 0.3];
   } else if (i === 5) {          /* breakdance: round and round, low, legs flying */
-    const kick = Math.sin(t * 10); q.twist = t * 7; q.y = HIP_ - 0.2 + Math.abs(kick) * 0.06; q.lean = -0.25; q.l = [1.2 + kick * 0.7, 1.2 - kick * 0.7]; q.k = [-0.5, -0.5]; q.ls = [0.7, 0.7];
+    const kick = Math.sin(t * 10); q.whirl = (t * 7) % 6.2832; q.y = HIP_ - 0.2 + Math.abs(kick) * 0.06; q.lean = -0.25; q.l = [1.2 + kick * 0.7, 1.2 - kick * 0.7]; q.k = [-0.5, -0.5]; q.ls = [0.7, 0.7];
     q.to = [[-0.8, -0.35, -0.2], [0.75 + kick * 0.2, 0.9, -0.3]]; q.pole = d => [d, 0.2, 0.4];
   } else if (i === 6) {          /* a drum roll on the belly */
     const w = Math.sin(t * 17); q.lean = 0.18; q.head = -0.05 + Math.sin(t * 4) * 0.2; q.roll = Math.sin(t * 4) * 0.08; q.y = HIP_ + Math.abs(w) * 0.03;
@@ -371,14 +371,14 @@ function apeBody(who, s, dt) {
   const spring = (x, key, goal, soft) => { const stiff = 520 * soft, damp = 2 * 0.58 * Math.sqrt(520) * Math.sqrt(soft) * (soft < 1 ? 0.85 : 1); for (let i = 0; i < n; i++) { a.v[key] = (a.v[key] || 0) + ((goal - x) * stiff - (a.v[key] || 0) * damp) * h; x += a.v[key] * h; } return x; };
   const q = a.q;
   for (const key in want) {
-    if (key === 'beat' || key === 'fours' || key === 'to' || key === 'pole') continue;
+    if (key === 'beat' || key === 'fours' || key === 'to' || key === 'pole' || key === 'whirl') continue;          /* (turned directly, never sprung) */
     if (key === 'spin' || ((want.spin !== undefined || (s.emote && s.emote.i === 7)) && key === 'y')) { q[key] = want[key]; continue; }
     const soft = LOOSE[key] || 1;
     if (Array.isArray(want[key])) q[key] = q[key].map((x, i) => Array.isArray(x) ? x.map((y, j) => spring(y, key + i + j, want[key][i][j], soft)) : spring(x, key + i, want[key][i], soft));
     else q[key] = spring(q[key], key, want[key], soft);
   }
   const st = a.squash, wide = 1 / Math.sqrt(st), shove = who.push;
-  const root = M(move(s.x + shove[0], s.y + shove[1], s.z + shove[2]), ry(a.face), size(wide * S, st * S, wide * S), move(0, 0, 0), rz(q.roll), move(0, q.y + 0.34, -0.16), rx(q.spin || 0), move(0, -0.34, 0.16));
+  const root = M(move(s.x + shove[0], s.y + shove[1], s.z + shove[2]), ry(a.face + (want.whirl || 0)), size(wide * S, st * S, wide * S), move(0, 0, 0), rz(q.roll), move(0, q.y + 0.34, -0.16), rx(q.spin || 0), move(0, -0.34, 0.16));
   const hips = M(root, ry(-q.twist * 0.6), rx(q.lean * 0.4)), belly = M(root, ry(q.twist * 0.3), rx(q.lean)), chest = M(belly, move(0, 0.3, 0.02), ry(q.twist * 0.7), rx(q.bend), move(0, -0.3, -0.02));
   const head_ = M(chest, move(0, 0.72, -0.22), ry(q.headY), rx(q.head));
   C.put(set_.hips, hips); C.put(set_.torso, belly); C.put(set_.chest, chest); C.put(set_.head, head_);

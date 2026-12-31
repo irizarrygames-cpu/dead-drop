@@ -169,7 +169,8 @@ function rocks(G, dt) {
   const p = G.p;
   for (const q of way.traps) {
     if (q.gone > 0) { q.gone -= dt; continue; }
-    if (q.t === 0) { if (Math.abs(p.x - q.x) < 1.2 && Math.abs(p.z - q.z) < 1.2 && p.y < q.y - 1.5 && p.y > q.floor - 2 && G.state !== 'dead') { q.t = 0.001; q.hit = false; q.fall = 0; G.events.push('creak'); } continue; }
+    if (q.t === 0) { /* (nothing falls on you while you are at the camp you woke at) */
+      if (!(G.camp && Math.hypot(p.x - G.camp.x, p.y - G.camp.y, p.z - G.camp.z) < 3) && Math.abs(p.x - q.x) < 1.2 && Math.abs(p.z - q.z) < 1.2 && p.y < q.y - 1.5 && p.y > q.floor - 2 && G.state !== 'dead') { q.t = 0.001; q.hit = false; q.fall = 0; G.events.push('creak'); } continue; }
     q.t += dt; if (q.t < 0.8) continue;
     q.fall = 12 * (q.t - 0.8) * (q.t - 0.8);
     const tip = q.y - q.fall - 1;
@@ -306,7 +307,7 @@ function step(G, inp, dt) {
 /* somewhere you can be left standing: flat floor under you and all round you, with nothing deadly on it */
 function standAt(x, y, z) {
   const floor = (px, pz) => { if (sdf(px, y + 1.2, pz) < 0.3) return null; const t = cast(px, y + 1.2, pz, 0, -1, 0, 3); return t < 0 ? null : y + 1.2 - t; };
-  if (way && (way.crumbs.some(q => Math.hypot(q.x - x, q.z - z) < 3 && Math.abs(q.y - y) < 4) || way.traps.some(q => Math.hypot(q.x - x, q.z - z) < 2 && Math.abs((q.y === undefined ? y : q.y) - y) < 14))) return null;          /* (not on a floor that breaks, or under loose rock) */
+  if (way && (way.crumbs.some(q => Math.hypot(q.x - x, q.z - z) < 3 && Math.abs(q.y - y) < 4) || way.traps.some(q => Math.hypot(q.x - x, q.z - z) < 2 && (q.y === undefined || q.y > y - 3)))) return null;          /* (not on a floor that breaks, or under loose rock) */
   const h = floor(x, z); if (h === null || probe(x, h + 0.05, z).ny < 0.92 || (way && way.deadly(x, h + 0.3, z))) return null;
   for (const R_ of [0.7, 1.4]) for (let i = 0; i < 8; i++) { const px = x + Math.cos(i * 0.785) * R_, pz = z + Math.sin(i * 0.785) * R_, q = floor(px, pz); if (q !== null && (Math.abs(q - h) > R_ * 0.5 || (way && way.deadly(px, q + 0.3, pz)))) return null; if (q === null && R_ < 1) return null; }
   return h;
@@ -340,10 +341,11 @@ function springs(r) {
   }
   if (r._springs) return r._springs;
   const list = r._springs = [];
-  for (let n = 0; n < 60 && list.length < 3; n++) {
+  for (let n = 0; n < 90 && list.length < 3; n++) {
     const [x, z] = r.at((hash(r.i, n, 41) - 0.5) * 1.5 * r.rx, (hash(r.i, n, 42) - 0.5) * 1.5 * r.rz), top = r.L + 7, t = sdf(x, top, z) > 0.5 ? cast(x, top, z, 0, -1, 0, 14) : -1;
     if (t < 0) continue; const y = top - t;
-    if (y < way.water(x, y + 1, z) + 0.3 || probe(x, y + 0.05, z).ny < 0.85 || [1.2, 2.4, 3.6].some(h => sdf(x, y + h, z) < 0.9) || way.deadly(x, y + 0.3, z) || list.some(q => Math.hypot(q.x - x, q.z - z) < 8)) continue;
+    if (y < way.water(x, y + 1, z) + 0.3 || probe(x, y + 0.05, z).ny < 0.85 || [1.2, 2.4, 3.6].some(h => sdf(x, y + h, z) < 0.9) || way.deadly(x, y + 0.3, z) || way.fires.some(f => Math.hypot(f.x - x, f.z - z) < 7 && Math.abs(f.y - y) < 6) || way.crumbs.some(q => Math.hypot(q.x - x, q.z - z) < 5 && Math.abs(q.y - y) < 6) ||
+      [3, 5.5, 7].some(R_ => [0, 1, 2, 3, 4, 5, 6, 7].some(i => { const px = x + Math.cos(i * 0.785) * R_, pz = z + Math.sin(i * 0.785) * R_; if (way.deadly(px, y + 0.3, pz) || way.deadly(px, y - 1.5, pz)) return true; return R_ < 4 && sdf(px, y + 0.5, pz) > 0.3 && cast(px, y + 0.5, pz, 0, -1, 0, 5) < 0; })) || list.some(q => Math.hypot(q.x - x, q.z - z) < 8)) continue;
     list.push({ x, y, z, hit: -9 });
   }
   return list;
@@ -351,7 +353,7 @@ function springs(r) {
 function bounce(G) {
   const p = G.p, v = G.v; if (G.state !== 'air' || v.y > -1) return;
   const r = way && way.roomAt(p.x, p.y, p.z); if (way && !r) return;
-  for (const q of springs(r)) if (p.y < q.y + 0.75 && p.y > q.y - 0.1 && Math.hypot(p.x - q.x, p.z - q.z) < 1.05) { q.hit = G.t; v.y = G.pound ? 17 : 13.5; G.pound = false; p.y = q.y + 0.75; G.brace = -9; G.coyote = 0; G.events.push('boing'); return; }
+  for (const q of springs(r)) if (p.y < q.y + 0.75 && p.y > q.y - 0.1 && Math.hypot(p.x - q.x, p.z - q.z) < 1.05) { q.hit = G.t; G.sprung = q.y; v.y = G.pound ? 17 : 13.5; G.pound = false; p.y = q.y + 0.75; G.brace = -9; G.coyote = 0; G.events.push('boing'); return; }
 }
 function sub(G, inp, dt, jumpHit, grabHit) {
   const p = G.p, v = G.v; G.t += dt; G.noGrab -= dt;
@@ -473,7 +475,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (jumpHit && !grounded) G.brace = G.t;
   /* GROUND POUND: crouch in mid air and you slam down fists first. It never saves you from a long fall */
   if (grounded || wading) G.pound = false;
-  else if (inp.crouch && !G.crouched && !G.pound && v.y < 4 && !G.hurt && cast(p.x, p.y, p.z, 0, -1, 0, 1.1) < 0) { G.pound = true; v.y = Math.min(v.y, -13); v.x *= 0.25; v.z *= 0.25; G.events.push('pound'); }
+  else if (inp.crouch && !G.crouched && !G.pound && v.y < 4 && !G.hurt && cast(p.x, p.y, p.z, 0, -1, 0, 1.1) < 0) { G.pound = true; G.poundY = p.y; G.poundV = Math.min(0, v.y); v.y = Math.min(v.y, -13); v.x *= 0.25; v.z *= 0.25; G.events.push('pound'); }
   if (!grounded && inp.jump && v.y < -5 && G.noGrab <= 0 && !G.hurt && G.stamina > 0.05) { const t = nearRope(G); if (t) { G.state = 'rope'; G.rope.at = G.near; G.rope.len = t; G.rope.dx = 0; G.rope.dy = -1; G.rope.dz = 0; G.rope.vx = G.rope.vz = 0; v.y = 0; G.events.push('grab'); return; } }
   /* crouch, or slide on your bottom if you were running */
   if (inp.crouch && !G.crouched && grounded && Math.hypot(v.x, v.z) > 5) { G.slide = 0.3; const l = Math.hypot(v.x, v.z); v.x *= 9 / l; v.z *= 9 / l; G.events.push('slide'); }
@@ -502,12 +504,13 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (c.ground && v.y <= 0.5) {
     /* press jump just before you land and your round bottom takes it: you bounce, and it hurts far less */
     const slammed = G.pound; if (G.pound) { G.pound = false; G.events.push('slam'); }
-    const braced = !grounded && G.t - (G.brace || -9) < 0.3, hit = -fallSpeed * (braced ? 0.68 : 1);
+    const natural = slammed ? -Math.sqrt(G.poundV * G.poundV + 38 * Math.max(0, G.poundY - p.y)) : fallSpeed, felt = G.sprung !== undefined && p.y > G.sprung - 2 ? 0 : Math.max(fallSpeed, natural);
+    const braced = !grounded && G.t - (G.brace || -9) < 0.3, hit = -felt * (braced ? 0.68 : 1); G.sprung = undefined;
     if (braced && fallSpeed < -9) { G.brace = -9; G.events.push('boing'); }
     if (way && !grounded && hit > 24) { G.events.push('splat'); die(G); return; }          /* nobody gets up from that */
     if (way && !grounded && hit > 15) { knock(G, hit > 20 ? 2 : 1); G.events.push('splat'); G.state = 'walk'; v.x *= 0.3; v.z *= 0.3; v.y = -1.5; if (braced && !G.hurt) { G.state = 'air'; v.y = 4.5; } return; }
     if (braced && fallSpeed < -9) { G.state = 'air'; v.y = Math.min(6, -fallSpeed * 0.3); return; }
-    if (!grounded && fallSpeed < -14 && !(slammed && fallSpeed > -17)) { G.state = 'down';          /* (you meant to hit the ground: you land on your fists) */ G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
+    if (!grounded && felt < -14) { G.state = 'down'; G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
     else { if (!grounded && fallSpeed < -9) G.events.push('land'); G.state = 'walk';
       if (!grounded && fallSpeed >= -9 && G.t - (G.brace || -9) < 0.12) { G.brace = -9; G.state = 'air'; v.y = 7.4 * (0.6 + 0.4 * load); G.events.push('jump'); return; } }
     v.y = -1.5;
