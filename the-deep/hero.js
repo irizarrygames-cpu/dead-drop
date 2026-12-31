@@ -1,7 +1,7 @@
 'use strict';
 /* The Deep: the explorers. One soft, boneless blob of a creature in a single colour with a few spots: no clothes, no
    pack, nothing to poke through anything else. Arms and legs grow out of it and bend like dough, it squashes when it
-   lands and stretches when it leaps, and the little lamp on its head shows how many knocks it can still take. */
+   lands and stretches when it leaps, and the three lights on its top hat show how many knocks it can still take. */
 (function (root) {
 root.DeepHero = function (K, moves) {
 const { probe, ball, part, draw, stream, M, size, move, rx, ry, rz, norm, cross, sub, clamp, mix, smooth, corner } = K;
@@ -95,7 +95,15 @@ function targets(s) {
 const eye = part(o => ball(o, [0, 0, 0], [0.07, 0.092, 0.036], W, [1.2, 1.2, 1.2], 0.35, 22, 16));
 const pupil = part(o => { ball(o, [0, 0, 0], [0.043, 0.058, 0.016], IRIS, null, 0.1, 16, 12); ball(o, [-0.012, 0.022, -0.014], [0.015, 0.018, 0.008], W, [1.3, 1.3, 1.3], 0.8, 10, 8); });
 const cheek = part(o => ball(o, [0, 0, 0], [0.042, 0.026, 0.014], BLUSH, null, 0.15, 14, 10));
-const lash = [-1, 1];
+/* a round slab with flat ends, from height a to height b */
+function drum(out, a, b, r0, r1, col) {
+  const at_ = (y, r, i) => { const q = i / 28 * 6.2832; return [Math.cos(q) * r, y, Math.sin(q) * r]; }, out_ = i => { const q = i / 28 * 6.2832; return [Math.cos(q), 0, Math.sin(q)]; };
+  for (let i = 0; i < 28; i++) {
+    const p = [at_(a, r0, i), at_(a, r0, i + 1), at_(b, r1, i + 1), at_(b, r1, i)], n = [out_(i), out_(i + 1), out_(i + 1), out_(i)];
+    for (const k of [0, 2, 1, 0, 3, 2]) corner(out, p[k], n[k], col, W, 0);
+    for (const [y, r, up] of [[b, r1, 1], [a, r0, -1]]) { const t = [[0, y, 0], at_(y, r, i), at_(y, r, i + 1)]; for (const k of up > 0 ? [0, 2, 1] : [0, 1, 2]) corner(out, t[k], [0, up, 0], col, W, 0); }
+  }
+}
 const MOUTHS = {
   smile: part(o => { for (let i = 0; i < 9; i++) { const t = i / 8 * 2 - 1; ball(o, [t * 0.052, -0.018 * (1 - t * t), t * t * 0.012], [0.012, 0.012, 0.01], BLACK, null, 0, 8, 6); } }),
   open: part(o => { ball(o, [0, -0.012, 0.004], [0.038, 0.047, 0.016], BLACK, null, 0, 16, 12); ball(o, [0, -0.038, -0.008], [0.022, 0.016, 0.01], [0.95, 0.35, 0.4], null, 0, 10, 8); }),
@@ -106,9 +114,11 @@ const sets = COLOURS.map(([BODY, SHADE, SPOT]) => ({
   BODY, SHADE, SPOT, look: [BODY, SHADE, BODY],
   lid: part(o => ball(o, [0, 0, 0], [0.077, 0.1, 0.042], BODY, null, 0, 18, 14)),
   brow: part(o => K.tube(o, [-0.036, -0.004, 0.006], [0.036, 0.004, 0.002], 0.013, 0.01, SHADE.map(c => c * 0.62), null, 0, 8)),
-  stalk: part(o => { let prev = [0, 0, 0]; for (let i = 1; i <= 7; i++) { const t = i / 7, p = [0, Math.sin(t * 2.2) * 0.2, t * t * 0.16 - t * 0.02]; K.tube(o, prev, p, 0.022 - t * 0.008, 0.022 - (i + 1) / 7 * 0.008, SHADE, null, 0, 7); prev = p; } }),
-  bulb: part(o => ball(o, [0, 0, 0], [0.062, 0.068, 0.062], [1, 0.95, 0.55], [1.3, 1.3, 1.3], 1, 16, 12)),
-  off: part(o => ball(o, [0, 0, 0], [0.05, 0.055, 0.05], [0.3, 0.26, 0.34], null, 0, 12, 9))
+  /* a tall top hat: brim, straight crown, flat lid and a bright band */
+  hat: part(o => { const felt = [0.17, 0.11, 0.22];
+    drum(o, -0.016, 0.014, 0.285, 0.285, felt); drum(o, 0.014, 0.265, 0.172, 0.19, felt); drum(o, 0.014, 0.088, 0.181, 0.186, SPOT); }),
+  bulb: part(o => ball(o, [0, 0, 0], [0.031, 0.031, 0.022], [1, 0.95, 0.55], [1.3, 1.3, 1.3], 1, 12, 9)),
+  off: part(o => ball(o, [0, 0, 0], [0.026, 0.026, 0.018], [0.34, 0.3, 0.38], null, 0, 10, 8))
 }));
 /* everything about one person's body that carries over from frame to frame */
 const person = colour => ({ push: [0, 0, 0], colour, blink: 2, look: [0, 0], lookV: [0, 0], bounce: 0, bounceV: 0, lastY: 0, vy: 0, pose: null, charge: 0, fling: 0, wob: 0, flop: [{}, {}] });
@@ -276,12 +286,12 @@ function drawPerson(who, s, dt) {
     draw(cheek, M(hm, move(x * 0.135, 0.245, -0.158), ry(x * -0.72), size(0.85)));
   }
   draw(MOUTHS[q.mouth], M(hm, move(0, q.mouth === 'open' ? 0.19 : 0.202, q.mouth === 'open' ? -0.2 : -0.208)));
-  /* the lamp on its stalk: three beads and a bulb for the knocks it can still take */
+  /* a top hat, with three little lights on the band for the knocks it can still take */
   const lamps = s.lamps === undefined ? 3 : s.lamps;
-  const sm = M(hm, move(0, 0.485, 0.02), rz(who.bounce * 2.4 + Math.sin(s.t * 2.1) * 0.08), rx(clamp(-who.bounce * 1.6 + (s.f || 0) * 0.04, -0.5, 0.5)));
-  draw(set.stalk, sm);
+  const hat = M(hm, move(0, 0.458, 0.004), rz(-0.06 + who.bounce * 0.9 + Math.sin(s.t * 2.1) * 0.015), rx(clamp(0.07 - who.bounce * 0.7, -0.15, 0.25)));
+  draw(set.hat, hat);
   const flick = lamps === 1 && Math.sin(s.t * 23) > 0.2;
-  draw(lamps > 0 && !flick ? set.bulb : set.off, M(sm, move(0, 0.175, 0.135), size(lamps === 3 ? 1.15 : lamps === 2 ? 0.95 : 0.78)));
+  for (let i = 0; i < 3; i++) draw(i < lamps && !flick ? set.bulb : set.off, M(hat, ry((1 - i) * 0.42), move(0, 0.053, -0.19)));
   /* anything now inside rock shoves the whole body clear, a little at a time */
   if (!s.base && !s.grips) {
     const want_ = [0, 0, 0];
