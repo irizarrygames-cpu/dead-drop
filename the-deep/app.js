@@ -428,6 +428,22 @@ function buildBeam() {
 
 /* ---------- the explorer: round, bright and a bit silly ---------- */
 const part = build => { const o = []; build(o); return upload(o); };
+/* a thing with a black edge round it, the same as the chimps: a second, slightly fatter copy turned inside out, of
+   which only the far side shows. Flat paper-thin bits (leaves, fins) are left without one */
+function inked(edge) {
+  return build => {
+    const o = []; build(o); const mesh = upload(o), at_ = i => Math.round(o[i] * 500) + ',' + Math.round(o[i + 1] * 500) + ',' + Math.round(o[i + 2] * 500), sum = new Map(), out = [];
+    for (let i = 0; i < o.length; i += 13) { const k = at_(i), n = sum.get(k) || [0, 0, 0]; for (let c = 0; c < 3; c++) n[c] += o[i + 3 + c]; sum.set(k, n); }
+    for (let i = 0; i + 38 < o.length; i += 39) {
+      const v = [i, i + 13, i + 26], p = v.map(j => [o[j], o[j + 1], o[j + 2]]), fat = v.map(j => { const n = sum.get(at_(j)), l = Math.hypot(n[0], n[1], n[2]); return l < 0.4 ? null : [n[0] / l, n[1] / l, n[2] / l]; });
+      if (fat.some(n => !n) || o[i + 12] > 0.7) continue;
+      const g = cross(sub(p[1], p[0]), sub(p[2], p[0])), outward = g[0] * (o[i + 3] + o[i + 16] + o[i + 29]) + g[1] * (o[i + 4] + o[i + 17] + o[i + 30]) + g[2] * (o[i + 5] + o[i + 18] + o[i + 31]);
+      for (const k of outward < 0 ? [0, 1, 2] : [0, 2, 1]) corner(out, [p[k][0] + fat[k][0] * edge, p[k][1] + fat[k][1] * edge, p[k][2] + fat[k][2] * edge], [-fat[k][0], -fat[k][1], -fat[k][2]], [0.035, 0.02, 0.05], WHITE1, 1);
+    }
+    if (out.length) mesh.ink = upload(out);
+    return mesh;
+  };
+}
 const GLOVE = [0.95, 0.3, 0.2], CUFF = [1, 0.88, 0.55], SKIN = [0.93, 0.62, 0.43], JACKET = [1, 0.72, 0.1], TEAL = [0.1, 0.55, 0.6], DARK = [0.2, 0.17, 0.26], BOOT = [0.42, 0.22, 0.12], PACK = [0.9, 0.3, 0.22], HELM = [0.95, 0.27, 0.2], EYE = [1, 1, 1], BLACK = [0.05, 0.04, 0.08];
 const BODY = {
   rope: part(o => { tube(o, [0, 0, 0], [0, -1, 0], 0.055, 0.055, [0.8, 0.62, 0.34], null, 0, 8); }),
@@ -494,7 +510,7 @@ const bend = (amp, phase, big) => gl.uniform3f(solid.u('uBend'), amp, phase, big
 const queue = [];
 function carve() { const [i, k] = queue.shift(), data = rockChunk(i, k); if (data.length) world.push({ mesh: upload(data), box: boxed(data) }); }
 function build() {
-  kit = { culled, hide, kindOf, ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrapping: it.type === 'bandage' && items.eating > 0, wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
+  kit = { inked, culled, hide, kindOf, ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrapping: it.type === 'bandage' && items.eating > 0, wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
   kit.tint = () => hero ? hero.colours[Math.max(0, myColour())] : [1, 0.66, 0.1]; life = DeepLife(kit); kit.chimp = DeepChimp(kit); moves = DeepMoves(kit); kit.free = free; kit.ident = ident; hero = DeepHero(kit, moves); gear = DeepGear(kit); kit.life = life; meP = hero.person(0); budP = hero.person(1); guideP = hero.person(1); kit.gear = gear; garden = DeepGarden(kit); kit.garden = garden; view3 = DeepView(kit);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
@@ -723,7 +739,8 @@ function free(mesh) { gl.bindVertexArray(mesh.vao); const buf = gl.getVertexAttr
 function draw(mesh, model) {
   /* a mirrored thing (your right hand) winds the other way round: say so, or it is lit from the wrong side */
   const m = model; gl.frontFace(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0 ? gl.CW : gl.CCW);
-  gl.uniformMatrix4fv(solid.u('uModel'), false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); }
+  gl.uniformMatrix4fv(solid.u('uModel'), false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  if (mesh.ink) culled(() => { gl.bindVertexArray(mesh.ink.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.ink.count); }); }
 /* lying across your two palms, as you see it */
 const overhead = C => [C[12] - C[8] * 0.82 + C[4] * 0.46, C[13] - C[9] * 0.82 + C[5] * 0.46, C[14] - C[10] * 0.82 + C[6] * 0.46];
 /* the thing in your hands, as you see it */

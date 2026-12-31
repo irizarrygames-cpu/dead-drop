@@ -448,7 +448,8 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     if (way && !grounded && hit > 15) { knock(G, hit > 20 ? 2 : 1); G.events.push('splat'); G.state = 'walk'; v.x *= 0.3; v.z *= 0.3; v.y = -1.5; if (braced && !G.hurt) { G.state = 'air'; v.y = 4.5; } return; }
     if (braced && fallSpeed < -9) { G.state = 'air'; v.y = Math.min(6, -fallSpeed * 0.3); return; }
     if (!grounded && fallSpeed < -14) { G.state = 'down'; G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
-    else { if (!grounded && fallSpeed < -9) G.events.push('land'); G.state = 'walk'; }
+    else { if (!grounded && fallSpeed < -9) G.events.push('land'); G.state = 'walk';
+      if (!grounded && fallSpeed >= -9 && G.t - (G.brace || -9) < 0.12) { G.brace = -9; G.state = 'air'; v.y = 7.4 * (0.6 + 0.4 * load); G.events.push('jump'); return; } }
     v.y = -1.5;
   } else if (G.state === 'walk') {
     /* small dips are walked down, not fallen off */

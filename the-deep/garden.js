@@ -4,7 +4,7 @@
    of daylight) and filled with animals. Built a little at a time as you get near, and thrown away when you are past. */
 (function (root) {
 root.DeepGarden = function (K) {
-const { ball: ball_, tube: tube_, tri, part, upload, uploadPlants, strip, free, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, clamp, mix, smooth, rockColour, lightIn, life } = K;
+const { inked, ball: ball_, tube: tube_, tri, part, upload, uploadPlants, strip, free, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, clamp, mix, smooth, rockColour, lightIn, life } = K;
 const lean = n => Math.max(4, Math.round(n * 0.72));
 const ball = (o, at, rad, col, l, glow, seg, rows, lump) => ball_(o, at, rad, col, l, glow, lean(seg || 14), lean(rows || 10), lump);
 const tube = (o, a, b, r0, r1, col, l, glow, seg) => tube_(o, a, b, r0, r1, col, l, glow, lean(seg || 10));
@@ -287,15 +287,15 @@ function* things(z, out, flush, lit) {
 
 /* ---------- animals ---------- */
 const eyes = (o, x, y, zz, r) => { for (const s of [-1, 1]) { ball(o, [s * x, y, zz], [r, r, r], [1, 1, 0.92], W, 0.35, 10, 8); ball(o, [s * x * 1.02, y + r * 0.1, zz - r * 0.72], [r * 0.5, r * 0.62, r * 0.4], BLACK, W, 0, 8, 6); } };
-const FROG = part(o => { const G_ = [0.34, 0.74, 0.22], B = [0.95, 0.9, 0.55];
+const FROG = inked(0.011)(o => { const G_ = [0.34, 0.74, 0.22], B = [0.95, 0.9, 0.55];
   ball(o, [0, 0.11, 0], [0.13, 0.1, 0.17], G_, W, 0, 16, 12); ball(o, [0, 0.085, -0.045], [0.11, 0.07, 0.12], B, W, 0, 12, 10); ball(o, [0, 0.15, -0.14], [0.11, 0.075, 0.1], G_, W, 0, 14, 10); eyes(o, 0.06, 0.225, -0.155, 0.038);
   for (const s of [-1, 1]) { tube(o, [s * 0.09, 0.1, 0.07], [s * 0.21, 0.09, -0.01], 0.05, 0.035, G_, W, 0, 8); tube(o, [s * 0.21, 0.09, -0.01], [s * 0.19, 0.02, 0.14], 0.032, 0.022, G_, W, 0, 7); tube(o, [s * 0.08, 0.1, -0.11], [s * 0.13, 0.02, -0.17], 0.028, 0.018, G_, W, 0, 7);
     for (let k = -1; k < 2; k++) { tube(o, [s * 0.19, 0.02, 0.14], [s * (0.21 + k * 0.035), 0.01, 0.2], 0.012, 0.008, B, W, 0, 5); tube(o, [s * 0.13, 0.02, -0.17], [s * (0.14 + k * 0.03), 0.008, -0.22], 0.01, 0.007, B, W, 0, 5); } } });
-const CRAB = part(o => { const C = [0.95, 0.36, 0.2], D = [0.7, 0.22, 0.14];
+const CRAB = inked(0.01)(o => { const C = [0.95, 0.36, 0.2], D = [0.7, 0.22, 0.14];
   ball(o, [0, 0.1, 0], [0.16, 0.085, 0.11], C, W, 0, 18, 12, 0.1); eyes(o, 0.045, 0.21, -0.075, 0.028); for (const s of [-1, 1]) tube(o, [s * 0.045, 0.14, -0.07], [s * 0.045, 0.2, -0.075], 0.012, 0.012, D, W, 0, 6);
   for (const s of [-1, 1]) { tube(o, [s * 0.13, 0.11, -0.05], [s * 0.21, 0.13, -0.13], 0.03, 0.025, D, W, 0, 7); ball(o, [s * 0.22, 0.14, -0.16], [0.055, 0.045, 0.065], C, W, 0, 10, 8); ball(o, [s * 0.19, 0.17, -0.2], [0.022, 0.018, 0.045], C, W, 0, 8, 6); ball(o, [s * 0.25, 0.12, -0.21], [0.02, 0.016, 0.04], C, W, 0, 8, 6); } });
 const LEGS = part(o => { const D = [0.7, 0.22, 0.14]; for (const zz of [-0.03, 0.035, 0.095]) { tube(o, [0.12, 0.1, zz], [0.22, 0.13, zz + 0.015], 0.018, 0.015, D, W, 0, 6); tube(o, [0.22, 0.13, zz + 0.015], [0.27, 0.005, zz + 0.03], 0.015, 0.006, D, W, 0, 6); } });
-const SNAIL = part(o => { const SK = [0.75, 0.95, 0.85];
+const SNAIL = inked(0.01)(o => { const SK = [0.75, 0.95, 0.85];
   tube(o, [0, 0.03, -0.14], [0, 0.03, 0.12], 0.04, 0.025, SK, W, 0.3, 10); ball(o, [0, 0.11, 0.03], [0.09, 0.1, 0.1], [0.25, 0.85, 0.95], W, 0.55, 18, 14); ball(o, [0.05, 0.115, 0.03], [0.055, 0.065, 0.065], [0.95, 0.55, 1], W, 0.6, 14, 10); ball(o, [0.085, 0.12, 0.03], [0.028, 0.032, 0.032], [1, 0.95, 0.6], W, 0.8, 10, 8);
   for (const s of [-1, 1]) { tube(o, [s * 0.018, 0.05, -0.13], [s * 0.05, 0.13, -0.18], 0.008, 0.006, SK, W, 0.3, 5); ball(o, [s * 0.05, 0.135, -0.18], [0.016, 0.016, 0.016], BLACK, W, 0, 8, 6); } });
 const FLY = part(o => { tube(o, [0, 0, -0.04], [0, 0, 0.14], 0.016, 0.006, [0.25, 0.9, 0.85], W, 0.4, 8); ball(o, [0, 0, -0.055], [0.026, 0.024, 0.024], [0.2, 0.55, 0.7], W, 0, 10, 8); eyes(o, 0.018, 0.01, -0.068, 0.012); });

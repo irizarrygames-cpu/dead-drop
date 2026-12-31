@@ -3,7 +3,7 @@
    and the waterfall. */
 (function (root) {
 root.DeepLife = function (K) {
-const { SKY, G, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth } = K;
+const { SKY, G, ball, tube, tri, corner, part: plain_, inked, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth } = K;
 const W = [1, 1, 1], BLACK = [0.04, 0.03, 0.07], WHITE = [0.97, 0.98, 1];
 let seed = 41; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 /* a smooth curve through a list of rows of numbers, the first number being the position along it */
@@ -37,7 +37,8 @@ const skin = v => {
 };
 const onSkin = (z, q, out) => { const r = curve(HULL, z); return [Math.cos(q) * (r[1] + (out || 0)), r[3] + Math.sin(q) * (r[2] + (out || 0)), z]; };
 const tooth = (o, at, down, s) => { const a = [at[0] - s * 0.45, at[1], at[2]], b = [at[0] + s * 0.45, at[1], at[2]], c = [at[0], at[1], at[2] - s * 0.45], tip = [at[0], at[1] + down * s * 1.9, at[2] - s * 0.1]; for (const [p, q] of [[a, c], [c, b], [b, a]]) { tri(o, p, q, tip, WHITE, [1.35, 1.35, 1.35]); tri(o, q, p, tip, WHITE, [1.35, 1.35, 1.35]); } };
-const SHARK = part(o => {
+const part = plain_;
+const SHARK = inked(0.028)(o => {
   loft(o, HULL, 96, 48, v => (v.z < -1.12 && v.z > -1.92 && v.q < -0.55 ? INSIDE : skin(v)));
   /* gums and two rows of upper teeth round the mouth */
   for (const [row, s, inset] of [[0, 0.06, 0.006], [1, 0.04, -0.04]]) for (let i = 0; i <= 15; i++) {
@@ -65,7 +66,7 @@ const SHARK = part(o => {
 });
 /* the lower jaw, hinged at the back of the mouth: built round the hinge */
 const HINGE = [0, -0.13, -1.12];
-const JAW = part(o => {
+const JAW = inked(0.022)(o => {
   loft(o, [[-0.74, 0.02, 0.02, -0.03], [-0.62, 0.17, 0.07, -0.07], [-0.36, 0.29, 0.11, -0.12], [0.0, 0.34, 0.13, -0.12], [0.16, 0.2, 0.07, -0.1]], 34, 36, v => (v.q > 0.25 ? (v.q > 0.8 ? [0.8, 0.25, 0.3] : INSIDE) : BELLY));
   for (const [row, s] of [[0, 0.05], [1, 0.034]]) for (let i = 0; i <= 13; i++) { const t = i / 13 * 2 - 1, z = -0.69 + t * t * 0.55 + row * 0.07, at = [t * (0.27 - row * 0.05), -0.045 - Math.abs(t) * 0.02, z]; tooth(o, at, 1, s * 1.35 * (1 - Math.abs(t) * 0.3)); ball(o, [at[0], at[1] - 0.012, at[2] + 0.012], [0.022, 0.012, 0.02], GUM, W, 0, 8, 6); }
 });
@@ -84,7 +85,7 @@ function drawShark(dt, set, t) {
 }
 
 /* ---------- little fish in schools ---------- */
-const smallFish = (body, stripe) => part(o => {
+const smallFish = (body, stripe) => inked(0.007)(o => {
   loft(o, [[-0.17, 0.004, 0.006, 0], [-0.12, 0.028, 0.045, 0], [-0.03, 0.042, 0.075, 0], [0.07, 0.028, 0.048, 0], [0.13, 0.008, 0.017, 0]], 22, 18, v => (Math.abs(v.z + 0.055) < 0.014 || Math.abs(v.z - 0.035) < 0.014 ? stripe : v.q < -0.5 ? body.map(c => mix(c, 1, 0.55)) : body), 0.22);
   fin(o, [[0, 0.008, 0.12], [0, 0.075, 0.215], [0, 0, 0.175], [0, -0.075, 0.215], [0, -0.008, 0.12]], 0.006, stripe, 0.25);
   fin(o, [[0, 0.065, -0.06], [0, 0.125, 0.015], [0, 0.055, 0.05]], 0.004, body, 0.25);
@@ -116,7 +117,7 @@ const JELLY = col => part(o => {
 const jellyMesh = [JELLY([0.55, 0.9, 1]), JELLY([1, 0.6, 0.9])];
 const jellies = [[10, -5, -3], [13, -6.5, 6], [19, -3.5, -11], [8, -4, 9], [24, -5.5, -1], [16, -7, 1.5], [6.5, -3.6, -13]].map((p, i) => ({ p, i }));
 const WING = part(o => { fin(o, [[0.02, 0, -0.04], [0.14, 0.03, -0.09], [0.34, 0.02, -0.02], [0.27, 0, 0.04], [0.17, 0, 0.02], [0.12, 0, 0.09], [0.02, 0, 0.05]], 0.006, [0.28, 0.18, 0.36]); });
-const BATB = part(o => { ball(o, [0, 0, 0], [0.045, 0.05, 0.075], [0.24, 0.15, 0.3], W, 0, 14, 10); ball(o, [0, 0.025, -0.07], [0.038, 0.036, 0.036], [0.27, 0.17, 0.33], W, 0, 12, 10); for (const x of [-1, 1]) { tri(o, [x * 0.012, 0.05, -0.075], [x * 0.04, 0.05, -0.07], [x * 0.038, 0.105, -0.07], [0.2, 0.12, 0.26]); tri(o, [x * 0.04, 0.05, -0.07], [x * 0.012, 0.05, -0.075], [x * 0.038, 0.105, -0.07], [0.2, 0.12, 0.26]); ball(o, [x * 0.016, 0.033, -0.102], [0.008, 0.008, 0.006], [1, 0.85, 0.3], W, 1, 8, 6); } });
+const BATB = inked(0.008)(o => { ball(o, [0, 0, 0], [0.045, 0.05, 0.075], [0.24, 0.15, 0.3], W, 0, 14, 10); ball(o, [0, 0.025, -0.07], [0.038, 0.036, 0.036], [0.27, 0.17, 0.33], W, 0, 12, 10); for (const x of [-1, 1]) { tri(o, [x * 0.012, 0.05, -0.075], [x * 0.04, 0.05, -0.07], [x * 0.038, 0.105, -0.07], [0.2, 0.12, 0.26]); tri(o, [x * 0.04, 0.05, -0.07], [x * 0.012, 0.05, -0.075], [x * 0.038, 0.105, -0.07], [0.2, 0.12, 0.26]); ball(o, [x * 0.016, 0.033, -0.102], [0.008, 0.008, 0.006], [1, 0.85, 0.3], W, 1, 8, 6); } });
 function drawFlyers(set, t) {
   for (const j of jellies) {
     const beat = Math.sin(t * 2.1 + j.i * 1.7), y = j.p[1] + Math.sin(t * 0.35 + j.i) * 0.9 + Math.max(0, beat) * 0.08;

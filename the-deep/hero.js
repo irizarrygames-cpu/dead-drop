@@ -271,6 +271,91 @@ function using(s, q, t) {
   else if (a.name === 'toss') { const up = smooth(u * 2), over = smooth((u - 0.5) * 2); for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; set_(i, [d * 0.22, -0.1 + up * 0.85 - over * 0.3, -0.3 - over * 0.35], [0, 1, -0.3], 0.2); } q.lean += up * 0.2 - over * 0.45; }
   else if (a.name === 'open') { for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; set_(i, [d * 0.24, -0.15 + w * 0.55, -0.46], [0, 0.3, -1], 0.3); } q.lean -= 0.3 * (1 - u) * w; q.mouth = 'open'; }
 }
+/* ---------- the way the chimps move in Banana Bandits: a bounding knuckle gallop, fidgets when you stand, a proper
+   leap and fall, and a one-knee slide. Joints are swung and then sprung, so everything carries on a little ---------- */
+const HIP_ = 0.6, lerp_ = (a, b, k) => a + (b - a) * k;
+function apePose(a, s, t) {
+  const q = { y: HIP_, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], headY: 0, twist: 0, bend: 0, roll: 0, w: [0, 0], an: [0, 0], ls: [0.12, 0.12], long: [1, 1], leg: [1, 1] };
+  const speed = a.speed;
+  if (s.mode === 'slide') {
+    const w = Math.sin(t * 8) * 0.07;
+    q.y = 0.34; q.lean = 0.24; q.head = -0.12; q.twist = 0.28; q.headY = -0.22; q.l = [0.35, 1.5]; q.k = [-2.05, -0.06]; q.leg = [1.05, 1.6]; q.ls = [0.3, 0.1];
+    q.a = [[-0.75 + w, 0.85], [0.45 - w, 1.55]]; q.e = [0.25, 0.35]; q.long = [1.12, 1.1]; q.bend = 0.08; q.w = [-0.9, -0.2]; q.an = [1.3, -0.35];
+  } else if (s.mode === 'air') {
+    if (s.vy > 0) { const up = clamp(s.vy / 12, 0, 1); q.lean = -0.25 - up * 0.3; q.head = 0.35; q.twist = 0.18 * up; q.a = [[2.3 + up * 0.7, 0.45], [1.5 + up * 0.4, 0.8]]; q.e = [0.25, 0.8]; q.l = [1.5, 0.15]; q.k = [-1.9, -0.6]; q.bend = 0.28; q.w = [-0.7, -0.4]; q.an = [0.9, 0.5]; }
+    else { q.lean = -0.45; q.a = [[1.6 + Math.sin(t * 16) * 0.25, 1.2], [1.6 - Math.sin(t * 16) * 0.25, 1.2]]; q.e = [0.35, 0.35]; q.l = [0.7, 0.9]; q.k = [-1, -1.2]; q.bend = -0.25; q.w = [Math.sin(t * 18) * 0.7, -Math.sin(t * 18) * 0.7]; q.an = [-0.45, -0.2]; }
+  } else if (speed > 0.6) {
+    const p = a.stride, sn = Math.sin(p), c = Math.cos(p), k = clamp(speed / 4.1, 0, 1), fast = clamp((speed - 4.1) / 2.5, 0, 1), c2 = Math.cos(p - 0.4), s2 = Math.sin(p - 0.4);
+    q.lean = -0.18 - k * 0.3 - fast * 0.37 + c * 0.09 * k; q.head = 0.14 + k * 0.3 + fast * 0.2 - c * 0.07; q.y = HIP_ - 0.04 + (0.5 + 0.5 * sn) * 0.13 * k;
+    q.twist = Math.sin(p - 0.2) * (0.09 + 0.13 * fast) * k; q.roll = c * (0.04 + 0.06 * fast) * k + a.bank * 0.28; q.headY = -q.twist * 0.8;
+    q.a = [[0.4 + 0.2 * fast + sn * (0.85 + 0.55 * fast) * k, 0.16 + Math.max(0, c) * 0.22 * fast], [0.4 + 0.2 * fast + s2 * (0.85 + 0.55 * fast) * k, 0.16 + Math.max(0, c2) * 0.22 * fast]];
+    q.e = [0.15 + Math.max(0, c) * 0.8, 0.15 + Math.max(0, c2) * 0.8];
+    q.l = [0.5 - sn * 0.95 * k, 0.5 - Math.sin(p - 0.35) * 0.95 * k]; q.k = [-0.65 - Math.max(0, -c) * 1.1, -0.65 - Math.max(0, -c) * 1.1];
+    q.bend = Math.sin(p + 0.9) * 0.24 * k; q.w = [Math.sin(p - 1.3) * 0.85 * k, Math.sin(p - 1.7) * 0.85 * k]; q.an = [-Math.sin(p - 0.9) * 0.75 * k, -Math.sin(p - 1.25) * 0.75 * k];
+  } else {
+    const breath = Math.sin(t * 2.6), idle = a.idle, cycle = idle % 7, k = (cycle - 3) / 0.34, fidget = Math.floor(idle / 7) % 4;
+    q.y += breath * 0.022; q.lean += breath * 0.035; q.a = [[0.34 + breath * 0.04, 0.16 + breath * 0.04], [0.34 + breath * 0.04, 0.16 + breath * 0.04]];
+    q.headY = Math.sin(idle * 0.9) * 0.45 * clamp(idle - 0.8, 0, 1); q.head += Math.sin(idle * 1.7) * 0.07; q.bend = breath * 0.06; q.w = [Math.sin(t * 2.6 - 1) * 0.16, Math.sin(t * 2.6 - 1.4) * 0.16];
+    if (idle > 3 && k >= 0 && k < 4) {
+      const e = Math.min(1, Math.sin(k / 4 * Math.PI) * 2), to = (x, y) => x + (y - x) * e;
+      if (fidget === 1) { q.a[1] = [to(q.a[1][0], 2.75), to(q.a[1][1], 0.45)]; q.e[1] = to(q.e[1], 1.9 + Math.sin(t * 24) * 0.3); q.head = to(q.head, 0.05); q.headY = to(q.headY, 0.25); q.roll = 0.09 * e; }
+      else if (fidget === 2) { q.a = q.a.map(([x, y]) => [to(x, 2.9), to(y, 0.95)]); q.e = [to(q.e[0], 0.5), to(q.e[1], 0.5)]; q.lean = to(q.lean, 0.22); q.head = to(q.head, 0.85); q.headY = to(q.headY, 0); q.y += 0.07 * e; }
+      else if (fidget === 3) { q.a[1] = [to(q.a[1][0], -0.75), to(q.a[1][1], 0.2)]; q.e[1] = to(q.e[1], 1.15 + Math.sin(t * 22) * 0.28); q.twist = 0.3 * e; q.headY = to(q.headY, -0.75); q.lean = to(q.lean, -0.5); }
+      else {          /* boom boom boom boom: the chest pound */
+        const f = k % 1, jolt = f > 0.6 ? 1 - (f - 0.6) / 0.4 : 0; q.y = HIP_ + 0.09 - jolt * 0.04; q.lean = 0.16 + jolt * 0.04; q.head = 0.45 + jolt * 0.08; q.headY = 0; q.twist = (Math.floor(k) % 2 ? 1 : -1) * jolt * 0.1; q.beat = k;
+      }
+    }
+  }
+  return q;
+}
+function apeBody(who, s, dt) {
+  const C = K.chimp, set_ = C.get(who.colour), S = 0.74, t = s.t + who.colour * 1.7;
+  const a = who.ape || (who.ape = { x: s.x, z: s.z, speed: 0, stride: 0, idle: 0, face: s.face, bank: 0, q: null, v: {}, air: false, fall: 0, squash: 1, sv: 0 });
+  const step_ = dt > 0 ? Math.hypot(s.x - a.x, s.z - a.z) / dt : 0, fx = -Math.sin(s.face), fz = -Math.cos(s.face), ahead = (s.x - a.x) * fx + (s.z - a.z) * fz;
+  if (step_ < 30) a.speed += (step_ - a.speed) * (1 - Math.exp(-14 * dt)); a.x = s.x; a.z = s.z;
+  a.stride += (ahead < -0.002 ? -1 : 1) * a.speed * dt * (a.speed > 4.6 ? 1.75 : 2.3);
+  a.idle = a.speed > 0.5 || s.mode !== 'walk' ? 0 : a.idle + dt;
+  const turned = Math.atan2(Math.sin(s.face - a.face), Math.cos(s.face - a.face)); a.face += turned * (1 - Math.exp(-16 * dt));
+  a.bank += (clamp(turned * 2.5, -1, 1) * clamp(a.speed / 5, 0, 1) - a.bank) * (1 - Math.exp(-9 * dt));
+  /* squash on landing, stretch as you fly */
+  if (s.mode === 'air') a.fall = Math.max(0, -(s.vy || 0)); else if (a.fall > 4) { a.squash = Math.max(0.68, 1 - a.fall * 0.022); a.sv = 0; a.fall = 0; }
+  const tall = s.mode === 'air' ? clamp(1 + Math.abs(s.vy || 0) * 0.011, 1, 1.2) : 1;
+  const want = apePose(a, s, t), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+  for (let i = 0; i < n; i++) { a.sv += ((tall - a.squash) * 320 - a.sv * 15) * h; a.squash = clamp(a.squash + a.sv * h, 0.6, 1.3); }
+  if (!a.q) a.q = JSON.parse(JSON.stringify(want));
+  const LOOSE = { e: 0.55, k: 0.6, w: 0.34, an: 0.36, head: 0.5, headY: 0.5, bend: 0.6, twist: 0.7 };
+  const spring = (x, key, goal, soft) => { const stiff = 520 * soft, damp = 2 * 0.58 * Math.sqrt(520) * Math.sqrt(soft) * (soft < 1 ? 0.85 : 1); for (let i = 0; i < n; i++) { a.v[key] = (a.v[key] || 0) + ((goal - x) * stiff - (a.v[key] || 0) * damp) * h; x += a.v[key] * h; } return x; };
+  const q = a.q;
+  for (const key in want) {
+    if (key === 'beat') continue;
+    const soft = LOOSE[key] || 1;
+    if (Array.isArray(want[key])) q[key] = q[key].map((x, i) => Array.isArray(x) ? x.map((y, j) => spring(y, key + i + j, want[key][i][j], soft)) : spring(x, key + i, want[key][i], soft));
+    else q[key] = spring(q[key], key, want[key], soft);
+  }
+  const st = a.squash, wide = 1 / Math.sqrt(st), shove = who.push;
+  const root = M(move(s.x + shove[0], s.y + shove[1], s.z + shove[2]), ry(a.face), size(wide * S, st * S, wide * S), move(0, 0, 0), rz(q.roll), move(0, q.y, 0));
+  const hips = M(root, ry(-q.twist * 0.6), rx(q.lean * 0.4)), belly = M(root, ry(q.twist * 0.3), rx(q.lean)), chest = M(belly, move(0, 0.3, 0.02), ry(q.twist * 0.7), rx(q.bend), move(0, -0.3, -0.02));
+  const head_ = M(chest, move(0, 0.72, -0.22), ry(q.headY), rx(q.head));
+  C.put(set_.hips, hips); C.put(set_.torso, belly); C.put(set_.chest, chest); C.put(set_.head, head_);
+  const wrists = [], ankles = [], mitts = [];
+  for (let i = 0; i < 2; i++) {
+    const d = i ? 1 : -1;
+    if (want.beat !== undefined) {          /* fists landing on the chest, one then the other */
+      const strike = Math.floor(want.beat), f = want.beat - strike, hit = f < 0.6 ? Math.pow(f / 0.6, 3) : 1 - (f - 0.6) / 0.4 * 0.75, k = strike % 2 === i ? hit : 0.2;
+      const from = at(chest, d * 0.56, 0.6, -0.04), to = at(chest, d * lerp_(0.42, 0.16, k), lerp_(0.62, 0.4, k), lerp_(-0.86, -0.47, k));
+      const [elbow, end] = moves.reach(from, to, 0.42 * S, 0.4 * S, dir(chest, d, -0.5, 0.05));
+      C.bone(set_.upper, from, elbow, 0.42, [0, 0, 1], S); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], S); C.fist(set_, end, dir(chest, -d * 0.7, 0, 0.7), dir(chest, 0, 0, -1), d, S); wrists.push(end);
+    } else {
+      const sh = M(chest, move(d * 0.56, 0.6, -0.04), rz(d * q.a[i][1]), rx(q.a[i][0]), size(1, q.long[i], 1)), fore = M(sh, move(0, -0.42, 0), rx(q.e[i])), hand = M(fore, move(0, -0.38, 0), rx(q.w[i]));
+      C.put(set_.upper, sh); C.put(set_.fore, fore); C.put(set_.hand, hand); wrists.push(at(hand, 0, -0.1, 0));
+    }
+    const hip = M(root, move(d * 0.21, -0.04, 0.05), rz(d * q.ls[i]), rx(q.l[i]), size(1, q.leg[i], 1)), shin = M(hip, move(0, -0.22, 0), rx(q.k[i])), foot = M(shin, move(0, -0.2, 0), rx(q.an[i]));
+    C.put(set_.thigh, hip); C.put(set_.shin, shin); C.put(set_.foot, foot); ankles.push(at(foot, 0, 0, 0));
+  }
+  who.pose = null;
+  return { head_, chest, hips, wrists, ankles };
+}
+
 /* s: where they are and what they are doing. Returns where a held thing should be drawn */
 function drawPerson(who, s, dt) {
   const set = sets[who.colour], q = targets(s);
@@ -295,47 +380,55 @@ function drawPerson(who, s, dt) {
   const sway = s.mode === 'walk' && s.k < 0.1 ? Math.sin(s.t * 0.9 + who.colour * 2) : 0;
   const chest = M(hips, ry(twist + sway * 0.05), move(0, -0.02, 0), rz(sway * 0.035));
   const hm = M(chest, move(0, 0.29, -0.012), ry(clamp(turn - twist * 0.5, -0.5, 0.5)), rx(head * 0.6), rz(Math.sin(s.t * 1.7) * 0.03 + who.bounce * 0.9), size(BIG));
+  let head_, J;
+  const busy = s.hold || s.grips || s.base || s.wrap > 0 || s.wave || s.cheer || (s.act && LASTS[s.act.name] && s.act.t < LASTS[s.act.name]);
+  if (!busy && (s.mode === 'walk' || s.mode === 'air' || s.mode === 'slide')) {
+    const b = apeBody(who, s, dt);
+    head_ = b.head_; J = who.j = { head: at(head_, 0, 0.17, 0), chest: at(b.chest, 0, 0.36, 0), hips: at(b.hips, 0, 0, 0), pack: at(b.chest, 0, 0.3, 0.3), wrists: b.wrists, ankles: b.ankles };
+  } else {
+    who.ape = null;
   const out = [], C = K.chimp, set_ = C.get(who.colour), BIG_ = 0.74, breath = 1 + Math.sin(s.t * 2.3 + who.colour) * (s.tired ? 0.05 : 0.018);
-  C.put(set_.hips, M(hips, size(BIG_, BIG_, BIG_))); C.put(set_.torso, M(hips, size(BIG_ * fat, BIG_, BIG_ * fat * breath)));
-  C.put(set_.chest, M(chest, size(BIG_ * fat, BIG_, BIG_ * fat * breath)));
-  const head_ = M(chest, move(0, 0.72 * BIG_, -0.22 * BIG_), ry(clamp(turn - twist * 0.5, -0.6, 0.6)), rx(head * 0.6), rz(Math.sin(s.t * 1.7) * 0.03 + who.bounce * 0.9), size(BIG_));
-  C.put(set_.head, head_);
-  const J = who.j = { head: at(head_, 0, 0.17, 0), chest: at(chest, 0, 0.36, 0), hips: at(hips, 0, 0, 0), pack: at(chest, 0, 0.3, 0.3), wrists: [], ankles: [] };
-  const mitts = [];
-  const free_ = !s.grips && !s.hold && s.mode !== 'rope' && !(s.wrap > 0);
-  for (let i = 0; i < 2; i++) {
-    const d = i ? 1 : -1, h = hands[i];
-    /* a chimp's shoulders are broad and its arms long, so a swinging hand is carried further out */
-    let wrist = free_ ? at(chest, d * 0.41 + (h.p[0] - d * 0.245) * 1.2, 0.44 + (h.p[1] - 0.26) * 1.15, h.p[2] * 1.2) : at(chest, h.p[0], h.p[1] + 0.02, h.p[2]);
-    let fingers = dir(chest, h.f[0], h.f[1], h.f[2]), back = dir(chest, h.b[0], h.b[1], h.b[2]), curl = h.curl, pole = dir(chest, h.pole[0], h.pole[1], h.pole[2]);
-    if (s.grips) { const g = s.grips[i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; wrist = [g.cur[0] + nn[0] * 0.08, g.cur[1] - 0.1, g.cur[2] + nn[2] * 0.08]; fingers = [-nn[0] * 0.4, 1, -nn[2] * 0.4]; back = nn; curl = g.t < 1 ? 0 : 0.65; pole = [tt[0] * d + nn[0] * 0.5, -0.6, tt[2] * d + nn[2] * 0.5]; }
-    /* floppy: the hands trail after the body and swing on past */
-    if (free_ && s.mode !== 'swim' && !s.wave) {
-      const f_ = who.flop[i];
-      if (!f_.p || Math.hypot(f_.p[0] - wrist[0], f_.p[1] - wrist[1], f_.p[2] - wrist[2]) > 0.9) { f_.p = wrist.slice(); f_.v = [0, 0, 0]; }
-      for (let k = 0, h_ = Math.min(dt, 0.05) / 3; k < 3; k++) for (let c = 0; c < 3; c++) { f_.v[c] += ((wrist[c] - f_.p[c]) * 190 - f_.v[c] * 13) * h_; f_.p[c] += f_.v[c] * h_; }
-      const off = [0, 1, 2].map(c => f_.p[c] - wrist[c]), far = Math.hypot(...off), keep = far > 0.2 ? 0.2 / far : 1;
-      wrist = wrist.map((v, c) => v + off[c] * keep);
-    } else who.flop[i].p = null;
-    const shoulder = at(chest, d * 0.4, 0.44, -0.03), shaped = s.mode === 'rope' ? moves.gripGlove(0.05 / 1.42, set_.tan) : i === 1 && q.holdHand && s.hold && s.hold.grip ? moves.gripGlove(s.hold.wrap / 1.42, set_.tan) : null;
-    const [elbow, end] = moves.reach(shoulder, wrist, 0.31, 0.3, pole);
-    C.bone(set_.upper, shoulder, elbow, 0.42, [0, 0, 1], BIG_ * 0.82); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], BIG_ * 0.82);
-    J.wrists.push(end);
-    mitts.push({ wrist: end, fingers, back, d, curl, shaped });
+    C.put(set_.hips, M(hips, size(BIG_, BIG_, BIG_))); C.put(set_.torso, M(hips, size(BIG_ * fat, BIG_, BIG_ * fat * breath)));
+    C.put(set_.chest, M(chest, size(BIG_ * fat, BIG_, BIG_ * fat * breath)));
+    head_ = M(chest, move(0, 0.72 * BIG_, -0.22 * BIG_), ry(clamp(turn - twist * 0.5, -0.6, 0.6)), rx(head * 0.6), rz(Math.sin(s.t * 1.7) * 0.03 + who.bounce * 0.9), size(BIG_));
+    C.put(set_.head, head_);
+    J = who.j = { head: at(head_, 0, 0.17, 0), chest: at(chest, 0, 0.36, 0), hips: at(hips, 0, 0, 0), pack: at(chest, 0, 0.3, 0.3), wrists: [], ankles: [] };
+    const mitts = [];
+    const free_ = !s.grips && !s.hold && s.mode !== 'rope' && !(s.wrap > 0);
+    for (let i = 0; i < 2; i++) {
+      const d = i ? 1 : -1, h = hands[i];
+      /* a chimp's shoulders are broad and its arms long, so a swinging hand is carried further out */
+      let wrist = free_ ? at(chest, d * 0.41 + (h.p[0] - d * 0.245) * 1.2, 0.44 + (h.p[1] - 0.26) * 1.15, h.p[2] * 1.2) : at(chest, h.p[0], h.p[1] + 0.02, h.p[2]);
+      let fingers = dir(chest, h.f[0], h.f[1], h.f[2]), back = dir(chest, h.b[0], h.b[1], h.b[2]), curl = h.curl, pole = dir(chest, h.pole[0], h.pole[1], h.pole[2]);
+      if (s.grips) { const g = s.grips[i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; wrist = [g.cur[0] + nn[0] * 0.08, g.cur[1] - 0.1, g.cur[2] + nn[2] * 0.08]; fingers = [-nn[0] * 0.4, 1, -nn[2] * 0.4]; back = nn; curl = g.t < 1 ? 0 : 0.65; pole = [tt[0] * d + nn[0] * 0.5, -0.6, tt[2] * d + nn[2] * 0.5]; }
+      /* floppy: the hands trail after the body and swing on past */
+      if (free_ && s.mode !== 'swim' && !s.wave) {
+        const f_ = who.flop[i];
+        if (!f_.p || Math.hypot(f_.p[0] - wrist[0], f_.p[1] - wrist[1], f_.p[2] - wrist[2]) > 0.9) { f_.p = wrist.slice(); f_.v = [0, 0, 0]; }
+        for (let k = 0, h_ = Math.min(dt, 0.05) / 3; k < 3; k++) for (let c = 0; c < 3; c++) { f_.v[c] += ((wrist[c] - f_.p[c]) * 190 - f_.v[c] * 13) * h_; f_.p[c] += f_.v[c] * h_; }
+        const off = [0, 1, 2].map(c => f_.p[c] - wrist[c]), far = Math.hypot(...off), keep = far > 0.2 ? 0.2 / far : 1;
+        wrist = wrist.map((v, c) => v + off[c] * keep);
+      } else who.flop[i].p = null;
+      const shoulder = at(chest, d * 0.4, 0.44, -0.03), shaped = s.mode === 'rope' ? moves.gripGlove(0.05 / 1.42, set_.tan) : i === 1 && q.holdHand && s.hold && s.hold.grip ? moves.gripGlove(s.hold.wrap / 1.42, set_.tan) : null;
+      const [elbow, end] = moves.reach(shoulder, wrist, 0.31, 0.3, pole);
+      C.bone(set_.upper, shoulder, elbow, 0.42, [0, 0, 1], BIG_ * 0.82); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], BIG_ * 0.82);
+      J.wrists.push(end);
+      mitts.push({ wrist: end, fingers, back, d, curl, shaped });
+    }
+    for (let i = 0; i < 2; i++) {
+      const d = i ? 1 : -1, hip = at(hips, d * 0.155, -0.03, 0.035), f = feet[i];
+      let ankle = at(base, f.p[0] * 1.2, f.p[1] + 0.01, f.p[2]), toe = dir(base, f.toe[0], f.toe[1], f.toe[2]), pole = dir(base, f.pole[0], f.pole[1], f.pole[2]);
+      if (s.mode === 'swim') { ankle = at(hips, f.p[0] * 1.2, f.p[1] - 0.74, f.p[2]); toe = dir(hips, f.toe[0], f.toe[1], f.toe[2]); pole = dir(hips, f.pole[0], f.pole[1], f.pole[2]); }
+      if (s.grips) { const g = s.grips[2 + i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; ankle = [g.cur[0] + nn[0] * 0.12, g.cur[1] + 0.02, g.cur[2] + nn[2] * 0.12]; toe = [-nn[0], 0, -nn[2]]; pole = [tt[0] * d * 1.4 + nn[0] * 0.5, 0.35, tt[2] * d * 1.4 + nn[2] * 0.5]; }
+      if (!s.base && !s.grips && s.mode !== 'swim') for (let n_ = 0; n_ < 2; n_++) { const p_ = probe(ankle[0], ankle[1], ankle[2]); if (p_.d >= 0.11) break; const k = 0.11 - p_.d; ankle = [ankle[0] + p_.nx * k, ankle[1] + p_.ny * k, ankle[2] + p_.nz * k]; }
+      const [knee, end] = moves.reach(hip, ankle, 0.165, 0.155, pole);
+      J.ankles.push(end);
+      C.bone(set_.thigh, hip, knee, 0.22, [0, 0, 1], BIG_); C.bone(set_.shin, knee, end, 0.2, [0, 0, 1], BIG_);
+      C.foot(set_, end, toe, s.mode === 'climb' ? [0, 1, 0] : [base[4], base[5], base[6]], BIG_);
+    }
+    if (s.wrap > 0) { bandage(out, at(chest, -0.36, 0.4, 0), J.wrists[0], Math.min(1, s.wrap)); stream(out); }
+    for (const m of mitts) { if (m.shaped) moves.mitt(m.wrist, m.fingers, m.back, m.d, m.curl, 1.55, set_.tan, m.shaped); else C.fist(set_, m.wrist, m.fingers, m.back, m.d, BIG_ * 0.82); }
   }
-  for (let i = 0; i < 2; i++) {
-    const d = i ? 1 : -1, hip = at(hips, d * 0.155, -0.03, 0.035), f = feet[i];
-    let ankle = at(base, f.p[0] * 1.2, f.p[1] + 0.01, f.p[2]), toe = dir(base, f.toe[0], f.toe[1], f.toe[2]), pole = dir(base, f.pole[0], f.pole[1], f.pole[2]);
-    if (s.mode === 'swim') { ankle = at(hips, f.p[0] * 1.2, f.p[1] - 0.74, f.p[2]); toe = dir(hips, f.toe[0], f.toe[1], f.toe[2]); pole = dir(hips, f.pole[0], f.pole[1], f.pole[2]); }
-    if (s.grips) { const g = s.grips[2 + i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; ankle = [g.cur[0] + nn[0] * 0.12, g.cur[1] + 0.02, g.cur[2] + nn[2] * 0.12]; toe = [-nn[0], 0, -nn[2]]; pole = [tt[0] * d * 1.4 + nn[0] * 0.5, 0.35, tt[2] * d * 1.4 + nn[2] * 0.5]; }
-    if (!s.base && !s.grips && s.mode !== 'swim') for (let n_ = 0; n_ < 2; n_++) { const p_ = probe(ankle[0], ankle[1], ankle[2]); if (p_.d >= 0.11) break; const k = 0.11 - p_.d; ankle = [ankle[0] + p_.nx * k, ankle[1] + p_.ny * k, ankle[2] + p_.nz * k]; }
-    const [knee, end] = moves.reach(hip, ankle, 0.165, 0.155, pole);
-    J.ankles.push(end);
-    C.bone(set_.thigh, hip, knee, 0.22, [0, 0, 1], BIG_); C.bone(set_.shin, knee, end, 0.2, [0, 0, 1], BIG_);
-    C.foot(set_, end, toe, s.mode === 'climb' ? [0, 1, 0] : [base[4], base[5], base[6]], BIG_);
-  }
-  if (s.wrap > 0) { bandage(out, at(chest, -0.36, 0.4, 0), J.wrists[0], Math.min(1, s.wrap)); stream(out); }
-  for (const m of mitts) { if (m.shaped) moves.mitt(m.wrist, m.fingers, m.back, m.d, m.curl, 1.55, set_.tan, m.shaped); else C.fist(set_, m.wrist, m.fingers, m.back, m.d, BIG_ * 0.82); }
   /* a top hat, with three little lights on the band for the knocks it can still take */
   const lamps = s.lamps === undefined ? 3 : s.lamps;
   const hat = M(head_, move(0, 0.47, 0.05), size(1.12), rz(-0.06 + who.bounce * 0.9 + Math.sin(s.t * 2.1) * 0.015), rx(clamp(0.07 - who.bounce * 0.7, -0.15, 0.25)));

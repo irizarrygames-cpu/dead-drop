@@ -17,7 +17,7 @@ const gem = (o, base, tip, w, col) => {
   const a = ring(base, w * 0.8), b = ring(mid, w);
   for (let k = 0; k < 6; k++) { const j = (k + 1) % 6, c = col.map(v => v * (0.7 + (k % 3) * 0.2)); tri(o, a[k], a[j], b[j], c, W, 0.72); tri(o, a[k], b[j], b[k], c, W, 0.72); tri(o, b[k], b[j], tip, c.map(v => Math.min(1, v * 1.3)), W, 0.85); tri(o, a[j], a[k], base, c, W, 0.7); }
 };
-const MESH = DeepModels(K).MESH;
+const MESH = DeepModels(Object.assign({}, K, { part: K.inked(0.0075) })).MESH;
 Object.assign(MESH, {
   chest: part(o => { box(o, [0, -0.1, 0], [0.42, 0.22, 0.29], WOOD); for (const x of [-0.3, 0.3]) box(o, [x, -0.1, 0], [0.045, 0.235, 0.305], GOLD, 0.3); box(o, [0, 0.11, 0], [0.43, 0.022, 0.3], WOOD2); box(o, [0, 0.03, 0.295], [0.07, 0.08, 0.02], GOLD, 0.4); ball(o, [0, 0.015, 0.318], [0.018, 0.028, 0.008], DARK, null, 0, 8, 6); for (const x of [-1, 1]) path(o, circle([x * 0.445, -0.07, 0], 0.065, 'x'), 0.014, METAL); }),
   /* built round its hinge at the back */
