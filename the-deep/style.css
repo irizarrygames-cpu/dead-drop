@@ -162,3 +162,11 @@ body.dancing #prompt { display: none; }
 body.reading #mtop{display:none}
 #say{word-spacing:.3em}
 #depth .prog{display:block;height:6px;margin:5px 0 3px;border-radius:4px;background:#3b2012;overflow:hidden}#depth .prog b{display:block;height:100%;background:linear-gradient(90deg,#ffd34d,#ffa51f);transition:width .6s}
+
+/* phones: view and hoot buttons, round-button words that fit, a menu and account card that stay on the screen */
+#bview,#bhoot{left:8px;width:54px;height:54px;top:152px}#bhoot{top:214px}
+.t{padding:0}[lang=es] .t,[lang=fr] .t,[lang=pt] .t{font-size:10px;letter-spacing:0}[lang=pt] #bdive{font-size:9px}
+@media (max-height:470px){#sign{width:64%;margin:0 auto 2px}#tags{gap:2px}#tags .tag{padding-top:2px;padding-bottom:2px}#tags .tag b{font-size:15px;letter-spacing:0;white-space:normal}}
+#acct .card{box-sizing:border-box}
+@media (orientation:portrait){.touch #say{top:27%}}
+body:has(#done:not([hidden])) .t{display:none}

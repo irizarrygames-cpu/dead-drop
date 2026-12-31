@@ -179,6 +179,11 @@ That room is full|房间已满|वह कमरा भरा है|Esa sala est
 The host left|房主已离开|होस्ट चला गया|El anfitrión se fue|L'hôte est parti|غادر المضيف|হোস্ট চলে গেছে|O anfitrião saiu
 Carving the cave…|正在开凿洞穴…|गुफा बन रही है…|Tallando la cueva…|Creusement de la grotte…|جارٍ نحت الكهف…|গুহা তৈরি হচ্ছে…|Escavando a caverna…
 This needs WebGL 2.|需要 WebGL 2。|इसके लिए WebGL 2 चाहिए।|Necesita WebGL 2.|WebGL 2 requis.|يتطلب WebGL 2.|এর জন্য WebGL 2 দরকার।|Requer WebGL 2.
+VIEW|视角|दृश्य|VISTA|VUE|منظر|দৃশ্য|VISÃO
+HOOT|吼叫|हूट|GRITO|CRI|صيحة|ডাক|GRITO
+hold JUMP to catch a wall or vine|按住跳抓住墙或藤蔓|दीवार या बेल पकड़ने को कूद दबाए रखें|mantén SALTO para agarrar pared o liana|maintenez SAUT pour saisir mur ou liane|اضغط قفز للإمساك بالجدار أو الكرمة|দেয়াল বা লতা ধরতে লাফ চেপে রাখুন|segure PULAR para agarrar parede ou cipó
+tap JUMP just before the ground to bounce|落地前按跳弹跳缓冲|ज़मीन से ठीक पहले कूद दबाकर उछलें|pulsa SALTO justo antes del suelo para rebotar|appuyez sur SAUT juste avant le sol pour rebondir|اضغط قفز قبل الأرض مباشرة للارتداد|মাটিতে পড়ার ঠিক আগে লাফ চাপুন|toque PULAR logo antes do chão para quicar
+Press USE to bandage yourself (slow), or get a friend to|按“用”给自己包扎（较慢），或让朋友帮忙|खुद पट्टी बाँधने को उपयोग दबाएँ (धीमा), या दोस्त से बँधवाएँ|Pulsa USAR para vendarte (lento), o pide a un amigo|Appuyez sur UTILISER pour vous panser (lent), ou demandez à un ami|اضغط استخدم لتضميد نفسك (ببطء)، أو اطلب من صديق|নিজে ব্যান্ডেজ করতে ব্যবহার চাপুন (ধীর), বা বন্ধুকে বলুন|Toque USAR para se enfaixar (lento), ou peça a um amigo
 JUMP|跳|कूदें|SALTO|SAUT|قفز|লাফ|PULAR
 DIVE|潜|गोता|BUCEO|PLONGER|غوص|ডুব|MERGULHO
 ROPE|绳|रस्सी|CUERDA|CORDE|حبل|দড়ি|CORDA

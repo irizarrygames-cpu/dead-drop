@@ -36,6 +36,11 @@ const ICON = {
 };
 const tag = (id, icon, big, small) => '<div class="hang"><svg class="string"><path class="a"/><path class="b"/><circle r="5"/></svg><button id="' + id + '" class="tag">' + ICON[icon] + '<span><b>' + big + '</b><small>' + small + '</small></span></button></div>';
 const HOW = [['GUIDE', 'follow him down, do not lose him'], ['E BY HIM', 'hold to make him wait'], ['WASD', 'walk'], ['SHIFT', 'run'], ['SPACE', 'jump, hold on a wall to climb'], ['C', 'crouch, slide, dive'], ['Z', 'dance'], ['Y', 'hoot'], ['C IN THE AIR', 'ground pound'], ['SHIFT + SPACE', 'leap while climbing'], ['FALLING', 'hold SPACE to catch a wall or vine'], ['LANDING', 'tap SPACE just before the ground to bounce'], ['LAMP', 'three lights: knocks put them out'], ['DANGER', 'lava, spikes, loose rock, long drops'], ['E', 'pick up, open, grab rope'], ['HOLD CLICK', 'wind up and throw'], ['Q', 'drop'], ['F', 'eat, light, hammer, rope, bandage'], ['1-4', 'backpack'], ['V', 'look at yourself'], ['P', 'friends'], ['M', 'sound']];
+/* on a phone the notes name the buttons on the screen */
+if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) {
+  const KEY = { 'E BY HIM': 'PICK', SHIFT: 'RUN', SPACE: 'JUMP', C: 'DIVE', Z: 'DANCE', Y: 'HOOT', 'C IN THE AIR': 'DIVE', 'SHIFT + SPACE': 'RUN · JUMP', E: 'PICK', Q: 'DROP', F: 'USE', 'HOLD CLICK': 'THROW', V: 'VIEW' }, SAY = { 'hold SPACE to catch a wall or vine': 'hold JUMP to catch a wall or vine', 'tap SPACE just before the ground to bounce': 'tap JUMP just before the ground to bounce' };
+  for (let i = HOW.length - 1; i >= 0; i--) { const [k, v] = HOW[i]; if (['WASD', '1-4', 'P', 'M'].includes(k)) HOW.splice(i, 1); else HOW[i] = [KEY[k] || k, SAY[v] || v]; }
+}
 
 /* ---------- the four scenes the camera drifts round: where you stand, what you do, where we look from ---------- */
 const SCENES = [
