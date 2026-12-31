@@ -50,8 +50,29 @@ function attach(it, w, f, b, s, sc, yaw) {
   if (T.grip === 'fist') return M(move(q[0], q[1], q[2]), ry(yaw), rz(1.5708), size(sc));
   return M(move(q[0], q[1], q[2]), ry(yaw), size(sc));
 }
+/* every thing has its own little life while you hold it: tossed, twirled, swung or spun about its own middle */
+let lastIt = null, since = 0;
+const ease = u => u * u * (3 - 2 * u);
+function lively(it, m, t, bitten) {
+  if (it !== lastIt) { lastIt = it; since = t; }
+  const age = Math.max(0, t - since), every = (gap, long, wait) => { const u = ((age + gap - (wait || 1.6)) % gap) / long; return age > (wait || 1.6) && u < 1 ? u : -1; };
+  /* it pops into your hand with a little overshoot */
+  if (age < 0.32) { const u = age / 0.32, k = 1 + Math.sin(u * Math.PI * 1.5) * 0.22 * (1 - u) - (1 - ease(Math.min(1, u * 2))) * 0.4; m = M(m, size(k, k, k)); }
+  const ty = it.type;
+  if (ty === 'apple' || ty === 'rock' || ty === 'bandage') {          /* a toss up and a catch */
+    const u = bitten ? -1 : every(4.2, 0.55); if (u >= 0) m = M(m, move(0, Math.sin(u * Math.PI) * 0.17, 0), ty === 'bandage' ? rx(ease(u) * 6.2832) : rz(ease(u) * 6.2832));
+  } else if (ty === 'ball') m = M(m, ry(t * 2.6), rz(Math.sin(t * 3.1) * 0.06));
+  else if (ty === 'crystal' || ty === 'gold') m = M(m, move(0, 0.012 + Math.sin(t * 2.4) * 0.012, 0), ry(ty === 'gold' ? Math.sin(t * 0.9) * 0.7 : t * 0.9));
+  else if (ty === 'lantern') m = M(m, move(0, 0.13, 0), rz(Math.sin(t * 2.7) * 0.16), rx(Math.sin(t * 1.9) * 0.08), move(0, -0.13, 0));
+  else if (ty === 'coil') m = M(m, move(0, 0.1, 0), rz(Math.sin(t * 2.2) * 0.12), move(0, -0.1, 0));
+  else if (ty === 'shroom') { const b = Math.sin(t * 4) * 0.045; m = M(m, size(1 + b, 1 - b, 1 + b)); }
+  else if (ty === 'piton') { const u = every(3.8, 0.6); if (u >= 0) m = M(m, rz(ease(u) * 12.566)); }
+  else if (ty === 'flare' && it.lit) m = M(m, move(0, Math.sin(t * 43) * 0.004, Math.sin(t * 37) * 0.004));
+  if (bitten) { const chomp = Math.abs(Math.sin(t * 17)); m = M(m, size(1 + chomp * 0.08, 1 - chomp * 0.1, 1 + chomp * 0.08), rz(Math.sin(t * 17) * 0.12)); }
+  return m;
+}
 /* a thing drawn in your hand */
-function drawHeld(it, m, t, bitten) { if (bitten) m = M(m, size(1 - bitten * 0.55, 1 - bitten * 0.3, 1 - bitten * 0.55)); draw(MESH[it.type], m); if (it.lit) draw(MESH.flame, M(m, move(0.17, 0.02, 0), size(1 + Math.sin(t * 29) * 0.2, 1 + Math.sin(t * 21) * 0.3, 1))); }
+function drawHeld(it, m, t, bitten) { m = lively(it, m, t, bitten); if (bitten) m = M(m, size(1 - bitten * 0.55, 1 - bitten * 0.3, 1 - bitten * 0.55)); draw(MESH[it.type], m); if (it.lit) draw(MESH.flame, M(m, move(0.17, 0.02, 0), size(1 + Math.sin(t * 29) * 0.2, 1 + Math.sin(t * 21) * 0.3, 1))); }
 /* the nearest things that give light: [x, y, z, reach] and colour */
 function lights(I, eye, t) {
   const all = [];

@@ -534,6 +534,21 @@ let shot = null;          /* the menu's camera, while the menu is up */
 const cam = { yaw: 2.6, pitch: -0.05, eye: [0, 0, 0] };
 const CHEST = [19, -9, -2], CAMP = [-14, 2, 6.6];
 let dip = 0, outside = 0, back = 3.2;
+/* how far what you see trails behind where you really are, up and down */
+let lag = 0, wasY = null, wasState = '', turning = 0;
+function glide(dt) {
+  const y = G.p.y, moved = wasY === null ? 0 : y - wasY; wasY = y;
+  const onFoot = (G.state === 'walk' || G.state === 'climb') && Math.abs(moved) < 0.3;
+  if (onFoot) lag = clamp(lag - moved, -0.35, 0.35); else if (Math.abs(moved) >= 0.3) lag = 0;
+  lag *= Math.exp(-(onFoot ? 13 : 20) * dt);
+  /* catching hold of rock at a slant, your head comes round to it, so both your hands are in front of you */
+  if (G.state === 'climb' && wasState !== 'climb') turning = 0.45;
+  wasState = G.state;
+  if (turning > 0 && G.state === 'climb' && moves.wall.on && !outside) {
+    turning -= dt; const n = moves.wall.n, off = Math.atan2(n[0], n[2]) - cam.yaw, e = 1 - Math.exp(-11 * dt);
+    cam.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * e; cam.pitch += (clamp(cam.pitch, -0.25, 0.6) - cam.pitch) * e;
+  }
+}
 const keys = {};
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, held = { jump: false, dive: false, grab: false, run: false, take: false, throwing: false, use: false, drop: false };
 let drag = null;
@@ -722,7 +737,7 @@ const myColour = () => (sync ? COLOUR(sync.seat) : 0);
 let meP = null, budP = null, holdSpot = null;
 function myState() {
   const g = moves.gait, climbing = G.state === 'climb' && moves.wall.on, it = items.hand, T = it && DeepItems.TYPES[it.type];
-  return { me: true, act: action, wrap: it && it.type === 'bandage' && items.eating > 0 ? items.eating / 6.5 : 0, lamps: G.lamps, x: G.p.x, y: G.p.y, z: G.p.z, face: G.face, t: clock, f: g.f, s: g.s, k: g.k, run: g.run, phase: G.state === 'walk' ? g.phase : G.stride, vy: G.v.y,
+  return { me: true, act: action, wrap: it && it.type === 'bandage' && items.eating > 0 ? items.eating / 6.5 : 0, lamps: G.lamps, x: G.p.x, y: G.p.y + lag, z: G.p.z, face: G.face, t: clock, f: g.f, s: g.s, k: g.k, run: g.run, phase: G.state === 'walk' ? g.phase : G.stride, vy: G.v.y,
     mode: G.state === 'dead' ? 'down' : G.state === 'walk' ? (G.hurt ? 'crawl' : G.slide > 0 ? 'slide' : G.crouched ? 'crouch' : 'walk') : G.state, under: G.p.y < WATER - 1.75, sway: moves.wall.sway, stamina: G.stamina, tired: G.stamina < 0.2, downT: G.state === 'dead' ? 3 : G.downT || 0,
     grips: climbing ? moves.grips : null, normal: moves.wall.n, cheer: cheer > 0,
     hold: it ? { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: it.type === 'bandage' ? 0 : items.eating } : null };
@@ -735,7 +750,7 @@ function drawBuddy(dt, carried) {
   const s = { x: b.x, y: b.y - 0.42, z: b.z, face: Math.atan2(-(p.x - b.x), -(p.z - b.z)), t, f: 0, s: 0, k: 0, run: 0, phase: t * 2, vy: 0, mode: 'walk', sway: 0, stamina: 1, downT: 0, grips: null, hold: null, wave: d > 1.6 && d < 9 && b.y < 3 && b.y > 0 };
   if (b.y < WATER - 0.1 && !carried) { s.mode = 'swim'; s.y = WATER - 1.15; s.phase = t * 5; }
   if (carried || flying) { s.mode = 'air'; s.vy = -9; s.wave = false; const spin = carried ? -1.5 + Math.sin(t * 7) * 0.12 : b.tumble * 0.8; const c = carried || [b.x, b.y, b.z]; s.base = M(move(c[0], c[1], c[2]), ry(G.face + (carried ? 1.57 : 0)), rx(spin), move(0, -0.82, 0)); }
-  if (!carried && d > 50) return;
+  if (!carried && (d > 50 || d > 3 && Math.sin(cam.yaw) * (b.x - p.x) + Math.cos(cam.yaw) * (b.z - p.z) > d * 0.35 + (outside ? 4 : 0.5))) return;
   hero.drawPerson(budP, s, dt);
 }
 
@@ -802,11 +817,12 @@ function render(dt) {
   resize(); gl.viewport(0, 0, canvas.width, canvas.height);
   const p = G.p, swim = G.state === 'swim';
   /* your eyes: a small bob when walking, a dip when you land, a sway on the rope and rock */
-  const flat = Math.hypot(G.v.x, G.v.z), bob = G.state === 'walk' ? Math.abs(Math.cos(G.stride)) * clamp(flat / 6, 0, 1) * 0.055 : G.state === 'climb' || G.state === 'rope' ? Math.abs(Math.sin(G.stride)) * 0.035 : swim ? Math.sin(clock * 2) * 0.012 : 0;
+  const flat = Math.hypot(G.v.x, G.v.z), bob = G.state === 'walk' ? Math.cos(G.stride) ** 2 * clamp(flat / 6, 0, 1) * 0.042 : G.state === 'climb' || G.state === 'rope' ? Math.abs(Math.sin(G.stride)) * 0.035 : swim ? Math.sin(clock * 2) * 0.012 : 0;
   dip = Math.max(0, dip - dt * 3.5);
   const lying = G.state === 'down' ? Math.min(1, G.downT / 0.9) * 0.85 : 0;
   crouchNow += ((G.hurt && G.state === 'walk' ? 0.85 : G.slide > 0 ? 0.5 : G.crouched && G.state === 'walk' ? 0.5 : 0) - crouchNow) * (1 - Math.exp(-12 * dt));
-  const eye = [p.x, p.y + 1.45 + bob - dip * dip * 0.3 - crouchNow - lying * 1.05, p.z];
+  glide(dt);
+  const eye = [p.x, p.y + lag + 1.45 + bob - dip * dip * 0.3 - crouchNow - lying * 1.05, p.z];
   /* never let the eyes sink into the rock, or sit exactly on the waterline */
   for (let i = 0; i < 2; i++) { const hit = probe(eye[0], eye[1], eye[2]); if (hit.d < 0.24) { const push = 0.24 - hit.d; eye[0] += hit.nx * push; eye[1] += hit.ny * push; eye[2] += hit.nz * push; } }
   const sea = Deep.way ? Deep.sea(eye[0], eye[1], eye[2]) : 0;

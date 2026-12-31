@@ -223,7 +223,7 @@ function noodle(out, from, to, pole, r0, r1, rgb, seed, paint) {
   const d = gap.map(x => x / far), k = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], out_ = norm([p[0] - d[0] * k, p[1] - d[1] * k, p[2] - d[2] * k]);
   const mid = [0, 1, 2].map(n => from[n] + gap[n] * 0.5 + out_[n] * bow);
   const rings = []; for (let i = 0; i <= 5; i++) { const t = i / 5; rings.push([[0, 1, 2].map(n => (1 - t) * (1 - t) * from[n] + 2 * (1 - t) * t * mid[n] + t * t * to[n]), mix(r0, r1, t), t]); }
-  skin(out, rings, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : norm(cross(d, [0, 1, 0])), rgb, 1, { seed, paint, div: paint ? 6 : 3, sides: 20 });
+  skin(out, rings, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : norm(cross(d, [0, 1, 0])), rgb, 1, { seed, paint, div: paint ? 6 : 2, sides: 14 });
 }
 /* a squashed ball anywhere, in the body's own colour: feet and mitts */
 function pad(out, at_, ax, ay, az, rx_, ry_, rz_, rgb) {
@@ -242,7 +242,7 @@ function body(out, hips, chest, hm, set, fat, headless, breath) {
   const rings = [[at(hips, 0, -0.16, 0.004), 0.11, -0.16], [at(hips, 0, -0.09, 0.008), 0.235 * fat, -0.09], [at(hips, 0, 0.03, 0.006), 0.265 * fat, 0.03], [at(hips, 0, 0.12, -0.006), 0.272 * fat, 0.12],
     [at(chest, 0, 0.18, -0.008), 0.255 * fat * puff, 0.18], [at(chest, 0, 0.27, -0.006), 0.232 * fat * puff, 0.27], [at(chest, 0, 0.34, 0), 0.18 * fat, 0.34], [at(chest, 0, 0.39, 0), 0.128, 0.4]];
   if (!headless) rings.push([at(hm, 0, 0.08, -0.004), 0.108, 0.46], [at(hm, 0, 0.14, -0.004), 0.1, 0.52]);
-  skin(out, rings, side, set.BODY, 0.86, { belly: 0.5, sides: 24, div: 4 });
+  skin(out, rings, side, set.BODY, 0.86, { belly: 0.5, sides: 18, div: 3 });
   /* round shoulders for the arms to grow from */
   for (const x of [-1, 1]) pad(out, at(chest, x * 0.212 * fat, 0.268, 0), [chest[0], chest[1], chest[2]], [chest[4], chest[5], chest[6]], [chest[8], chest[9], chest[10]], 0.105, 0.098, 0.105, set.BODY);
 }

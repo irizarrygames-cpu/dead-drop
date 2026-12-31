@@ -125,16 +125,24 @@ function holdAt(side, y, proud) {
   const far = d < 0 ? 0.55 + 0.36 : d;
   return [from[0] - n[0] * (far - proud), from[1], from[2] - n[2] * (far - proud)];
 }
+/* hands stay up where you can see them */
+function handAt(side, y, proud) {
+  const p = G.p, n = wall.n, t = wall.t, from = [p.x + t[0] * side + n[0] * 0.55, p.y + y, p.z + t[2] * side + n[2] * 0.55];
+  for (const up of [0, -0.14, -0.28]) { const d = cast(from[0], from[1] + up, from[2], -n[0], 0, -n[2], 1.6); if (d >= 0 && d < 1.3) return [from[0] - n[0] * (d - proud), from[1] + up, from[2] - n[2] * (d - proud)]; }
+  /* nothing in front: hook over the top edge, or reach up and on */
+  const x = p.x + t[0] * side - n[0] * 0.3, z = p.z + t[2] * side - n[2] * 0.3, down = cast(x, p.y + y + 0.45, z, 0, -1, 0, 0.9);
+  return [x, down > 0 ? Math.max(p.y + 1.15, p.y + y + 0.45 - down + 0.02) : p.y + y - 0.1, z];
+}
 function climb(dt, inp) {
   if (G.state !== 'climb') { wall.on = false; wall.sway *= Math.exp(-8 * dt); wall.tug = 0; return; }
   const p = G.p, fx = -Math.sin(G.face), fz = -Math.cos(G.face), s = probe(p.x + fx * 0.45, p.y + 0.9, p.z + fz * 0.45);
   let n = [s.nx, 0, s.nz]; n = len(n) > 0.2 ? norm(n) : [-fx, 0, -fz];
   wall.n = wall.on ? norm(lerp3(wall.n, n, 1 - Math.exp(-8 * dt))) : n; wall.t = [wall.n[2], 0, -wall.n[0]];
   const here = [p.x, p.y, p.z];
-  if (!wall.on) { wall.on = true; wall.travel = 0; wall.step = 0; wall.last = here; grips.forEach((g, i) => { g.cur = holdAt(SPOT[i].side, SPOT[i].y, SPOT[i].proud); g.from = g.cur.slice(); g.to = g.cur.slice(); g.t = 1; }); wall.grabbed = true; }
+  if (!wall.on) { wall.on = true; wall.travel = 0; wall.step = 0; wall.last = here; grips.forEach((g, i) => { g.to = (i < 2 ? handAt : holdAt)(SPOT[i].side, SPOT[i].y, SPOT[i].proud); g.from = [g.to[0] + n[0] * 0.14, g.to[1] - (i < 2 ? 0.32 : 0.15), g.to[2] + n[2] * 0.14]; g.cur = g.from.slice(); g.t = i === 1 ? 0.3 : 0.45; }); wall.grabbed = true; }
   const went = sub(here, wall.last); wall.travel += len(went); wall.last = here;
   const up = clamp(inp.mz || 0, -1, 1), side = clamp(inp.mx || 0, -1, 1);
-  const move_ = i => { const g = grips[i], q = SPOT[i]; g.from = g.cur.slice(); g.to = holdAt(q.side + side * 0.2, q.y + up * (i < 2 ? 0.24 : 0.16), q.proud); g.t = 0; };
+  const move_ = i => { const g = grips[i], q = SPOT[i]; g.from = g.cur.slice(); g.to = (i < 2 ? handAt : holdAt)(q.side + side * 0.2, q.y + up * (i < 2 ? 0.24 : 0.16), q.proud); g.t = 0; };
   if (wall.travel > 0.34) {          /* one hand and the opposite foot let go and reach on */
     wall.travel = 0; const h = wall.step++ % 2; move_(h); move_(3 - h); wall.tug = 1;
   }
@@ -237,11 +245,14 @@ function flourish(i, base) {
   else if (a.name === 'toss') { to(-0.14, 0.1 + u * 0.4, -0.3, w); q[4] += w * 1.3; q[9] = u > 0.4 ? 0 : 1; }
   return q;
 }
+let faced = null, trail = 0;
 function update(dt, inp, t) {
+  const turned = faced === null ? 0 : Math.atan2(Math.sin(G.face - faced), Math.cos(G.face - faced)); faced = G.face;
+  trail = clamp(trail * Math.exp(-9 * dt) + turned * 0.22, -0.07, 0.07);
   direction(dt); climb(dt, inp);
   const h_ = K.hold();
   const k = 1 - Math.exp(-(G.state === 'swim' || G.state === 'walk' ? 14 : 18) * dt);
-  hands.forEach((h, i) => { const w = flourish(i, holding(i, t, h_, want(i, t))); for (let c = 0; c < h.length; c++) h[c] += (w[c] - h[c]) * k; });
+  hands.forEach((h, i) => { const w = flourish(i, holding(i, t, h_, want(i, t))); for (let c = 0; c < h.length; c++) h[c] += (w[c] + (c === 0 && G.state !== 'rope' ? trail : 0) - h[c]) * k; });
 }
 /* camWorld turns "in front of your eyes" into a place in the cave */
 const palms = [null, null];
