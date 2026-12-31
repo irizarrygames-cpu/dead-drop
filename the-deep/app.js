@@ -773,7 +773,7 @@ void main(){ vec4 c=texture(uTex,vUv); float m=far_(vUv), w=1.3;
   float ink=smoothstep(0.035,0.08,e)*(1.0-smoothstep(22.0,70.0,m));
   o=vec4(mix(c.rgb,c.rgb*0.16,ink*0.92),1.0); gl_FragDepth=texture(uDepth,vUv).r; }`);
 let paper = null; const bare = gl.createVertexArray();
-const INKED = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);          /* the new look: here only, not on the website yet */
+const INKED = !/look=old/.test(location.search);          /* the outlined Banana Bandits look (approved). ?look=old shows the one before */
 function sheetFor(w, h) {
   if (paper && paper.w === w && paper.h === h) return paper;
   if (paper) { for (const f of [paper.many, paper.one]) gl.deleteFramebuffer(f); for (const r of paper.bufs) gl.deleteRenderbuffer(r); gl.deleteTexture(paper.tex); gl.deleteTexture(paper.depth); }
