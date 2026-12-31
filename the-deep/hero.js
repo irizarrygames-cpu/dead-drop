@@ -324,8 +324,8 @@ function apePose(a, s, t) {
     if (s.vy > 0) { const up = clamp(s.vy / 12, 0, 1); q.lean = -0.25 - up * 0.3; q.head = 0.35; q.twist = 0.18 * up; q.a = [[2.3 + up * 0.7, 0.45], [1.5 + up * 0.4, 0.8]]; q.e = [0.25, 0.8]; q.l = [1.5, 0.15]; q.k = [-1.9, -0.6]; q.bend = 0.28; q.w = [-0.7, -0.4]; q.an = [0.9, 0.5]; }
     else { q.lean = -0.45; q.a = [[1.6 + Math.sin(t * 16) * 0.25, 1.2], [1.6 - Math.sin(t * 16) * 0.25, 1.2]]; q.e = [0.35, 0.35]; q.l = [0.7, 0.9]; q.k = [-1, -1.2]; q.bend = -0.25; q.w = [Math.sin(t * 18) * 0.7, -Math.sin(t * 18) * 0.7]; q.an = [-0.45, -0.2]; }
   } else if (speed > 0.6) {
-    const p = a.stride, sn = Math.sin(p), c = Math.cos(p), k = clamp(speed / 4.1, 0, 1), fast = clamp((speed - 4.1) / 2.5, 0, 1), c2 = Math.cos(p - 0.4), s2 = Math.sin(p - 0.4);
-    q.lean = -0.95 - fast * 0.12 + c * 0.08 * k; q.head = 0.78 + fast * 0.1 - c * 0.07; q.y = HIP_ + 0.01 + (0.5 + 0.5 * sn) * (0.06 + 0.07 * fast) * k; q.fours = fast;
+    const p = a.stride, sn = Math.sin(p), c = Math.cos(p), k = clamp(speed / 5, 0, 1), fast = clamp((speed - 5.4) / 3, 0, 1), c2 = Math.cos(p - 0.4), s2 = Math.sin(p - 0.4);
+    q.lean = -0.82 - fast * 0.05 + c * 0.14 * k; q.head = 0.95 + fast * 0.08 - c * 0.1; q.y = HIP_ + 0.07 + (0.5 + 0.5 * sn) * (0.06 + 0.07 * fast) * k; q.fours = fast;
     q.twist = Math.sin(p - 0.2) * (0.09 + 0.13 * fast) * k; q.roll = c * (0.04 + 0.06 * fast) * k + a.bank * 0.28; q.headY = -q.twist * 0.8;
     q.a = [[0.4 + 0.2 * fast + sn * (0.85 + 0.55 * fast) * k, 0.16 + Math.max(0, c) * 0.22 * fast], [0.4 + 0.2 * fast + s2 * (0.85 + 0.55 * fast) * k, 0.16 + Math.max(0, c2) * 0.22 * fast]];
     q.e = [0.15 + Math.max(0, c) * 0.8, 0.15 + Math.max(0, c2) * 0.8];
@@ -354,7 +354,7 @@ function apeBody(who, s, dt) {
   const a = who.ape || (who.ape = { x: s.x, z: s.z, speed: 0, stride: 0, idle: 0, face: s.face, bank: 0, q: null, v: {}, air: false, fall: 0, squash: 1, sv: 0 });
   const step_ = dt > 0 ? Math.hypot(s.x - a.x, s.z - a.z) / dt : 0, fx = -Math.sin(s.face), fz = -Math.cos(s.face), ahead = (s.x - a.x) * fx + (s.z - a.z) * fz;
   if (step_ < 30) a.speed += (step_ - a.speed) * (1 - Math.exp(-14 * dt)); a.x = s.x; a.z = s.z;
-  a.stride += (ahead < -0.002 ? -1 : 1) * a.speed * dt * (a.speed > 4.6 ? 1.75 : 2.3);
+  a.stride += (ahead < -0.002 ? -1 : 1) * a.speed * dt * (a.speed > 6.2 ? 1.75 : 2.3);
   a.idle = a.speed > 0.5 || s.mode !== 'walk' ? 0 : a.idle + dt;
   const turned = Math.atan2(Math.sin(s.face - a.face), Math.cos(s.face - a.face)); a.face += turned * (1 - Math.exp(-16 * dt));
   a.bank += (clamp(turned * 2.5, -1, 1) * clamp(a.speed / 5, 0, 1) - a.bank) * (1 - Math.exp(-9 * dt));
@@ -397,7 +397,7 @@ function apeBody(who, s, dt) {
     } else if (want.fours !== undefined) {          /* knuckles on the ground: plant, push back, lift, reach on */
       const ph = a.stride + (i ? Math.PI * (1 - want.fours * 0.85) : 0), ax = -Math.sin(a.face), az = -Math.cos(a.face), gx = -az, gz = ax;
       const down_ = Math.sin(ph) >= 0; if (down_ && a['d' + i] === false && a.speed > 1.5) K.sound(s.me ? 'step' : 'farstep', s.x, s.y, s.z); a['d' + i] = down_;
-      const reach_ = 0.5 + Math.cos(ph) * (0.2 + want.fours * 0.1), lift = Math.max(0, -Math.sin(ph)) * (0.14 + want.fours * 0.1);
+      const reach_ = 0.58 + Math.cos(ph) * (0.28 + want.fours * 0.14), lift = Math.max(0, -Math.sin(ph)) * (0.2 + want.fours * 0.14);
       const from = at(chest, d * 0.54, 0.6, -0.04), to = [s.x + shove[0] + ax * reach_ + gx * d * 0.37, s.y + shove[1] + 0.17 + lift, s.z + shove[2] + az * reach_ + gz * d * 0.37];
       clearOf(to, 0.16);
       const [elbow, end] = moves.reach(from, to, 0.31, 0.3, [gx * d * 0.5 - ax, 0.2, gz * d * 0.5 - az]);
@@ -409,7 +409,7 @@ function apeBody(who, s, dt) {
     }
     if (want.fours !== undefined) {          /* the feet take their turn on the ground too, knees forward */
       const ph = a.stride + Math.PI + (i ? Math.PI * (1 - want.fours * 0.85) : 0), ax = -Math.sin(a.face), az = -Math.cos(a.face), gx = -az, gz = ax;
-      const reach_ = -0.1 + Math.cos(ph) * (0.17 + want.fours * 0.07), lift = Math.max(0, -Math.sin(ph)) * (0.1 + want.fours * 0.07);
+      const reach_ = -0.2 + Math.cos(ph) * (0.24 + want.fours * 0.1), lift = Math.max(0, -Math.sin(ph)) * (0.16 + want.fours * 0.1);
       const from = at(root, d * 0.21, -0.04, 0.08), to = [s.x + shove[0] + ax * reach_ + gx * d * 0.2, s.y + shove[1] + 0.12 + lift, s.z + shove[2] + az * reach_ + gz * d * 0.2];
       clearOf(to, 0.11);
       const [knee, end] = moves.reach(from, to, 0.175, 0.165, [ax + gx * d * 0.5, 0.2, az + gz * d * 0.5]);

@@ -561,9 +561,9 @@ const G = Deep.create();
 let shot = null;          /* the menu's camera, while the menu is up */
 const cam = { yaw: 2.6, pitch: -0.05, eye: [0, 0, 0] };
 const CHEST = [19, -9, -2], CAMP = [-14, 2, 6.6];
-let dip = 0, outside = 0, back = 3.2;
+let dip = 0, outside = 1, back = 3.2;          /* (always seen from behind) */
 /* how far what you see trails behind where you really are, up and down */
-let swung = [0, 0], shownSwing = [0, 0], aim = null;
+let swung = 0, aim = null;          /* (swung: how far the camera has lifted to see over your head) */
 let rideY = null, camFar = null, camOff = null;
 let lag = 0, wasY = null, wasState = '', turning = 0;
 function glide(dt) {
@@ -574,7 +574,7 @@ function glide(dt) {
   /* catching hold of rock at a slant, your head comes round to it, so both your hands are in front of you */
   if (G.state === 'climb' && wasState !== 'climb') turning = 0.45;
   wasState = G.state;
-  if (turning > 0 && G.state === 'climb' && moves.wall.on && !outside) {
+  if (turning > 0 && G.state === 'climb' && moves.wall.on) {
     turning -= dt; const n = moves.wall.n, off = Math.atan2(n[0], n[2]) - cam.yaw, e = 1 - Math.exp(-11 * dt);
     cam.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * e; cam.pitch += (clamp(cam.pitch, -0.25, 0.6) - cam.pitch) * e;
   }
@@ -583,7 +583,7 @@ const keys = {};
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, held = { jump: false, dive: false, grab: false, run: false, take: false, throwing: false, use: false, drop: false };
 let drag = null;
 let eRope = true;          /* E is for the rope only if there was nothing to pick up when you pressed it */
-addEventListener('keydown', e => { if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') || DeepAccounts.open()) return; if (e.code === 'KeyP' && !e.repeat) { toggleRoom(); return; } if (menu && menu.on) { if (e.code === 'Enter') play(); return; } if (e.code === 'KeyE' && !e.repeat) eRope = !items.focus; keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); wake(); if (e.code === 'KeyV' && !e.repeat) outside = (outside + 1) % 3; if (e.code === 'KeyZ' && !e.repeat) startEmote(); if (e.code === 'KeyY' && !e.repeat) hoot(); if (e.code === 'KeyR') reset(); });
+addEventListener('keydown', e => { if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') || DeepAccounts.open()) return; if (e.code === 'KeyP' && !e.repeat) { toggleRoom(); return; } if (menu && menu.on) { if (e.code === 'Enter') play(); return; } if (e.code === 'KeyE' && !e.repeat) eRope = !items.focus; keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); wake(); if (e.code === 'KeyZ' && !e.repeat) startEmote(); if (e.code === 'KeyY' && !e.repeat) hoot(); if (e.code === 'KeyR') reset(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 canvas.addEventListener('pointerdown', e => {
@@ -603,13 +603,12 @@ addEventListener('pointerup', e => { if (e.pointerType === 'mouse') held.throwin
 /* on a phone you tap a pocket to take the thing out, and DANCE is its own button */
 document.getElementById('slots').addEventListener('pointerdown', e => { const i = [...document.getElementById('slots').children].findIndex(c => c.contains(e.target)); if (i >= 0) { e.preventDefault(); e.stopPropagation(); held.slot = i; wake(); } });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { delete held.slot; });
-document.getElementById('bview').addEventListener('pointerdown', e => { e.preventDefault(); wake(); outside = (outside + 1) % 3; });
 document.getElementById('bhoot').addEventListener('pointerdown', e => { e.preventDefault(); wake(); hoot(); });
 document.getElementById('bdance').addEventListener('pointerdown', e => { e.preventDefault(); wake(); startEmote(); });
 for (const [id, k] of [['bjump', 'jump'], ['bdive', 'dive'], ['bgrab', 'grab'], ['brun', 'run'], ['btake', 'take'], ['bthrow', 'throwing'], ['buse', 'use'], ['bdrop', 'drop']]) { const el = document.getElementById(id); el.addEventListener('pointerdown', e => { e.preventDefault(); held[k] = true; wake(); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { held[k] = false; }); }
 const input = () => ({
   mx: clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, -1, 1),
-  yaw: cam.yaw, pitch: cam.pitch, fp: true, jump: !!(keys.Space || held.jump), run: !!(keys.ShiftLeft || keys.ShiftRight || held.run), dive: !!(keys.KeyC || keys.ControlLeft || held.dive), crouch: !!(keys.KeyC || keys.ControlLeft || held.dive),
+  yaw: cam.yaw, pitch: cam.pitch, fp: false, jump: !!(keys.Space || held.jump), run: !!(keys.ShiftLeft || keys.ShiftRight || held.run), dive: !!(keys.KeyC || keys.ControlLeft || held.dive), crouch: !!(keys.KeyC || keys.ControlLeft || held.dive),
   take: !!(keys.KeyE || held.take), grab: !!((keys.KeyE && eRope) || held.grab), drop: !!(keys.KeyQ || held.drop), use: !!(keys.KeyF || held.use), throwing: !!(keys.KeyT || held.throwing),
   slot: keys.Digit1 ? 0 : keys.Digit2 ? 1 : keys.Digit3 ? 2 : keys.Digit4 ? 3 : held.slot === undefined ? -1 : held.slot
 });
@@ -848,7 +847,7 @@ function myState() {
     hold: it ? { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: it.type === 'bandage' ? 0 : items.eating } : null };
 }
 let lastC = null, theirSpot = null;
-function drawMe(dt) { meP.colour = Math.max(0, myColour()); const st = myState(); if (G.state === 'carried' && theirSpot) { st.mode = 'air'; st.vy = -9; st.base = M(move(theirSpot.p[0], theirSpot.p[1], theirSpot.p[2]), ry(theirSpot.face + 1.57), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); } holdSpot = hero.drawPerson(meP, st, dt); const it = items.hand; if (it && holdSpot && it.type !== 'friend') { if (it.type === 'buddy') drawBuddy(dt, holdSpot); else gear.drawHeld(it, holdSpot.w ? gear.attach(it, holdSpot.w, holdSpot.f, holdSpot.b, holdSpot.s, 1, G.face) : M(move(holdSpot[0], holdSpot[1], holdSpot[2]), ry(G.face + 1.57)), clock); } }
+function drawMe(dt) { meP.colour = Math.max(0, myColour()); const st = myState(); if (G.state === 'walk' && Math.hypot(G.v.x, G.v.z) > 6 && !items.charge && !st.act) st.hold = null;          /* (sprinting: whatever you carry is tucked away, and it is fists and feet) */ if (G.state === 'carried' && theirSpot) { st.mode = 'air'; st.vy = -9; st.base = M(move(theirSpot.p[0], theirSpot.p[1], theirSpot.p[2]), ry(theirSpot.face + 1.57), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); } holdSpot = hero.drawPerson(meP, st, dt); const it = items.hand; if (it && holdSpot && it.type !== 'friend') { if (it.type === 'buddy') drawBuddy(dt, holdSpot); else gear.drawHeld(it, holdSpot.w ? gear.attach(it, holdSpot.w, holdSpot.f, holdSpot.b, holdSpot.s, 1, G.face) : M(move(holdSpot[0], holdSpot[1], holdSpot[2]), ry(G.face + 1.57)), clock); } }
 /* your buddy: waves when you are near, flails when you carry him, tumbles when thrown */
 function drawBuddy(dt, carried) {
   const b = buddyItem, p = G.p, t = clock, flying = !carried && Math.hypot(b.vx, b.vy, b.vz) > 2.2, d = Math.hypot(p.x - b.x, p.z - b.z);
@@ -918,7 +917,7 @@ let tiltNow = 0, fovNow = 0;
 let crouchNow = 0;
 function render(dt) {
   /* swinging looks wrong from your own eyes: step outside until you let go */
-  const chosen = outside; if (!outside && !shot && (G.state === 'rope' || emote)) outside = emote ? 2 : 1;          /* (and you turn round to watch yourself dance) */
+  const chosen = outside; if (!shot && emote) outside = 2;          /* (and you turn round to watch yourself dance) */
   resize(); gl.viewport(0, 0, canvas.width, canvas.height);
   const p = G.p, swim = G.state === 'swim';
   /* your eyes: a small bob when walking, a dip when you land, a sway on the rope and rock */
@@ -936,36 +935,30 @@ function render(dt) {
   if (shot) eye.splice(0, 3, shot.eye[0], shot.eye[1], shot.eye[2]);
   /* on a rope your face is beside it, not in it */
   if (G.state === 'rope' && !outside) { eye[0] += Math.sin(cam.yaw) * 0.55; eye[2] += Math.cos(cam.yaw) * 0.55; }
-  cam.eye = eye; aim = null; if (!outside) { swung = [0, 0]; shownSwing = [0, 0]; camOff = null; camFar = null; }
+  cam.eye = eye; aim = null;
   document.body.classList.toggle('outside', !!outside); document.body.classList.toggle('dancing', !!emote);
   if (outside && !shot) {
-    const flip = outside === 2 ? -1 : 1, from = emote ? [G.p.x, G.p.y + 0.85, G.p.z] : [eye[0], eye[1] - 0.15, eye[2]];          /* a dance is framed head to toe */
-    /* a wall behind the camera would push it inside you: swing round or up to the first side with room instead */
-    const way_ = (turn, up) => { const q = cam.yaw + turn, pt = clamp((emote ? -0.12 : cam.pitch * flip) + up, -1.35, 1.2), c = Math.cos(pt); return [-Math.sin(q) * c * flip, Math.sin(pt), -Math.cos(q) * c * flip]; };
-    const room = v => { let was_ = 1; for (let t = 0.4; t <= back + 0.2; t += 0.2) { const h = sdf(from[0] - v[0] * t, from[1] - v[1] * t, from[2] - v[2] * t); if (h < 0.3) return clamp(t - 0.3 - 0.2 * clamp((0.3 - h) / Math.max(0.01, was_ - h), 0, 1), 0.3, back); was_ = h; } return back; };
-    let best = null;
-    for (const [turn, up] of [swung, [0, 0], [0, -0.5], [0.6, -0.2], [-0.6, -0.2], [1.2, -0.3], [-1.2, -0.3], [1.9, -0.3], [-1.9, -0.3], [3.14, -0.3], [0, -1.2]]) {
-      const v = way_(turn, up), r_ = room(v);
-      if (turn === swung[0] && up === swung[1] && room(way_(0, 0)) >= 1.6) continue;          /* straight behind is clear again */
-      if (!best || r_ > best.far) best = { turn, up, far: r_ }; if (r_ >= 1.3) { best = { turn, up, far: r_ }; break; }
-    }
-    swung = [best.turn, best.up]; const ease_ = 1 - Math.exp(-4 * dt); shownSwing[0] += (best.turn - shownSwing[0]) * ease_; shownSwing[1] += (best.up - shownSwing[1]) * ease_;
-    const d = way_(shownSwing[0], shownSwing[1]), most = room(d);
-    camFar = camFar === null ? most : camFar + (most - camFar) * (1 - Math.exp(-(most < camFar ? 16 : 3) * dt)); const far = Math.min(camFar, most + 0.15);
-    if (emote || Math.abs(shownSwing[0]) + Math.abs(shownSwing[1]) > 0.02 || best.turn || best.up) { const l = Math.hypot(...d); aim = [d[0] / l, d[1] / l, d[2] / l]; }
-    /* where the camera sits, as seen from you, is eased as well: a rock edge going by moves it gently */
-    const me_ = [G.p.x, G.state === 'walk' && rideY !== null ? rideY : G.p.y, G.p.z], want_ = [0, 1, 2].map(i => from[i] - d[i] * far - [G.p.x, G.p.y, G.p.z][i]);
-    if (!camOff || Math.hypot(want_[0] - camOff[0], want_[1] - camOff[1], want_[2] - camOff[2]) > 8) camOff = want_;
-    const soft_ = 1 - Math.exp(-9 * dt); for (let i = 0; i < 3; i++) { camOff[i] += (want_[i] - camOff[i]) * soft_; eye[i] = me_[i] + camOff[i]; }
+    /* a steady camera: it follows you smoothly, goes where YOU turn it, and only ever slides in or up for rock */
+    const flip = outside === 2 ? -1 : 1, want_ = [G.p.x, G.p.y + lag + (emote ? 0.85 : 1.3 - crouchNow * 0.6 - lying * 0.6), G.p.z];
+    if (!camOff || Math.hypot(want_[0] - camOff[0], want_[1] - camOff[1], want_[2] - camOff[2]) > 4) { camOff = want_.slice(); camFar = null; swung = 0; }
+    const kx = 1 - Math.exp(-28 * dt), ky = 1 - Math.exp(-8 * dt); camOff[0] += (want_[0] - camOff[0]) * kx; camOff[2] += (want_[2] - camOff[2]) * kx; camOff[1] += (want_[1] - camOff[1]) * ky;
+    const way_ = up => { const pt = clamp((emote ? -0.12 : cam.pitch * flip) - up, -1.35, 1.2), c = Math.cos(pt); return [-Math.sin(cam.yaw) * c * flip, Math.sin(pt), -Math.cos(cam.yaw) * c * flip]; };
+    const room = v => { let was_ = 1; for (let t = 0.25; t <= back + 0.3; t += 0.15) { const h = sdf(camOff[0] - v[0] * t, camOff[1] - v[1] * t, camOff[2] - v[2] * t); if (h < 0.3) return clamp(t - 0.15 * clamp((0.3 - h) / Math.max(0.01, was_ - h), 0, 1) - 0.15, 0.5, back); was_ = h; } return back; };
+    /* with your back to a wall it lifts to look over your head, a little at a time, never jumping from side to side */
+    swung += (clamp((2.2 - room(way_(0))) / 1.6, 0, 1) * 0.6 - swung) * (1 - Math.exp(-2.5 * dt));
+    const d = way_(swung), most = room(d);
+    camFar = camFar === null ? most : camFar + (most - camFar) * (1 - Math.exp(-(most < camFar ? 12 : 2) * dt));
+    aim = d; for (let i = 0; i < 3; i++) eye[i] = camOff[i] - d[i] * camFar;
+    for (let i = 0; i < 2; i++) { const hit = probe(eye[0], eye[1], eye[2]); if (hit.d < 0.24) { const push = 0.24 - hit.d; eye[0] += hit.nx * push; eye[1] += hit.ny * push; eye[2] += hit.nz * push; } }
     if (Math.abs(eye[1] - sea) < 0.18) eye[1] = eye[1] >= sea ? sea + 0.18 : sea - 0.18;
   }
   const cp = Math.cos(cam.pitch), turned = outside === 2 ? -1 : 1, dir = aim && outside ? aim.slice() : [-Math.sin(cam.yaw) * cp * turned, Math.sin(cam.pitch) * turned, -Math.cos(cam.yaw) * cp * turned], at = [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]];
   if (shot) { const d = norm(sub(shot.at, eye)); for (let i = 0; i < 3; i++) { at[i] = shot.at[i]; dir[i] = d[i]; } }
   /* your head leans into a side step, sways from hand to hand on the rock, and rolls with each stroke */
   const g = moves.gait, lean = G.state === 'down' && !outside ? Math.min(1, G.downT / 0.9) * 0.55 : G.state === 'walk' ? g.s * 0.003 : G.state === 'climb' ? moves.wall.sway * 0.045 : swim ? Math.sin(G.stride * 0.55) * 0.02 * clamp(flat / 4, 0, 1) - g.s * 0.012 : 0;
-  tiltNow += (lean - tiltNow) * (1 - Math.exp(-7 * dt));
+  tiltNow += ((outside ? 0 : lean) - tiltNow) * (1 - Math.exp(-7 * dt));
   if (!outside && G.state === 'climb') { const w = moves.wall; for (let i = 0; i < 3; i++) eye[i] += w.t[i] * w.sway * 0.06 + w.n[i] * 0.4; eye[1] -= w.tug * w.tug * 0.035; }
-  fovNow += ((G.state === 'climb' ? 0.2 : (G.state === 'walk' && g.speed > 5) || (swim && g.speed > 3.6) ? 0.05 : 0) - fovNow) * (1 - Math.exp(-5 * dt));
+  fovNow += ((G.state === 'climb' ? 0.2 : (G.state === 'walk' && g.speed > 6.5) || (swim && g.speed > 3.6) ? 0.05 : 0) - fovNow) * (1 - Math.exp(-5 * dt));
   const view = lookAt(eye, at, tiltNow), under = eye[1] < sea ? 1 : 0, asp = canvas.width / canvas.height, proj = persp((asp < 1 ? 1.5 : 1.2) + fovNow, asp, 0.04, 140), VP = mul(proj, view); lastVP = VP;
   /* the view turned inside out: where the camera is in the cave, to hang the hands off */
   const camWorld = new Float32Array([view[0], view[4], view[8], 0, view[1], view[5], view[9], 0, view[2], view[6], view[10], 0, eye[0], eye[1], eye[2], 1]);
@@ -1024,7 +1017,7 @@ function hud() {
   { const el = document.getElementById('hurt'), on = G.hurt && G.state !== 'dead' && !(menu && menu.on); el.hidden = !on; if (on) { const has = items.hand && items.hand.type === 'bandage' || items.pack.some(q => q && q.type === 'bandage'), text = has ? document.body.classList.contains('touch') ? 'Press USE to bandage yourself (slow), or get a friend to' : 'Press F to bandage yourself (slow), or get a friend to' : sync && sync.players.size ? 'Get a friend with a bandage, or crawl to a campfire' : 'Crawl to a campfire or find a bandage'; if (el._k !== text) el.children[1].textContent = el._k = text; el.children[2].firstChild.style.width = Math.max(0, G.bleed / Deep.BLEED * 100) + '%'; } }
   const bar = (id, v, show) => { const el = document.getElementById(id); el.style.opacity = show ? 1 : 0; el.firstElementChild.style.width = Math.round(v * 100) + '%'; };
   bar('stamina', G.stamina, G.stamina < 0.995 || G.state === 'climb'); bar('breath', G.breath, G.breath < 0.995);
-  const hint = document.getElementById('hint'), text = G.state === 'rope' ? 'SPACE up  ·  C down  ·  WASD swing  ·  E let go' : Deep.nearRope(G) ? (G.ropes[G.near].vine ? 'E  grab the vine' : 'E  grab the rope') : G.state === 'climb' ? 'W A S D climb  ·  SPACE jump off' : G.state === 'swim' ? (G.shark.anger > 0.35 ? 'Swim gently. It hears splashing.' : 'C dive  ·  SPACE up  ·  SHIFT swim fast') : 'WASD move  ·  SHIFT run  ·  C crouch  ·  SPACE jump and climb  ·  V view  ·  Z dance';
+  const hint = document.getElementById('hint'), text = G.state === 'rope' ? 'SPACE up  ·  C down  ·  WASD swing  ·  E let go' : Deep.nearRope(G) ? (G.ropes[G.near].vine ? 'E  grab the vine' : 'E  grab the rope') : G.state === 'climb' ? 'W A S D climb  ·  SPACE jump off' : G.state === 'swim' ? (G.shark.anger > 0.35 ? 'Swim gently. It hears splashing.' : 'C dive  ·  SPACE up  ·  SHIFT swim fast') : 'WASD move  ·  SHIFT run  ·  C crouch  ·  SPACE jump and climb  ·  Z dance';
   if (hint._k !== text) hint.textContent = hint._k = text;
   const dz = document.getElementById('danger'); dz.style.opacity = G.shark.mode === 'hunt' || G.state === 'dead' ? 1 : 0; dz.style.background = G.state === 'dead' ? 'rgba(60,0,8,' + Math.min(0.85, (3.4 - G.deadT) / 2).toFixed(2) + ')' : 'none';
   if (sayT <= 0 && document.getElementById('say').textContent) document.getElementById('say').textContent = '';
