@@ -460,6 +460,7 @@ const BODY = {
   spore: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.6, 1, 0.92], null, 0.8, 6, 4)),
   spark: part(o => ball(o, [0, 0, 0], [1, 1, 1], [1, 0.72, 0.3], null, 1, 6, 4)),
   dust: part(o => ball(o, [0, 0, 0], [1, 0.75, 1], [0.86, 0.7, 0.5], null, 0.1, 9, 7)),
+  shadow5: part(o => { for (const [g, up] of [[1.22, 0.04], [1.08, 0.046], [0.94, 0.052], [0.8, 0.058], [0.64, 0.064]]) for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = (i + 1) / 20 * 6.2832; tri(o, [0, up, 0], [Math.cos(b) * g, up, Math.sin(b) * g], [Math.cos(a) * g, up, Math.sin(a) * g], [0, 0, 0], [0, 0, 0]); } }),
   shadow: part(o => { for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = (i + 1) / 20 * 6.2832; tri(o, [0, 0, 0], [Math.cos(b), 0, Math.sin(b)], [Math.cos(a), 0, Math.sin(a)], [0, 0, 0], [0, 0, 0]); } }),
   shark: part(o => { const BACK = [0.3, 0.4, 0.55], BELLY = [0.93, 0.95, 0.98];
     const at = z => { const k = clamp((z + 1.8) / 3.6, 0, 1); return Math.sin(Math.pow(k, 0.62) * Math.PI) * 0.52 + 0.05; };
@@ -983,7 +984,7 @@ function render(dt) {
   drawSprings(); drawLeaps(dt); drawFriends(dt, eye); if (down) { drawGuide(dt); drawTraps(); } if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
   if (down) { for (const z of garden.ready(eye)) garden.drawZone(z, dt, clock, bend, G); if (G.lair) life.drawShark(dt, bend, clock); }
   else { life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock); }
-  gl.uniform1f(solid.u('uInked'), INKED ? 0 : -1); for (const q of bits) { if (Math.hypot(q.p[0] - eye[0], q.p[1] - eye[1], q.p[2] - eye[2]) < 1.3 && q.kind !== 'bubble') continue; const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
+  gl.uniform1f(solid.u('uInked'), INKED ? 0 : -1); for (const q of bits) { if (Math.hypot(q.p[0] - eye[0], q.p[1] - eye[1], q.p[2] - eye[2]) < 1.3 && q.kind !== 'bubble') continue; if ((q.p[0] - eye[0]) * dir[0] + (q.p[1] - eye[1]) * dir[1] + (q.p[2] - eye[2]) * dir[2] < -0.3) continue; const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); const BM = BM_ || (BM_ = ident()); BM[0] = BM[5] = BM[10] = r; BM[12] = q.p[0]; BM[13] = q.p[1]; BM[14] = q.p[2]; draw(BODY[q.kind], BM); }
   gl.uniform1f(solid.u('uInked'), INKED ? 1 : -1);
   /* grass and weed */
   gl.useProgram(plantProg.p); gl.uniform1f(plantProg.u('uNoInk'), INKED ? 1 : 0); gl.uniformMatrix4fv(plantProg.u('uVP'), false, VP); gl.uniform1f(plantProg.u('uTime'), clock); gl.uniform3fv(plantProg.u('uEye'), eye); gl.uniform3fv(plantProg.u('uLamp'), lamp); gl.uniform1f(plantProg.u('uUnder'), under); gl.uniform1f(plantProg.u('uSea'), level);
@@ -1109,9 +1110,10 @@ function drawSprings() {
     for (const [a, k, r] of [[0.3, 0.55, 0.15], [1.7, 0.7, 0.11], [2.9, 0.4, 0.13], [4.1, 0.72, 0.14], [5.3, 0.5, 0.1], [0, 0, 0.17]]) ball(o, [Math.cos(a) * k, 0.56 + 0.32 * Math.sqrt(1 - k * k / 1.05), Math.sin(a) * k], [r, r * 0.35, r], DOT, [1, 1, 1], 0.4, 12, 8);
   });
   const p = G.p, rooms = Deep.way ? Deep.way.rooms.filter(r => Math.abs(r.L - p.y) < 30 && Math.hypot(r.x - p.x, r.z - p.z) < 90) : [null];
-  for (const r of rooms) for (const q of Deep.springs(r)) { if (Math.hypot(q.x - p.x, q.z - p.z) > 70) continue; const t = G.t - q.hit, w = t < 0.6 ? Math.sin(t * 26) * 0.35 * (1 - t / 0.6) : Math.sin(clock * 2 + q.x) * 0.015; draw(shroom_, M(move(q.x, q.y, q.z), size(1 + w * 0.6, 1 - w, 1 + w * 0.6))); }
+  let fresh = 0; for (const r of rooms) if (!(r && !r._springs && fresh++)) for (const q of Deep.springs(r)) { if (Math.hypot(q.x - p.x, q.z - p.z) > 70) continue; const t = G.t - q.hit, w = t < 0.6 ? Math.sin(t * 26) * 0.35 * (1 - t / 0.6) : Math.sin(clock * 2 + q.x) * 0.015; draw(shroom_, M(move(q.x, q.y, q.z), size(1 + w * 0.6, 1 - w, 1 + w * 0.6))); }
 }
 const under_ = new Map();
+let BM_ = null;
 /* the ground below a spot (remembered, so a resting thing is only looked at once) */
 function floorUnder(x, y, z) {
   const key = Math.round(x * 4) + ',' + Math.round(y * 4) + ',' + Math.round(z * 4) + ',' + cave; let q = under_.get(key); if (q !== undefined) return q;
@@ -1130,7 +1132,7 @@ function drawShadows(eye) {
   if (!spots.length) return;
   gl.useProgram(solid.p); gl.blendColor(0, 0, 0, 0.068); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
   for (const [x, y, z, r] of spots) { const q = floorUnder(x, y, z); if (!q || y - q.y > 4) continue; const n = q.n, ax = norm(cross(n, [0, 0, 1])), az = cross(ax, n), k = r * clamp(1 - (y - q.y) / 6, 0.4, 1);
-    for (const [g, up] of [[1.22, 0.04], [1.08, 0.046], [0.94, 0.052], [0.8, 0.058], [0.64, 0.064]]) draw(BODY.shadow, new Float32Array([ax[0] * k * g, ax[1] * k * g, ax[2] * k * g, 0, n[0], n[1], n[2], 0, az[0] * k * g, az[1] * k * g, az[2] * k * g, 0, x + n[0] * up, q.y + n[1] * up, z + n[2] * up, 1])); }
+    draw(BODY.shadow5, new Float32Array([ax[0] * k, ax[1] * k, ax[2] * k, 0, n[0], n[1], n[2], 0, az[0] * k, az[1] * k, az[2] * k, 0, x, q.y, z, 1])); }
 }
 /* Y: a big chimp hoot. A ring of puffs rolls out from you, and friends hear it from where you are */
 let hoots = 0, hootAt = -9;
@@ -1363,7 +1365,7 @@ function happenings(dt) {
   if ((mote -= dt) <= 0) {
     const room_ = Deep.way && Deep.way.roomAt(G.p.x, G.p.y, G.p.z), look = room_ && room_.look;
     const air = !look ? 'firefly' : look.ice ? 'snow' : room_.theme === 'lava' ? 'ember' : look.thing === 'flowers' ? 'petal' : room_.theme === 'flooded' ? 'drip' : look.thing === 'bones' ? 'ash' : look.green >= 0.9 ? 'leafbit' : 'firefly';
-    mote = air === 'firefly' ? 0.16 : 0.028; const a = Math.random() * 6.283, d = 1.8 + Math.random() * 7, up = air === 'ember' ? 0.1 + Math.random() : air === 'firefly' ? 0.3 + Math.random() * 4 : 2.2 + Math.random() * 3.5;
+    mote = (air === 'firefly' ? 0.16 : 0.028) * (sharp < 0.9 ? 3 : 1);          /* (less in the air on a slow machine) */ const a = Math.random() * 6.283, d = 1.8 + Math.random() * 7, up = air === 'ember' ? 0.1 + Math.random() : air === 'firefly' ? 0.3 + Math.random() * 4 : 2.2 + Math.random() * 3.5;
     const vy = air === 'snow' ? -0.55 - Math.random() * 0.3 : air === 'ember' ? 0.7 + Math.random() * 0.9 : air === 'petal' || air === 'leafbit' || air === 'ash' ? -0.45 - Math.random() * 0.35 : air === 'drip' ? -4.5 : 0.08 + Math.random() * 0.22;
     spawn(air, G.p.x + Math.cos(a) * d, G.p.y + up, G.p.z + Math.sin(a) * d, (Math.random() - 0.5) * 0.35, vy, (Math.random() - 0.5) * 0.35, air === 'firefly' ? 0.014 + Math.random() * 0.016 : air === 'drip' ? 0.02 : air === 'snow' || air === 'ember' ? 0.014 + Math.random() * 0.016 : 0.03 + Math.random() * 0.028, air === 'drip' ? 1 : 4.5);
   }
