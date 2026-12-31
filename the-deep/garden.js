@@ -8,7 +8,7 @@ const { inked, ball: ball_, tube: tube_, tri, part, upload, uploadPlants, strip,
 const lean = n => Math.max(4, Math.round(n * 0.72));
 const ball = (o, at, rad, col, l, glow, seg, rows, lump) => ball_(o, at, rad, col, l, glow, lean(seg || 14), lean(rows || 10), lump);
 const tube = (o, a, b, r0, r1, col, l, glow, seg) => tube_(o, a, b, r0, r1, col, l, glow, lean(seg || 10));
-const W = [1, 1, 1], BLACK = [0.04, 0.03, 0.07], PHONE = matchMedia('(pointer: coarse)').matches, FEW = PHONE ? 0.55 : 1;
+const W = [1, 1, 1], BLACK = [0.04, 0.03, 0.07], PHONE = matchMedia('(pointer: coarse)').matches, FEW = PHONE ? 0.45 : 0.72;
 let way = null; const zones = new Map();
 const maker = s => { let n = s % 2147483646 + 1; return () => (n = (n * 16807) % 2147483647) / 2147483647; };
 
@@ -134,7 +134,7 @@ function* dress(z) {
     for (let i = 0; i < 6; i++) { const A = at(i / 6, -1), B = at(i / 6, 1), C = at((i + 1) / 6, 1), D = at((i + 1) / 6, -1); for (const q of [A, B, C, A, C, D]) push(q[0], q[1], q[2], n, col, 0.72 + q[3] * 0.62, l, base); }
   };
   /* grass, flowers and lake weed */
-  for (let i = 0; i < 1100 * FEW_ * GREEN; i++) {
+  for (let i = 0; i < 900 * FEW_ * GREEN; i++) {
     const wet = i % 3 === 0, [x, zz] = spot(r, rnd, wet ? 1 : -1, 0.96), y = floorAt(x, zz, wet ? L - 0.6 : L + 6); if (y === null) continue;
     if (probe(x, y + 0.05, zz).ny < 0.7) continue;
     const under = y < L - 1; if (!under && y < L + 0.3) continue;
@@ -289,15 +289,15 @@ function* things(z, out, flush, lit) {
 
 /* ---------- animals ---------- */
 const eyes = (o, x, y, zz, r) => { for (const s of [-1, 1]) { ball(o, [s * x, y, zz], [r, r, r], [1, 1, 0.92], W, 0.35, 10, 8); ball(o, [s * x * 1.02, y + r * 0.1, zz - r * 0.72], [r * 0.5, r * 0.62, r * 0.4], BLACK, W, 0, 8, 6); } };
-const FROG = inked(0.011)(o => { const G_ = [0.34, 0.74, 0.22], B = [0.95, 0.9, 0.55];
+const FROG = part(o => { const G_ = [0.34, 0.74, 0.22], B = [0.95, 0.9, 0.55];
   ball(o, [0, 0.11, 0], [0.13, 0.1, 0.17], G_, W, 0, 16, 12); ball(o, [0, 0.085, -0.045], [0.11, 0.07, 0.12], B, W, 0, 12, 10); ball(o, [0, 0.15, -0.14], [0.11, 0.075, 0.1], G_, W, 0, 14, 10); eyes(o, 0.06, 0.225, -0.155, 0.038);
   for (const s of [-1, 1]) { tube(o, [s * 0.09, 0.1, 0.07], [s * 0.21, 0.09, -0.01], 0.05, 0.035, G_, W, 0, 8); tube(o, [s * 0.21, 0.09, -0.01], [s * 0.19, 0.02, 0.14], 0.032, 0.022, G_, W, 0, 7); tube(o, [s * 0.08, 0.1, -0.11], [s * 0.13, 0.02, -0.17], 0.028, 0.018, G_, W, 0, 7);
     for (let k = -1; k < 2; k++) { tube(o, [s * 0.19, 0.02, 0.14], [s * (0.21 + k * 0.035), 0.01, 0.2], 0.012, 0.008, B, W, 0, 5); tube(o, [s * 0.13, 0.02, -0.17], [s * (0.14 + k * 0.03), 0.008, -0.22], 0.01, 0.007, B, W, 0, 5); } } });
-const CRAB = inked(0.01)(o => { const C = [0.95, 0.36, 0.2], D = [0.7, 0.22, 0.14];
+const CRAB = part(o => { const C = [0.95, 0.36, 0.2], D = [0.7, 0.22, 0.14];
   ball(o, [0, 0.1, 0], [0.16, 0.085, 0.11], C, W, 0, 18, 12, 0.1); eyes(o, 0.045, 0.21, -0.075, 0.028); for (const s of [-1, 1]) tube(o, [s * 0.045, 0.14, -0.07], [s * 0.045, 0.2, -0.075], 0.012, 0.012, D, W, 0, 6);
   for (const s of [-1, 1]) { tube(o, [s * 0.13, 0.11, -0.05], [s * 0.21, 0.13, -0.13], 0.03, 0.025, D, W, 0, 7); ball(o, [s * 0.22, 0.14, -0.16], [0.055, 0.045, 0.065], C, W, 0, 10, 8); ball(o, [s * 0.19, 0.17, -0.2], [0.022, 0.018, 0.045], C, W, 0, 8, 6); ball(o, [s * 0.25, 0.12, -0.21], [0.02, 0.016, 0.04], C, W, 0, 8, 6); } });
 const LEGS = part(o => { const D = [0.7, 0.22, 0.14]; for (const zz of [-0.03, 0.035, 0.095]) { tube(o, [0.12, 0.1, zz], [0.22, 0.13, zz + 0.015], 0.018, 0.015, D, W, 0, 6); tube(o, [0.22, 0.13, zz + 0.015], [0.27, 0.005, zz + 0.03], 0.015, 0.006, D, W, 0, 6); } });
-const SNAIL = inked(0.01)(o => { const SK = [0.75, 0.95, 0.85];
+const SNAIL = part(o => { const SK = [0.75, 0.95, 0.85];
   tube(o, [0, 0.03, -0.14], [0, 0.03, 0.12], 0.04, 0.025, SK, W, 0.3, 10); ball(o, [0, 0.11, 0.03], [0.09, 0.1, 0.1], [0.25, 0.85, 0.95], W, 0.55, 18, 14); ball(o, [0.05, 0.115, 0.03], [0.055, 0.065, 0.065], [0.95, 0.55, 1], W, 0.6, 14, 10); ball(o, [0.085, 0.12, 0.03], [0.028, 0.032, 0.032], [1, 0.95, 0.6], W, 0.8, 10, 8);
   for (const s of [-1, 1]) { tube(o, [s * 0.018, 0.05, -0.13], [s * 0.05, 0.13, -0.18], 0.008, 0.006, SK, W, 0.3, 5); ball(o, [s * 0.05, 0.135, -0.18], [0.016, 0.016, 0.016], BLACK, W, 0, 8, 6); } });
 const FLY = part(o => { tube(o, [0, 0, -0.04], [0, 0, 0.14], 0.016, 0.006, [0.25, 0.9, 0.85], W, 0.4, 8); ball(o, [0, 0, -0.055], [0.026, 0.024, 0.024], [0.2, 0.55, 0.7], W, 0, 10, 8); eyes(o, 0.018, 0.01, -0.068, 0.012); });
@@ -309,11 +309,11 @@ function animals(z) {
   if (r.hazard) { for (let n = 0; n < 12 * FEW; n++) a.bats.push({ i: n, R: 4 + (n % 5) * 1.7, y: L + 11 + (n % 3) * 1.3 }); for (let n = 0; n < 60 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.75); a.glow.push([x, L + 0.4 + rnd() * 5, zz]); } return a; }
   for (let n = 0, homes = 0; n < 40 && homes < 4; n++) { const [x, zz] = spot(r, rnd, 1, 0.65), y = L - 2 - rnd() * 3; if (!clear(x, y, zz, 2)) continue; homes++; const kind = Math.floor(rnd() * 4); for (let i = 0; i < 14 * FEW; i++) a.fish.push({ h: [x, y, zz, 2.2 + rnd() * 2], kind, a: rnd() * 6.28, r: 0.3 + rnd() * 0.7, y: rnd() - 0.5, w: (0.35 + rnd() * 0.25) * (homes % 2 ? -1 : 1), s: 0.8 + rnd() * 0.6, p: [x, y, zz], look: 0 }); }
   for (let n = 0; n < 30 && a.jellies.length < 6; n++) { const [x, zz] = spot(r, rnd, 1, 0.7), y = L - 3 - rnd() * 3; if (clear(x, y, zz, 1.2)) a.jellies.push({ p: [x, y, zz], i: a.jellies.length }); }
-  for (let n = 0; n < 300 && a.frogs.length < 20 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 4); if (y !== null && y > L && y < L + 2) a.frogs.push({ x, y, z: zz, fx: x, fy: y, fz: zz, t: rnd() * 4, hop: 1, face: rnd() * 6.28 }); }
-  for (let n = 0; n < 120 && a.crabs.length < 15 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 3); if (y !== null && y > L - 2.5 && y < L + 1.8) a.crabs.push({ x, y, z: zz, home: [x, zz], face: rnd() * 6.28, t: rnd() * 6, speed: 0 }); }
+  for (let n = 0; n < 300 && a.frogs.length < 12 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 4); if (y !== null && y > L && y < L + 2) a.frogs.push({ x, y, z: zz, fx: x, fy: y, fz: zz, t: rnd() * 4, hop: 1, face: rnd() * 6.28 }); }
+  for (let n = 0; n < 120 && a.crabs.length < 9 * FEW; n++) { const [x, zz] = spot(r, rnd, 0, 0.85), y = floorAt(x, zz, L + 3); if (y !== null && y > L - 2.5 && y < L + 1.8) a.crabs.push({ x, y, z: zz, home: [x, zz], face: rnd() * 6.28, t: rnd() * 6, speed: 0 }); }
   for (let n = 0; n < 80 && a.snails.length < 6; n++) { const [x, zz] = spot(r, rnd, -1, 0.9), y = floorAt(x, zz, L + 7); if (y !== null && y > L + 0.4) a.snails.push({ x, y, z: zz, home: [x, zz], face: rnd() * 6.28, t: rnd() * 9 }); }
-  for (let n = 0; n < 120 && a.flies.length < 18 * FEW; n++) { const [x, zz] = spot(r, rnd, 1, 0.7); if (clear(x, L + 1.2, zz, 1)) a.flies.push({ x, y: L + 0.9 + rnd(), z: zz, k: rnd() * 9 }); }
-  for (let n = 0; n < 200 && a.flutter.length < 26 * FEW; n++) { const [x, zz] = spot(r, rnd, -1, 0.7), y = L + 2.5 + rnd() * 3; if (clear(x, y, zz, 1.5)) a.flutter.push({ x, y, z: zz, i: a.flutter.length }); }
+  for (let n = 0; n < 120 && a.flies.length < 9 * FEW; n++) { const [x, zz] = spot(r, rnd, 1, 0.7); if (clear(x, L + 1.2, zz, 1)) a.flies.push({ x, y: L + 0.9 + rnd(), z: zz, k: rnd() * 9 }); }
+  for (let n = 0; n < 200 && a.flutter.length < 14 * FEW; n++) { const [x, zz] = spot(r, rnd, -1, 0.7), y = L + 2.5 + rnd() * 3; if (clear(x, y, zz, 1.5)) a.flutter.push({ x, y, z: zz, i: a.flutter.length }); }
   for (let n = 0; n < 18 * FEW; n++) a.bats.push({ i: n, R: 4 + (n % 5) * 1.7, y: L + 13 + (n % 3) * 1.3 });
   for (let n = 0; n < 50 * FEW; n++) { const [x, zz] = spot(r, rnd, n % 4 === 0 ? 1 : -1, 0.75); a.glow.push([x, L + 1.4 + rnd() * 4, zz]); }
   return a;

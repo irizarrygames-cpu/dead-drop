@@ -774,7 +774,7 @@ void main(){ vec4 c=texture(uTex,vUv); float m=far_(vUv), w=1.3;
   float ink=smoothstep(0.04,0.09,e)*(1.0-smoothstep(11.0,34.0,m))*keep;
   o=vec4(mix(c.rgb,c.rgb*0.16,ink*0.92),1.0); gl_FragDepth=texture(uDepth,vUv).r; }`);
 let paper = null; const bare = gl.createVertexArray();
-const INKED = !/look=old/.test(location.search);          /* the outlined Banana Bandits look (approved). ?look=old shows the one before */
+const INKED = /look=ink/.test(location.search);          /* the outlined look was tried and turned down (ugly, laggy): off unless asked for */
 function sheetFor(w, h) {
   if (paper && paper.w === w && paper.h === h) return paper;
   if (paper) { for (const f of [paper.many, paper.one]) gl.deleteFramebuffer(f); for (const r of paper.bufs) gl.deleteRenderbuffer(r); gl.deleteTexture(paper.tex); gl.deleteTexture(paper.depth); }
@@ -796,7 +796,7 @@ function inkIt() {
 
 /* ---------- drawing ---------- */
 let sharp = 1, slow = 0, quick = 0;
-function resize() { const r = Math.min(window.devicePixelRatio || 1, Deep.way ? 1.1 : 2), k = Math.min(1, (Deep.way ? 1600 : 2000) / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
+function resize() { const r = Math.min(window.devicePixelRatio || 1, Deep.way ? 1 : 1.25), k = Math.min(1, (Deep.way ? 1366 : 1600) / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 let bendy = null;
 function stream(data) {
   if (!bendy) { bendy = upload(data); bendy.buf = null; gl.bindVertexArray(bendy.vao); bendy.buf = gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); }
@@ -1317,8 +1317,8 @@ function frame(dt) {
 let last = 0, running = true;
 function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
   /* a slower device draws a slightly softer picture rather than stuttering */
-  if (dt > 0.024) { slow += dt; quick = 0; } else if (dt < 0.019) { quick += dt; slow = Math.max(0, slow - dt); }
-  if (slow > 0.8) { sharp = Math.max(0.55, sharp - 0.14); slow = 0; } if (quick > 6) { sharp = Math.min(1, sharp + 0.08); quick = 0; } frame(dt); }
+  if (dt > 0.021) { slow += dt; quick = 0; } else if (dt < 0.019) { quick += dt; slow = Math.max(0, slow - dt); }
+  if (slow > 0.5) { sharp = Math.max(0.5, sharp - 0.16); slow = 0; } if (quick > 6) { sharp = Math.min(1, sharp + 0.08); quick = 0; } frame(dt); }
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();
