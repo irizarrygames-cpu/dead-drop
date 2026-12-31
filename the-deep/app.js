@@ -125,7 +125,7 @@ void main(){
   else { vec3 haze=mix(vec3(0.43,0.38,0.6),vec3(0.86,0.74,0.72),smoothstep(-4.0,16.0,vW.y-uSea)); col=mix(col,haze,clamp(1.0-exp(-pow(d*0.0105,1.6)),0.0,0.8)*(1.0-glow_*0.6)); }
   col=col/(1.0+max(col-0.66,0.0)*0.85);          /* bright places roll off softly */
   float lum=dot(col,vec3(0.3,0.6,0.1)); col=mix(vec3(lum),col,1.22);
-  o=vec4(pow(col,vec3(0.9)),1.0); }`);
+  o=vec4(pow(col,vec3(0.9)), uInked>0.5 && !(vW.y<uSea-0.05) ? 1.0 : (uInked>-0.5 ? 0.0 : 1.0)); }`);
 const water = program(`
 layout(location=0) in vec3 aP; layout(location=1) in float aShore; uniform mat4 uVP; uniform float uTime; out vec3 vW; out float vShore;
 void main(){ vec3 w=aP; if(aShore>-0.5) w.y+=sin(w.x*0.9+uTime*1.5)*0.055+cos(w.z*1.1+uTime*1.15)*0.05; vW=w; vShore=aShore; gl_Position=uVP*vec4(w,1.0); }`, `
@@ -552,10 +552,10 @@ function buildShafts() { const out = []; for (let n = 0; n < 16; n++) { const x 
 const plantProg = program(`
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec3 aL; layout(location=4) in float aBase;
 uniform mat4 uVP; uniform float uTime, uSea; out vec3 vW, vC, vL; void main(){ vec3 w=vec3(aP.x, aBase+aP.y, aP.z); float k=aP.y<0.0 ? aP.y*0.035 : aP.y*(aBase<uSea-1.0?0.14:0.1); w.x+=sin(uTime*1.5+aP.x*0.8+aP.z)*k; w.z+=cos(uTime*1.2+aP.z*0.9)*k*0.8; vW=w; vC=aC; vL=aL; gl_Position=uVP*vec4(w,1.0); }`, `
-in vec3 vW, vC, vL; uniform vec3 uEye, uLamp; uniform float uUnder; out vec4 o;
+in vec3 vW, vC, vL; uniform vec3 uEye, uLamp; uniform float uUnder, uNoInk; out vec4 o;
 void main(){ vec3 col=vC*vL; float far=length(uLamp-vW); col+=vC*vec3(1.0,0.78,0.5)*pow(clamp(1.0-far/11.0,0.0,1.0),2.0)*0.55; float d=length(vW-uEye);
   if(uUnder>0.5){ col*=vec3(0.62,0.9,1.0); col=mix(col,vec3(0.05,0.3,0.38),clamp(1.0-exp(-d*0.052),0.0,0.95)); } else col=mix(col,vec3(0.22,0.19,0.26),clamp(1.0-exp(-pow(d*0.017,1.5)),0.0,0.9));
-  o=vec4(col,1.0); }`);
+  o=vec4(col,1.0-uNoInk); }`);
 
 /* ---------- game, camera, controls ---------- */
 const G = Deep.create();
@@ -770,7 +770,8 @@ in vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform vec
 float far_(vec2 q){ float d=texture(uDepth,q).r*2.0-1.0; return 2.0*0.04*140.0/(140.04-d*139.96); }
 void main(){ vec4 c=texture(uTex,vUv); float m=far_(vUv), w=1.3;
   float e=max(abs(far_(vUv-vec2(uPx.x*w,0.0))+far_(vUv+vec2(uPx.x*w,0.0))-2.0*m), abs(far_(vUv-vec2(0.0,uPx.y*w))+far_(vUv+vec2(0.0,uPx.y*w))-2.0*m))/max(m,0.2);
-  float ink=smoothstep(0.035,0.08,e)*(1.0-smoothstep(22.0,70.0,m));
+  float keep=min(c.a, min(min(texture(uTex,vUv+vec2(uPx.x*w,0.0)).a, texture(uTex,vUv-vec2(uPx.x*w,0.0)).a), min(texture(uTex,vUv+vec2(0.0,uPx.y*w)).a, texture(uTex,vUv-vec2(0.0,uPx.y*w)).a)));
+  float ink=smoothstep(0.04,0.09,e)*(1.0-smoothstep(11.0,34.0,m))*keep;
   o=vec4(mix(c.rgb,c.rgb*0.16,ink*0.92),1.0); gl_FragDepth=texture(uDepth,vUv).r; }`);
 let paper = null; const bare = gl.createVertexArray();
 const INKED = !/look=old/.test(location.search);          /* the outlined Banana Bandits look (approved). ?look=old shows the one before */
@@ -955,7 +956,7 @@ function render(dt) {
   gl.clearColor(under ? 0.03 : 0.36, under ? 0.2 : 0.31, under ? 0.27 : 0.45, 1)          /* what is too far to draw fades into the haze, not into blue sky */; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE);
   gl.useProgram(solid.p); gl.uniformMatrix4fv(solid.u('uVP'), false, VP); gl.uniform3fv(solid.u('uEye'), eye); gl.uniform3fv(solid.u('uLamp'), lamp); gl.uniform1f(solid.u('uTime'), clock); gl.uniform1f(solid.u('uUnder'), under);
-  const down = Deep.way, level = Math.max(sea, -999); gl.uniform1f(solid.u('uSea'), level); gl.uniform1f(solid.u('uInked'), INKED ? 1 : 0); gl.uniform1f(solid.u('uLampK'), down ? 0.45 : 0.3);
+  const down = Deep.way, level = Math.max(sea, -999); gl.uniform1f(solid.u('uSea'), level); gl.uniform1f(solid.u('uInked'), INKED ? 1 : -1); gl.uniform1f(solid.u('uLampK'), down ? 0.45 : 0.3);
   if (down && !under) { gl.clearColor(0.46, 0.39, 0.56, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
   const lamps = gear.lights(items, eye, clock).concat(down ? view3.glows(eye, clock).concat(garden.glows(eye, clock), guide ? [{ d: Math.hypot(guide.x - eye[0], guide.y - eye[1], guide.z - eye[2]) - 14, p: [guide.x, guide.y + 1.1, guide.z, 9], c: [0.9, 0.7, 0.35] }] : []).sort((a, b) => a.d - b.d) : []).slice(0, 6), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
   gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); if (down) { view3.drawRock(VP, eye, seen); for (const z of garden.ready(eye)) for (const m of z.solid) draw(m, still); } else { for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still); }
@@ -967,11 +968,14 @@ function render(dt) {
   drawFriends(dt, eye); if (down) { drawGuide(dt); drawTraps(); } if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
   if (down) { for (const z of garden.ready(eye)) garden.drawZone(z, dt, clock, bend, G); if (G.lair) life.drawShark(dt, bend, clock); }
   else { life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock); }
-  for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
+  gl.uniform1f(solid.u('uInked'), INKED ? 0 : -1); for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
+  gl.uniform1f(solid.u('uInked'), INKED ? 1 : -1);
   /* grass and weed */
-  gl.useProgram(plantProg.p); gl.uniformMatrix4fv(plantProg.u('uVP'), false, VP); gl.uniform1f(plantProg.u('uTime'), clock); gl.uniform3fv(plantProg.u('uEye'), eye); gl.uniform3fv(plantProg.u('uLamp'), lamp); gl.uniform1f(plantProg.u('uUnder'), under); gl.uniform1f(plantProg.u('uSea'), level);
+  gl.useProgram(plantProg.p); gl.uniform1f(plantProg.u('uNoInk'), INKED ? 1 : 0); gl.uniformMatrix4fv(plantProg.u('uVP'), false, VP); gl.uniform1f(plantProg.u('uTime'), clock); gl.uniform3fv(plantProg.u('uEye'), eye); gl.uniform3fv(plantProg.u('uLamp'), lamp); gl.uniform1f(plantProg.u('uUnder'), under); gl.uniform1f(plantProg.u('uSea'), level);
   for (const b of down ? [] : plants) if (seen(b.box, VP, eye)) { gl.bindVertexArray(b.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, b.mesh.count); }
   if (down) for (const z of garden.ready(eye)) for (const m of z.plants) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
+  if (INKED) inkIt();
+  gl.useProgram(solid.p); gl.uniform1f(solid.u('uInked'), -1);          /* from here on it goes straight to the screen, solid */
   gl.enable(gl.BLEND); gl.depthMask(false);
   /* your shadow on the ground */
   if (!swim) { const t = cast(p.x, p.y + 0.5, p.z, 0, -1, 0, 14); if (t >= 0 && (p.y + 0.5 - t > WATER - 0.3 || p.y < WATER)) { const gy = p.y + 0.5 - t, n = probe(p.x, gy, p.z), a = clamp(1 - (t - 0.5) / 9, 0, 1);
@@ -986,7 +990,7 @@ function render(dt) {
   if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); for (const m of down ? garden.ready(eye).map(z => z.beam) : [light_]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); } }
   gl.depthMask(true); gl.disable(gl.BLEND);
   /* your hands go on top of everything, except round a rope: there the far side of your fingers must hide behind it */
-  if (INKED) inkIt();
+  
   if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot && G.state !== 'dead') {
     const tip = Math.max(cam.pitch, -0.42), c = Math.cos(tip), v2 = lookAt(eye, [eye[0] - Math.sin(cam.yaw) * c, eye[1] + Math.sin(tip), eye[2] - Math.cos(cam.yaw) * c], tiltNow);
     const hands = new Float32Array([v2[0], v2[4], v2[8], 0, v2[1], v2[5], v2[9], 0, v2[2], v2[6], v2[10], 0, eye[0], eye[1], eye[2], 1]);
