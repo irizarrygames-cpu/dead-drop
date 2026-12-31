@@ -125,6 +125,7 @@ C crouch|C 下蹲|C झुकें|C agacharse|C s'accroupir|C انحناء|C �
 SPACE jump and climb|空格 跳跃攀爬|SPACE कूदें और चढ़ें|SPACE saltar y trepar|SPACE sauter et grimper|SPACE قفز وتسلق|SPACE লাফ ও চড়া|SPACE pular e escalar
 V view|V 视角|V दृश्य|V cámara|V vue|V المنظور|V দৃশ্য|V visão
 Z|Z|Z|Z|Z|Z|Z|Z
+DANCE|跳舞|नाचें|BAILAR|DANSER|رقص|নাচ|DANÇAR
 Z dance|Z 跳舞|Z नाचें|Z bailar|Z danser|Z ارقص|Z নাচ|Z dançar
 dance|跳舞|नाचें|bailar|danser|رقص|নাচ|dançar
 FLEX|秀肌肉|मांसपेशी|MÚSCULOS|MUSCLES|استعراض|পেশী|MÚSCULOS

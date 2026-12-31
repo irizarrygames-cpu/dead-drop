@@ -84,7 +84,7 @@ function around(p, ms) {
   /* a missing block close by is worth a longer frame */
   if (ms && ((job && Math.hypot(job.at[0] - p.x, job.at[1] - p.y, job.at[2] - p.z) < 32) || (want.length && want[0][0] < 32))) ms = Math.max(ms, BOOST);
   if (was && Math.hypot(p.x - was[0], p.y - was[1], p.z - was[2]) > 12) hurry = 20; was = [p.x, p.y, p.z];
-  if (hurry > 0 && ms) { hurry--; ms = 60; }
+  if (hurry > 0 && ms) { hurry--; ms = Math.max(ms, 60); }
   const t0 = performance.now(); let done = 0;
   do {
     if (!job) { if (done >= want.length) break; const [, i, j, k, key] = want[done++]; job = { key, at: [(i + 0.5) * S, (j + 0.5) * S, (k + 0.5) * S], gen: chunk(i, j, k) }; }
@@ -94,7 +94,7 @@ function around(p, ms) {
   for (const [key, c] of chunks) if (Math.hypot(c.at[0] - p.x, c.at[1] - p.y, c.at[2] - p.z) > R + 18) { if (c.mesh) free(c.mesh); chunks.delete(key); }
   return want.length - done + (job ? 1 : 0);
 }
-function leave() { for (const c of chunks.values()) if (c.mesh) free(c.mesh); chunks.clear(); job = null; way = null; }
+function leave() { for (const c of chunks.values()) if (c.mesh) free(c.mesh); chunks.clear(); job = null; way = null; was = null; hurry = 0; }
 function enter(w) { leave(); way = w; }
 /* every block you could see, the still things */
 function drawRock(VP, eye, seen) {

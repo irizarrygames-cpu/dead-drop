@@ -585,12 +585,16 @@ addEventListener('pointermove', e => {
 });
 const release = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } if (drag && e.pointerId === drag.id) drag = null; };
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') held.throwing = false; }); addEventListener('pointerup', release); addEventListener('pointercancel', release);
+/* on a phone you tap a pocket to take the thing out, and DANCE is its own button */
+document.getElementById('slots').addEventListener('pointerdown', e => { const i = [...document.getElementById('slots').children].findIndex(c => c.contains(e.target)); if (i >= 0) { e.preventDefault(); e.stopPropagation(); held.slot = i; wake(); } });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { delete held.slot; });
+document.getElementById('bdance').addEventListener('pointerdown', e => { e.preventDefault(); wake(); startEmote(); });
 for (const [id, k] of [['bjump', 'jump'], ['bdive', 'dive'], ['bgrab', 'grab'], ['brun', 'run'], ['btake', 'take'], ['bthrow', 'throwing'], ['buse', 'use'], ['bdrop', 'drop']]) { const el = document.getElementById(id); el.addEventListener('pointerdown', e => { e.preventDefault(); held[k] = true; wake(); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { held[k] = false; }); }
 const input = () => ({
   mx: clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, -1, 1),
   yaw: cam.yaw, pitch: cam.pitch, fp: true, jump: !!(keys.Space || held.jump), run: !!(keys.ShiftLeft || keys.ShiftRight || held.run), dive: !!(keys.KeyC || keys.ControlLeft || held.dive), crouch: !!(keys.KeyC || keys.ControlLeft || held.dive),
   take: !!(keys.KeyE || held.take), grab: !!((keys.KeyE && eRope) || held.grab), drop: !!(keys.KeyQ || held.drop), use: !!(keys.KeyF || held.use), throwing: !!(keys.KeyT || held.throwing),
-  slot: keys.Digit1 ? 0 : keys.Digit2 ? 1 : keys.Digit3 ? 2 : keys.Digit4 ? 3 : -1
+  slot: keys.Digit1 ? 0 : keys.Digit2 ? 1 : keys.Digit3 ? 2 : keys.Digit4 ? 3 : held.slot === undefined ? -1 : held.slot
 });
 
 /* ---------- sound: drips, splashes, breath and a nervous tune when the shark comes ---------- */
@@ -1123,10 +1127,9 @@ function enter(how) {
   const fromMenu = menu && menu.on; if (fromMenu) { play('down'); toggleRoom(true); }
   alone(); wake(); roomUI('Connecting…');
   /* someone joining starts from a fresh cave, then hears what has changed */
-  if (how !== 'make') { keep(); const s = saved(); setCave(cave, s && s.seed === cave ? s : null); }          /* (joining must not restart your own climb at the top) */
   const go = how === 'make' ? DeepRoom.create() : DeepRoom.join($('rcode').value);
   roomUI('');
-  go.then(() => { if (!DeepRoom.on) return; sync = DeepSync.create(DeepRoom.me, DeepRoom.host, G, items); sync.cave = cave; roomUI(''); }).catch(e => { DeepRoom.leave(); alone(); roomUI(e.message); });
+  go.then(() => { if (!DeepRoom.on) return; if (how !== 'make') { keep(); const q = saved(); setCave(cave, q && q.seed === cave ? q : null); } sync = DeepSync.create(DeepRoom.me, DeepRoom.host, G, items); sync.cave = cave; roomUI(''); }).catch(e => { DeepRoom.leave(); alone(); roomUI(e.message); });
 }
 DeepRoom.onMessage = (m, from) => { if (!sync) return; if (m.t === 'world' && !sync.host && (m.cave || null) !== cave) { setCave(m.cave || null); sync = DeepSync.create(DeepRoom.me, false, G, items); sync.cave = cave; }
   if (m.t === 'world' && !sync.host) sync.visited = true; if (m.t === 'world' && !sync.host && cave) { if (m.solo) guide = null; else if (!guide) guide = DeepGuide.create(Deep.way); } if (m.t === 'gone') { DeepSync.left(sync, m.id); others.delete(m.id); roomUI(); return; } const n = sync.players.size; DeepSync.receive(sync, m, from); if (sync.players.size !== n) roomUI(); };
@@ -1254,6 +1257,7 @@ function setCave(seed, from) {
   if (way && from) {          /* back where you left off */
     Object.assign(G.p, from.at); G.camp = from.camp; G.lamps = from.lamps; G.tank = from.tank; G.fins = from.fins; climbTime = from.time;
     const thing = (type, where) => { const it = DeepItems.make(type, from.at.x, from.at.y + 0.5, from.at.z); it.where = where; items.list.push(it); return it; };
+    for (const type of [from.hand, ...from.pack]) { const i = type ? items.list.findIndex(q => q.type === type && q.where === 'world' && type !== 'buddy') : -1; if (i >= 0) items.list.splice(i, 1); }
     if (from.hand) items.hand = thing(from.hand, 'hand');
     from.pack.forEach((type, i) => { if (type) items.pack[i] = thing(type, 'pack'); });
     if (guide) {          /* saved without him: he waits at the nearest point of the way to you, not back at the top */

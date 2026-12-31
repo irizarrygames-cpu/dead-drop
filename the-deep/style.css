@@ -38,7 +38,7 @@ button,input{font-family:inherit;font-weight:900}
 .t{position:fixed;display:none;width:68px;height:68px;border-radius:50%;font-size:13px;touch-action:none}
 .touch .t{display:block}.touch #hint{display:none}
 #bjump{right:20px;bottom:30px;width:84px;height:84px}#bdive{right:116px;bottom:22px}#bgrab{right:36px;bottom:128px}#brun{right:122px;bottom:102px}
-#btake{right:206px;bottom:30px}#bthrow{right:196px;bottom:110px}#buse{right:120px;bottom:184px}#bdrop{right:36px;bottom:206px}
+#btake{right:206px;bottom:30px}#bthrow{right:196px;bottom:110px}#buse{right:120px;bottom:184px}#bdrop{right:36px;bottom:206px}#bdance{right:36px;bottom:282px}.touch #slots div{pointer-events:auto}
 .touch #hud{bottom:auto;top:12px;flex-direction:column}.touch #slots{order:-1;margin-top:8px}.touch #corner{top:64px}
 /* the friends board */
 #room{position:fixed;top:56px;right:10px;z-index:7;width:260px;max-height:calc(100vh - 80px);overflow:auto;padding:16px 14px;box-sizing:border-box;text-align:center;font-size:13px;background:repeating-linear-gradient(0deg,#8a5630 0 38px,#6b3f21 38px 41px);border:5px solid #3b2012;border-radius:10px;box-shadow:0 8px 0 #0006,inset 0 0 0 2px #ffffff22;text-shadow:0 2px 0 #3b2012}

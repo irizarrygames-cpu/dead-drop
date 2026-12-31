@@ -85,7 +85,7 @@ function mittMesh(col, curl, R) {
     return melt(melt(d, f, 0.007), t, 0.012);
   };
   const lo = [-0.1, -0.13, -0.2], hi = [0.11, 0.06, 0.07]; if (R) { lo[1] = -0.13 - R * 2; lo[2] = -0.2 - R; }
-  const out = []; K.sculpt(out, field, (x, y, z, n) => col.map(c => Math.min(1, c * (0.78 + 0.3 * (n[1] * 0.5 + 0.5)))), lo, hi, 0.0056); K.hide(out, col); mesh = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); });
+  const out = []; K.sculpt(out, field, (x, y, z, n) => col.map(c => Math.min(1, c * (0.78 + 0.3 * (n[1] * 0.5 + 0.5)))), lo, hi, R ? 0.0095 : 0.0062); K.hide(out, col); mesh = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); });
   mesh.ink = part(o => { for (let i = 0; i + 38 < out.length; i += 39) for (const j of [i, i + 26, i + 13]) o.push(out[j] + out[j + 3] * 0.0055, out[j + 1] + out[j + 4] * 0.0055, out[j + 2] + out[j + 5] * 0.0055, -out[j + 3], -out[j + 4], -out[j + 5], 0.035, 0.02, 0.05, 1, 1, 1, 1); });
   mitts_.set(key, mesh); return mesh;
 }
