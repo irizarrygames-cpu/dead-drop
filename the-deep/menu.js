@@ -95,7 +95,7 @@ root.DeepMenu = function (K) {
   const offer = () => { const s = K.saved(), el = $('mcont'); el.closest('.hang').hidden = !s; if (s) el.querySelector('small').textContent = s.depth + ' m down, ' + Math.max(1, Math.round(s.time / 60)) + ' min in'; };
   M.offer = offer;
   M.show = () => { M.on = true; body.classList.add('menu'); $('how').hidden = true; $('board').hidden = false; offer(); scene(0); };
-  M.hide = () => { M.on = false; body.classList.remove('menu'); $('how').hidden = true; };
+  M.hide = () => { M.on = false; body.classList.remove('menu', 'reading'); $('how').hidden = true; };
   /* what your explorer is "pressing" while the picture plays */
   M.input = dt => {
     M.sway(dt); M.t += dt; if (M.t > LENGTH) scene(M.i + 1);
@@ -116,8 +116,8 @@ root.DeepMenu = function (K) {
   $('mplay').addEventListener('click', () => K.play('down'));
   $('msand').addEventListener('click', () => K.play('sand'));
   $('mfriends').addEventListener('click', () => K.friends());
-  $('mhow').addEventListener('click', () => { $('how').hidden = false; $('board').hidden = true; K.click(); });
-  $('mback').addEventListener('click', () => { $('how').hidden = true; $('board').hidden = false; K.click(); });
+  $('mhow').addEventListener('click', () => { $('how').hidden = false; $('board').hidden = true; body.classList.add('reading'); K.click(); });
+  $('mback').addEventListener('click', () => { $('how').hidden = true; $('board').hidden = false; body.classList.remove('reading'); K.click(); });
   wrap.addEventListener('pointerover', e => { if (e.target.closest && e.target.closest('button') && !e.target.closest('button').contains(e.relatedTarget)) K.creak(); });
   return M;
 };
