@@ -76,10 +76,17 @@ void main(){
     /* weave on the cloth, grain on the leather, and the shark's rough hide with a wet shine */
     if(vG<-0.5){
       /* living skin: vL is a spot on this part of the body, so the markings stay put as it moves */
-      vec3 p=vL; float kind=floor(-vG+0.5); light=vec3(mix(vec3(0.46,0.34,0.3),vec3(0.62,0.72,0.9),sky)+vec3(1.0,0.86,0.62)*smoothstep(0.0,0.9,sun)*0.62);
+      vec3 p=vL; float kind=floor(-vG+0.5), o_shine=0.0; light=vec3(mix(vec3(0.46,0.34,0.3),vec3(0.62,0.72,0.9),sky)+vec3(1.0,0.86,0.62)*smoothstep(0.0,0.9,sun)*0.62);
       float pore=nz(p*85.0), blotch=nz(p*11.0+3.0);
       c*=0.93+blotch*0.13+(pore-0.5)*0.12;
       vec3 deep=c*vec3(0.74,0.52,0.46);
+      if(kind>5.5){
+        /* canvas and leather: weave or grain, worn paler in places */
+        float grain=nz(p*(kind<6.5?150.0:70.0)), wear=nz(p*9.0+11.0);
+        c=vC*(0.9+wear*0.2+(grain-0.5)*(kind<6.5?0.26:0.14));
+        if(kind<6.5){ c*=0.96+0.08*step(0.5,fract((p.x+p.y+p.z)*70.0))*clamp(1.0-length(vW-uEye)/3.0,0.0,1.0); o_shine=0.04; } else o_shine=0.24;
+        light+=vec3(1.0,0.9,0.78)*pow(max(dot(n,normalize(normalize(uEye-vW)+vec3(0.3,0.85,0.35))),0.0),18.0)*o_shine;
+      } else {
       if(kind<1.5){ float w=sin(p.y*46.0+nz(p*8.0)*6.0); c=mix(c,deep,smoothstep(0.35,0.7,w)*smoothstep(0.36,0.52,nz(p*4.5+9.0))); }
       else if(kind<2.5) c=mix(c,vec3(0.96,0.72,0.46),smoothstep(0.62,0.7,nz(p*7.0+2.0)));
       else if(kind<3.5){ float s_=nz(p*15.0+5.0); c=mix(c,deep,smoothstep(0.62,0.68,s_)); c=mix(c,c*1.35,smoothstep(0.76,0.8,s_)); }
@@ -89,6 +96,7 @@ void main(){
       c=mix(c,deep*0.85,smoothstep(0.76,0.83,nz(p*34.0+4.0))*0.5);
       vec3 half_=normalize(normalize(uEye-vW)+vec3(0.3,0.85,0.35));
       light+=vec3(1.0,0.9,0.78)*pow(max(dot(n,half_),0.0),22.0)*(0.1+pore*0.16);
+      }
     } else c*=0.95+nz(vM*55.0)*0.1;
     if(uBend.z>0.5){ c*=0.9+nz(vM*23.0)*0.2; vec3 v_=normalize(uEye-vW); light+=vec3(0.5,0.7,0.85)*pow(max(dot(n,normalize(v_+vec3(0.2,0.9,0.3))),0.0),28.0)*0.9; }
   }
@@ -466,7 +474,7 @@ function sculpt(out, field, colour, lo, hi, C, glow) {
 }
 
 /* which skin goes with a body colour, and painting it on to a sculpted shape */
-const kindOf = col => Math.max(0, (kit.skins || []).indexOf(col.join())) + 1;
+const kindOf = col => { const id = col.join(), i = (kit.skins || []).indexOf(id); return i >= 0 ? i + 1 : (kit.leather || []).includes(id) ? 7 : 6; };
 function hide(data, col) {
   const kind = kindOf(col);
   for (let i = 0; i < data.length; i += 13) { data[i + 9] = data[i]; data[i + 10] = data[i + 1]; data[i + 11] = data[i + 2]; data[i + 12] = -kind; }

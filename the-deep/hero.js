@@ -11,6 +11,55 @@ const COLOURS = [[[1, 0.66, 0.1], [0.86, 0.45, 0.04], [1, 0.92, 0.5]], [[0.97, 0
 const at = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
 const dir = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z];
 
+/* what each colour wears: [dungarees, shirt, neckerchief, eyes] */
+const OUTFITS = [[[0.12, 0.38, 0.5], [0.95, 0.9, 0.76], [0.85, 0.2, 0.18], [0.16, 0.5, 0.45]], [[0.62, 0.27, 0.2], [0.24, 0.55, 0.55], [0.98, 0.72, 0.16], [0.28, 0.42, 0.72]], [[0.46, 0.32, 0.62], [0.96, 0.88, 0.7], [0.98, 0.55, 0.14], [0.6, 0.36, 0.12]], [[0.2, 0.33, 0.62], [0.97, 0.95, 0.9], [0.2, 0.66, 0.5], [0.45, 0.25, 0.6]], [[0.2, 0.46, 0.32], [0.98, 0.84, 0.42], [0.82, 0.24, 0.42], [0.2, 0.52, 0.3]]];
+const LEATHER = [0.46, 0.25, 0.12], SOLE = [0.2, 0.13, 0.11], BRASS = [1, 0.8, 0.28], LACE = [0.95, 0.86, 0.62];
+const dim = (c, k) => c.map(v => v * k), lighter = (c, k) => c.map(v => mix(v, 1, k));
+const cap = (x, y, z, a, b, r0, r1) => { const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz), 0, 1); return Math.hypot(px - bx * t, py - by * t, pz - bz * t) - mix(r0, r1, t); };
+const egg = (x, y, z, cx, cy, cz, rx_, ry_, rz_) => { const a = (x - cx) / rx_, b = (y - cy) / ry_, c = (z - cz) / rz_, k = Math.hypot(a, b, c); return k < 1e-6 ? -Math.min(rx_, ry_, rz_) : k * (k - 1) / Math.hypot(a / rx_, b / ry_, c / rz_); };
+const blend = (a, b, k) => { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return mix(b, a, h) - k * h * (1 - h); };
+const near = (x, y, z, cx, cy, cz, r) => clamp(1 - Math.hypot(x - cx, y - cy, z - cz) / r, 0, 1);
+/* the whole head is one carved piece: skull, full cheeks, chin, brow, nose and hollow ears, all flowing together */
+function headShape(x, y, z) {
+  const ax = Math.abs(x);
+  let d = egg(x, y, z, 0, 0.335, 0.008, 0.212, 0.168, 0.198);
+  d = blend(d, egg(x, y, z, 0, 0.245, -0.012, 0.207, 0.112, 0.186), 0.05);
+  d = blend(d, cap(x, y, z, [0, 0.1, 0.004], [0, 0.17, 0], 0.082, 0.1), 0.035);
+  d = blend(d, egg(x, y, z, 0, 0.172, -0.105, 0.07, 0.042, 0.066), 0.035);
+  d = blend(d, egg(ax, y, z, 0.075, 0.398, -0.158, 0.066, 0.022, 0.034), 0.025);
+  d = blend(d, egg(ax, y, z, 0.115, 0.232, -0.13, 0.066, 0.05, 0.056), 0.035);
+  d = blend(d, cap(x, y, z, [0, 0.318, -0.178], [0, 0.262, -0.222], 0.018, 0.033), 0.022);
+  d = blend(d, egg(ax, y, z, 0.024, 0.253, -0.205, 0.022, 0.018, 0.022), 0.012);
+  let ear = egg(ax, y, z, 0.214, 0.29, 0.016, 0.034, 0.072, 0.052);
+  ear = Math.max(ear, -egg(ax, y, z, 0.248, 0.293, 0.004, 0.024, 0.046, 0.03));
+  return blend(d, ear, 0.014);
+}
+function headPaint(set, x, y, z, n) {
+  const ax = Math.abs(x), up = n[1] * 0.5 + 0.5, k = 0.76 + 0.34 * up;
+  let c = set.BODY;
+  const to = (col, t) => { if (t > 0) c = c.map((v, i) => mix(v, col[i], Math.min(1, t))); };
+  to(lighter(set.BODY, 0.55), near(x, y * 1.4, z, 0, 0.19 * 1.4, -0.2, 0.14) * 2);
+  to([1, 0.42, 0.42], near(ax, y, z, 0.128, 0.235, -0.165, 0.075) * 1.5);
+  to([0.95, 0.4, 0.34], near(x, y, z, 0, 0.262, -0.25, 0.06) * 1.3);
+  to(dim(set.SHADE, 0.8), near(ax, y, z, 0.232, 0.29, 0.006, 0.055) * 2.2);
+  to(set.SHADE, near(ax, y, z, 0.078, 0.315, -0.19, 0.095) * 0.8);
+  return c.map(v => Math.min(1, v * k));
+}
+/* a proper little boot: thick sole, round toe, ankle collar, heel tab and laces. Ankle at the origin, toe towards -z */
+const bootFoot = (x, y, z) => blend(blend(cap(x, y, z, [0, 0.042, 0.006], [0, -0.035, 0], 0.08, 0.086), egg(x, y, z, 0, -0.048, -0.07, 0.102, 0.068, 0.152), 0.03), egg(x, y, z, 0, -0.045, -0.155, 0.093, 0.055, 0.075), 0.02);
+const bootSole = (x, y, z) => Math.max(bootFoot(x, -0.062, z) - 0.009, Math.abs(y + 0.097) - 0.022);
+const bootShape = (x, y, z) => Math.min(Math.max(bootFoot(x, y, z), -0.083 - y), bootSole(x, y, z));
+function bootPaint(x, y, z, n) {
+  const k = 0.78 + 0.34 * (n[1] * 0.5 + 0.5);
+  let c = LEATHER;
+  if (y < -0.077) c = y > -0.088 ? LACE : SOLE;
+  else if (y > 0.052) c = dim(LEATHER, 0.62);
+  else if (z < -0.158 + x * x * 3) c = dim(LEATHER, 0.72);
+  else if (z > 0.058 && Math.abs(x) < 0.032) c = dim(LEATHER, 0.6);
+  else if (n[1] > 0.35 && Math.abs(x) < 0.046 && z < -0.028 && z > -0.135) { const t = (z + 0.135) * 36, w = Math.abs((t - Math.floor(t)) - 0.5); c = Math.abs(w - Math.abs(x) * 9) < 0.14 ? LACE : dim(LEATHER, 0.7); }
+  return c.map(v => Math.min(1, v * k));
+}
+
 /* where the hips, hands and feet go. All in the body's own space: x right, y up, -z forward.
    hands are measured from the chest, feet from the ground */
 function targets(s) {
@@ -93,8 +142,8 @@ function targets(s) {
 
 /* the face, and the spots, lids and lamp of each colour */
 const eye = part(o => ball(o, [0, 0, 0], [0.07, 0.092, 0.036], W, [1.2, 1.2, 1.2], 0.35, 22, 16));
-const pupil = part(o => { ball(o, [0, 0, 0], [0.043, 0.058, 0.016], IRIS, null, 0.1, 16, 12); ball(o, [-0.012, 0.022, -0.014], [0.015, 0.018, 0.008], W, [1.3, 1.3, 1.3], 0.8, 10, 8); });
 const cheek = part(o => ball(o, [0, 0, 0], [0.042, 0.026, 0.014], BLUSH, null, 0.15, 14, 10));
+const lash = part(o => { let p = null; for (let i = 0; i <= 10; i++) { const t = i / 10 * 2 - 1, q = [t * 0.071, 0.098 * Math.sqrt(Math.max(0, 1 - t * t * 0.82)), -0.016 - (1 - t * t) * 0.012], r = 0.0022 + (1 - t * t) * 0.0042; if (p) K.tube(o, p, q, r, r, BLACK, null, 0, 7); p = q; } });
 /* a round slab with flat ends, from height a to height b */
 function drum(out, a, b, r0, r1, col) {
   const at_ = (y, r, i) => { const q = i / 28 * 6.2832; return [Math.cos(q) * r, y, Math.sin(q) * r]; }, out_ = i => { const q = i / 28 * 6.2832; return [Math.cos(q), 0, Math.sin(q)]; };
@@ -105,21 +154,34 @@ function drum(out, a, b, r0, r1, col) {
   }
 }
 const MOUTHS = {
-  smile: part(o => { for (let i = 0; i < 9; i++) { const t = i / 8 * 2 - 1; ball(o, [t * 0.052, -0.018 * (1 - t * t), t * t * 0.012], [0.012, 0.012, 0.01], BLACK, null, 0, 8, 6); } }),
+  smile: part(o => { let p = null; for (let i = 0; i <= 14; i++) { const t = i / 14 * 2 - 1, q = [t * 0.05, -0.02 * (1 - t * t), t * t * 0.014], r = 0.0036 + (1 - t * t) * 0.0046; if (p) K.tube(o, p, q, r, r, [0.34, 0.1, 0.12], null, 0, 8); p = q; } }),
   open: part(o => { ball(o, [0, -0.012, 0.004], [0.038, 0.047, 0.016], BLACK, null, 0, 16, 12); ball(o, [0, -0.038, -0.008], [0.022, 0.016, 0.01], [0.95, 0.35, 0.4], null, 0, 10, 8); }),
   grit: part(o => { ball(o, [0, -0.008, 0.004], [0.052, 0.022, 0.013], BLACK, null, 0, 14, 10); ball(o, [0, -0.002, -0.007], [0.042, 0.009, 0.008], W, [1.1, 1.1, 1.1], 0.2, 10, 8); })
 };
 K.skins = COLOURS.map(c => c[0].join());
-const sets = COLOURS.map(([BODY, SHADE, SPOT]) => ({
-  BODY, SHADE, SPOT, look: [BODY, SHADE, BODY],
+K.cloth = []; K.leather = [LEATHER.join()];
+const sets = COLOURS.map(([BODY, SHADE, SPOT], i) => ({
+  BODY, SHADE, SPOT, look: [BODY, SHADE, BODY], wear: OUTFITS[i],
+  pupil: part(o => { ball(o, [0, 0, 0], [0.046, 0.062, 0.016], dim(OUTFITS[i][3], 0.55), null, 0.05, 18, 14); ball(o, [0, -0.004, -0.006], [0.038, 0.052, 0.014], OUTFITS[i][3], null, 0.12, 18, 14); ball(o, [0, 0.002, -0.012], [0.024, 0.033, 0.012], BLACK, null, 0, 14, 10); ball(o, [-0.014, 0.024, -0.022], [0.014, 0.017, 0.007], W, [1.4, 1.4, 1.4], 0.9, 10, 8); ball(o, [0.014, -0.022, -0.02], [0.007, 0.008, 0.005], W, [1.3, 1.3, 1.3], 0.9, 8, 6); }),
   lid: part(o => ball(o, [0, 0, 0], [0.077, 0.1, 0.042], BODY, null, 0, 18, 14)),
-  brow: part(o => K.tube(o, [-0.036, -0.004, 0.006], [0.036, 0.004, 0.002], 0.013, 0.01, SHADE.map(c => c * 0.62), null, 0, 8)),
+  brow: part(o => { let p = null; for (let i = 0; i <= 8; i++) { const t = i / 8 * 2 - 1, q = [t * 0.042, 0.011 * (1 - t * t), t * t * 0.012], r = 0.004 + (1 - t * t) * 0.004; if (p) K.tube(o, p, q, r, r, SHADE.map(c => c * 0.55), null, 0, 7); p = q; } }),
   /* a tall top hat: brim, straight crown, flat lid and a bright band */
   hat: part(o => { const felt = [0.17, 0.11, 0.22];
-    drum(o, -0.016, 0.014, 0.285, 0.285, felt); drum(o, 0.014, 0.265, 0.172, 0.19, felt); drum(o, 0.014, 0.088, 0.181, 0.186, SPOT); }),
+    drum(o, -0.016, 0.014, 0.285, 0.285, felt); drum(o, 0.014, 0.265, 0.172, 0.19, felt); drum(o, 0.014, 0.088, 0.181, 0.186, SPOT);
+    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.2832; ball(o, [Math.cos(a) * 0.258, 0.016, Math.sin(a) * 0.258], [0.008, 0.004, 0.008], [0.62, 0.52, 0.7], null, 0, 6, 5); }
+    for (const [dx, dy, r] of [[0, 0.028, 0.008], [0, -0.028, 0.008], [0.026, 0, 0.008], [-0.026, 0, 0.008]]) ball(o, [0.182 + 0.004, 0.051 + dy, dx], [r, dx ? 0.032 : r, dx ? r : 0.032], BRASS, null, 0.25, 8, 6);
+    /* a feather tucked into the band */
+    let p = [-0.184, 0.06, 0.02]; for (let i = 1; i <= 9; i++) { const t = i / 9, q = [-0.19 - t * 0.075, 0.06 + t * 0.27, 0.02 + t * t * 0.13]; K.tube(o, p, q, 0.006, 0.005, LACE, null, 0, 6); ball(o, q, [0.011, 0.028, 0.046 * Math.sin(Math.min(1, t * 1.08) * 3.14) + 0.008], i > 6 ? [0.96, 0.95, 0.9] : [0.9, 0.24, 0.2], null, 0, 8, 6); p = q; } }),
   bulb: part(o => ball(o, [0, 0, 0], [0.031, 0.031, 0.022], [1, 0.95, 0.55], [1.3, 1.3, 1.3], 1, 12, 9)),
   off: part(o => ball(o, [0, 0, 0], [0.026, 0.026, 0.018], [0.34, 0.3, 0.38], null, 0, 10, 8))
 }));
+/* carved once, the first time someone of that colour is seen */
+function headMesh(set) { if (!set.head) { const out = []; K.sculpt(out, headShape, (x, y, z, n) => headPaint(set, x, y, z, n), [-0.28, 0.06, -0.29], [0.28, 0.53, 0.24], 0.0085); K.hide(out, set.BODY); set.head = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); }); } return set.head; }
+let boot_ = null;
+function boot() { if (!boot_) { const out = []; K.sculpt(out, bootShape, bootPaint, [-0.135, -0.135, -0.25], [0.135, 0.14, 0.11], 0.0075); K.hide(out, LEATHER); boot_ = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); }); } return boot_; }
+const frameOf = (at_, x, y, z, k) => new Float32Array([x[0] * k, x[1] * k, x[2] * k, 0, y[0] * k, y[1] * k, y[2] * k, 0, z[0] * k, z[1] * k, z[2] * k, 0, at_[0], at_[1], at_[2], 1]);
+K.boot = boot;
+K.wearOf = col => clothes(sets[Math.max(0, K.skins.indexOf(col.join()))]);
 /* everything about one person's body that carries over from frame to frame */
 const person = colour => ({ push: [0, 0, 0], colour, blink: 2, look: [0, 0], lookV: [0, 0], bounce: 0, bounceV: 0, lastY: 0, vy: 0, pose: null, charge: 0, fling: 0, wob: 0, flop: [{}, {}] });
 
@@ -132,32 +194,37 @@ function tone(rgb, p, n, deep) {
   return [Math.min(1, rgb[0] * (k + 0.05 * (1 - up))), Math.min(1, rgb[1] * k), Math.min(1, rgb[2] * (k - 0.03 * (1 - up)))];
 }
 /* one smooth skin round a line of rings: [point, radius], sides going round; rgb one colour */
+/* o.paint(height, sin, cos) gives [colour, how far it stands proud]; each facet takes one colour, so hems are crisp */
 function skin(out, rings, side, rgb, flat, o) {
   const pts = [], kind = -kindOf(rgb), seed = o && o.seed || 0, belly = o && o.belly, pale = [0, 1, 2].map(c => mix(rgb[c], 1, c === 2 ? 0.5 : 0.62));
   let along = 0;
   for (let i = 0; i < rings.length - 1; i++) { const p0 = rings[Math.max(0, i - 1)], p1 = rings[i], p2 = rings[i + 1], p3 = rings[Math.min(rings.length - 1, i + 2)];
-    for (let k = 0; k < 3; k++) { const t = k / 3, cr = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); pts.push({ p: [0, 1, 2].map(n => cr(p0[0][n], p1[0][n], p2[0][n], p3[0][n])), r: Math.max(0.004, cr(p0[1], p1[1], p2[1], p3[1])) }); } }
-  pts.push({ p: rings[rings.length - 1][0], r: rings[rings.length - 1][1] });
-  const N = 18; let u = side.slice(), prev = null;
+    for (let k = 0, div = o && o.div || 3; k < div; k++) { const t = k / div, cr = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); pts.push({ p: [0, 1, 2].map(n => cr(p0[0][n], p1[0][n], p2[0][n], p3[0][n])), r: Math.max(0.004, cr(p0[1], p1[1], p2[1], p3[1])), h: mix(p1[2] || 0, p2[2] || 0, t) }); } }
+  pts.push({ p: rings[rings.length - 1][0], r: rings[rings.length - 1][1], h: rings[rings.length - 1][2] || 0 });
+  const N = o && o.sides || 18, paint = o && o.paint; let u = side.slice(), prev = null;
   const loops = pts.map((q, i) => {
     const d = norm(sub(pts[Math.min(pts.length - 1, i + 1)].p, pts[Math.max(0, i - 1)].p)), k = u[0] * d[0] + u[1] * d[1] + u[2] * d[2];
     u = norm([u[0] - d[0] * k, u[1] - d[1] * k, u[2] - d[2] * k]); const v = cross(d, u);
     const slope = (pts[Math.max(0, i - 1)].r - pts[Math.min(pts.length - 1, i + 1)].r) / (Math.hypot(...sub(pts[Math.min(pts.length - 1, i + 1)].p, pts[Math.max(0, i - 1)].p)) || 1);
     if (i) along += Math.hypot(...sub(q.p, pts[i - 1].p));
-    return Array.from({ length: N }, (_, j) => { const a = j / N * 6.2832, c = Math.cos(a), s = Math.sin(a) * (flat || 1), skin_ = [c * q.r + seed, along + seed * 0.7, Math.sin(a) * q.r]; const front = belly ? smooth((Math.sin(a) - 0.45) / 0.4) * smooth((along - 0.05) / 0.12) * smooth((belly - along) / 0.14) : 0; const rn = [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s]; return { at: skin_, rgb: front ? [0, 1, 2].map(k => mix(rgb[k], pale[k], front)) : rgb, p: [q.p[0] + rn[0] * q.r, q.p[1] + rn[1] * q.r, q.p[2] + rn[2] * q.r], n: norm([rn[0] + d[0] * slope, rn[1] + d[1] * slope, rn[2] + d[2] * slope]) }; });
+    return Array.from({ length: N }, (_, j) => { const a = j / N * 6.2832, c = Math.cos(a), s = Math.sin(a) * (flat || 1), skin_ = [c * q.r + seed, along + seed * 0.7, Math.sin(a) * q.r]; const front = belly ? smooth((Math.sin(a) - 0.45) / 0.4) * smooth((along - 0.05) / 0.12) * smooth((belly - along) / 0.14) : 0; const rn = [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s]; const up_ = paint ? paint(q.h, Math.sin(a), c)[1] : 0; return { h: q.h, a, at: skin_, rgb: front ? [0, 1, 2].map(k => mix(rgb[k], pale[k], front)) : rgb, p: [q.p[0] + rn[0] * (q.r + up_), q.p[1] + rn[1] * (q.r + up_), q.p[2] + rn[2] * (q.r + up_)], n: norm([rn[0] + d[0] * slope, rn[1] + d[1] * slope, rn[2] + d[2] * slope]) }; });
   });
-  for (let i = 0; i < loops.length - 1; i++) for (let j = 0; j < N; j++) { const a = loops[i][j], b = loops[i][(j + 1) % N], c = loops[i + 1][(j + 1) % N], e = loops[i + 1][j]; for (const q of [a, b, c, a, c, e]) corner(out, q.p, q.n, tone(q.rgb, q.p, q.n), q.at, kind); }
+  for (let i = 0; i < loops.length - 1; i++) for (let j = 0; j < N; j++) {
+    const a = loops[i][j], b = loops[i][(j + 1) % N], c = loops[i + 1][(j + 1) % N], e = loops[i + 1][j];
+    let col = null, k_ = kind;
+    if (paint) { const mid = (j + 0.5) / N * 6.2832; col = paint((a.h + e.h) / 2, Math.sin(mid), Math.cos(mid))[0]; k_ = -kindOf(col); }
+    for (const q of [a, b, c, a, c, e]) corner(out, q.p, q.n, tone(col || q.rgb, q.p, q.n), q.at, k_); }
   /* close both ends */
   for (const [end, ring, dirn] of [[0, loops[0], -1], [pts.length - 1, loops[loops.length - 1], 1]]) { const d = norm(sub(pts[Math.min(pts.length - 1, end + 1)].p, pts[Math.max(0, end - 1)].p)), tip = [0, 1, 2].map(n => pts[end].p[n] + d[n] * dirn * pts[end].r * 0.55), tn = d.map(x => x * dirn);
-    for (let j = 0; j < N; j++) { const a = ring[j], b = ring[(j + 1) % N]; const t_ = { p: tip, n: tn, at: [seed, ring[0].at[1] + dirn * pts[end].r * 0.55, 0], rgb }; for (const q of dirn > 0 ? [a, b, t_] : [b, a, t_]) corner(out, q.p, q.n, tone(q.rgb, q.p, q.n), q.at, kind); } }
+    for (let j = 0; j < N; j++) { const a = ring[j], b = ring[(j + 1) % N]; const col = paint ? paint(pts[end].h, 0, 1)[0] : null, t_ = { p: tip, n: tn, at: [seed, ring[0].at[1] + dirn * pts[end].r * 0.55, 0], rgb }; for (const q of dirn > 0 ? [a, b, t_] : [b, a, t_]) corner(out, q.p, q.n, tone(col || q.rgb, q.p, q.n), q.at, col ? -kindOf(col) : kind); } }
 }
 /* a soft limb from the body to a hand or a foot, bowing towards the pole */
-function noodle(out, from, to, pole, r0, r1, rgb, seed) {
+function noodle(out, from, to, pole, r0, r1, rgb, seed, paint) {
   const gap = sub(to, from), far = Math.hypot(...gap) || 0.01, p = norm(pole), bow = Math.sqrt(Math.max(0, 0.42 * 0.42 - far * far)) * 0.45 + 0.025;
   const d = gap.map(x => x / far), k = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], out_ = norm([p[0] - d[0] * k, p[1] - d[1] * k, p[2] - d[2] * k]);
   const mid = [0, 1, 2].map(n => from[n] + gap[n] * 0.5 + out_[n] * bow);
-  const rings = []; for (let i = 0; i <= 5; i++) { const t = i / 5; rings.push([[0, 1, 2].map(n => (1 - t) * (1 - t) * from[n] + 2 * (1 - t) * t * mid[n] + t * t * to[n]), mix(r0, r1, t)]); }
-  skin(out, rings, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : norm(cross(d, [0, 1, 0])), rgb, 1, { seed });
+  const rings = []; for (let i = 0; i <= 5; i++) { const t = i / 5; rings.push([[0, 1, 2].map(n => (1 - t) * (1 - t) * from[n] + 2 * (1 - t) * t * mid[n] + t * t * to[n]), mix(r0, r1, t), t]); }
+  skin(out, rings, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : norm(cross(d, [0, 1, 0])), rgb, 1, { seed, paint, div: paint ? 6 : 3, sides: 20 });
 }
 /* a squashed ball anywhere, in the body's own colour: feet and mitts */
 function pad(out, at_, ax, ay, az, rx_, ry_, rz_, rgb) {
@@ -166,24 +233,47 @@ function pad(out, at_, ax, ay, az, rx_, ry_, rz_, rgb) {
   for (let i = 0; i < 9; i++) for (let j = 0; j < 14; j++) { const a = pt(i, j), b = pt(i, j + 1), c = pt(i + 1, j + 1), d = pt(i + 1, j); for (const q of [a, c, b, a, d, c]) corner(out, q.p, q.n, tone(rgb, q.p, q.n), q.at, kind); }
 }
 /* which skin goes with a colour: stripes, patches, frog spots, dots, waves */
-function kindOf(rgb) { return Math.max(0, K.skins.indexOf(rgb.join())) + 1; }
+function kindOf(rgb) { return K.kindOf(rgb); }
+/* the clothes, as colours worked out by where on the body you are */
+function clothes(set) {
+  if (set.paint) return set.paint;
+  const [DUN, SHIRT, TIE] = set.wear, DARK = dim(DUN, 0.7), HEM = lighter(DUN, 0.22), CUFF = dim(SHIRT, 0.82);
+  K.cloth.push(...[DUN, SHIRT, TIE, DARK, HEM, CUFF, BRASS].map(c => c.join()));
+  return set.paint = {
+    /* h is height up the body; sn > 0 is the front, cs is side to side */
+    trunk(h, sn, cs) {
+      const ax = Math.abs(cs), front = sn > 0;
+      if (h > 0.41 && h < 0.47) return [TIE, 0.016];
+      if (front && h > 0.345 && h <= 0.41 && ax < (h - 0.335) * 4.2) return [TIE, 0.012];
+      if (h >= 0.47) return [set.BODY, 0];
+      if (h > 0.098 && h < 0.142) return front && ax < 0.17 && sn > 0.9 ? [BRASS, 0.024] : [LEATHER, 0.012];
+      if (h <= 0.098) return ax < 0.075 || (h < 0.085 && h > 0.0 && front && Math.abs(ax - 0.62) < 0.05) ? [DARK, 0] : [DUN, 0];
+      const bib = front && ax < 0.56 && h < 0.3;
+      if (front && ax > 0.36 && ax < 0.56 && h >= 0.262 && h < 0.3) return [BRASS, 0.017];
+      if (ax > 0.38 && ax < 0.56 && h >= 0.262) return [DUN, 0.013];
+      if (bib) {
+        if (h > 0.276 || ax > 0.5) return [HEM, 0.012];
+        if (h > 0.17 && h < 0.245 && ax < 0.27) return h > 0.222 ? [HEM, 0.016] : [DARK, 0.011];
+        return [DUN, 0.008];
+      }
+      return front && ax < 0.07 ? [CUFF, 0.003] : [SHIRT, 0];
+    },
+    arm(h) { return h < 0.36 ? [SHIRT, 0.012] : h < 0.47 ? [CUFF, 0.022] : h > 0.86 && h < 0.97 ? [LEATHER, 0.012] : [set.BODY, 0]; },
+    leg(h, sn) { return h > 0.8 ? [HEM, 0.014] : [DUN, 0.004]; }
+  };
+}
 /* how much bigger than life the head is */
 const BIG = 1.42;
 /* the body of a little person, all in one skin: seat, waist, chest, sloping shoulders, a neck, then a round head */
 function body(out, hips, chest, hm, set, fat, headless, breath) {
   const side = [chest[0], chest[1], chest[2]], puff = 1 + (breath || 0);
-  const rings = [[at(hips, 0, -0.16, 0.004), 0.11], [at(hips, 0, -0.09, 0.008), 0.235 * fat], [at(hips, 0, 0.03, 0.006), 0.265 * fat], [at(hips, 0, 0.12, -0.006), 0.272 * fat],
-    [at(chest, 0, 0.18, -0.008), 0.255 * fat * puff], [at(chest, 0, 0.27, -0.006), 0.232 * fat * puff], [at(chest, 0, 0.34, 0), 0.18 * fat], [at(chest, 0, 0.39, 0), 0.12]];
-  if (!headless) rings.push([at(hm, 0, 0.08, -0.004), 0.1], [at(hm, 0, 0.14, -0.004), 0.115]);
-  skin(out, rings, side, set.BODY, 0.86, { belly: 0.5 });
-  /* round shoulders for the arms to grow from */
-  for (const x of [-1, 1]) pad(out, at(chest, x * 0.215 * fat, 0.27, 0), [chest[0], chest[1], chest[2]], [chest[4], chest[5], chest[6]], [chest[8], chest[9], chest[10]], 0.105, 0.098, 0.105, set.BODY);
-  if (headless) return;
-  /* the head: wider at the cheeks, rounded on top, with ears and a button nose */
-  skin(out, [[at(hm, 0, 0.1, -0.01), 0.07 * BIG], [at(hm, 0, 0.145, -0.018), 0.165 * BIG], [at(hm, 0, 0.225, -0.015), 0.214 * BIG], [at(hm, 0, 0.32, -0.002), 0.216 * BIG], [at(hm, 0, 0.41, 0.006), 0.182 * BIG], [at(hm, 0, 0.475, 0.008), 0.105 * BIG], [at(hm, 0, 0.5, 0.008), 0.04 * BIG]], [norm([hm[0], hm[1], hm[2]])[0], norm([hm[0], hm[1], hm[2]])[1], norm([hm[0], hm[1], hm[2]])[2]], set.BODY, 0.95, { seed: 1.3 });
-  const X = norm([hm[0], hm[1], hm[2]]), Y = norm([hm[4], hm[5], hm[6]]), Z = norm([hm[8], hm[9], hm[10]]);
-  for (const x of [-1, 1]) { pad(out, at(hm, x * 0.213, 0.29, 0.012), X, Y, Z, 0.032 * BIG, 0.058 * BIG, 0.044 * BIG, set.BODY); pad(out, at(hm, x * 0.228, 0.29, 0.0), X, Y, Z, 0.012 * BIG, 0.032 * BIG, 0.024 * BIG, set.SHADE); }
-  pad(out, at(hm, 0, 0.255, -0.212), X, Y, Z, 0.034 * BIG, 0.03 * BIG, 0.034 * BIG, set.BODY);
+  const rings = [[at(hips, 0, -0.16, 0.004), 0.11, -0.16], [at(hips, 0, -0.09, 0.008), 0.235 * fat, -0.09], [at(hips, 0, 0.03, 0.006), 0.265 * fat, 0.03], [at(hips, 0, 0.12, -0.006), 0.272 * fat, 0.12],
+    [at(chest, 0, 0.18, -0.008), 0.255 * fat * puff, 0.18], [at(chest, 0, 0.27, -0.006), 0.232 * fat * puff, 0.27], [at(chest, 0, 0.34, 0), 0.18 * fat, 0.34], [at(chest, 0, 0.39, 0), 0.128, 0.4]];
+  if (!headless) rings.push([at(hm, 0, 0.08, -0.004), 0.108, 0.46], [at(hm, 0, 0.14, -0.004), 0.1, 0.52]);
+  const wear = clothes(set);
+  skin(out, rings, side, set.BODY, 0.86, { paint: wear.trunk, sides: 32, div: 7 });
+  /* sleeves over the shoulders, for the arms to grow from */
+  for (const x of [-1, 1]) pad(out, at(chest, x * 0.212 * fat, 0.268, 0), [chest[0], chest[1], chest[2]], [chest[4], chest[5], chest[6]], [chest[8], chest[9], chest[10]], 0.11, 0.102, 0.11, set.wear[1]);
 }
 /* the throw, seen from outside: wound right back over the shoulder, then whipped through */
 function throwing(who, s, q, dt) {
@@ -237,6 +327,8 @@ function drawPerson(who, s, dt) {
   const out = [];
   const breath = Math.sin(s.t * 2.3 + who.colour) * (s.tired ? 0.05 : 0.018);
   body(out, hips, chest, hm, set, fat, false, breath);
+  const wear = clothes(set);
+  draw(headMesh(set), hm);
   /* arms and legs, grown straight out of the body */
   const J = who.j = { head: at(hm, 0, 0.3, 0), chest: at(chest, 0, 0.3, 0), hips: at(hips, 0, 0, 0), pack: at(chest, 0, 0.25, 0.2), wrists: [], ankles: [] };
   const mitts = [];
@@ -253,10 +345,11 @@ function drawPerson(who, s, dt) {
       wrist = wrist.map((v, c) => v + off[c] * keep);
     } else who.flop[i].p = null;
     const shoulder = at(chest, d * 0.245, 0.26, 0);
-    noodle(out, shoulder, wrist, pole, 0.11, 0.072, set.BODY, 2 + i);
+    noodle(out, shoulder, wrist, pole, 0.108, 0.062, set.BODY, 2 + i, wear.arm);
     J.wrists.push(wrist);
     mitts.push({ wrist, fingers, back, d, curl, shaped: s.mode === 'rope' ? moves.gripGlove(0.05 / 1.42, set.BODY) : i === 1 && q.holdHand && s.hold && s.hold.grip ? moves.gripGlove(s.hold.wrap / 1.42, set.BODY) : null });
   }
+  const boots = [];
   for (let i = 0; i < 2; i++) {
     const d = i ? 1 : -1, hip = at(hips, d * 0.125, -0.05, 0), f = feet[i];
     let ankle = at(base, f.p[0], f.p[1], f.p[2]), toe = dir(base, f.toe[0], f.toe[1], f.toe[2]), pole = dir(base, f.pole[0], f.pole[1], f.pole[2]);
@@ -264,12 +357,13 @@ function drawPerson(who, s, dt) {
     if (s.grips) { const g = s.grips[2 + i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; ankle = [g.cur[0] + nn[0] * 0.1, g.cur[1] + 0.02, g.cur[2] + nn[2] * 0.1]; toe = [-nn[0], 0, -nn[2]]; pole = [tt[0] * d * 1.4 + nn[0] * 0.5, 0.35, tt[2] * d * 1.4 + nn[2] * 0.5]; }
     if (!s.base && !s.grips && s.mode !== 'swim') for (let n_ = 0; n_ < 2; n_++) { const p_ = probe(ankle[0], ankle[1], ankle[2]); if (p_.d >= 0.09) break; const k = 0.09 - p_.d; ankle = [ankle[0] + p_.nx * k, ankle[1] + p_.ny * k, ankle[2] + p_.nz * k]; }
     J.ankles.push(ankle);
-    noodle(out, hip, ankle, pole, 0.158, 0.11, set.BODY, 4 + i);
+    noodle(out, hip, ankle, pole, 0.15, 0.092, set.BODY, 4 + i, wear.leg);
     const fw = norm(toe), side = norm(cross(fw, [0, 1, 0])), sx = Number.isFinite(side[0]) && Math.hypot(...side) > 0.5 ? side : [1, 0, 0], up = cross(sx, fw);
-    pad(out, [ankle[0] + fw[0] * 0.05, ankle[1] + fw[1] * 0.05 - 0.03, ankle[2] + fw[2] * 0.05], sx, up, fw, 0.115, 0.082, 0.165, set.BODY);
+    boots.push(frameOf(ankle, sx, up, [-fw[0], -fw[1], -fw[2]], 1.06));
   }
   if (s.wrap > 0) bandage(out, at(chest, -0.23, 0.22, 0), J.wrists[0], Math.min(1, s.wrap));
   stream(out);
+  for (const m of boots) draw(boot(), m);
   for (const m of mitts) moves.mitt(m.wrist, m.fingers, m.back, m.d, m.curl, 1.42, set.BODY, m.shaped);
   /* face */
   who.blink -= dt; if (who.blink < -0.13) who.blink = 1.4 + Math.random() * 3.6;
@@ -279,11 +373,10 @@ function drawPerson(who, s, dt) {
   /* idle eyes wander; brows lift in surprise and knot with effort */
   const idle = s.k < 0.1 && s.mode === 'walk', gaze = idle ? [Math.sin(s.t * 0.7 + who.colour) * 0.6, Math.sin(s.t * 1.1) * 0.25] : who.look, strain = q.mouth === 'grit';
   for (const x of [-1, 1]) {
-    const e_ = M(hm, move(x * 0.078, 0.31, -0.19), ry(x * -0.34), size(0.82 + wide * 0.16));
-    draw(eye, e_); draw(pupil, M(e_, move(clamp(gaze[0], -1, 1) * 0.022, clamp(gaze[1], -1, 1) * 0.026, -0.032), size(1 - wide * 0.3)));
+    const e_ = M(hm, move(x * 0.078, 0.31, -0.19), ry(x * -0.34), size(0.74 + wide * 0.14));
+    draw(eye, e_); draw(lash, M(e_, move(0, -0.002, 0))); draw(set.pupil, M(e_, move(clamp(gaze[0], -1, 1) * 0.022, clamp(gaze[1], -1, 1) * 0.026, -0.032), size(1 - wide * 0.3)));
     if (shut > 0) draw(set.lid, M(e_, move(0, 0.095 * (1 - shut), -0.02), size(1, shut, 1)));
     draw(set.brow, M(hm, move(x * 0.082, 0.405 + wide * 0.022 - (strain ? 0.012 : 0), -0.186), ry(x * -0.34), rz(x * (strain ? 0.34 : wide ? -0.26 : -0.08))));
-    draw(cheek, M(hm, move(x * 0.135, 0.245, -0.158), ry(x * -0.72), size(0.85)));
   }
   draw(MOUTHS[q.mouth], M(hm, move(0, q.mouth === 'open' ? 0.19 : 0.202, q.mouth === 'open' ? -0.2 : -0.208)));
   /* a top hat, with three little lights on the band for the knocks it can still take */
