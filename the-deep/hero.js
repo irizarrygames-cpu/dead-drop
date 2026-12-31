@@ -333,6 +333,8 @@ function apePose(a, s, t) {
   }
   return q;
 }
+/* a fist or a foot about to go into the rock is set on top of it instead */
+function clearOf(pt, r) { for (let n = 0; n < 3; n++) { const h = probe(pt[0], pt[1], pt[2]); if (h.d >= r) break; pt[0] += h.nx * (r - h.d); pt[1] += h.ny * (r - h.d); pt[2] += h.nz * (r - h.d); } }
 function apeBody(who, s, dt) {
   const C = K.chimp, set_ = C.get(who.colour), S = 0.74, t = s.t + who.colour * 1.7;
   const a = who.ape || (who.ape = { x: s.x, z: s.z, speed: 0, stride: 0, idle: 0, face: s.face, bank: 0, q: null, v: {}, air: false, fall: 0, squash: 1, sv: 0 });
@@ -348,7 +350,7 @@ function apeBody(who, s, dt) {
   const want = apePose(a, s, t), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
   for (let i = 0; i < n; i++) { a.sv += ((tall - a.squash) * 320 - a.sv * 15) * h; a.squash = clamp(a.squash + a.sv * h, 0.6, 1.3); }
   if (!a.q) a.q = JSON.parse(JSON.stringify(want));
-  if (want.spin === undefined) a.q.spin = 0;
+  if (want.spin === undefined && a.q.spin) a.q.spin = Math.atan2(Math.sin(a.q.spin), Math.cos(a.q.spin)) * Math.exp(-12 * dt);          /* (cut off mid flip: roll on round, no snap) */
   if (want.beat !== undefined && !s.me) { const hit = want.beat % 1 >= 0.6 ? Math.floor(want.beat) : -1; if (hit >= 0 && hit !== a.thump) K.sound('thump', s.x, s.y, s.z); a.thump = hit; }
   const LOOSE = { e: 0.55, k: 0.6, w: 0.34, an: 0.36, head: 0.5, headY: 0.5, bend: 0.6, twist: 0.7 };
   const spring = (x, key, goal, soft) => { const stiff = 520 * soft, damp = 2 * 0.58 * Math.sqrt(520) * Math.sqrt(soft) * (soft < 1 ? 0.85 : 1); for (let i = 0; i < n; i++) { a.v[key] = (a.v[key] || 0) + ((goal - x) * stiff - (a.v[key] || 0) * damp) * h; x += a.v[key] * h; } return x; };
@@ -381,6 +383,7 @@ function apeBody(who, s, dt) {
       const down_ = Math.sin(ph) >= 0; if (down_ && a['d' + i] === false && a.speed > 1.5) K.sound(s.me ? 'step' : 'farstep', s.x, s.y, s.z); a['d' + i] = down_;
       const reach_ = 0.5 + Math.cos(ph) * (0.2 + want.fours * 0.1), lift = Math.max(0, -Math.sin(ph)) * (0.14 + want.fours * 0.1);
       const from = at(chest, d * 0.54, 0.6, -0.04), to = [s.x + shove[0] + ax * reach_ + gx * d * 0.37, s.y + shove[1] + 0.17 + lift, s.z + shove[2] + az * reach_ + gz * d * 0.37];
+      clearOf(to, 0.16);
       const [elbow, end] = moves.reach(from, to, 0.31, 0.3, [gx * d * 0.5 - ax, 0.2, gz * d * 0.5 - az]);
       C.bone(set_.upper, from, elbow, 0.42, [-ax, 0, -az], S); C.bone(set_.fore, elbow, end, 0.36, [-ax, 0, -az], S);
       C.fist(set_, end, [ax * lift * 2, -1, az * lift * 2], [ax, 0.15, az], d, S * 0.95); wrists.push(end);
@@ -392,6 +395,7 @@ function apeBody(who, s, dt) {
       const ph = a.stride + Math.PI + (i ? Math.PI * (1 - want.fours * 0.85) : 0), ax = -Math.sin(a.face), az = -Math.cos(a.face), gx = -az, gz = ax;
       const reach_ = -0.1 + Math.cos(ph) * (0.17 + want.fours * 0.07), lift = Math.max(0, -Math.sin(ph)) * (0.1 + want.fours * 0.07);
       const from = at(root, d * 0.21, -0.04, 0.08), to = [s.x + shove[0] + ax * reach_ + gx * d * 0.2, s.y + shove[1] + 0.12 + lift, s.z + shove[2] + az * reach_ + gz * d * 0.2];
+      clearOf(to, 0.11);
       const [knee, end] = moves.reach(from, to, 0.175, 0.165, [ax + gx * d * 0.5, 0.2, az + gz * d * 0.5]);
       C.bone(set_.thigh, from, knee, 0.22, [-ax, 0, -az], S); C.bone(set_.shin, knee, end, 0.2, [-ax, 0, -az], S);
       C.foot(set_, end, [ax, -lift * 2.5, az], [0, 1, 0], S); ankles.push(end); continue;

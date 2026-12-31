@@ -215,14 +215,14 @@ function build(seed, noise) {
     for (const r of level) { const q = r.pocket; if (q && py > r.L - 9 && py < r.L + 7 && (px - q.x) ** 2 + (pz - q.z) ** 2 < (Math.abs(q.v1 - q.v0) + 12) ** 2) { const v = inPocket(q, r.L, px, py, pz); if (v > d) d = v; } }
     for (const r of level) if (py > r.L - 14 && py < r.top) { const dx = px - r.x, dz = pz - r.z; if (dx * dx + dz * dz < r.far) d = inShelf(r, px, py, pz, d); }
     for (const r of level) {
-      if (!r.walls.length || py < r.L - 14 || py > r.L + 9) continue; const dx = px - r.x, dz = pz - r.z; if (dx * dx + dz * dz > r.far) continue;
-      const u = dx * r.c + dz * r.s, v = -dx * r.s + dz * r.c; if ((u / r.rx) ** 2 + (v / r.rz) ** 2 > 1.9) continue;
+      if (!r.walls.length || py < r.L - 14 || py > r.L + 9) continue; const dx = px - r.x, dz = pz - r.z;
+      const u = dx * r.c + dz * r.s, v = -dx * r.s + dz * r.c; const edge = Math.max((Math.sqrt((u / r.rx) ** 2 + (v / r.rz) ** 2) - 1.378) * Math.min(r.rx, r.rz), Math.sqrt(dx * dx + dz * dz) - Math.sqrt(r.far)); if (edge > 3) continue;
       for (const w of r.walls) {
         const off = u - w.u - (noise(v * 0.13, w.seed, 1) - 0.5) * 3.2; if (Math.abs(off) > w.T + 3) continue;
         const bump = (noise(v * 0.3, w.seed, 7) - 0.5) * 0.7, top = r.L + 1.2 + w.h + bump;
-        d = Math.min(d, Math.max(Math.abs(off) - w.T, py - top));
-        if (w.tier) d = Math.min(d, Math.max(Math.abs(off) - w.T - 2.4, py - (r.L + 1.2 + w.h / 2 + bump)));          /* the ledge half way */
-        if (w.ledge) d = Math.min(d, Math.max(Math.abs(off) - w.T - 2.2, py - (r.L + 1.2)));          /* somewhere to stand at the foot */
+        d = Math.min(d, Math.max(Math.abs(off) - w.T, py - top, edge));
+        if (w.tier) d = Math.min(d, Math.max(Math.abs(off) - w.T - 2.4, py - (r.L + 1.2 + w.h / 2 + bump), edge));          /* the ledge half way */
+        if (w.ledge) d = Math.min(d, Math.max(Math.abs(off) - w.T - 2.2, py - (r.L + 1.2), edge));          /* somewhere to stand at the foot */
       }
       const q = r.pocket;          /* the drowned side tunnel still goes through (just the pipe: the ledge inside stays) */
       if (q && Math.abs(py - q.y) < q.r + 0.5) { const bx = q.bx - q.ax, bz = q.bz - q.az, k = clamp(((px - q.ax) * bx + (pz - q.az) * bz) / (bx * bx + bz * bz), 0, 1); d = Math.max(d, q.r - Math.hypot(px - q.ax - bx * k, py - q.y, pz - q.az - bz * k)); }

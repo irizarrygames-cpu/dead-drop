@@ -39,7 +39,7 @@ void main(){ vec3 q=aP; vM=aP;
   vec4 w=uModel*vec4(q,1.0);
   if(uSway>0.0){ float k=max(aP.y,0.0)*uSway; w.x+=sin(uTime*1.4+w.x*0.7+w.z)*0.09*k; w.z+=cos(uTime*1.1+w.z*0.8)*0.07*k; }
   vW=w.xyz; vN=mat3(uModel)*aN; vC=aC; vL=aL; vG=aG; gl_Position=uVP*w; }`, `
-in vec3 vW, vN, vC, vL; in float vG; in vec3 vM; uniform vec4 uPL[6]; uniform vec3 uPC[6]; uniform vec3 uEye, uLamp, uAt, uBend; uniform float uTime, uBaked, uUnder, uLampK, uSea; out vec4 o;
+in vec3 vW, vN, vC, vL; in float vG; in vec3 vM; uniform vec4 uPL[6]; uniform vec3 uPC[6]; uniform vec3 uEye, uLamp, uAt, uBend; uniform float uTime, uBaked, uUnder, uLampK, uSea, uInked; out vec4 o;
 float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
 float nz(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float relief(vec3 p){ return nz(p*1.7)*0.16+nz(p*4.3+7.0)*0.055; }
@@ -68,6 +68,12 @@ void main(){
     float close=clamp(1.0-length(vW-uEye)/4.0,0.0,1.0);
     c*=1.0+close*(smoothstep(0.66,0.8,nz(vW*19.0))*0.14-smoothstep(0.68,0.82,nz(vW*13.0+9.0))*0.2+(nz(vW*34.0)-0.5)*0.12);
     n=bn;
+    if(uInked>0.5){
+    /* Banana Bandits look: every face of the rock is flat and takes the sun in two steps */
+    vec3 face_=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(face_,uEye-vW)<0.0) face_=-face_;
+    float sun_=dot(face_,normalize(vec3(-0.45,0.68,0.4))), diff_=smoothstep(-0.04,0.28,sun_)*0.62+smoothstep(0.42,0.66,sun_)*0.38;
+    c=vC*(0.93+big*0.09+mid*0.07+(fine-0.5)*0.06*near);
+    light=vL*(0.72+diff_*0.42); n=face_; }
     /* a happy, open light: shadows lifted and warmed, the tops of things catching the sun */
     light=light*0.86+vec3(0.27,0.24,0.25)+vec3(0.16,0.12,0.04)*smoothstep(0.2,1.0,n.y); }
   else { /* the explorer and the shark are lit as they move */
@@ -756,6 +762,37 @@ function effects(dt) {
   if (sayT > 0) sayT -= dt;
 }
 
+/* ---------- black ink round everything, as in Banana Bandits: the world is drawn off screen, then copied to the screen
+   with a dark line wherever the distance jumps ---------- */
+const inkProg = program(`
+out vec2 vUv; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vUv=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`, `
+in vec2 vUv; uniform sampler2D uTex; uniform highp sampler2D uDepth; uniform vec2 uPx; out vec4 o;
+float far_(vec2 q){ float d=texture(uDepth,q).r*2.0-1.0; return 2.0*0.04*140.0/(140.04-d*139.96); }
+void main(){ vec4 c=texture(uTex,vUv); float m=far_(vUv), w=1.3;
+  float e=max(abs(far_(vUv-vec2(uPx.x*w,0.0))+far_(vUv+vec2(uPx.x*w,0.0))-2.0*m), abs(far_(vUv-vec2(0.0,uPx.y*w))+far_(vUv+vec2(0.0,uPx.y*w))-2.0*m))/max(m,0.2);
+  float ink=smoothstep(0.035,0.08,e)*(1.0-smoothstep(22.0,70.0,m));
+  o=vec4(mix(c.rgb,c.rgb*0.16,ink*0.92),1.0); gl_FragDepth=texture(uDepth,vUv).r; }`);
+let paper = null; const bare = gl.createVertexArray();
+const INKED = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);          /* the new look: here only, not on the website yet */
+function sheetFor(w, h) {
+  if (paper && paper.w === w && paper.h === h) return paper;
+  if (paper) { for (const f of [paper.many, paper.one]) gl.deleteFramebuffer(f); for (const r of paper.bufs) gl.deleteRenderbuffer(r); gl.deleteTexture(paper.tex); gl.deleteTexture(paper.depth); }
+  const n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), buf = format => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, format, w, h); return r; };
+  const texture = (format, filter) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+  const bufs = [buf(gl.RGBA8), buf(gl.DEPTH_COMPONENT24)], tex = texture(gl.RGBA8, gl.LINEAR), depth = texture(gl.DEPTH_COMPONENT24, gl.NEAREST), many = gl.createFramebuffer(), one = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, many); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, bufs[0]); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, bufs[1]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, one); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+  return paper = { w, h, bufs, tex, depth, many, one };
+}
+function inkIt() {
+  const q = paper, w = q.w, h = q.h;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, q.many); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, q.one); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(inkProg.p); gl.bindVertexArray(bare);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, q.depth); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, q.tex);
+  gl.uniform1i(inkProg.u('uTex'), 0); gl.uniform1i(inkProg.u('uDepth'), 1); gl.uniform2f(inkProg.u('uPx'), 1 / w, 1 / h);
+  gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS); gl.bindVertexArray(null);
+}
+
 /* ---------- drawing ---------- */
 let sharp = 1, slow = 0, quick = 0;
 function resize() { const r = Math.min(window.devicePixelRatio || 1, Deep.way ? 1.1 : 2), k = Math.min(1, (Deep.way ? 1600 : 2000) / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
@@ -801,7 +838,7 @@ function drawMe(dt) { meP.colour = Math.max(0, myColour()); const st = myState()
 /* your buddy: waves when you are near, flails when you carry him, tumbles when thrown */
 function drawBuddy(dt, carried) {
   const b = buddyItem, p = G.p, t = clock, flying = !carried && Math.hypot(b.vx, b.vy, b.vz) > 2.2, d = Math.hypot(p.x - b.x, p.z - b.z);
-  const s = { x: b.x, y: b.y - 0.42, z: b.z, face: Math.atan2(-(p.x - b.x), -(p.z - b.z)), t, f: 0, s: 0, k: 0, run: 0, phase: t * 2, vy: 0, mode: 'walk', sway: 0, stamina: 1, downT: 0, grips: null, hold: null, wave: d > 1.6 && d < 9 && b.y < 3 && b.y > 0 };
+  const s = { x: b.x, y: b.y - 0.42, z: b.z, face: Math.atan2(-(p.x - b.x), -(p.z - b.z)), t, f: 0, s: 0, k: 0, run: 0, phase: t * 2, vy: 0, mode: 'walk', sway: 0, stamina: 1, downT: 0, grips: null, hold: null, wave: (b.waving = d > (b.waving ? 1.4 : 1.9) && d < 9 && b.y < 3 && b.y > 0) };
   if (b.y < WATER - 0.1 && !carried) { s.mode = 'swim'; s.y = WATER - 1.15; s.phase = t * 5; }
   if (carried || flying) { s.mode = 'air'; s.vy = -9; s.wave = false; const spin = carried ? -1.5 + Math.sin(t * 7) * 0.12 : b.tumble * 0.8; const c = carried || [b.x, b.y, b.z]; s.base = M(move(c[0], c[1], c[2]), ry(G.face + (carried ? 1.57 : 0)), rx(spin), move(0, -0.82, 0)); }
   if (!carried && (d > 50 || d > 3 && Math.sin(cam.yaw) * (b.x - p.x) + Math.cos(cam.yaw) * (b.z - p.z) > d * 0.35 + (outside ? 4 : 0.5))) return;
@@ -914,10 +951,11 @@ function render(dt) {
   /* the view turned inside out: where the camera is in the cave, to hang the hands off */
   const camWorld = new Float32Array([view[0], view[4], view[8], 0, view[1], view[5], view[9], 0, view[2], view[6], view[10], 0, eye[0], eye[1], eye[2], 1]);
   const fx = -Math.sin(G.face), fz = -Math.cos(G.face), lamp = [eye[0] + dir[0] * 1.1, eye[1] + 0.2 + dir[1] * 1.1, eye[2] + dir[2] * 1.1];
+  if (INKED) gl.bindFramebuffer(gl.FRAMEBUFFER, sheetFor(canvas.width, canvas.height).many);
   gl.clearColor(under ? 0.03 : 0.36, under ? 0.2 : 0.31, under ? 0.27 : 0.45, 1)          /* what is too far to draw fades into the haze, not into blue sky */; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE);
   gl.useProgram(solid.p); gl.uniformMatrix4fv(solid.u('uVP'), false, VP); gl.uniform3fv(solid.u('uEye'), eye); gl.uniform3fv(solid.u('uLamp'), lamp); gl.uniform1f(solid.u('uTime'), clock); gl.uniform1f(solid.u('uUnder'), under);
-  const down = Deep.way, level = Math.max(sea, -999); gl.uniform1f(solid.u('uSea'), level); gl.uniform1f(solid.u('uLampK'), down ? 0.45 : 0.3);
+  const down = Deep.way, level = Math.max(sea, -999); gl.uniform1f(solid.u('uSea'), level); gl.uniform1f(solid.u('uInked'), INKED ? 1 : 0); gl.uniform1f(solid.u('uLampK'), down ? 0.45 : 0.3);
   if (down && !under) { gl.clearColor(0.46, 0.39, 0.56, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
   const lamps = gear.lights(items, eye, clock).concat(down ? view3.glows(eye, clock).concat(garden.glows(eye, clock), guide ? [{ d: Math.hypot(guide.x - eye[0], guide.y - eye[1], guide.z - eye[2]) - 14, p: [guide.x, guide.y + 1.1, guide.z, 9], c: [0.9, 0.7, 0.35] }] : []).sort((a, b) => a.d - b.d) : []).slice(0, 6), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
   gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); if (down) { view3.drawRock(VP, eye, seen); for (const z of garden.ready(eye)) for (const m of z.solid) draw(m, still); } else { for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still); }
@@ -948,6 +986,7 @@ function render(dt) {
   if (!under) { gl.useProgram(beam.p); gl.uniformMatrix4fv(beam.u('uVP'), false, VP); gl.uniform1f(beam.u('uTime'), clock); gl.blendFunc(gl.ONE, gl.ONE); for (const m of down ? garden.ready(eye).map(z => z.beam) : [light_]) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); } }
   gl.depthMask(true); gl.disable(gl.BLEND);
   /* your hands go on top of everything, except round a rope: there the far side of your fingers must hide behind it */
+  if (INKED) inkIt();
   if (!(G.state === 'rope' && !outside)) gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(solid.p); gl.uniform1f(solid.u('uBaked'), 0); if (!outside && !shot && G.state !== 'dead') {
     const tip = Math.max(cam.pitch, -0.42), c = Math.cos(tip), v2 = lookAt(eye, [eye[0] - Math.sin(cam.yaw) * c, eye[1] + Math.sin(tip), eye[2] - Math.cos(cam.yaw) * c], tiltNow);
     const hands = new Float32Array([v2[0], v2[4], v2[8], 0, v2[1], v2[5], v2[9], 0, v2[2], v2[6], v2[10], 0, eye[0], eye[1], eye[2], 1]);
@@ -1050,7 +1089,8 @@ function drawFriends(dt, eye) {
     if (!lift && Math.hypot(p.x - eye[0], p.z - eye[2]) > 55 || (!outside && !lift && Math.hypot(p.x - eye[0], p.y + 1.3 - eye[1], p.z - eye[2]) < 0.6)) continue;          /* never draw someone inside your own eyes */
     let who = others.get(id); if (!who || who.colour !== COLOUR(p.seat)) others.set(id, who = hero.person(COLOUR(p.seat)));
     const held = items.list.find(i => i.where === 'other' && i.held && i.by === id), T = held && DeepItems.TYPES[held.type], sp = Math.hypot(p.f, p.s), carrying = p.rope && p.rope[0] === 1;
-    const wraps = held && held.type === 'bandage' && p.eating > 0; const st = { emote: p.em ? { i: p.em - 1, t: p.emT } : null, act: p.act ? { name: p.act, t: p.actT } : null, wrap: wraps ? p.eating / 6.5 : 0, lamps: p.lamps, x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'dead' ? 'down' : p.state === 'walk' ? (p.hurt ? 'crawl' : p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.state === 'dead' ? 3 : p.downT, grips: null, normal: null,
+    const wraps = held && held.type === 'bandage' && p.eating > 0; if (p.em !== p.emWas || p.emT !== p.emHeard) { if (p.em !== p.emWas || Math.abs(p.emT - p.emClock) > 0.4) p.emClock = p.emT; p.emWas = p.em; p.emHeard = p.emT; } p.emClock += dt;
+    const st = { emote: p.em ? { i: p.em - 1, t: p.emClock } : null, act: p.act ? { name: p.act, t: p.actT } : null, wrap: wraps ? p.eating / 6.5 : 0, lamps: p.lamps, x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'dead' ? 'down' : p.state === 'walk' ? (p.hurt ? 'crawl' : p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.state === 'dead' ? 3 : p.downT, grips: null, normal: null,
       hold: carrying ? { r: 0.42, over: true, charge: p.charge, eating: 0 } : held && held.type !== 'buddy' ? { wrap: T.wrap, grip: T.grip, r: T.half || T.r, big: T.weight >= 3, over: false, charge: p.charge, eating: wraps ? 0 : p.eating } : held ? { r: T.r, over: true, charge: p.charge, eating: 0 } : null };
     if (p.state === 'climb') { const g = theirGrips(p); st.grips = g.grips; st.normal = g.n; }
     if (p.state === 'carried') { st.vy = -9; const c = lift ? lift.p : [p.x, p.y, p.z], f = lift ? lift.face + 1.57 : p.face; st.base = M(move(c[0], c[1], c[2]), ry(f), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); }
@@ -1229,7 +1269,8 @@ function setCave(seed, from) {
   if (way) { garden.enter(way); view3.enter(way); garden.around(G.p, 120); view3.around(G.p, 700); cam.yaw = from && from.guide && guide ? Math.atan2(from.at.x - from.guide.x, from.at.z - from.guide.z) : Math.atan2(-way.start.ahead[0], -way.start.ahead[1]); } else { garden.leave(); view3.leave(); cam.yaw = 2.6; }
   cam.pitch = -0.1; const done = document.getElementById('done'); done.hidden = true;
 }
-function reset() { if (sync || cave) { const n = Deep.create(G.camp); Object.assign(G, { p: n.p, v: n.v, state: 'air', stamina: 1, breath: 1 }); return; }          /* in a room you only send yourself back to camp */
+function reset() { if (Deep.way) return;          /* (the R key is only for the sandbox) */
+  if (sync || cave) { const n = Deep.create(G.camp); Object.assign(G, { p: n.p, v: n.v, state: 'air', stamina: 1, breath: 1 }); return; }          /* in a room you only send yourself back to camp */
   Object.assign(G, Deep.create()); const fresh = DeepItems.create(); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy'); }
 /* noises and puffs for whatever just happened to the things */
 function happenings(dt) {
