@@ -171,3 +171,4 @@ body.reading #mtop{display:none}
 @media (orientation:portrait){.touch #say{top:27%}}
 body:has(#done:not([hidden])) .t{display:none}
 #dagain[hidden]{display:none}
+body.outside #eat, body.outside #charge { top: auto; bottom: 108px; }          /* seen from outside, the bar is not across your face */
