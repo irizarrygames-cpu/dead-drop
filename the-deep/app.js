@@ -1123,7 +1123,7 @@ function enter(how) {
   const fromMenu = menu && menu.on; if (fromMenu) { play('down'); toggleRoom(true); }
   alone(); wake(); roomUI('Connecting…');
   /* someone joining starts from a fresh cave, then hears what has changed */
-  if (how !== 'make') setCave(cave);
+  if (how !== 'make') { keep(); const s = saved(); setCave(cave, s && s.seed === cave ? s : null); }          /* (joining must not restart your own climb at the top) */
   const go = how === 'make' ? DeepRoom.create() : DeepRoom.join($('rcode').value);
   roomUI('');
   go.then(() => { if (!DeepRoom.on) return; sync = DeepSync.create(DeepRoom.me, DeepRoom.host, G, items); sync.cave = cave; roomUI(''); }).catch(e => { DeepRoom.leave(); alone(); roomUI(e.message); });

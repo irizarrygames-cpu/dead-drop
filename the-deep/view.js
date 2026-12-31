@@ -8,19 +8,23 @@ const CELL = matchMedia('(pointer: coarse)').matches ? 0.66 : 0.5, N = 24, S = N
 const W1 = [1, 1, 1];
 const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 let way = null, reach_ = 0;
+const BOOST = 14;
 const chunks = new Map();
+let job = null;          /* the one block being carved, a slice at a time */
 
-function chunk(ci, cj, ck) {
+function* chunk(ci, cj, ck) {
   const i0 = ci * N - 1, j0 = cj * N - 1, k0 = ck * N - 1, n = N + 2, val = new Float32Array(n * n * n), id = (i, j, k) => i + n * (j + n * k);
   const at = (i, j, k) => way.sdf((i + i0) * CELL, (j + j0) * CELL, (k + k0) * CELL), B = 4;
   let neg = false, pos = false;
   for (let c = 0; c < n; c += B) for (let b = 0; b < n; b += B) for (let e = 0; e < n; e += B) {
     const mid = at(e + 1.5, b + 1.5, c + 1.5), far = Math.abs(mid) > 3.3;
     for (let k = c; k < Math.min(c + B, n); k++) for (let j = b; j < Math.min(b + B, n); j++) for (let i = e; i < Math.min(e + B, n); i++) { const v = far ? mid : at(i, j, k); val[id(i, j, k)] = v; if (v < 0) neg = true; else pos = true; }
+    yield;
   }
   const out = [], made = { mesh: null };
   if (!neg || !pos) return made;
   const vert = new Map(), cube = new Float64Array(8), zone = garden.zoneFor([(ci + 0.5) * S, (cj + 0.5) * S, (ck + 0.5) * S]);
+  yield;
   const vertex = (i, j, k) => {
     const key = id(i, j, k); let v = vert.get(key); if (v !== undefined) return v;
     for (let c = 0; c < 8; c++) cube[c] = val[id(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2 & 1))];
@@ -28,19 +32,20 @@ function chunk(ci, cj, ck) {
     for (const [a, b] of EDGES) { if ((cube[a] < 0) === (cube[b] < 0)) continue; const t = cube[a] / (cube[a] - cube[b]); x += (a & 1) + ((b & 1) - (a & 1)) * t; y += (a >> 1 & 1) + ((b >> 1 & 1) - (a >> 1 & 1)) * t; z += (a >> 2 & 1) + ((b >> 2 & 1) - (a >> 2 & 1)) * t; m++; }
     if (!m) v = null; else {
       const p = [(i + i0 + x / m) * CELL, (j + j0 + y / m) * CELL, (k + k0 + z / m) * CELL], e = 0.16, f = way.sdf;
-      const no = norm([f(p[0] + e, p[1], p[2]) - f(p[0] - e, p[1], p[2]), f(p[0], p[1] + e, p[2]) - f(p[0], p[1] - e, p[2]), f(p[0], p[1], p[2] + e) - f(p[0], p[1], p[2] - e)]);
+      const fx = x / m, fy = y / m, fz = z / m, gx = 1 - fx, gy = 1 - fy, gz = 1 - fz, c = cube;
+      const no = norm([(c[1] - c[0]) * gy * gz + (c[3] - c[2]) * fy * gz + (c[5] - c[4]) * gy * fz + (c[7] - c[6]) * fy * fz, (c[2] - c[0]) * gx * gz + (c[3] - c[1]) * fx * gz + (c[6] - c[4]) * gx * fz + (c[7] - c[5]) * fx * fz, (c[4] - c[0]) * gx * gy + (c[5] - c[1]) * fx * gy + (c[6] - c[2]) * gx * fy + (c[7] - c[3]) * fx * fy]);
       let ao = 1; for (const [r, w] of [[0.6, 0.3], [1.6, 0.3], [3.6, 0.2]]) ao -= w * clamp(1 - f(p[0] + no[0] * r, p[1] + no[1] * r, p[2] + no[2] * r) / r, 0, 1);
       v = { p, n: no, c: rockColour(p, no, zone.L, zone.r.sky, zone.r.look), l: garden.light(zone, p, no, clamp(ao, 0.22, 1)) };
     }
     vert.set(key, v); return v;
   };
   const quad = (a, b, c, d, flip) => { if (a && b && c && d) for (const v of flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d]) corner(out, v.p, v.n, v.c, v.l, 0); };
-  for (let k = 1; k < n - 1; k++) for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+  for (let k = 1; k < n - 1; k++) for (let j = 1; j < n - 1; j++) { const made0 = vert.size; for (let i = 1; i < n - 1; i++) {
     const a = val[id(i, j, k)] < 0;
     if (a !== (val[id(i + 1, j, k)] < 0)) quad(vertex(i, j - 1, k - 1), vertex(i, j, k - 1), vertex(i, j, k), vertex(i, j - 1, k), !a);
     if (a !== (val[id(i, j + 1, k)] < 0)) quad(vertex(i - 1, j, k - 1), vertex(i - 1, j, k), vertex(i, j, k), vertex(i, j, k - 1), !a);
     if (a !== (val[id(i, j, k + 1)] < 0)) quad(vertex(i - 1, j - 1, k), vertex(i, j - 1, k), vertex(i, j, k), vertex(i - 1, j, k), !a);
-  }
+  } if (vert.size !== made0) yield; }
   if (out.length) made.mesh = upload(out);
   return made;
 }
@@ -70,15 +75,23 @@ function around(p, ms) {
   const R = reach_ || (phone ? 36 : 60), want = [], ci = Math.floor(p.x / S), cj = Math.floor(p.y / S), ck = Math.floor(p.z / S), span = Math.ceil(R / S);
   for (let i = ci - span; i <= ci + span; i++) for (let j = cj - span; j <= cj + span; j++) for (let k = ck - span; k <= ck + span; k++) {
     const d = Math.hypot((i + 0.5) * S - p.x, ((j + 0.5) * S - p.y) * 0.9, (k + 0.5) * S - p.z), key = i + ',' + j + ',' + k;
-    if (d < R && !chunks.has(key)) want.push([d, i, j, k, key]);
+    if (d < R && !chunks.has(key) && !(job && job.key === key)) want.push([d, i, j, k, key]);
   }
   want.sort((a, b) => a[0] - b[0]);
+  /* carry on with the block in hand, unless it is out of sight now, or there is a hole at your feet and it is far off */
+  if (job) { const d = Math.hypot(job.at[0] - p.x, (job.at[1] - p.y) * 0.9, job.at[2] - p.z); if (d > R || (d > 30 && want.length && want[0][0] < 14)) job = null; }
+  /* a missing block close by is worth a longer frame */
+  if (ms && ((job && Math.hypot(job.at[0] - p.x, job.at[1] - p.y, job.at[2] - p.z) < 32) || (want.length && want[0][0] < 32))) ms = Math.max(ms, BOOST);
   const t0 = performance.now(); let done = 0;
-  while (done < want.length && (done === 0 || performance.now() - t0 < ms)) { const [, i, j, k, key] = want[done++]; const c = chunk(i, j, k); c.at = [(i + 0.5) * S, (j + 0.5) * S, (k + 0.5) * S]; chunks.set(key, c); }
+  do {
+    if (!job) { if (done >= want.length) break; const [, i, j, k, key] = want[done++]; job = { key, at: [(i + 0.5) * S, (j + 0.5) * S, (k + 0.5) * S], gen: chunk(i, j, k) }; }
+    const s = job.gen.next();
+    if (s.done) { s.value.at = job.at; chunks.set(job.key, s.value); job = null; }
+  } while (performance.now() - t0 < ms);
   for (const [key, c] of chunks) if (Math.hypot(c.at[0] - p.x, c.at[1] - p.y, c.at[2] - p.z) > R + 18) { if (c.mesh) free(c.mesh); chunks.delete(key); }
-  return want.length - done;
+  return want.length - done + (job ? 1 : 0);
 }
-function leave() { for (const c of chunks.values()) if (c.mesh) free(c.mesh); chunks.clear(); way = null; }
+function leave() { for (const c of chunks.values()) if (c.mesh) free(c.mesh); chunks.clear(); job = null; way = null; }
 function enter(w) { leave(); way = w; }
 /* every block you could see, the still things */
 function drawRock(VP, eye, seen) {
