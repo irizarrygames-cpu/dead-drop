@@ -142,7 +142,7 @@ void main(){
   if(vShore<-0.5){ float edge=-vShore-1.0; vec3 c=mix(vec3(0.05,0.3,0.36),vec3(0.62,0.75,0.9),fres*0.8+smoothstep(1.3,2.0,s)*0.22);
     float ripple=0.0; for(int k=0;k<2;k++){ float a=fract(uTime*0.45+float(k)*0.5+floor(p.x*0.3+p.y*0.3)*0.37); ripple+=(1.0-a)*smoothstep(0.035,0.0,abs(fract(length(fract(p*0.55)-0.5)*1.0-a*0.6)-0.5)); }
     for(int i=0;i<8;i++){ if(uRings[i].w<=0.0) continue; float d=length(p-uRings[i].xy); ripple+=smoothstep(0.07,0.0,abs(d-uRings[i].z))*uRings[i].w; }
-    c+=ripple*0.35; c+=vec3(1.0,0.95,0.8)*pow(max(sin(vW.x*3.3+uTime*1.6+sin(vW.z*1.9))*sin(vW.z*2.9-uTime*1.2+sin(vW.x*2.3)),0.0),18.0)*0.55; o=vec4(c,(0.72-edge*0.25)*(1.0-smoothstep(0.7,1.0,edge))); return; }
+    c+=ripple*0.35; c+=vec3(1.0,0.95,0.8)*pow(max(sin(vW.x*3.3+uTime*1.6+sin(vW.z*1.9))*sin(vW.z*2.9-uTime*1.2+sin(vW.x*2.3)),0.0),7.0)*0.85; o=vec4(c,(0.72-edge*0.25)*(1.0-smoothstep(0.7,1.0,edge))); return; }
   vec3 c=mix(vec3(0.02,0.27,0.31),vec3(0.55,0.6,0.72),fres);
   vec3 hdir=normalize(v+normalize(vec3(0.2,0.8,0.3))); c+=vec3(1.0,0.93,0.75)*pow(max(dot(n,hdir),0.0),90.0)*0.9;
   c+=vec3(0.1,0.35,0.36)*smoothstep(1.15,2.0,s)*0.35;
@@ -714,7 +714,7 @@ function effects(dt) {
     if (e === 'wriggle') { hiss(0.3, 700, 0.3); }
     if (e === 'pound') { tone(520, 180, 0.22, 0.16, 'triangle'); monkeySound('hoot'); }
     if (e === 'lunge') { monkeySound('grunt'); hiss(0.18, 900, 0.22); }
-    if (e === 'slam') { monkeySound('thump'); tone(80, 32, 0.4, 0.55, 'square'); hiss(0.35, 350, 0.55); dip = 1.6; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; spawn('dust', p.x + Math.cos(a) * 0.5, p.y + 0.12, p.z + Math.sin(a) * 0.5, Math.cos(a) * 4.2, 0.7, Math.sin(a) * 4.2, 0.085, 0.45); }
+    if (e === 'slam') { monkeySound('thump'); tone(80, 32, 0.4, 0.55, 'square'); hiss(0.35, 350, 0.55); dip = 1.6; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; spawn('dust', p.x + Math.cos(a) * 0.5, p.y + 0.12, p.z + Math.sin(a) * 0.5, Math.cos(a) * (3 + Math.random() * 2.2), 0.5 + Math.random() * 0.9, Math.sin(a) * (3 + Math.random() * 2.2), 0.022 + Math.random() * 0.028, 0.3 + Math.random() * 0.2); }
       for (const it of items.list) if (it.where === 'world' && it.type !== 'chest' && Math.hypot(it.x - p.x, it.y - p.y, it.z - p.z) < 3 && DeepItems.TYPES[it.type].weight < 3) { const d = Math.hypot(it.x - p.x, it.z - p.z) || 1; it.vx += (it.x - p.x) / d * 3; it.vz += (it.z - p.z) / d * 3; it.vy += 3.5; it.rest = 0; } }
     if (e === 'boing') { tone(180, 520, 0.22, 0.3, 'sine'); hiss(0.15, 500, 0.3); for (let i = 0; i < 10; i++) spawn('dust', p.x + Math.cos(i) * 0.5, p.y + 0.1, p.z + Math.sin(i) * 0.5, Math.cos(i) * 2, 0.6, Math.sin(i) * 2, 0.1, 0.45); }
     if (e === 'knock' && !G.hurt) { say(G.lamps === 2 ? 'SQUISHED!' : 'ONE LIGHT LEFT!'); sayT = 1.8; tone(420, 90, 0.35, 0.35, 'square'); }
@@ -742,7 +742,7 @@ function effects(dt) {
   if (swim && p.y > WATER - 1.6) { ringT -= dt; if (ringT <= 0) { ringT = flat > 1 ? 0.22 : 0.7; rings.push({ x: p.x, z: p.z, r: 0.35, a: flat > 1 ? 0.75 : 0.4 }); while (rings.length > 8) rings.shift(); }
     if (flat > 3.3) { spray -= dt; if (spray <= 0) { spray = 0.06; const fx = -Math.sin(G.face), fz = -Math.cos(G.face); for (const d of [0.7, -0.6]) spawn('drop', p.x + fx * d, WATER + 0.05, p.z + fz * d, (Math.random() - 0.5) * 1.5, 1.4 + Math.random() * 1.8, (Math.random() - 0.5) * 1.5, 0.04, 0.6); if (Math.random() < 0.3) hiss(0.18, 1400, 0.12); } } }
   if (swim && p.y < WATER - 1.7) { bubbleT -= dt; if (bubbleT <= 0) { bubbleT = 0.12 + Math.random() * 0.2; const fx = -Math.sin(G.face), fz = -Math.cos(G.face); spawn('bubble', p.x + fx * 0.9 + (Math.random() - 0.5) * 0.5, p.y + 0.55, p.z + fz * 0.9 + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, 0.9, (Math.random() - 0.5) * 0.3, 0.008 + Math.random() * 0.018, 3); if (Math.random() < 0.15) tone(500 + Math.random() * 500, 1300, 0.07, 0.05); } }
-  if (G.state === 'walk' && flat > 1) { const b = Math.floor(G.stride / Math.PI); if (b !== stepBeat) { stepBeat = b; if (flat > 5.2 && p.y >= WATER) for (let i = 0; i < 3; i++) spawn('dust', p.x - G.v.x * 0.05 + (Math.random() - 0.5) * 0.4, p.y + 0.08, p.z - G.v.z * 0.05 + (Math.random() - 0.5) * 0.4, -G.v.x * 0.12, 0.5 + Math.random() * 0.4, -G.v.z * 0.12, 0.09 + Math.random() * 0.05, 0.4); if (p.y < WATER) { splashAt(p.x, p.z, 0.25); hiss(0.1, 1800, 0.18); } else { hiss(0.07, 500 + Math.random() * 350, 0.34); tone(90 + Math.random() * 30, 60, 0.05, 0.1); if (flat > 5) spawn('dust', p.x, p.y + 0.08, p.z, 0, 0.5, 0, 0.11, 0.35); } } }
+  if (G.state === 'walk' && flat > 1) { const b = Math.floor(G.stride / Math.PI); if (b !== stepBeat) { stepBeat = b; if (flat > 5.2 && p.y >= WATER) for (let i = 0; i < 3; i++) spawn('dust', p.x - G.v.x * 0.05 + (Math.random() - 0.5) * 0.4, p.y + 0.08, p.z - G.v.z * 0.05 + (Math.random() - 0.5) * 0.4, -G.v.x * 0.12, 0.5 + Math.random() * 0.4, -G.v.z * 0.12, 0.025 + Math.random() * 0.02, 0.28); if (p.y < WATER) { splashAt(p.x, p.z, 0.25); hiss(0.1, 1800, 0.18); } else { hiss(0.07, 500 + Math.random() * 350, 0.34); tone(90 + Math.random() * 30, 60, 0.05, 0.1); if (flat > 5) spawn('dust', p.x, p.y + 0.08, p.z, 0, 0.5, 0, 0.11, 0.35); } } }
   drip -= dt; if (drip <= 0) { drip = 0.8 + Math.random() * 3; const f = 700 + Math.random() * 900; tone(f, f * 1.9, 0.09, 0.05); tone(f, f * 1.9, 0.09, 0.015, 'sine', 0.28); }
   if (G.shark.mode === 'hunt') { pulse -= dt; if (pulse <= 0) { const d = Math.hypot(G.shark.x - p.x, G.shark.z - p.z); pulse = clamp(d / 14, 0.16, 0.6); tone(82, 76, 0.17, 0.4, 'sawtooth'); } }
   for (let i = bits.length - 1; i >= 0; i--) {
@@ -979,9 +979,9 @@ function render(dt) {
   gl.enable(gl.BLEND); gl.depthMask(false);
   /* your shadow on the ground */
   if (!swim) { const t = cast(p.x, p.y + 0.5, p.z, 0, -1, 0, 14); if (t >= 0 && (p.y + 0.5 - t > WATER - 0.3 || p.y < WATER)) { const gy = p.y + 0.5 - t, n = probe(p.x, gy, p.z), a = clamp(1 - (t - 0.5) / 9, 0, 1);
-    gl.useProgram(solid.p); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.blendColor(0, 0, 0, a * 0.45); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
+    gl.useProgram(solid.p); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.blendColor(0, 0, 0, a * 0.17); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
     const ax = norm(cross([n.nx, n.ny, n.nz], [0, 0, 1])), az = cross(ax, [n.nx, n.ny, n.nz]), r = 0.45 * (0.6 + a * 0.4);
-    draw(BODY.shadow, new Float32Array([ax[0] * r, ax[1] * r, ax[2] * r, 0, n.nx, n.ny, n.nz, 0, az[0] * r, az[1] * r, az[2] * r, 0, p.x + n.nx * 0.06, gy + n.ny * 0.06, p.z + n.nz * 0.06, 1])); } }
+    for (const [g, up] of [[1.16, -0.008], [0.92, 0.002], [0.66, 0.012]]) draw(BODY.shadow, new Float32Array([ax[0] * r * g, ax[1] * r * g, ax[2] * r * g, 0, n.nx, n.ny, n.nz, 0, az[0] * r * g, az[1] * r * g, az[2] * r * g, 0, p.x + n.nx * 0.06, gy + n.ny * 0.06 + up, p.z + n.nz * 0.06, 1])); } }
   drawShadows(eye);
   gl.useProgram(water.p); gl.uniformMatrix4fv(water.u('uVP'), false, VP); gl.uniform1f(water.u('uTime'), clock); gl.uniform3fv(water.u('uEye'), eye); gl.uniform1f(water.u('uUnder'), under);
   const rr = new Float32Array(32); rings.forEach((r, i) => { rr[i * 4] = r.x; rr[i * 4 + 1] = r.z; rr[i * 4 + 2] = r.r; rr[i * 4 + 3] = r.a; }); gl.uniform4fv(water.u('uRings[0]'), rr);
@@ -1113,9 +1113,9 @@ function drawShadows(eye) {
   if (sync) for (const q of sync.players.values()) if (near(q.x, q.z, 40)) spots.push([q.x, q.y + 0.2, q.z, 0.5]);
   const room_ = Deep.way ? Deep.way.roomAt(G.p.x, G.p.y, G.p.z) : null; if (!Deep.way || room_) for (const q of Deep.springs(room_)) if (near(q.x, q.z, 45)) spots.push([q.x, q.y + 0.1, q.z, 1.15]);
   if (!spots.length) return;
-  gl.useProgram(solid.p); gl.blendColor(0, 0, 0, 0.3); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
+  gl.useProgram(solid.p); gl.blendColor(0, 0, 0, 0.11); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
   for (const [x, y, z, r] of spots) { const q = floorUnder(x, y, z); if (!q || y - q.y > 4) continue; const n = q.n, ax = norm(cross(n, [0, 0, 1])), az = cross(ax, n), k = r * clamp(1 - (y - q.y) / 6, 0.4, 1);
-    draw(BODY.shadow, new Float32Array([ax[0] * k, ax[1] * k, ax[2] * k, 0, n[0], n[1], n[2], 0, az[0] * k, az[1] * k, az[2] * k, 0, x + n[0] * 0.05, q.y + n[1] * 0.05, z + n[2] * 0.05, 1])); }
+    for (const [g, up] of [[1.18, 0.045], [0.94, 0.055], [0.68, 0.065]]) draw(BODY.shadow, new Float32Array([ax[0] * k * g, ax[1] * k * g, ax[2] * k * g, 0, n[0], n[1], n[2], 0, az[0] * k * g, az[1] * k * g, az[2] * k * g, 0, x + n[0] * up, q.y + n[1] * up, z + n[2] * up, 1])); }
 }
 function drawFriends(dt, eye) {
   if (!sync) return;

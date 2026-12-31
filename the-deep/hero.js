@@ -319,7 +319,7 @@ function apePose(a, s, t) {
     q.y = 0.34; q.lean = 0.24; q.head = -0.12; q.twist = 0.28; q.headY = -0.22; q.l = [0.35, 1.5]; q.k = [-2.05, -0.06]; q.leg = [1.05, 1.6]; q.ls = [0.3, 0.1];
     q.a = [[-0.75 + w, 0.85], [0.45 - w, 1.55]]; q.e = [0.25, 0.35]; q.long = [1.12, 1.1]; q.bend = 0.08; q.w = [-0.9, -0.2]; q.an = [1.3, -0.35];
   } else if (s.mode === 'air' && s.pound) {          /* one flip, then fists first at the ground */
-    q.lean = 0.35; q.head = -0.25; q.a = [[0.15, 0.55], [0.15, 0.55]]; q.e = [0.1, 0.1]; q.l = [1.7, 1.7]; q.k = [-2.1, -2.1]; q.y = 0.5; q.spin = -Math.min(1, a.poundT / 0.28) * 6.2832;
+    q.lean = 0.35; q.head = -0.25; q.a = [[0.15, 0.55], [0.15, 0.55]]; q.e = [0.1, 0.1]; q.l = [1.7, 1.7]; q.k = [-2.1, -2.1]; q.y = 0.5; q.spin = -Math.min(1, a.poundT / 0.15) * 6.2832;
   } else if (s.mode === 'air') {
     if (s.vy > 0) { const up = clamp(s.vy / 12, 0, 1); q.lean = -0.25 - up * 0.3; q.head = 0.35; q.twist = 0.18 * up; q.a = [[2.3 + up * 0.7, 0.45], [1.5 + up * 0.4, 0.8]]; q.e = [0.25, 0.8]; q.l = [1.5, 0.15]; q.k = [-1.9, -0.6]; q.bend = 0.28; q.w = [-0.7, -0.4]; q.an = [0.9, 0.5]; }
     else { q.lean = -0.45; q.a = [[1.6 + Math.sin(t * 16) * 0.25, 1.2], [1.6 - Math.sin(t * 16) * 0.25, 1.2]]; q.e = [0.35, 0.35]; q.l = [0.7, 0.9]; q.k = [-1, -1.2]; q.bend = -0.25; q.w = [Math.sin(t * 18) * 0.7, -Math.sin(t * 18) * 0.7]; q.an = [-0.45, -0.2]; }
@@ -361,6 +361,7 @@ function apeBody(who, s, dt) {
   /* squash on landing, stretch as you fly */
   if (s.mode === 'air') a.fall = Math.max(0, -(s.vy || 0)); else if (a.fall > 4) { a.squash = Math.max(0.68, 1 - a.fall * 0.022); a.sv = 0; a.fall = 0; }
   const tall = s.mode === 'air' ? clamp(1 + Math.abs(s.vy || 0) * 0.011, 1, 1.2) : 1;
+  if (!s.pound && a.poundT > 0 && a.q) { a.q.spin = 0; a.v = {}; }
   a.poundT = s.pound ? (a.poundT || 0) + dt : 0;
   const want = apePose(a, s, t), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
   for (let i = 0; i < n; i++) { a.sv += ((tall - a.squash) * 320 - a.sv * 15) * h; a.squash = clamp(a.squash + a.sv * h, 0.6, 1.3); }
@@ -424,6 +425,22 @@ function apeBody(who, s, dt) {
 
 /* when the body changes from one kind of moving to another (picking something up, starting to climb), every part
    glides from where it was to where it now belongs over a moment, instead of jumping there */
+const handed = m => Math.sign(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]));
+function between(m, was, moved, e) {
+  if (handed(m) !== handed(was)) return m;
+  const out = new Float32Array(m), ax = [], long = [];
+  for (let c = 0; c < 3; c++) {
+    const a = [m[c * 4], m[c * 4 + 1], m[c * 4 + 2]], w = [was[c * 4], was[c * 4 + 1], was[c * 4 + 2]], la = Math.hypot(...a) || 1e-6, lw = Math.hypot(...w) || 1e-6;
+    ax.push(a.map((v, i) => v / la + (w[i] / lw - v / la) * e)); long.push(la + (lw - la) * e);
+  }
+  /* keep the three axes square to each other; if they nearly fold flat (turned half round) just take the new pose */
+  const y = ax[1], ly = Math.hypot(...y); if (ly < 0.25) return m; for (let i = 0; i < 3; i++) y[i] /= ly;
+  let z = ax[2]; const d = z[0] * y[0] + z[1] * y[1] + z[2] * y[2]; z = z.map((v, i) => v - y[i] * d); const lz = Math.hypot(...z); if (lz < 0.25) return m; z = z.map(v => v / lz);
+  let x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]]; if (x[0] * m[0] + x[1] * m[1] + x[2] * m[2] < 0 && handed(m) < 0) x = x.map(v => -v);
+  [x, y, z].forEach((v, c) => { for (let i = 0; i < 3; i++) out[c * 4 + i] = v[i] * long[c]; });
+  for (let c = 12; c < 15; c++) out[c] = m[c] + (was[c] + moved[c - 12] - m[c]) * e;
+  return out;
+}
 function blender(who, s, rig, dt) {
   const b = who.blend || (who.blend = { rig, k: 0, last: new Map(), next: new Map(), n: new Map(), x: s.x, y: s.y, z: s.z });
   if (b.rig !== rig) { b.rig = rig; b.k = 1; }
@@ -433,7 +450,7 @@ function blender(who, s, rig, dt) {
   return (piece, m) => {
     const i = b.n.get(piece) || 0; b.n.set(piece, i + 1); let list = b.next.get(piece); if (!list) b.next.set(piece, list = []);
     const was = (b.last.get(piece) || [])[i]; let out = m;
-    if (was && b.k > 0) { const e = b.k * b.k * (3 - 2 * b.k); out = new Float32Array(16); for (let c = 0; c < 16; c++) out[c] = m[c] + ((c >= 12 && c < 15 ? was[c] + moved[c - 12] : was[c]) - m[c]) * e; }
+    if (was && b.k > 0) out = between(m, was, moved, b.k * b.k * (3 - 2 * b.k));
     list[i] = out; return out;
   };
 }
