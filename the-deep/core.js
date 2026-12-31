@@ -522,6 +522,14 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (way && G.state !== 'walk' && v.y < -26) v.y = -26;
   /* standing still you stay put: a rounded floor no longer creeps you to its edge and over */
   if (grounded && !moving && c.ground && Math.hypot(v.x, v.z) < 0.3 && !(way && way.slickAt(p.x, p.y, p.z))) { p.x = ox; p.z = oz; v.x = v.z = 0; }
+  /* JAMMED: pushing into a corner used to shove you to and fro, running on the spot. If you cannot get a hand's width
+     away in a fifth of a second you simply stand there, until you push another way or jump */
+  if (moving && !inp.jump && v.y <= 0 && (grounded || G.state === 'walk' || G.coyote > 0)) {
+    const l = Math.hypot(wx, wz) || 1, ux = wx / l, uz = wz / l; let j = G.jam;
+    if (!j || Math.hypot(p.x - j.x, p.z - j.z) > 0.12 || Math.abs(p.y - j.y) > 0.3 || ux * j.ux + uz * j.uz < 0.94 || G.t - j.seen > 0.1) j = G.jam = { x: p.x, y: p.y, z: p.z, ux, uz, t: G.t, seen: G.t };
+    j.seen = G.t;
+    if (G.t - j.t > 0.2 && (c.ground || c.wall)) { p.x = j.x; p.y = j.y; p.z = j.z; v.x = v.z = 0; v.y = -1.5; G.state = 'walk'; return; }
+  }
   if (grounded && moving && !inp.crouch && (c.wall || Math.hypot(p.x - ox, p.z - oz) < speed * dt * 0.6)) {          /* walking into something */ const l = Math.hypot(wx, wz) || 1; if (stepUp(G, wx / l, wz / l, dt)) { G.state = 'walk'; v.y = -1.5; G.stride += dt * 9; return; } }
   if (c.ground && v.y <= 0.5) {
     /* press jump just before you land and your round bottom takes it: you bounce, and it hurts far less */
