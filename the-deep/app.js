@@ -142,7 +142,7 @@ void main(){
   if(vShore<-0.5){ float edge=-vShore-1.0; vec3 c=mix(vec3(0.05,0.3,0.36),vec3(0.62,0.75,0.9),fres*0.8+smoothstep(1.3,2.0,s)*0.22);
     float ripple=0.0; for(int k=0;k<2;k++){ float a=fract(uTime*0.45+float(k)*0.5+floor(p.x*0.3+p.y*0.3)*0.37); ripple+=(1.0-a)*smoothstep(0.035,0.0,abs(fract(length(fract(p*0.55)-0.5)*1.0-a*0.6)-0.5)); }
     for(int i=0;i<8;i++){ if(uRings[i].w<=0.0) continue; float d=length(p-uRings[i].xy); ripple+=smoothstep(0.07,0.0,abs(d-uRings[i].z))*uRings[i].w; }
-    c+=ripple*0.35; o=vec4(c,(0.72-edge*0.25)*(1.0-smoothstep(0.7,1.0,edge))); return; }
+    c+=ripple*0.35; c+=vec3(1.0,0.95,0.8)*pow(max(sin(vW.x*3.3+uTime*1.6+sin(vW.z*1.9))*sin(vW.z*2.9-uTime*1.2+sin(vW.x*2.3)),0.0),18.0)*0.55; o=vec4(c,(0.72-edge*0.25)*(1.0-smoothstep(0.7,1.0,edge))); return; }
   vec3 c=mix(vec3(0.02,0.27,0.31),vec3(0.55,0.6,0.72),fres);
   vec3 hdir=normalize(v+normalize(vec3(0.2,0.8,0.3))); c+=vec3(1.0,0.93,0.75)*pow(max(dot(n,hdir),0.0),90.0)*0.9;
   c+=vec3(0.1,0.35,0.36)*smoothstep(1.15,2.0,s)*0.35;
@@ -982,6 +982,7 @@ function render(dt) {
     gl.useProgram(solid.p); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR); gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.blendColor(0, 0, 0, a * 0.45); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
     const ax = norm(cross([n.nx, n.ny, n.nz], [0, 0, 1])), az = cross(ax, [n.nx, n.ny, n.nz]), r = 0.45 * (0.6 + a * 0.4);
     draw(BODY.shadow, new Float32Array([ax[0] * r, ax[1] * r, ax[2] * r, 0, n.nx, n.ny, n.nz, 0, az[0] * r, az[1] * r, az[2] * r, 0, p.x + n.nx * 0.06, gy + n.ny * 0.06, p.z + n.nz * 0.06, 1])); } }
+  drawShadows(eye);
   gl.useProgram(water.p); gl.uniformMatrix4fv(water.u('uVP'), false, VP); gl.uniform1f(water.u('uTime'), clock); gl.uniform3fv(water.u('uEye'), eye); gl.uniform1f(water.u('uUnder'), under);
   const rr = new Float32Array(32); rings.forEach((r, i) => { rr[i * 4] = r.x; rr[i * 4 + 1] = r.z; rr[i * 4 + 2] = r.r; rr[i * 4 + 3] = r.a; }); gl.uniform4fv(water.u('uRings[0]'), rr);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); const sheets = down ? garden.ready(eye).map(z => z.water).filter(Boolean) : [sheet]; for (const m of sheets) { gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count); }
@@ -1094,6 +1095,27 @@ function drawSprings() {
   });
   const p = G.p, rooms = Deep.way ? Deep.way.rooms.filter(r => Math.abs(r.L - p.y) < 30 && Math.hypot(r.x - p.x, r.z - p.z) < 90) : [null];
   for (const r of rooms) for (const q of Deep.springs(r)) { if (Math.hypot(q.x - p.x, q.z - p.z) > 70) continue; const t = G.t - q.hit, w = t < 0.6 ? Math.sin(t * 26) * 0.35 * (1 - t / 0.6) : Math.sin(clock * 2 + q.x) * 0.015; draw(shroom_, M(move(q.x, q.y, q.z), size(1 + w * 0.6, 1 - w, 1 + w * 0.6))); }
+}
+const under_ = new Map();
+/* the ground below a spot (remembered, so a resting thing is only looked at once) */
+function floorUnder(x, y, z) {
+  const key = Math.round(x * 4) + ',' + Math.round(y * 4) + ',' + Math.round(z * 4) + ',' + cave; let q = under_.get(key); if (q !== undefined) return q;
+  if (under_.size > 700) under_.clear();
+  const t = cast(x, y + 0.4, z, 0, -1, 0, 7); q = null;
+  if (t >= 0) { const gy = y + 0.4 - t, n = probe(x, gy, z); if (n.ny > 0.45) q = { y: gy, n: [n.nx, n.ny, n.nz] }; }
+  under_.set(key, q); return q;
+}
+function drawShadows(eye) {
+  const spots = [], near = (x, z, far) => Math.hypot(x - eye[0], z - eye[2]) < far;
+  for (const it of items.list) if (it.where === 'world' && it.type !== 'buddy' && near(it.x, it.z, 20) && spots.length < 34) { const T = DeepItems.TYPES[it.type]; spots.push([it.x, it.y, it.z, (T.half || T.r) * 1.25]); }
+  if (buddyItem && buddyItem.where === 'world' && near(buddyItem.x, buddyItem.z, 40)) spots.push([buddyItem.x, buddyItem.y - 0.3, buddyItem.z, 0.5]);
+  if (guide && near(guide.x, guide.z, 45)) spots.push([guide.x, guide.y + 0.2, guide.z, 0.5]);
+  if (sync) for (const q of sync.players.values()) if (near(q.x, q.z, 40)) spots.push([q.x, q.y + 0.2, q.z, 0.5]);
+  const room_ = Deep.way ? Deep.way.roomAt(G.p.x, G.p.y, G.p.z) : null; if (!Deep.way || room_) for (const q of Deep.springs(room_)) if (near(q.x, q.z, 45)) spots.push([q.x, q.y + 0.1, q.z, 1.15]);
+  if (!spots.length) return;
+  gl.useProgram(solid.p); gl.blendColor(0, 0, 0, 0.3); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
+  for (const [x, y, z, r] of spots) { const q = floorUnder(x, y, z); if (!q || y - q.y > 4) continue; const n = q.n, ax = norm(cross(n, [0, 0, 1])), az = cross(ax, n), k = r * clamp(1 - (y - q.y) / 6, 0.4, 1);
+    draw(BODY.shadow, new Float32Array([ax[0] * k, ax[1] * k, ax[2] * k, 0, n[0], n[1], n[2], 0, az[0] * k, az[1] * k, az[2] * k, 0, x + n[0] * 0.05, q.y + n[1] * 0.05, z + n[2] * 0.05, 1])); }
 }
 function drawFriends(dt, eye) {
   if (!sync) return;
