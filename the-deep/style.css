@@ -121,7 +121,7 @@ body.menu #depth,body.menu #done{display:none}
 
 /* the account panel, and the little name tag that opens it */
 #mtop{position:fixed;top:14px;right:14px;z-index:6;display:flex;gap:9px}
-#macct,#mguide{font:800 15px/1 inherit;letter-spacing:1px;color:#fff3dc;background:linear-gradient(#a9703c,#7c4a24);border:3px solid #3b2012;border-radius:8px;padding:10px 16px;cursor:pointer;box-shadow:0 3px 0 #0006}
+#macct,#mguide,#mdown{font:800 15px/1 inherit;letter-spacing:1px;color:#fff3dc;background:linear-gradient(#a9703c,#7c4a24);border:3px solid #3b2012;border-radius:8px;padding:10px 16px;cursor:pointer;box-shadow:0 3px 0 #0006}
 body:not(.menu) #mtop{display:none}
 #acct{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(18,8,14,.72);padding:10px}
 #acct .card{width:min(360px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:9px;background:#e9cf98;color:#3b2012;border:4px solid #3b2012;border-radius:14px;padding:18px 20px;box-shadow:0 8px 0 #0006;text-align:center}
@@ -172,3 +172,20 @@ body.reading #mtop{display:none}
 body:has(#done:not([hidden])) .t{display:none}
 #dagain[hidden]{display:none}
 body.outside #eat, body.outside #charge { top: auto; bottom: 215px; }          /* seen from outside, the bar is not across your face */
+
+/* voice chat */
+#voice{margin:8px 0}#voice .who{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:3px 0;padding:3px 6px;background:#0004;border-radius:8px}
+#voice .who{flex-wrap:wrap}#voice .who span{flex:1 0 100%;text-align:center !important;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#room #voice button.small{padding:5px 8px;font-size:12px;margin:2px}#room #voice button.red{background:linear-gradient(#ffb0a0,#e06a55);color:#3b0d05}
+#room #voice button.live,#corner button.live{background:linear-gradient(#ff8f6b,#d2482c);color:#fff;text-shadow:0 2px 0 #3b2012}
+#voice .note{color:#ffd23a;margin:4px 0}#corner button[hidden]{display:none}
+
+/* our own cursor: a gold arrow, and a banana over anything you can press */
+html,body,canvas,div{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M3%202%20L3%2025%20L9.5%2019.5%20L13.5%2029%20L19%2026.5%20L15%2017.5%20L24%2017%20Z%22%20fill%3D%22%23ffc933%22%20stroke%3D%22%232a150a%22%20stroke-width%3D%222.6%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M5.6%207.5%20L5.6%2019.5%20L8%2017.4%22%20fill%3D%22none%22%20stroke%3D%22%23fff4c4%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E") 3 2,auto}
+button,button *,a,select,#held *{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M3%203%20C4%208%203%2013%208%2019%20C13%2025.5%2021%2028%2029%2024%20C30%2023%2029.5%2021%2028%2021%20C21%2022.5%2015.5%2021%2011.5%2016%20C8.5%2012%208%208.5%208%205%20C8%203%204.5%201.5%203%203%20Z%22%20fill%3D%22%23ffd83a%22%20stroke%3D%22%232a150a%22%20stroke-width%3D%222.4%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M7%2011%20C9%2018%2015%2023.5%2023%2024.3%22%20fill%3D%22none%22%20stroke%3D%22%23fff4c4%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M3%203%20L6.8%203.6%22%20stroke%3D%22%235a3a12%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E") 4 3,pointer !important}
+input,textarea{cursor:text}
+
+#mdown{background:linear-gradient(#ffd85a,#e8a51e) !important;color:#3b2012 !important;text-shadow:none !important}#mdown[hidden]{display:none}
+#dl{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;width:min(320px,86vw);max-height:92vh;overflow:auto;padding:18px;text-align:center;background:#7d4a26;color:#fbefd2;border:4px solid #3b2012;border-radius:14px;box-shadow:0 10px 0 #0006;box-sizing:border-box}
+#dl img{width:96px;height:96px;border-radius:22px;border:3px solid #3b2012;display:block;margin:0 auto 8px}#dl b{font-size:18px;color:#ffd23a}#dl p{font-size:14px;line-height:1.4}
+#dl button{font-weight:900;border:3px solid #3b2012;border-radius:7px;padding:8px 18px;background:linear-gradient(#b6e45c,#7fb532);color:#1f3308}

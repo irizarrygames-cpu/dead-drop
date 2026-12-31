@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>The Deep</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1c1232">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="The Deep">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,14 +27,14 @@
 <div id="slots"></div>
 <div id="hint"></div>
 </div>
-<div id="corner"><button id="friends">FRIENDS</button><button id="tomenu">MENU</button></div>
+<div id="corner"><button id="mic" hidden>MIC OFF</button><button id="friends">FRIENDS</button><button id="tomenu">MENU</button></div>
 <div id="marks"></div>
 <div id="room" hidden>
   <b>PLAY WITH FRIENDS</b>
   <div id="rout"><button id="rmake">Make a room</button><div class="or">or type a friend's code</div><div class="row"><input id="rcode" maxlength="5" autocomplete="off" spellcheck="false" placeholder="CODE"><button id="rjoin">Join</button></div></div>
-  <div id="rin" hidden><div class="code" id="rshow"></div><div id="rwho"></div><button id="rcopy">Copy invite link</button><button id="rleave">Leave</button></div>
+  <div id="rin" hidden><div class="code" id="rshow"></div><div id="rwho"></div><div id="voice"></div><button id="rcopy">Copy invite link</button><button id="rleave">Leave</button></div>
   <div id="rmsg"></div>
-  <small>Only share your code with people you know. Up to 4 players.</small>
+  <small>Only share your code with people you know. Up to 4 players. Voice chat is only with the friends in your room.</small>
   <button id="rclose">Close</button>
 </div>
 <div id="prompt"></div>
@@ -49,9 +56,9 @@
 <script src="gear.js"></script>
 <script src="life.js"></script>
 <script src="sync.js"></script>
-<script src="room.js"></script>
+<script src="room.js"></script><script src="voice.js"></script>
 <script src="route.js"></script><script src="guide.js"></script><script src="garden.js"></script><script src="view.js"></script>
 <script src="audio.js"></script><script src="menu.js"></script>
-<script src="save.js"></script><script src="app.js"></script>
+<script src="save.js"></script><script src="app.js"></script><script src="install.js"></script>
 </body>
 </html>

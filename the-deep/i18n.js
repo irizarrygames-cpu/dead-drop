@@ -125,6 +125,26 @@ C crouch|C 下蹲|C झुकें|C agacharse|C s'accroupir|C انحناء|C �
 SPACE jump and climb|空格 跳跃攀爬|SPACE कूदें और चढ़ें|SPACE saltar y trepar|SPACE sauter et grimper|SPACE قفز وتسلق|SPACE লাফ ও চড়া|SPACE pular e escalar
 V view|V 视角|V दृश्य|V cámara|V vue|V المنظور|V দৃশ্য|V visão
 Z|Z|Z|Z|Z|Z|Z|Z
+MIC OFF|麦克风关|माइक बंद|MICRO APAGADO|MICRO COUPÉ|الميكروفون مغلق|মাইক বন্ধ|MIC DESLIGADO
+MIC ON|麦克风开|माइक चालू|MICRO ENCENDIDO|MICRO ACTIVÉ|الميكروفون يعمل|মাইক চালু|MIC LIGADO
+Turn mic on|打开麦克风|माइक चालू करें|Encender micro|Activer le micro|شغّل الميكروفون|মাইক চালু করুন|Ligar o mic
+Turn mic off|关闭麦克风|माइक बंद करें|Apagar micro|Couper le micro|أغلق الميكروفون|মাইক বন্ধ করুন|Desligar o mic
+Mute|静音|म्यूट|Silenciar|Muet|كتم|মিউট|Silenciar
+Unmute|取消静音|अनम्यूट|Activar|Réactiver|إلغاء الكتم|আনমিউট|Reativar
+Report|举报|रिपोर्ट|Denunciar|Signaler|إبلاغ|রিপোর্ট|Denunciar
+Reported|已举报|रिपोर्ट हो गई|Denunciado|Signalé|تم الإبلاغ|রিপোর্ট হয়েছে|Denunciado
+Sure?|确定？|पक्का?|¿Seguro?|Sûr ?|متأكد؟|নিশ্চিত?|Tem certeza?
+Friend #|好友 #|दोस्त #|Amigo #|Ami #|صديق #|বন্ধু #|Amigo #
+Reported. They are muted for you|已举报，并已将其静音|रिपोर्ट हो गई। आपके लिए म्यूट है|Denunciado. Lo has silenciado|Signalé. Cette personne est muette pour vous|تم الإبلاغ وكتم الصوت لديك|রিপোর্ট হয়েছে। আপনার জন্য মিউট করা হয়েছে|Denunciado. Silenciado para você
+Could not send the report. They are still muted|举报发送失败，对方仍处于静音|रिपोर्ट नहीं भेजी जा सकी। म्यूट बना है|No se pudo enviar. Sigue en silencio|Envoi impossible. Toujours muet|تعذر الإرسال، والكتم باقٍ|রিপোর্ট পাঠানো যায়নি। মিউট রয়েছে|Não foi possível enviar. Continua silenciado
+The microphone is not allowed|未允许使用麦克风|माइक की अनुमति नहीं है|No se permite el micrófono|Micro non autorisé|الميكروفون غير مسموح|মাইক্রোফোন অনুমোদিত নয়|Microfone não permitido
+Voice could not connect|语音连接失败|वॉइस कनेक्ट नहीं हुआ|La voz no pudo conectar|La voix n’a pas pu se connecter|تعذر الاتصال الصوتي|ভয়েস সংযোগ হয়নি|A voz não conectou
+Voice chat does not work in this browser|此浏览器不支持语音|इस ब्राउज़र में वॉइस काम नहीं करता|La voz no funciona en este navegador|La voix ne fonctionne pas sur ce navigateur|الدردشة الصوتية لا تعمل في هذا المتصفح|এই ব্রাউজারে ভয়েস কাজ করে না|A voz não funciona neste navegador
+Only share your code with people you know. Up to 4 players. Voice chat is only with the friends in your room.|只把代码分享给认识的人。最多4人。语音仅限房间里的好友。|कोड सिर्फ़ जान-पहचान वालों को दें। अधिकतम 4 खिलाड़ी। वॉइस चैट सिर्फ़ कमरे के दोस्तों के साथ।|Comparte tu código solo con gente que conozcas. Hasta 4 jugadores. La voz es solo con los amigos de tu sala.|Ne partagez votre code qu’avec des gens que vous connaissez. 4 joueurs max. La voix reste entre les amis de votre salle.|شارك الرمز مع من تعرفهم فقط. حتى 4 لاعبين. الصوت مع أصدقاء غرفتك فقط.|শুধু চেনা লোকদের কোড দিন। সর্বোচ্চ ৪ জন। ভয়েস চ্যাট শুধু আপনার ঘরের বন্ধুদের সাথে।|Compartilhe o código só com quem você conhece. Até 4 jogadores. A voz é só com os amigos da sua sala.
+DOWNLOAD|下载|डाउनलोड|DESCARGAR|TÉLÉCHARGER|تنزيل|ডাউনলোড|BAIXAR
+DOWNLOAD THE DEEP|下载 THE DEEP|THE DEEP डाउनलोड करें|DESCARGA THE DEEP|TÉLÉCHARGER THE DEEP|نزّل THE DEEP|THE DEEP ডাউনলোড করুন|BAIXE THE DEEP
+Tap the Share button in Safari, then Add to Home Screen.|在 Safari 中点分享按钮，再选“添加到主屏幕”。|Safari में शेयर बटन दबाएँ, फिर होम स्क्रीन में जोड़ें।|Toca Compartir en Safari y luego Añadir a pantalla de inicio.|Dans Safari, touchez Partager puis Sur l’écran d’accueil.|اضغط زر المشاركة في Safari ثم أضف إلى الشاشة الرئيسية.|Safari-তে শেয়ার বোতাম চাপুন, তারপর হোম স্ক্রিনে যোগ করুন।|Toque em Compartilhar no Safari e depois em Adicionar à Tela de Início.
+Open your browser menu (the three dots), then choose Install app or Add to Home screen.|打开浏览器菜单（三个点），选择“安装应用”或“添加到主屏幕”。|ब्राउज़र मेनू (तीन बिंदु) खोलें, फिर ऐप इंस्टॉल करें या होम स्क्रीन में जोड़ें चुनें।|Abre el menú del navegador (tres puntos) y elige Instalar app o Añadir a pantalla de inicio.|Ouvrez le menu du navigateur (trois points), puis Installer l’application ou Ajouter à l’écran d’accueil.|افتح قائمة المتصفح (النقاط الثلاث) ثم اختر تثبيت التطبيق أو الإضافة إلى الشاشة الرئيسية.|ব্রাউজার মেনু (তিন বিন্দু) খুলে অ্যাপ ইনস্টল বা হোম স্ক্রিনে যোগ করুন বেছে নিন।|Abra o menu do navegador (três pontos) e escolha Instalar app ou Adicionar à tela inicial.
 KEEP EXPLORING|继续探索|खोज जारी रखें|SEGUIR EXPLORANDO|CONTINUER À EXPLORER|واصل الاستكشاف|ঘুরে দেখতে থাকুন|CONTINUAR EXPLORANDO
 C IN THE AIR|空中按 C|हवा में C|C EN EL AIRE|C EN L’AIR|C في الهواء|শূন্যে C|C NO AR
 ground pound|重踏|ज़मीन पर धमाका|golpe al suelo|coup au sol|ضربة أرضية|মাটিতে আঘাত|pancada no chão

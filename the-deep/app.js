@@ -1219,7 +1219,8 @@ function enter(how) {
   roomUI('');
   go.then(() => { if (!DeepRoom.on) return; if (how !== 'make') { keep(); const q = saved(); setCave(cave, q && q.seed === cave ? q : null); } sync = DeepSync.create(DeepRoom.me, DeepRoom.host, G, items); sync.cave = cave; roomUI(''); }).catch(e => { DeepRoom.leave(); alone(); roomUI(e.message); });
 }
-DeepRoom.onMessage = (m, from) => { if (!sync) return; if (m.t === 'world' && !sync.host && (m.cave || null) !== cave) { setCave(m.cave || null); sync = DeepSync.create(DeepRoom.me, false, G, items); sync.cave = cave; }
+DeepVoice.init({ sync: () => sync, name: () => account.name });
+DeepRoom.onMessage = (m, from) => { if (m.t === 'vc') { DeepVoice.hear(m, from); return; } if (!sync) return; if (m.t === 'world' && !sync.host && (m.cave || null) !== cave) { setCave(m.cave || null); sync = DeepSync.create(DeepRoom.me, false, G, items); sync.cave = cave; }
   if (m.t === 'world' && !sync.host) { sync.visited = true; if (typeof m.tm === 'number' && m.tm >= 0 && m.tm < 1e6) climbTime = m.tm; } if (m.t === 'world' && !sync.host && cave) { if (m.solo) guide = null; else if (!guide) guide = DeepGuide.create(Deep.way); } if (m.t === 'gone') { DeepSync.left(sync, m.id); others.delete(m.id); roomUI(); return; } const n = sync.players.size; DeepSync.receive(sync, m, from); if (sync.players.size !== n) roomUI(); };
 DeepRoom.onJoin = id => { if (sync) DeepSync.welcome(sync, id); say('A FRIEND!'); tone(520, 1040, 0.25, 0.2, 'triangle'); };
 DeepRoom.onLeave = id => { if (sync) { DeepSync.left(sync, id); others.delete(id); } roomUI(); };
