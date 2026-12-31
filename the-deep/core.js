@@ -303,19 +303,56 @@ function step(G, inp, dt) {
   if (way) { crumbs(G, dt); rocks(G, dt); descend(G); }
   if (!G.netShark && (!way || G.lair)) shark(G, dt);          /* in a friend's room the host's shark is the real one */
 }
+/* somewhere you can be left standing: flat floor under you and all round you, with nothing deadly on it */
+function standAt(x, y, z) {
+  const floor = (px, pz) => { if (sdf(px, y + 1.2, pz) < 0.3) return null; const t = cast(px, y + 1.2, pz, 0, -1, 0, 3); return t < 0 ? null : y + 1.2 - t; };
+  if (way && (way.crumbs.some(q => Math.hypot(q.x - x, q.z - z) < 3 && Math.abs(q.y - y) < 4) || way.traps.some(q => Math.hypot(q.x - x, q.z - z) < 2 && Math.abs((q.y === undefined ? y : q.y) - y) < 14))) return null;          /* (not on a floor that breaks, or under loose rock) */
+  const h = floor(x, z); if (h === null || probe(x, h + 0.05, z).ny < 0.92 || (way && way.deadly(x, h + 0.3, z))) return null;
+  for (const R_ of [0.7, 1.4]) for (let i = 0; i < 8; i++) { const px = x + Math.cos(i * 0.785) * R_, pz = z + Math.sin(i * 0.785) * R_, q = floor(px, pz); if (q !== null && (Math.abs(q - h) > R_ * 0.5 || (way && way.deadly(px, q + 0.3, pz)))) return null; if (q === null && R_ < 1) return null; }
+  return h;
+}
+/* where a campfire wakes you: beside it if that is safe, else on the nearest spot round it that is */
+function campSpot(f) {
+  if (f.spot) return f.spot;
+  for (const R_ of [1.2, 0, 0.7, 1.9, 2.6]) for (let i = 0; i < (R_ ? 8 : 1); i++) { const x = f.x + Math.cos(i * 0.785) * R_, z = f.z + Math.sin(i * 0.785) * R_, h = standAt(x, f.y, z); if (h !== null) return f.spot = { x, y: h + 0.2, z }; }
+  return f.spot = { x: f.x, y: f.y + 0.2, z: f.z };
+}
 /* a campfire you reach is where you wake up next; the gold at the bottom is the end */
 function descend(G) {
   const p = G.p;
   if (G.state === 'dead') return;
   const r = way.roomAt(p.x, p.y, p.z); if (r) lair(G, r);
   for (const f of way.fires) if (G.hurt && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < 2.6) heal(G);
-  for (const f of way.fires) if (f.y < (G.camp ? G.camp.y - 3 : 1e9) && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < 3.2) { G.camp = { x: f.x + 1.2, y: f.y + 0.2, z: f.z }; G.events.push('camp'); }
+  for (const f of way.fires) if (f.y < (G.camp ? G.camp.y - 3 : 1e9) && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < 3.2) { const q = campSpot(f); G.camp = { x: q.x, y: q.y, z: q.z }; G.events.push('camp'); }
   if (!G.won && Math.hypot(p.x - way.goal.x, p.y - way.goal.y, p.z - way.goal.z) < 3) { G.won = true; G.events.push('won'); }
   if (p.y < way.BOTTOM - 40) die(G);
   else if (way.deadly(p.x, p.y, p.z)) { const q = way.roomAt(p.x, p.y, p.z); G.events.push(q.hazard.kind === 'lava' ? 'burnt' : 'spiked'); die(G); }
 }
 /* one bite is the end of you */
 function die(G) { if (G.state === 'dead') return; G.hurt = false; G.state = 'dead'; G.deadT = 3.4; G.stamina = 0; G.v.x *= 0.2; G.v.z *= 0.2; G.v.y = -0.4; G.events.push('chomp'); G.events.push('dead'); }
+/* giant bouncy mushrooms: a few on the floor of every cavern (and by the camp in the sandbox). They are not rock, so
+   nothing can be blocked by one: you only meet the cap when you come down on it */
+const SANDY = [];
+function springs(r) {
+  if (!way) {
+    if (!SANDY.length) for (const [x, z] of [[-4.5, 4.5], [-15, -3]]) { const t = cast(x, 9, z, 0, -1, 0, 30); if (t >= 0) SANDY.push({ x, y: 9 - t, z, hit: -9 }); }
+    return SANDY;
+  }
+  if (r._springs) return r._springs;
+  const list = r._springs = [];
+  for (let n = 0; n < 60 && list.length < 3; n++) {
+    const [x, z] = r.at((hash(r.i, n, 41) - 0.5) * 1.5 * r.rx, (hash(r.i, n, 42) - 0.5) * 1.5 * r.rz), top = r.L + 7, t = sdf(x, top, z) > 0.5 ? cast(x, top, z, 0, -1, 0, 14) : -1;
+    if (t < 0) continue; const y = top - t;
+    if (y < way.water(x, y + 1, z) + 0.3 || probe(x, y + 0.05, z).ny < 0.85 || [1.2, 2.4, 3.6].some(h => sdf(x, y + h, z) < 0.9) || way.deadly(x, y + 0.3, z) || list.some(q => Math.hypot(q.x - x, q.z - z) < 8)) continue;
+    list.push({ x, y, z, hit: -9 });
+  }
+  return list;
+}
+function bounce(G) {
+  const p = G.p, v = G.v; if (G.state !== 'air' || v.y > -1) return;
+  const r = way && way.roomAt(p.x, p.y, p.z); if (way && !r) return;
+  for (const q of springs(r)) if (p.y < q.y + 0.75 && p.y > q.y - 0.1 && Math.hypot(p.x - q.x, p.z - q.z) < 1.05) { q.hit = G.t; v.y = 13.5; p.y = q.y + 0.75; G.brace = -9; G.coyote = 0; G.events.push('boing'); return; }
+}
 function sub(G, inp, dt, jumpHit, grabHit) {
   const p = G.p, v = G.v; G.t += dt; G.noGrab -= dt;
   const WATER = way ? way.water(p.x, p.y, p.z) : 0;          /* the water level right where you are */
@@ -448,10 +485,13 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (jumpHit && (grounded || (G.coyote > 0 && v.y <= 0))) { G.coyote = 0; v.y = 7.4 * (0.6 + 0.4 * load); G.state = 'air'; G.slide = 0; G.events.push('jump'); }
   else if ((jumpHit || (inp.jump && G.state === 'air' && v.y < 2)) && G.noGrab <= 0 && G.stamina > 0.05) { if (wallAhead(G) && (tallAhead(G) || v.y < -5)) { G.state = 'climb'; v.x = v.y = v.z = 0; G.events.push('grab'); return; } }          /* (falling past a ledge, you catch whatever there is) */
   v.y = Math.max(way ? -26 : -18, v.y - 19 * dt);
+  bounce(G);
   const fallSpeed = v.y, ox = p.x, oz = p.z;
   p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
   const c = collide(G);
   if (way && G.state !== 'walk' && v.y < -26) v.y = -26;
+  /* standing still you stay put: a rounded floor no longer creeps you to its edge and over */
+  if (grounded && !moving && c.ground && Math.hypot(v.x, v.z) < 0.3 && !(way && way.slickAt(p.x, p.y, p.z))) { p.x = ox; p.z = oz; v.x = v.z = 0; }
   if (grounded && moving && !inp.crouch && (c.wall || Math.hypot(p.x - ox, p.z - oz) < speed * dt * 0.6)) {          /* walking into something */ const l = Math.hypot(wx, wz) || 1; if (stepUp(G, wx / l, wz / l, dt)) { G.state = 'walk'; v.y = -1.5; G.stride += dt * 9; return; } }
   if (c.ground && v.y <= 0.5) {
     /* press jump just before you land and your round bottom takes it: you bounce, and it hurts far less */
@@ -515,6 +555,6 @@ function shark(G, dt) {
 
 /* switch caves: a built descent, or nothing for the sandbox */
 function world(w) { way = w || null; return way; }
-const Deep = { knock, mend, boxedIn, wayOut, BLEED, heal, hurt, sea: (x, y, z) => (way ? way.water(x, y, z) : 0), world, get way() { return way; }, vines, SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
+const Deep = { standAt, campSpot, springs, knock, mend, boxedIn, wayOut, BLEED, heal, hurt, sea: (x, y, z) => (way ? way.water(x, y, z) : 0), world, get way() { return way; }, vines, SOLIDS, solid, unstick, ROOMS, TUNNELS, sdf, probe, cast, floorY, noise, hash, create, step, ropePoint, nearRope, WATER, BOUNDS, SKY, ROPE, LUMPS, SHELVES, clamp, mix, smooth };
 if (typeof module !== 'undefined' && module.exports) module.exports = Deep; else root.Deep = Deep;
 })(this);

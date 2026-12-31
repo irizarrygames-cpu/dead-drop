@@ -117,7 +117,7 @@ function receive(S, m, from) {
   else if (m.t === 'world' && !S.host) {
     S.seat = num(m.seat, 1, 3) | 0; S.synced = true;
     if (m.at && [m.at.x, m.at.y, m.at.z].every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 9000)) G.camp = { x: m.at.x, y: m.at.y, z: m.at.z };
-    if (G.camp) { G.p.x = G.camp.x; G.p.y = G.camp.y; G.p.z = G.camp.z + S.seat * 1.3; } else { G.p.z = 3 - S.seat * 1.5; G.p.x = -9; G.p.y = 2.2; } G.state = 'air';          /* each arrives on their own patch */
+    if (G.camp) { G.p.x = G.camp.x; G.p.y = G.camp.y; G.p.z = G.camp.z + S.seat * 1.3; if (typeof Deep !== 'undefined' && Deep.way && Deep.standAt(G.p.x, G.camp.y, G.p.z) === null) G.p.z = G.camp.z; }          /* (not over an edge) */ else { G.p.z = 3 - S.seat * 1.5; G.p.x = -9; G.p.y = 2.2; } G.state = 'air';          /* each arrives on their own patch */
     for (const c of I.list) if (c.type === 'chest' && Array.isArray(m.open) && m.open.includes(c.id)) { c.open = 1; c.named = true; S.was.set(c.id, sig(c)); }
     for (const it of Array.isArray(m.items) ? m.items.slice(0, 200) : []) accept(S, it, from);
     for (const r of Array.isArray(m.ropes) ? m.ropes.slice(0, 40) : []) receive(S, { t: 'rope', r }, from);

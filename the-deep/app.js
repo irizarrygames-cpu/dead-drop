@@ -960,7 +960,7 @@ function render(dt) {
     const { back, low } = ownBody();
     hero.drawChest(meP, G.p.x + Math.sin(G.face) * back, G.p.y + low, G.p.z + Math.cos(G.face) * back, G.face); moves.drawLegs();
   }
-  drawFriends(dt, eye); if (down) { drawGuide(dt); drawTraps(); } if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
+  drawSprings(); drawFriends(dt, eye); if (down) { drawGuide(dt); drawTraps(); } if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
   if (down) { for (const z of garden.ready(eye)) garden.drawZone(z, dt, clock, bend, G); if (G.lair) life.drawShark(dt, bend, clock); }
   else { life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock); }
   gl.uniform1f(solid.u('uInked'), INKED ? 0 : -1); for (const q of bits) { const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); draw(BODY[q.kind], M(move(q.p[0], q.p[1], q.p[2]), size(r))); }
@@ -1077,6 +1077,18 @@ function theirGrips(p) {
   const fx = -Math.sin(p.face), fz = -Math.cos(p.face), s = probe(p.x + fx * 0.45, p.y + 0.9, p.z + fz * 0.45), l = Math.hypot(s.nx, s.nz), n = l > 0.2 ? [s.nx / l, 0, s.nz / l] : [-fx, 0, -fz];
   const t = [n[2], 0, -n[0]], grips = [[-0.27, 1.64, 0.07], [0.27, 1.47, 0.07], [-0.42, 0.06, 0.14], [0.42, 0.28, 0.14]].map(([side, y, proud], i) => ({ cur: moves.gripFor(p, n, t, side, y + Math.sin(p.stride * 1.6 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.14, proud, i < 2), t: 1 }));
   return { grips, n };
+}
+let shroom_ = null;
+/* the bouncy mushrooms near you, squashing and springing back when somebody lands on one */
+function drawSprings() {
+  if (!shroom_) shroom_ = part(o => {
+    const RED = [0.95, 0.24, 0.3], CREAM = [1, 0.93, 0.8], DOT = [1, 0.97, 0.9];
+    tube(o, [0, -0.15, 0], [0, 0.5, 0], 0.34, 0.24, CREAM, null, 0, 20);
+    ball(o, [0, 0.56, 0], [1.02, 0.32, 1.02], RED, [1, 1, 1], 0.12, 34, 18); ball(o, [0, 0.47, 0], [0.9, 0.12, 0.9], CREAM, [1, 1, 1], 0.1, 28, 8);
+    for (const [a, k, r] of [[0.3, 0.55, 0.15], [1.7, 0.7, 0.11], [2.9, 0.4, 0.13], [4.1, 0.72, 0.14], [5.3, 0.5, 0.1], [0, 0, 0.17]]) ball(o, [Math.cos(a) * k, 0.56 + 0.32 * Math.sqrt(1 - k * k / 1.05), Math.sin(a) * k], [r, r * 0.35, r], DOT, [1, 1, 1], 0.4, 12, 8);
+  });
+  const p = G.p, rooms = Deep.way ? Deep.way.rooms.filter(r => Math.abs(r.L - p.y) < 30 && Math.hypot(r.x - p.x, r.z - p.z) < 90) : [null];
+  for (const r of rooms) for (const q of Deep.springs(r)) { if (Math.hypot(q.x - p.x, q.z - p.z) > 70) continue; const t = G.t - q.hit, w = t < 0.6 ? Math.sin(t * 26) * 0.35 * (1 - t / 0.6) : Math.sin(clock * 2 + q.x) * 0.015; draw(shroom_, M(move(q.x, q.y, q.z), size(1 + w * 0.6, 1 - w, 1 + w * 0.6))); }
 }
 function drawFriends(dt, eye) {
   if (!sync) return;
