@@ -126,6 +126,14 @@ SPACE jump and climb|空格 跳跃攀爬|SPACE कूदें और चढ़�
 V view|V 视角|V दृश्य|V cámara|V vue|V المنظور|V দৃশ্য|V visão
 Z|Z|Z|Z|Z|Z|Z|Z
 KEEP EXPLORING|继续探索|खोज जारी रखें|SEGUIR EXPLORANDO|CONTINUER À EXPLORER|واصل الاستكشاف|ঘুরে দেখতে থাকুন|CONTINUAR EXPLORANDO
+BREAKC IN THE AIR|空中按 C|हवा में C|C EN EL AIRE|C EN L’AIR|C في الهواء|শূন্যে C|C NO AR
+ground pound|重踏|ज़मीन पर धमाका|golpe al suelo|coup au sol|ضربة أرضية|মাটিতে আঘাত|pancada no chão
+SHIFT + SPACE|SHIFT + 空格|SHIFT + SPACE|SHIFT + SPACE|SHIFT + ESPACE|SHIFT + SPACE|SHIFT + SPACE|SHIFT + SPACE
+leap while climbing|攀爬时跃起|चढ़ते समय छलांग|salto al trepar|bond en grimpant|قفزة أثناء التسلق|চড়ার সময় লাফ|salto ao escalar
+DANCE|霹雳舞|ब्रेकडांस|BREAKDANCE|BREAKDANCE|بريك دانس|ব্রেকড্যান্স|BREAKDANCE
+BELLY DRUM|拍肚鼓|पेट का ढोल|TAMBOR DE PANZA|TAMBOUR DU VENTRE|طبل البطن|পেটের ঢোল|TAMBOR NA BARRIGA
+STAR JUMPS|开合跳|स्टार जंप|SALTOS DE TIJERA|SAUTS ÉTOILE|قفزات النجمة|স্টার জাম্প|POLICHINELOS
+ROBOT|机器人舞|रोबोट|ROBOT|ROBOT|الروبوت|রোবট|ROBÔ
 DANCE|跳舞|नाचें|BAILAR|DANSER|رقص|নাচ|DANÇAR
 Z dance|Z 跳舞|Z नाचें|Z bailar|Z danser|Z ارقص|Z নাচ|Z dançar
 dance|跳舞|नाचें|bailar|danser|رقص|নাচ|dançar

@@ -83,7 +83,8 @@ function coat([FUR, TAN, PANT]) {
 }
 const coats = [], get = i => coats[i] || (coats[i] = coat(COATS[i]));
 const byColour = col => get(Math.max(0, COATS.findIndex(c => c[0].join() === col.join())));
-function put(p, m) { draw(p.body, m); K.culled(() => draw(p.ink, m)); }
+let filter = null;
+function put(p, m) { if (filter) m = filter(p, m); draw(p.body, m); K.culled(() => draw(p.ink, m)); }
 const mat = (o, x, y, z) => new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, o[0], o[1], o[2], 1]);
 /* a limb piece laid from a to b: the shapes hang down their own -y, `long` is how long they were made */
 function bone(p, a, b, long, back, thick) {
@@ -101,6 +102,6 @@ function foot(set, ankle, toe, up, k) {
   const z = times(norm(toe), -1); let x = cross(up, z); x = len(x) < 0.01 ? [1, 0, 0] : norm(x);
   put(set.foot, mat(ankle, times(x, k), times(cross(z, x), k), times(z, k)));
 }
-return { get, byColour, put, bone, fist, foot, colours: COATS.map(c => c[0]) };
+return { filter: f => { filter = f; }, get, byColour, put, bone, fist, foot, colours: COATS.map(c => c[0]) };
 };
 })(this);

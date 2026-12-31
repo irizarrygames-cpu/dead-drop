@@ -351,7 +351,7 @@ function springs(r) {
 function bounce(G) {
   const p = G.p, v = G.v; if (G.state !== 'air' || v.y > -1) return;
   const r = way && way.roomAt(p.x, p.y, p.z); if (way && !r) return;
-  for (const q of springs(r)) if (p.y < q.y + 0.75 && p.y > q.y - 0.1 && Math.hypot(p.x - q.x, p.z - q.z) < 1.05) { q.hit = G.t; v.y = 13.5; p.y = q.y + 0.75; G.brace = -9; G.coyote = 0; G.events.push('boing'); return; }
+  for (const q of springs(r)) if (p.y < q.y + 0.75 && p.y > q.y - 0.1 && Math.hypot(p.x - q.x, p.z - q.z) < 1.05) { q.hit = G.t; v.y = G.pound ? 17 : 13.5; G.pound = false; p.y = q.y + 0.75; G.brace = -9; G.coyote = 0; G.events.push('boing'); return; }
 }
 function sub(G, inp, dt, jumpHit, grabHit) {
   const p = G.p, v = G.v; G.t += dt; G.noGrab -= dt;
@@ -411,6 +411,9 @@ function sub(G, inp, dt, jumpHit, grabHit) {
     let s = probe(p.x + fx * 0.45, p.y + 0.9, p.z + fz * 0.45);
     const lost = s.d > 0.65 || s.ny > 0.72;
     const up = inp.mz || 0, side = inp.mx || 0;
+    /* LEAP: hold run and press jump while going up, and you lunge up the rock for a big grab */
+    if (jumpHit && inp.run && up > 0 && G.stamina > 0.2 && !(G.lunge > 0)) { G.lunge = 0.24; G.stamina -= 0.16; G.events.push('lunge'); jumpHit = false; }
+    G.lunge = Math.max(0, (G.lunge || 0) - dt); if (G.lunge > 0 && probe(p.x, p.y + TALL + 0.1, p.z).d > 0.1) p.y += 6.5 * dt;
     if (jumpHit) { G.state = 'air'; v.x = s.nx * 4.5; v.z = s.nz * 4.5; v.y = 6; G.noGrab = 0.35; G.face = Math.atan2(-s.nx, -s.nz); G.events.push('jump'); return; }
     if (lost || G.stamina <= 0 || (inp.dive && !inp.mz)) {
       G.state = 'air';
@@ -468,6 +471,9 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (G.state === 'walk') G.coyote = 0.14; else G.coyote = (G.coyote || 0) - dt;
   const grounded = G.state === 'walk', wading = p.y < WATER - 0.25;
   if (jumpHit && !grounded) G.brace = G.t;
+  /* GROUND POUND: crouch in mid air and you slam down fists first. It never saves you from a long fall */
+  if (grounded || wading) G.pound = false;
+  else if (inp.crouch && !G.crouched && !G.pound && v.y < 4 && !G.hurt && cast(p.x, p.y, p.z, 0, -1, 0, 1.1) < 0) { G.pound = true; v.y = Math.min(v.y, -13); v.x *= 0.25; v.z *= 0.25; G.events.push('pound'); }
   if (!grounded && inp.jump && v.y < -5 && G.noGrab <= 0 && !G.hurt && G.stamina > 0.05) { const t = nearRope(G); if (t) { G.state = 'rope'; G.rope.at = G.near; G.rope.len = t; G.rope.dx = 0; G.rope.dy = -1; G.rope.dz = 0; G.rope.vx = G.rope.vz = 0; v.y = 0; G.events.push('grab'); return; } }
   /* crouch, or slide on your bottom if you were running */
   if (inp.crouch && !G.crouched && grounded && Math.hypot(v.x, v.z) > 5) { G.slide = 0.3; const l = Math.hypot(v.x, v.z); v.x *= 9 / l; v.z *= 9 / l; G.events.push('slide'); }
@@ -495,12 +501,13 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (grounded && moving && !inp.crouch && (c.wall || Math.hypot(p.x - ox, p.z - oz) < speed * dt * 0.6)) {          /* walking into something */ const l = Math.hypot(wx, wz) || 1; if (stepUp(G, wx / l, wz / l, dt)) { G.state = 'walk'; v.y = -1.5; G.stride += dt * 9; return; } }
   if (c.ground && v.y <= 0.5) {
     /* press jump just before you land and your round bottom takes it: you bounce, and it hurts far less */
+    const slammed = G.pound; if (G.pound) { G.pound = false; G.events.push('slam'); }
     const braced = !grounded && G.t - (G.brace || -9) < 0.3, hit = -fallSpeed * (braced ? 0.68 : 1);
     if (braced && fallSpeed < -9) { G.brace = -9; G.events.push('boing'); }
     if (way && !grounded && hit > 24) { G.events.push('splat'); die(G); return; }          /* nobody gets up from that */
     if (way && !grounded && hit > 15) { knock(G, hit > 20 ? 2 : 1); G.events.push('splat'); G.state = 'walk'; v.x *= 0.3; v.z *= 0.3; v.y = -1.5; if (braced && !G.hurt) { G.state = 'air'; v.y = 4.5; } return; }
     if (braced && fallSpeed < -9) { G.state = 'air'; v.y = Math.min(6, -fallSpeed * 0.3); return; }
-    if (!grounded && fallSpeed < -14) { G.state = 'down'; G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
+    if (!grounded && fallSpeed < -14 && !(slammed && fallSpeed > -17)) { G.state = 'down';          /* (you meant to hit the ground: you land on your fists) */ G.downT = 1.7; G.stamina = Math.max(0, G.stamina - 0.35); G.events.push('land'); G.events.push('tumble'); }
     else { if (!grounded && fallSpeed < -9) G.events.push('land'); G.state = 'walk';
       if (!grounded && fallSpeed >= -9 && G.t - (G.brace || -9) < 0.12) { G.brace = -9; G.state = 'air'; v.y = 7.4 * (0.6 + 0.4 * load); G.events.push('jump'); return; } }
     v.y = -1.5;
