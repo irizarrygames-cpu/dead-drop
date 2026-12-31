@@ -38,7 +38,7 @@ button,input{font-family:inherit;font-weight:900}
 .t{position:fixed;display:none;width:68px;height:68px;border-radius:50%;font-size:13px;touch-action:none}
 .touch .t{display:block}.touch #hint{display:none}
 #bjump{right:20px;bottom:30px;width:84px;height:84px}#bdive{right:116px;bottom:22px}#bgrab{right:36px;bottom:128px}#brun{right:122px;bottom:102px}
-#btake{right:206px;bottom:30px}#bthrow{right:196px;bottom:110px}#buse{right:120px;bottom:184px}#bdrop{right:36px;bottom:206px}#bdance{right:36px;bottom:282px}.touch #slots div{pointer-events:auto}
+#btake{right:206px;bottom:30px}#bthrow{right:196px;bottom:110px}#buse{right:120px;bottom:184px}#bdrop{right:36px;bottom:206px}#bdance{right:206px;bottom:190px}.touch #slots div{pointer-events:auto}
 .touch #hud{bottom:auto;top:12px;flex-direction:column}.touch #slots{order:-1;margin-top:8px}.touch #corner{top:64px}
 /* the friends board */
 #room{position:fixed;top:56px;right:10px;z-index:7;width:260px;max-height:calc(100vh - 80px);overflow:auto;padding:16px 14px;box-sizing:border-box;text-align:center;font-size:13px;background:repeating-linear-gradient(0deg,#8a5630 0 38px,#6b3f21 38px 41px);border:5px solid #3b2012;border-radius:10px;box-shadow:0 8px 0 #0006,inset 0 0 0 2px #ffffff22;text-shadow:0 2px 0 #3b2012}
@@ -89,7 +89,7 @@ body.menu :is(#hud,#slots,#held,#prompt,#hint,#cross,#say,#corner,#marks,.bar,.t
 /* when the friends board is open over the menu it sits where you can read it */
 body.menu #room{top:50%;transform:translateY(-50%);right:max(14px,5vw);max-height:94vh}
 /* short screens: phones on their side */
-@media (max-height:470px){#tags{gap:4px}#tags .tag{padding-top:3px;padding-bottom:3px}#tags .tag small{display:none}.tag{padding-top:5px;padding-bottom:5px}.tag svg{width:28px;height:28px}.tag b{font-size:17px}.tag small{font-size:10px}#sign{margin-bottom:2px}#board{width:min(400px,60vw,118vh)}}
+@media (max-height:470px){#tags{gap:4px}#tags .tag{padding-top:3px;padding-bottom:3px}#tags .tag small{display:none}.tag{padding-top:5px;padding-bottom:5px}.tag svg{width:28px;height:28px}.tag b{font-size:17px}.tag small{font-size:10px}#sign{margin-bottom:2px}#board{width:min(300px,45vw,80vh)}}
 /* the notes go in two columns so the way back is always on screen */
 @media (max-height:520px){#how{width:min(720px,94vw);padding:10px 16px}#how dl{grid-template-columns:auto 1fr auto 1fr;gap:3px 10px;margin:8px 0;font-size:12px}#how>b{font-size:17px}#how button{padding:5px 20px}}
 /* narrow screens: smaller pockets */
@@ -149,3 +149,6 @@ body:not(.menu) #mtop{display:none}
 body.outside #cross { display: none; }
 body.outside #prompt { top: 80%; }
 body.dancing #prompt { display: none; }
+
+@media (max-width:520px){.tag{gap:8px;padding-left:34px}.tag b{font-size:19px;letter-spacing:1px}.tag svg{width:32px;height:32px}}
+@media (min-width:700px){.tag b{white-space:nowrap}}

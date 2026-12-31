@@ -935,8 +935,8 @@ function render(dt) {
   /* your head leans into a side step, sways from hand to hand on the rock, and rolls with each stroke */
   const g = moves.gait, lean = G.state === 'down' && !outside ? Math.min(1, G.downT / 0.9) * 0.55 : G.state === 'walk' ? g.s * 0.0085 + Math.sin(g.phase) * 0.006 * g.k : G.state === 'climb' ? moves.wall.sway * 0.045 : swim ? Math.sin(G.stride * 0.55) * 0.02 * clamp(flat / 4, 0, 1) - g.s * 0.012 : 0;
   tiltNow += (lean - tiltNow) * (1 - Math.exp(-7 * dt));
-  if (!outside && G.state === 'climb') { const w = moves.wall; for (let i = 0; i < 3; i++) eye[i] += w.t[i] * w.sway * 0.06 + w.n[i] * 0.26; eye[1] -= w.tug * w.tug * 0.035; }
-  fovNow += (((G.state === 'walk' && g.speed > 5) || (swim && g.speed > 3.6) ? 0.12 : 0) - fovNow) * (1 - Math.exp(-5 * dt));
+  if (!outside && G.state === 'climb') { const w = moves.wall; for (let i = 0; i < 3; i++) eye[i] += w.t[i] * w.sway * 0.06 + w.n[i] * 0.4; eye[1] -= w.tug * w.tug * 0.035; }
+  fovNow += ((G.state === 'climb' ? 0.2 : (G.state === 'walk' && g.speed > 5) || (swim && g.speed > 3.6) ? 0.12 : 0) - fovNow) * (1 - Math.exp(-5 * dt));
   const view = lookAt(eye, at, tiltNow), under = eye[1] < sea ? 1 : 0, asp = canvas.width / canvas.height, proj = persp((asp < 1 ? 1.5 : 1.2) + fovNow, asp, 0.04, 140), VP = mul(proj, view); lastVP = VP;
   /* the view turned inside out: where the camera is in the cave, to hang the hands off */
   const camWorld = new Float32Array([view[0], view[4], view[8], 0, view[1], view[5], view[9], 0, view[2], view[6], view[10], 0, eye[0], eye[1], eye[2], 1]);
@@ -946,7 +946,7 @@ function render(dt) {
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE);
   gl.useProgram(solid.p); gl.uniformMatrix4fv(solid.u('uVP'), false, VP); gl.uniform3fv(solid.u('uEye'), eye); gl.uniform3fv(solid.u('uLamp'), lamp); gl.uniform1f(solid.u('uTime'), clock); gl.uniform1f(solid.u('uUnder'), under);
   const down = Deep.way, level = Math.max(sea, -999); gl.uniform1f(solid.u('uSea'), level); gl.uniform1f(solid.u('uInked'), INKED ? 1 : -1); gl.uniform1f(solid.u('uLampK'), down ? 0.45 : 0.3);
-  if (down && !under) { gl.clearColor(0.46, 0.39, 0.56, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
+  if (down && !under) { gl.clearColor(0.27, 0.23, 0.32, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
   const lamps = gear.lights(items, eye, clock).concat(down ? view3.glows(eye, clock).concat(garden.glows(eye, clock), guide ? [{ d: Math.hypot(guide.x - eye[0], guide.y - eye[1], guide.z - eye[2]) - 14, p: [guide.x, guide.y + 1.1, guide.z, 9], c: [0.9, 0.7, 0.35] }] : []).sort((a, b) => a.d - b.d) : []).slice(0, 6), PL = new Float32Array(24), PC = new Float32Array(18); lamps.forEach((q, i) => { PL.set(q.p, i * 4); PC.set(q.c, i * 3); }); gl.uniform4fv(solid.u('uPL[0]'), PL); gl.uniform3fv(solid.u('uPC[0]'), PC);
   gl.uniform1f(solid.u('uBaked'), 1); gl.uniform1f(solid.u('uSway'), 0); const still = ident(); if (down) { view3.drawRock(VP, eye, seen); for (const z of garden.ready(eye)) for (const m of z.solid) draw(m, still); } else { for (const b of world) if (seen(b.box, VP, eye)) draw(b.mesh, still); for (const b of props) if (seen(b.box, VP, eye)) draw(b.mesh, still); }
   gl.uniform1f(solid.u('uBaked'), 0);

@@ -39,7 +39,7 @@ const HOW = [['GUIDE', 'follow him down, do not lose him'], ['E BY HIM', 'hold t
 
 /* ---------- the four scenes the camera drifts round: where you stand, what you do, where we look from ---------- */
 const SCENES = [
-  { from: [-11.2, 1.4, 3.1], face: -2.2, keys: () => ({}), cheer: true, eye: t => [-7.9 - Math.sin(t * 0.11) * 0.8, 2.6 + t * 0.03, 1.4 + t * 0.14], at: () => [-11.9, 2.1, 3.9] },
+  { from: [-11.2, 1.4, 1.9], face: -2.2, keys: () => ({}), cheer: true, eye: t => [-7.9 - Math.sin(t * 0.11) * 0.8, 2.6 + t * 0.03, 1.4 + t * 0.14], at: () => [-11.9, 2.1, 3.9] },
   { from: [-13.4, 2, -5], face: Math.PI / 2, keys: t => ({ mz: t < 6.5 ? 1 : 0, jump: (t > 0.5 && t < 0.65) || (t > 0.95 && t < 1.15) }), eye: (t, p) => [p.x + 3.4 - t * 0.08, p.y + 1.5, p.z + 2.4 - t * 0.12], at: p => [p.x, p.y + 0.9, p.z] },
   { from: [11, -3.2, 3], face: -1.9, keys: t => ({ mz: 0.55, mx: Math.sin(t * 0.5) * 0.3, pitch: 0 }), shark: true, eye: (t, p) => [p.x - 3.4 + t * 0.25, p.y + 1.4, p.z + 2.8], at: (p, s) => [(p.x + s.x) / 2, (p.y + s.y) / 2 + 0.3, (p.z + s.z) / 2] },
   { from: [1.5, 2.4, 2.5], face: -0.9, keys: () => ({}), eye: t => [-4.5 + t * 0.28, 6.4 - t * 0.08, 6.5 - t * 0.2], at: () => [9, 0.6, -8] }
@@ -78,7 +78,7 @@ root.DeepMenu = function (K) {
       h.va += (-h.a * 22 - h.va * 1.5 + breeze) * dt; h.a += h.va * dt;
       h.vx += ((restX - h.x) * 70 - h.vx * 7 + Math.sin(clock * 1.6 + i * 2.4) * 280) * dt; h.x += h.vx * dt;
       h.vy += (-h.y * 110 - h.vy * 6 + Math.sin(clock * 2.6 + i * 1.3) * 420) * dt; h.y += h.vy * dt;
-      const a = Math.max(-11, Math.min(11, h.a)), flutter = Math.max(-4, Math.min(4, h.va * 0.05)), tall = h.tag.offsetHeight;
+      const a = Math.max(-3, Math.min(3, h.a)), flutter = Math.max(-4, Math.min(4, h.va * 0.05)), tall = h.tag.offsetHeight;
       h.tag.style.transform = 'translate(' + h.x.toFixed(1) + 'px,' + h.y.toFixed(1) + 'px) rotate(' + a.toFixed(2) + 'deg) skewX(' + flutter.toFixed(2) + 'deg)';
       /* the string runs from a nail to the hole in the tag, sagging when slack and pulled straight when the tag tugs */
       const nx = -40, ny = tall / 2 - 26, ex = 18 + h.x, ey = tall / 2 + h.y, sag = Math.max(2, 16 - h.x * 0.6 - h.y * 0.4), d = 'M' + nx + ' ' + ny + ' Q' + ((nx + ex) / 2 - h.vx * 0.04).toFixed(1) + ' ' + ((ny + ey) / 2 + sag).toFixed(1) + ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1);
