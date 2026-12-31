@@ -445,6 +445,17 @@ const BODY = {
   mote: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.75, 0.95, 0.9], null, 0.55, 6, 4)),
   crumb: part(o => ball(o, [0, 0, 0], [1, 0.8, 1], [1, 0.94, 0.66], null, 0.15, 6, 4)),
   firefly: part(o => ball(o, [0, 0, 0], [1, 1, 1], [1, 0.94, 0.62], null, 1, 6, 4)),
+  /* what drifts through each cavern, and the confetti for the gold */
+  snow: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.97, 0.98, 1], null, 0.6, 5, 3)),
+  ember: part(o => ball(o, [0, 0, 0], [1, 1.4, 1], [1, 0.52, 0.12], null, 1, 5, 3)),
+  petal: part(o => ball(o, [0, 0, 0], [1.6, 0.3, 1], [1, 0.62, 0.78], null, 0.45, 6, 3)),
+  leafbit: part(o => ball(o, [0, 0, 0], [1.7, 0.28, 0.9], [0.55, 0.82, 0.22], null, 0.25, 6, 3)),
+  drip: part(o => ball(o, [0, 0, 0], [0.55, 2.4, 0.55], [0.7, 0.9, 1], null, 0.4, 5, 3)),
+  ash: part(o => ball(o, [0, 0, 0], [1.2, 0.5, 1], [0.62, 0.58, 0.6], null, 0.15, 5, 3)),
+  con0: part(o => ball(o, [0, 0, 0], [1.4, 0.3, 0.9], [1, 0.25, 0.3], null, 0.5, 5, 3)),
+  con1: part(o => ball(o, [0, 0, 0], [1.4, 0.3, 0.9], [1, 0.8, 0.15], null, 0.5, 5, 3)),
+  con2: part(o => ball(o, [0, 0, 0], [1.4, 0.3, 0.9], [0.25, 0.75, 1], null, 0.5, 5, 3)),
+  con3: part(o => ball(o, [0, 0, 0], [1.4, 0.3, 0.9], [0.45, 0.95, 0.35], null, 0.5, 5, 3)),
   grit: part(o => ball(o, [0, 0, 0], [1, 0.6, 0.8], [0.8, 0.66, 0.45], null, 0, 5, 3)),
   spore: part(o => ball(o, [0, 0, 0], [1, 1, 1], [0.6, 1, 0.92], null, 0.8, 6, 4)),
   spark: part(o => ball(o, [0, 0, 0], [1, 1, 1], [1, 0.72, 0.3], null, 1, 6, 4)),
@@ -730,6 +741,7 @@ function effects(dt) {
     if (e === 'splat') { tone(90, 30, 0.5, 0.6, 'square'); hiss(0.7, 300, 0.8); }
     if (e === 'crumble') { hiss(0.7, 500, 0.5); tone(120, 45, 0.3, 0.3, 'square'); for (let i = 0; i < 12; i++) spawn('dust', p.x + Math.cos(i) * 0.7, p.y, p.z + Math.sin(i) * 0.7, Math.cos(i), 0.4, Math.sin(i), 0.12, 0.6); }
     if (e === 'camp') { say('CAMP REACHED  ·  ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0')); tone(440, 880, 0.3, 0.2, 'triangle'); tone(660, 1320, 0.3, 0.14, 'triangle', 0.16); }
+    if (e === 'won') { for (let i = 0; i < 260; i++) { const a = Math.random() * 6.283, r = Math.random() * 3.2; spawn('con' + (i % 4), p.x + Math.cos(a) * 0.4, p.y + 1.6, p.z + Math.sin(a) * 0.4, Math.cos(a) * r, 3 + Math.random() * 6, Math.sin(a) * r, 0.045 + Math.random() * 0.035, 2 + Math.random() * 1.6); } monkeySound('ooh'); }
     if (e === 'won') { if (document.exitPointerLock) document.exitPointerLock(); document.getElementById('dtime').textContent = 'You reached the gold in ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0') + '.'; document.getElementById('done').hidden = false; for (const [i, f] of [523, 659, 784, 1046].entries()) tone(f, f * 1.5, 0.35, 0.2, 'triangle', i * 0.13); }
     if (e === 'respawn') { cam.yaw = 2.6; cam.pitch = -0.05; say('TRY AGAIN'); tone(330, 660, 0.3, 0.2, 'triangle'); }
     if (e === 'tumble') { say('OOF!'); tone(160, 50, 0.4, 0.35, 'square'); hiss(0.5, 400, 0.5); }
@@ -748,9 +760,10 @@ function effects(dt) {
   if (G.shark.mode === 'hunt') { pulse -= dt; if (pulse <= 0) { const d = Math.hypot(G.shark.x - p.x, G.shark.z - p.z); pulse = clamp(d / 14, 0.16, 0.6); tone(82, 76, 0.17, 0.4, 'sawtooth'); } }
   for (let i = bits.length - 1; i >= 0; i--) {
     const q = bits[i]; q.t += dt; if (q.t > q.life) { bits.splice(i, 1); continue; }
+    if (q.kind === 'snow' || q.kind === 'petal' || q.kind === 'leafbit' || q.kind === 'ash') { q.p[0] += Math.sin(q.t * 2.3 + q.p[2]) * dt * 0.45; q.p[2] += Math.cos(q.t * 1.9 + q.p[0]) * dt * 0.3; }
     if (q.kind === 'drop') { q.v[1] -= 16 * dt; if (q.p[1] < WATER && q.v[1] < 0) { bits.splice(i, 1); continue; } }
     else if (q.kind === 'bubble') { q.p[0] += Math.sin(q.t * 9 + i) * dt * 0.2; if (q.p[1] > WATER - 0.05) { bits.splice(i, 1); continue; } }
-    else if (q.kind === 'spark' || q.kind === 'crumb' || q.kind === 'spore' || q.kind === 'grit') q.v[1] -= 6 * dt;
+    else if (q.kind === 'spark' || q.kind === 'crumb' || q.kind === 'spore' || q.kind === 'grit' || q.kind === 'con0' || q.kind === 'con1' || q.kind === 'con2' || q.kind === 'con3') q.v[1] -= 6 * dt;
     else if (q.kind === 'dust') { q.v[0] *= Math.exp(-4 * dt); q.v[2] *= Math.exp(-4 * dt); }
     for (let n = 0; n < 3; n++) q.p[n] += q.v[n] * dt;
   }
@@ -1114,9 +1127,9 @@ function drawShadows(eye) {
   if (sync) for (const q of sync.players.values()) if (near(q.x, q.z, 40)) spots.push([q.x, q.y + 0.2, q.z, 0.5]);
   const room_ = Deep.way ? Deep.way.roomAt(G.p.x, G.p.y, G.p.z) : null; if (!Deep.way || room_) for (const q of Deep.springs(room_)) if (near(q.x, q.z, 45)) spots.push([q.x, q.y + 0.1, q.z, 1.15]);
   if (!spots.length) return;
-  gl.useProgram(solid.p); gl.blendColor(0, 0, 0, 0.11); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
+  gl.useProgram(solid.p); gl.blendColor(0, 0, 0, 0.068); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_CONSTANT_ALPHA);
   for (const [x, y, z, r] of spots) { const q = floorUnder(x, y, z); if (!q || y - q.y > 4) continue; const n = q.n, ax = norm(cross(n, [0, 0, 1])), az = cross(ax, n), k = r * clamp(1 - (y - q.y) / 6, 0.4, 1);
-    for (const [g, up] of [[1.18, 0.045], [0.94, 0.055], [0.68, 0.065]]) draw(BODY.shadow, new Float32Array([ax[0] * k * g, ax[1] * k * g, ax[2] * k * g, 0, n[0], n[1], n[2], 0, az[0] * k * g, az[1] * k * g, az[2] * k * g, 0, x + n[0] * up, q.y + n[1] * up, z + n[2] * up, 1])); }
+    for (const [g, up] of [[1.22, 0.04], [1.08, 0.046], [0.94, 0.052], [0.8, 0.058], [0.64, 0.064]]) draw(BODY.shadow, new Float32Array([ax[0] * k * g, ax[1] * k * g, ax[2] * k * g, 0, n[0], n[1], n[2], 0, az[0] * k * g, az[1] * k * g, az[2] * k * g, 0, x + n[0] * up, q.y + n[1] * up, z + n[2] * up, 1])); }
 }
 /* Y: a big chimp hoot. A ring of puffs rolls out from you, and friends hear it from where you are */
 let hoots = 0, hootAt = -9;
@@ -1345,7 +1358,13 @@ function reset() { if (Deep.way) return;          /* (the R key is only for the 
 function happenings(dt) {
   cheer -= dt; action.t += dt;
   for (const e of items.events) { if (e.e === 'pick') act('pick'); if (e.e === 'stow') act('stow'); if (e.e === 'throw') act('throw'); if (e.e === 'drop') act('drop'); if (e.e === 'light') act('strike'); if (e.e === 'hammer') act('hammer'); if (e.e === 'hook') act('toss'); if (e.e === 'open') act('open'); }
-  if ((mote -= dt) <= 0) { mote = 0.16; const a = Math.random() * 6.283, d = 2 + Math.random() * 11; spawn('firefly', G.p.x + Math.cos(a) * d, G.p.y + 0.3 + Math.random() * 4, G.p.z + Math.sin(a) * d, (Math.random() - 0.5) * 0.35, 0.08 + Math.random() * 0.22, (Math.random() - 0.5) * 0.35, 0.014 + Math.random() * 0.016, 4.5); }
+  if ((mote -= dt) <= 0) {
+    const room_ = Deep.way && Deep.way.roomAt(G.p.x, G.p.y, G.p.z), look = room_ && room_.look;
+    const air = !look ? 'firefly' : look.ice ? 'snow' : room_.theme === 'lava' ? 'ember' : look.thing === 'flowers' ? 'petal' : room_.theme === 'flooded' ? 'drip' : look.thing === 'bones' ? 'ash' : look.green >= 0.9 ? 'leafbit' : 'firefly';
+    mote = air === 'firefly' ? 0.16 : 0.055; const a = Math.random() * 6.283, d = 2.5 + Math.random() * 10, up = air === 'ember' ? 0.1 + Math.random() : air === 'firefly' ? 0.3 + Math.random() * 4 : 2.2 + Math.random() * 3.5;
+    const vy = air === 'snow' ? -0.55 - Math.random() * 0.3 : air === 'ember' ? 0.7 + Math.random() * 0.9 : air === 'petal' || air === 'leafbit' || air === 'ash' ? -0.45 - Math.random() * 0.35 : air === 'drip' ? -4.5 : 0.08 + Math.random() * 0.22;
+    spawn(air, G.p.x + Math.cos(a) * d, G.p.y + up, G.p.z + Math.sin(a) * d, (Math.random() - 0.5) * 0.35, vy, (Math.random() - 0.5) * 0.35, air === 'firefly' ? 0.014 + Math.random() * 0.016 : air === 'drip' ? 0.012 : air === 'snow' || air === 'ember' ? 0.01 + Math.random() * 0.014 : 0.016 + Math.random() * 0.018, air === 'drip' ? 1 : 4.5);
+  }
   if (items.eating > 0 && (crumbs -= dt) <= 0) { crumbs = 0.18; const x = G.p.x - Math.sin(cam.yaw) * 0.42, z = G.p.z - Math.cos(cam.yaw) * 0.42, apple = items.hand && items.hand.type === 'apple'; for (let i = 0; i < 4; i++) spawn(apple ? 'crumb' : 'spore', x, G.p.y + 1.24, z, (Math.random() - 0.5) * 1.2, Math.random() * 0.8, (Math.random() - 0.5) * 1.2, 0.012 + Math.random() * 0.012, 0.45); }
   for (const e of items.events) {
     if (e.e === 'pick') { tone(380, 620, 0.08, 0.14, 'triangle'); hiss(0.05, 1200, 0.15); if (e.type === 'gold') { cheer = 1.6; say('TREASURE!'); tone(520, 1040, 0.3, 0.2, 'triangle'); tone(780, 1560, 0.3, 0.15, 'triangle', 0.14); } }
