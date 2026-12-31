@@ -1144,7 +1144,14 @@ function hootRing(x, y, z) {
   monkeySound('ooh', x, y, z);
   for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; spawn('firefly', x + Math.cos(a) * 0.5, y + 0.2, z + Math.sin(a) * 0.5, Math.cos(a) * 7, 0.15, Math.sin(a) * 7, 0.032, 0.5); }
 }
-function hoot() { if (G.state === 'dead' || (menu && menu.on) || clock - hootAt < 1.4) return; hootAt = clock; hoots++; hootRing(G.p.x, G.p.y, G.p.z); }
+function hoot() { if (G.state === 'dead' || (menu && menu.on) || clock - hootAt < 1.4) return; hootAt = clock; hoots++; hootRing(G.p.x, G.p.y, G.p.z); answerAt = clock + 0.9; }
+/* whoever is with you hoots back: the guide in the cave, your buddy at camp */
+let answerAt = 0;
+function answer() {
+  if (!answerAt || clock < answerAt) return; answerAt = 0;
+  const q = Deep.way ? guide : buddyItem && buddyItem.where === 'world' ? buddyItem : null;
+  if (q && Math.hypot(q.x - G.p.x, q.y - G.p.y, q.z - G.p.z) < 40) hootRing(q.x, q.y - (Deep.way ? 0 : 0.4), q.z);
+}
 /* now and then a fish leaps clean out of the water near you */
 let leap = null, leapWait = 3;
 function drawLeaps(dt) {
@@ -1405,7 +1412,7 @@ function frame(dt) {
   announce();
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
   if (Deep.way) { view3.around(G.p, 8, cam.yaw); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
-  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); alive(dt, inp); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) finished(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
+  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); alive(dt, inp); answer(); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) finished(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
   if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;
