@@ -422,7 +422,7 @@ function drawPerson(who, s, dt) {
   const stretch = clamp((s.mode === 'air' ? Math.min(Math.abs(s.vy || 0), 14) * 0.012 : 0) + who.bounce + (s.mode === 'walk' ? Math.abs(Math.cos(s.phase)) * 0.045 * s.k - 0.022 * s.k : Math.sin(s.t * 2.2) * 0.012), -0.18, 0.18), fat = 1 - stretch * 0.55;
   const lying = clamp(-lean / 1.38, 0, 1);
   const shove = s.base || s.grips ? [0, 0, 0] : who.push;
-  const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.42 + lift + (s.mode === 'swim' ? lying * 0.1 - 0.27 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.3 : 0));
+  const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.42 + lift + (s.mode === 'swim' ? lying * 0.05 - 0.06 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.3 : 0));
   const hips = M(base, move(0, hipY * (s.mode === 'swim' || s.base ? 1 : 0.6) * (1 + stretch), s.mode === 'swim' ? lying * 0.3 : 0), rx(lean), rz(roll), size(1, 1 + stretch, 1));
   const sway = s.mode === 'walk' && s.k < 0.1 ? Math.sin(s.t * 0.9 + who.colour * 2) : 0;
   const chest = M(hips, ry(twist + sway * 0.05), move(0, -0.02, 0), rz(sway * 0.035));

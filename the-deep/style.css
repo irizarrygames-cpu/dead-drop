@@ -144,3 +144,8 @@ body:not(.menu) #mtop{display:none}
 #lamps[hidden]{display:none}
 #lamps i{width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fffbe0,#ffd93a 55%,#e8a100);border:3px solid #3b2012;box-shadow:0 0 10px #ffd93a}
 #lamps i.out{background:#4a3f52;box-shadow:none}
+
+/* seen from outside: no aiming dot on your hat, and the pick-up words sit below you */
+body.outside #cross { display: none; }
+body.outside #prompt { top: 66%; }
+body.dancing #prompt { display: none; }

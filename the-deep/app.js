@@ -558,6 +558,7 @@ const cam = { yaw: 2.6, pitch: -0.05, eye: [0, 0, 0] };
 const CHEST = [19, -9, -2], CAMP = [-14, 2, 6.6];
 let dip = 0, outside = 0, back = 3.2;
 /* how far what you see trails behind where you really are, up and down */
+let swung = [0, 0], shownSwing = [0, 0], aim = null;
 let lag = 0, wasY = null, wasState = '', turning = 0;
 function glide(dt) {
   const y = G.p.y, moved = wasY === null ? 0 : y - wasY; wasY = y;
@@ -883,14 +884,26 @@ function render(dt) {
   if (shot) eye.splice(0, 3, shot.eye[0], shot.eye[1], shot.eye[2]);
   /* on a rope your face is beside it, not in it */
   if (G.state === 'rope' && !outside) { eye[0] += Math.sin(cam.yaw) * 0.55; eye[2] += Math.cos(cam.yaw) * 0.55; }
-  cam.eye = eye;
+  cam.eye = eye; aim = null; if (!outside) { swung = [0, 0]; shownSwing = [0, 0]; }
+  document.body.classList.toggle('outside', !!outside); document.body.classList.toggle('dancing', !!emote);
   if (outside && !shot) {
-    const flatDir = Math.cos(cam.pitch), flip = outside === 2 ? -1 : 1, d = [-Math.sin(cam.yaw) * flatDir * flip, Math.sin(cam.pitch) * flip, -Math.cos(cam.yaw) * flatDir * flip], from = [eye[0], eye[1] - 0.15, eye[2]]; let far = back;
-    for (let t = 0.4; t <= back; t += 0.2) if (sdf(from[0] - d[0] * t, from[1] - d[1] * t, from[2] - d[2] * t) < 0.35) { far = Math.max(0.6, t - 0.3); break; }
+    const flip = outside === 2 ? -1 : 1, from = emote ? [G.p.x, G.p.y + 0.85, G.p.z] : [eye[0], eye[1] - 0.15, eye[2]];          /* a dance is framed head to toe */
+    /* a wall behind the camera would push it inside you: swing round or up to the first side with room instead */
+    const way_ = (turn, up) => { const q = cam.yaw + turn, pt = clamp((emote ? -0.12 : cam.pitch * flip) + up, -1.35, 1.2), c = Math.cos(pt); return [-Math.sin(q) * c * flip, Math.sin(pt), -Math.cos(q) * c * flip]; };
+    const room = v => { for (let t = 0.4; t <= back; t += 0.2) if (sdf(from[0] - v[0] * t, from[1] - v[1] * t, from[2] - v[2] * t) < 0.3) return Math.max(0.3, t - 0.3); return back; };
+    let best = null;
+    for (const [turn, up] of [swung, [0, 0], [0, -0.5], [0.6, -0.2], [-0.6, -0.2], [1.2, -0.3], [-1.2, -0.3], [1.9, -0.3], [-1.9, -0.3], [3.14, -0.3], [0, -1.2]]) {
+      const v = way_(turn, up), r_ = room(v);
+      if (turn === swung[0] && up === swung[1] && room(way_(0, 0)) >= 2.2) continue;          /* straight behind is clear again */
+      if (!best || r_ > best.far) best = { turn, up, far: r_ }; if (r_ >= 2.2) { best = { turn, up, far: r_ }; break; }
+    }
+    swung = [best.turn, best.up]; const ease_ = 1 - Math.exp(-7 * dt); shownSwing[0] += (best.turn - shownSwing[0]) * ease_; shownSwing[1] += (best.up - shownSwing[1]) * ease_;
+    let d = way_(shownSwing[0], shownSwing[1]), far = room(d); if (far < 1.4) { d = way_(best.turn, best.up); far = best.far; }
+    if (emote || Math.abs(shownSwing[0]) + Math.abs(shownSwing[1]) > 0.02 || best.turn || best.up) { const l = Math.hypot(...d); aim = [d[0] / l, d[1] / l, d[2] / l]; }
     for (let i = 0; i < 3; i++) eye[i] = from[i] - d[i] * far;
     if (Math.abs(eye[1] - sea) < 0.18) eye[1] = eye[1] >= sea ? sea + 0.18 : sea - 0.18;
   }
-  const cp = Math.cos(cam.pitch), turned = outside === 2 ? -1 : 1, dir = [-Math.sin(cam.yaw) * cp * turned, Math.sin(cam.pitch) * turned, -Math.cos(cam.yaw) * cp * turned], at = [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]];
+  const cp = Math.cos(cam.pitch), turned = outside === 2 ? -1 : 1, dir = aim && outside ? aim.slice() : [-Math.sin(cam.yaw) * cp * turned, Math.sin(cam.pitch) * turned, -Math.cos(cam.yaw) * cp * turned], at = [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]];
   if (shot) { const d = norm(sub(shot.at, eye)); for (let i = 0; i < 3; i++) { at[i] = shot.at[i]; dir[i] = d[i]; } }
   /* your head leans into a side step, sways from hand to hand on the rock, and rolls with each stroke */
   const g = moves.gait, lean = G.state === 'down' && !outside ? Math.min(1, G.downT / 0.9) * 0.55 : G.state === 'walk' ? g.s * 0.0085 + Math.sin(g.phase) * 0.006 * g.k : G.state === 'climb' ? moves.wall.sway * 0.045 : swim ? Math.sin(G.stride * 0.55) * 0.02 * clamp(flat / 4, 0, 1) - g.s * 0.012 : 0;
