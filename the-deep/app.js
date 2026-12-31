@@ -780,7 +780,7 @@ function inkIt() {
 }
 
 /* ---------- drawing ---------- */
-let sharp = 1, slow = 0, quick = 0;
+let sharp = 1, slow = 0, quick = 0, wasDt = 0;
 function resize() { const r = Math.min(window.devicePixelRatio || 1, Deep.way ? 1 : 1.25), k = Math.min(1, (Deep.way ? 1366 : 1600) / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 let bendy = null;
 function stream(data) {
@@ -1114,7 +1114,7 @@ function roomUI(msg) {
 let borrowed = false;
 function alone() {
   if (!sync) return;
-  if (!sync.host && cave) borrowed = true;          /* this cave was a friend's: it is not yours to save */
+  if (!sync.host && cave && sync.visited) borrowed = true;          /* this cave was a friend's: it is not yours to save */
   for (const id of [...sync.players.keys()]) DeepSync.left(sync, id);
   for (const it of items.list) if (it.where === 'other') { it.where = 'world'; it.rest = 0; }
   items.sim = null; items.claim = null; items.friends = []; G.others = []; G.netShark = false; if (G.state === 'carried') G.state = 'air'; if (items.hand && items.hand.type === 'friend') items.hand = null; sync = null;
@@ -1129,7 +1129,7 @@ function enter(how) {
   go.then(() => { if (!DeepRoom.on) return; sync = DeepSync.create(DeepRoom.me, DeepRoom.host, G, items); sync.cave = cave; roomUI(''); }).catch(e => { DeepRoom.leave(); alone(); roomUI(e.message); });
 }
 DeepRoom.onMessage = (m, from) => { if (!sync) return; if (m.t === 'world' && !sync.host && (m.cave || null) !== cave) { setCave(m.cave || null); sync = DeepSync.create(DeepRoom.me, false, G, items); sync.cave = cave; }
-  if (m.t === 'world' && !sync.host && cave) { if (m.solo) guide = null; else if (!guide) guide = DeepGuide.create(Deep.way); } if (m.t === 'gone') { DeepSync.left(sync, m.id); others.delete(m.id); roomUI(); return; } const n = sync.players.size; DeepSync.receive(sync, m, from); if (sync.players.size !== n) roomUI(); };
+  if (m.t === 'world' && !sync.host) sync.visited = true; if (m.t === 'world' && !sync.host && cave) { if (m.solo) guide = null; else if (!guide) guide = DeepGuide.create(Deep.way); } if (m.t === 'gone') { DeepSync.left(sync, m.id); others.delete(m.id); roomUI(); return; } const n = sync.players.size; DeepSync.receive(sync, m, from); if (sync.players.size !== n) roomUI(); };
 DeepRoom.onJoin = id => { if (sync) DeepSync.welcome(sync, id); say('A FRIEND!'); tone(520, 1040, 0.25, 0.2, 'triangle'); };
 DeepRoom.onLeave = id => { if (sync) { DeepSync.left(sync, id); others.delete(id); } roomUI(); };
 DeepRoom.onEnd = why => { alone(); roomUI(why); toggleRoom(true); };
@@ -1293,7 +1293,7 @@ function happenings(dt) {
   }
   /* a burning flare spits sparks */
   for (const it of items.list) if (it.lit && it.where !== 'pack' && Math.random() < dt * 30) { const x = it.where === 'hand' ? G.p.x - Math.sin(G.face) * 0.6 : it.x, z = it.where === 'hand' ? G.p.z - Math.cos(G.face) * 0.6 : it.z; if (it.where !== 'hand') spawn(it.y < WATER ? 'bubble' : 'spark', x, it.y + 0.1, z, (Math.random() - 0.5) * 1.4, 0.7 + Math.random() * 1.6, (Math.random() - 0.5) * 1.4, it.y < WATER ? 0.014 : 0.012, 0.6); }
-  for (const t0 = performance.now(); queue.length && performance.now() - t0 < 14;) carve();
+  for (const t0 = performance.now(); !Deep.way && queue.length && performance.now() - t0 < 14;) carve();
 }
 
 function frame(dt) {
@@ -1308,7 +1308,8 @@ function frame(dt) {
 let last = 0, running = true;
 function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
   /* a slower device draws a slightly softer picture rather than stuttering */
-  if (dt > 0.021) { slow += dt; quick = 0; } else if (dt < 0.019) { quick += dt; slow = Math.max(0, slow - dt); }
+  const dragging = dt > 0.021 && wasDt > 0.021; wasDt = dt;
+  if (dragging) { slow += dt; quick = 0; } else if (dt < 0.019) { quick += dt; slow = Math.max(0, slow - dt); }
   if (slow > 0.5) { sharp = Math.max(0.5, sharp - 0.16); slow = 0; } if (quick > 6) { sharp = Math.min(1, sharp + 0.08); quick = 0; } frame(dt); }
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }

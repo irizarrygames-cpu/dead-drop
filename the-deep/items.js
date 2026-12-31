@@ -219,7 +219,8 @@ function step(G, I, inp, dt) {
     else if (it.where === 'hand') { const p = G.p; it.x = p.x - Math.sin(G.face) * 0.5; it.y = p.y + 1.1; it.z = p.z - Math.cos(G.face) * 0.5; }
   }
   /* two things cannot share a spot: the lighter one gives way */
-  const loose = I.list.filter(i => i.where === 'world' && (!I.sim || I.sim(i) || TYPES[i.type].fixed));
+  const who = [G.p].concat(G.others || []);          /* (only what is near somebody: comparing all of them was most of the work each frame) */
+  const loose = I.list.filter(i => i.where === 'world' && (!I.sim || I.sim(i) || TYPES[i.type].fixed) && who.some(p => Math.abs(i.x - p.x) < 40 && Math.abs(i.z - p.z) < 40 && Math.abs(i.y - (p.y === undefined ? i.y : p.y)) < 30));
   for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) {
     const a = loose[i], b = loose[j], A = TYPES[a.type], B = TYPES[b.type], min = (A.half || A.r) + (B.half || B.r), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     if (Math.abs(dx) >= min || Math.abs(dz) >= min || Math.abs(dy) >= min) continue;
