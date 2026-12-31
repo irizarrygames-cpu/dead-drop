@@ -131,6 +131,8 @@ ground pound|重踏|ज़मीन पर धमाका|golpe al suelo|coup a
 SHIFT + SPACE|SHIFT + 空格|SHIFT + SPACE|SHIFT + SPACE|SHIFT + ESPACE|SHIFT + SPACE|SHIFT + SPACE|SHIFT + SPACE
 leap while climbing|攀爬时跃起|चढ़ते समय छलांग|salto al trepar|bond en grimpant|قفزة أثناء التسلق|চড়ার সময় লাফ|salto ao escalar
 BREAKDANCE|霹雳舞|ब्रेकडांस|BREAKDANCE|BREAKDANCE|بريك دانس|ব্রেকড্যান্স|BREAKDANCE
+Y|Y|Y|Y|Y|Y|Y|Y
+hoot|吼叫|हूट|grito|cri|صيحة|ডাক|grito
 BELLY DRUM|拍肚鼓|पेट का ढोल|TAMBOR DE PANZA|TAMBOUR DU VENTRE|طبل البطن|পেটের ঢোল|TAMBOR NA BARRIGA
 STAR JUMPS|开合跳|स्टार जंप|SALTOS DE TIJERA|SAUTS ÉTOILE|قفزات النجمة|স্টার জাম্প|POLICHINELOS
 ROBOT|机器人舞|रोबोट|ROBOT|ROBOT|الروبوت|রোবট|ROBÔ
