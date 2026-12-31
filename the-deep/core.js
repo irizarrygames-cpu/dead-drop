@@ -170,7 +170,7 @@ function rocks(G, dt) {
   for (const q of way.traps) {
     if (q.gone > 0) { q.gone -= dt; continue; }
     if (q.t === 0) { /* (nothing falls on you while you are at the camp you woke at) */
-      if (!(G.camp && Math.hypot(p.x - G.camp.x, p.y - G.camp.y, p.z - G.camp.z) < 3) && Math.abs(p.x - q.x) < 1.2 && Math.abs(p.z - q.z) < 1.2 && p.y < q.y - 1.5 && p.y > q.floor - 2 && G.state !== 'dead') { q.t = 0.001; q.hit = false; q.fall = 0; G.events.push('creak'); } continue; }
+      if (![G.camp, G.wake].some(c => c && Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) < 3) && Math.abs(p.x - q.x) < 1.2 && Math.abs(p.z - q.z) < 1.2 && p.y < q.y - 1.5 && p.y > q.floor - 2 && G.state !== 'dead') { q.t = 0.001; q.hit = false; q.fall = 0; G.events.push('creak'); } continue; }
     q.t += dt; if (q.t < 0.8) continue;
     q.fall = 12 * (q.t - 0.8) * (q.t - 0.8);
     const tip = q.y - q.fall - 1;

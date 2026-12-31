@@ -1339,7 +1339,8 @@ function setCave(seed, from) {
   G.tank = G.fins = false; Object.assign(G, Deep.create()); if (!way) G.ropes.length && (G.way = null);
   const fresh = DeepItems.create(way ? supplies(way) : undefined); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy') || null;
   if (way && from) {          /* back where you left off */
-    Object.assign(G.p, from.at); G.camp = from.camp; G.lamps = from.lamps; G.tank = from.tank; G.fins = from.fins; climbTime = from.time;
+    Object.assign(G.p, from.at); G.wake = { x: from.at.x, y: from.at.y, z: from.at.z }; G.camp = from.camp;          /* (nothing drops on you as you pick up where you left off) */
+    G.lamps = from.lamps; G.tank = from.tank; G.fins = from.fins; climbTime = from.time;
     const thing = (type, where) => { const it = DeepItems.make(type, from.at.x, from.at.y + 0.5, from.at.z); it.where = where; items.list.push(it); return it; };
     for (const type of [from.hand, ...from.pack]) { const i = type ? items.list.findIndex(q => q.type === type && q.where === 'world' && type !== 'buddy') : -1; if (i >= 0) items.list.splice(i, 1); }
     if (from.hand) items.hand = thing(from.hand, 'hand');
