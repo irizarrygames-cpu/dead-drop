@@ -9,6 +9,7 @@ const W1 = [1, 1, 1];
 const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
 let way = null, reach_ = 0;
 const BOOST = 14;
+let was = null, hurry = 0;          /* just put somewhere else: build what is round you before anything */
 const chunks = new Map();
 let job = null;          /* the one block being carved, a slice at a time */
 
@@ -82,6 +83,8 @@ function around(p, ms) {
   if (job) { const d = Math.hypot(job.at[0] - p.x, (job.at[1] - p.y) * 0.9, job.at[2] - p.z); if (d > R || (d > 30 && want.length && want[0][0] < 14)) job = null; }
   /* a missing block close by is worth a longer frame */
   if (ms && ((job && Math.hypot(job.at[0] - p.x, job.at[1] - p.y, job.at[2] - p.z) < 32) || (want.length && want[0][0] < 32))) ms = Math.max(ms, BOOST);
+  if (was && Math.hypot(p.x - was[0], p.y - was[1], p.z - was[2]) > 12) hurry = 20; was = [p.x, p.y, p.z];
+  if (hurry > 0 && ms) { hurry--; ms = 60; }
   const t0 = performance.now(); let done = 0;
   do {
     if (!job) { if (done >= want.length) break; const [, i, j, k, key] = want[done++]; job = { key, at: [(i + 0.5) * S, (j + 0.5) * S, (k + 0.5) * S], gen: chunk(i, j, k) }; }

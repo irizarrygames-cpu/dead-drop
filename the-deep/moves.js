@@ -80,21 +80,24 @@ function mittMesh(col, curl, R) {
   const thumb = R ? [[0.02, -0.006, -0.008], [0.052, -0.02, -0.034], [0.06, -0.034 - R * 0.4, -0.062], [0.042, -0.03 - R, -0.072 + R * 0.8]] : [[0.02, -0.006, -0.008], [0.055, -0.012 - curl * 0.008, -0.036], [0.072 - curl * 0.014, -0.022 - curl * 0.022, -0.062], [0.074 - curl * 0.032, -0.03 - curl * 0.042, -0.08]];
   const field = (x, y, z) => {
     let d = melt(capsule(x / 1.5, y * 1.12, z, [0, 0, 0.012, 0, 0, -0.05, 0.026, 0.027]), capsule(x, y, z, [0, 0, 0.03, 0, 0, -0.01, 0.031, 0.031]), 0.012);
-    let f = 1; for (const c of fingers) { let e = 1; for (let i = 2; i < c.length; i++) e = Math.min(e, capsule(x, y, z, [...c[i - 1], ...c[i], 0.0145 - i * 0.0005, 0.014 - i * 0.0005])); f = Math.min(f, Math.min(e, capsule(x, y, z, [...c[0], ...c[1], 0.017, 0.015]))); }
-    let t = 1; for (let i = 1; i < thumb.length; i++) t = Math.min(t, capsule(x, y, z, [...thumb[i - 1], ...thumb[i], 0.019 - i * 0.0016, 0.0174 - i * 0.0016]));
+    let f = 1; for (const c of fingers) { let e = 1; for (let i = 2; i < c.length; i++) e = Math.min(e, capsule(x, y, z, [...c[i - 1], ...c[i], 0.018 - i * 0.0006, 0.0175 - i * 0.0006])); f = Math.min(f, Math.min(e, capsule(x, y, z, [...c[0], ...c[1], 0.017, 0.015]))); }
+    let t = 1; for (let i = 1; i < thumb.length; i++) t = Math.min(t, capsule(x, y, z, [...thumb[i - 1], ...thumb[i], 0.023 - i * 0.0018, 0.0212 - i * 0.0018]));
     return melt(melt(d, f, 0.007), t, 0.012);
   };
   const lo = [-0.1, -0.13, -0.2], hi = [0.11, 0.06, 0.07]; if (R) { lo[1] = -0.13 - R * 2; lo[2] = -0.2 - R; }
-  const out = []; K.sculpt(out, field, (x, y, z, n) => col.map(c => Math.min(1, c * (0.78 + 0.3 * (n[1] * 0.5 + 0.5)))), lo, hi, 0.0056); K.hide(out, col); mesh = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); }); mitts_.set(key, mesh); return mesh;
+  const out = []; K.sculpt(out, field, (x, y, z, n) => col.map(c => Math.min(1, c * (0.78 + 0.3 * (n[1] * 0.5 + 0.5)))), lo, hi, 0.0056); K.hide(out, col); mesh = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); });
+  mesh.ink = part(o => { for (let i = 0; i + 38 < out.length; i += 39) for (const j of [i, i + 26, i + 13]) o.push(out[j] + out[j + 3] * 0.0055, out[j + 1] + out[j + 4] * 0.0055, out[j + 2] + out[j + 5] * 0.0055, -out[j + 3], -out[j + 4], -out[j + 5], 0.035, 0.02, 0.05, 1, 1, 1, 1); });
+  mitts_.set(key, mesh); return mesh;
 }
 const gripGlove = (R, col) => mittMesh(col || K.chimp.byColour(K.tint()).tan, 1, Math.round(R * 200) / 200 || 0.005);
 /* put a mitt on the end of an arm */
 function mitt(wrist, fingers, back, side, curl, s, col, shaped) { draw(shaped || mittMesh(col || K.tint(), curl > 0.7 ? 1 : curl > 0.25 ? 0.5 : 0), M(frame(wrist, fingers, back), size(side < 0 ? s : -s, s, s))); }
 const ARMR = [[0, 0.08], [0.5, 0.052], [1, 0.036]], LEGR = [[0, 0.115], [0.5, 0.09], [1, 0.08]];
 function arm(shoulder, wrist, pole, fingers, back, side, curl, scale, look, shaped) {
+  const slim = G.state === 'climb' ? 0.62 : 1;
   const C = K.chimp, set_ = C.byColour(look ? look[0] : K.tint()), [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1;
-  C.bone(set_.upper, shoulder, elbow, 0.42, [0, 0, 1], 0.4 * s); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], 0.36 * s);
-  if (shaped) mitt(end, fingers, back, side, curl, s * 1.45, set_.tan, shaped); else C.fist(set_, end, fingers, back, side, 0.42 * s);
+  C.bone(set_.upper, shoulder, elbow, 0.42, [0, 0, 1], 0.4 * s * slim); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], 0.36 * s * slim);
+  if (shaped) mitt(end, fingers, back, side, curl, s * 1.45, set_.tan, shaped); else C.fist(set_, end, fingers, back, side, 0.42 * s * (slim < 1 ? 0.78 : 1));
   return end;
 }
 function leg(hip, ankle, pole, toe, look) {
@@ -225,7 +228,7 @@ function holding(i, t, h, base) {
   if (i === 0) return base;
   const c = h.charge, shake = c > 0.98 ? Math.sin(t * 45) * 0.008 : 0;
   /* wrist, fingers, back of the hand, curl: palm up under round things, a fist round sticks, fingers hooked over handles */
-  const pose = h.grip === 'hang' ? [0.2, -0.25, -0.56, -0.35, -0.02, -0.95, 0.15, 1, 0.05, 1] : [0.2, -0.34, -0.56, -0.62, 0.16, -0.76, 0.76, -0.06, 0.64, 0.5];
+  const pose = h.grip === 'hang' ? [0.2, -0.18, -0.56, -0.35, -0.02, -0.95, 0.15, 1, 0.05, 1] : [0.2, -0.27, -0.56, -0.62, 0.16, -0.76, 0.76, -0.06, 0.64, 0.5];
   if (h.eating > 0) return [0.1, -0.27 + Math.sin(t * 17) * 0.03, -0.3, -0.75, 0.3, -0.55, 0.45, -0.7, 0.5, 0.45];
   pose[0] += c * 0.19 + shake; pose[1] += c * 0.23 + bob; pose[2] += c * 0.17; pose[4] += c * 0.5; pose[5] += c * 0.7;
   return pose;
