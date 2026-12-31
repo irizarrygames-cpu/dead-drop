@@ -110,7 +110,7 @@ function receive(S, m, from) {
   else if (m.t === 'guide' && !S.host && Array.isArray(m.s)) S.lead = { x: num(m.s[0], -9000, 9000), y: num(m.s[1], -60, 1200), z: num(m.s[2], -9000, 9000), face: num(m.s[3], -1e4, 1e4), stride: num(m.s[4], -1e7, 1e7), speed: num(m.s[5], 0, 12), vy: num(m.s[6], -30, 30), kind: num(m.k, 0, 4) | 0, wait: !!m.w };
   else if (m.t === 'chomp' && !S.host) G.bitten = { x: num(m.x, -9000, 9000), z: num(m.z, -9000, 9000) };
   /* being picked up and thrown about by a friend */
-  else if (m.t === 'carry') { if (!S.carriedBy && !(I.hand && I.hand.type === 'friend') && G.state !== 'carried') { S.carriedBy = from; G.state = 'carried'; G.v.x = G.v.y = G.v.z = 0; } else send(S, { t: 'escape' }, from); }
+  else if (m.t === 'carry') { if (!S.carriedBy && !(I.hand && I.hand.type === 'friend') && G.state !== 'carried' && G.state !== 'dead') { S.carriedBy = from; G.state = 'carried'; G.v.x = G.v.y = G.v.z = 0; } else send(S, { t: 'escape' }, from); }
   else if (m.t === 'toss' && S.carriedBy === from) { S.carriedBy = null; G.state = 'air'; const p = S.players.get(from); if (p) { G.p.x = num(m.x, -9000, 9000); G.p.y = num(m.y, -60, 1200); G.p.z = num(m.z, -9000, 9000); } G.v.x = num(m.vx, -20, 20); G.v.y = num(m.vy, -12, 16); G.v.z = num(m.vz, -20, 20); G.noGrab = 0.4; }
   else if (m.t === 'escape' && I.hand && I.hand.type === 'friend' && I.hand.who === from) I.hand = null;
   /* the whole cave as it stands, for someone who has just arrived */
@@ -128,7 +128,7 @@ function receive(S, m, from) {
 function welcome(S, id) {
   let seat = S.seats.get(id);
   if (!seat) { const used = new Set(S.seats.values()); for (seat = 1; used.has(seat) && seat < 3; seat++); S.seats.set(id, seat); }
-  send(S, { t: 'world', at: S.cave && S.G.camp ? { x: S.G.camp.x, y: S.G.camp.y, z: S.G.camp.z } : null, solo: !!S.noGuide, cave: S.cave || null, seat, open: S.I.list.filter(i => i.type === 'chest' && i.open > 0).map(i => i.id), items: S.I.list.filter(i => i.type !== 'chest' && i.id !== undefined).map(i => wire(S, i)), ropes: S.G.ropes.filter(r => r.hx !== undefined), pitons: S.I.pitons }, id);
+  send(S, { t: 'world', tm: Math.round(S.climb || 0), at: S.cave && S.G.camp ? { x: S.G.camp.x, y: S.G.camp.y, z: S.G.camp.z } : null, solo: !!S.noGuide, cave: S.cave || null, seat, open: S.I.list.filter(i => i.type === 'chest' && i.open > 0).map(i => i.id), items: S.I.list.filter(i => i.type !== 'chest' && i.id !== undefined).map(i => wire(S, i)), ropes: S.G.ropes.filter(r => r.hx !== undefined), pitons: S.I.pitons }, id);
 }
 /* someone has gone: what they held drops where they were */
 function left(S, id) {

@@ -1071,14 +1071,16 @@ const act = name => { action = { name, t: 0 }; };
 let sync = null, lastVP = null;
 const COLOUR = seat => (seat <= 0 ? 0 : seat + 1), HEX = ['#ffb81a', '#3daef2', '#66cc47', '#ff759e', '#a375f2'], others = new Map();
 function together(dt) {
+  if (sync) sync.climb = climbTime;
   if (!sync) return;
   /* kicked free, or bitten, or threw someone: tell them */
+  if (sync.carriedBy && G.state !== 'carried') { DeepRoom.send({ t: 'escape' }, sync.carriedBy); sync.carriedBy = null; }
   for (const e of G.events) { if (e === 'escape' && sync.carriedBy) { DeepRoom.send({ t: 'escape' }, sync.carriedBy); sync.carriedBy = null; } if (e.startsWith('bite:')) DeepRoom.send({ t: 'chomp', x: G.shark.x, z: G.shark.z }, e.slice(5)); }
   for (const e of items.events) { if (e.e === 'mend') DeepRoom.send({ t: 'mend' }, e.who); if (e.e === 'carry') DeepRoom.send({ t: 'carry' }, e.who); if (e.e === 'toss') DeepRoom.send({ t: 'toss', x: e.x, y: e.y, z: e.z, vx: e.vx, vy: e.vy, vz: e.vz }, e.who); }
   items.friends = []; G.others = [];
   for (const [id, p] of sync.players) {
     const k = 1 - Math.exp(-14 * dt); p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.z += (p.tz - p.z) * k; if (Math.hypot(p.tx - p.x, p.ty - p.y, p.tz - p.z) > 4) { p.x = p.tx; p.y = p.ty; p.z = p.tz; }
-    if (p.state !== 'carried') items.friends.push({ type: 'friend', who: id, x: p.x, y: p.y + 0.8, z: p.z, where: 'world' });
+    if (p.state !== 'carried' && p.state !== 'dead') items.friends.push({ type: 'friend', who: id, x: p.x, y: p.y + 0.8, z: p.z, where: 'world' });
     /* you cannot stand inside each other */
     if (p.state !== 'carried' && G.state !== 'carried' && G.state !== 'climb' && G.state !== 'rope' && !(items.hand && items.hand.who === id)) { const dx = G.p.x - p.x, dz = G.p.z - p.z, d = Math.hypot(dx, dz); if (d < 0.72 && Math.abs(G.p.y - p.y) < 1.4) { const k = (0.72 - d) * 0.5 / (d || 1); G.p.x += (d ? dx : 1) * k; G.p.z += dz * k; } }
     G.others.push({ id, hurt: p.hurt, x: p.x, y: p.y, z: p.z, in: p.state === 'swim', splash: p.state === 'swim' ? Math.hypot(p.f, p.s) : 0 });
@@ -1216,7 +1218,7 @@ function enter(how) {
   go.then(() => { if (!DeepRoom.on) return; if (how !== 'make') { keep(); const q = saved(); setCave(cave, q && q.seed === cave ? q : null); } sync = DeepSync.create(DeepRoom.me, DeepRoom.host, G, items); sync.cave = cave; roomUI(''); }).catch(e => { DeepRoom.leave(); alone(); roomUI(e.message); });
 }
 DeepRoom.onMessage = (m, from) => { if (!sync) return; if (m.t === 'world' && !sync.host && (m.cave || null) !== cave) { setCave(m.cave || null); sync = DeepSync.create(DeepRoom.me, false, G, items); sync.cave = cave; }
-  if (m.t === 'world' && !sync.host) sync.visited = true; if (m.t === 'world' && !sync.host && cave) { if (m.solo) guide = null; else if (!guide) guide = DeepGuide.create(Deep.way); } if (m.t === 'gone') { DeepSync.left(sync, m.id); others.delete(m.id); roomUI(); return; } const n = sync.players.size; DeepSync.receive(sync, m, from); if (sync.players.size !== n) roomUI(); };
+  if (m.t === 'world' && !sync.host) { sync.visited = true; if (typeof m.tm === 'number' && m.tm >= 0 && m.tm < 1e6) climbTime = m.tm; } if (m.t === 'world' && !sync.host && cave) { if (m.solo) guide = null; else if (!guide) guide = DeepGuide.create(Deep.way); } if (m.t === 'gone') { DeepSync.left(sync, m.id); others.delete(m.id); roomUI(); return; } const n = sync.players.size; DeepSync.receive(sync, m, from); if (sync.players.size !== n) roomUI(); };
 DeepRoom.onJoin = id => { if (sync) DeepSync.welcome(sync, id); say('A FRIEND!'); tone(520, 1040, 0.25, 0.2, 'triangle'); };
 DeepRoom.onLeave = id => { if (sync) { DeepSync.left(sync, id); others.delete(id); } roomUI(); };
 DeepRoom.onEnd = why => { alone(); roomUI(why); toggleRoom(true); };
@@ -1343,8 +1345,8 @@ function setCave(seed, from) {
   if (way && from) {          /* back where you left off */
     Object.assign(G.p, from.at); G.wake = { x: from.at.x, y: from.at.y, z: from.at.z }; G.camp = from.camp;          /* (nothing drops on you as you pick up where you left off) */
     G.lamps = from.lamps; G.tank = from.tank; G.fins = from.fins; climbTime = from.time;
-    const thing = (type, where) => { const it = DeepItems.make(type, from.at.x, from.at.y + 0.5, from.at.z); it.where = where; items.list.push(it); return it; };
-    for (const type of [from.hand, ...from.pack]) { const i = type ? items.list.findIndex(q => q.type === type && q.where === 'world' && type !== 'buddy') : -1; if (i >= 0) items.list.splice(i, 1); }
+    let more = 0; const thing = (type, where) => { const it = DeepItems.make(type, from.at.x, from.at.y + 0.5, from.at.z); it.where = where; it.id = 'r' + more++; items.list.push(it); return it; };
+    for (const type of [from.hand, ...from.pack]) { const i = type ? items.list.findIndex(q => q.type === type && q.where === 'world' && type !== 'buddy') : -1; if (i >= 0) items.list[i].where = 'used'; }
     if (from.hand) items.hand = thing(from.hand, 'hand');
     from.pack.forEach((type, i) => { if (type) items.pack[i] = thing(type, 'pack'); });
     if (guide) {          /* saved without him: he waits at the nearest point of the way to you, not back at the top */
@@ -1413,7 +1415,9 @@ function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt =
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();
-  $('dagain').addEventListener('click', () => { if (sync) { DeepRoom.leave(); alone(); roomUI(''); } setCave(DeepDescent.random()); click(); });
+  $('dagain').addEventListener('click', () => {
+    if (sync && sync.host) { const old = sync; setCave(DeepDescent.random()); sync = DeepSync.create(DeepRoom.me, true, G, items); sync.cave = cave; sync.seats = old.seats; for (const id of old.players.keys()) DeepSync.welcome(sync, id); click(); return; }
+    if (sync) { DeepRoom.leave(); alone(); roomUI(''); } setCave(DeepDescent.random()); click(); });
   $('dmenu').addEventListener('click', () => $('tomenu').click());
   $('dstay').addEventListener('click', () => { $('done').hidden = true; click(); });
   menu = DeepMenu({ G, play, saved, guide: () => { click(); toggleGuide(); }, account: () => { click(); openAccount(); }, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });

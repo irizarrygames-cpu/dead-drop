@@ -39,13 +39,15 @@ const START = [['rock', -10.6, 1.2], ['rock', -9.8, 0.4], ['rock', -7.5, 4.2], [
   ['gold', 23, -3.2], ['coil', -12.4, 1.6], ['coil', -9.6, 5.4], ['rock', -46, 8], ['shroom', -52, -2], ['apple', -16, -34], ['crystal', 2, -40], ['ball', 48, 9], ['rock', 25, 2], ['apple', 27, -5], ['crystal', -27, 8]];
 /* spots: given for the way down, left out for the sandbox */
 function create(spots) {
-  if (spots) return { list: spots.map(([type, x, y, z]) => make(type, x, y + TYPES[type].r + 0.05, z)), hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
+  const number = l => { l.forEach((it, n) => { it.id = String(n); }); return l; };
+  if (spots) return { list: number(spots.map(([type, x, y, z]) => make(type, x, y + TYPES[type].r + 0.05, z))), hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
   const list = START.map(([type, x, z]) => { const t = cast(x, 9, z, 0, -1, 0, 30), y = t < 0 ? 2 : 9 - t; return make(type, x, y + TYPES[type].r + 0.05, z); });
   list.push(make('buddy', -12.6, 2.4, 4.6));
   /* chests, each in a place you have to get to: [x, z, look from this height, what is inside] */
   for (const [x, z, from, loot] of [[-20.5, 15.5, 6, ['flare', 'coil', 'apple']], [55, 3, 12, ['gold', 'lantern', 'flare']], [-49.5, 3.5, 12, ['coil', 'crystal', 'apple']], [4.5, -43, 12, ['gold', 'piton', 'piton']], [19, -2, -5, ['gold', 'coil', 'lantern']]]) {
     const t = cast(x, from, z, 0, -1, 0, 30), c = make('chest', x, (t < 0 ? 2 : from - t) + 0.34, z); c.loot = loot; c.open = 0; c.rest = 9; list.push(c);
   }
+  number(list);
   return { list, hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
 }
 
