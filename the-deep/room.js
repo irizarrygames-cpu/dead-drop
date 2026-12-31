@@ -124,7 +124,7 @@ const Room = {
   },
   send(d, to) {
     if (!this.on) return;
-    const skippable = d.t === 'p' || d.t === 'm' || d.t === 'shark';
+    const skippable = d.t === 'p' || d.t === 'm' || d.t === 'shark' || d.t === 'guide';
     if (this.host) { for (const l of this.links.values()) if (!to || l.id === to) this.push({ d, from: this.me }, l, skippable); }
     else if (this.hostId) this.push({ d, from: this.me, to: to && to !== this.hostId ? to : undefined }, this.links.get(this.hostId), skippable);
   },

@@ -199,6 +199,7 @@ function step(G, I, inp, dt) {
   if (I.hand && inp.throwing) I.charge = Math.min(1, I.charge + dt / 0.9);
   else if (I.hand && let_go('throwing') && I.charge > 0) { const T = TYPES[I.hand.type], k = I.charge, strong = T.weight >= 3 ? 0.55 : T.weight >= 2 ? 0.75 : 1; release(G, I, inp, (5 + 13 * k) * strong, 1.2 + k * 1.4); I.events.push({ e: 'throw', k }); }
   else I.charge = 0;
+  if (I.eating > 0 && !I.hand) I.eating = 0;
   if (I.eating > 0) {
     I.eating += dt;
     /* winding your own bandage on takes a while, and you cannot do it swimming */
@@ -208,8 +209,8 @@ function step(G, I, inp, dt) {
   /* your hands are needed for climbing, ropes, and a hard fall: things go in the backpack, or on the floor */
   if (I.hand && (G.state === 'climb' || G.state === 'rope' || G.state === 'down' || G.state === 'carried' || G.state === 'dead')) {
     const i = free(I);
-    if (TYPES[I.hand.type].pack && i >= 0 && G.state !== 'down') { I.hand.where = 'pack'; I.pack[i] = I.hand; I.hand = null; I.events.push({ e: 'stow' }); }
-    else { release(G, I, { yaw: G.face, pitch: -0.2 }, 1.5, 1); I.events.push({ e: 'drop' }); }
+    if (TYPES[I.hand.type].pack && i >= 0 && G.state !== 'down') { I.hand.where = 'pack'; I.pack[i] = I.hand; I.hand = null; I.events.push({ e: 'stow' }); I.eating = 0; }
+    else { I.eating = 0; release(G, I, { yaw: G.face, pitch: -0.2 }, 1.5, 1); I.events.push({ e: 'drop' }); }
   }
   for (const it of I.list) {
     if (it.lit && it.burn > 0) { it.burn -= dt; if (it.burn <= 0) { it.lit = false; it.where === 'hand' && (I.hand = null); const i = I.pack.indexOf(it); if (i >= 0) I.pack[i] = null; it.where = 'used'; } }

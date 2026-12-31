@@ -26,7 +26,7 @@ const wire = (S, it) => ({ id: it.id, type: it.type, w: it.where === 'world' ? '
 
 /* take what someone else says about a thing, unless ours is newer */
 function accept(S, m, from) {
-  const { I } = S; if (!m || typeof m.id !== 'string' || m.id.length > 12 || !Items.TYPES[m.type]) return;
+  const { I } = S; if (!m || typeof m.id !== 'string' || m.id.length > 12 || !Object.prototype.hasOwnProperty.call(Items.TYPES, m.type)) return;
   let it = find(I, m.id);
   if (!it) { if (I.list.length > 200) return; it = Items.make(m.type, 0, 0, 0); it.id = m.id; it.ver = -1; it.by = null; if (m.type === 'chest') { it.loot = []; it.open = 0; } I.list.push(it); }
   const ver = num(m.ver, 0, 1e6), by = typeof m.by === 'string' ? m.by.slice(0, 16) : null;
@@ -100,7 +100,7 @@ function receive(S, m, from) {
   } else if (m.t === 'i') accept(S, m.it, from);
   else if (m.t === 'm' && Array.isArray(m.list)) {
     for (const a of m.list.slice(0, 24)) { const it = find(I, a[0]); if (!it || it.where !== 'world' || I.sim(it) || a[8] < it.ver) continue; pos(it, { x: a[1], y: a[2], z: a[3] }); vel(it, { vx: a[4], vy: a[5], vz: a[6] }); it.yaw = num(a[7], -1e4, 1e4); it.rest = 0; }
-  } else if (m.t === 'rope' && m.r && G.ropes.length < 64) {
+  } else if (m.t === 'rope' && m.r && G.ropes.filter(q => q.hx !== undefined).length < 64) {
     const r = m.r, o = { x: num(r.x, -9000, 9000), y: num(r.y, -60, 1200), z: num(r.z, -9000, 9000), len: num(r.len, 1, 18), hx: num(r.hx, -9000, 9000), hy: num(r.hy, -60, 1200), hz: num(r.hz, -9000, 9000) };
     G.ropes.push(o); S.ropes = G.ropes.length;
   } else if (m.t === 'pit' && m.q && I.pitons.length < 40) { const q = m.q; I.pitons.push({ x: num(q.x, -9000, 9000), y: num(q.y, -60, 1200), z: num(q.z, -9000, 9000), nx: num(q.nx, -1, 1), ny: num(q.ny, -1, 1), nz: num(q.nz, -1, 1) }); S.pitons = I.pitons.length; }

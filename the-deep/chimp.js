@@ -1,6 +1,6 @@
 'use strict';
 /* The Deep: the explorers are the chimps from Banana Bandits (our other game): the same brown fur, tan face and fists,
-   black shades, dark trousers, flat facets and black ink round the edges, only drawn crisp instead of pixelated */
+   black shades and dark trousers, drawn smooth and without outlines so they belong in this cave */
 (function (root) {
 root.DeepChimp = function (K) {
 const { part, draw, norm, cross, sub, corner } = K;
@@ -33,12 +33,13 @@ Shape.prototype.box = function (c, s, col, glow) {
     for (const [j, l] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const b = j << u | l << v, e = b | 1 << n; this.quad(at(b, u), at(e, u), at(e, v), at(b, v), col, glow, c); } }
   for (let i = 0; i < 8; i++) this.tri(at(i, 0), at(i, 1), at(i, 2), col, glow, c);
 };
-/* a piece: the shape itself, and the same shape a little fatter and inside out, which shows only as a black edge */
-function piece(build, edge) {
-  const s = new Shape(); build(s); const key = p => p.map(v => Math.round(v * 400)).join(), push = new Map();
-  for (const t of s.t) for (const p of t.p) { const k = key(p), n = push.get(k) || [0, 0, 0]; push.set(k, add(n, t.n)); }
-  return { body: part(o => { for (const t of s.t) for (const p of t.p) corner(o, p, t.n, t.col, ONE, t.glow ? t.glow : -8); }),
-    ink: part(o => { for (const t of s.t) { if (t.glow) continue; for (const i of [0, 2, 1]) { const p = t.p[i], n = norm(push.get(key(p))); corner(o, add(p, times(n, edge || 0.017)), times(n, -1), INK, ONE, 1); } } }) };
+/* a piece, rounded off and softly lit like the cave around it: corners that share a spot share a slope, except across
+   a sharp edge (the shades and belt stay crisp) */
+function piece(build) {
+  const s = new Shape(); build(s); const key = p => p.map(v => Math.round(v * 400)).join(), near = new Map();
+  for (const t of s.t) for (const p of t.p) { const k = key(p); let list = near.get(k); if (!list) near.set(k, list = []); list.push(t.n); }
+  const soft = (p, n) => { let sum = [0, 0, 0]; for (const m of near.get(key(p))) if (m[0] * n[0] + m[1] * n[1] + m[2] * n[2] > 0.45) sum = add(sum, m); return norm(sum); };
+  return { body: part(o => { for (const t of s.t) for (const p of t.p) corner(o, p, soft(p, t.n), t.col, ONE, t.glow); }) };
 }
 function coat([FUR, TAN, PANT]) {
   const FURD = times(FUR, 0.7), TAND = times(TAN, 0.72), BELT = [0.07, 0.07, 0.12];
@@ -69,7 +70,7 @@ function coat([FUR, TAN, PANT]) {
 }
 const coats = [], get = i => coats[i] || (coats[i] = coat(COATS[i]));
 const byColour = col => get(Math.max(0, COATS.findIndex(c => c[0].join() === col.join())));
-function put(p, m) { draw(p.body, m); K.culled(() => draw(p.ink, m)); }
+function put(p, m) { draw(p.body, m); }
 const mat = (o, x, y, z) => new Float32Array([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, o[0], o[1], o[2], 1]);
 /* a limb piece laid from a to b: the shapes hang down their own -y, `long` is how long they were made */
 function bone(p, a, b, long, back, thick) {

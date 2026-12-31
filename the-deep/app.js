@@ -434,22 +434,7 @@ function buildBeam() {
 
 /* ---------- the explorer: round, bright and a bit silly ---------- */
 const part = build => { const o = []; build(o); return upload(o); };
-/* a thing with a black edge round it, the same as the chimps: a second, slightly fatter copy turned inside out, of
-   which only the far side shows. Flat paper-thin bits (leaves, fins) are left without one */
-function inked(edge) {
-  return build => {
-    const o = []; build(o); const mesh = upload(o), at_ = i => Math.round(o[i] * 500) + ',' + Math.round(o[i + 1] * 500) + ',' + Math.round(o[i + 2] * 500), sum = new Map(), out = [];
-    for (let i = 0; i < o.length; i += 13) { const k = at_(i), n = sum.get(k) || [0, 0, 0]; for (let c = 0; c < 3; c++) n[c] += o[i + 3 + c]; sum.set(k, n); }
-    for (let i = 0; i + 38 < o.length; i += 39) {
-      const v = [i, i + 13, i + 26], p = v.map(j => [o[j], o[j + 1], o[j + 2]]), fat = v.map(j => { const n = sum.get(at_(j)), l = Math.hypot(n[0], n[1], n[2]); return l < 0.4 ? null : [n[0] / l, n[1] / l, n[2] / l]; });
-      if (fat.some(n => !n) || o[i + 12] > 0.7) continue;
-      const g = cross(sub(p[1], p[0]), sub(p[2], p[0])), outward = g[0] * (o[i + 3] + o[i + 16] + o[i + 29]) + g[1] * (o[i + 4] + o[i + 17] + o[i + 30]) + g[2] * (o[i + 5] + o[i + 18] + o[i + 31]);
-      for (const k of outward < 0 ? [0, 1, 2] : [0, 2, 1]) corner(out, [p[k][0] + fat[k][0] * edge, p[k][1] + fat[k][1] * edge, p[k][2] + fat[k][2] * edge], [-fat[k][0], -fat[k][1], -fat[k][2]], [0.035, 0.02, 0.05], WHITE1, 1);
-    }
-    if (out.length) mesh.ink = upload(out);
-    return mesh;
-  };
-}
+function inked() { return part; }          /* (nothing is outlined any more: it all matches the cave) */
 const GLOVE = [0.95, 0.3, 0.2], CUFF = [1, 0.88, 0.55], SKIN = [0.93, 0.62, 0.43], JACKET = [1, 0.72, 0.1], TEAL = [0.1, 0.55, 0.6], DARK = [0.2, 0.17, 0.26], BOOT = [0.42, 0.22, 0.12], PACK = [0.9, 0.3, 0.22], HELM = [0.95, 0.27, 0.2], EYE = [1, 1, 1], BLACK = [0.05, 0.04, 0.08];
 const BODY = {
   rope: part(o => { tube(o, [0, 0, 0], [0, -1, 0], 0.055, 0.055, [0.8, 0.62, 0.34], null, 0, 8); }),
@@ -1126,8 +1111,10 @@ function roomUI(msg) {
   $('friends').textContent = on ? DeepRoom.code + ' · ' + (sync ? sync.players.size + 1 : 1) : 'FRIENDS';
 }
 /* leaving a room: what others held is put down, and the cave is yours alone again */
+let borrowed = false;
 function alone() {
   if (!sync) return;
+  if (!sync.host && cave) borrowed = true;          /* this cave was a friend's: it is not yours to save */
   for (const id of [...sync.players.keys()]) DeepSync.left(sync, id);
   for (const it of items.list) if (it.where === 'other') { it.where = 'world'; it.rest = 0; }
   items.sim = null; items.claim = null; items.friends = []; G.others = []; G.netShark = false; if (G.state === 'carried') G.state = 'air'; if (items.hand && items.hand.type === 'friend') items.hand = null; sync = null;
@@ -1175,7 +1162,7 @@ let cave = null, climbTime = 0;
 let guide = null, guideP = null, guideSeen = false;
 const holding = () => !!(keys.KeyE || held.take);
 function leadOn(dt) {
-  if (!guide) return;
+  if (!guide) { if (sync && sync.host) { sync.guide = null; sync.noGuide = true; } return; }
   if (sync && !sync.host) {          /* in a friend's room the host's guide is the real one */
     const q = sync.lead; if (!q) return; const k = 1 - Math.exp(-12 * dt);
     if (Math.hypot(q.x - guide.x, q.y - guide.y, q.z - guide.z) > 6) Object.assign(guide, { x: q.x, y: q.y, z: q.z });
@@ -1251,11 +1238,12 @@ function announce() {
 }
 const saved = () => DeepSave.load(DeepDescent.GEN, DeepItems.TYPES);
 function keep() {
-  if (!cave || !Deep.way || (menu && menu.on) || (sync && !sync.host)) return;          /* a friend's climb is theirs to keep */
+  if (borrowed || !cave || !Deep.way || (menu && menu.on) || (sync && !sync.host)) return;          /* a friend's climb is theirs to keep */
   const s = DeepSave.snapshot(G, items, guide, Deep.way, climbTime, DeepDescent.GEN);
   if (s && DeepSave.replaces(saved(), s)) { DeepSave.store(s); sendClimb(false); }
 }
 function setCave(seed, from) {
+  borrowed = false;
   for (const an of G.ropes || []) if (an.mesh) free(an.mesh);
   const way = seed ? Deep.world(DeepDescent.build(seed, Deep.noise)) : Deep.world(null);
   guide = way && wantGuide ? DeepGuide.create(way) : null;
@@ -1268,7 +1256,10 @@ function setCave(seed, from) {
     const thing = (type, where) => { const it = DeepItems.make(type, from.at.x, from.at.y + 0.5, from.at.z); it.where = where; items.list.push(it); return it; };
     if (from.hand) items.hand = thing(from.hand, 'hand');
     from.pack.forEach((type, i) => { if (type) items.pack[i] = thing(type, 'pack'); });
-    if (from.guide && guide) { DeepGuide.resume(guide, from.guide); DeepGuide.plan(guide, 250); }
+    if (guide) {          /* saved without him: he waits at the nearest point of the way to you, not back at the top */
+      let at_ = from.guide;
+      if (!at_) { let best = 1e9; way.marks.forEach((m, i) => { const d = Math.hypot(m.x - from.at.x, m.y - from.at.y, m.z - from.at.z); if (d < best) { best = d; at_ = { mark: i, x: m.x, y: m.y, z: m.z }; } }); }
+      if (at_) { DeepGuide.resume(guide, at_); DeepGuide.plan(guide, 250); } }
   }
   if (way) { garden.enter(way); view3.enter(way); garden.around(G.p, 120); view3.around(G.p, 700); cam.yaw = from && from.guide && guide ? Math.atan2(from.at.x - from.guide.x, from.at.z - from.guide.z) : Math.atan2(-way.start.ahead[0], -way.start.ahead[1]); } else { garden.leave(); view3.leave(); cam.yaw = 2.6; }
   cam.pitch = -0.1; const done = document.getElementById('done'); done.hidden = true;
@@ -1322,7 +1313,7 @@ function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt =
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();
-  $('dagain').addEventListener('click', () => { setCave(DeepDescent.random()); click(); });
+  $('dagain').addEventListener('click', () => { if (sync) { DeepRoom.leave(); alone(); roomUI(''); } setCave(DeepDescent.random()); click(); });
   $('dmenu').addEventListener('click', () => $('tomenu').click());
   menu = DeepMenu({ G, play, saved, guide: () => { click(); toggleGuide(); }, account: () => { click(); openAccount(); }, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
   menu.show();
