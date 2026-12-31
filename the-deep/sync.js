@@ -28,7 +28,7 @@ const wire = (S, it) => ({ id: it.id, type: it.type, w: it.where === 'world' ? '
 function accept(S, m, from) {
   const { I } = S; if (!m || typeof m.id !== 'string' || m.id.length > 12 || !Object.prototype.hasOwnProperty.call(Items.TYPES, m.type)) return;
   let it = find(I, m.id);
-  if (!it) { if (I.list.length > 200) return; it = Items.make(m.type, 0, 0, 0); it.id = m.id; it.ver = -1; it.by = null; if (m.type === 'chest') { it.loot = []; it.open = 0; } I.list.push(it); }
+  if (!it) { if (I.list.length > 700) return; it = Items.make(m.type, 0, 0, 0); it.id = m.id; it.ver = -1; it.by = null; if (m.type === 'chest') { it.loot = []; it.open = 0; } I.list.push(it); }
   const ver = num(m.ver, 0, 1e6), by = typeof m.by === 'string' ? m.by.slice(0, 16) : null;
   /* two people grabbing at once: the newer version wins, and on a tie the smaller name */
   if (ver < it.ver || (ver === it.ver && it.by && by && by > it.by)) return;

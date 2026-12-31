@@ -35,11 +35,11 @@ const ICON = {
   how: '<svg viewBox="0 0 48 48"><path d="M6 10 L17 6 L31 11 L42 7 L42 38 L31 42 L17 37 L6 41 Z" fill="#f4e4bd" stroke="#3b2a22" stroke-width="3" stroke-linejoin="round"/><path d="M13 30 q6 -10 11 -4 t11 -9" stroke="#c43a2a" stroke-width="3" stroke-dasharray="3 4" fill="none"/><path d="M32 14 l6 6 m0 -6 l-6 6" stroke="#c43a2a" stroke-width="3.5"/></svg>'
 };
 const tag = (id, icon, big, small) => '<div class="hang"><svg class="string"><path class="a"/><path class="b"/><circle r="5"/></svg><button id="' + id + '" class="tag">' + ICON[icon] + '<span><b>' + big + '</b><small>' + small + '</small></span></button></div>';
-const HOW = [['GUIDE', 'follow him down, do not lose him'], ['E BY HIM', 'hold to make him wait'], ['WASD', 'walk'], ['SHIFT', 'run'], ['SPACE', 'jump, hold on a wall to climb'], ['C', 'crouch, slide, dive'], ['Z', 'dance'], ['Y', 'hoot'], ['C IN THE AIR', 'ground pound'], ['SHIFT + SPACE', 'leap while climbing'], ['FALLING', 'hold SPACE to catch a wall or vine'], ['LANDING', 'tap SPACE just before the ground to bounce'], ['LAMP', 'three lights: knocks put them out'], ['DANGER', 'lava, spikes, loose rock, long drops'], ['E', 'pick up, open, grab rope'], ['HOLD CLICK', 'wind up and throw'], ['Q', 'drop'], ['F', 'eat, light, hammer, rope, bandage'], ['1-4', 'backpack'], ['P', 'friends'], ['M', 'sound']];
+const HOW = [['MISSION', 'one in every cavern: follow the green arrow'], ['WASD', 'walk'], ['SHIFT', 'run'], ['SPACE', 'jump, hold on a wall to climb'], ['C', 'crouch, slide, dive'], ['Z', 'dance'], ['Y', 'hoot'], ['C IN THE AIR', 'ground pound'], ['SHIFT + SPACE', 'leap while climbing'], ['FALLING', 'hold SPACE to catch a wall or vine'], ['LANDING', 'tap SPACE just before the ground to bounce'], ['LAMP', 'three lights: knocks put them out'], ['DANGER', 'lava, spikes, loose rock, long drops'], ['E', 'pick up, open, grab rope'], ['HOLD CLICK', 'wind up and throw'], ['Q', 'drop'], ['F', 'eat, light, hammer, rope, bandage'], ['1-4', 'backpack'], ['P', 'friends'], ['V', 'mic on and off (in a room)'], ['CONTROLLER', 'sticks move and look, A jump, X pick up, RT throw, LT run'], ['M', 'sound']];
 /* on a phone the notes name the buttons on the screen */
 if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) {
-  const KEY = { 'E BY HIM': 'PICK', SHIFT: 'RUN', SPACE: 'JUMP', C: 'DIVE', Z: 'DANCE', Y: 'HOOT', 'C IN THE AIR': 'DIVE', 'SHIFT + SPACE': 'RUN · JUMP', E: 'PICK', Q: 'DROP', F: 'USE', 'HOLD CLICK': 'THROW', V: 'VIEW' }, SAY = { 'hold SPACE to catch a wall or vine': 'hold JUMP to catch a wall or vine', 'tap SPACE just before the ground to bounce': 'tap JUMP just before the ground to bounce' };
-  for (let i = HOW.length - 1; i >= 0; i--) { const [k, v] = HOW[i]; if (['WASD', '1-4', 'P', 'M'].includes(k)) HOW.splice(i, 1); else HOW[i] = [KEY[k] || k, SAY[v] || v]; }
+  const KEY = { SHIFT: 'RUN', SPACE: 'JUMP', C: 'DIVE', Z: 'DANCE', Y: 'HOOT', 'C IN THE AIR': 'DIVE', 'SHIFT + SPACE': 'RUN · JUMP', E: 'PICK', Q: 'DROP', F: 'USE', 'HOLD CLICK': 'THROW', V: 'MIC' }, SAY = { 'hold SPACE to catch a wall or vine': 'hold JUMP to catch a wall or vine', 'tap SPACE just before the ground to bounce': 'tap JUMP just before the ground to bounce' };
+  for (let i = HOW.length - 1; i >= 0; i--) { const [k, v] = HOW[i]; if (['WASD', '1-4', 'P', 'M', 'CONTROLLER'].includes(k)) HOW.splice(i, 1); else HOW[i] = [KEY[k] || k, SAY[v] || v]; }
 }
 
 /* ---------- the four scenes the camera drifts round: where you stand, what you do, where we look from ---------- */
@@ -54,7 +54,7 @@ const LENGTH = 8;
 root.DeepMenu = function (K) {
   const { G } = K, body = document.body;
   const wrap = document.createElement('div'); wrap.id = 'menu';
-  wrap.innerHTML = '<div id="fade"></div><div id="mtop"><button id="mguide">GUIDE: ON</button><button id="macct">SIGN IN</button></div><div id="board"><div id="sign">' + SIGN + '</div>' +
+  wrap.innerHTML = '<div id="fade"></div><div id="mtop"><button id="macct">SIGN IN</button></div><div id="board"><div id="sign">' + SIGN + '</div>' +
     '<div id="tags">' + tag('mcont', 'play', 'CONTINUE', 'your climb') + tag('mplay', 'play', 'CLIMB DOWN', 'a new cave every time') + tag('msand', 'how', 'SANDBOX', 'mess about') + tag('mfriends', 'friends', 'FRIENDS', 'up to four of you') + tag('mhow', 'how', 'HOW TO', 'every button') + '</div></div>' +
     '<div id="how" hidden><b>FIELD NOTES</b><dl>' + HOW.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl><button id="mback">BACK</button></div>';
   body.appendChild(wrap);
@@ -117,7 +117,6 @@ root.DeepMenu = function (K) {
   };
   $('mcont').addEventListener('click', () => K.play('continue'));
   $('macct').addEventListener('click', () => K.account());
-  $('mguide').addEventListener('click', () => K.guide());
   $('mplay').addEventListener('click', () => K.play('down'));
   $('msand').addEventListener('click', () => K.play('sand'));
   $('mfriends').addEventListener('click', () => K.friends());

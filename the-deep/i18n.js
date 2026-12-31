@@ -145,6 +145,68 @@ DOWNLOAD|下载|डाउनलोड|DESCARGAR|TÉLÉCHARGER|تنزيل|ডা�
 DOWNLOAD THE DEEP|下载 THE DEEP|THE DEEP डाउनलोड करें|DESCARGA THE DEEP|TÉLÉCHARGER THE DEEP|نزّل THE DEEP|THE DEEP ডাউনলোড করুন|BAIXE THE DEEP
 Tap the Share button in Safari, then Add to Home Screen.|在 Safari 中点分享按钮，再选“添加到主屏幕”。|Safari में शेयर बटन दबाएँ, फिर होम स्क्रीन में जोड़ें।|Toca Compartir en Safari y luego Añadir a pantalla de inicio.|Dans Safari, touchez Partager puis Sur l’écran d’accueil.|اضغط زر المشاركة في Safari ثم أضف إلى الشاشة الرئيسية.|Safari-তে শেয়ার বোতাম চাপুন, তারপর হোম স্ক্রিনে যোগ করুন।|Toque em Compartilhar no Safari e depois em Adicionar à Tela de Início.
 Open your browser menu (the three dots), then choose Install app or Add to Home screen.|打开浏览器菜单（三个点），选择“安装应用”或“添加到主屏幕”。|ब्राउज़र मेनू (तीन बिंदु) खोलें, फिर ऐप इंस्टॉल करें या होम स्क्रीन में जोड़ें चुनें।|Abre el menú del navegador (tres puntos) y elige Instalar app o Añadir a pantalla de inicio.|Ouvrez le menu du navigateur (trois points), puis Installer l’application ou Ajouter à l’écran d’accueil.|افتح قائمة المتصفح (النقاط الثلاث) ثم اختر تثبيت التطبيق أو الإضافة إلى الشاشة الرئيسية.|ব্রাউজার মেনু (তিন বিন্দু) খুলে অ্যাপ ইনস্টল বা হোম স্ক্রিনে যোগ করুন বেছে নিন।|Abra o menu do navegador (três pontos) e escolha Instalar app ou Adicionar à tela inicial.
+mic on and off (in a room)|开关麦克风（在房间里）|माइक चालू/बंद (कमरे में)|micro sí/no (en sala)|micro oui/non (en salle)|تشغيل/إيقاف الميكروفون (في غرفة)|মাইক চালু/বন্ধ (ঘরে)|ligar/desligar mic (na sala)
+CONTROLLER|手柄|कंट्रोलर|MANDO|MANETTE|ذراع التحكم|কন্ট্রোলার|CONTROLE
+sticks move and look, A jump, X pick up, RT throw, LT run|摇杆移动和视角，A 跳，X 拾取，RT 投掷，LT 跑|स्टिक से चलें और देखें, A कूद, X उठाएँ, RT फेंकें, LT दौड़|sticks mueven y miran, A saltar, X coger, RT lanzar, LT correr|sticks pour bouger et regarder, A sauter, X ramasser, RT lancer, LT courir|العصوان للحركة والنظر، A قفز، X التقاط، RT رمي، LT جري|স্টিকে চলুন ও দেখুন, A লাফ, X তুলুন, RT ছুড়ুন, LT দৌড়|alavancas movem e olham, A pular, X pegar, RT jogar, LT correr
+NEW MISSION|新任务|नया मिशन|NUEVA MISIÓN|NOUVELLE MISSION|مهمة جديدة|নতুন মিশন|NOVA MISSÃO
+MISSION COMPLETE|任务完成|मिशन पूरा|MISIÓN CUMPLIDA|MISSION ACCOMPLIE|اكتملت المهمة|মিশন সম্পন্ন|MISSÃO CUMPRIDA
+OUT OF TIME: TRY AGAIN|时间到：再试一次|समय खत्म: फिर कोशिश करें|SIN TIEMPO: OTRA VEZ|TEMPS ÉCOULÉ : RECOMMENCEZ|انتهى الوقت: حاول مجددًا|সময় শেষ: আবার চেষ্টা করুন|ACABOU O TEMPO: DE NOVO
+Done!|完成！|हो गया!|¡Hecho!|Terminé !|تم!|সম্পন্ন!|Feito!
+Time left: # s|剩余 # 秒|बचा समय: # से|Quedan # s|Reste # s|الوقت المتبقي: # ث|বাকি সময়: # সে|Faltam # s
+Time limit: # s|限时 # 秒|समय सीमा: # से|Límite: # s|Limite : # s|المهلة: # ث|সময়সীমা: # সে|Limite: # s
+Grab the @|拿起@|@ उठाएँ|Coge: @|Attrapez : @|أمسك @|@ ধরুন|Pegue: @
+Dance by the @ (Z)|在@旁跳舞 (Z)|@ के पास नाचें (Z)|Baila junto a: @ (Z)|Dansez près de : @ (Z)|ارقص قرب @ (Z)|@ এর পাশে নাচুন (Z)|Dance perto de: @ (Z)
+Hoot at the @ (Y)|对着@吼叫 (Y)|@ पर हूट करें (Y)|Grita a: @ (Y)|Criez vers : @ (Y)|صِح عند @ (Y)|@ এর দিকে ডাক দিন (Y)|Grite para: @ (Y)
+Crouch by the @ (C)|在@旁蹲下 (C)|@ के पास झुकें (C)|Agáchate junto a: @ (C)|Accroupissez-vous près de : @ (C)|انحنِ قرب @ (C)|@ এর পাশে বসুন (C)|Agache perto de: @ (C)
+Jump 3 times by the @|在@旁跳3次|@ के पास 3 बार कूदें|Salta 3 veces junto a: @|Sautez 3 fois près de : @|اقفز 3 مرات قرب @|@ এর পাশে ৩ বার লাফান|Pule 3 vezes perto de: @
+Stand still by the @|在@旁站着不动|@ के पास स्थिर रहें|Quédate quieto junto a: @|Restez immobile près de : @|قف ساكنًا قرب @|@ এর পাশে স্থির থাকুন|Fique parado perto de: @
+Jump and slam down by the @ (C in the air)|在@旁跳起重踏 (空中按 C)|@ के पास कूदकर पटकें (हवा में C)|Salta y golpea junto a: @ (C en el aire)|Sautez et frappez le sol près de : @ (C en l’air)|اقفز واضرب الأرض قرب @ (C في الهواء)|@ এর পাশে লাফিয়ে আঘাত করুন (শূন্যে C)|Pule e bata no chão perto de: @ (C no ar)
+Take it to the campfire|带到营火旁|इसे अलाव तक ले जाएँ|Llévalo a la hoguera|Rapportez-le au feu de camp|خذه إلى نار المخيم|এটি আগুনের কাছে নিন|Leve até a fogueira
+Find the @|找到@|@ खोजें|Encuentra: @|Trouvez : @|اعثر على @|@ খুঁজুন|Encontre: @
+@ Party|@派对|@ पार्टी|Fiesta: @|Fête : @|حفلة @|@ পার্টি|Festa: @
+Wake the @|唤醒@|@ को जगाएँ|Despierta: @|Réveillez : @|أيقظ @|@ জাগান|Acorde: @
+Sneak up on the @|悄悄靠近@|@ तक चुपके से जाएँ|Acércate a: @|Approchez en douce : @|تسلل إلى @|@ এর কাছে চুপিচুপি যান|Chegue de mansinho: @
+@ Bounce|@蹦跳|@ उछाल|Brincos: @|Rebonds : @|قفزات @|@ লাফ|Pulos: @
+Guard the @|守护@|@ की रखवाली|Vigila: @|Gardez : @|احرس @|@ পাহারা দিন|Vigie: @
+Slam the @|震动@|@ पर धमाका|Golpetazo: @|Choc : @|ضربة @|@ আঘাত|Pancada: @
+Bring the @ home|把@带回家|@ घर लाएँ|Trae a casa: @|Rapportez : @|أعد @|@ ঘরে আনুন|Traga para casa: @
+@ Race|@竞速|@ दौड़|Carrera: @|Course : @|سباق @|@ দৌড়|Corrida: @
+@ Trail|@踪迹|@ की राह|Rastro: @|Piste : @|أثر @|@ পথ|Trilha: @
+Song of the @|@之歌|@ का गीत|Canto: @|Chant : @|أغنية @|@ গান|Canção: @
+Secret of the @|@的秘密|@ का रहस्य|Secreto: @|Secret : @|سر @|@ রহস্য|Segredo: @
+@ Festival|@节|@ उत्सव|Festival: @|Festival : @|مهرجان @|@ উৎসব|Festival: @
+The quiet @|安静的@|शांत @|Silencio: @|Silence : @|@ الهادئ|শান্ত @|Silêncio: @
+@ Thunder|@雷鸣|@ गर्जना|Trueno: @|Tonnerre : @|رعد @|@ বজ্র|Trovão: @
+Campfire @|营火@|अलाव @|Hoguera: @|Feu de camp : @|@ المخيم|আগুনের @|Fogueira: @
+Speedy @|飞速@|तेज़ @|Veloz: @|Rapide : @|@ السريع|দ্রুত @|Veloz: @
+@ Hunt|@狩猎|@ की खोज|Caza: @|Chasse : @|صيد @|@ শিকার|Caça: @
+Three calls of the @|@的三声呼唤|@ की तीन पुकार|Tres llamadas: @|Trois appels : @|ثلاث نداءات @|@ তিন ডাক|Três chamados: @
+The great @|伟大的@|महान @|El gran: @|Le grand : @|@ العظيم|মহান @|O grande: @
+Banana|香蕉|केला|Plátano|Banane|موزة|কলা|Banana
+Shell|贝壳|सीप|Concha|Coquillage|صدفة|ঝিনুক|Concha
+Feather|羽毛|पंख|Pluma|Plume|ريشة|পালক|Pena
+Coin|硬币|सिक्का|Moneda|Pièce|عملة|মুদ্রা|Moeda
+Mushroom|蘑菇|मशरूम|Seta|Champignon|فطر|মাশরুম|Cogumelo
+Bone|骨头|हड्डी|Hueso|Os|عظمة|হাড়|Osso
+Ruby|红宝石|माणिक|Rubí|Rubis|ياقوتة|চুনি|Rubi
+Map Scrap|地图碎片|नक्शे का टुकड़ा|Trozo de mapa|Bout de carte|قطعة خريطة|মানচিত্রের টুকরো|Pedaço de mapa
+Drum|鼓|ढोल|Tambor|Tambour|طبل|ঢোল|Tambor
+Bell|铃铛|घंटी|Campana|Cloche|جرس|ঘণ্টা|Sino
+Key|钥匙|चाबी|Llave|Clé|مفتاح|চাবি|Chave
+Acorn|橡子|बलूत|Bellota|Gland|بلوطة|ওক ফল|Bolota
+Pearl|珍珠|मोती|Perla|Perle|لؤلؤة|মুক্তা|Pérola
+Compass|指南针|कम्पास|Brújula|Boussole|بوصلة|কম্পাস|Bússola
+Flower|花|फूल|Flor|Fleur|زهرة|ফুল|Flor
+Fossil|化石|जीवाश्म|Fósil|Fossile|أحفورة|জীবাশ্ম|Fóssil
+Egg|蛋|अंडा|Huevo|Œuf|بيضة|ডিম|Ovo
+Mask|面具|मुखौटा|Máscara|Masque|قناع|মুখোশ|Máscara
+Hammer Charm|锤子护符|हथौड़ा ताबीज़|Amuleto martillo|Amulette marteau|تميمة المطرقة|হাতুড়ি তাবিজ|Amuleto martelo
+Star Stone|星石|तारा पत्थर|Piedra estelar|Pierre étoile|حجر النجمة|তারা পাথর|Pedra estrela
+Frog Statue|青蛙雕像|मेंढक मूर्ति|Estatua de rana|Statue de grenouille|تمثال ضفدع|ব্যাঙের মূর্তি|Estátua de sapo
+Rope Knot|绳结|रस्सी की गाँठ|Nudo de cuerda|Nœud de corde|عقدة حبل|দড়ির গিঁট|Nó de corda
+Top Hat|高礼帽|टॉप हैट|Sombrero de copa|Haut-de-forme|قبعة عالية|টপ হ্যাট|Cartola
+MISSION|任务|मिशन|MISIÓN|MISSION|المهمة|মিশন|MISSÃO
+one in every cavern: follow the green arrow|每个洞穴一个：跟着绿色箭头|हर गुफा में एक: हरे तीर का पीछा करें|una en cada caverna: sigue la flecha verde|une par caverne : suivez la flèche verte|واحدة في كل كهف: اتبع السهم الأخضر|প্রতি গুহায় একটি: সবুজ তীর ধরে যান|uma em cada caverna: siga a seta verde
 KEEP EXPLORING|继续探索|खोज जारी रखें|SEGUIR EXPLORANDO|CONTINUER À EXPLORER|واصل الاستكشاف|ঘুরে দেখতে থাকুন|CONTINUAR EXPLORANDO
 C IN THE AIR|空中按 C|हवा में C|C EN EL AIRE|C EN L’AIR|C في الهواء|শূন্যে C|C NO AR
 ground pound|重踏|ज़मीन पर धमाका|golpe al suelo|coup au sol|ضربة أرضية|মাটিতে আঘাত|pancada no chão

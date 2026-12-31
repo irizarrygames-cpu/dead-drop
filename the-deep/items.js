@@ -40,7 +40,7 @@ const START = [['rock', -10.6, 1.2], ['rock', -9.8, 0.4], ['rock', -7.5, 4.2], [
 /* spots: given for the way down, left out for the sandbox */
 function create(spots) {
   const number = l => { l.forEach((it, n) => { it.id = String(n); }); return l; };
-  if (spots) return { list: number(spots.map(([type, x, y, z]) => make(type, x, y + TYPES[type].r + 0.05, z))), hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
+  if (spots) return { list: number(spots.map(([type, x, y, z, loot]) => { const it = make(type, x, y + (type === 'chest' ? 0.34 : TYPES[type].r + 0.05), z); if (type === 'chest') { it.loot = loot || []; it.open = 0; it.rest = 9; } return it; })), hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
   const list = START.map(([type, x, z]) => { const t = cast(x, 9, z, 0, -1, 0, 30), y = t < 0 ? 2 : 9 - t; return make(type, x, y + TYPES[type].r + 0.05, z); });
   list.push(make('buddy', -12.6, 2.4, 4.6));
   /* chests, each in a place you have to get to: [x, z, look from this height, what is inside] */

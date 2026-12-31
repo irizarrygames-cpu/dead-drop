@@ -4,7 +4,7 @@
    lands and stretches when it leaps, and the three lights on its top hat show how many knocks it can still take. */
 (function (root) {
 root.DeepHero = function (K, moves) {
-const { probe, ball, part, draw, stream, M, size, move, rx, ry, rz, norm, cross, sub, clamp, mix, smooth, corner } = K;
+const { probe, cast, ball, part, draw, stream, M, size, move, rx, ry, rz, norm, cross, sub, clamp, mix, smooth, corner } = K;
 const W = [1, 1, 1], BLACK = [0.07, 0.05, 0.1], IRIS = [0.2, 0.12, 0.1], BLUSH = [1, 0.45, 0.5];
 /* body colour, its shade, and the spots. 1 is the guide (and your buddy) */
 const COLOURS = [[[1, 0.66, 0.1], [0.86, 0.45, 0.04], [1, 0.92, 0.5]], [[0.97, 0.93, 0.82], [0.8, 0.7, 0.55], [0.98, 0.55, 0.2]], [[0.42, 0.82, 0.3], [0.24, 0.6, 0.2], [0.82, 1, 0.55]], [[1, 0.47, 0.62], [0.82, 0.28, 0.46], [1, 0.8, 0.86]], [[0.64, 0.46, 0.95], [0.44, 0.28, 0.75], [0.85, 0.76, 1]]];
@@ -314,11 +314,15 @@ function apePose(a, s, t) {
   const q = { y: HIP_, lean: -0.3, head: 0.22, a: [[0.34, 0.16], [0.34, 0.16]], e: [0.12, 0.12], l: [0.45, 0.45], k: [-0.7, -0.7], headY: 0, twist: 0, bend: 0, roll: 0, w: [0, 0], an: [0, 0], ls: [0.12, 0.12], long: [1, 1], leg: [1, 1] };
   const speed = a.speed;
   if (s.emote && s.mode === 'walk') return emotePose(q, s.emote.i, s.emote.t);
-  if (s.mantle !== undefined) {          /* over the top: hands push down, one knee comes up */
+  if (s.mode === 'down' && s.rag !== undefined) {          /* a rag doll: tumbling, every limb doing its own thing, then it settles */
+    const u = s.rag, loose = Math.max(0, 1 - u / 1.25), sn = (f, o) => Math.sin(u * f + o) * loose;
+    q.y = 0.42 + Math.abs(sn(9, 0)) * 0.25; q.spin = -(1 - Math.pow(Math.max(0, 1 - u / 0.9), 2)) * 12.566 - (u > 0.9 ? 0 : 0); q.lean = -0.2 - (1 - loose) * 0.9; q.head = 0.2 + sn(17, 1) * 1.1; q.headY = sn(13, 2) * 1.2; q.roll = sn(11, 0.5) * 1.1; q.twist = sn(12, 3) * 0.9;
+    q.a = [[1.2 + sn(19, 0) * 1.9, 1 + sn(14, 1) * 0.9], [1.2 + sn(16, 2) * 1.9, 1 + sn(21, 3) * 0.9]]; q.e = [0.5 + sn(23, 1), 0.5 + sn(18, 4)]; q.l = [0.9 + sn(15, 5) * 1.5, 0.9 + sn(20, 2) * 1.5]; q.k = [-1 + sn(22, 0), -1 + sn(17, 3)]; q.ls = [0.4 + sn(10, 1) * 0.4, 0.4 + sn(12, 4) * 0.4]; q.long = [1 + Math.abs(sn(13, 0)) * 0.35, 1 + Math.abs(sn(13, 2)) * 0.35];
+  } else if (s.mantle !== undefined) {          /* over the top: hands push down, one knee comes up */
     const m = s.mantle, push = clamp(m / 0.7, 0, 1), knee = Math.sin(clamp((m - 0.4) / 0.6, 0, 1) * Math.PI);
     q.lean = -0.2 - Math.sin(m * Math.PI) * 0.9; q.head = 0.5 * (1 - m); q.a = [[2.9 - push * 2.3, 0.35], [2.9 - push * 2.3, 0.35]]; q.e = [Math.sin(push * Math.PI) * 1.8, Math.sin(push * Math.PI) * 1.8]; q.l = [0.45 + knee * 1.7, 0.3]; q.k = [-0.7 - knee * 1.5, -0.6];
   } else if (s.mode === 'climb') {
-    const pull = (s.phase || 0) / 2.4, k = pull % 1, hand = Math.floor(pull) % 2 ? 1 : -1, r = k < 0.35 ? Math.sin(k / 0.35 * Math.PI / 2) : 1 - (k - 0.35) / 0.65;
+    const pull = s.pull !== undefined ? s.pull : (s.phase || 0) / 2.4, k = pull % 1, hand = Math.floor(pull) % 2 ? 1 : -1, r = k < 0.35 ? Math.sin(k / 0.35 * Math.PI / 2) : 1 - (k - 0.35) / 0.65;
     q.lean = -0.12; q.head = 0.5; q.headY = -hand * r * 0.35; q.y = HIP_ - 0.04; q.roll = -hand * r * 0.1; q.bend = Math.sin(pull * 6.283) * 0.14;
   } else if (s.mode === 'slide') {
     const w = Math.sin(t * 8) * 0.07;
@@ -331,11 +335,11 @@ function apePose(a, s, t) {
     else { q.lean = -0.45; q.a = [[1.6 + Math.sin(t * 16) * 0.25, 1.2], [1.6 - Math.sin(t * 16) * 0.25, 1.2]]; q.e = [0.35, 0.35]; q.l = [0.7, 0.9]; q.k = [-1, -1.2]; q.bend = -0.25; q.w = [Math.sin(t * 18) * 0.7, -Math.sin(t * 18) * 0.7]; q.an = [-0.45, -0.2]; }
   } else if (speed > 0.6) {          /* Banana Bandits' bounding knuckle gallop */
     const p = a.stride, sn = Math.sin(p), c = Math.cos(p), k = clamp(speed / 8.2, 0, 1), fast = clamp((speed - 5.6) / 3, 0, 1), c2 = Math.cos(p - 0.4), s2 = Math.sin(p - 0.4);
-    q.lean = -0.3 - k * 0.55 + c * 0.09 * k; q.head = 0.2 + k * 0.5 - c * 0.07; q.y = HIP_ - 0.04 + (0.5 + 0.5 * sn) * 0.13 * k;
+    q.lean = -0.5 - k * 0.45 + c * 0.16 * k; q.head = 0.38 + k * 0.45 - c * 0.14; q.y = HIP_ - 0.08 + (0.5 + 0.5 * sn) * (0.2 + fast * 0.08) * k; q.gallop = fast;          /* (a big happy bound, fists on the floor) */
     q.twist = Math.sin(p - 0.2) * (0.09 + 0.13 * fast) * k; q.roll = c * (0.04 + 0.06 * fast) * k + a.bank * 0.28; q.headY = -q.twist * 0.8;
     q.a = [[0.6 + sn * (1.05 + 0.35 * fast) * k, 0.16 + Math.max(0, c) * 0.22 * fast], [0.6 + s2 * (1.05 + 0.35 * fast) * k, 0.16 + Math.max(0, c2) * 0.22 * fast]];
     q.e = [0.15 + Math.max(0, c) * 0.8, 0.15 + Math.max(0, c2) * 0.8];
-    q.l = [0.5 - sn * 0.95 * k, 0.5 - Math.sin(p - 0.35) * 0.95 * k]; q.k = [-0.65 - Math.max(0, -c) * 1.1, -0.65 - Math.max(0, -c) * 1.1];
+    q.l = [0.55 - sn * 1.1 * k, 0.55 - Math.sin(p - 0.35) * 1.1 * k]; q.k = [-0.65 - Math.max(0, -c) * 1.1, -0.65 - Math.max(0, -c) * 1.1];
     q.bend = Math.sin(p + 0.9) * 0.24 * k; q.w = [Math.sin(p - 1.3) * 0.85 * k, Math.sin(p - 1.7) * 0.85 * k]; q.an = [-Math.sin(p - 0.9) * 0.75 * k, -Math.sin(p - 1.25) * 0.75 * k];
   } else {
     const breath = Math.sin(t * 2.6), idle = s.idle === undefined ? a.idle : s.idle, turn_ = Math.floor((idle - 4) / 6), k = ((idle - 4) % 6) / 0.34, fidget = turn_ % 2 ? 1 + (turn_ - 1) / 2 % 3 : 4;
@@ -364,7 +368,7 @@ function stretched(root, target, l1, l2, pole, most) {
 function climbLimbs(who, s, dt, set_, chest, root, wrists, ankles) {
   const C = K.chimp, S = 0.74, n = s.normal, t = [n[2], 0, -n[0]], pos = { x: s.x, y: s.y, z: s.z };
   const spot = (side, width, h, proud, hand) => moves.gripFor(pos, n, t, side * width * S, h * S, proud, hand);
-  const pull = (s.phase || 0) / 2.4, cyc = Math.floor(pull), k = pull % 1;
+  const pull = s.pull !== undefined ? s.pull : (s.phase || 0) / 2.4, cyc = Math.floor(pull), k = pull % 1;
   let g = who.grip;
   if (!g || Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z) > 1.5) g = who.grip = { cyc, hands: [-1, 1].map((d, i) => ({ cur: spot(d, 0.66, 1.85 - i * 0.45, 0.07, true), from: null })), feet: [-1, 1].map((d, i) => ({ cur: spot(d, 0.34, 0.1 + i * 0.25, 0.11, false), from: null })) };
   g.x = s.x; g.y = s.y; g.z = s.z;
@@ -398,12 +402,14 @@ function apeBody(who, s, dt) {
   const C = K.chimp, set_ = C.get(who.colour), S = 0.74, t = s.t + who.colour * 1.7;
   const a = who.ape || (who.ape = { x: s.x, z: s.z, speed: 0, stride: 0, idle: 0, face: s.face, bank: 0, q: null, v: {}, air: false, fall: 0, squash: 1, sv: 0 });
   const step_ = dt > 0 ? Math.hypot(s.x - a.x, s.z - a.z) / dt : 0, fx = -Math.sin(s.face), fz = -Math.cos(s.face), ahead = (s.x - a.x) * fx + (s.z - a.z) * fz;
-  if (step_ < 30) a.speed += (step_ - a.speed) * (1 - Math.exp(-14 * dt)); a.x = s.x; a.z = s.z;
-  { const v = a.speed / S, was_ = a.stride; a.stride += (ahead < -0.002 ? -1 : 1) * Math.min(v * 0.95, 8 + v * 0.16) * dt;          /* (Banana Bandits' beat) */
+  { const now = s.speed !== undefined ? s.speed : step_; if (now < 30) a.speed += (now - a.speed) * (1 - Math.exp(-14 * dt)); } a.x = s.x; a.z = s.z;
+  { const v = a.speed / S, was_ = a.stride; a.stride += (s.speed === undefined && ahead < -0.002 ? -1 : 1) * Math.min(v * 1.15, 9.5 + v * 0.2) * dt;          /* (Banana Bandits' beat) */
     if (s.mode === 'walk' && a.speed > 1.5 && Math.floor(a.stride / Math.PI) !== Math.floor(was_ / Math.PI)) K.sound(s.me ? 'step' : 'farstep', s.x, s.y, s.z); }
   a.idle = a.speed > 0.5 || s.mode !== 'walk' ? 0 : a.idle + dt;
   const turned = Math.atan2(Math.sin(s.face - a.face), Math.cos(s.face - a.face)); a.face += turned * (1 - Math.exp(-16 * dt));
   a.bank += (clamp(turned * 2.5, -1, 1) * clamp(a.speed / 5, 0, 1) - a.bank) * (1 - Math.exp(-9 * dt));
+  /* lie along the hill, so fists and feet meet a slope instead of sinking into it */
+  { let tilt = 0; if (s.mode === 'walk') { const fall = d => { const x = s.x + fx * d, z = s.z + fz * d, t_ = cast(x, s.y + 0.7, z, 0, -1, 0, 1.4); return t_ > 0 ? 0.7 - t_ : null; }, f_ = fall(0.45), b_ = fall(-0.45); if (f_ !== null && b_ !== null) tilt = clamp(Math.atan((f_ - b_) / 0.9), -0.45, 0.45); } a.tilt = (a.tilt || 0) + (tilt - (a.tilt || 0)) * (1 - Math.exp(-8 * dt)); }
   /* squash on landing, stretch as you fly */
   if (s.mode === 'air') a.fall = Math.max(0, -(s.vy || 0)); else if (a.fall > 4) { a.squash = Math.max(0.68, 1 - a.fall * 0.022); a.sv = 0; a.fall = 0; }
   const tall = s.mode === 'air' ? clamp(1 + Math.abs(s.vy || 0) * 0.011, 1, 1.2) : 1;
@@ -418,14 +424,14 @@ function apeBody(who, s, dt) {
   const spring = (x, key, goal, soft) => { const stiff = 520 * soft, damp = 2 * 0.58 * Math.sqrt(520) * Math.sqrt(soft) * (soft < 1 ? 0.85 : 1); for (let i = 0; i < n; i++) { a.v[key] = (a.v[key] || 0) + ((goal - x) * stiff - (a.v[key] || 0) * damp) * h; x += a.v[key] * h; } return x; };
   const q = a.q;
   for (const key in want) {
-    if (key === 'beat' || key === 'fours' || key === 'to' || key === 'pole' || key === 'whirl') continue;          /* (turned directly, never sprung) */
+    if (key === 'beat' || key === 'gallop' || key === 'fours' || key === 'to' || key === 'pole' || key === 'whirl') continue;          /* (turned directly, never sprung) */
     if (key === 'spin' || ((want.spin !== undefined || (s.emote && s.emote.i === 7)) && key === 'y')) { q[key] = want[key]; continue; }
     const soft = LOOSE[key] || 1;
     if (Array.isArray(want[key])) q[key] = q[key].map((x, i) => Array.isArray(x) ? x.map((y, j) => spring(y, key + i + j, want[key][i][j], soft)) : spring(x, key + i, want[key][i], soft));
     else q[key] = spring(q[key], key, want[key], soft);
   }
   const st = a.squash, wide = 1 / Math.sqrt(st), gripping = s.mode === 'climb' && !!s.normal, shove = gripping ? [s.normal[0] * 0.08, 0, s.normal[2] * 0.08] : who.push;          /* (on the rock: room for his nose) */
-  const root = M(move(s.x + shove[0], s.y + shove[1], s.z + shove[2]), ry(a.face + (want.whirl || 0)), size(wide * S, st * S, wide * S), move(0, 0, 0), rz(q.roll), move(0, q.y + 0.34, -0.16), rx(q.spin || 0), move(0, -0.34, 0.16));
+  const root = M(move(s.x + shove[0], s.y + shove[1], s.z + shove[2]), ry(a.face + (want.whirl || 0)), rx(a.tilt), size(wide * S, st * S, wide * S), move(0, 0, 0), rz(q.roll), move(0, q.y + 0.34, -0.16), rx(q.spin || 0), move(0, -0.34, 0.16));
   const hips = M(root, ry(-q.twist * 0.6), rx(q.lean * 0.4)), belly = M(root, ry(q.twist * 0.3), rx(q.lean)), chest = M(belly, move(0, 0.3, 0.02), ry(q.twist * 0.7), rx(q.bend), move(0, -0.3, -0.02));
   const head_ = M(chest, move(0, 0.72, -0.22), ry(q.headY), rx(q.head));
   C.put(set_.hips, hips); C.put(set_.torso, belly); C.put(set_.chest, chest); C.put(set_.head, head_);
@@ -442,6 +448,13 @@ function apeBody(who, s, dt) {
     } else if (want.to) {
       const from = at(chest, d * 0.56, 0.6, -0.04), h_ = want.to[i], to = at(chest, h_[0], h_[1], h_[2]), pl = want.pole(d), [elbow, end] = moves.reach(from, to, 0.42 * S, 0.4 * S, dir(chest, pl[0], pl[1], pl[2]));
       C.bone(set_.upper, from, elbow, 0.42, [0, 0, 1], S); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], S); C.fist(set_, end, norm(sub(end, elbow)), dir(chest, 0, 0, -1), d, S); wrists.push(end);
+    } else if (want.gallop !== undefined && !s.emote) {          /* knuckles down: plant, shove back, swing high, reach on */
+      const fast = want.gallop, ph = a.stride + (i ? Math.PI * (1 - fast * 0.82) : 0), ax = -Math.sin(a.face), az = -Math.cos(a.face), gx = -az, gz = ax;
+      const reach_ = 0.52 + Math.cos(ph) * (0.34 + fast * 0.14), up = Math.max(0, -Math.sin(ph)), x = s.x + ax * reach_ + gx * d * 0.4, z = s.z + az * reach_ + gz * d * 0.4;
+      const down_ = cast(x, s.y + 0.8, z, 0, -1, 0, 1.6), ground = down_ > 0 ? clamp(s.y + 0.8 - down_, s.y - 0.45, s.y + 0.5) : s.y;
+      const from = at(chest, d * 0.54, 0.6, -0.04), [elbow, end] = stretched(from, [x, ground + 0.13 + up * (0.34 + fast * 0.2), z], 0.42 * S, 0.45 * S, [gx * d * 0.7 - ax * 0.5, 0.35, gz * d * 0.7 - az * 0.5], 1.6);
+      C.bone(set_.upper, from, elbow, 0.42, [-ax, 0, -az], S); C.bone(set_.fore, elbow, end, 0.36, [-ax, 0, -az], S);
+      C.fist(set_, end, [ax * up * 1.6, -1, az * up * 1.6], [ax, 0.15, az], d, S * 1.04); wrists.push(end);
     } else {
       const sh = M(chest, move(d * 0.56, 0.6, -0.04), rz(d * q.a[i][1]), rx(q.a[i][0]), size(1, q.long[i], 1)), fore = M(sh, move(0, -0.42, 0), rx(q.e[i])), hand = M(fore, move(0, -0.38, 0), rx(q.w[i]));
       C.put(set_.upper, sh); C.put(set_.fore, fore); C.put(set_.hand, hand); wrists.push(at(hand, 0, -0.1, 0));
@@ -510,7 +523,7 @@ function drawPerson(who, s, dt) {
   const hm = M(chest, move(0, 0.29, -0.012), ry(clamp(turn - twist * 0.5, -0.5, 0.5)), rx(head * 0.6), rz(Math.sin(s.t * 1.7) * 0.03 + who.bounce * 0.9), size(BIG));
   let head_, J;
   const busy = s.hold || (s.grips && s.mode !== 'climb') || s.base || s.wrap > 0 || s.wave || s.cheer || (s.act && LASTS[s.act.name] && s.act.t < LASTS[s.act.name]);
-  const free__ = !busy && (s.mode === 'walk' || s.mode === 'air' || s.mode === 'slide' || (s.mode === 'climb' && !!s.grips));
+  const free__ = !busy && (s.mode === 'walk' || s.mode === 'air' || s.mode === 'slide' || (s.mode === 'climb' && !!s.grips) || (s.mode === 'down' && s.rag !== undefined));
   K.chimp.filter(blender(who, s, free__ && s.mode !== 'climb' ? 'ape' : s.mode === 'climb' || s.mode === 'rope' || s.mode === 'swim' ? s.mode : 'hands', dt));
   if (free__) {
     const b = apeBody(who, s, dt);

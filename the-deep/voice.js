@@ -149,7 +149,7 @@ function tick() {
 function init(g) {
   game = g;
   document.getElementById('mic').addEventListener('click', e => { e.currentTarget.blur(); toggle(); });
-  addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) toggle(); });
+  addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && !(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) toggle(); });
   setInterval(tick, 500);
 }
 root.DeepVoice = { init, hear, stop, toggle, tick, get mic() { return mic; }, get peers() { return peers; } };

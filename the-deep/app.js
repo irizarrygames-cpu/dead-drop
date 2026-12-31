@@ -606,11 +606,38 @@ for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { de
 document.getElementById('bhoot').addEventListener('pointerdown', e => { e.preventDefault(); wake(); hoot(); });
 document.getElementById('bdance').addEventListener('pointerdown', e => { e.preventDefault(); wake(); startEmote(); });
 for (const [id, k] of [['bjump', 'jump'], ['bdive', 'dive'], ['bgrab', 'grab'], ['brun', 'run'], ['btake', 'take'], ['bthrow', 'throwing'], ['buse', 'use'], ['bdrop', 'drop']]) { const el = document.getElementById(id); el.addEventListener('pointerdown', e => { e.preventDefault(); held[k] = true; wake(); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { held[k] = false; }); }
+/* ---------- a game controller (Xbox, PlayStation and the like): left stick moves, right stick looks ---------- */
+const pad = { mx: 0, mz: 0, jump: false, run: false, dive: false, take: false, throwing: false, use: false, drop: false, slot: -1, pocket: 0, was: [] };
+function padPoll(dt) {
+  const list = navigator.getGamepads ? navigator.getGamepads() : [], g = [...list].find(q => q && q.connected && q.buttons.length > 9);
+  if (!g) { if (pad.on) { Object.assign(pad, { on: false, mx: 0, mz: 0, jump: false, run: false, dive: false, take: false, throwing: false, use: false, drop: false, slot: -1, was: [] }); } return; }
+  pad.on = true;
+  const stickOf = (x, y) => { const l = Math.hypot(x || 0, y || 0); if (l < 0.18) return [0, 0]; const k = Math.min(1, (l - 0.18) / 0.78) / l; return [x * k, y * k]; };
+  const [lx, ly] = stickOf(g.axes[0], g.axes[1]), [rx_, ry_] = stickOf(g.axes[2], g.axes[3]);
+  const down = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.45)), hit = i => down(i) && !pad.was[i];
+  if (g.buttons.some((b, i) => hit(i))) wake();
+  if (menu && menu.on) {
+    if (hit(0) || hit(9)) { if (!DeepAccounts.open()) play(); }
+    Object.assign(pad, { mx: 0, mz: 0, jump: false, run: false, dive: false, take: false, throwing: false, use: false, drop: false, slot: -1 });
+  } else {
+    pad.mx = lx; pad.mz = -ly;
+    cam.yaw -= rx_ * Math.abs(rx_) * 3.2 * dt; cam.pitch = clamp(cam.pitch - ry_ * Math.abs(ry_) * 2.2 * dt, -1.25, 1.05);
+    if (hit(2)) eRope = !items.focus;
+    pad.jump = down(0); pad.dive = down(1); pad.take = down(2); pad.use = down(3); pad.drop = down(4); pad.run = down(6) || down(10); pad.throwing = down(7);
+    if (hit(5)) hoot();
+    if (hit(12)) startEmote();
+    if (hit(8)) DeepVoice.toggle();
+    if (hit(9)) document.getElementById('tomenu').click();
+    const turn = (hit(15) ? 1 : 0) - (hit(14) ? 1 : 0); if (turn) pad.pocket = (pad.pocket + turn + 4) % 4;
+    pad.slot = turn ? pad.pocket : -1;          /* d-pad left and right: take that pocket's thing in your hand */
+  }
+  pad.was = g.buttons.map((b, i) => down(i));
+}
 const input = () => ({
-  mx: clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x, -1, 1), mz: clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, -1, 1),
-  yaw: cam.yaw, pitch: cam.pitch, fp: false, jump: !!(keys.Space || held.jump), run: !!(keys.ShiftLeft || keys.ShiftRight || held.run), dive: !!(keys.KeyC || keys.ControlLeft || held.dive), crouch: !!(keys.KeyC || keys.ControlLeft || held.dive),
-  take: !!(keys.KeyE || held.take), grab: !!((keys.KeyE && eRope) || held.grab), drop: !!(keys.KeyQ || held.drop), use: !!(keys.KeyF || held.use), throwing: !!(keys.KeyT || held.throwing),
-  slot: keys.Digit1 ? 0 : keys.Digit2 ? 1 : keys.Digit3 ? 2 : keys.Digit4 ? 3 : held.slot === undefined ? -1 : held.slot
+  mx: clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x + pad.mx, -1, 1), mz: clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y + pad.mz, -1, 1),
+  yaw: cam.yaw, pitch: cam.pitch, fp: false, jump: !!(keys.Space || held.jump || pad.jump), run: !!(keys.ShiftLeft || keys.ShiftRight || held.run || pad.run), dive: !!(keys.KeyC || keys.ControlLeft || held.dive || pad.dive), crouch: !!(keys.KeyC || keys.ControlLeft || held.dive || pad.dive),
+  take: !!(keys.KeyE || held.take || pad.take), grab: !!(((keys.KeyE || pad.take) && eRope) || held.grab), drop: !!(keys.KeyQ || held.drop || pad.drop), use: !!(keys.KeyF || held.use || pad.use), throwing: !!(keys.KeyT || held.throwing || pad.throwing),
+  slot: keys.Digit1 ? 0 : keys.Digit2 ? 1 : keys.Digit3 ? 2 : keys.Digit4 ? 3 : held.slot === undefined ? pad.slot : held.slot
 });
 
 /* ---------- sound: drips, splashes, breath and a nervous tune when the shark comes ---------- */
@@ -722,13 +749,13 @@ function effects(dt) {
   const p = G.p, flat = Math.hypot(G.v.x, G.v.z), swim = G.state === 'swim';
   for (const e of G.events) {
     if (e === 'splash') { splashAt(p.x, p.z, 1.3); hiss(0.6, 1500, 0.45); }
-    if (e === 'jump') { tone(260, 520, 0.14, 0.12, 'triangle'); monkeySound('hoot'); }
+    if (e === 'jump') { mdid.jumped = true; tone(260, 520, 0.14, 0.12, 'triangle'); monkeySound('hoot'); }
     if (e === 'grab' || e === 'mantle') { monkeySound('grunt'); tone(150, 90, 0.1, 0.18); hiss(0.06, 800, 0.2); }
     if (e === 'dead' && !Deep.way) { say('THE SHARK GOT YOU'); sayT = 3.2; tone(150, 40, 1.1, 0.4, 'sawtooth'); tone(90, 30, 1.6, 0.3, 'sine', 0.3); for (let i = 0; i < 30; i++) spawn('bubble', p.x + Math.cos(i) * 0.4, p.y + Math.random() * 1.4, p.z + Math.sin(i) * 0.4, Math.cos(i) * 0.6, 0.6 + Math.random(), Math.sin(i) * 0.6, 0.02 + Math.random() * 0.05, 2.5); }
     if (e === 'wriggle') { hiss(0.3, 700, 0.3); }
     if (e === 'pound') { tone(520, 180, 0.22, 0.16, 'triangle'); monkeySound('hoot'); }
     if (e === 'lunge') { monkeySound('grunt'); hiss(0.18, 900, 0.22); }
-    if (e === 'slam') { monkeySound('thump'); tone(80, 32, 0.4, 0.55, 'square'); hiss(0.35, 350, 0.55); dip = 1.6; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; spawn('grit', p.x + Math.cos(a) * 0.5, p.y + 0.12, p.z + Math.sin(a) * 0.5, Math.cos(a) * (3 + Math.random() * 2.2), 0.5 + Math.random() * 0.9, Math.sin(a) * (3 + Math.random() * 2.2), 0.022 + Math.random() * 0.028, 0.3 + Math.random() * 0.2); }
+    if (e === 'slam') { mdid.slammed = true; monkeySound('thump'); tone(80, 32, 0.4, 0.55, 'square'); hiss(0.35, 350, 0.55); dip = 1.6; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; spawn('grit', p.x + Math.cos(a) * 0.5, p.y + 0.12, p.z + Math.sin(a) * 0.5, Math.cos(a) * (3 + Math.random() * 2.2), 0.5 + Math.random() * 0.9, Math.sin(a) * (3 + Math.random() * 2.2), 0.022 + Math.random() * 0.028, 0.3 + Math.random() * 0.2); }
       for (const it of items.list) if (it.where === 'world' && it.type !== 'chest' && Math.hypot(it.x - p.x, it.y - p.y, it.z - p.z) < 3 && DeepItems.TYPES[it.type].weight < 3) { const d = Math.hypot(it.x - p.x, it.z - p.z) || 1; it.vx += (it.x - p.x) / d * 3; it.vz += (it.z - p.z) / d * 3; it.vy += 3.5; it.rest = 0; } }
     if (e === 'boing') { tone(180, 520, 0.22, 0.3, 'sine'); hiss(0.15, 500, 0.3); for (let i = 0; i < 10; i++) spawn('dust', p.x + Math.cos(i) * 0.5, p.y + 0.1, p.z + Math.sin(i) * 0.5, Math.cos(i) * 2, 0.6, Math.sin(i) * 2, 0.1, 0.45); }
     if (e === 'knock' && !G.hurt) { say(G.lamps === 2 ? 'SQUISHED!' : 'ONE LIGHT LEFT!'); sayT = 1.8; tone(420, 90, 0.35, 0.35, 'square'); }
@@ -847,7 +874,11 @@ function myState() {
     hold: it ? { wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: it.type === 'bandage' ? 0 : items.eating } : null };
 }
 let lastC = null, theirSpot = null;
-function drawMe(dt) { meP.colour = Math.max(0, myColour()); const st = myState(); if (G.state === 'climb') st.hold = null; if (G.wriggle && G.wriggle.dur) st.mantle = G.wriggle.t; if (G.state === 'walk' && Math.hypot(G.v.x, G.v.z) > 6 && !items.charge && !st.act) st.hold = null;          /* (sprinting: whatever you carry is tucked away, and it is fists and feet) */ if (G.state === 'carried' && theirSpot) { st.mode = 'air'; st.vy = -9; st.base = M(move(theirSpot.p[0], theirSpot.p[1], theirSpot.p[2]), ry(theirSpot.face + 1.57), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); } holdSpot = hero.drawPerson(meP, st, dt); const it = items.hand; if (it && holdSpot && it.type !== 'friend') { if (it.type === 'buddy') drawBuddy(dt, holdSpot); else gear.drawHeld(it, holdSpot.w ? gear.attach(it, holdSpot.w, holdSpot.f, holdSpot.b, holdSpot.s, 1, G.face) : M(move(holdSpot[0], holdSpot[1], holdSpot[2]), ry(G.face + 1.57)), clock); } }
+let airFor = 0, drawn = null, ragT = 0;
+function drawMe(dt) { meP.colour = Math.max(0, myColour()); const st = myState(); st.speed = Math.hypot(G.v.x, G.v.z); st.pull = G.pull || 0; ragT = G.state === 'down' ? ragT + dt : 0; if (G.state === 'down') { st.mode = 'down'; st.rag = ragT; st.hold = null; }
+  airFor = G.state === 'air' ? airFor + dt : 0; if (st.mode === 'air' && airFor < 0.18 && st.vy < 3 && !G.pound) st.mode = 'walk';          /* (a dip in the floor is not a fall) */
+  if (G.state === 'climb') { if (!drawn || Math.hypot(st.x - drawn[0], st.y - drawn[1], st.z - drawn[2]) > 0.8) drawn = [st.x, st.y, st.z]; const k = 1 - Math.exp(-16 * dt); drawn = [drawn[0] + (st.x - drawn[0]) * k, drawn[1] + (st.y - drawn[1]) * k, drawn[2] + (st.z - drawn[2]) * k]; [st.x, st.y, st.z] = drawn; } else drawn = null;
+  if (G.state === 'climb') st.hold = null; if (G.wriggle && G.wriggle.dur) st.mantle = G.wriggle.t; if (G.state === 'walk' && Math.hypot(G.v.x, G.v.z) > 6 && !items.charge && !st.act) st.hold = null;          /* (sprinting: whatever you carry is tucked away, and it is fists and feet) */ if (G.state === 'carried' && theirSpot) { st.mode = 'air'; st.vy = -9; st.base = M(move(theirSpot.p[0], theirSpot.p[1], theirSpot.p[2]), ry(theirSpot.face + 1.57), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); } holdSpot = hero.drawPerson(meP, st, dt); const it = items.hand; if (it && holdSpot && it.type !== 'friend') { if (it.type === 'buddy') drawBuddy(dt, holdSpot); else gear.drawHeld(it, holdSpot.w ? gear.attach(it, holdSpot.w, holdSpot.f, holdSpot.b, holdSpot.s, 1, G.face) : M(move(holdSpot[0], holdSpot[1], holdSpot[2]), ry(G.face + 1.57)), clock); } }
 /* your buddy: waves when you are near, flails when you carry him, tumbles when thrown */
 function drawBuddy(dt, carried) {
   const b = buddyItem, p = G.p, t = clock, flying = !carried && Math.hypot(b.vx, b.vy, b.vz) > 2.2, d = Math.hypot(p.x - b.x, p.z - b.z);
@@ -976,7 +1007,7 @@ function render(dt) {
     const { back, low } = ownBody();
     hero.drawChest(meP, G.p.x + Math.sin(G.face) * back, G.p.y + low, G.p.z + Math.cos(G.face) * back, G.face); moves.drawLegs();
   }
-  drawSprings(); drawLeaps(dt); drawFriends(dt, eye); if (down) { drawGuide(dt); drawTraps(); } if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
+  drawSprings(); drawLeaps(dt); drawMission(); drawFriends(dt, eye); if (down) { drawGuide(dt); drawTraps(); } if (buddyItem && buddyItem.where === 'world') drawBuddy(dt); if (down) view3.drawThings(p, clock); theRope(); gear.drawItems(items, clock, eye);
   if (down) { for (const z of garden.ready(eye)) garden.drawZone(z, dt, clock, bend, G); if (G.lair) life.drawShark(dt, bend, clock); }
   else { life.drawFlyers(bend, clock); life.drawAir(clock); life.drawFish(dt, bend, clock); life.drawShark(dt, bend, clock); }
   gl.uniform1f(solid.u('uInked'), INKED ? 0 : -1); for (const q of bits) { if (Math.hypot(q.p[0] - eye[0], q.p[1] - eye[1], q.p[2] - eye[2]) < 1.3 && q.kind !== 'bubble') continue; if ((q.p[0] - eye[0]) * dir[0] + (q.p[1] - eye[1]) * dir[1] + (q.p[2] - eye[2]) * dir[2] < -0.3) continue; const fade = 1 - q.t / q.life, r = q.kind === 'dust' ? q.s * (0.6 + q.t * 3) * fade * 1.6 : q.s * Math.min(1, fade * 4); const BM = BM_ || (BM_ = ident()); BM[0] = BM[5] = BM[10] = r; BM[12] = q.p[0]; BM[13] = q.p[1]; BM[14] = q.p[2]; draw(BODY[q.kind], BM); }
@@ -1021,6 +1052,7 @@ function hud() {
   if (hint._k !== text) hint.textContent = hint._k = text;
   const dz = document.getElementById('danger'); dz.style.opacity = G.shark.mode === 'hunt' || G.state === 'dead' ? 1 : 0; dz.style.background = G.state === 'dead' ? 'rgba(60,0,8,' + Math.min(0.85, (3.4 - G.deadT) / 2).toFixed(2) + ')' : 'none';
   if (sayT <= 0 && document.getElementById('say').textContent) document.getElementById('say').textContent = '';
+  missionPanel();
   marks();
   const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<small>gold at ' + Math.round(Deep.way.TOP - Deep.way.BOTTOM) + ' m</small><span class="prog"><b style="width:' + Math.round(clamp(DeepDescent.depth(G.p) / (Deep.way.TOP - Deep.way.BOTTOM), 0, 1) * 100) + '%"></b></span>' + (guide ? '<small>guide ' + Math.round(Math.hypot(guide.x - G.p.x, guide.y - G.p.y, guide.z - G.p.z)) + ' m away' + (G.tank ? ' · air tank' : '') + (G.fins ? ' · fins' : '') + '</small>' : ''); if (dp._k !== t) dp.innerHTML = dp._k = t; }
   gear.hud(items, 1 / 60, document.body.classList.contains('touch'));
@@ -1137,7 +1169,7 @@ function hootRing(x, y, z) {
   monkeySound('ooh', x, y, z);
   for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; spawn('firefly', x + Math.cos(a) * 0.5, y + 0.2, z + Math.sin(a) * 0.5, Math.cos(a) * 7, 0.15, Math.sin(a) * 7, 0.032, 0.5); }
 }
-function hoot() { if (G.state === 'dead' || (menu && menu.on) || clock - hootAt < 1.4) return; hootAt = clock; hoots++; hootRing(G.p.x, G.p.y, G.p.z); answerAt = clock + 0.9; }
+function hoot() { if (G.state === 'dead' || (menu && menu.on) || clock - hootAt < 1.4) return; hootAt = clock; hoots++; mdid.hoot = true; hootRing(G.p.x, G.p.y, G.p.z); answerAt = clock + 0.9; }
 /* whoever is with you hoots back: the guide in the cave, your buddy at camp */
 let answerAt = 0;
 function answer() {
@@ -1170,7 +1202,7 @@ function drawFriends(dt, eye) {
     let who = others.get(id); if (!who || who.colour !== COLOUR(p.seat)) others.set(id, who = hero.person(COLOUR(p.seat)));
     const held = items.list.find(i => i.where === 'other' && i.held && i.by === id), T = held && DeepItems.TYPES[held.type], sp = Math.hypot(p.f, p.s), carrying = p.rope && p.rope[0] === 1;
     const wraps = held && held.type === 'bandage' && p.eating > 0; if (p.em !== p.emWas || p.emT !== p.emHeard) { if (p.em !== p.emWas || Math.abs(p.emT - p.emClock) > 0.4) p.emClock = p.emT; p.emWas = p.em; p.emHeard = p.emT; } p.emClock += dt;
-    const st = { mantle: p.mantle, pound: !!p.pound, emote: p.em ? { i: p.em - 1, t: p.emClock } : null, act: p.act ? { name: p.act, t: p.actT } : null, wrap: wraps ? p.eating / 6.5 : 0, lamps: p.lamps, x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'dead' ? 'down' : p.state === 'walk' ? (p.hurt ? 'crawl' : p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.state === 'dead' ? 3 : p.downT, grips: null, normal: null,
+    const st = { rag: p.state === 'down' ? Math.max(0, 1.6 - p.downT) : undefined, mantle: p.mantle, pound: !!p.pound, emote: p.em ? { i: p.em - 1, t: p.emClock } : null, act: p.act ? { name: p.act, t: p.actT } : null, wrap: wraps ? p.eating / 6.5 : 0, lamps: p.lamps, x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'dead' ? 'down' : p.state === 'walk' ? (p.hurt ? 'crawl' : p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.state === 'dead' ? 3 : p.downT, grips: null, normal: null,
       hold: carrying ? { r: 0.42, over: true, charge: p.charge, eating: 0 } : held && held.type !== 'buddy' ? { wrap: T.wrap, grip: T.grip, r: T.half || T.r, big: T.weight >= 3, over: false, charge: p.charge, eating: wraps ? 0 : p.eating } : held ? { r: T.r, over: true, charge: p.charge, eating: 0 } : null };
     if (p.state === 'climb') { const g = theirGrips(p); st.grips = g.grips; st.normal = g.n; }
     if (p.state === 'carried') { st.vy = -9; const c = lift ? lift.p : [p.x, p.y, p.z], f = lift ? lift.face + 1.57 : p.face; st.base = M(move(c[0], c[1], c[2]), ry(f), rx(-1.52 + Math.sin(clock * 7) * 0.05), move(0, -0.82, 0)); }
@@ -1180,8 +1212,74 @@ function drawFriends(dt, eye) {
   }
 }
 /* a little arrow in their colour over each friend, so you can find each other */
+/* ---------- missions: one in every cavern (rules in missions.js) ---------- */
+let mission = null, mroom = -1, mfor = undefined, mdone = new Set(), mmade = new Map();
+const mdid = { hoot: false, jumped: false, slammed: false };
+let missionsWon = 0; try { missionsWon = +localStorage.getItem('deep_missions') || 0; } catch (e) { /* not kept */ }
+const missionMesh = new Map();
+function missionThing(m) {
+  let mesh = missionMesh.get(m.shape); if (mesh) return mesh;
+  mesh = part(o => {
+    const c = m.colour, dark = c.map(v => v * 0.55);
+    if (m.thing === 'Banana') { const at = i => { const a = -1.1 + i * 0.44; return [Math.sin(a) * 0.34, (1 - Math.cos(a)) * 0.34, 0]; }, fat = [0.03, 0.075, 0.098, 0.098, 0.075, 0.035]; for (let i = 0; i < 5; i++) tube(o, at(i), at(i + 1), fat[i], fat[i + 1], c, null, 0.55, 7); tube(o, at(-0.35), at(0), 0.022, 0.03, [0.4, 0.28, 0.1], null, 0, 6); }
+    else { const sides = 3 + m.shape % 5, tall = 0.22 + (m.shape % 3) * 0.07, wide = 0.13 + (m.shape % 4) * 0.025; tube(o, [0, 0, 0], [0, tall, 0], wide, 0.01, c, null, 0.55, sides); tube(o, [0, 0, 0], [0, -tall * 0.7, 0], wide, 0.01, dark, null, 0.35, sides); if (m.shape % 2) ball(o, [0, tall + 0.08, 0], [0.06, 0.06, 0.06], c, null, 0.9, 6, 4); }
+  });
+  missionMesh.set(m.shape, mesh); return mesh;
+}
+function missionStep(dt, inp) {
+  const way = Deep.way;
+  if (!way || (menu && menu.on)) { mission = null; mroom = -1; mdid.hoot = mdid.jumped = mdid.slammed = false; return; }
+  if (mfor !== way) { mfor = way; mission = null; mroom = -1; mmade = new Map(); mdone = new Set(); try { const q = JSON.parse(localStorage.getItem('deep_mdone') || 'null'); if (q && q.seed === way.seed) mdone = new Set(q.rooms); } catch (e) { /* none */ } }
+  const r = way.roomAt(G.p.x, G.p.y, G.p.z);
+  if (r && r.i !== mroom) {
+    mroom = r.i;
+    if (!mmade.has(r.i)) { const m = DeepMissions.make(way, way.sdf, marchDown(way.sdf), way.seed, r.i); if (m && mdone.has(r.i)) m.done = true; mmade.set(r.i, m); if (m && !m.done) { say('NEW MISSION'); sayT = 2.2; tone(440, 880, 0.18, 0.12, 'triangle'); } }
+    mission = mmade.get(r.i);
+  }
+  const what = DeepMissions.tick(mission, { x: G.p.x, y: G.p.y, z: G.p.z, grounded: G.state === 'walk', moving: Math.abs(inp.mx) + Math.abs(inp.mz) > 0.1, crouch: G.state === 'walk' && !!G.crouched, dance: !!emote, hoot: mdid.hoot, jumped: mdid.jumped, slammed: mdid.slammed }, dt);
+  mdid.hoot = mdid.jumped = mdid.slammed = false;
+  if (what === 'step') { tone(660, 990, 0.14, 0.14, 'triangle'); for (let i = 0; i < 16; i++) spawn('spark', G.p.x, G.p.y + 0.8, G.p.z, (Math.random() - 0.5) * 3, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 3, 0.03, 0.8); }
+  if (what === 'late') { say('OUT OF TIME: TRY AGAIN'); sayT = 2.4; tone(300, 120, 0.4, 0.15, 'sawtooth'); }
+  if (what === 'done') {
+    missionsWon++; mdone.add(mission.i); G.bite = true; G.stamina = 1;
+    try { localStorage.setItem('deep_missions', '' + missionsWon); localStorage.setItem('deep_mdone', JSON.stringify({ seed: way.seed, rooms: [...mdone] })); } catch (e) { /* not kept */ }
+    say('MISSION COMPLETE'); sayT = 2.6; [523, 659, 784, 1046].forEach((n, i) => tone(n, n, 0.22, 0.14, 'triangle', i * 0.11));
+    for (let i = 0; i < 70; i++) spawn(['snow', 'ember', 'petal', 'leaf'][i % 4], G.p.x + (Math.random() - 0.5), G.p.y + 2, G.p.z + (Math.random() - 0.5), (Math.random() - 0.5) * 5, 1 + Math.random() * 4, (Math.random() - 0.5) * 5, 0.04, 1.6);
+  }
+}
+function drawMission() {
+  if (!mission || mission.done) return;
+  const s = mission.steps[mission.step]; if (s.act === 'home') return;
+  if (Math.hypot(s.x - G.p.x, s.z - G.p.z) > 60) return;
+  draw(missionThing(mission), M(move(s.x, s.y + 0.55 + Math.sin(clock * 2.4) * 0.08, s.z), ry(clock * 1.6), size(1.5)));
+}
+function missionPanel() {
+  const el = document.getElementById('mission'), m = mission, show = !!(m && Deep.way && !(menu && menu.on) && !(m.done && m.shown && clock - m.shown > 6));
+  if (m && m.done && !m.shown) m.shown = clock;
+  if (el.hidden === show) el.hidden = !show;
+  if (!show) return;
+  const key = m.i + ':' + m.step + ':' + m.done + ':' + (m.limit && m.step > 0 ? Math.ceil(m.left) : 0);
+  if (el._k === key) return; el._k = key; el.textContent = '';
+  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; el.appendChild(e); return e; };
+  add('b', m.title.replace('@', m.thing));
+  if (m.done) add('p', 'Done!', 'ok');
+  else m.steps.forEach((s, i) => add('p', s.text.replace('@', m.thing), i < m.step ? 'ok' : i === m.step ? 'now' : ''));
+  if (!m.done && m.limit) add('small', m.step > 0 ? 'Time left: ' + Math.max(0, Math.ceil(m.left)) + ' s' : 'Time limit: ' + m.limit + ' s');
+}
+/* the arrow to the step you are on: over it when you can see it, at the edge of the screen pointing the way when not */
+function missionMark() {
+  const m = mission; if (!m || m.done || !lastVP) return '';
+  const s = m.steps[m.step], d = Math.hypot(s.x - G.p.x, s.y - G.p.y, s.z - G.p.z);
+  if (m.hide && d < m.hide && s.act !== 'home') return '';          /* (deep down you have to look for it yourself) */
+  const V = lastVP, x = s.x, y = s.y + 1.5, z = s.z, w = V[3] * x + V[7] * y + V[11] * z + V[15];
+  let sx = (V[0] * x + V[4] * y + V[8] * z + V[12]) / Math.abs(w || 1), sy = (V[1] * x + V[5] * y + V[9] * z + V[13]) / Math.abs(w || 1);
+  const off = w <= 0.2 || Math.abs(sx) > 0.86 || Math.abs(sy) > 0.8;
+  let turn = 180;
+  if (off) { if (w <= 0.2 && Math.abs(sx) < 0.2) sx = sx < 0 ? -0.2 : 0.2; const k = 0.82 / Math.max(Math.abs(sx), Math.abs(sy) * 1.1, 1e-3); sx *= k; sy *= k; turn = Math.atan2(sx, sy) * 180 / Math.PI; }
+  return '<i class="goal" style="left:' + ((sx * 0.5 + 0.5) * 100).toFixed(1) + '%;top:' + ((0.5 - sy * 0.5) * 100).toFixed(1) + '%"><u style="transform:rotate(' + turn.toFixed(0) + 'deg)">▲</u>' + Math.round(d) + ' m</i>';
+}
 function marks() {
-  const el = document.getElementById('marks'); let html = '';
+  const el = document.getElementById('marks'); let html = missionMark();
   if (sync && lastVP) for (const p of sync.players.values()) {
     const V = lastVP, x = p.x, y = p.y + (p.hurt ? 1.35 : 2.35), z = p.z, w = V[3] * x + V[7] * y + V[11] * z + V[15]; if (w <= 0.2) continue;
     const sx = (V[0] * x + V[4] * y + V[8] * z + V[12]) / w, sy = (V[1] * x + V[5] * y + V[9] * z + V[13]) / w; if (Math.abs(sx) > 0.98 || Math.abs(sy) > 0.95) continue;
@@ -1241,7 +1339,7 @@ function play(mode, seed) {
   menu.hide(); toggleRoom(false);
   const from = mode === 'continue' ? saved() : null;
   setCave(from ? from.seed : mode === 'sand' ? null : seed || DeepDescent.random(), from); click(); saveIn = 4;
-  if (cave) { say(from ? 'WELCOME BACK' : guide ? 'FOLLOW YOUR GUIDE' : 'FIND THE WAY DOWN'); sayT = 3.5; }
+  if (cave) { say(from ? 'WELCOME BACK' : 'FIND THE WAY DOWN'); sayT = 3.5; }
 }
 function click() { wake(); tone(190, 110, 0.09, 0.25, 'triangle'); hiss(0.05, 900, 0.2); }
 $('tomenu').addEventListener('click', () => { keep(); sendClimb(true); if (sync) { DeepRoom.leave(); alone(); roomUI(''); } toggleRoom(false); if (document.exitPointerLock) document.exitPointerLock(); setCave(null); if (menu) menu.show(); click(); });
@@ -1252,7 +1350,7 @@ const items = DeepItems.create(); let buddyItem = items.list.find(i => i.type ==
 let cave = null, climbTime = 0;
 /* the guide, and how he looks */
 let guide = null, guideP = null, guideSeen = false;
-const holding = () => !!(keys.KeyE || held.take);
+const holding = () => !!(keys.KeyE || held.take || pad.take);
 function leadOn(dt) {
   if (!guide) { if (sync && sync.host) { sync.guide = null; sync.noGuide = true; } return; }
   if (sync && !sync.host) {          /* in a friend's room the host's guide is the real one */
@@ -1290,12 +1388,22 @@ function drawGuide(dt) {
   if (mode === 'climb') { const t = theirGrips(st); st.grips = t.grips; st.normal = t.n; }
   hero.drawPerson(guideP, st, dt);
 }
+/* how far down to the floor from here, or -1 */
+const marchDown = sdf_ => (x, y, z) => { for (let t = 0; t < 4; t += 0.05) if (sdf_(x, y - t, z) <= 0) return t; return -1; };
 function supplies(way) {
   const s = way.start, list = [['flare', s.x + 1.6, s.y, s.z - 1], ['flare', s.x + 2, s.y, s.z - 0.6], ['coil', s.x - 0.5, s.y, s.z - 2], ['coil', s.x + 0.4, s.y, s.z - 2.2], ['piton', s.x + 2.4, s.y, s.z + 1], ['piton', s.x + 2.7, s.y, s.z + 0.6], ['piton', s.x + 3, s.y, s.z + 1.2], ['apple', s.x - 2, s.y, s.z - 1], ['apple', s.x - 2.3, s.y, s.z - 0.7], ['lantern', s.x + 0.5, s.y, s.z + 2.4], ['bandage', s.x + 1.2, s.y, s.z - 1.8], ['bandage', s.x + 1.6, s.y, s.z - 1.9], ['bandage', s.x + 2, s.y, s.z - 1.8], ['bandage', s.x + 2.4, s.y, s.z - 1.6]];
   /* every campfire has a little left by whoever came before */
   way.fires.slice(1).forEach(f => list.push(['apple', f.x - 0.9, f.y, f.z], ['coil', f.x, f.y, f.z - 1], ['flare', f.x - 0.4, f.y, f.z + 0.9], ['bandage', f.x - 1, f.y, f.z + 0.3], ['bandage', f.x - 1.3, f.y, f.z - 0.2]));
   /* what is waiting at the end of each drowned side cave */
   for (const r of way.rooms) if (r.pocket) { const q = r.pocket.loot; list.push([r.pocket.type, q.x, q.y, q.z], ['bandage', q.x + 0.5, q.y, q.z + 0.4]); }
+  /* a chest to find in every cavern, somewhere off the path you came in by (the same one for everyone in a room) */
+  const GOODS = ['flare', 'coil', 'piton', 'apple', 'bandage', 'lantern', 'gold', 'crystal'];
+  for (const r of way.rooms) {
+    const spots = DeepMissions.places(way, way.sdf, marchDown(way.sdf), r.i); if (!spots.length) continue;
+    const roll = k => (Math.imul(way.seed ^ (r.i * 2654435761 + k * 40503), 2246822519) >>> 0) >>> 5, q = spots[roll(1) % spots.length];
+    list.push(['chest', q.x + 1.1, q.y, q.z + 0.6, [GOODS[roll(2) % GOODS.length], GOODS[roll(3) % GOODS.length], roll(4) % 2 ? 'bandage' : 'apple']]);
+    const last = list[list.length - 1], floor = marchDown(way.sdf)(last[1], last[2] + 1, last[3]); if (floor < 0 || Math.abs(last[2] + 1 - floor - q.y) > 0.5 || way.sdf(last[1], last[2] + 0.7, last[3]) < 0.4) { last[1] = q.x; last[3] = q.z; } else last[2] = last[2] + 1 - floor;          /* (beside the spot only if the floor there is as good) */
+  }
   return list;
 }
 /* ---------- your account ---------- */
@@ -1322,9 +1430,7 @@ function openAccount() {
 /* ---------- keeping your place ---------- */
 let saveIn = 4, inRoom = -1;
 /* with a guide to follow, or finding your own way */
-let wantGuide = true; try { wantGuide = localStorage.getItem('deep_guide') !== 'off'; } catch (e) { /* on */ }
-function guideLabel() { const el = document.getElementById('mguide'); if (el) el.textContent = wantGuide ? 'GUIDE: ON' : 'GUIDE: OFF'; }
-function toggleGuide() { wantGuide = !wantGuide; try { localStorage.setItem('deep_guide', wantGuide ? 'on' : 'off'); } catch (e) { /* not kept */ } guideLabel(); }
+let wantGuide = false;          /* (the guide is gone) */
 function announce() {
   if (!Deep.way || (menu && menu.on)) return;
   const r = Deep.way.roomAt(G.p.x, G.p.y, G.p.z); if (!r || r.i === inRoom) return;
@@ -1406,7 +1512,8 @@ function frame(dt) {
   announce();
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
   if (Deep.way) { view3.around(G.p, 8, cam.yaw); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
-  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); alive(dt, inp); answer(); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) finished(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
+  padPoll(dt);
+  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; missionStep(Math.min(dt, 0.05), inp); inp.load = DeepItems.load(items); alive(dt, inp); answer(); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) finished(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
   if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;
@@ -1423,11 +1530,11 @@ setTimeout(() => {
     if (sync) { DeepRoom.leave(); alone(); roomUI(''); } setCave(DeepDescent.random()); click(); });
   $('dmenu').addEventListener('click', () => $('tomenu').click());
   $('dstay').addEventListener('click', () => { $('done').hidden = true; click(); });
-  menu = DeepMenu({ G, play, saved, guide: () => { click(); toggleGuide(); }, account: () => { click(); openAccount(); }, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
+  menu = DeepMenu({ G, play, saved, account: () => { click(); openAccount(); }, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
   menu.show();
-  DeepI18n.start(); who(); guideLabel();
+  DeepI18n.start(); who(); 
   if (account.session) fetchClimb().then(who, () => {}); else if (!DeepI18n.chosen) openAccount();
-  window.DEEP = { account, openAccount, keep, saved, get guide() { return guide; }, get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, view3, setCave, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
+  window.DEEP = { mission: () => mission, account, openAccount, keep, saved, get guide() { return guide; }, get body() { return meP.j; }, get spot() { return holdSpot; }, play, menu, view3, setCave, G, cam, frame, keys, items, queue, get sync() { return sync; }, toggleRoom, outside(v) { outside = +v; }, get moves() { return moves; }, stop() { running = false; }, get pose() { return now; } };
   requestAnimationFrame(loop);
 }, 30);
 })();

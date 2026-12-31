@@ -9,11 +9,13 @@ const Themes = typeof module !== 'undefined' && module.exports ? require('./them
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mix = (a, b, k) => a + (b - a) * k;
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-const ROOMS = 32, DROP = 24, TOP_LEVEL = 820, MOUTH = 12;          /* MOUTH: how far above the next lake a passage opens */
+const DROP = 24, FLOOR = 52, TOP_LEVEL = FLOOR + 40 * DROP, MOUTH = 12;          /* how many caverns a cave has, 30 to 50, is written into its number */
+const roomsIn = seed => 30 + (seed % 21);          /* MOUTH: how far above the next lake a passage opens */
 /* half length, half width and height: the least and most of each */
 const SIZES = { small: [[18, 21], [15, 18], [13, 15]], mid: [[24, 30], [19, 23], [17, 21]], huge: [[36, 44], [27, 33], [24, 28]] };
 
 function build(seed, noise) {
+  const ROOMS = roomsIn(seed), TOP = FLOOR + ROOMS * DROP;
   let n = seed % 2147483646 + 1; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
   const pick = (a, b) => a + rnd() * (b - a);
   const rooms = [], tunnels = [], ropes = [], crumbs = [], fires = [], legs = [];
@@ -24,11 +26,12 @@ function build(seed, noise) {
   const theme = i => {
     if (i === 0) return Themes.START;
     const needs = i % 4 === 2 || i % 3 === 1 || i === ROOMS - 1, pile = !needs && wildPile.length ? wildPile : wetPile.length ? wetPile : wildPile;
+    if (!pile.length) { wetPile.push(...mixed(Themes.WET)); wildPile.push(...mixed(Themes.WILD)); return theme(i); }          /* (a long cave sees some caverns again) */
     let k = pile.findIndex(t => t.layout !== last_); if (k < 0) k = 0;
     return pile.splice(k, 1)[0];
   };
   for (let i = 0; i < ROOMS; i++) {
-    const L = TOP_LEVEL - DROP * i, side = rnd() < 0.5 ? 1 : -1;
+    const L = TOP - DROP * i, side = rnd() < 0.5 ? 1 : -1;
     /* never two small ones running, and every few caverns a truly enormous one */
     const size = i === 0 ? 'mid' : i % 4 === 2 ? 'huge' : rooms[i - 1].size === 'small' ? 'mid' : rnd() < 0.45 ? 'small' : 'mid';
     const look = theme(i), layout = last_ = look.layout, hazard = layout === 'lava' ? { kind: 'lava', y: L - 1 } : layout === 'chasm' ? { kind: 'spikes', y: L - 6 } : null;
@@ -247,7 +250,7 @@ function build(seed, noise) {
   };
   const water = (px, py, pz) => { const r = roomAt(px, py, pz); return r && !r.hazard && py < r.L + 7 ? r.L : -1000; };
   /* would standing here kill you? lava, or the spikes at the bottom of a pit */
-  const deadly = (px, py, pz) => { const r = roomAt(px, py, pz); return !!(r && r.hazard && py < r.hazard.y); };
+  const deadly = (px, py, pz) => { const r = roomAt(px, py, pz); return !!(r && r.hazard && py < r.hazard.y + (r.hazard.kind === 'spikes' ? 0.45 : 0)); };          /* (the points stand proud of a lumpy floor) */
   /* loose rock overhead, along the dry ways: it creaks, then drops */
   for (const r of rooms) {
     if (r.i === 0) continue;
@@ -323,13 +326,13 @@ function build(seed, noise) {
 
 /* how far down you are, in metres */
 const depth = (p, way) => Math.max(0, Math.round((way ? way.TOP : TOP_LEVEL + 1.2) - p.y));
-/* a fresh cave each time; the daily number is kept for tests */
-const random = () => 1 + Math.floor(Math.random() * 2147483645);
+/* a fresh cave each time, but how long today's caves are changes every 24 hours (nobody is told) */
+const random = now => { const day = dayNumber(now), want = ((Math.imul(day, 2246822519) >>> 0) >>> 7) % 21, r = 21 + Math.floor(Math.random() * 2147483000); return r - r % 21 + want; };
 const dayNumber = now => Math.floor((now === undefined ? Date.now() : now) / 864e5);
 const daily = now => ((Math.imul(dayNumber(now), 2654435761) >>> 0) % 2147483646) + 1;
 const hoursLeft = now => { const t = now === undefined ? Date.now() : now; return Math.ceil(((dayNumber(t) + 1) * 864e5 - t) / 36e5); };
 /* bump this whenever the shape of the caves changes, so an old save is not dropped into a different cave */
-const GEN = 12;
-const Descent = { GEN, build, depth, random, daily, dayNumber, hoursLeft, ROOMS };
+const GEN = 13;
+const Descent = { GEN, build, depth, random, daily, dayNumber, hoursLeft, roomsIn };
 if (typeof module !== 'undefined' && module.exports) module.exports = Descent; else root.DeepDescent = Descent;
 })(this);
