@@ -550,6 +550,7 @@ const CHEST = [19, -9, -2], CAMP = [-14, 2, 6.6];
 let dip = 0, outside = 0, back = 3.2;
 /* how far what you see trails behind where you really are, up and down */
 let swung = [0, 0], shownSwing = [0, 0], aim = null;
+let rideY = null, camFar = null, camOff = null;
 let lag = 0, wasY = null, wasState = '', turning = 0;
 function glide(dt) {
   const y = G.p.y, moved = wasY === null ? 0 : y - wasY; wasY = y;
@@ -898,12 +899,13 @@ function render(dt) {
   resize(); gl.viewport(0, 0, canvas.width, canvas.height);
   const p = G.p, swim = G.state === 'swim';
   /* your eyes: a small bob when walking, a dip when you land, a sway on the rope and rock */
-  const flat = Math.hypot(G.v.x, G.v.z), bob = G.state === 'walk' ? Math.cos(G.stride) ** 2 * clamp(flat / 6, 0, 1) * 0.042 : G.state === 'climb' || G.state === 'rope' ? Math.abs(Math.sin(G.stride)) * 0.035 : swim ? Math.sin(clock * 2) * 0.012 : 0;
+  const flat = Math.hypot(G.v.x, G.v.z), bob = G.state === 'walk' ? Math.cos(G.stride) ** 2 * clamp(flat / 6, 0, 1) * 0.008 : G.state === 'climb' || G.state === 'rope' ? Math.abs(Math.sin(G.stride)) * 0.035 : swim ? Math.sin(clock * 2) * 0.012 : 0;
   dip = Math.max(0, dip - dt * 3.5);
   const lying = G.state === 'down' ? Math.min(1, G.downT / 0.9) * 0.85 : 0;
   crouchNow += ((G.hurt && G.state === 'walk' ? 0.85 : G.slide > 0 ? 0.5 : G.crouched && G.state === 'walk' ? 0.5 : 0) - crouchNow) * (1 - Math.exp(-12 * dt));
   glide(dt);
-  const eye = [p.x, p.y + lag + 1.45 + bob - dip * dip * 0.3 - crouchNow - lying * 1.05, p.z];
+  if (rideY === null || Math.abs(p.y - rideY) > 1.2 || G.state !== 'walk') rideY = p.y; else rideY += (p.y - rideY) * (1 - Math.exp(-9 * dt)); rideY = clamp(rideY, p.y - 0.3, p.y + 0.3);
+  const eye = [p.x, (G.state === 'walk' ? rideY : p.y + lag) + 1.45 + bob - dip * dip * 0.3 - crouchNow - lying * 1.05, p.z];
   /* never let the eyes sink into the rock, or sit exactly on the waterline */
   for (let i = 0; i < 2; i++) { const hit = probe(eye[0], eye[1], eye[2]); if (hit.d < 0.24) { const push = 0.24 - hit.d; eye[0] += hit.nx * push; eye[1] += hit.ny * push; eye[2] += hit.nz * push; } }
   const sea = Deep.way ? Deep.sea(eye[0], eye[1], eye[2]) : 0;
@@ -911,32 +913,36 @@ function render(dt) {
   if (shot) eye.splice(0, 3, shot.eye[0], shot.eye[1], shot.eye[2]);
   /* on a rope your face is beside it, not in it */
   if (G.state === 'rope' && !outside) { eye[0] += Math.sin(cam.yaw) * 0.55; eye[2] += Math.cos(cam.yaw) * 0.55; }
-  cam.eye = eye; aim = null; if (!outside) { swung = [0, 0]; shownSwing = [0, 0]; }
+  cam.eye = eye; aim = null; if (!outside) { swung = [0, 0]; shownSwing = [0, 0]; camOff = null; camFar = null; }
   document.body.classList.toggle('outside', !!outside); document.body.classList.toggle('dancing', !!emote);
   if (outside && !shot) {
     const flip = outside === 2 ? -1 : 1, from = emote ? [G.p.x, G.p.y + 0.85, G.p.z] : [eye[0], eye[1] - 0.15, eye[2]];          /* a dance is framed head to toe */
     /* a wall behind the camera would push it inside you: swing round or up to the first side with room instead */
     const way_ = (turn, up) => { const q = cam.yaw + turn, pt = clamp((emote ? -0.12 : cam.pitch * flip) + up, -1.35, 1.2), c = Math.cos(pt); return [-Math.sin(q) * c * flip, Math.sin(pt), -Math.cos(q) * c * flip]; };
-    const room = v => { for (let t = 0.4; t <= back; t += 0.2) if (sdf(from[0] - v[0] * t, from[1] - v[1] * t, from[2] - v[2] * t) < 0.3) return Math.max(0.3, t - 0.3); return back; };
+    const room = v => { let was_ = 1; for (let t = 0.4; t <= back + 0.2; t += 0.2) { const h = sdf(from[0] - v[0] * t, from[1] - v[1] * t, from[2] - v[2] * t); if (h < 0.3) return clamp(t - 0.3 - 0.2 * clamp((0.3 - h) / Math.max(0.01, was_ - h), 0, 1), 0.3, back); was_ = h; } return back; };
     let best = null;
     for (const [turn, up] of [swung, [0, 0], [0, -0.5], [0.6, -0.2], [-0.6, -0.2], [1.2, -0.3], [-1.2, -0.3], [1.9, -0.3], [-1.9, -0.3], [3.14, -0.3], [0, -1.2]]) {
       const v = way_(turn, up), r_ = room(v);
-      if (turn === swung[0] && up === swung[1] && room(way_(0, 0)) >= 2.2) continue;          /* straight behind is clear again */
-      if (!best || r_ > best.far) best = { turn, up, far: r_ }; if (r_ >= 2.2) { best = { turn, up, far: r_ }; break; }
+      if (turn === swung[0] && up === swung[1] && room(way_(0, 0)) >= 1.6) continue;          /* straight behind is clear again */
+      if (!best || r_ > best.far) best = { turn, up, far: r_ }; if (r_ >= 1.3) { best = { turn, up, far: r_ }; break; }
     }
-    swung = [best.turn, best.up]; const ease_ = 1 - Math.exp(-7 * dt); shownSwing[0] += (best.turn - shownSwing[0]) * ease_; shownSwing[1] += (best.up - shownSwing[1]) * ease_;
-    let d = way_(shownSwing[0], shownSwing[1]), far = room(d); if (far < 1.4) { d = way_(best.turn, best.up); far = best.far; }
+    swung = [best.turn, best.up]; const ease_ = 1 - Math.exp(-4 * dt); shownSwing[0] += (best.turn - shownSwing[0]) * ease_; shownSwing[1] += (best.up - shownSwing[1]) * ease_;
+    const d = way_(shownSwing[0], shownSwing[1]), most = room(d);
+    camFar = camFar === null ? most : camFar + (most - camFar) * (1 - Math.exp(-(most < camFar ? 16 : 3) * dt)); const far = Math.min(camFar, most + 0.15);
     if (emote || Math.abs(shownSwing[0]) + Math.abs(shownSwing[1]) > 0.02 || best.turn || best.up) { const l = Math.hypot(...d); aim = [d[0] / l, d[1] / l, d[2] / l]; }
-    for (let i = 0; i < 3; i++) eye[i] = from[i] - d[i] * far;
+    /* where the camera sits, as seen from you, is eased as well: a rock edge going by moves it gently */
+    const me_ = [G.p.x, G.state === 'walk' && rideY !== null ? rideY : G.p.y, G.p.z], want_ = [0, 1, 2].map(i => from[i] - d[i] * far - [G.p.x, G.p.y, G.p.z][i]);
+    if (!camOff || Math.hypot(want_[0] - camOff[0], want_[1] - camOff[1], want_[2] - camOff[2]) > 8) camOff = want_;
+    const soft_ = 1 - Math.exp(-9 * dt); for (let i = 0; i < 3; i++) { camOff[i] += (want_[i] - camOff[i]) * soft_; eye[i] = me_[i] + camOff[i]; }
     if (Math.abs(eye[1] - sea) < 0.18) eye[1] = eye[1] >= sea ? sea + 0.18 : sea - 0.18;
   }
   const cp = Math.cos(cam.pitch), turned = outside === 2 ? -1 : 1, dir = aim && outside ? aim.slice() : [-Math.sin(cam.yaw) * cp * turned, Math.sin(cam.pitch) * turned, -Math.cos(cam.yaw) * cp * turned], at = [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]];
   if (shot) { const d = norm(sub(shot.at, eye)); for (let i = 0; i < 3; i++) { at[i] = shot.at[i]; dir[i] = d[i]; } }
   /* your head leans into a side step, sways from hand to hand on the rock, and rolls with each stroke */
-  const g = moves.gait, lean = G.state === 'down' && !outside ? Math.min(1, G.downT / 0.9) * 0.55 : G.state === 'walk' ? g.s * 0.0085 + Math.sin(g.phase) * 0.006 * g.k : G.state === 'climb' ? moves.wall.sway * 0.045 : swim ? Math.sin(G.stride * 0.55) * 0.02 * clamp(flat / 4, 0, 1) - g.s * 0.012 : 0;
+  const g = moves.gait, lean = G.state === 'down' && !outside ? Math.min(1, G.downT / 0.9) * 0.55 : G.state === 'walk' ? g.s * 0.003 : G.state === 'climb' ? moves.wall.sway * 0.045 : swim ? Math.sin(G.stride * 0.55) * 0.02 * clamp(flat / 4, 0, 1) - g.s * 0.012 : 0;
   tiltNow += (lean - tiltNow) * (1 - Math.exp(-7 * dt));
   if (!outside && G.state === 'climb') { const w = moves.wall; for (let i = 0; i < 3; i++) eye[i] += w.t[i] * w.sway * 0.06 + w.n[i] * 0.4; eye[1] -= w.tug * w.tug * 0.035; }
-  fovNow += ((G.state === 'climb' ? 0.2 : (G.state === 'walk' && g.speed > 5) || (swim && g.speed > 3.6) ? 0.12 : 0) - fovNow) * (1 - Math.exp(-5 * dt));
+  fovNow += ((G.state === 'climb' ? 0.2 : (G.state === 'walk' && g.speed > 5) || (swim && g.speed > 3.6) ? 0.05 : 0) - fovNow) * (1 - Math.exp(-5 * dt));
   const view = lookAt(eye, at, tiltNow), under = eye[1] < sea ? 1 : 0, asp = canvas.width / canvas.height, proj = persp((asp < 1 ? 1.5 : 1.2) + fovNow, asp, 0.04, 140), VP = mul(proj, view); lastVP = VP;
   /* the view turned inside out: where the camera is in the cave, to hang the hands off */
   const camWorld = new Float32Array([view[0], view[4], view[8], 0, view[1], view[5], view[9], 0, view[2], view[6], view[10], 0, eye[0], eye[1], eye[2], 1]);

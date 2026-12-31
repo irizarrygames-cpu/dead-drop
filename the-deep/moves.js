@@ -174,7 +174,7 @@ function want(i, t) {
   const mixAll = (list) => rest.map((r, c) => list.reduce((sum, [w, p]) => sum + p[c] * w, 0));
   if (G.state === 'walk') {
     const a = Math.sin(gait.phase), c = Math.cos(gait.phase), swing = a * d, run = gait.run;
-    const fwd = [d * (0.3 - run * 0.07 - Math.max(0, swing) * 0.05 * run), -0.42 + run * 0.1 + Math.abs(c) * 0.025 + swing * (0.03 + run * 0.13), -0.37 - swing * (0.11 + run * 0.1), -d * 0.2, 0.15 + swing * 0.3 + run * 0.5, -1, d * 0.8, 0.55, 0.15, 0.3 + run * 0.7];
+    const fwd = [d * (0.3 - run * 0.07 - Math.max(0, swing) * 0.05 * run), -0.42 + run * 0.06 + Math.abs(c) * 0.006 + swing * (0.012 + run * 0.045), -0.37 - swing * (0.045 + run * 0.04), -d * 0.2, 0.15 + swing * 0.12 + run * 0.35, -1, d * 0.8, 0.55, 0.15, 0.3 + run * 0.7];
     /* backing up: hands come up and out, open, feeling behind you */
     const back = [d * (0.37 + c * d * 0.025), -0.31 + swing * 0.045, -0.43 + swing * 0.05, -d * 0.1, 0.75, -0.65, d * 0.15, 0.3, 1, 0];
     /* sideways: the hand on that side reaches out for balance, the other comes across your middle */
