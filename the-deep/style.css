@@ -147,5 +147,5 @@ body:not(.menu) #mtop{display:none}
 
 /* seen from outside: no aiming dot on your hat, and the pick-up words sit below you */
 body.outside #cross { display: none; }
-body.outside #prompt { top: 75%; }
+body.outside #prompt { top: 80%; }
 body.dancing #prompt { display: none; }

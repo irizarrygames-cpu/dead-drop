@@ -93,8 +93,8 @@ function mitt(wrist, fingers, back, side, curl, s, col, shaped) { draw(shaped ||
 const ARMR = [[0, 0.08], [0.5, 0.052], [1, 0.036]], LEGR = [[0, 0.115], [0.5, 0.09], [1, 0.08]];
 function arm(shoulder, wrist, pole, fingers, back, side, curl, scale, look, shaped) {
   const C = K.chimp, set_ = C.byColour(look ? look[0] : K.tint()), [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1;
-  C.bone(set_.upper, shoulder, elbow, 0.42, [0, 0, 1], 0.27 * s); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], 0.27 * s);
-  if (shaped) mitt(end, fingers, back, side, curl, s * 1.08, set_.tan, shaped); else C.fist(set_, end, fingers, back, side, 0.36 * s);
+  C.bone(set_.upper, shoulder, elbow, 0.42, [0, 0, 1], 0.24 * s); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], 0.19 * s);          /* slimmer towards the wrist, not a log */
+  if (shaped) mitt(end, fingers, back, side, curl, s * 1.3, set_.tan, shaped); else C.fist(set_, end, fingers, back, side, 0.36 * s);
   return end;
 }
 function leg(hip, ankle, pole, toe, look) {

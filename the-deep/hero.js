@@ -105,7 +105,7 @@ function targets(s) {
     q.hipY = 0.66; q.lean = -0.1; q.twist = s.sway * 0.22; q.roll = s.sway * 0.1; q.head = 0.42; q.turn = -s.sway * 0.2; q.mouth = 'grit'; q.wide = s.stamina < 0.25 ? 1 : 0;
   } else if (s.mode === 'rope') {
     q.lean = 0.06; q.head = 0.3; q.mouth = 'grit';
-    for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * 0.13, 0.36 + d * 0.11 + sn * d * 0.11, -0.165], f: [-d * 0.37, 0, -0.93], b: [d * 0.95, 0, 0.3], curl: 1, pole: [d, -0.6, 0.2] }; F[i].p = [d * 0.05, 0.34 - d * 0.07 - sn * d * 0.14, -0.3]; F[i].pole = [d * 0.8, 0.3, -1]; }
+    for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * 0.04, 0.9 + d * 0.12 + sn * d * 0.11, -0.48], f: [-d * 0.37, 0, -0.93], b: [d * 0.95, 0, 0.3], curl: 1, pole: [d, -0.6, 0.2] }; F[i].p = [d * 0.05, 0.3 - d * 0.07 - sn * d * 0.14, -0.5]; F[i].pole = [d * 0.8, 0.3, -1]; }
   } else if (s.mode === 'swim') {
     const flat = Math.hypot(s.f, s.s), going = flat > 0.8 || Math.abs(s.vy) > 1.2;
     if (!going) { q.lean = -0.14; q.lift = 0.05; for (let i = 0; i < 2; i++) { const d = i ? 1 : -1, b = a * 1.3 + i * 3.14; H[i] = { p: [d * (0.55 + Math.cos(b) * 0.14), -0.03 + Math.sin(b * 2) * 0.03, -0.14 + Math.sin(b) * 0.17], f: [d * 0.5, 0, -1], b: [0, 1, 0], curl: 0.1, pole: [d * 0.4, -1, 0.4] }; F[i].p = [d * 0.22 + Math.sin(b) * 0.1, 0.24 + Math.cos(b) * 0.13, Math.sin(b * 1.0) * 0.2]; F[i].toe = [0, -0.7, -1]; } }
@@ -426,7 +426,7 @@ function drawPerson(who, s, dt) {
   const stretch = clamp((s.mode === 'air' ? Math.min(Math.abs(s.vy || 0), 14) * 0.012 : 0) + who.bounce + (s.mode === 'walk' ? Math.abs(Math.cos(s.phase)) * 0.045 * s.k - 0.022 * s.k : Math.sin(s.t * 2.2) * 0.012), -0.18, 0.18), fat = 1 - stretch * 0.55;
   const lying = clamp(-lean / 1.38, 0, 1);
   const shove = s.base || s.grips ? [0, 0, 0] : who.push;
-  const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.42 + lift + (s.mode === 'swim' ? lying * 0.05 - 0.06 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.3 : 0));
+  const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.42 + lift + (s.mode === 'swim' ? lying * 0.05 - 0.06 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.54 : 0));
   const hips = M(base, move(0, hipY * (s.mode === 'swim' || s.base ? 1 : 0.6) * (1 + stretch), s.mode === 'swim' ? lying * 0.3 : 0), rx(lean), rz(roll), size(1, 1 + stretch, 1));
   const sway = s.mode === 'walk' && s.k < 0.1 ? Math.sin(s.t * 0.9 + who.colour * 2) : 0;
   const chest = M(hips, ry(twist + sway * 0.05), move(0, -0.02, 0), rz(sway * 0.035));
