@@ -11,8 +11,8 @@ const COLOURS = [[[1, 0.66, 0.1], [0.86, 0.45, 0.04], [1, 0.92, 0.5]], [[0.97, 0
 const at = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
 const dir = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z];
 
-/* what each colour wears: [dungarees, shirt, neckerchief, eyes] */
-const OUTFITS = [[[0.12, 0.38, 0.5], [0.95, 0.9, 0.76], [0.85, 0.2, 0.18], [0.16, 0.5, 0.45]], [[0.62, 0.27, 0.2], [0.24, 0.55, 0.55], [0.98, 0.72, 0.16], [0.28, 0.42, 0.72]], [[0.46, 0.32, 0.62], [0.96, 0.88, 0.7], [0.98, 0.55, 0.14], [0.6, 0.36, 0.12]], [[0.2, 0.33, 0.62], [0.97, 0.95, 0.9], [0.2, 0.66, 0.5], [0.45, 0.25, 0.6]], [[0.2, 0.46, 0.32], [0.98, 0.84, 0.42], [0.82, 0.24, 0.42], [0.2, 0.52, 0.3]]];
+/* the colour of each one's eyes */
+const EYES = [[0.16, 0.5, 0.45], [0.28, 0.42, 0.72], [0.6, 0.36, 0.12], [0.45, 0.25, 0.6], [0.2, 0.52, 0.3]];
 const LEATHER = [0.46, 0.25, 0.12], SOLE = [0.2, 0.13, 0.11], BRASS = [1, 0.8, 0.28], LACE = [0.95, 0.86, 0.62];
 const dim = (c, k) => c.map(v => v * k), lighter = (c, k) => c.map(v => mix(v, 1, k));
 const cap = (x, y, z, a, b, r0, r1) => { const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz), 0, 1); return Math.hypot(px - bx * t, py - by * t, pz - bz * t) - mix(r0, r1, t); };
@@ -159,10 +159,10 @@ const MOUTHS = {
   grit: part(o => { ball(o, [0, -0.008, 0.004], [0.052, 0.022, 0.013], BLACK, null, 0, 14, 10); ball(o, [0, -0.002, -0.007], [0.042, 0.009, 0.008], W, [1.1, 1.1, 1.1], 0.2, 10, 8); })
 };
 K.skins = COLOURS.map(c => c[0].join());
-K.cloth = []; K.leather = [LEATHER.join()];
+K.leather = [LEATHER.join()];
 const sets = COLOURS.map(([BODY, SHADE, SPOT], i) => ({
-  BODY, SHADE, SPOT, look: [BODY, SHADE, BODY], wear: OUTFITS[i],
-  pupil: part(o => { ball(o, [0, 0, 0], [0.046, 0.062, 0.016], dim(OUTFITS[i][3], 0.55), null, 0.05, 18, 14); ball(o, [0, -0.004, -0.006], [0.038, 0.052, 0.014], OUTFITS[i][3], null, 0.12, 18, 14); ball(o, [0, 0.002, -0.012], [0.024, 0.033, 0.012], BLACK, null, 0, 14, 10); ball(o, [-0.014, 0.024, -0.022], [0.014, 0.017, 0.007], W, [1.4, 1.4, 1.4], 0.9, 10, 8); ball(o, [0.014, -0.022, -0.02], [0.007, 0.008, 0.005], W, [1.3, 1.3, 1.3], 0.9, 8, 6); }),
+  BODY, SHADE, SPOT, look: [BODY, SHADE, BODY],
+  pupil: part(o => { ball(o, [0, 0, 0], [0.046, 0.062, 0.016], dim(EYES[i], 0.55), null, 0.05, 18, 14); ball(o, [0, -0.004, -0.006], [0.038, 0.052, 0.014], EYES[i], null, 0.12, 18, 14); ball(o, [0, 0.002, -0.012], [0.024, 0.033, 0.012], BLACK, null, 0, 14, 10); ball(o, [-0.014, 0.024, -0.022], [0.014, 0.017, 0.007], W, [1.4, 1.4, 1.4], 0.9, 10, 8); ball(o, [0.014, -0.022, -0.02], [0.007, 0.008, 0.005], W, [1.3, 1.3, 1.3], 0.9, 8, 6); }),
   lid: part(o => ball(o, [0, 0, 0], [0.077, 0.1, 0.042], BODY, null, 0, 18, 14)),
   brow: part(o => { let p = null; for (let i = 0; i <= 8; i++) { const t = i / 8 * 2 - 1, q = [t * 0.042, 0.011 * (1 - t * t), t * t * 0.012], r = 0.004 + (1 - t * t) * 0.004; if (p) K.tube(o, p, q, r, r, SHADE.map(c => c * 0.55), null, 0, 7); p = q; } }),
   /* a tall top hat: brim, straight crown, flat lid and a bright band */
@@ -181,7 +181,6 @@ let boot_ = null;
 function boot() { if (!boot_) { const out = []; K.sculpt(out, bootShape, bootPaint, [-0.135, -0.135, -0.25], [0.135, 0.14, 0.11], 0.0075); K.hide(out, LEATHER); boot_ = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); }); } return boot_; }
 const frameOf = (at_, x, y, z, k) => new Float32Array([x[0] * k, x[1] * k, x[2] * k, 0, y[0] * k, y[1] * k, y[2] * k, 0, z[0] * k, z[1] * k, z[2] * k, 0, at_[0], at_[1], at_[2], 1]);
 K.boot = boot;
-K.wearOf = col => clothes(sets[Math.max(0, K.skins.indexOf(col.join()))]);
 /* everything about one person's body that carries over from frame to frame */
 const person = colour => ({ push: [0, 0, 0], colour, blink: 2, look: [0, 0], lookV: [0, 0], bounce: 0, bounceV: 0, lastY: 0, vy: 0, pose: null, charge: 0, fling: 0, wob: 0, flop: [{}, {}] });
 
@@ -234,34 +233,7 @@ function pad(out, at_, ax, ay, az, rx_, ry_, rz_, rgb) {
 }
 /* which skin goes with a colour: stripes, patches, frog spots, dots, waves */
 function kindOf(rgb) { return K.kindOf(rgb); }
-/* the clothes, as colours worked out by where on the body you are */
-function clothes(set) {
-  if (set.paint) return set.paint;
-  const [DUN, SHIRT, TIE] = set.wear, DARK = dim(DUN, 0.7), HEM = lighter(DUN, 0.22), CUFF = dim(SHIRT, 0.82);
-  K.cloth.push(...[DUN, SHIRT, TIE, DARK, HEM, CUFF, BRASS].map(c => c.join()));
-  return set.paint = {
-    /* h is height up the body; sn > 0 is the front, cs is side to side */
-    trunk(h, sn, cs) {
-      const ax = Math.abs(cs), front = sn > 0;
-      if (h > 0.41 && h < 0.47) return [TIE, 0.016];
-      if (front && h > 0.345 && h <= 0.41 && ax < (h - 0.335) * 4.2) return [TIE, 0.012];
-      if (h >= 0.47) return [set.BODY, 0];
-      if (h > 0.098 && h < 0.142) return front && ax < 0.17 && sn > 0.9 ? [BRASS, 0.024] : [LEATHER, 0.012];
-      if (h <= 0.098) return ax < 0.075 || (h < 0.085 && h > 0.0 && front && Math.abs(ax - 0.62) < 0.05) ? [DARK, 0] : [DUN, 0];
-      const bib = front && ax < 0.56 && h < 0.3;
-      if (front && ax > 0.36 && ax < 0.56 && h >= 0.262 && h < 0.3) return [BRASS, 0.017];
-      if (ax > 0.38 && ax < 0.56 && h >= 0.262) return [DUN, 0.013];
-      if (bib) {
-        if (h > 0.276 || ax > 0.5) return [HEM, 0.012];
-        if (h > 0.17 && h < 0.245 && ax < 0.27) return h > 0.222 ? [HEM, 0.016] : [DARK, 0.011];
-        return [DUN, 0.008];
-      }
-      return front && ax < 0.07 ? [CUFF, 0.003] : [SHIRT, 0];
-    },
-    arm(h) { return h < 0.36 ? [SHIRT, 0.012] : h < 0.47 ? [CUFF, 0.022] : h > 0.86 && h < 0.97 ? [LEATHER, 0.012] : [set.BODY, 0]; },
-    leg(h, sn) { return h > 0.8 ? [HEM, 0.014] : [DUN, 0.004]; }
-  };
-}
+
 /* how much bigger than life the head is */
 const BIG = 1.42;
 /* the body of a little person, all in one skin: seat, waist, chest, sloping shoulders, a neck, then a round head */
@@ -270,10 +242,9 @@ function body(out, hips, chest, hm, set, fat, headless, breath) {
   const rings = [[at(hips, 0, -0.16, 0.004), 0.11, -0.16], [at(hips, 0, -0.09, 0.008), 0.235 * fat, -0.09], [at(hips, 0, 0.03, 0.006), 0.265 * fat, 0.03], [at(hips, 0, 0.12, -0.006), 0.272 * fat, 0.12],
     [at(chest, 0, 0.18, -0.008), 0.255 * fat * puff, 0.18], [at(chest, 0, 0.27, -0.006), 0.232 * fat * puff, 0.27], [at(chest, 0, 0.34, 0), 0.18 * fat, 0.34], [at(chest, 0, 0.39, 0), 0.128, 0.4]];
   if (!headless) rings.push([at(hm, 0, 0.08, -0.004), 0.108, 0.46], [at(hm, 0, 0.14, -0.004), 0.1, 0.52]);
-  const wear = clothes(set);
-  skin(out, rings, side, set.BODY, 0.86, { paint: wear.trunk, sides: 32, div: 7 });
-  /* sleeves over the shoulders, for the arms to grow from */
-  for (const x of [-1, 1]) pad(out, at(chest, x * 0.212 * fat, 0.268, 0), [chest[0], chest[1], chest[2]], [chest[4], chest[5], chest[6]], [chest[8], chest[9], chest[10]], 0.11, 0.102, 0.11, set.wear[1]);
+  skin(out, rings, side, set.BODY, 0.86, { belly: 0.5, sides: 24, div: 4 });
+  /* round shoulders for the arms to grow from */
+  for (const x of [-1, 1]) pad(out, at(chest, x * 0.212 * fat, 0.268, 0), [chest[0], chest[1], chest[2]], [chest[4], chest[5], chest[6]], [chest[8], chest[9], chest[10]], 0.105, 0.098, 0.105, set.BODY);
 }
 /* the throw, seen from outside: wound right back over the shoulder, then whipped through */
 function throwing(who, s, q, dt) {
@@ -327,7 +298,6 @@ function drawPerson(who, s, dt) {
   const out = [];
   const breath = Math.sin(s.t * 2.3 + who.colour) * (s.tired ? 0.05 : 0.018);
   body(out, hips, chest, hm, set, fat, false, breath);
-  const wear = clothes(set);
   draw(headMesh(set), hm);
   /* arms and legs, grown straight out of the body */
   const J = who.j = { head: at(hm, 0, 0.3, 0), chest: at(chest, 0, 0.3, 0), hips: at(hips, 0, 0, 0), pack: at(chest, 0, 0.25, 0.2), wrists: [], ankles: [] };
@@ -345,7 +315,7 @@ function drawPerson(who, s, dt) {
       wrist = wrist.map((v, c) => v + off[c] * keep);
     } else who.flop[i].p = null;
     const shoulder = at(chest, d * 0.245, 0.26, 0);
-    noodle(out, shoulder, wrist, pole, 0.108, 0.062, set.BODY, 2 + i, wear.arm);
+    noodle(out, shoulder, wrist, pole, 0.108, 0.062, set.BODY, 2 + i);
     J.wrists.push(wrist);
     mitts.push({ wrist, fingers, back, d, curl, shaped: s.mode === 'rope' ? moves.gripGlove(0.05 / 1.42, set.BODY) : i === 1 && q.holdHand && s.hold && s.hold.grip ? moves.gripGlove(s.hold.wrap / 1.42, set.BODY) : null });
   }
@@ -357,7 +327,7 @@ function drawPerson(who, s, dt) {
     if (s.grips) { const g = s.grips[2 + i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; ankle = [g.cur[0] + nn[0] * 0.1, g.cur[1] + 0.02, g.cur[2] + nn[2] * 0.1]; toe = [-nn[0], 0, -nn[2]]; pole = [tt[0] * d * 1.4 + nn[0] * 0.5, 0.35, tt[2] * d * 1.4 + nn[2] * 0.5]; }
     if (!s.base && !s.grips && s.mode !== 'swim') for (let n_ = 0; n_ < 2; n_++) { const p_ = probe(ankle[0], ankle[1], ankle[2]); if (p_.d >= 0.09) break; const k = 0.09 - p_.d; ankle = [ankle[0] + p_.nx * k, ankle[1] + p_.ny * k, ankle[2] + p_.nz * k]; }
     J.ankles.push(ankle);
-    noodle(out, hip, ankle, pole, 0.15, 0.092, set.BODY, 4 + i, wear.leg);
+    noodle(out, hip, ankle, pole, 0.15, 0.092, set.BODY, 4 + i);
     const fw = norm(toe), side = norm(cross(fw, [0, 1, 0])), sx = Number.isFinite(side[0]) && Math.hypot(...side) > 0.5 ? side : [1, 0, 0], up = cross(sx, fw);
     boots.push(frameOf(ankle, sx, up, [-fw[0], -fw[1], -fw[2]], 1.06));
   }

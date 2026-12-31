@@ -93,15 +93,13 @@ function mitt(wrist, fingers, back, side, curl, s, col, shaped) { draw(shaped ||
 const ARMR = [[0, 0.08], [0.5, 0.052], [1, 0.036]], LEGR = [[0, 0.115], [0.5, 0.09], [1, 0.08]];
 function arm(shoulder, wrist, pole, fingers, back, side, curl, scale, look, shaped) {
   const [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1, col = look ? look[0] : K.tint();
-  const wear = K.wearOf(col);
-  limb(shoulder, elbow, end, ARMR, k => wear.arm(k)[0]);
+  limb(shoulder, elbow, end, ARMR, () => col);
   mitt(end, fingers, back, side, curl, s, col, shaped);
   return end;
 }
 function leg(hip, ankle, pole, toe, look) {
   const [knee, end] = reach(hip, ankle, 0.4, 0.4, pole), col = look ? look[0] : K.tint();
-  const wear = K.wearOf(col);
-  limb(hip, knee, end, LEGR, k => wear.leg(k)[0]);
+  limb(hip, knee, end, LEGR, () => col);
   draw(K.boot(), frame(end, toe, [0, 1, 0]));
 }
 
