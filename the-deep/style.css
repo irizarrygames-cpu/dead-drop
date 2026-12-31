@@ -170,3 +170,4 @@ body.reading #mtop{display:none}
 #acct .card{box-sizing:border-box}
 @media (orientation:portrait){.touch #say{top:27%}}
 body:has(#done:not([hidden])) .t{display:none}
+#dagain[hidden]{display:none}

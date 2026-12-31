@@ -745,7 +745,7 @@ function effects(dt) {
     if (e === 'crumble') { hiss(0.7, 500, 0.5); tone(120, 45, 0.3, 0.3, 'square'); for (let i = 0; i < 12; i++) spawn('dust', p.x + Math.cos(i) * 0.7, p.y, p.z + Math.sin(i) * 0.7, Math.cos(i), 0.4, Math.sin(i), 0.12, 0.6); }
     if (e === 'camp') { say('CAMP REACHED  ·  ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0')); tone(440, 880, 0.3, 0.2, 'triangle'); tone(660, 1320, 0.3, 0.14, 'triangle', 0.16); }
     if (e === 'won') { for (let i = 0; i < 260; i++) { const a = Math.random() * 6.283, r = Math.random() * 3.2; spawn('con' + (i % 4), p.x + Math.cos(a) * 0.4, p.y + 1.6, p.z + Math.sin(a) * 0.4, Math.cos(a) * r, 3 + Math.random() * 6, Math.sin(a) * r, 0.045 + Math.random() * 0.035, 2 + Math.random() * 1.6); } monkeySound('ooh'); }
-    if (e === 'won') { if (document.exitPointerLock) document.exitPointerLock(); document.getElementById('dtime').textContent = 'You reached the gold in ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0') + '.'; document.getElementById('done').hidden = false; for (const [i, f] of [523, 659, 784, 1046].entries()) tone(f, f * 1.5, 0.35, 0.2, 'triangle', i * 0.13); }
+    if (e === 'won') { if (document.exitPointerLock) document.exitPointerLock(); document.getElementById('dagain').hidden = !!(sync && !sync.host); document.getElementById('dtime').textContent = 'You reached the gold in ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0') + '.'; document.getElementById('done').hidden = false; for (const [i, f] of [523, 659, 784, 1046].entries()) tone(f, f * 1.5, 0.35, 0.2, 'triangle', i * 0.13); }
     if (e === 'respawn') { cam.yaw = 2.6; cam.pitch = -0.05; say('TRY AGAIN'); tone(330, 660, 0.3, 0.2, 'triangle'); }
     if (e === 'tumble') { say('OOF!'); tone(160, 50, 0.4, 0.35, 'square'); hiss(0.5, 400, 0.5); }
     if (e === 'slide') hiss(0.6, 700, 0.3);
@@ -1418,7 +1418,7 @@ setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();
   $('dagain').addEventListener('click', () => {
-    if (sync && sync.host) { const old = sync; setCave(DeepDescent.random()); sync = DeepSync.create(DeepRoom.me, true, G, items); sync.cave = cave; sync.seats = old.seats; for (const id of old.players.keys()) DeepSync.welcome(sync, id); click(); return; }
+    if (sync && sync.host) { const old = sync; setCave(DeepDescent.random()); sync = DeepSync.create(DeepRoom.me, true, G, items); sync.cave = cave; sync.seats = old.seats; sync.guide = guide; sync.noGuide = !guide; for (const id of old.players.keys()) DeepSync.welcome(sync, id); click(); return; }
     if (sync) { DeepRoom.leave(); alone(); roomUI(''); } setCave(DeepDescent.random()); click(); });
   $('dmenu').addEventListener('click', () => $('tomenu').click());
   $('dstay').addEventListener('click', () => { $('done').hidden = true; click(); });
