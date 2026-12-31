@@ -1121,6 +1121,7 @@ function alone() {
   if (!sync.host && cave && sync.visited) borrowed = true;          /* this cave was a friend's: it is not yours to save */
   for (const id of [...sync.players.keys()]) DeepSync.left(sync, id);
   for (const it of items.list) if (it.where === 'other') { it.where = 'world'; it.rest = 0; }
+  if (!sync.host && guide && Deep.way) { let best = 1e9, mark = 0; Deep.way.marks.forEach((m, i) => { const d = Math.hypot(m.x - guide.x, m.y - guide.y, m.z - guide.z); if (d < best) { best = d; mark = i; } }); DeepGuide.resume(guide, { mark, x: guide.x, y: guide.y, z: guide.z }); }
   items.sim = null; items.claim = null; items.friends = []; G.others = []; G.netShark = false; if (G.state === 'carried') G.state = 'air'; if (items.hand && items.hand.type === 'friend') items.hand = null; sync = null;
 }
 function enter(how) {
@@ -1213,6 +1214,8 @@ function supplies(way) {
 const account = DeepAccounts.make((u, o) => fetch(u, o), { getItem: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, setItem: (k, v) => localStorage.setItem(k, v), removeItem: k => localStorage.removeItem(k) });
 let pushed = 0, pushedWhen = 0;
 const localWhen = () => { const s = saved(); let cleared = 0; try { cleared = +localStorage.getItem('deep_cleared') || 0; } catch (e) { /* none */ } return Math.max(s ? s.when : 0, cleared); };
+/* a finished climb is finished on the account too, or it comes back next time */
+function finished() { DeepSave.clear(); try { localStorage.setItem('deep_cleared', Date.now()); } catch (e) { /* none */ } sendClimb(true); }
 function sendClimb(now, keepalive) {
   if (!account.session || (!now && Date.now() - pushed < 60000)) return;
   const when = localWhen(); if (!when || when === pushedWhen) return;
@@ -1252,7 +1255,7 @@ function setCave(seed, from) {
   guide = way && wantGuide ? DeepGuide.create(way) : null;
   if (guide) { DeepGuide.plan(guide, 250); const q = guide.path[guide.path.length > 3 ? 3 : 0]; if (guide.path.length > 1) { guide.x = q.x; guide.y = q.y; guide.z = q.z; guide.n = guide.path.length > 3 ? 3 : 0; } }
   cave = seed || null; climbTime = 0; inRoom = -1;
-  Object.assign(G, Deep.create()); if (!way) G.ropes.length && (G.way = null);
+  G.tank = G.fins = false; Object.assign(G, Deep.create()); if (!way) G.ropes.length && (G.way = null);
   const fresh = DeepItems.create(way ? supplies(way) : undefined); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy') || null;
   if (way && from) {          /* back where you left off */
     Object.assign(G.p, from.at); G.camp = from.camp; G.lamps = from.lamps; G.tank = from.tank; G.fins = from.fins; climbTime = from.time;
@@ -1306,7 +1309,7 @@ function frame(dt) {
   announce();
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
   if (Deep.way) { view3.around(G.p, 8); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
-  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); alive(dt, inp); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) DeepSave.clear(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
+  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; inp.load = DeepItems.load(items); alive(dt, inp); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) finished(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
   if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;
@@ -1320,6 +1323,7 @@ setTimeout(() => {
   document.getElementById('load').remove();
   $('dagain').addEventListener('click', () => { if (sync) { DeepRoom.leave(); alone(); roomUI(''); } setCave(DeepDescent.random()); click(); });
   $('dmenu').addEventListener('click', () => $('tomenu').click());
+  $('dstay').addEventListener('click', () => { $('done').hidden = true; click(); });
   menu = DeepMenu({ G, play, saved, guide: () => { click(); toggleGuide(); }, account: () => { click(); openAccount(); }, click, friends: () => { click(); toggleRoom(true); }, creak: () => { wake(); tone(120 + Math.random() * 40, 70, 0.12, 0.06, 'sawtooth'); } });
   menu.show();
   DeepI18n.start(); who(); guideLabel();

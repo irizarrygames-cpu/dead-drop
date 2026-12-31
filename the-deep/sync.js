@@ -116,6 +116,7 @@ function receive(S, m, from) {
   /* the whole cave as it stands, for someone who has just arrived */
   else if (m.t === 'world' && !S.host) {
     S.seat = num(m.seat, 1, 3) | 0; S.synced = true;
+    if (m.at && [m.at.x, m.at.y, m.at.z].every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 9000)) G.camp = { x: m.at.x, y: m.at.y, z: m.at.z };
     if (G.camp) { G.p.x = G.camp.x; G.p.y = G.camp.y; G.p.z = G.camp.z + S.seat * 1.3; } else { G.p.z = 3 - S.seat * 1.5; G.p.x = -9; G.p.y = 2.2; } G.state = 'air';          /* each arrives on their own patch */
     for (const c of I.list) if (c.type === 'chest' && Array.isArray(m.open) && m.open.includes(c.id)) { c.open = 1; c.named = true; S.was.set(c.id, sig(c)); }
     for (const it of Array.isArray(m.items) ? m.items.slice(0, 200) : []) accept(S, it, from);
@@ -127,7 +128,7 @@ function receive(S, m, from) {
 function welcome(S, id) {
   let seat = S.seats.get(id);
   if (!seat) { const used = new Set(S.seats.values()); for (seat = 1; used.has(seat) && seat < 3; seat++); S.seats.set(id, seat); }
-  send(S, { t: 'world', solo: !!S.noGuide, cave: S.cave || null, seat, open: S.I.list.filter(i => i.type === 'chest' && i.open > 0).map(i => i.id), items: S.I.list.filter(i => i.type !== 'chest' && i.id !== undefined).map(i => wire(S, i)), ropes: S.G.ropes.filter(r => r.hx !== undefined), pitons: S.I.pitons }, id);
+  send(S, { t: 'world', at: S.cave && S.G.camp ? { x: S.G.camp.x, y: S.G.camp.y, z: S.G.camp.z } : null, solo: !!S.noGuide, cave: S.cave || null, seat, open: S.I.list.filter(i => i.type === 'chest' && i.open > 0).map(i => i.id), items: S.I.list.filter(i => i.type !== 'chest' && i.id !== undefined).map(i => wire(S, i)), ropes: S.G.ropes.filter(r => r.hx !== undefined), pitons: S.I.pitons }, id);
 }
 /* someone has gone: what they held drops where they were */
 function left(S, id) {
