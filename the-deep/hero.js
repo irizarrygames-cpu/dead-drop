@@ -295,63 +295,50 @@ function drawPerson(who, s, dt) {
   const sway = s.mode === 'walk' && s.k < 0.1 ? Math.sin(s.t * 0.9 + who.colour * 2) : 0;
   const chest = M(hips, ry(twist + sway * 0.05), move(0, -0.02, 0), rz(sway * 0.035));
   const hm = M(chest, move(0, 0.29, -0.012), ry(clamp(turn - twist * 0.5, -0.5, 0.5)), rx(head * 0.6), rz(Math.sin(s.t * 1.7) * 0.03 + who.bounce * 0.9), size(BIG));
-  const out = [];
-  const breath = Math.sin(s.t * 2.3 + who.colour) * (s.tired ? 0.05 : 0.018);
-  body(out, hips, chest, hm, set, fat, false, breath);
-  draw(headMesh(set), hm);
-  /* arms and legs, grown straight out of the body */
-  const J = who.j = { head: at(hm, 0, 0.3, 0), chest: at(chest, 0, 0.3, 0), hips: at(hips, 0, 0, 0), pack: at(chest, 0, 0.25, 0.2), wrists: [], ankles: [] };
+  const out = [], C = K.chimp, set_ = C.get(who.colour), BIG_ = 0.74, breath = 1 + Math.sin(s.t * 2.3 + who.colour) * (s.tired ? 0.05 : 0.018);
+  C.put(set_.hips, M(hips, size(BIG_, BIG_, BIG_))); C.put(set_.torso, M(hips, size(BIG_ * fat, BIG_, BIG_ * fat * breath)));
+  C.put(set_.chest, M(chest, size(BIG_ * fat, BIG_, BIG_ * fat * breath)));
+  const head_ = M(chest, move(0, 0.72 * BIG_, -0.22 * BIG_), ry(clamp(turn - twist * 0.5, -0.6, 0.6)), rx(head * 0.6), rz(Math.sin(s.t * 1.7) * 0.03 + who.bounce * 0.9), size(BIG_));
+  C.put(set_.head, head_);
+  const J = who.j = { head: at(head_, 0, 0.17, 0), chest: at(chest, 0, 0.36, 0), hips: at(hips, 0, 0, 0), pack: at(chest, 0, 0.3, 0.3), wrists: [], ankles: [] };
   const mitts = [];
+  const free_ = !s.grips && !s.hold && s.mode !== 'rope' && !(s.wrap > 0);
   for (let i = 0; i < 2; i++) {
     const d = i ? 1 : -1, h = hands[i];
-    let wrist = at(chest, h.p[0], h.p[1] + (s.mode === 'walk' && !s.hold ? 0.07 : 0.02), h.p[2]), fingers = dir(chest, h.f[0], h.f[1], h.f[2]), back = dir(chest, h.b[0], h.b[1], h.b[2]), curl = h.curl, pole = dir(chest, h.pole[0], h.pole[1], h.pole[2]);
-    if (s.grips) { const g = s.grips[i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; wrist = [g.cur[0] + nn[0] * 0.05, g.cur[1] - 0.07, g.cur[2] + nn[2] * 0.05]; fingers = [-nn[0] * 0.4, 1, -nn[2] * 0.4]; back = nn; curl = g.t < 1 ? 0 : 0.65; pole = [tt[0] * d + nn[0] * 0.5, -0.6, tt[2] * d + nn[2] * 0.5]; }
-    /* floppy: the hands trail after the body and swing on past, like they have no bones in them */
-    if (!s.grips && !s.hold && s.mode !== 'rope' && s.mode !== 'swim' && !s.wave) {
+    /* a chimp's shoulders are broad and its arms long, so a swinging hand is carried further out */
+    let wrist = free_ ? at(chest, d * 0.41 + (h.p[0] - d * 0.245) * 1.2, 0.44 + (h.p[1] - 0.26) * 1.15, h.p[2] * 1.2) : at(chest, h.p[0], h.p[1] + 0.02, h.p[2]);
+    let fingers = dir(chest, h.f[0], h.f[1], h.f[2]), back = dir(chest, h.b[0], h.b[1], h.b[2]), curl = h.curl, pole = dir(chest, h.pole[0], h.pole[1], h.pole[2]);
+    if (s.grips) { const g = s.grips[i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; wrist = [g.cur[0] + nn[0] * 0.08, g.cur[1] - 0.1, g.cur[2] + nn[2] * 0.08]; fingers = [-nn[0] * 0.4, 1, -nn[2] * 0.4]; back = nn; curl = g.t < 1 ? 0 : 0.65; pole = [tt[0] * d + nn[0] * 0.5, -0.6, tt[2] * d + nn[2] * 0.5]; }
+    /* floppy: the hands trail after the body and swing on past */
+    if (free_ && s.mode !== 'swim' && !s.wave) {
       const f_ = who.flop[i];
       if (!f_.p || Math.hypot(f_.p[0] - wrist[0], f_.p[1] - wrist[1], f_.p[2] - wrist[2]) > 0.9) { f_.p = wrist.slice(); f_.v = [0, 0, 0]; }
       for (let k = 0, h_ = Math.min(dt, 0.05) / 3; k < 3; k++) for (let c = 0; c < 3; c++) { f_.v[c] += ((wrist[c] - f_.p[c]) * 190 - f_.v[c] * 13) * h_; f_.p[c] += f_.v[c] * h_; }
       const off = [0, 1, 2].map(c => f_.p[c] - wrist[c]), far = Math.hypot(...off), keep = far > 0.2 ? 0.2 / far : 1;
       wrist = wrist.map((v, c) => v + off[c] * keep);
     } else who.flop[i].p = null;
-    const shoulder = at(chest, d * 0.245, 0.26, 0);
-    noodle(out, shoulder, wrist, pole, 0.108, 0.062, set.BODY, 2 + i);
-    J.wrists.push(wrist);
-    mitts.push({ wrist, fingers, back, d, curl, shaped: s.mode === 'rope' ? moves.gripGlove(0.05 / 1.42, set.BODY) : i === 1 && q.holdHand && s.hold && s.hold.grip ? moves.gripGlove(s.hold.wrap / 1.42, set.BODY) : null });
+    const shoulder = at(chest, d * 0.4, 0.44, -0.03), shaped = s.mode === 'rope' ? moves.gripGlove(0.05 / 1.42, set_.tan) : i === 1 && q.holdHand && s.hold && s.hold.grip ? moves.gripGlove(s.hold.wrap / 1.42, set_.tan) : null;
+    const [elbow, end] = moves.reach(shoulder, wrist, 0.31, 0.3, pole);
+    C.bone(set_.upper, shoulder, elbow, 0.42, [0, 0, 1], BIG_ * 0.82); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], BIG_ * 0.82);
+    J.wrists.push(end);
+    mitts.push({ wrist: end, fingers, back, d, curl, shaped });
   }
-  const boots = [];
   for (let i = 0; i < 2; i++) {
-    const d = i ? 1 : -1, hip = at(hips, d * 0.125, -0.05, 0), f = feet[i];
-    let ankle = at(base, f.p[0], f.p[1], f.p[2]), toe = dir(base, f.toe[0], f.toe[1], f.toe[2]), pole = dir(base, f.pole[0], f.pole[1], f.pole[2]);
-    if (s.mode === 'swim') { ankle = at(hips, f.p[0], f.p[1] - 0.74, f.p[2]); toe = dir(hips, f.toe[0], f.toe[1], f.toe[2]); pole = dir(hips, f.pole[0], f.pole[1], f.pole[2]); }
-    if (s.grips) { const g = s.grips[2 + i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; ankle = [g.cur[0] + nn[0] * 0.1, g.cur[1] + 0.02, g.cur[2] + nn[2] * 0.1]; toe = [-nn[0], 0, -nn[2]]; pole = [tt[0] * d * 1.4 + nn[0] * 0.5, 0.35, tt[2] * d * 1.4 + nn[2] * 0.5]; }
-    if (!s.base && !s.grips && s.mode !== 'swim') for (let n_ = 0; n_ < 2; n_++) { const p_ = probe(ankle[0], ankle[1], ankle[2]); if (p_.d >= 0.09) break; const k = 0.09 - p_.d; ankle = [ankle[0] + p_.nx * k, ankle[1] + p_.ny * k, ankle[2] + p_.nz * k]; }
-    J.ankles.push(ankle);
-    noodle(out, hip, ankle, pole, 0.15, 0.092, set.BODY, 4 + i);
-    const fw = norm(toe), side = norm(cross(fw, [0, 1, 0])), sx = Number.isFinite(side[0]) && Math.hypot(...side) > 0.5 ? side : [1, 0, 0], up = cross(sx, fw);
-    boots.push(frameOf(ankle, sx, up, [-fw[0], -fw[1], -fw[2]], 1.06));
+    const d = i ? 1 : -1, hip = at(hips, d * 0.155, -0.03, 0.035), f = feet[i];
+    let ankle = at(base, f.p[0] * 1.2, f.p[1] + 0.01, f.p[2]), toe = dir(base, f.toe[0], f.toe[1], f.toe[2]), pole = dir(base, f.pole[0], f.pole[1], f.pole[2]);
+    if (s.mode === 'swim') { ankle = at(hips, f.p[0] * 1.2, f.p[1] - 0.74, f.p[2]); toe = dir(hips, f.toe[0], f.toe[1], f.toe[2]); pole = dir(hips, f.pole[0], f.pole[1], f.pole[2]); }
+    if (s.grips) { const g = s.grips[2 + i], nn = s.normal, tt = [nn[2], 0, -nn[0]]; ankle = [g.cur[0] + nn[0] * 0.12, g.cur[1] + 0.02, g.cur[2] + nn[2] * 0.12]; toe = [-nn[0], 0, -nn[2]]; pole = [tt[0] * d * 1.4 + nn[0] * 0.5, 0.35, tt[2] * d * 1.4 + nn[2] * 0.5]; }
+    if (!s.base && !s.grips && s.mode !== 'swim') for (let n_ = 0; n_ < 2; n_++) { const p_ = probe(ankle[0], ankle[1], ankle[2]); if (p_.d >= 0.11) break; const k = 0.11 - p_.d; ankle = [ankle[0] + p_.nx * k, ankle[1] + p_.ny * k, ankle[2] + p_.nz * k]; }
+    const [knee, end] = moves.reach(hip, ankle, 0.165, 0.155, pole);
+    J.ankles.push(end);
+    C.bone(set_.thigh, hip, knee, 0.22, [0, 0, 1], BIG_); C.bone(set_.shin, knee, end, 0.2, [0, 0, 1], BIG_);
+    C.foot(set_, end, toe, s.mode === 'climb' ? [0, 1, 0] : [base[4], base[5], base[6]], BIG_);
   }
-  if (s.wrap > 0) bandage(out, at(chest, -0.23, 0.22, 0), J.wrists[0], Math.min(1, s.wrap));
-  stream(out);
-  for (const m of boots) draw(boot(), m);
-  for (const m of mitts) moves.mitt(m.wrist, m.fingers, m.back, m.d, m.curl, 1.42, set.BODY, m.shaped);
-  /* face */
-  who.blink -= dt; if (who.blink < -0.13) who.blink = 1.4 + Math.random() * 3.6;
-  const push = [Math.sin(s.face - (who.lastFace === undefined ? s.face : who.lastFace)) * 7, -vy * 0.035]; who.lastFace = s.face;
-  for (let i = 0; i < 2; i++) { who.lookV[i] += ((push[i] - who.look[i]) * 55 - who.lookV[i] * 7) * dt; who.look[i] = clamp(who.look[i] + who.lookV[i] * dt, -1, 1); }
-  const shut = who.blink < 0 ? 1 : s.tired ? 0.45 : 0, wide = q.wide;
-  /* idle eyes wander; brows lift in surprise and knot with effort */
-  const idle = s.k < 0.1 && s.mode === 'walk', gaze = idle ? [Math.sin(s.t * 0.7 + who.colour) * 0.6, Math.sin(s.t * 1.1) * 0.25] : who.look, strain = q.mouth === 'grit';
-  for (const x of [-1, 1]) {
-    const e_ = M(hm, move(x * 0.078, 0.31, -0.19), ry(x * -0.34), size(0.74 + wide * 0.14));
-    draw(eye, e_); draw(lash, M(e_, move(0, -0.002, 0))); draw(set.pupil, M(e_, move(clamp(gaze[0], -1, 1) * 0.022, clamp(gaze[1], -1, 1) * 0.026, -0.032), size(1 - wide * 0.3)));
-    if (shut > 0) draw(set.lid, M(e_, move(0, 0.095 * (1 - shut), -0.02), size(1, shut, 1)));
-    draw(set.brow, M(hm, move(x * 0.082, 0.405 + wide * 0.022 - (strain ? 0.012 : 0), -0.186), ry(x * -0.34), rz(x * (strain ? 0.34 : wide ? -0.26 : -0.08))));
-  }
-  draw(MOUTHS[q.mouth], M(hm, move(0, q.mouth === 'open' ? 0.19 : 0.202, q.mouth === 'open' ? -0.2 : -0.208)));
+  if (s.wrap > 0) { bandage(out, at(chest, -0.36, 0.4, 0), J.wrists[0], Math.min(1, s.wrap)); stream(out); }
+  for (const m of mitts) { if (m.shaped) moves.mitt(m.wrist, m.fingers, m.back, m.d, m.curl, 1.55, set_.tan, m.shaped); else C.fist(set_, m.wrist, m.fingers, m.back, m.d, BIG_ * 0.82); }
   /* a top hat, with three little lights on the band for the knocks it can still take */
   const lamps = s.lamps === undefined ? 3 : s.lamps;
-  const hat = M(hm, move(0, 0.458, 0.004), rz(-0.06 + who.bounce * 0.9 + Math.sin(s.t * 2.1) * 0.015), rx(clamp(0.07 - who.bounce * 0.7, -0.15, 0.25)));
+  const hat = M(head_, move(0, 0.47, 0.05), size(1.12), rz(-0.06 + who.bounce * 0.9 + Math.sin(s.t * 2.1) * 0.015), rx(clamp(0.07 - who.bounce * 0.7, -0.15, 0.25)));
   draw(set.hat, hat);
   const flick = lamps === 1 && Math.sin(s.t * 23) > 0.2;
   for (let i = 0; i < 3; i++) draw(i < lamps && !flick ? set.bulb : set.off, M(hat, ry((1 - i) * 0.42), move(0, 0.053, -0.19)));
@@ -372,11 +359,11 @@ function bandage(out, shoulder, wrist, done) {
   const pt = (i, edge) => { const t = i / 16, along = 1.02 - (t / turns) * 0.7 + edge * 0.075, q = t * 6.2832, rr = 0.074 + (1 - along) * 0.04 + (i % 2) * 0.002, n = [0, 1, 2].map(k => u[k] * Math.cos(q) + v[k] * Math.sin(q)); return { p: [0, 1, 2].map(k => shoulder[k] + d[k] * along + n[k] * rr), n }; };
   for (let i = 0; i < N; i++) { const A = pt(i, -0.5), B = pt(i + 1, -0.5), C = pt(i + 1, 0.5), D = pt(i, 0.5); for (const q of [A, B, C, A, C, D]) corner(out, q.p, q.n, [0.98, 0.96, 0.9], W, 0); }
 }
-/* your own round front, seen when you look down */
+/* your own front, seen when you look down */
 function drawChest(who, x, y, z, face) {
-  const set = sets[who.colour], hips = M(move(x, y - 0.05, z), ry(face), rx(-0.04), move(0, 0, 0.05), size(0.82, 0.86, 0.76)), out = [];
-  body(out, hips, hips, hips, set, 1, true, 0); stream(out);
+  const set_ = K.chimp.get(who.colour), m = M(move(x, y - 0.1, z), ry(face), rx(-0.04), move(0, 0, 0.09), size(0.52, 0.56, 0.46));
+  K.chimp.put(set_.hips, m); K.chimp.put(set_.torso, m);
 }
-return { person, drawPerson, drawChest, bandage, colours: COLOURS.map(c => c[0]) };
+return { person, drawPerson, drawChest, bandage, colours: K.chimp.colours };
 };
 })(this);

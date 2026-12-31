@@ -74,7 +74,12 @@ void main(){
     float sky=n.y*0.5+0.5, sun=max(dot(n,normalize(vec3(0.3,0.85,0.35))),0.0);
     light=vL*(mix(vec3(0.46,0.34,0.3),vec3(0.62,0.72,0.9),sky)+vec3(1.0,0.86,0.62)*smoothstep(0.0,0.9,sun)*0.62);
     /* weave on the cloth, grain on the leather, and the shark's rough hide with a wet shine */
-    if(vG<-0.5){
+    if(vG<-7.5){
+      float sun_=dot(n,normalize(vec3(-0.45,0.68,0.4))), diff=smoothstep(-0.04,0.28,sun_)*0.62+smoothstep(0.42,0.66,sun_)*0.38;
+      light=vL*(mix(vec3(0.6,0.52,0.48),vec3(0.72,0.8,0.98),sky)+vec3(0.72,0.6,0.4)*diff);
+      c=vC*(0.95+nz(vM*38.0)*0.1);
+      light+=pow(1.0-abs(dot(n,normalize(uEye-vW))),3.0)*vec3(0.5,0.42,0.3)/max(c,vec3(0.25))*0.35;
+    } else if(vG<-0.5){
       /* living skin: vL is a spot on this part of the body, so the markings stay put as it moves */
       vec3 p=vL; float kind=floor(-vG+0.5), o_shine=0.0; light=vec3(mix(vec3(0.46,0.34,0.3),vec3(0.62,0.72,0.9),sky)+vec3(1.0,0.86,0.62)*smoothstep(0.0,0.9,sun)*0.62);
       float pore=nz(p*85.0), blotch=nz(p*11.0+3.0);
@@ -473,6 +478,8 @@ function sculpt(out, field, colour, lo, hi, C, glow) {
   }
 }
 
+/* draw with the far sides only: how the black edge round a chimp is made */
+function culled(fn) { const was = gl.isEnabled(gl.CULL_FACE); gl.enable(gl.CULL_FACE); fn(); if (!was) gl.disable(gl.CULL_FACE); }
 /* which skin goes with a body colour, and painting it on to a sculpted shape */
 const kindOf = col => { const id = col.join(), i = (kit.skins || []).indexOf(id); return i >= 0 ? i + 1 : (kit.leather || []).includes(id) ? 7 : 6; };
 function hide(data, col) {
@@ -487,8 +494,8 @@ const bend = (amp, phase, big) => gl.uniform3f(solid.u('uBend'), amp, phase, big
 const queue = [];
 function carve() { const [i, k] = queue.shift(), data = rockChunk(i, k); if (data.length) world.push({ mesh: upload(data), box: boxed(data) }); }
 function build() {
-  kit = { hide, kindOf, ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrapping: it.type === 'bandage' && items.eating > 0, wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
-  kit.tint = () => hero ? hero.colours[Math.max(0, myColour())] : [1, 0.66, 0.1]; life = DeepLife(kit); moves = DeepMoves(kit); kit.free = free; kit.ident = ident; hero = DeepHero(kit, moves); gear = DeepGear(kit); kit.life = life; meP = hero.person(0); budP = hero.person(1); guideP = hero.person(1); kit.gear = gear; garden = DeepGarden(kit); kit.garden = garden; view3 = DeepView(kit);
+  kit = { culled, hide, kindOf, ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrapping: it.type === 'bandage' && items.eating > 0, wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
+  kit.tint = () => hero ? hero.colours[Math.max(0, myColour())] : [1, 0.66, 0.1]; life = DeepLife(kit); kit.chimp = DeepChimp(kit); moves = DeepMoves(kit); kit.free = free; kit.ident = ident; hero = DeepHero(kit, moves); gear = DeepGear(kit); kit.life = life; meP = hero.person(0); budP = hero.person(1); guideP = hero.person(1); kit.gear = gear; garden = DeepGarden(kit); kit.garden = garden; view3 = DeepView(kit);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
   const prop = buildProps(crystals, shrooms);

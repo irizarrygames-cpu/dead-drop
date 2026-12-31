@@ -87,20 +87,20 @@ function mittMesh(col, curl, R) {
   const lo = [-0.1, -0.13, -0.2], hi = [0.11, 0.06, 0.07]; if (R) { lo[1] = -0.13 - R * 2; lo[2] = -0.2 - R; }
   const out = []; K.sculpt(out, field, (x, y, z, n) => col.map(c => Math.min(1, c * (0.78 + 0.3 * (n[1] * 0.5 + 0.5)))), lo, hi, 0.0056); K.hide(out, col); mesh = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); }); mitts_.set(key, mesh); return mesh;
 }
-const gripGlove = (R, col) => mittMesh(col || K.tint(), 1, Math.round(R * 200) / 200 || 0.005);
+const gripGlove = (R, col) => mittMesh(col || K.chimp.byColour(K.tint()).tan, 1, Math.round(R * 200) / 200 || 0.005);
 /* put a mitt on the end of an arm */
 function mitt(wrist, fingers, back, side, curl, s, col, shaped) { draw(shaped || mittMesh(col || K.tint(), curl > 0.7 ? 1 : curl > 0.25 ? 0.5 : 0), M(frame(wrist, fingers, back), size(side < 0 ? s : -s, s, s))); }
 const ARMR = [[0, 0.08], [0.5, 0.052], [1, 0.036]], LEGR = [[0, 0.115], [0.5, 0.09], [1, 0.08]];
 function arm(shoulder, wrist, pole, fingers, back, side, curl, scale, look, shaped) {
-  const [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1, col = look ? look[0] : K.tint();
-  limb(shoulder, elbow, end, ARMR, () => col);
-  mitt(end, fingers, back, side, curl, s, col, shaped);
+  const C = K.chimp, set_ = C.byColour(look ? look[0] : K.tint()), [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1;
+  C.bone(set_.upper, shoulder, elbow, 0.42, [0, 0, 1], 0.27 * s); C.bone(set_.fore, elbow, end, 0.36, [0, 0, 1], 0.27 * s);
+  if (shaped) mitt(end, fingers, back, side, curl, s * 1.08, set_.tan, shaped); else C.fist(set_, end, fingers, back, side, 0.36 * s);
   return end;
 }
 function leg(hip, ankle, pole, toe, look) {
-  const [knee, end] = reach(hip, ankle, 0.4, 0.4, pole), col = look ? look[0] : K.tint();
-  limb(hip, knee, end, LEGR, () => col);
-  draw(K.boot(), frame(end, toe, [0, 1, 0]));
+  const C = K.chimp, set_ = C.byColour(look ? look[0] : K.tint()), [knee, end] = reach(hip, ankle, 0.4, 0.4, pole);
+  C.bone(set_.thigh, hip, knee, 0.22, [0, 0, 1], 0.5); C.bone(set_.shin, knee, end, 0.2, [0, 0, 1], 0.5);
+  C.foot(set_, end, toe, [0, 1, 0], 0.55);
 }
 
 /* ---------- which way you are going, compared with which way you face ---------- */
@@ -325,6 +325,6 @@ function climberLimbs(chest, hips) {
   }
 }
 function tookHold() { const g = wall.grabbed; wall.grabbed = false; return g; }
-return { gripGlove, mitt, arm, leg, palms, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
+return { reach, gripGlove, mitt, arm, leg, palms, update, drawArms, drawLegs, climberLimbs, gait, wall, hands, grips, tookHold };
 };
 })(this);
