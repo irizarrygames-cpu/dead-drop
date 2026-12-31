@@ -1130,7 +1130,8 @@ let leap = null, leapWait = 3;
 function drawLeaps(dt) {
   if (!leap && (leapWait -= dt) <= 0) {
     leapWait = 1.5 + Math.random() * 4; const a = Math.random() * 6.283, d = 5 + Math.random() * 12, x = G.p.x + Math.cos(a) * d, z = G.p.z + Math.sin(a) * d;
-    if (Math.abs(G.p.y - WATER) < 14 && sdf(x, WATER - 0.7, z) > 0.5 && sdf(x, WATER + 1.4, z) > 0.5) { const h = Math.random() * 6.283; leap = { x, z, t: 0, dx: Math.cos(h), dz: Math.sin(h), w: WATER, kind: Math.floor(Math.random() * life.KINDS.length) }; splashAt(x, z, 0.3); }
+    const h = Math.random() * 6.283, wet = (px, pz) => sdf(px, WATER - 0.7, pz) > 0.5 && sdf(px, WATER + 1.4, pz) > 0.5 && (!Deep.way || Deep.way.water(px, WATER - 0.5, pz) === WATER);
+    if (Math.abs(G.p.y - WATER) < 14 && wet(x, z) && wet(x + Math.cos(h) * 0.9, z + Math.sin(h) * 0.9) && wet(x + Math.cos(h) * 1.8, z + Math.sin(h) * 1.8)) { leap = { x, z, t: 0, dx: Math.cos(h), dz: Math.sin(h), w: WATER, kind: Math.floor(Math.random() * life.KINDS.length) }; splashAt(x, z, 0.3); }
   }
   if (!leap) return;
   leap.t += dt / 0.9; if (leap.t >= 1) { splashAt(leap.x + leap.dx * 1.8, leap.z + leap.dz * 1.8, 0.45); hiss(0.18, 1500, 0.14); leap = null; return; }
@@ -1144,11 +1145,11 @@ function drawFriends(dt, eye) {
   const h = items.hand; if (h && h.type === 'friend') { const c = outside ? holdSpot : lastC && overhead(lastC); if (c) spots.set(h.who, { p: c, face: G.face }); }
   for (const [id, p] of [...sync.players].sort((a, b) => (a[1].state === 'carried' ? 1 : 0) - (b[1].state === 'carried' ? 1 : 0))) {
     const lift = p.state === 'carried' && spots.get(id);
+    if (p.hn !== p.hnWas) { if (p.hnWas !== undefined && p.hn > p.hnWas && clock - (p.hootAt || -9) > 1.4) { p.hootAt = clock; if (Math.hypot(p.x - G.p.x, p.y - G.p.y, p.z - G.p.z) < 55) hootRing(p.x, p.y, p.z); } p.hnWas = p.hn; }
     if (!lift && Math.hypot(p.x - eye[0], p.z - eye[2]) > 55 || (!outside && !lift && Math.hypot(p.x - eye[0], p.y + 1.3 - eye[1], p.z - eye[2]) < 0.6)) continue;          /* never draw someone inside your own eyes */
     let who = others.get(id); if (!who || who.colour !== COLOUR(p.seat)) others.set(id, who = hero.person(COLOUR(p.seat)));
     const held = items.list.find(i => i.where === 'other' && i.held && i.by === id), T = held && DeepItems.TYPES[held.type], sp = Math.hypot(p.f, p.s), carrying = p.rope && p.rope[0] === 1;
     const wraps = held && held.type === 'bandage' && p.eating > 0; if (p.em !== p.emWas || p.emT !== p.emHeard) { if (p.em !== p.emWas || Math.abs(p.emT - p.emClock) > 0.4) p.emClock = p.emT; p.emWas = p.em; p.emHeard = p.emT; } p.emClock += dt;
-    if (p.hn !== p.hnWas) { if (p.hnWas !== undefined && p.hn > p.hnWas) hootRing(p.x, p.y, p.z); p.hnWas = p.hn; }
     const st = { pound: !!p.pound, emote: p.em ? { i: p.em - 1, t: p.emClock } : null, act: p.act ? { name: p.act, t: p.actT } : null, wrap: wraps ? p.eating / 6.5 : 0, lamps: p.lamps, x: p.x, y: p.y, z: p.z, face: p.face, t: clock + p.seat * 3, f: p.f, s: p.s, k: clamp(sp / 3.4, 0, 1), run: clamp((sp - 4.3) / 2, 0, 1), phase: p.stride, vy: p.vy, mode: p.state === 'dead' ? 'down' : p.state === 'walk' ? (p.hurt ? 'crawl' : p.slide > 0 ? 'slide' : p.crouch ? 'crouch' : 'walk') : p.state === 'carried' ? 'air' : p.state, under: p.y < WATER - 1.75, sway: Math.sin(p.stride * 1.6) * 0.8, stamina: 1, downT: p.state === 'dead' ? 3 : p.downT, grips: null, normal: null,
       hold: carrying ? { r: 0.42, over: true, charge: p.charge, eating: 0 } : held && held.type !== 'buddy' ? { wrap: T.wrap, grip: T.grip, r: T.half || T.r, big: T.weight >= 3, over: false, charge: p.charge, eating: wraps ? 0 : p.eating } : held ? { r: T.r, over: true, charge: p.charge, eating: 0 } : null };
     if (p.state === 'climb') { const g = theirGrips(p); st.grips = g.grips; st.normal = g.n; }
