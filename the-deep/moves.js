@@ -28,9 +28,9 @@ function limb(a, joint, b, radii, colour) {
     if (!side) side = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
     side = norm(sub(side, times(d, dot(side, d))));          /* carried along the limb, so it never twists */
     const up = cross(d, side), k = far[i] / total, r = along(radii, k);
-    rings.push(Array.from({ length: SIDES + 1 }, (_, j) => { const q = j / SIDES * 6.2832, n = [side[0] * Math.cos(q) + up[0] * Math.sin(q), side[1] * Math.cos(q) + up[1] * Math.sin(q), side[2] * Math.cos(q) + up[2] * Math.sin(q)]; return { p: [p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, c: colour(k, n) }; }));
+    rings.push(Array.from({ length: SIDES + 1 }, (_, j) => { const q = j / SIDES * 6.2832, n = [side[0] * Math.cos(q) + up[0] * Math.sin(q), side[1] * Math.cos(q) + up[1] * Math.sin(q), side[2] * Math.cos(q) + up[2] * Math.sin(q)]; return { p: [p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, c: colour(k, n), at: [Math.cos(q) * r + radii[0][1] * 40, far[i], Math.sin(q) * r] }; }));
   });
-  const out = [], put = v => out.push(v.p[0], v.p[1], v.p[2], v.n[0], v.n[1], v.n[2], v.c[0], v.c[1], v.c[2], ONE[0], ONE[1], ONE[2], 0);
+  const out = [], kind = K.kindOf(colour(0, [0, 1, 0])), put = v => out.push(v.p[0], v.p[1], v.p[2], v.n[0], v.n[1], v.n[2], v.c[0], v.c[1], v.c[2], v.at[0], v.at[1], v.at[2], -kind);
   for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < SIDES; j++) { const A = rings[i][j], B = rings[i][j + 1], C = rings[i + 1][j + 1], D = rings[i + 1][j]; put(A); put(B); put(C); put(A); put(C); put(D); }
   /* rounded off at both ends */
   for (const [at, ri, way] of [[path[0], 0, -1], [path[path.length - 1], rings.length - 1, 1]]) {
@@ -38,7 +38,7 @@ function limb(a, joint, b, radii, colour) {
     /* a real dome, ring by ring, so an arm seen end on is round and not a flat plate */
     let last = rings[ri];
     for (let s = 1; s <= 4; s++) {
-      const e = s / 4 * 1.5708, ce = Math.cos(e), se = Math.sin(e), next = rings[ri].map(v => ({ p: add(add(at, times(v.n, r * ce)), times(d, r * 0.85 * se)), n: norm(add(times(v.n, ce), times(d, se))), c: v.c }));
+      const e = s / 4 * 1.5708, ce = Math.cos(e), se = Math.sin(e), next = rings[ri].map(v => ({ p: add(add(at, times(v.n, r * ce)), times(d, r * 0.85 * se)), n: norm(add(times(v.n, ce), times(d, se))), c: v.c, at: [v.at[0] * ce, v.at[1] + way * r * se, v.at[2] * ce] }));
       for (let j = 0; j < SIDES; j++) { put(last[j]); put(last[j + 1]); put(next[j + 1]); put(last[j]); put(next[j + 1]); put(next[j]); }
       last = next;
     }
@@ -79,13 +79,13 @@ function mittMesh(col, curl, R) {
     for (let i = 1; i < thumb.length; i++) d = melt(d, capsule(x, y, z, [...thumb[i - 1], ...thumb[i], 0.017, 0.014]), 0.014);
     return d;
   };
-  const lo = [-0.09, -0.06, -0.18], hi = [0.105, 0.05, 0.05]; if (R) { lo[1] = -0.09 - R * 2; lo[2] = -0.14 - R; }
-  const out = []; K.sculpt(out, field, () => col, lo, hi, 0.0085); mesh = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); }); mitts_.set(key, mesh); return mesh;
+  const lo = [-0.1, -0.13, -0.2], hi = [0.11, 0.06, 0.06]; if (R) { lo[1] = -0.13 - R * 2; lo[2] = -0.2 - R; }
+  const out = []; K.sculpt(out, field, () => col, lo, hi, 0.0085); K.hide(out, col); mesh = part(o => { for (let i = 0; i < out.length; i++) o.push(out[i]); }); mitts_.set(key, mesh); return mesh;
 }
 const gripGlove = (R, col) => mittMesh(col || K.tint(), 1, Math.round(R * 200) / 200 || 0.005);
 /* put a mitt on the end of an arm */
 function mitt(wrist, fingers, back, side, curl, s, col, shaped) { draw(shaped || mittMesh(col || K.tint(), curl > 0.7 ? 1 : curl > 0.25 ? 0.5 : 0), M(frame(wrist, fingers, back), size(side < 0 ? s : -s, s, s))); }
-const ARMR = [[0, 0.07], [0.5, 0.047], [1, 0.04]], LEGR = [[0, 0.115], [0.5, 0.09], [1, 0.08]];
+const ARMR = [[0, 0.08], [0.5, 0.052], [1, 0.036]], LEGR = [[0, 0.115], [0.5, 0.09], [1, 0.08]];
 function arm(shoulder, wrist, pole, fingers, back, side, curl, scale, look, shaped) {
   const [elbow, end] = reach(shoulder, wrist, 0.33, 0.33, pole), s = scale || 1, col = look ? look[0] : K.tint();
   limb(shoulder, elbow, end, ARMR, () => col);
@@ -93,7 +93,7 @@ function arm(shoulder, wrist, pole, fingers, back, side, curl, scale, look, shap
   return end;
 }
 const feet_ = new Map();
-const footMesh = col => { let f = feet_.get(col.join()); if (!f) feet_.set(col.join(), f = part(o => ball(o, [0, -0.028, -0.05], [0.102, 0.072, 0.142], col.map(c => c * 0.82), null, 0, 18, 12))); return f; };
+const footMesh = col => { let f = feet_.get(col.join()); if (!f) feet_.set(col.join(), f = part(o => { const out = []; ball(out, [0, -0.028, -0.05], [0.102, 0.072, 0.142], col.map(c => c * 0.9), null, 0, 18, 12); for (const v of K.hide(out, col)) o.push(v); })); return f; };
 function leg(hip, ankle, pole, toe, look) {
   const [knee, end] = reach(hip, ankle, 0.4, 0.4, pole), col = look ? look[0] : K.tint();
   limb(hip, knee, end, LEGR, () => col);

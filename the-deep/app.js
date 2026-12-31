@@ -74,7 +74,22 @@ void main(){
     float sky=n.y*0.5+0.5, sun=max(dot(n,normalize(vec3(0.3,0.85,0.35))),0.0);
     light=vL*(mix(vec3(0.46,0.34,0.3),vec3(0.62,0.72,0.9),sky)+vec3(1.0,0.86,0.62)*smoothstep(0.0,0.9,sun)*0.62);
     /* weave on the cloth, grain on the leather, and the shark's rough hide with a wet shine */
-    c*=0.95+nz(vM*55.0)*0.1;
+    if(vG<-0.5){
+      /* living skin: vL is a spot on this part of the body, so the markings stay put as it moves */
+      vec3 p=vL; float kind=floor(-vG+0.5); light=vec3(mix(vec3(0.46,0.34,0.3),vec3(0.62,0.72,0.9),sky)+vec3(1.0,0.86,0.62)*smoothstep(0.0,0.9,sun)*0.62);
+      float pore=nz(p*85.0), blotch=nz(p*11.0+3.0);
+      c*=0.93+blotch*0.13+(pore-0.5)*0.12;
+      vec3 deep=c*vec3(0.74,0.52,0.46);
+      if(kind<1.5){ float w=sin(p.y*46.0+nz(p*8.0)*6.0); c=mix(c,deep,smoothstep(0.35,0.7,w)*smoothstep(0.36,0.52,nz(p*4.5+9.0))); }
+      else if(kind<2.5) c=mix(c,vec3(0.96,0.72,0.46),smoothstep(0.62,0.7,nz(p*7.0+2.0)));
+      else if(kind<3.5){ float s_=nz(p*15.0+5.0); c=mix(c,deep,smoothstep(0.62,0.68,s_)); c=mix(c,c*1.35,smoothstep(0.76,0.8,s_)); }
+      else if(kind<4.5) c=mix(c,mix(c,vec3(1.0,0.93,0.9),0.75),smoothstep(0.66,0.73,nz(p*19.0+7.0)));
+      else { float w=sin((p.y+p.x*0.6)*38.0+nz(p*7.0)*5.0); c=mix(c,mix(c,vec3(0.82,0.74,1.0),0.7),smoothstep(0.6,0.88,w)*0.8); }
+      /* freckles over the top, and a soft shine where the light catches it */
+      c=mix(c,deep*0.85,smoothstep(0.76,0.83,nz(p*34.0+4.0))*0.5);
+      vec3 half_=normalize(normalize(uEye-vW)+vec3(0.3,0.85,0.35));
+      light+=vec3(1.0,0.9,0.78)*pow(max(dot(n,half_),0.0),22.0)*(0.1+pore*0.16);
+    } else c*=0.95+nz(vM*55.0)*0.1;
     if(uBend.z>0.5){ c*=0.9+nz(vM*23.0)*0.2; vec3 v_=normalize(uEye-vW); light+=vec3(0.5,0.7,0.85)*pow(max(dot(n,normalize(v_+vec3(0.2,0.9,0.3))),0.0),28.0)*0.9; }
   }
   /* the lamp on your helmet lights what is near */
@@ -85,10 +100,10 @@ void main(){
   if(vW.y<uSea){ float a=sin(vW.x*2.1+uTime*1.3+sin(vW.z*1.7+uTime*0.7)*1.4), b=sin(vW.z*2.4-uTime*1.1+sin(vW.x*1.3-uTime*0.9)*1.4); float web=pow(1.0-abs(a+b)*0.5,7.0); light+=vec3(0.35,0.75,0.8)*web*max(n.y,0.15)*smoothstep(-9.0,-0.3,vW.y-uSea)*0.75; }
   vec3 col=c*light;
   float rim=pow(1.0-max(dot(n,normalize(uEye-vW)),0.0),3.0); col+=rim*(uBaked>0.5?0.05:0.22)*vec3(0.75,0.85,1.0);
-  col=mix(col,vC*1.25,clamp(vG,0.0,1.0));
+  col=mix(col,vC*1.25,clamp(vG,0.0,1.0)); float glow_=max(vG,0.0);
   float d=length(vW-uEye);
-  if(uUnder>0.5){ vec3 sea=mix(vec3(0.015,0.13,0.2),vec3(0.08,0.46,0.52),smoothstep(-9.0,0.0,uEye.y-uSea)); col*=vec3(0.82,1.0,1.04); col=mix(col,sea,clamp(1.0-exp(-d*0.052),0.0,0.95)*(1.0-vG*0.5)); }
-  else { vec3 haze=mix(vec3(0.43,0.38,0.6),vec3(0.86,0.74,0.72),smoothstep(-4.0,16.0,vW.y-uSea)); col=mix(col,haze,clamp(1.0-exp(-pow(d*0.0105,1.6)),0.0,0.8)*(1.0-vG*0.6)); }
+  if(uUnder>0.5){ vec3 sea=mix(vec3(0.015,0.13,0.2),vec3(0.08,0.46,0.52),smoothstep(-9.0,0.0,uEye.y-uSea)); col*=vec3(0.82,1.0,1.04); col=mix(col,sea,clamp(1.0-exp(-d*0.052),0.0,0.95)*(1.0-glow_*0.5)); }
+  else { vec3 haze=mix(vec3(0.43,0.38,0.6),vec3(0.86,0.74,0.72),smoothstep(-4.0,16.0,vW.y-uSea)); col=mix(col,haze,clamp(1.0-exp(-pow(d*0.0105,1.6)),0.0,0.8)*(1.0-glow_*0.6)); }
   col=col/(1.0+max(col-0.66,0.0)*0.85);          /* bright places roll off softly */
   float lum=dot(col,vec3(0.3,0.6,0.1)); col=mix(vec3(lum),col,1.22);
   o=vec4(pow(col,vec3(0.9)),1.0); }`);
@@ -450,13 +465,21 @@ function sculpt(out, field, colour, lo, hi, C, glow) {
   }
 }
 
+/* which skin goes with a body colour, and painting it on to a sculpted shape */
+const kindOf = col => Math.max(0, (kit.skins || []).indexOf(col.join())) + 1;
+function hide(data, col) {
+  const kind = kindOf(col);
+  for (let i = 0; i < data.length; i += 13) { data[i + 9] = data[i]; data[i + 10] = data[i + 1]; data[i + 11] = data[i + 2]; data[i + 12] = -kind; }
+  return data;
+}
+
 /* ---------- the cave, built once ---------- */
-let world, props, plants, sheet, light_, cascade, shafts, life, moves, fallAt, hero, gear, view3, garden;
+let kit, world, props, plants, sheet, light_, cascade, shafts, life, moves, fallAt, hero, gear, view3, garden;
 const bend = (amp, phase, big) => gl.uniform3f(solid.u('uBend'), amp, phase, big || 0);
 const queue = [];
 function carve() { const [i, k] = queue.shift(), data = rockChunk(i, k); if (data.length) world.push({ mesh: upload(data), box: boxed(data) }); }
 function build() {
-  const kit = { ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrapping: it.type === 'bandage' && items.eating > 0, wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
+  kit = { hide, kindOf, ownBody: () => ownBody(), looking: () => cam.pitch, ropePoint: (g, l) => Deep.ropePoint(g, l), sculpt, SKY, action: () => action, draw, stream, ball, tube, tri, corner, part, upload, draw, M, size, move, rx, ry, rz, norm, cross, sub, probe, sdf, cast, noise, hash, clamp, mix, smooth, sea: () => WATER, rockColour, lightIn, uploadPlants, strip, Items: DeepItems, hold: () => { const it = items.hand; if (!it) return null; const T = DeepItems.TYPES[it.type]; return { wrapping: it.type === 'bandage' && items.eating > 0, wrap: T.wrap, mine: T.mine, grip: T.grip, r: T.half || T.r, big: T.weight >= 3 && it.type !== 'buddy' && it.type !== 'friend', over: it.type === 'buddy' || it.type === 'friend', charge: items.charge, eating: items.eating }; }, get G() { return G; } };
   kit.tint = () => hero ? hero.colours[Math.max(0, myColour())] : [1, 0.66, 0.1]; life = DeepLife(kit); moves = DeepMoves(kit); kit.free = free; kit.ident = ident; hero = DeepHero(kit, moves); gear = DeepGear(kit); kit.life = life; meP = hero.person(0); budP = hero.person(1); guideP = hero.person(1); kit.gear = gear; garden = DeepGarden(kit); kit.garden = garden; view3 = DeepView(kit);
   const crystals = crystalSpots(), shrooms = mushroomSpots();
   GLOWS.push({ p: [-13.6, (onFloor(-15, 6, 8) || 1) + 0.7, 6.4], c: [0.5, 0.24, 0.08], r: 6 });
