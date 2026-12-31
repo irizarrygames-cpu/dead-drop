@@ -85,8 +85,8 @@ function targets(s) {
     }
     if (run > 0.5) q.mouth = 'open';
   } else if (s.mode === 'crawl') {          /* hurt: dragging yourself along on your hands and knees */
-    q.hipY = 0.36 + Math.sin(t * 2.6) * 0.012; q.lean = -1.3; q.head = 1.05; q.roll = sn * 0.14 * k; q.mouth = 'grit'; q.wide = 0.3;
-    for (let i = 0; i < 2; i++) { const d = i ? 1 : -1, g = sn * d * k; H[i] = { p: [d * 0.27, 0.46 + g * 0.2, -0.34 + Math.max(0, c * d) * 0.1 * k], f: [-d * 0.12, 1, 0], b: [0, 0, 1], curl: 0.2, pole: [d, -0.4, 0.6] }; F[i].p = [d * 0.19, 0.09, 0.5 - g * 0.16]; F[i].toe = [d * 0.2, -0.5, 1]; F[i].pole = [d * 0.2, -1, -0.5]; }
+    q.hipY = 0.52 + Math.sin(t * 2.6) * 0.012; q.lean = -1.3; q.head = 1.05; q.roll = sn * 0.14 * k; q.mouth = 'grit'; q.wide = 0.3;
+    for (let i = 0; i < 2; i++) { const d = i ? 1 : -1, g = sn * d * k; H[i] = { p: [d * 0.27, 0.46 + g * 0.2, -0.34 + Math.max(0, c * d) * 0.1 * k], f: [-d * 0.12, 1, 0], b: [0, 0, 1], curl: 0.2, pole: [d, -0.4, 0.6] }; F[i].p = [d * 0.19, 0.06, 0.22 - g * 0.14]; F[i].toe = [d * 0.2, -0.5, 1]; F[i].pole = [d * 0.2, -1, -0.5]; }
   } else if (s.mode === 'slide') {
     q.hipY = 0.3; q.lean = 0.75; q.head = -0.6; q.mouth = 'open'; q.wide = 0.4;
     F[0].p = [-0.14, 0.16, -0.66]; F[1].p = [0.2, 0.12, -0.35]; F[0].pole = [-0.2, 1, -0.4]; F[1].pole = [0.4, 1, -0.3];
@@ -111,7 +111,7 @@ function targets(s) {
     if (!going) { q.lean = -0.14; q.lift = 0.05; for (let i = 0; i < 2; i++) { const d = i ? 1 : -1, b = a * 1.3 + i * 3.14; H[i] = { p: [d * (0.55 + Math.cos(b) * 0.14), -0.03 + Math.sin(b * 2) * 0.03, -0.14 + Math.sin(b) * 0.17], f: [d * 0.5, 0, -1], b: [0, 1, 0], curl: 0.1, pole: [d * 0.4, -1, 0.4] }; F[i].p = [d * 0.22 + Math.sin(b) * 0.1, 0.24 + Math.cos(b) * 0.13, Math.sin(b * 1.0) * 0.2]; F[i].toe = [0, -0.7, -1]; } }
     else {
       const crawl = !s.under && flat > 3.3, u = ((a * 0.72) / 6.2832 % 1 + 1) % 1;
-      q.lean = -1.38; q.lay = 0; q.head = 1.05; q.lift = 0.35; q.mouth = s.under ? 'grit' : 'open';
+      const dive = s.under ? clamp(Math.atan2(s.vy || 0, Math.max(flat, 1)), -0.9, 0.9) : 0; q.lean = -1.38 + dive; q.lay = 0; q.head = 1.05 - dive * 0.6; q.lift = 0.35; q.mouth = s.under ? 'grit' : 'open';
       for (let i = 0; i < 2; i++) {
         const d = i ? 1 : -1;
         if (crawl) { const th = a * 0.55 + i * Math.PI; H[i] = { p: [d * (0.3 + Math.max(0, -Math.sin(th)) * 0.2), 0.05 + Math.cos(th) * 0.55, -0.1 - Math.sin(th) * 0.33], f: [0, Math.cos(th), -Math.sin(th) - 0.2], b: [0, 0, 1], curl: 0.1, pole: [d, 0, 0.8] }; q.roll = Math.sin(a * 0.55) * 0.3; q.turn = Math.max(0, Math.sin(a * 0.55)) * 0.7; }
@@ -121,7 +121,7 @@ function targets(s) {
       }
     }
   }
-  if (s.wave) { H[1] = { p: [0.56, 0.56 + Math.sin(t * 9) * 0.04, -0.06], f: [Math.sin(t * 9) * 0.5, 1, 0], b: [0, 0, 1], curl: 0, pole: [1, -0.6, 0.3] }; q.turn = 0; }
+  if (s.wave) { const w = Math.sin(t * 8); q.roll += w * 0.04; H[1] = { p: [0.54 + w * 0.22, 0.6 - Math.abs(w) * 0.07, -0.08], f: [w * 0.8, 1, 0], b: [0, 0, 1], curl: 0, pole: [1, -0.6, 0.3] }; q.turn = 0; }
   if (s.cheer) { for (let i = 0; i < 2; i++) { const d = i ? 1 : -1; H[i] = { p: [d * (0.4 + Math.sin(t * 13) * 0.08 * d), 0.72, -0.05], f: [0, 1, 0], b: [0, 0, 1], curl: 0, pole: [d, -0.3, 0.3] }; } q.mouth = 'open'; }
   /* carrying: one hand for a small thing, both arms for a big one */
   if (s.hold) {
@@ -132,7 +132,7 @@ function targets(s) {
       const ch = s.hold.charge, eat = s.hold.eating;
       const g = s.hold.grip;
       H[1] = { p: [mix(0.27, 0.42, ch), mix(g === 'hang' ? 0.14 : 0.08, 0.55, ch), mix(-0.36, 0.18, ch)], f: [0, ch, -1 + ch], b: g === 'hang' ? [0, 1, 0] : [1, -0.25, 0], curl: g === 'cup' ? 0.45 : 1, pole: [1, -0.6, 0.4] };
-      if (eat) { H[1].p = [0.1, 0.56 + Math.sin(t * 17) * 0.025, -0.4]; H[1].f = [-0.7, 0.4, -0.45]; q.mouth = Math.sin(t * 17) > 0 ? 'open' : 'smile'; }
+      if (eat) { H[1].p = [0.09, 0.29 + Math.max(0, Math.sin(t * 9)) * 0.08, -0.62]; H[1].pole = [1, -1, 0.2]; q.head += Math.sin(t * 18) * 0.14; H[1].f = [-0.7, 0.4, -0.45]; q.mouth = Math.sin(t * 17) > 0 ? 'open' : 'smile'; }
       q.holdHand = 1;
     }
   }
@@ -259,7 +259,7 @@ const LASTS = { pick: 0.45, stow: 0.4, drop: 0.3, strike: 0.6, hammer: 0.75, tos
 function using(s, q, t) {
   const H = q.hands, set_ = (i, p, f, curl) => { H[i] = { p, f: f || [0, 0, -1], b: [0, 1, 0], curl: curl === undefined ? 0.6 : curl, pole: [i ? 1 : -1, -0.5, 0.5] }; };
   if (s.wrap > 0) {          /* one arm held out, the other winding round and round it */
-    const a = s.wrap * 40; set_(0, [-0.16, 0.16, -0.5], [0.6, 0, -1], 0.2); set_(1, [-0.14 + Math.cos(a) * 0.04, 0.16 + Math.sin(a) * 0.17, -0.38 + Math.cos(a) * 0.14], [-1, 0, -0.3], 0.8); q.head += 0.2; q.mouth = 'grit'; q.holdHand = 1; return;
+    const a = s.wrap * 40; set_(0, [-0.3, 0.26, -0.56], [0.6, 0, -1], 0.2); set_(1, [-0.24 + Math.cos(a) * 0.04, 0.26 + Math.sin(a) * 0.17, -0.44 + Math.cos(a) * 0.14], [-1, 0, -0.3], 0.8); q.head += 0.2; q.mouth = 'grit'; q.holdHand = 1; return;
   }
   const a = s.act, long = a && LASTS[a.name]; if (!long || a.t >= long) return;
   const u = a.t / long, w = Math.sin(u * Math.PI);
@@ -473,7 +473,7 @@ function drawPerson(who, s, dt) {
   const stretch = clamp((s.mode === 'air' ? Math.min(Math.abs(s.vy || 0), 14) * 0.012 : 0) + who.bounce + (s.mode === 'walk' ? Math.abs(Math.cos(s.phase)) * 0.045 * s.k - 0.022 * s.k : Math.sin(s.t * 2.2) * 0.012), -0.18, 0.18), fat = 1 - stretch * 0.55;
   const lying = clamp(-lean / 1.38, 0, 1);
   const shove = s.base || s.grips ? [0, 0, 0] : who.push;
-  const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.42 + lift + (s.mode === 'swim' ? lying * 0.05 - 0.06 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.54 : 0));
+  const base = s.base || M(move(s.x + shove[0], s.y + shove[1] + Math.sin(clamp(lay, 0, 1.5708)) * 0.22 + lift + (s.mode === 'swim' ? lying * 0.05 - 0.06 : 0), s.z), ry(s.face), rx(lay), move(0, s.mode === 'down' ? lay * 0.12 : 0, s.mode === 'rope' ? 0.54 : 0));
   const hips = M(base, move(0, hipY * (s.mode === 'swim' || s.base ? 1 : 0.6) * (1 + stretch), s.mode === 'swim' ? lying * 0.3 : 0), rx(lean), rz(roll), size(1, 1 + stretch, 1));
   const sway = s.mode === 'walk' && s.k < 0.1 ? Math.sin(s.t * 0.9 + who.colour * 2) : 0;
   const chest = M(hips, ry(twist + sway * 0.05), move(0, -0.02, 0), rz(sway * 0.035));
