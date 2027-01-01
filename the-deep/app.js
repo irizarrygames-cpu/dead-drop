@@ -779,7 +779,12 @@ function effects(dt) {
     if (e === 'crumble') { hiss(0.7, 500, 0.5); tone(120, 45, 0.3, 0.3, 'square'); for (let i = 0; i < 12; i++) spawn('dust', p.x + Math.cos(i) * 0.7, p.y, p.z + Math.sin(i) * 0.7, Math.cos(i), 0.4, Math.sin(i), 0.12, 0.6); }
     if (e === 'camp') { say('CAMP REACHED  ·  ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0')); tone(440, 880, 0.3, 0.2, 'triangle'); tone(660, 1320, 0.3, 0.14, 'triangle', 0.16); }
     if (e === 'won') { for (let i = 0; i < 260; i++) { const a = Math.random() * 6.283, r = Math.random() * 3.2; spawn('con' + (i % 4), p.x + Math.cos(a) * 0.4, p.y + 1.6, p.z + Math.sin(a) * 0.4, Math.cos(a) * r, 3 + Math.random() * 6, Math.sin(a) * r, 0.045 + Math.random() * 0.035, 2 + Math.random() * 1.6); } monkeySound('ooh'); }
-    if (e === 'won') { if (document.exitPointerLock) document.exitPointerLock(); document.getElementById('dagain').hidden = !!(sync && !sync.host); document.getElementById('dtime').textContent = 'You reached the gold in ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0') + '.'; document.getElementById('done').hidden = false; for (const [i, f] of [523, 659, 784, 1046].entries()) tone(f, f * 1.5, 0.35, 0.2, 'triangle', i * 0.13); }
+    if (e === 'dead' && Deep.way) {          /* a life gone: kept at once, so leaving and coming back does not give it back */
+      const s = saved(); if (s && s.seed === Deep.way.seed && G.lives > 0 && !(sync && !sync.host)) { s.lives = G.lives; DeepSave.store(s); }
+      if (G.lives > 0) { say(G.lives === 1 ? 'LAST LIFE!' : '2 LIVES LEFT'); sayT = 3.2; } }
+    if (e === 'respawn' && Deep.way) { say(G.lives === 1 ? 'LAST LIFE!' : '2 LIVES LEFT'); sayT = 2.6; }
+    if (e === 'over') { if (!(sync && !sync.host)) finished(); if (document.exitPointerLock) document.exitPointerLock(); const d = document.getElementById('done'); d.querySelector('b').textContent = 'GAME OVER'; document.getElementById('dtime').textContent = 'All three lives are gone'; document.getElementById('dstay').hidden = true; document.getElementById('dagain').hidden = !!sync; d.hidden = false; }
+    if (e === 'won') { document.querySelector('#done b').textContent = 'YOU MADE IT DOWN'; document.getElementById('dstay').hidden = false; if (document.exitPointerLock) document.exitPointerLock(); document.getElementById('dagain').hidden = !!(sync && !sync.host); document.getElementById('dtime').textContent = 'You reached the gold in ' + Math.floor(climbTime / 60) + ':' + String(Math.floor(climbTime % 60)).padStart(2, '0') + '.'; document.getElementById('done').hidden = false; for (const [i, f] of [523, 659, 784, 1046].entries()) tone(f, f * 1.5, 0.35, 0.2, 'triangle', i * 0.13); }
     if (e === 'respawn') { cam.yaw = 2.6; cam.pitch = -0.05; say('TRY AGAIN'); tone(330, 660, 0.3, 0.2, 'triangle'); }
     if (e === 'tumble') { say('OOF!'); tone(160, 50, 0.4, 0.35, 'square'); hiss(0.5, 400, 0.5); }
     if (e === 'slide') hiss(0.6, 700, 0.3);
@@ -1065,7 +1070,7 @@ function hud() {
   if (sayT <= 0 && document.getElementById('say').textContent) document.getElementById('say').textContent = '';
   missionPanel();
   marks();
-  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m' + (guide ? '<small>guide ' + Math.round(Math.hypot(guide.x - G.p.x, guide.y - G.p.y, guide.z - G.p.z)) + ' m away' + (G.tank ? ' · air tank' : '') + (G.fins ? ' · fins' : '') + '</small>' : ''); if (dp._k !== t) dp.innerHTML = dp._k = t; }
+  const dp = document.getElementById('depth'); dp.hidden = !Deep.way; if (Deep.way) { const t = '▼ ' + DeepDescent.depth(G.p) + ' m<u>' + '♥'.repeat(Math.max(0, G.lives)) + '<s>' + '♥'.repeat(Math.max(0, 3 - G.lives)) + '</s></u>' + (guide ? '<small>guide ' + Math.round(Math.hypot(guide.x - G.p.x, guide.y - G.p.y, guide.z - G.p.z)) + ' m away' + (G.tank ? ' · air tank' : '') + (G.fins ? ' · fins' : '') + '</small>' : ''); if (dp._k !== t) dp.innerHTML = dp._k = t; }
   gear.hud(items, 1 / 60, document.body.classList.contains('touch'));
 }
 /* the waterfall's spray, specks in the water, and the noise of a hand taking hold */
@@ -1505,7 +1510,7 @@ function setCave(seed, from) {
   const fresh = DeepItems.create(way ? supplies(way) : undefined); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy') || null;
   if (way && from) {          /* back where you left off */
     Object.assign(G.p, from.at); G.wake = { x: from.at.x, y: from.at.y, z: from.at.z }; G.camp = from.camp;          /* (nothing drops on you as you pick up where you left off) */
-    G.lamps = from.lamps; from.hand = from.hand === 'bandage' ? from.hand : null; from.pack = from.pack.map(t => (t === 'bandage' ? t : null));          /* (only bandages carry over) */ climbTime = from.time;
+    G.lamps = from.lamps; G.lives = from.lives || 3; from.hand = from.hand === 'bandage' ? from.hand : null; from.pack = from.pack.map(t => (t === 'bandage' ? t : null));          /* (only bandages carry over) */ climbTime = from.time;
     let more = 0; const thing = (type, where) => { const it = DeepItems.make(type, from.at.x, from.at.y + 0.5, from.at.z); it.where = where; it.id = 'r' + more++; items.list.push(it); return it; };
     for (const type of [from.hand, ...from.pack]) { const i = type ? items.list.findIndex(q => q.type === type && q.where === 'world' && type !== 'buddy') : -1; if (i >= 0) items.list[i].where = 'used'; }
     if (from.hand) items.hand = thing(from.hand, 'hand');

@@ -145,8 +145,9 @@ function unstick(p, v, r, tall) {
   }
   return on;
 }
+const LIVES = 3;          /* in the caves you may die this many times, friends or no friends */
 function create(camp) {
-  return {
+  return { lives: LIVES,
     camp: way ? (camp || way.start) : null, far: 0, won: false,
     p: way ? Object.assign({}, camp || way.start) : { x: -9, y: 2.2, z: 3 }, v: { x: 0, y: 0, z: 0 }, state: 'air', face: -Math.PI / 2, stamina: 1, breath: 1, stride: 0, t: 0,
     jumpWas: false, grabWas: false, noGrab: 0, wall: null, hurt: false, lamps: 3, bleed: 0, lair: null, ropes: way ? way.ropes.map(r => Object.assign({}, r)) : [Object.assign({}, ROPE)].concat(vines()), rope: { at: 0, len: ROPE.len - 1, dx: 0, dy: -1, dz: 0, vx: 0, vz: 0 },
@@ -343,7 +344,7 @@ function descend(G) {
   else if (way.deadly(p.x, p.y, p.z)) { const q = way.roomAt(p.x, p.y, p.z); G.events.push(q.hazard.kind === 'lava' ? 'burnt' : 'spiked'); die(G); }
 }
 /* one bite is the end of you */
-function die(G) { if (G.state === 'dead') return; G.hurt = false; G.state = 'dead'; G.deadT = 3.4; G.stamina = 0; G.v.x *= 0.2; G.v.z *= 0.2; G.v.y = -0.4; G.events.push('chomp'); G.events.push('dead'); }
+function die(G) { if (G.state === 'dead') return; if (way) G.lives = Math.max(0, (G.lives === undefined ? LIVES : G.lives) - 1);          /* (the sandbox does not count) */ G.hurt = false; G.state = 'dead'; G.deadT = 3.4; G.stamina = 0; G.v.x *= 0.2; G.v.z *= 0.2; G.v.y = -0.4; G.events.push('chomp'); G.events.push('dead'); }
 /* giant bouncy mushrooms: a few on the floor of every cavern (and by the camp in the sandbox). They are not rock, so
    nothing can be blocked by one: you only meet the cap when you come down on it */
 const SANDY = [];
@@ -384,7 +385,8 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   if (G.bitten) { G.bitten = null; if (G.state !== 'dead') die(G); }
   if (G.state === 'dead') {          /* you drift down, then wake up back at camp */
     G.deadT -= dt; const k = Math.exp(-3 * dt); v.x *= k; v.z *= k; v.y += (-0.7 - v.y) * (1 - Math.exp(-2 * dt)); p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt; collide(G);
-    if (G.deadT <= 0) { const n = create(G.camp); Object.assign(p, n.p); v.x = v.y = v.z = 0; G.state = 'air'; G.stamina = 1; G.breath = 1; G.gasp = false; G.lamps = 3; G.events.push('respawn'); }
+    if (G.deadT <= 0 && way && G.lives <= 0) { if (!G.over) { G.over = true; G.events.push('over'); } }          /* no lives left: that was the climb */
+    else if (G.deadT <= 0) { const n = create(G.camp); Object.assign(p, n.p); v.x = v.y = v.z = 0; G.state = 'air'; G.stamina = 1; G.breath = 1; G.gasp = false; G.lamps = 3; G.events.push('respawn'); }
     return;
   }
 

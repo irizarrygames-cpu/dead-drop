@@ -205,3 +205,7 @@ input,textarea{cursor:text}
 #mtop{pointer-events:auto}
 /* pockets can be clicked with the mouse too */
 #slots div{pointer-events:auto}
+#depth u{display:block;text-decoration:none;color:#ff5a6e;font-size:20px;line-height:1.1;letter-spacing:2px}#depth u s{text-decoration:none;color:#3b2012}
+/* the mission card: small, out of the way */
+#mission{padding:5px 9px;max-width:min(215px,52vw);font-size:12px;border-width:2px}#mission b{font-size:11px;margin-bottom:2px}#mission p{margin:0;padding-left:12px}#mission small{margin-top:2px;font-size:10px}
+@media (pointer:coarse){#mission{font-size:10px;max-width:40vw;padding:4px 7px}#mission b{font-size:10px}}

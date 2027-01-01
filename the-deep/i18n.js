@@ -5,6 +5,12 @@
 (function (root) {
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const TEXT = `
+GAME OVER|游戏结束|खेल खत्म|FIN DEL JUEGO|PARTIE TERMINÉE|انتهت اللعبة|খেলা শেষ|FIM DE JOGO
+All three lives are gone|三条命都用完了|तीनों जीवन खत्म|Has perdido las tres vidas|Les trois vies sont perdues|انتهت الأرواح الثلاثة|তিনটি জীবনই শেষ|As três vidas acabaram
+LAST LIFE!|最后一条命！|आखिरी जीवन!|¡ÚLTIMA VIDA!|DERNIÈRE VIE !|آخر روح!|শেষ জীবন!|ÚLTIMA VIDA!
+2 LIVES LEFT|还剩 2 条命|2 जीवन बाकी|QUEDAN 2 VIDAS|IL RESTE 2 VIES|بقيت روحان|২টি জীবন বাকি|RESTAM 2 VIDAS
+LIVES|生命|जीवन|VIDAS|VIES|الأرواح|জীবন|VIDAS
+three to a climb, then it is over|每次下降三条命，用完就结束|हर उतराई में तीन, फिर खत्म|tres por descenso, luego se acabó|trois par descente, puis c'est fini|ثلاثة لكل نزول ثم تنتهي|প্রতি অভিযানে তিনটি, তারপর শেষ|três por descida, depois acabou
 THIS WAY|走这边|इधर|POR AQUÍ|PAR ICI|من هنا|এদিকে|POR AQUI
 DIVE: hold C|下潜：按住 C|गोता: C दबाए रखें|BUCEA: mantén C|PLONGEZ : maintenez C|اغطس: اضغط مطولاً C|ডুব দিন: C ধরে রাখুন|MERGULHE: segure C
 DIVE: hold DIVE|下潜：按住 DIVE|गोता: DIVE दबाए रखें|BUCEA: mantén DIVE|PLONGEZ : maintenez DIVE|اغطس: اضغط مطولاً DIVE|ডুব দিন: DIVE ধরে রাখুন|MERGULHE: segure DIVE
