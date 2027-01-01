@@ -125,7 +125,7 @@ function toCamp(G) {
 }
 function hurt(G, from) {
   if (G.hurtT > 0 || G.won) return;
-  if (from !== undefined && Math.abs(G.x - G.camp.x) < 120 && Math.abs(G.y - G.camp.y) < 60) return;          /* (nothing can hurt you by your campfire) */
+  if (from !== undefined && Math.abs(G.x - G.camp.x) < 120 && Math.abs(G.y - G.camp.y) < 60 && !G.foes.some(f => f.kind === 'king' && !f.gone && f.hp < f.max)) return;          /* (not once you have picked a fight with the king) */          /* (nothing can hurt you by your campfire) */
   G.hearts--; G.hurtT = 1.3; G.events.push('hurt');
   if (G.hearts <= 0) {
     G.hearts = HEARTS; toCamp(G); G.events.push('down');
@@ -223,7 +223,7 @@ function move(G, inp, dt, jumpHit, dashHit, atkHit, hookHit) {
 function swing(G, inp, dt, jumpHit) {
   const s = G.vine, v = s.v, L = G.L, dx = Math.abs(inp.x || 0) > 0.3 ? Math.sign(inp.x) : 0;
   s.w += (-1750 / s.r * Math.sin(v.a) + dx * 3.4 * Math.cos(v.a)) * dt; s.w *= Math.exp(-0.25 * dt);
-  v.a += s.w * dt; if (Math.abs(v.a) > 1.35) { v.a = Math.sign(v.a) * 1.35; s.w = 0; }
+  s.s = s.w; v.a += s.w * dt; if (Math.abs(v.a) > 1.35) { v.a = Math.sign(v.a) * 1.35; s.w = 0; }
   if (Math.abs(inp.y || 0) > 0.5) s.r = clamp(s.r + Math.sign(inp.y) * 130 * dt, 60, v.len);
   const x = v.x + Math.sin(v.a) * s.r, y = v.y + Math.cos(v.a) * s.r + 22, tang = s.w * s.r;
   if (blocked(L, x, y)) { v.a -= s.w * dt; s.w *= -0.35; } else { G.vx = Math.cos(v.a) * tang; G.vy = -Math.sin(v.a) * tang; G.x = x; G.y = y; }
@@ -275,7 +275,7 @@ function foesStep(G, dt) {
       f.onFloor = by > 0 || hits(L, f.x, f.y + 1.5, f.hw, f.hh); if (by) f.vy = 0;
       if (f.onFloor && (f.mode === 'idle' || f.mode === 'wind' || f.mode === 'hurt' || f.mode === 'rest')) f.vx *= Math.exp(-14 * dt);
     }
-    if (f.kind !== 'king' && Math.abs(f.x - G.camp.x) < 150 && Math.abs(f.y - G.camp.y) < 90) { f.dir = f.x < G.camp.x ? -1 : 1; f.x = G.camp.x + f.dir * 150; if (f.mode !== 'hurt') { f.mode = 'idle'; f.t = Math.max(f.t, 1); f.vx = f.dir * 40; } }          /* (baddies keep away from campfires) */
+    if (f.kind !== 'king' && Math.abs(f.x - G.camp.x) < 150 && Math.abs(f.y - G.camp.y) < 90) { f.dir = f.x < G.camp.x ? -1 : 1; moveX(L, f, f.dir * 130 * dt, f.hw, f.hh);          /* (they back away, through no walls) */ if (f.mode !== 'hurt') { f.mode = 'idle'; f.t = Math.max(f.t, 1); f.vx = f.dir * 40; } }          /* (baddies keep away from campfires) */
     if (!f.dead && f.hurtless !== true && G.hurtT <= 0 && Math.abs(G.x - f.x) < f.hw + HW - 3 && G.y > f.y - f.hh + 4 && G.y - HH < f.y - 3 && !(G.atk && G.atk.dir === 'down' && G.y < f.y - f.hh / 2)) hurt(G, f.x);
   }
 }
@@ -321,7 +321,7 @@ function flyer(G, f, dt, dx, dy, d) {
 function king(G, f, dx, dy) {
   if (f.mode === 'idle') {
     f.dir = Math.sign(dx) || f.dir;
-    if (G.y <= Y(93) + 4 && G.x > 14 * T && Math.abs(dx) < 820 && f.t <= 0) {
+    if (G.y <= Y(93) + 4 && (G.x > 14 * T || f.hp < f.max) && Math.abs(dx) < 820 && f.t <= 0) {
       const angry = f.hp <= f.max / 2; f.n = (f.n || 0) + 1;
       f.mode = f.n % 3 === 0 ? 'gulp' : 'wind'; f.t = angry ? 0.5 : 0.75; G.events.push('growl');
     }
