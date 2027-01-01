@@ -835,7 +835,8 @@ function inkIt() {
 const smooth01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 /* ---------- drawing ---------- */
 let sharp = 1, slow = 0, quick = 0, wasDt = 0;
-function resize() { const r = Math.min(window.devicePixelRatio || 1, Deep.way ? 1 : 1.25), k = Math.min(1, (Deep.way ? 1366 : 1600) / Math.max(innerWidth * r, 1)) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
+/* draw at the screen's own sharpness, up to about a full HD picture's worth of pixels (2.3 million) */
+function resize() { const r = Math.min(window.devicePixelRatio || 1, 2), k = Math.min(1, Math.sqrt(2300000 / Math.max(innerWidth * innerHeight * r * r, 1))) * sharp, w = Math.round(innerWidth * r * k), h = Math.round(innerHeight * r * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 let bendy = null;
 function stream(data) {
   if (!bendy) { bendy = upload(data); bendy.buf = null; gl.bindVertexArray(bendy.vao); bendy.buf = gl.getVertexAttrib(0, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); }
@@ -1518,10 +1519,10 @@ function frame(dt) {
 }
 let last = 0, running = true;
 function loop(t) { if (!running) return; requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
-  /* a slower device draws a slightly softer picture rather than stuttering */
-  const dragging = dt > 0.021 && wasDt > 0.021; wasDt = dt;
-  if (dragging) { slow += dt; quick = 0; } else if (dt < 0.019) { quick += dt; slow = Math.max(0, slow - dt); }
-  if (slow > 0.5) { sharp = Math.max(0.5, sharp - 0.16); slow = 0; } if (quick > 6) { sharp = Math.min(1, sharp + 0.08); quick = 0; } frame(dt); }
+  /* only a device that is really struggling (under 30 frames a second) draws a slightly softer picture */
+  const dragging = dt > 0.034 && wasDt > 0.034; wasDt = dt;
+  if (dragging) { slow += dt; quick = 0; } else if (dt < 0.027) { quick += dt; slow = Math.max(0, slow - dt); }
+  if (slow > 1.5) { sharp = Math.max(0.75, sharp - 0.08); slow = 0; } if (quick > 4) { sharp = Math.min(1, sharp + 0.08); quick = 0; } frame(dt); }
 setTimeout(() => {
   try { build(); } catch (e) { document.getElementById('load').textContent = 'Something broke: ' + e.message; throw e; }
   document.getElementById('load').remove();
