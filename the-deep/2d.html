@@ -9,10 +9,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17502e;font-family:'T
 canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 #pause{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow:auto;gap:12px;background:#0b3a4acc;padding:10px;box-sizing:border-box}
 #pause[hidden],#pbtn[hidden]{display:none}#pause button{width:280px;max-width:80vw}#pause h1{font-size:clamp(30px,7vw,60px)}#pause p{margin:6px}
-#pbtn{position:fixed;top:64px;right:14px;padding:4px 13px;font-size:18px;box-shadow:0 3px 0 #5a2a12}
+#pbtn{position:fixed;top:96px;right:14px;padding:4px 13px;font-size:18px;box-shadow:0 3px 0 #5a2a12}
 #title,#won{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 45%,#0b3a2a22 0,#0b3a2a99 85%)}
 #won[hidden],#title[hidden],#panel[hidden],#cont[hidden]{display:none}
 #title{background:linear-gradient(90deg,#0000 40%,#06231599 70%,#062315cc);align-items:flex-end;padding-right:6vw}
+#stars{font-size:clamp(40px,13vh,96px);letter-spacing:.08em;line-height:1;margin:14px 0 0;color:#0006;-webkit-text-stroke:2px #3a2010;paint-order:stroke fill}#stars i{font-style:normal;display:inline-block}#stars i.on{color:#ffd94a;text-shadow:0 5px 0 #c2561f,0 0 24px #fff3a0;animation:pop .5s backwards}#stars i:nth-child(2){animation-delay:.25s}#stars i:nth-child(3){animation-delay:.5s}@keyframes pop{from{transform:scale(3) rotate(-40deg);opacity:0}}
 #menu{display:flex;flex-direction:column;align-items:center;gap:1.4vh;max-height:100%;overflow:auto;padding:6px 4px 12px}
 #menu button{width:min(300px,44vw);font-size:clamp(14px,2.8vh,21px);padding:1.3vh 10px;flex:none}
 #play,#cont{background:linear-gradient(#b8f26a,#4fb32a);color:#0f3a08}
@@ -51,7 +52,7 @@ body.touch #pad{display:block}
 <div id="title">
   <div id="menu">
     <div id="logo"><span>HIGH</span><span>HOLLOW</span></div>
-    <p>Climb the great jungle and ring the golden bell!</p>
+    <p>Free the baby chimps, beat King Croak and ring the golden bell!</p>
     <button id="cont" hidden>CONTINUE</button>
     <button id="play">PLAY</button>
     <button id="mhats">WARDROBE</button>
@@ -63,7 +64,7 @@ body.touch #pad{display:block}
 <div id="panel" hidden><div id="card"><h2 id="ptitle"></h2><div id="pbody"></div><button id="pback">BACK</button></div></div>
 <div id="pause" hidden><h1>PAUSED</h1><p></p><button id="resume">KEEP CLIMBING</button><button id="camp">BACK TO CAMPFIRE</button><button id="restart">START OVER</button><button id="snd">SOUND: ON</button><button id="home">MAIN MENU</button></div>
 <button id="pbtn" hidden aria-label="Pause">II</button>
-<div id="won" hidden><h1>YOU DID IT!</h1><p id="wtime"></p><button id="again">MAIN MENU</button></div>
+<div id="won" hidden><h1>YOU DID IT!</h1><div id="stars"></div><p id="wtime"></p><button id="again">MAIN MENU</button></div>
 <div id="pad">
   <div id="stick"><i></i></div>
   <div class="t" data-k="jump" style="right:22px;bottom:26px;width:76px;height:76px">JUMP</div>
@@ -71,7 +72,7 @@ body.touch #pad{display:block}
   <div class="t" data-k="attack" style="right:98px;bottom:96px">CLAW</div>
   <div class="t" data-k="hook" style="right:22px;bottom:118px">SILK</div>
 </div>
-<script src="2d-core.js?v=8"></script>
+<script src="2d-core.js?v=10"></script>
 <script>
 'use strict';
 const H = Hollow, T = H.T;
@@ -376,6 +377,27 @@ function landmarks() {
     const sway = Math.sin(clock * 1.5 + x) * 4; path([px - 20, y - 272, px - 22, y - 220, px - 20 + sway, y - 168, px + sway, y - 188, px + 20 + sway, y - 168, px + 22, y - 220, px + 20, y - 272]); paint('#d8304e', 3); line([px - 20, y - 272, px + 20, y - 272], 6, '#ffd02e'); g.save(); g.translate(px + sway * 0.4, y - 226); g.scale(0.62, 0.62); g.beginPath(); g.moveTo(-19, 12); g.lineTo(-23, -12); g.lineTo(-10, -2); g.lineTo(0, -19); g.lineTo(10, -2); g.lineTo(23, -12); g.lineTo(19, 12); g.closePath(); paint('#ffd02e', 3); g.restore();
   }
 }
+/* the baby chimps: waving for help behind bamboo bars, then hopping with joy */
+const freedAt = new Map();
+function cages() {
+  L.cages.forEach((c, i) => {
+    if (c.y < cam.y - 80 || c.y - 80 > cam.y + VH / zoom()) return;
+    const free = G.freed.has(i); if (free && !freedAt.has(i)) freedAt.set(i, clock); if (!free) freedAt.delete(i);
+    const since = free ? clock - freedAt.get(i) : 0, hop = free ? Math.abs(Math.sin(since * 7)) * (since < 3 ? 14 : 5) : 0, wave = Math.sin(clock * (free ? 12 : 7) + i) * 5;
+    if (!free) { glow(c.x, c.y - 22, 44, '#fff3a0', 0.5); g.fillStyle = '#4a2a1055'; g.fillRect(c.x - 19, c.y - 40, 38, 40); }
+    g.save(); g.translate(c.x, c.y - hop);
+    line([-5, -10, -8, -1], 6, INK); line([5, -10, 8, -1], 6, INK); line([-5, -10, -8, -1], 3, FUR); line([5, -10, 8, -1], 3, FUR);
+    oval(0, -14, 9, 9, FUR, 2.4); oval(0, -12, 5, 6, SKIN, 0);
+    line([-7, -17, -13, -24 - wave], 6, INK); line([-7, -17, -13, -24 - wave], 3, FUR); line([7, -17, 13, free ? -24 + wave : -12], 6, INK); line([7, -17, 13, free ? -24 + wave : -12], 3, FUR);
+    for (const d of [-1, 1]) { oval(d * 10, -27, 4.5, 4.8, FUR, 2); oval(d * 10, -27, 2.2, 2.6, SKIN, 0); }
+    oval(0, -27, 10, 9.4, FUR, 2.4); oval(0, -25, 7.6, 6.6, SKIN, 1.2);
+    for (const d of [-1, 1]) { if (free) line([d * 3.4 - 2, -27, d * 3.4, -29.6, d * 3.4 + 2, -27], 1.8, INK); else { oval(d * 3.4, -28, 2.3, 3, '#2a1020', 0); oval(d * 3.4 + 0.8, -29.2, 0.9, 1, '#fff', 0); } }
+    if (free) oval(0, -22, 2.6, 2.2, '#6a1c30', 1); else line([-2.5, -21, 0, -22.5, 2.5, -21], 1.4, INK);
+    g.restore();
+    if (!free) { for (let b = -2; b <= 2; b++) { line([c.x + b * 9.5, c.y - 42, c.x + b * 9.5, c.y - 1], 6.5, INK); line([c.x + b * 9.5, c.y - 42, c.x + b * 9.5, c.y - 1], 3.2, '#d8b45a'); } for (const y of [c.y - 42, c.y - 2]) { line([c.x - 23, y, c.x + 23, y], 10, INK); line([c.x - 23, y, c.x + 23, y], 5.5, '#a8782e'); } if (Math.abs(G.x - c.x) < 200) { g.font = 'bold 12px Trebuchet MS'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = INK; g.fillStyle = '#fff'; const y = c.y - 54 + Math.sin(clock * 4) * 2; g.strokeText('HELP!', c.x, y); g.fillText('HELP!', c.x, y); } }
+    else if (since < 2) { g.font = 'bold 13px Trebuchet MS'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = INK; g.fillStyle = '#ffd94a'; g.strokeText('YAY!', c.x, c.y - 52 - since * 14); g.fillText('YAY!', c.x, c.y - 52 - since * 14); }
+  });
+}
 function things(m) {
   const near = G.hook ? null : H.nearHook(G);
   for (const h of L.hooks) {
@@ -412,7 +434,7 @@ function things(m) {
 }
 
 /* ---------- our chimp: one clean outlined shape, cel shaded, with a proper curly tail and a top hat ---------- */
-const FUR = '#a9592c', FUR_D = '#63291a', FUR_L = '#d17c3d', SKIN = '#ffd3a1', SKIN_D = '#eaa878';
+const FUR = '#8c4624', FUR_D = '#63291a', FUR_L = '#b8662f', SKIN = '#ffe0b5', SKIN_D = '#eaa878';
 const pose = { was_vx: 0, stride: 0, climb: 0, sq: 1, sv: 0, lean: 0, lagx: 0, lagy: 0, vx: 0, vy: 0, was: 'ground', spin: 0, ghost: [] };
 /* a limb of two bones: gives the elbow and the end */
 function ik(ax, ay, bx, by, l1, l2, bend) {
@@ -428,34 +450,33 @@ function arm(p, w, col, hand, handCol) {          /* thick at the shoulder, slim
 function tail(hx, hy, dt) {
   /* a curve that curls round on itself, swayed by how you are moving, so it can never fold flat */
   pose.lagx = lerp(pose.lagx, clamp(-pose.vx * G.face * 0.035, -11, 3), 1 - Math.exp(-7 * dt)); pose.lagy = lerp(pose.lagy, clamp(-pose.vy * 0.022, -11, 13), 1 - Math.exp(-7 * dt));
-  const pts = []; let x = hx, y = hy, a = Math.PI * 0.93; const wag = Math.sin(clock * 3.2) * 0.13;
-  for (let i = 0; i <= 22; i++) {
-    const u = i / 22; pts.push([x + pose.lagx * u * u, y + pose.lagy * u * u]);
-    a += (u < 0.35 ? 0.085 : u < 0.65 ? 0.17 : 0.34) + wag * u * 0.22; x += Math.cos(a) * 2.25; y += Math.sin(a) * 2.25;
-  }
-  for (const [extra, col] of [[4.4, INK], [0, FUR]]) for (let i = 0; i < pts.length - 1; i++) line([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]], 6 - i / 22 * 2.8 + extra, col);
+  const pts = []; let x = hx, y = hy, a = Math.PI * 0.95; const wag = Math.sin(clock * 3.2) * 0.22;
+  for (let i = 0; i <= 20; i++) { const u = i / 20; pts.push([x + pose.lagx * u * u, y + pose.lagy * u * u]); a += (u < 0.35 ? 0.095 : u < 0.65 ? 0.19 : 0.37) + wag * u * 0.22; x += Math.cos(a) * 2.25; y += Math.sin(a) * 2.25; }
+  return w => { for (let i = 0; i < pts.length - 1; i++) { g.beginPath(); g.moveTo(pts[i][0], pts[i][1]); g.lineTo(pts[i + 1][0], pts[i + 1][1]); g.lineCap = 'round'; g.lineWidth = 6 - i / 20 * 2.4 + (w || 0); g.strokeStyle = w ? INK : F(FUR); g.stroke(); } };
 }
-function chimpHead(x, y, tilt, face, hat) {
+/* a shape of the chimp's one outline: everything is inked first and filled after, so no line ever crosses him */
+const disc = (x, y, rx, ry, rot) => w => { g.beginPath(); g.ellipse(x, y, rx, ry === undefined ? rx : ry, rot || 0, 0, TAU); if (w) { g.lineWidth = w; g.strokeStyle = INK; g.stroke(); } else { g.fillStyle = F(FUR); g.fill(); } };
+const stub = (ax, ay, bx, by, t) => w => { g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineCap = 'round'; g.lineWidth = t + (w || 0); g.strokeStyle = w ? INK : F(FUR); g.stroke(); };
+const solid = list => { for (const q of list) q(5.4); for (const q of list) q(0); };
+const headShapes = (x, y) => [disc(x - 12, y - 6, 6.4, 6.8), disc(x + 10, y - 8.5, 4.6, 5), disc(x, y, 13.6, 13)];
+/* the pale face, looking the way he is going, and the hat */
+function faceOn(x, y, tilt, face, hat) {
   g.save(); g.translate(x, y); g.rotate(tilt);
-  for (const d of [-1, 1]) { oval(d * 13 - 1.5, 0, 6, 6.4, FUR); oval(d * 13 - 1.5, 0.3, 3.2, 3.6, SKIN, 0); }
-  oval(0, 0, 13, 12.4, FUR, 3); oval(-4, -6, 5, 3.4, FUR_L, 0, -0.5);
-  g.beginPath(); g.moveTo(-2.5, -5.5); g.bezierCurveTo(2, -10.5, 5.5, -4, 6.5, -5); g.bezierCurveTo(11.5, -9, 15, -1, 11.5, 2.5); g.bezierCurveTo(17, 7, 11, 13, 4, 12); g.bezierCurveTo(-5, 11, -8, -1, -2.5, -5.5); paint(SKIN, 1.8);
-  oval(-0.5, 5.5, 2.8, 1.8, '#ff9a8a', 0); oval(13, 5, 1.8, 1.4, '#ff9a8a', 0);
+  oval(-12.4, -6, 3.3, 3.8, SKIN, 0); oval(-9.5, -8, 4, 2.4, FUR_L, 0, -0.5);
+  g.beginPath(); g.moveTo(3.5, -6.5); g.bezierCurveTo(-3, -12, -9, -2, -5.5, 4.5); g.bezierCurveTo(-2, 11.5, 9, 13, 13, 7.5); g.bezierCurveTo(17, 2, 15, -10, 9.5, -9.5); g.bezierCurveTo(6.5, -9.5, 4.5, -8, 3.5, -6.5); g.closePath(); g.fillStyle = F(SKIN); g.fill();
   const blink = (clock % 3.4) < 0.12;
-  for (const ex of [2, 9.4]) {
-    if (face === 'dizzy') { line([ex - 2.4, -3.4, ex + 2.4, 1.4], 1.8, INK); line([ex + 2.4, -3.4, ex - 2.4, 1.4], 1.8, INK); }
-    else if (face === 'joy') line([ex - 2.6, 0, ex, -2.8, ex + 2.6, 0], 2, INK);
-    else if (blink) line([ex - 2.4, -0.6, ex + 2.4, -0.6], 2, INK);
-    else { oval(ex, -1.2, 3.1, 4.2, '#fff', 1.4); oval(ex + 0.8, -0.8, 2.1, 3, '#2a1020', 0); oval(ex + 1.6, -2.3, 1, 1.1, '#fff', 0); }
-    if (face === 'fierce') line([ex - 3, -7, ex + 2.6, -4.6], 2, INK);
+  for (const [ex, k] of [[1.5, 1], [10.4, 0.92]]) {
+    if (face === 'dizzy') { line([ex - 2.6, -3.4, ex + 2.6, 2], 2.2, INK); line([ex + 2.6, -3.4, ex - 2.6, 2], 2.2, INK); }
+    else if (face === 'joy') line([ex - 3, 0.6, ex, -3.2, ex + 3, 0.6], 2.8, INK);
+    else if (blink) line([ex - 2.8, -0.2, ex + 2.8, -0.2], 2.6, INK);
+    else { oval(ex, -0.6, 3.1 * k, 4.9 * k, '#26111c', 0); oval(ex + 1, -2.6, 1.15, 1.5, '#fff', 0); }
+    if (face === 'fierce') line([ex - 3.6, -7.6, ex + 3.4, -4.6], 2.6, INK);
   }
-  oval(6, 3.4, 0.8, 0.7, INK, 0); oval(9, 3.2, 0.8, 0.7, INK, 0);
-  if (face === 'open' || face === 'dizzy') oval(7, 8, 3, 2.8, '#6a1c30', 1.4);
-  else if (face === 'joy' || face === 'fierce') { g.beginPath(); g.moveTo(2.5, 6.2); g.quadraticCurveTo(7.5, 13.5, 12, 6); g.closePath(); paint('#6a1c30', 1.4); line([4, 6.8, 10.8, 6.6], 1.8, '#fff'); }
-  else line([3, 6.6, 6.5, 8.8, 11, 6], 1.6, INK);
+  if (face === 'open' || face === 'dizzy') oval(7, 7.4, 2.4, 2.6, '#6a1c30', 0); else line([4.6, 6.6, 7, 8.2, 9.6, 6.6], 1.6, INK);
   drawHat(hat || store.hat);
   g.restore();
 }
+function chimpHead(x, y, tilt, face, hat) { solid(headShapes(x, y)); faceOn(x, y, tilt, face, hat); }
 function drawHat(kind) {
   g.save();
   if (kind === 'phones') { g.beginPath(); g.arc(0, -1, 14.5, Math.PI * 1.08, Math.PI * 1.92); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.lineWidth = 3; g.strokeStyle = '#ff5468'; g.stroke(); for (const d of [-1, 1]) { oval(d * 13.5, 0, 5.5, 7.5, '#ff5468', 2.4); oval(d * 14.5, 0, 2.4, 4, '#ffd0d8', 0); } g.restore(); return; }
@@ -486,53 +507,40 @@ function chimp(dt) {
   if (st === 'rag') { pose.spin += (p.vx >= 0 ? 1 : -1) * 13 * dt * clamp(p.rag, 0, 1); g.translate(0, -22); g.rotate(pose.spin); g.translate(0, 22); } else pose.spin = 0;
   const climbing = st === 'climb' || st === 'slide';
   g.scale(f * 1.24 / Math.sqrt(pose.sq), 1.24 * pose.sq); g.rotate(pose.lean);
-  let hip = [-5, -13], sh = [2, -24], hd = [6, -34], tilt = 0, hands, feet, face = 'calm';
-  if (G.won) { const j = Math.abs(Math.sin(t * 7)) * 8; hip = [-3, -13 - j]; sh = [1, -25 - j]; hd = [3, -36 - j]; hands = [[-18, -40 - j], [21, -42 - j]]; feet = [[-9, -j], [7, -j]]; face = 'joy'; }
-  else if (st === 'ground' && speed > 25) {          /* a bouncy knuckle gallop: fists reach out, plant and shove back */
-    const s = pose.stride, bounce = Math.abs(Math.sin(s)) * 5;
-    hip = [-7, -14 - bounce * 0.8]; sh = [5, -23 - bounce]; hd = [13, -31 - bounce * 1.1]; tilt = Math.sin(s * 2) * 0.1; face = 'joy';
-    const gait = (o, cx, reachX, lift) => { const q = s + o; return [cx + Math.cos(q) * reachX, -3 - Math.max(0, -Math.sin(q)) * lift]; };
-    hands = [gait(0.9, 10, 16, 15), gait(0, 10, 16, 15)]; feet = [gait(Math.PI + 0.9, -7, 12, 11), gait(Math.PI, -7, 12, 11)];
+  /* the pose is just where the head, the body, two little feet and two little hands are */
+  let hd = [1, -27], bd = [-1, -12], tilt = 0, face = 'calm', feet = [[-6, -2.5], [6, -2.5]], hands = [[-8, -12], [8, -11]];
+  const b = Math.sin(t * 3);
+  if (G.won) { const j = Math.abs(Math.sin(t * 7)) * 9; hd = [1, -29 - j]; bd = [-1, -13 - j]; feet = [[-7, -2.5 - j], [7, -2.5 - j]]; hands = [[-13, -25 - j], [14, -26 - j]]; face = 'joy'; }
+  else if (st === 'ground' && speed > 25) {          /* a bouncy scamper */
+    const s = pose.stride, bounce = Math.abs(Math.sin(s)) * 4.5;
+    hd = [4, -26 - bounce]; bd = [-1, -12 - bounce * 0.7]; tilt = Math.sin(s * 2) * 0.06;
+    feet = [0, Math.PI].map(o => [Math.cos(s + o) * 8 - 1, -2.5 - Math.max(0, -Math.sin(s + o)) * 7]); hands = [Math.PI, 0].map(o => [Math.cos(s + o) * 9 + 2, -8 - bounce * 0.5 + Math.sin(s + o) * 3]);
   } else if (st === 'ground') {
-    const b = Math.sin(t * 3) * 2.2, c = t % 6; sh = [1, -24 - b]; hd = [4, -35 - b * 1.5]; hip = [-5, -13 + b * 0.4]; tilt = Math.sin(t * 1.1) * 0.08;
-    hands = [[-3, -3], [19, -3]]; feet = [[-10, -2], [5, -2]];
-    if (c > 2.6 && c < 3.6) { hd = [1, -35 - b]; tilt = -0.24; face = 'joy'; }          /* a cocked head */
-    else if (c > 4.8) { const j = Math.abs(Math.sin((c - 4.8) * Math.PI * 2.5)) * 6; sh[1] -= j; hd[1] -= j; hip[1] -= j; face = 'joy'; }          /* little hops */
-    if (t % 13 > 11.4) { hands[1] = [-9, -45 + Math.sin(t * 22) * 2]; face = 'joy'; }          /* a scratch of the head */
-  } else if (climbing || st === 'mantle') {
-    const s = pose.climb, a = Math.sin(s) * 7; hip = [-2, -15]; sh = [0, -26]; hd = [0, -36]; tilt = -0.1;
-    hands = [[11, -38 - a], [11, -29 + a]]; feet = [[10, -6 + a], [9, -12 - a]];
-    if (st === 'slide') { face = 'open'; hands = [[11, -40], [11, -34]]; feet = [[10, -3], [9, -9]]; }
-    if (st === 'mantle' && p.mantle) { const k = p.mantle.t; hands = [[10, -24 + k * 22], [13, -26 + k * 23]]; feet = [[-6 + k * 8, -2], [6, -15 * Math.sin(k * Math.PI)]]; sh = [3, -23]; hd = [8, -32]; }
-  } else if (st === 'swing') { const k = clamp(p.vine ? p.vine.s * 0.5 : 0, -1, 1); hands = [[-2, -51], [3, -49]]; sh = [0, -28]; hip = [-3 - k * 4, -15]; hd = [9, -34]; feet = [[-8 - k * 14, -1], [5 - k * 14, -4 + Math.abs(k) * 3]]; face = 'joy'; }
-  else if (st === 'dash') { hip = [-12, -20]; sh = [4, -21]; hd = [16, -25]; tilt = 0.18; hands = [[-18, -14], [-13, -25]]; feet = [[-28, -17], [-24, -9]]; face = 'fierce'; }
-  else if (st === 'rag') { const w = q => Math.sin(t * 17 + q) * 12; hip = [-3, -14]; sh = [1, -22]; hd = [3 + w(1) * 0.2, -33]; tilt = w(2) * 0.03; face = 'dizzy'; hands = [[-18 + w(0), -30 + w(3)], [20 + w(4), -26 + w(1)]]; feet = [[-14 + w(5), -2 + w(2)], [14 + w(3), -4 + w(0)]]; }
-  else if (p.gliding) { const s = Math.sin(t * 5); hip = [-4, -13]; sh = [0, -23]; hd = [4, -32]; hands = [[-18, -48], [24, -49]]; feet = [[-12 + s * 3, -1], [1 + s * 3, 1]]; face = 'joy'; }
-  else if (p.vy < 0) { hip = [-4, -16]; sh = [2, -26]; hd = [6, -36]; hands = [[-18, -22], [25, -41]]; feet = [[-10, -5], [6, -13]]; face = 'joy'; }
-  else { const s = Math.sin(t * 16) * 3; hip = [-4, -14]; hands = [[-18, -36 + s], [19, -38 - s]]; feet = [[-11, -1 - s], [8, -6 + s]]; face = p.vy > 450 ? 'open' : 'calm'; }
+    hd = [1, -27 - b * 1.4]; bd = [-1, -12 - b * 0.6]; tilt = Math.sin(t * 1.1) * 0.05; hands = [[-8, -11 - b], [8, -10 - b]];
+    const c = t % 6; if (c > 2.6 && c < 3.6) { tilt = -0.2; face = 'joy'; } else if (c > 4.9) { const j = Math.abs(Math.sin((c - 4.9) * Math.PI * 2.7)) * 5; hd[1] -= j; bd[1] -= j; feet = [[-6, -2.5 - j], [6, -2.5 - j]]; face = 'joy'; }
+  } else if (st === 'climb' || st === 'slide' || st === 'mantle') {
+    const a = Math.sin(pose.climb) * 6; hd = [-1, -28]; bd = [-1, -13]; tilt = -0.08; hands = [[11, -30 - a], [11, -19 + a]]; feet = [[8, -5 + a * 0.6], [9, -10 - a * 0.6]];
+    if (st === 'slide') face = 'open';
+    if (st === 'mantle' && p.mantle) { const k = p.mantle.t; hands = [[10, -22 + k * 16], [12, -20 + k * 15]]; feet = [[-6 + k * 6, -2.5], [7, -14 * Math.sin(k * Math.PI) - 2]]; }
+  } else if (st === 'swing') { const k = clamp(p.vine ? p.vine.s * 0.5 : 0, -1, 1); hd = [4, -27]; bd = [-1 - k * 4, -13]; hands = [[-1, -44], [3, -40]]; feet = [[-7 - k * 11, -3], [3 - k * 11, -5]]; face = 'joy'; }
+  else if (st === 'dash') { hd = [9, -21]; bd = [-6, -18]; tilt = 0.14; hands = [[-14, -14], [-12, -22]]; feet = [[-19, -14], [-17, -8]]; face = 'fierce'; }
+  else if (st === 'rag') { const w = q => Math.sin(t * 17 + q) * 9; tilt = w(2) * 0.03; face = 'dizzy'; hands = [[-14 + w(0), -22 + w(3)], [15 + w(4), -20 + w(1)]]; feet = [[-10 + w(5), -4 + w(2)], [10 + w(3), -5 + w(0)]]; }
+  else if (p.gliding) { const s = Math.sin(t * 5); hd = [2, -27]; hands = [[-12, -40], [15, -41]]; feet = [[-8 + s * 2, -2], [3 + s * 2, 0]]; face = 'joy'; }
+  else if (p.vy < 0) { hd = [2, -29]; bd = [-1, -13]; hands = [[-12, -15], [13, -30]]; feet = [[-7, -4], [5, -8]]; }
+  else { const s = Math.sin(t * 16) * 2; hd = [2, -27]; hands = [[-13, -27 + s], [14, -29 - s]]; feet = [[-8, -2 - s], [7, -4 + s]]; if (p.vy > 450) face = 'open'; }
   if (p.stun > 0) face = 'dizzy';
-  if (p.atk) {          /* wind back, whip through, follow on */
-    const k = clamp(p.atk.t / 0.12, 0, 1), d = p.atk.dir, e = 1 - (1 - k) * (1 - k); face = 'fierce';
-    const w = p.atk.t < 0.04 ? -1 : Math.sin(clamp((p.atk.t - 0.04) / 0.18, 0, 1) * Math.PI);
-    sh = [sh[0] + w * 6, sh[1] + Math.abs(w) * 2]; hd = [hd[0] + w * 8, hd[1] + Math.abs(w) * 2]; hip = [hip[0] + w * 3, hip[1]]; tilt += w * 0.16;
-    if (d === 'side') hands[0] = [-10 - w * 10, -14];
-    hands[1] = d === 'down' ? [5 - e * 5, -10 + e * 18] : d === 'up' ? [-10 + e * 20, -30 - Math.sin(e * Math.PI) * 28] : p.atk.combo === 1 ? [-6 + e * 32, -14 - e * 16] : [-12 + e * 40, -42 + e * 24];
-  }
-  tail(hip[0] - 6, hip[1] + 2, dt);
-  arm(ik(hip[0] + 2, hip[1], feet[0][0], feet[0][1], 8, 8, -1), 7, FUR_D, 4.6, SKIN_D);
-  arm(ik(sh[0] - 3, sh[1] + 1, hands[0][0], hands[0][1], 13, 13, 1), 7.4, FUR_D, 4.8, SKIN_D);
-  /* the body: hips and chest as one shape */
-  const ang = Math.atan2(sh[1] - hip[1], sh[0] - hip[0]), len = Math.hypot(sh[0] - hip[0], sh[1] - hip[1]);
-  for (const pass of [0, 1]) { const grow = pass ? 0 : 2.6, col = pass ? FUR : INK; oval(hip[0], hip[1], 9.5 + grow, 9 + grow, col, 0); oval(sh[0], sh[1], 12 + grow, 11.5 + grow, col, 0); line([hip[0], hip[1], sh[0], sh[1]], 18 + grow * 2, col); }
-  oval(sh[0] - 4, sh[1] - 5, 5.5, 3.4, FUR_L, 0, -0.5);
-  oval(hip[0] + Math.cos(ang) * len * 0.52 + 4, hip[1] + Math.sin(ang) * len * 0.52 + 2, 7.4, 10.4, '#f2bd86', 1.6, ang + Math.PI / 2 - 0.2);
-  arm(ik(hip[0] - 2, hip[1] + 1, feet[1][0], feet[1][1], 8, 8, -1), 7.4, FUR, 4.8, SKIN);
-  const raised = hands[1][1] < sh[1] - 6, near = () => arm(ik(sh[0] + 1, sh[1] + 2, hands[1][0], hands[1][1], 13, 13, raised ? -1 : 1), 8, FUR, 5.2, SKIN);
-  if (raised) near();          /* (a raised arm goes behind the head, never across the face) */
-  chimpHead(hd[0], hd[1], tilt, face);
-  if (!raised) near();
+  if (p.atk) { const d = p.atk.dir, k = clamp((p.atk.t - 0.02) / 0.1, 0, 1), w = Math.sin(k * Math.PI); face = 'fierce'; hd = [hd[0] + w * 5, hd[1] + w]; tilt += w * 0.14; hands[1] = d === 'down' ? [3, -2 + k * 6] : d === 'up' ? [6, -44] : [16 + w * 7, -18]; }
+  const shapes = [tail(bd[0] - 6, bd[1] + 3, dt)];
+  for (let i = 0; i < 2; i++) shapes.push(stub(bd[0] + (i ? 4 : -4), bd[1] + 3, feet[i][0], feet[i][1], 6.4), disc(feet[i][0] + 1.6, feet[i][1] + 0.4, 4.6, 3.2));
+  for (let i = 0; i < 2; i++) shapes.push(stub(bd[0] + (i ? 4 : -4), bd[1] - 4, hands[i][0], hands[i][1], 5.6), disc(hands[i][0], hands[i][1], 3.8));
+  shapes.push(disc(bd[0], bd[1], 9.4, 10.6), ...headShapes(hd[0], hd[1]));
+  solid(shapes);
+
+
+  oval(bd[0] + 3, bd[1] + 2, 5, 6.4, SKIN, 0);
+  faceOn(hd[0], hd[1], tilt, face);
   if (p.gliding) {          /* a big leaf held overhead */
-    const s = Math.sin(t * 5) * 2.5; path([-34, -52 + s, -14, -86, 0, -86, 16, -86, 36, -54 - s, 20, -60, 10, -53, 2, -63, -7, -52, -20, -60, -34, -52 + s]); paint('#5fd04a', 3); line([-24, -57, 0, -76, 26, -58], 2, '#d9ff7a');
+    const s = Math.sin(t * 5) * 2.5; path([-30, -44 + s, -12, -76, 1, -76, 15, -76, 33, -46 - s, 19, -51, 10, -44, 2, -53, -7, -43, -18, -50, -30, -44 + s]); paint('#5fd04a', 3); line([-21, -48, 1, -66, 24, -49], 2, '#d9ff7a');
   }
   g.restore();
   if (p.stun > 0 || (p.rag > 0 && p.rag < 0.6)) for (let i = 0; i < 3; i++) { const a = clock * 6 + i * TAU / 3; star(p.x + Math.cos(a) * 20, p.y - 58 + Math.sin(a) * 6, 5, '#ffd94a'); }
@@ -596,6 +604,17 @@ const DRAW = {
     oval(-3, 0, 14, 11.5, '#ffd02e', 3); g.save(); g.beginPath(); g.ellipse(-3, 0, 12.6, 10.2, 0, 0, TAU); g.clip(); for (const a of [-9, -1]) { g.fillStyle = F('#5a2a12'); g.fillRect(a, -12, 4.5, 24); } g.restore(); oval(-7, -6, 5, 3, '#fff2a8', 0, -0.4);
     oval(11, -1, 9, 9, '#ffe37a', 3); const mad = f.mode !== 'idle' && f.mode !== 'back'; oval(13, -3, 3.8, 4.4, '#fff', 1.8); oval(14.4, -2.6, 2, 2.6, mad ? '#e0102e' : '#2a1020', 0); if (mad) line([8, -11, 18, -7], 2.6, INK);
     line([11, -9, 13, -18], 2, INK); oval(13, -18.5, 2.2, 2.2, '#5a2a12', 0); line([13, 4, 17, 3], 1.8, INK);
+  },
+  snake(f) {
+    const len = f.len || 40, top = -len - 2, sway = Math.sin(clock * 2.4 + f.id) * (f.mode === 'strike' ? 2 : 8), w = f.mode === 'wind';
+    const body = (wd, col) => { g.beginPath(); g.moveTo(0, top); g.bezierCurveTo(-18 - sway, top + len * 0.3, 18 + sway, top + len * 0.65, sway * 0.4, -14); g.lineWidth = wd; g.lineCap = 'round'; g.strokeStyle = F(col); g.stroke(); };
+    body(18, INK); body(12, '#57b83a'); g.setLineDash([7, 11]); body(12, '#ffd94a'); g.setLineDash([]); body(3.5, '#b8f56a');
+    for (let i = -1; i <= 1; i++) leaf(g, i * 10, top + 2, 20, 9, Math.PI / 2 + i * 0.7, '#3f9f2f', INK);
+    g.translate(sway * 0.4, -12); if (w) g.translate(Math.sin(clock * 40) * 2.5, 0);
+    oval(0, 0, 17, 14, '#57b83a', 3); oval(0, 6, 11, 6, '#ffe9a0', 0); eyes(0, -3, 7, 5, f.dir, f.mode !== 'idle');
+    const open = f.mode === 'strike' ? 8 : w ? 3 : 0;
+    if (open) { oval(0, 10, 8, open, '#6a1c30', 2); for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * 6, 6); g.lineTo(d * 3.5, 14); g.lineTo(d * 1.5, 7); paint('#fff', 1.2); } }
+    else if ((clock + f.id) % 2 < 0.35) line([0, 12, 0, 20, -4, 24, 0, 20, 4, 24], 2.2, '#ff3a5e');
   },
   roller(f) {
     const d = f.dir;
@@ -712,7 +731,7 @@ function drawBirds(dt) {
 
 /* ---------- words and numbers ---------- */
 const touch = matchMedia('(pointer: coarse)').matches;
-const HINTS = [[4, 2, 'A D to run, SPACE to jump', 'Stick to run, JUMP to jump'], [11, 2, 'J or click to claw the baddies!', 'CLAW the baddies!'], [36, 23, 'Mushrooms throw you high', 0], [6, 31, 'Push into the wall and hold W to climb', 'Push into the wall, stick up to climb'], [11, 45, 'Press K by a gold ring to swing', 'Press SILK by a gold ring'], [41, 45, 'Bounce up the mushrooms', 0], [26, 2, 'Jump into a vine to swing. SPACE to fly off', 'Jump into a vine to swing. JUMP to fly off'], [36, 70, 'Hold SPACE while falling to glide', 'Hold JUMP while falling to glide'], [9, 93, 'King Croak! Jump over his quakes', 0]];
+const HINTS = [[4, 2, 'A D to run, SPACE to jump', 'Stick to run, JUMP to jump'], [11, 2, 'J or click to claw the baddies!', 'CLAW the baddies!'], [36, 23, 'Mushrooms throw you high', 0], [6, 31, 'Push into the wall and hold W to climb', 'Push into the wall, stick up to climb'], [11, 45, 'Press K by a gold ring to swing', 'Press SILK by a gold ring'], [41, 45, 'Bounce up the mushrooms', 0], [26, 2, 'Jump into a vine to swing. SPACE to fly off', 'Jump into a vine to swing. JUMP to fly off'], [12, 2, 'Claw a cage to free the baby chimp!', 0], [36, 70, 'Hold SPACE while falling to glide', 'Hold JUMP while falling to glide'], [9, 93, 'King Croak! Jump over his quakes', 0]];
 function hints() {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 13px Trebuchet MS';
   for (const [x, h, k, t] of HINTS) {
@@ -732,6 +751,7 @@ function hud(dt) {
   { const pw = g.measureText(G.bananas + ' / ' + L.bananas.length).width + 62 * u; g.save(); g.fillStyle = '#7a4a22'; g.strokeStyle = '#3a2010'; g.lineWidth = 4 * u; g.beginPath(); g.roundRect(VW - pw - 10 * u, 12 * u, pw, 36 * u, 12 * u); g.fill(); g.stroke(); g.restore(); }
   txt(G.bananas + ' / ' + L.bananas.length, VW - 20 * u, 30 * u); const w = g.measureText(G.bananas + ' / ' + L.bananas.length).width;
   g.save(); g.translate(VW - 36 * u - w, 30 * u); g.scale(u, u); path([-9, -6, -7, 8, 9, 7, 4, 13, -6, 9, -13, 4, -9, -6]); paint('#ffe13a', 2.4); g.restore();
+  { const y = 68 * u, t = G.freed.size + ' / ' + L.cages.length, pw = g.measureText(t).width + 56 * u; g.save(); g.fillStyle = '#7a4a22'; g.strokeStyle = '#3a2010'; g.lineWidth = 4 * u; g.beginPath(); g.roundRect(VW - pw - 10 * u, y - 17 * u, pw, 34 * u, 12 * u); g.fill(); g.stroke(); g.restore(); g.textAlign = 'right'; txt(t, VW - 20 * u, y); const fx = VW - pw + 12 * u; g.save(); g.translate(fx, y); g.scale(u, u); for (const d of [-1, 1]) oval(d * 10, 0, 4.5, 4.8, FUR, 2); oval(0, 0, 10, 9.4, FUR, 2.4); oval(0, 2, 7.4, 6.4, SKIN, 1); for (const d of [-1, 1]) oval(d * 3, -1, 1.8, 2.2, '#2a1020', 0); g.restore(); }
   g.fillStyle = '#fff';
   if (G.stamina < 99.5 && !G.ground) { const sx = (G.x - cam.x) * scale, sy = (G.y - 74 - cam.y) * scale; for (let i = 0; i < 5; i++) { const full = G.stamina > i * 20; g.save(); g.translate(sx + (i - 2) * 9 * scale, sy); g.scale(scale, scale); leaf(g, 0, 6, 13, 5.5, -Math.PI / 2, INK); leaf(g, 0, 5, 11, 4, -Math.PI / 2, full ? (G.stamina < 28 ? '#ff5468' : '#8dff6a') : '#ffffff44'); g.restore(); } }
   const king = G.foes.find(f => f.kind === 'king');
@@ -776,6 +796,8 @@ function events() {
     if (e === 'hit') { tone(300, 110, 0.14, 0.2, 'square'); freeze = 0.07; cam.shake = 6; const r = H.reach ? 0 : 0; if (G.atk) { const x = G.x + (G.atk.dir === 'side' ? G.atk.face * 44 : 0), y = G.y - 24 + (G.atk.dir === 'down' ? 34 : G.atk.dir === 'up' ? -40 : 0); puff(x, y, 8, '#fff09a', 420, 260, 3, 0.4, 'star'); puff(x, y, 1, '#fff', 0, 0, 4, 0.25, 'ring'); } }
     if (e === 'clang') { tone(900, 500, 0.12, 0.14, 'square'); cam.shake = 5; puff(G.x + G.face * 30, G.y - 20, 6, '#fff', 260, 200, 2.4, 0.3, 'star'); }
     if (e === 'grab') { hiss(1200, 0.12, 0.15, 'bandpass'); puff(G.x, G.y - 40, 5, '#a4dc3a', 120, 60, 3, 0.4); }
+    if (e === 'free') { store.total += 5; keep(); saveRun(); notes([784, 988, 1175, 1568], 0.08, 0.13); freeze = 0.05; cam.shake = 7; say(G.freed.size === L.cages.length ? 'ALL BABY CHIMPS FREE!' : 'BABY CHIMP FREE!  ' + G.freed.size + ' / ' + L.cages.length); puff(G.x + G.face * 30, G.y - 24, 18, '#d8b45a', 380, 320, 3.6, 0.7); puff(G.x + G.face * 30, G.y - 24, 12, '#ffd94a', 300, 300, 3, 0.9, 'star'); }
+    if (e === 'hiss') hiss(5200, 0.4, 0.14, 'highpass');
     if (e === 'heart') { notes([659, 880, 1175], 0.07, 0.12); puff(G.x, G.y - 30, 8, '#ff6d8a', 160, 200, 3, 0.6, 'star'); }
     if (e === 'ko') { notes([523, 784, 1046], 0.06, 0.1); }
     if (e === 'pogo') { tone(520, 1040, 0.15, 0.1, 'triangle'); }
@@ -858,9 +880,11 @@ function draw(dt) {
   for (let i = Math.max(0, Math.floor(cam.y / CH)); i <= Math.min(Math.ceil(L.h / CH) - 1, Math.floor((cam.y + vh) / CH)); i++) g.drawImage(chunk(i), 0, i * CH, L.w, CH + 0.5);
   things(m);
   vines(m);
+  cages();
   if (G.hook) { line([G.x + G.face * 6, G.y - 30, G.hook.x, G.hook.y], 6, INK); line([G.x + G.face * 6, G.y - 30, G.hook.x, G.hook.y], 2.4, '#fff'); }
   drawBirds(dt); foes(); chimp(dt); slashArc(); drawBits(dt); 
-  g.setTransform(1, 0, 0, 1, 0, 0); drawMotes(m, h, dt); foreground(m, h);
+  g.setTransform(1, 0, 0, 1, 0, 0); drawMotes(m, h, dt);
+  if (G.won) for (let i = 0; i < 110; i++) { const r = seeded(i + 11), x = (r() * VW + Math.sin(clock * 2 + i) * 30 * scale), y = (r() * VH + clock * (90 + r() * 160) * scale) % (VH + 20) - 10; g.save(); g.translate(x, y); g.rotate(clock * (2 + r() * 5) + i); g.fillStyle = ['#ff5468', '#ffd94a', '#5fd04a', '#5fc8ff', '#c79bff'][i % 5]; g.fillRect(-4 * scale, -2.5 * scale, 8 * scale, 5 * scale); g.restore(); } foreground(m, h);
   if (playing && !paused && !G.won && bannerT <= 0) { g.setTransform(z, 0, 0, z, -(cam.x - ox) * z, -cam.y * z); hints(); g.setTransform(1, 0, 0, 1, 0, 0); }
   if (hurtFlash > 0) { hurtFlash -= dt; g.fillStyle = 'rgba(255,40,80,' + clamp(hurtFlash, 0, 0.35) + ')'; g.fillRect(0, 0, VW, VH); }
   if (playing) hud(dt);
@@ -887,17 +911,19 @@ function sound() { muted = !muted; store.mute = muted; keep(); if (master) maste
 function fresh() { clearTimeout(winTimer); $('pbtn').hidden = false; G = H.create(L); for (const q of L.shrooms) delete q.t; alive.clear(); bits.length = 0; runTime = 0; lastRoom = -1; perch(); $('won').hidden = true; pause(false); follow(0, true); }
 const MENU_AT = () => { G.x = 9 * T; G.y = H.Y(2) - 0.01; G.peak = G.y; G.vx = G.vy = 0; G.state = 'ground'; G.ground = true; G.face = 1; };
 function toMenu() { clearTimeout(winTimer); playing = false; pause(false); $('title').hidden = false; $('won').hidden = true; $('pbtn').hidden = true; G = H.create(L); G.foes = []; MENU_AT(); menuStats(); follow(0, true); }
-function menuStats() { $('cont').hidden = !store.run; $('play').textContent = store.run ? 'NEW GAME' : 'PLAY'; const b = store.best; $('stats').textContent = store.total + ' bananas collected' + (b ? '  ·  best ' + Math.floor(b / 60) + ':' + String(b % 60).padStart(2, '0') : ''); }
-function saveRun() { if (!playing || G.won) return; store.run = { camp: G.camp, got: [...G.got], boss: G.bossDown, time: Math.round(runTime), hearts: G.hearts }; keep(); }
+function menuStats() { $('cont').hidden = !store.run; $('play').textContent = store.run ? 'NEW GAME' : 'PLAY'; const b = store.best; $('stats').textContent = (store.stars ? '★'.repeat(store.stars) + '  ·  ' : '') + store.total + ' bananas collected' + (b ? '  ·  best ' + Math.floor(b / 60) + ':' + String(b % 60).padStart(2, '0') : ''); }
+function saveRun() { if (!playing || G.won) return; store.run = { camp: G.camp, got: [...G.got], freed: [...G.freed], boss: G.bossDown, time: Math.round(runTime), hearts: G.hearts }; keep(); }
 function begin(run) {
   clearTimeout(winTimer); $('won').hidden = true; if (playing) $('pbtn').hidden = false;
   G = H.create(L); for (const q of L.shrooms) delete q.t; alive.clear(); bits.length = 0; runTime = 0; lastRoom = -1; perch();
-  if (run) { G.camp = { x: run.camp.x, y: run.camp.y }; G.safe = { x: run.camp.x, y: run.camp.y }; G.x = run.camp.x; G.y = run.camp.y; G.peak = G.y; G.got = new Set(run.got); G.bananas = G.got.size; G.hearts = Math.max(1, Math.min(H.HEARTS, run.hearts || H.HEARTS)); runTime = run.time || 0; if (run.boss) { G.bossDown = true; for (const f of G.foes) if (f.kind === 'king') f.gone = true; } }
+  if (run) { G.camp = { x: run.camp.x, y: run.camp.y }; G.safe = { x: run.camp.x, y: run.camp.y }; G.x = run.camp.x; G.y = run.camp.y; G.peak = G.y; G.got = new Set(run.got); G.bananas = G.got.size; G.freed = new Set(Array.isArray(run.freed) ? run.freed : []); for (const i of G.freed) freedAt.set(i, -99); G.hearts = Math.max(1, Math.min(H.HEARTS, run.hearts || H.HEARTS)); runTime = run.time || 0; if (run.boss) { G.bossDown = true; for (const f of G.foes) if (f.kind === 'king') f.gone = true; } }
   else { store.run = null; keep(); }
   start(); follow(0, true);
 }
 function start() { if (playing) return; wake(); playing = true; lastRoom = -1; $('title').hidden = true; $('pbtn').hidden = false; if (document.activeElement) document.activeElement.blur(); G.was = { jump: true, dash: false, attack: true, hook: false }; }
-function finish() { store.wins++; store.run = null; const t = Math.round(runTime); if (!store.best || t < store.best) store.best = t; keep(); const s = Math.round(runTime); $('wtime').textContent = 'Time ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '  ·  ' + G.bananas + ' of ' + L.bananas.length + ' bananas'; $('won').hidden = false; }
+function finish() {
+  { const n = 1 + (G.freed.size === L.cages.length ? 1 : 0) + (G.bananas >= Math.ceil(L.bananas.length * 0.7) ? 1 : 0), box = $('stars'); box.innerHTML = [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join(''); store.stars = Math.max(store.stars || 0, n); }
+  store.wins++; store.run = null; const t = Math.round(runTime); if (!store.best || t < store.best) store.best = t; keep(); const s = Math.round(runTime); $('wtime').textContent = 'Time ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '  ·  ' + G.bananas + ' of ' + L.bananas.length + ' bananas  ·  ' + G.freed.size + ' of ' + L.cages.length + ' baby chimps'; $('won').hidden = false; }
 $('play').addEventListener('click', () => { if (store.run && !confirm('Start a new game? Your saved climb will be replaced.')) return; begin(null); });
 $('cont').addEventListener('click', () => begin(store.run));
 function panel(title, fill) { $('ptitle').textContent = title; const b = $('pbody'); b.textContent = ''; fill(b); $('panel').hidden = false; }
