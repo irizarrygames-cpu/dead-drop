@@ -11,8 +11,8 @@ const HEARTS = 5;
 
 /* ---------- the caves: solid rock with rooms carved out of it ---------- */
 const ROOMS = [
-  { name: 'Sunny Grotto', h0: 0, h1: 18 }, { name: 'Mushroom Hollow', h0: 18, h1: 40 }, { name: 'Crystal Cavern', h0: 40, h1: 64 },
-  { name: 'Waterfall Gardens', h0: 64, h1: 89 }, { name: "King Bumble's Court", h0: 89, h1: TOP }];
+  { name: 'Jungle Floor', h0: 0, h1: 18 }, { name: 'Mushroom Thicket', h0: 18, h1: 40 }, { name: 'River Grotto', h0: 40, h1: 64 },
+  { name: 'Temple Falls', h0: 64, h1: 89 }, { name: "King Croak's Court", h0: 89, h1: TOP }];
 function level() {
   const grid = new Uint8Array(W * TOP).fill(1);
   const put = (x0, x1, h0, h1, v) => { for (let h = h0; h < h1; h++) for (let x = x0; x <= x1; x++) grid[(TOP - 1 - h) * W + x] = v; };
@@ -25,7 +25,9 @@ function level() {
   const foe = (kind, x, h, more) => foes.push(Object.assign({ kind, x: x * T, y: Y(h) }, more));
   const fruit = (x, h, n, dx) => { for (let i = 0; i < n; i++) bananas.push({ x: (x + i * (dx || 1)) * T, y: Y(h) - 22 }); };
 
-  /* 1: Sunny Grotto */
+  const vines = [], vine = (x, h, len) => vines.push({ x: x * T, y: Y(h), len: len * T, a: 0 });          /* (x, h: where it hangs from) */
+  /* 1: the jungle floor */
+  vine(29.5, 12, 7);
   air(2, 45, 2, 15); fire(4, 2);
   rock(13, 17, 2, 4); rock(22, 25, 2, 5); thorns(28, 30, 2);
   ledge(34, 38, 5); ledge(41, 45, 8); ledge(34, 38, 11);
@@ -40,6 +42,7 @@ function level() {
   shroom(8, 23); thorns(21, 24, 23);
   foe('charger', 33, 23); foe('spitter', 28.5, 26); foe('hopper', 13, 23); foe('flyer', 22, 30);
   fruit(21, 27, 4); fruit(10, 32, 4);
+  vine(22.5, 33, 6.5);
   /* the west chimney */
   air(2, 7, 35, 47); ledge(2, 3, 39);
   /* 3: Crystal Cavern */
@@ -57,13 +60,14 @@ function level() {
   foe('spitter', 31, 73); foe('charger', 37, 70); foe('flyer', 21, 80); foe('hopper', 8, 70); foe('flyer', 10, 80); foe('roller', 10, 70); foe('roller', 43, 70);
   fruit(17, 78, 5); fruit(23, 76, 4);
   shroom(5, 70);
+  vine(19.5, 82, 7.5); vine(25.5, 82, 7.5);
   /* the last climb */
   air(2, 7, 85, 98); ledge(6, 7, 81); ledge(2, 3, 85); ledge(5, 7, 89);
   /* 5: the King's Court */
   air(2, 45, 93, 110); air(2, 7, 92, 93); fire(9.5, 93);
   ledge(13, 16, 97); ledge(31, 34, 97);
   foes.push({ kind: 'king', x: 28 * T, y: Y(93) });
-  return { grid, spikes, shrooms, hooks, fires, foes, bananas, goal: { x: 24 * T, y: Y(93) }, start: { x: 4 * T, y: Y(2) }, w: W * T, h: TOP * T };
+  return { grid, vines, spikes, shrooms, hooks, fires, foes, bananas, goal: { x: 24 * T, y: Y(93) }, start: { x: 4 * T, y: Y(2) }, w: W * T, h: TOP * T };
 }
 const solid = (L, tx, ty) => tx < 0 || tx >= W || ty >= TOP || (ty >= 0 && L.grid[ty * W + tx] === 1);
 /* a box standing with its feet at (x, y) */
@@ -94,7 +98,7 @@ function wakeFoe(f, i) { const k = KIND[f.kind]; return Object.assign({ hp: k.hp
 function create(L) {
   L = L || level();
   return { L, x: L.start.x, y: L.start.y, vx: 0, vy: 0, face: 1, state: 'air', ground: false, wall: 0, stamina: 100, hearts: HEARTS, coyote: 0, buffer: 0, was: {}, dashT: 0, dashCool: 0, canDash: true,
-    hook: null, mantle: null, rag: 0, hurtT: 0, stun: 0, atk: null, atkCool: 0, combo: 0, peak: L.start.y, safe: { x: L.start.x, y: L.start.y }, camp: { x: L.start.x, y: L.start.y }, lock: 0, won: false, t: 0, gliding: false, events: [],
+    hook: null, mantle: null, vine: null, rag: 0, hurtT: 0, stun: 0, atk: null, atkCool: 0, combo: 0, peak: L.start.y, safe: { x: L.start.x, y: L.start.y }, camp: { x: L.start.x, y: L.start.y }, lock: 0, won: false, t: 0, gliding: false, events: [],
     foes: L.foes.map(wakeFoe), shots: [], waves: [], drops: [], kills: 0, got: new Set(), bananas: 0, noFoes: false, bossDown: false };
 }
 function nearHook(G) {
@@ -112,17 +116,23 @@ function findLedge(G, d) {
   }
   return null;
 }
-function reset(G, to) { G.x = to.x; G.y = to.y; G.vx = G.vy = 0; G.hook = G.mantle = null; G.rag = 0; G.dashT = 0; G.stun = 0; G.peak = G.y; G.state = 'air'; G.stamina = 100; }
+function reset(G, to) { G.x = to.x; G.y = to.y; G.vx = G.vy = 0; G.hook = G.mantle = G.vine = null; G.rag = 0; G.dashT = 0; G.stun = 0; G.peak = G.y; G.state = 'air'; G.stamina = 100; }
 /* from: where the blow came from (an enemy knocks you back); without it you are put back on your last safe spot */
+/* back to the campfire: everything that was going on stops, and the baddies go home */
+function toCamp(G) {
+  reset(G, G.camp); G.shots = []; G.waves = []; G.drops = []; G.atk = null; G.dashCool = 0; G.hurtT = 1.5;
+  for (const f of G.foes) if (!f.gone && !f.dead) Object.assign(f, { x: f.home.x, y: f.home.y, vx: 0, vy: 0, mode: 'idle', t: 1, hp: f.max });
+}
 function hurt(G, from) {
-  if (G.hurtT > 0 || G.won) return; G.hearts--; G.hurtT = 1.3; G.events.push('hurt');
+  if (G.hurtT > 0 || G.won) return;
+  if (from !== undefined && Math.abs(G.x - G.camp.x) < 120 && Math.abs(G.y - G.camp.y) < 60) return;          /* (nothing can hurt you by your campfire) */
+  G.hearts--; G.hurtT = 1.3; G.events.push('hurt');
   if (G.hearts <= 0) {
-    G.hearts = HEARTS; reset(G, G.camp); G.events.push('down'); G.shots = []; G.waves = []; G.drops = [];
-    for (const f of G.foes) if (!f.gone) Object.assign(f, { x: f.home.x, y: f.home.y, vx: 0, vy: 0, mode: 'idle', t: 1, hp: f.max });
+    G.hearts = HEARTS; toCamp(G); G.events.push('down');
     return;
   }
   if (from === undefined) { reset(G, G.safe); return; }
-  G.vx = (G.x < from ? -1 : 1) * 310; G.vy = -330; G.stun = 0.22; G.hook = G.mantle = null; G.dashT = 0; G.atk = null; G.peak = G.y;
+  G.vx = (G.x < from ? -1 : 1) * 310; G.vy = -330; G.stun = 0.22; G.hook = G.mantle = G.vine = null; G.dashT = 0; G.atk = null; G.peak = G.y;
 }
 function step(G, inp, dt) {
   dt = Math.min(dt, 1 / 60); const E = G.events; E.length = 0; G.t += dt;
@@ -156,6 +166,11 @@ function move(G, inp, dt, jumpHit, dashHit, atkHit, hookHit) {
     G.state = 'rag'; G.peak = G.y; return;
   }
   const free = G.stun <= 0;
+  if (G.vine) { swing(G, inp, dt, jumpHit); return; }
+  if (free && !G.ground && G.t - (G.left || -9) > 0.35 && G.rag <= 0) for (const v of L.vines) {          /* fly into a vine and you have it */
+    const d = G.y - 22 - v.y, wx = v.x + Math.sin(v.a) * d;
+    if (d > 40 && d < v.len + 8 && Math.abs(G.x - wx) < 22) { v.a = Math.atan2(G.x - v.x, Math.max(40, d)); G.vine = { v, r: Math.min(v.len, Math.hypot(G.x - v.x, d)), w: G.vx * Math.cos(v.a) / Math.max(60, d) }; G.state = 'swing'; G.dashT = 0; G.canDash = true; G.stamina = 100; G.peak = G.y; E.push('grab'); return; }
+  }
   if (free && hookHit) { const h = nearHook(G); if (h) { G.hook = { x: h.x, y: h.y, t: 0 }; G.dashT = 0; E.push('hook'); return; } }
   if (free && dashHit && G.canDash && G.dashCool <= 0) { const d = G.wall && !G.ground ? -G.wall : dx || G.face; G.face = d; G.dashT = K.dashT; G.dashCool = 0.34; G.canDash = G.ground; G.peak = G.y; E.push('dash'); }
   if (free && atkHit && G.atkCool <= 0) {
@@ -204,6 +219,17 @@ function move(G, inp, dt, jumpHit, dashHit, atkHit, hookHit) {
   if (G.ground) { G.stamina = Math.min(100, G.stamina + dt * 160); G.canDash = true;
     if (blocked(L, G.x - 22, G.y + 2) && blocked(L, G.x + 22, G.y + 2) && !L.spikes.some(k => Math.abs(k.x + k.w / 2 - G.x) < 70 && Math.abs(k.y - G.y) < 60)) G.safe = { x: G.x, y: G.y }; }
 }
+/* hanging on a vine: swing with left and right, climb with up and down, jump to fly off */
+function swing(G, inp, dt, jumpHit) {
+  const s = G.vine, v = s.v, L = G.L, dx = Math.abs(inp.x || 0) > 0.3 ? Math.sign(inp.x) : 0;
+  s.w += (-1750 / s.r * Math.sin(v.a) + dx * 3.4 * Math.cos(v.a)) * dt; s.w *= Math.exp(-0.25 * dt);
+  v.a += s.w * dt; if (Math.abs(v.a) > 1.35) { v.a = Math.sign(v.a) * 1.35; s.w = 0; }
+  if (Math.abs(inp.y || 0) > 0.5) s.r = clamp(s.r + Math.sign(inp.y) * 130 * dt, 60, v.len);
+  const x = v.x + Math.sin(v.a) * s.r, y = v.y + Math.cos(v.a) * s.r + 22, tang = s.w * s.r;
+  if (blocked(L, x, y)) { v.a -= s.w * dt; s.w *= -0.35; } else { G.vx = Math.cos(v.a) * tang; G.vy = -Math.sin(v.a) * tang; G.x = x; G.y = y; }
+  if (dx) G.face = dx; G.state = 'swing'; G.peak = G.y; G.canDash = true;
+  if (jumpHit || G.stun > 0) { G.vine = null; G.left = G.t; G.state = 'air'; G.vx = clamp(G.vx * 1.2, -520, 520); G.vy = Math.min(G.vy, 0) * 0.8 - 430; G.buffer = 0; G.lock = 0.2; G.events.push('jump'); }
+}
 function startMantle(G, l) { G.mantle = { t: 0, fx: G.x, fy: G.y, x: l.x, y: l.y }; G.face = l.x >= G.x ? 1 : -1; G.state = 'mantle'; G.vx = G.vy = 0; G.dashT = 0; G.wall = 0; G.events.push('mantle'); }
 function reach(G) {
   const a = G.atk, cx = G.x, cy = G.y - 20, big = a.combo === 2 ? 10 : 0;
@@ -244,10 +270,12 @@ function foesStep(G, dt) {
       else if (f.kind === 'roller') roller(G, f, dx, dy);
       else king(G, f, dx, dy);
       const bx = moveX(L, f, f.vx * dt, f.hw, f.hh), by = moveY(L, f, f.vy * dt, f.hw, f.hh);
+      if (f.kind === 'king') { f.x = clamp(f.x, 8 * T + f.hw + 2, (W - 2) * T - f.hw); if (f.y > Y(93) + 2) { f.x = f.home.x; f.y = f.home.y; f.vx = f.vy = 0; } }          /* (he never leaves his court) */
       f.hitWall = !!bx; if (bx && f.mode !== 'charge' && f.mode !== 'roll') f.vx = 0;
       f.onFloor = by > 0 || hits(L, f.x, f.y + 1.5, f.hw, f.hh); if (by) f.vy = 0;
       if (f.onFloor && (f.mode === 'idle' || f.mode === 'wind' || f.mode === 'hurt' || f.mode === 'rest')) f.vx *= Math.exp(-14 * dt);
     }
+    if (f.kind !== 'king' && Math.abs(f.x - G.camp.x) < 150 && Math.abs(f.y - G.camp.y) < 90) { f.dir = f.x < G.camp.x ? -1 : 1; f.x = G.camp.x + f.dir * 150; if (f.mode !== 'hurt') { f.mode = 'idle'; f.t = Math.max(f.t, 1); f.vx = f.dir * 40; } }          /* (baddies keep away from campfires) */
     if (!f.dead && f.hurtless !== true && G.hurtT <= 0 && Math.abs(G.x - f.x) < f.hw + HW - 3 && G.y > f.y - f.hh + 4 && G.y - HH < f.y - 3 && !(G.atk && G.atk.dir === 'down' && G.y < f.y - f.hh / 2)) hurt(G, f.x);
   }
 }
@@ -270,7 +298,7 @@ function roller(G, f, dx, dy) {
   if (f.mode === 'idle') { if (f.onFloor) { if (edgeAhead(G.L, f, f.dir) || f.hitWall) f.dir = -f.dir; f.vx = f.dir * 40; } if (see && f.t <= 0) { f.dir = Math.sign(dx) || 1; f.mode = 'wind'; f.t = 0.6; f.vx = 0; G.events.push('growl'); } }
   else if (f.mode === 'wind') { if (f.t <= 0) { f.mode = 'roll'; f.t = 2.4; f.vx = f.dir * 300; } }
   else if (f.mode === 'roll') { if (f.hitWall) { f.dir = -f.dir; f.vy = -260; G.events.push('bonk'); } f.vx = f.dir * 300; if (f.t <= 0) { f.mode = 'rest'; f.t = 1.6; f.vx = 0; } }
-  else if (f.mode === 'rest') { if (f.t <= 0) { f.mode = 'idle'; f.t = 0.6; } }
+  else if (f.mode === 'rest') { if (f.t <= 0) { f.mode = 'idle'; f.t = 0.6; if (Math.abs(f.y - f.home.y) > 40) { f.x = f.home.x; f.y = f.home.y; } } }
 }
 function spitter(G, f, dx, dy, d) {
   f.dir = Math.sign(dx) || f.dir; f.vx = 0;
@@ -293,7 +321,7 @@ function flyer(G, f, dt, dx, dy, d) {
 function king(G, f, dx, dy) {
   if (f.mode === 'idle') {
     f.dir = Math.sign(dx) || f.dir;
-    if (G.y <= Y(93) + 4 && Math.abs(dx) < 820 && f.t <= 0) {
+    if (G.y <= Y(93) + 4 && G.x > 14 * T && Math.abs(dx) < 820 && f.t <= 0) {
       const angry = f.hp <= f.max / 2; f.n = (f.n || 0) + 1;
       f.mode = f.n % 3 === 0 ? 'gulp' : 'wind'; f.t = angry ? 0.5 : 0.75; G.events.push('growl');
     }
@@ -304,20 +332,21 @@ function king(G, f, dx, dy) {
 }
 function shotsStep(G, dt) {
   for (let i = G.shots.length - 1; i >= 0; i--) {
-    const s = G.shots[i]; s.t -= dt; s.vy += (s.mine ? 120 : s.grav) * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    const s = G.shots[i]; if (!s) continue; s.t -= dt; s.vy += (s.mine ? 120 : s.grav) * dt; s.x += s.vx * dt; s.y += s.vy * dt;
     let gone = s.t <= 0 || hits(G.L, s.x, s.y + 5, 5, 10);
     if (!gone && s.mine) { for (const f of G.foes) if (!f.gone && !f.dead && Math.abs(s.x - f.x) < f.hw + 7 && s.y > f.y - f.hh - 7 && s.y < f.y + 5) { f.hp -= 2; f.flash = 0.14; gone = true; G.events.push('hit'); if (f.hp <= 0) { f.dead = f.kind === 'king' ? 1.6 : 0.4; G.events.push('ko'); drop(G, f); if (f.kind === 'king') { G.bossDown = true; G.waves = []; G.events.push('crown'); } } break; } }
     else if (!gone && Math.abs(s.x - G.x) < HW + 6 && s.y > G.y - HH - 4 && s.y < G.y + 4) { gone = true; hurt(G, s.x - s.vx); }
-    if (gone) { G.events.push('splat'); G.shots.splice(i, 1); }
+    if (gone && G.shots[i] === s) { G.events.push('splat'); G.shots.splice(i, 1); }
   }
   for (let i = G.waves.length - 1; i >= 0; i--) {
-    const w = G.waves[i]; w.t -= dt; w.x += w.dir * 330 * dt;
+    const w = G.waves[i]; if (!w) continue; w.t -= dt; w.x += w.dir * 330 * dt;
     if (Math.abs(w.x - G.x) < 16 && G.y > w.y - 20 && G.y <= w.y + 4) hurt(G, w.x - w.dir * 10);
-    if (w.t <= 0 || hits(G.L, w.x, w.y - 1, 6, 12)) G.waves.splice(i, 1);
+    if (G.waves[i] === w && (w.t <= 0 || hits(G.L, w.x, w.y - 1, 6, 12))) G.waves.splice(i, 1);
   }
 }
 function touch(G) {
   const L = G.L, E = G.events;
+  for (const v of L.vines) if (!G.vine || G.vine.v !== v) v.a = Math.sin(G.t * 1.3 + v.x) * 0.05;          /* (the rest sway) */
   if (G.mantle) return;
   for (const s of L.shrooms) if (G.vy >= 0 && Math.abs(G.x - s.x) < s.w / 2 + 6 && G.y > s.y - 24 && G.y < s.y + 4) { G.vy = -1000; G.y = s.y - 25; G.ground = false; G.canDash = true; G.dashT = 0; G.lock = 0; G.rag = 0; G.peak = G.y; G.state = 'air'; s.t = G.t; E.push('boing'); }
   for (const s of L.spikes) if (G.x + HW - 3 > s.x && G.x - HW + 3 < s.x + s.w && G.y > s.y + 6 && G.y - HH < s.y + s.h) { hurt(G); return; }
@@ -331,6 +360,6 @@ function touch(G) {
   if (!G.won && (G.bossDown || G.noFoes) && Math.abs(G.x - L.goal.x) < 44 && Math.abs(G.y - L.goal.y) < 60) { G.won = true; E.push('won'); }
   if (G.y > L.h + 100) hurt(G);
 }
-const api = { T, W, TOP, HW, HH, K, Y, HEARTS, ROOMS, level, create, step, solid, hits, blocked, nearHook, reach, hurt };
+const api = { T, W, TOP, HW, HH, K, Y, HEARTS, ROOMS, level, create, step, toCamp, solid, hits, blocked, nearHook, reach, hurt };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Hollow = api;
 })(this);
