@@ -97,7 +97,7 @@ const fit = () => (trying || OUTFITS.find(o => o[0] === store.outfit) || OUTFITS
 const store = { outfit: 'explorer', hat: 'top', total: 0, best: 0, wins: 0, music: true, sfx: true, run: null };
 try { Object.assign(store, JSON.parse(localStorage.getItem('hh_save') || '{}')); } catch (e) { /* a fresh start */ }
 /* a damaged save is thrown away rather than trusted */
-{ const r = store.run; if (r && !(r.camp && Number.isFinite(r.camp.x) && Number.isFinite(r.camp.y) && Array.isArray(r.got))) store.run = null; for (const k of ['total', 'best', 'wins']) if (!Number.isFinite(store[k])) store[k] = 0; }
+{ const r = store.run; if (r && !(r.camp && Number.isFinite(r.camp.x) && Number.isFinite(r.camp.y) && Array.isArray(r.got))) store.run = null; for (const k of ['total', 'best', 'wins']) if (!Number.isFinite(store[k])) store[k] = 0; store.stars = Math.min(3, Math.max(0, store.stars | 0)); if (!OUTFITS.some(o => o[0] === store.outfit)) store.outfit = 'explorer'; if (!HATS.some(h => h[0] === store.hat)) store.hat = 'top'; }
 const keep = () => { try { localStorage.setItem('hh_save', JSON.stringify(store)); } catch (e) { /* not kept */ } };
 const unlocked = h => h[2] < 0 ? store.wins > 0 : store.total >= h[2];
 let winTimer = 0, paused = false, VW = 0, VH = 0, scale = 1, dpr = 1;
@@ -404,11 +404,12 @@ function baby(px, py, free, wave, shirt, k) {
 }
 /* once free they follow in a line, treading where you trod */
 const trail = [], kids = new Map();
+let seen = null;
 function followers(dt) {
   if (!playing) { trail.length = 0; kids.clear(); return; }
-  const last = trail[0];
-  if (last && Math.hypot(G.x - last.x, G.y - last.y) > 220) { trail.length = 0; kids.clear(); }          /* you went back to a campfire */
-  if (!trail.length || Math.hypot(G.x - trail[0].x, G.y - trail[0].y) > 7) { trail.unshift({ x: G.x, y: G.y }); if (trail.length > 60) trail.pop(); }
+  if (seen && Math.hypot(G.x - seen.x, G.y - seen.y) > 220) { trail.length = 0; kids.clear(); }          /* you went back to a campfire */
+  seen = { x: G.x, y: G.y };
+  if (!trail.length || (G.ground || G.state === 'climb') && Math.hypot(G.x - trail[0].x, G.y - trail[0].y) > 7) { trail.unshift({ x: G.x, y: G.y }); if (trail.length > 60) trail.pop(); }
   let n = 0;
   for (const i of G.freed) {
     if (clock - (freedAt.get(i) === undefined ? -99 : freedAt.get(i)) < 1.6) continue;
@@ -934,11 +935,11 @@ function events() {
 const keys = {}, finger = {}, stickAt = { x: 0, y: 0 }, latch = { jump: false, dash: false, attack: false, hook: false };
 const TAP = { Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyJ: 'attack', KeyK: 'hook', KeyE: 'hook' };
 let mouse = false;
-addEventListener('keydown', e => { keys[e.code] = true; if (playing && !e.repeat && TAP[e.code]) latch[TAP[e.code]] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; wake();
+addEventListener('keydown', e => { keys[e.code] = true; if (playing && !e.repeat && TAP[e.code]) latch[TAP[e.code]] = true; const onButton = e.target.tagName === 'BUTTON'; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && !onButton) e.preventDefault(); if (e.repeat) return; wake();
   if (e.code === 'KeyM') sound();
   if ((e.code === 'Escape' || e.code === 'KeyP') && playing && !G.won) pause(!paused);
   if (e.code === 'KeyR' && playing && !paused && !G.won) { H.toCamp(G); }
-  if (!playing && $('panel').hidden && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); if (document.activeElement && document.activeElement.tagName === 'BUTTON') return; begin(store.run); } });
+  if (!playing && !onButton && $('panel').hidden && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); begin(store.run); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in finger) finger[k] = false; mouse = false; stickAt.x = stickAt.y = 0; });
 cv.addEventListener('pointerdown', e => { wake(); if (e.pointerType === 'mouse' && e.button === 0) { mouse = true; if (playing) latch.attack = true; } });
@@ -1028,7 +1029,7 @@ function record() {          /* saved the moment you ring the bell, so closing t
 }
 function finish() {
   { const got = [[true, 'rang the bell'], [G.freed.size === L.cages.length, 'all babies'], [G.bananas >= Math.ceil(L.bananas.length * 0.7), 'bananas']].sort((x, y) => y[0] - x[0]), box = $('stars'); box.innerHTML = got.map(q => '<i class="' + (q[0] ? 'on' : '') + '">★<small>' + q[1] + '</small></i>').join(''); keep(); }
-  const s = Math.round(runTime); $('wtime').textContent = 'Time ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '  ·  ' + G.bananas + ' of ' + L.bananas.length + ' bananas  ·  ' + G.freed.size + ' of ' + L.cages.length + ' baby chimps'; $('won').hidden = false; }
+  const s = Math.round(runTime); $('wtime').textContent = 'Time ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '  ·  ' + G.bananas + ' of ' + L.bananas.length + ' bananas  ·  ' + G.freed.size + ' of ' + L.cages.length + ' baby chimps'; $('won').hidden = false; $('again').focus(); }
 $('play').addEventListener('click', () => { if (store.run && !confirm('Start a new game? Your saved climb will be replaced.')) return; begin(null); });
 $('cont').addEventListener('click', () => begin(store.run));
 function panel(title, fill) { $('ptitle').textContent = title; const b = $('pbody'); b.textContent = ''; fill(b); $('panel').hidden = false; }
