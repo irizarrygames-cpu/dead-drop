@@ -388,6 +388,35 @@ function landmarks() {
     const sway = Math.sin(clock * 1.5 + x) * 4; path([px - 20, y - 272, px - 22, y - 220, px - 20 + sway, y - 168, px + sway, y - 188, px + 20 + sway, y - 168, px + 22, y - 220, px + 20, y - 272]); paint('#d8304e', 3); line([px - 20, y - 272, px + 20, y - 272], 6, '#ffd02e'); g.save(); g.translate(px + sway * 0.4, y - 226); g.scale(0.62, 0.62); g.beginPath(); g.moveTo(-19, 12); g.lineTo(-23, -12); g.lineTo(-10, -2); g.lineTo(0, -19); g.lineTo(10, -2); g.lineTo(23, -12); g.lineTo(19, 12); g.closePath(); paint('#ffd02e', 3); g.restore();
   }
 }
+const BABY = ['#ff5468', '#4a9ae8', '#ffc93a', '#9a6ad8', '#ff8a3a', '#3fc4a0'];
+function baby(px, py, free, wave, shirt, k) {
+  g.save(); g.translate(px, py); g.scale(k, k);
+  line([-5, -10, -8, -1], 6, INK); line([5, -10, 8, -1], 6, INK); line([-5, -10, -8, -1], 3, FUR); line([5, -10, 8, -1], 3, FUR);
+  oval(0, -13, 9, 9, shirt, 2.4); line([-5, -8, 5, -8], 1.6, '#ffffffaa');
+  line([-7, -17, -13, -24 - wave], 6, INK); line([-7, -17, -13, -24 - wave], 3, FUR); line([7, -17, 13, free ? -24 + wave : -12], 6, INK); line([7, -17, 13, free ? -24 + wave : -12], 3, FUR);
+  for (const d of [-1, 1]) { oval(d * 10, -27, 4.5, 4.8, FUR, 2); oval(d * 10, -27, 2.2, 2.6, SKIN, 0); }
+  oval(0, -27, 10, 9.4, FUR, 2.4); oval(0, -25, 7.6, 6.6, SKIN, 1.2);
+  for (const d of [-1, 1]) { if (free) line([d * 3.4 - 2, -27, d * 3.4, -29.6, d * 3.4 + 2, -27], 1.8, INK); else { oval(d * 3.4, -28, 2.3, 3, '#2a1020', 0); oval(d * 3.4 + 0.8, -29.2, 0.9, 1, '#fff', 0); } }
+  if (free) oval(0, -22, 2.6, 2.2, '#6a1c30', 1); else line([-2.5, -21, 0, -22.5, 2.5, -21], 1.4, INK);
+  g.restore();
+}
+/* once free they follow in a line, treading where you trod */
+const trail = [], kids = new Map();
+function followers(dt) {
+  if (!playing) { trail.length = 0; kids.clear(); return; }
+  const last = trail[0];
+  if (last && Math.hypot(G.x - last.x, G.y - last.y) > 220) { trail.length = 0; kids.clear(); }          /* you went back to a campfire */
+  if (!trail.length || Math.hypot(G.x - trail[0].x, G.y - trail[0].y) > 7) { trail.unshift({ x: G.x, y: G.y }); if (trail.length > 60) trail.pop(); }
+  let n = 0;
+  for (const i of G.freed) {
+    if (clock - (freedAt.get(i) === undefined ? -99 : freedAt.get(i)) < 1.6) continue;
+    n++; const to = trail[Math.min(trail.length - 1, n * 5)];
+    let q = kids.get(i); if (!q) { q = { x: to.x - G.face * 20 * n, y: to.y }; kids.set(i, q); }
+    const e = 1 - Math.exp(-9 * dt), dx = (to.x - q.x) * e, dy = (to.y - q.y) * e; q.x += dx; q.y += dy;
+    const moving = Math.abs(dx) + Math.abs(dy) > 0.5, hop = moving ? Math.abs(Math.sin(clock * 11 + n * 1.7)) * 7 : 0;
+    baby(q.x, q.y - hop, true, Math.sin(clock * (moving ? 12 : 4) + n) * 4, BABY[i % BABY.length], 0.72);
+  }
+}
 /* the baby chimps: waving for help behind bamboo bars, then hopping with joy */
 const freedAt = new Map();
 function cages() {
@@ -396,15 +425,7 @@ function cages() {
     const free = G.freed.has(i); if (free && !freedAt.has(i)) freedAt.set(i, clock); if (!free) freedAt.delete(i);
     const since = free ? clock - freedAt.get(i) : 0, hop = free ? Math.abs(Math.sin(since * 7)) * (since < 3 ? 14 : 5) : 0, wave = Math.sin(clock * (free ? 12 : 7) + i) * 5;
     if (!free) { glow(c.x, c.y - 22, 44, '#fff3a0', 0.5); g.fillStyle = '#4a2a1055'; g.fillRect(c.x - 19, c.y - 40, 38, 40); }
-    g.save(); g.translate(c.x, c.y - hop);
-    line([-5, -10, -8, -1], 6, INK); line([5, -10, 8, -1], 6, INK); line([-5, -10, -8, -1], 3, FUR); line([5, -10, 8, -1], 3, FUR);
-    oval(0, -14, 9, 9, FUR, 2.4); oval(0, -12, 5, 6, SKIN, 0);
-    line([-7, -17, -13, -24 - wave], 6, INK); line([-7, -17, -13, -24 - wave], 3, FUR); line([7, -17, 13, free ? -24 + wave : -12], 6, INK); line([7, -17, 13, free ? -24 + wave : -12], 3, FUR);
-    for (const d of [-1, 1]) { oval(d * 10, -27, 4.5, 4.8, FUR, 2); oval(d * 10, -27, 2.2, 2.6, SKIN, 0); }
-    oval(0, -27, 10, 9.4, FUR, 2.4); oval(0, -25, 7.6, 6.6, SKIN, 1.2);
-    for (const d of [-1, 1]) { if (free) line([d * 3.4 - 2, -27, d * 3.4, -29.6, d * 3.4 + 2, -27], 1.8, INK); else { oval(d * 3.4, -28, 2.3, 3, '#2a1020', 0); oval(d * 3.4 + 0.8, -29.2, 0.9, 1, '#fff', 0); } }
-    if (free) oval(0, -22, 2.6, 2.2, '#6a1c30', 1); else line([-2.5, -21, 0, -22.5, 2.5, -21], 1.4, INK);
-    g.restore();
+    if (!free || since < 1.6) baby(c.x, c.y - hop, free, wave, BABY[i % BABY.length], 1);
     if (!free) { for (const b of [-20, -12, 12, 20]) { line([c.x + b, c.y - 42, c.x + b, c.y - 1], 6, INK); line([c.x + b, c.y - 42, c.x + b, c.y - 1], 3, '#d8b45a'); } for (const y of [c.y - 42, c.y - 2]) { line([c.x - 23, y, c.x + 23, y], 10, INK); line([c.x - 23, y, c.x + 23, y], 5.5, '#a8782e'); } if (Math.abs(G.x - c.x) < 200) { g.font = 'bold 12px Trebuchet MS'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = INK; g.fillStyle = '#fff'; const y = c.y - 54 + Math.sin(clock * 4) * 2; g.strokeText('HELP!', c.x, y); g.fillText('HELP!', c.x, y); } }
     else if (since < 2) { g.font = 'bold 13px Trebuchet MS'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = INK; g.fillStyle = '#ffd94a'; g.strokeText('YAY!', c.x, c.y - 52 - since * 14); g.fillText('YAY!', c.x, c.y - 52 - since * 14); }
   });
@@ -937,7 +958,7 @@ function draw(dt) {
   for (let i = Math.max(0, Math.floor(cam.y / CH)); i <= Math.min(Math.ceil(L.h / CH) - 1, Math.floor((cam.y + vh) / CH)); i++) g.drawImage(chunk(i), 0, i * CH, L.w, CH + 0.5);
   things(m);
   vines(m);
-  cages();
+  cages(); followers(dt);
   if (G.hook) { line([G.x + G.face * 6, G.y - 30, G.hook.x, G.hook.y], 6, INK); line([G.x + G.face * 6, G.y - 30, G.hook.x, G.hook.y], 2.4, '#fff'); }
   drawBirds(dt); foes(); chimp(dt); slashArc(); drawBits(dt); 
   g.setTransform(1, 0, 0, 1, 0, 0); drawMotes(m, h, dt);
