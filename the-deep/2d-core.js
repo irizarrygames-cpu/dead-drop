@@ -30,6 +30,7 @@ function level() {
   rock(13, 17, 2, 4); rock(22, 25, 2, 5); thorns(28, 30, 2);
   ledge(34, 38, 5); ledge(41, 45, 8); ledge(34, 38, 11);
   foe('hopper', 19, 2); foe('charger', 35, 2); foe('flyer', 27, 9);
+
   fruit(13, 6, 4); fruit(28, 6, 3); fruit(35, 12, 3);
   /* up the shaft */
   air(40, 45, 15, 24); ledge(43, 45, 14); ledge(40, 41, 17); ledge(43, 45, 20);
@@ -46,14 +47,14 @@ function level() {
   air(18, 30, 40, 45); thorns(18, 30, 40); fire(11, 45);
   hooks.push({ x: 20.5 * T, y: Y(50.5) }, { x: 27 * T, y: Y(50.5) });
   ledge(34, 36, 49); rock(40, 41, 45, 47);
-  foe('flyer', 24, 53); foe('spitter', 35, 49); foe('hopper', 38, 45); foe('flyer', 15, 51); foe('charger', 14, 45);
+  foe('flyer', 24, 53); foe('spitter', 35, 49); foe('hopper', 38, 45); foe('flyer', 15, 51); foe('charger', 14, 45); foe('roller', 33, 45);
   fruit(19, 48, 6, 2); fruit(34, 50, 3);
   /* the east shaft, sprung with mushrooms */
   air(40, 45, 59, 72); shroom(41, 47); ledge(43, 45, 55); ledge(40, 42, 61); shroom(41, 61); ledge(43, 45, 68);
   /* 4: Waterfall Gardens */
   air(2, 45, 70, 85); air(40, 42, 69, 70); fire(36, 70);
   rock(30, 32, 70, 73); ledge(23, 26, 75); rock(13, 15, 70, 78); thorns(17, 27, 70);
-  foe('spitter', 31, 73); foe('charger', 37, 70); foe('flyer', 21, 80); foe('hopper', 8, 70); foe('flyer', 10, 80);
+  foe('spitter', 31, 73); foe('charger', 37, 70); foe('flyer', 21, 80); foe('hopper', 8, 70); foe('flyer', 10, 80); foe('roller', 10, 70); foe('roller', 43, 70);
   fruit(17, 78, 5); fruit(23, 76, 4);
   shroom(5, 70);
   /* the last climb */
@@ -87,14 +88,14 @@ function moveY(L, o, dy, hw, hh, slip) {
 }
 
 /* ---------- enemies ---------- */
-const KIND = { hopper: { hp: 2, hw: 14, hh: 24 }, charger: { hp: 3, hw: 19, hh: 26 }, spitter: { hp: 2, hw: 15, hh: 32 }, flyer: { hp: 1, hw: 13, hh: 22 }, king: { hp: 16, hw: 42, hh: 70 } };
+const KIND = { hopper: { hp: 2, hw: 14, hh: 24 }, charger: { hp: 3, hw: 19, hh: 26 }, spitter: { hp: 2, hw: 15, hh: 32 }, flyer: { hp: 1, hw: 13, hh: 22 }, roller: { hp: 3, hw: 17, hh: 28 }, king: { hp: 16, hw: 42, hh: 70 } };
 function wakeFoe(f, i) { const k = KIND[f.kind]; return Object.assign({ hp: k.hp, max: k.hp, hw: k.hw, hh: k.hh, vx: 0, vy: 0, dir: -1, mode: 'idle', t: 0.5 + (i % 5) * 0.2, flash: 0, dead: 0, gone: false, home: { x: f.x, y: f.y }, id: i }, f); }
 
 function create(L) {
   L = L || level();
   return { L, x: L.start.x, y: L.start.y, vx: 0, vy: 0, face: 1, state: 'air', ground: false, wall: 0, stamina: 100, hearts: HEARTS, coyote: 0, buffer: 0, was: {}, dashT: 0, dashCool: 0, canDash: true,
     hook: null, mantle: null, rag: 0, hurtT: 0, stun: 0, atk: null, atkCool: 0, combo: 0, peak: L.start.y, safe: { x: L.start.x, y: L.start.y }, camp: { x: L.start.x, y: L.start.y }, lock: 0, won: false, t: 0, gliding: false, events: [],
-    foes: L.foes.map(wakeFoe), shots: [], waves: [], got: new Set(), bananas: 0, noFoes: false, bossDown: false };
+    foes: L.foes.map(wakeFoe), shots: [], waves: [], drops: [], kills: 0, got: new Set(), bananas: 0, noFoes: false, bossDown: false };
 }
 function nearHook(G) {
   let best = null, far = 270;
@@ -116,7 +117,7 @@ function reset(G, to) { G.x = to.x; G.y = to.y; G.vx = G.vy = 0; G.hook = G.mant
 function hurt(G, from) {
   if (G.hurtT > 0 || G.won) return; G.hearts--; G.hurtT = 1.3; G.events.push('hurt');
   if (G.hearts <= 0) {
-    G.hearts = HEARTS; reset(G, G.camp); G.events.push('down'); G.shots = []; G.waves = [];
+    G.hearts = HEARTS; reset(G, G.camp); G.events.push('down'); G.shots = []; G.waves = []; G.drops = [];
     for (const f of G.foes) if (!f.gone) Object.assign(f, { x: f.home.x, y: f.home.y, vx: 0, vy: 0, mode: 'idle', t: 1, hp: f.max });
     return;
   }
@@ -213,14 +214,17 @@ function strike(G) {
   const a = G.atk, r = reach(G); let got = false;
   for (const f of G.foes) {
     if (f.gone || f.dead || a.hit.includes(f.id) || !over(r, f.x - f.hw, f.y - f.hh, f.hw * 2, f.hh)) continue;
+    if (f.mode === 'roll') { a.hit.push(f.id); got = true; G.events.push('clang'); continue; }
     a.hit.push(f.id); got = true; f.flash = 0.14; f.hp -= a.combo === 2 ? 2 : 1; G.events.push('hit');
     if (f.kind !== 'king') { f.vx = (f.x < G.x ? -1 : 1) * 260; f.vy = -190; f.mode = 'hurt'; f.t = 0.28; }
-    if (f.hp <= 0) { f.dead = 0.4; G.events.push('ko'); if (f.kind === 'king') { f.dead = 1.6; G.bossDown = true; G.shots = []; G.waves = []; G.events.push('crown'); } }
+    if (f.hp <= 0) { f.dead = 0.4; G.events.push('ko'); drop(G, f); if (f.kind === 'king') { f.dead = 1.6; G.bossDown = true; G.shots = []; G.waves = []; G.events.push('crown'); } }
   }
   for (const s of G.shots) if (!s.mine && over(r, s.x - 8, s.y - 8, 16, 16)) { s.mine = true; s.vx = (a.dir === 'side' ? a.face : 0) * 460; s.vy = a.dir === 'up' ? -460 : a.dir === 'down' ? 460 : -40; s.t = 2; got = true; G.events.push('bat'); }
   const low = a.dir === 'down' && (G.L.spikes.some(s => over(r, s.x, s.y, s.w, s.h)) || G.L.shrooms.some(s => over(r, s.x - s.w / 2, s.y - 22, s.w, 22)));
   if ((got || low) && !a.done) { a.done = true; if (a.dir === 'down') { G.vy = -600; G.canDash = true; G.peak = G.y; G.events.push('pogo'); } else if (a.dir === 'side') G.vx = -a.face * 150; }
 }
+/* every second baddie drops a heart */
+function drop(G, f) { if (f.kind !== 'king' && ++G.kills % 2 === 0) G.drops.push({ x: f.x, y: f.y - f.hh / 2, vy: -260, t: 12 }); }
 function fireShot(G, x, y, vx, vy, grav, kind) { G.shots.push({ x, y, vx, vy, grav, t: 3.5, mine: false, kind: kind || 'seed' }); G.events.push('spit'); }
 function foesStep(G, dt) {
   const L = G.L;
@@ -237,9 +241,10 @@ function foesStep(G, dt) {
       else if (f.kind === 'hopper') hopper(G, f, dx, dy);
       else if (f.kind === 'charger') charger(G, f, dx, dy);
       else if (f.kind === 'spitter') spitter(G, f, dx, dy, d);
+      else if (f.kind === 'roller') roller(G, f, dx, dy);
       else king(G, f, dx, dy);
       const bx = moveX(L, f, f.vx * dt, f.hw, f.hh), by = moveY(L, f, f.vy * dt, f.hw, f.hh);
-      f.hitWall = !!bx; if (bx && f.mode !== 'charge') f.vx = 0;
+      f.hitWall = !!bx; if (bx && f.mode !== 'charge' && f.mode !== 'roll') f.vx = 0;
       f.onFloor = by > 0 || hits(L, f.x, f.y + 1.5, f.hw, f.hh); if (by) f.vy = 0;
       if (f.onFloor && (f.mode === 'idle' || f.mode === 'wind' || f.mode === 'hurt' || f.mode === 'rest')) f.vx *= Math.exp(-14 * dt);
     }
@@ -259,6 +264,13 @@ function charger(G, f, dx, dy) {
   else if (f.mode === 'wind') { if (f.t <= 0) { f.mode = 'charge'; f.t = 1.4; } }
   else if (f.mode === 'charge') { f.vx = f.dir * 400; if (f.hitWall) { f.mode = 'rest'; f.t = 1.1; f.vx = -f.dir * 90; f.vy = -180; G.events.push('bonk'); } else if (f.t <= 0 || (f.onFloor && edgeAhead(G.L, f, f.dir))) { f.mode = 'rest'; f.t = 0.7; f.vx = 0; } }
   else if (f.mode === 'rest') { if (f.t <= 0) { f.mode = 'idle'; f.t = 0.3; } }
+}
+function roller(G, f, dx, dy) {
+  const see = Math.abs(dx) < 300 && Math.abs(dy) < 70;
+  if (f.mode === 'idle') { if (f.onFloor) { if (edgeAhead(G.L, f, f.dir) || f.hitWall) f.dir = -f.dir; f.vx = f.dir * 40; } if (see && f.t <= 0) { f.dir = Math.sign(dx) || 1; f.mode = 'wind'; f.t = 0.6; f.vx = 0; G.events.push('growl'); } }
+  else if (f.mode === 'wind') { if (f.t <= 0) { f.mode = 'roll'; f.t = 2.4; f.vx = f.dir * 300; } }
+  else if (f.mode === 'roll') { if (f.hitWall) { f.dir = -f.dir; f.vy = -260; G.events.push('bonk'); } f.vx = f.dir * 300; if (f.t <= 0) { f.mode = 'rest'; f.t = 1.6; f.vx = 0; } }
+  else if (f.mode === 'rest') { if (f.t <= 0) { f.mode = 'idle'; f.t = 0.6; } }
 }
 function spitter(G, f, dx, dy, d) {
   f.dir = Math.sign(dx) || f.dir; f.vx = 0;
@@ -294,7 +306,7 @@ function shotsStep(G, dt) {
   for (let i = G.shots.length - 1; i >= 0; i--) {
     const s = G.shots[i]; s.t -= dt; s.vy += (s.mine ? 120 : s.grav) * dt; s.x += s.vx * dt; s.y += s.vy * dt;
     let gone = s.t <= 0 || hits(G.L, s.x, s.y + 5, 5, 10);
-    if (!gone && s.mine) { for (const f of G.foes) if (!f.gone && !f.dead && Math.abs(s.x - f.x) < f.hw + 7 && s.y > f.y - f.hh - 7 && s.y < f.y + 5) { f.hp -= 2; f.flash = 0.14; gone = true; G.events.push('hit'); if (f.hp <= 0) { f.dead = f.kind === 'king' ? 1.6 : 0.4; G.events.push('ko'); if (f.kind === 'king') { G.bossDown = true; G.waves = []; G.events.push('crown'); } } break; } }
+    if (!gone && s.mine) { for (const f of G.foes) if (!f.gone && !f.dead && Math.abs(s.x - f.x) < f.hw + 7 && s.y > f.y - f.hh - 7 && s.y < f.y + 5) { f.hp -= 2; f.flash = 0.14; gone = true; G.events.push('hit'); if (f.hp <= 0) { f.dead = f.kind === 'king' ? 1.6 : 0.4; G.events.push('ko'); drop(G, f); if (f.kind === 'king') { G.bossDown = true; G.waves = []; G.events.push('crown'); } } break; } }
     else if (!gone && Math.abs(s.x - G.x) < HW + 6 && s.y > G.y - HH - 4 && s.y < G.y + 4) { gone = true; hurt(G, s.x - s.vx); }
     if (gone) { G.events.push('splat'); G.shots.splice(i, 1); }
   }
@@ -310,6 +322,11 @@ function touch(G) {
   for (const s of L.shrooms) if (G.vy >= 0 && Math.abs(G.x - s.x) < s.w / 2 + 6 && G.y > s.y - 24 && G.y < s.y + 4) { G.vy = -1000; G.y = s.y - 25; G.ground = false; G.canDash = true; G.dashT = 0; G.lock = 0; G.rag = 0; G.peak = G.y; G.state = 'air'; s.t = G.t; E.push('boing'); }
   for (const s of L.spikes) if (G.x + HW - 3 > s.x && G.x - HW + 3 < s.x + s.w && G.y > s.y + 6 && G.y - HH < s.y + s.h) { hurt(G); return; }
   for (let i = 0; i < L.bananas.length; i++) { const b = L.bananas[i]; if (!G.got.has(i) && Math.abs(G.x - b.x) < 22 && Math.abs(G.y - 20 - b.y) < 28) { G.got.add(i); G.bananas++; E.push('fruit'); } }
+  for (let i = G.drops.length - 1; i >= 0; i--) {
+    const d = G.drops[i]; d.t -= 1 / 120; d.vy = Math.min(300, d.vy + 6); const ny = d.y + d.vy / 120;
+    if (!hits(L, d.x, ny + 10, 6, 8)) d.y = ny; else d.vy = 0;
+    if (Math.abs(G.x - d.x) < 24 && Math.abs(G.y - 20 - d.y) < 30 && G.hearts < HEARTS) { G.hearts++; G.drops.splice(i, 1); E.push('heart'); } else if (d.t <= 0) G.drops.splice(i, 1);
+  }
   for (const f of L.fires) if (Math.abs(G.x - f.x) < 40 && Math.abs(G.y - f.y) < 40 && (G.camp.x !== f.x || G.camp.y !== f.y)) { G.camp = { x: f.x, y: f.y }; G.safe = { x: f.x, y: f.y }; G.hearts = HEARTS; E.push('camp'); }
   if (!G.won && (G.bossDown || G.noFoes) && Math.abs(G.x - L.goal.x) < 44 && Math.abs(G.y - L.goal.y) < 60) { G.won = true; E.push('won'); }
   if (G.y > L.h + 100) hurt(G);
