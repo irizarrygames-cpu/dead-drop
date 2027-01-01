@@ -5,6 +5,7 @@
 (function (root) {
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const TEXT = `
+a new cave every day|每天一个新洞穴|हर दिन नई गुफा|una cueva nueva cada día|une nouvelle grotte chaque jour|كهف جديد كل يوم|প্রতিদিন নতুন গুহা|uma caverna nova por dia
 YOUR MISSION|你的任务|आपका मिशन|TU MISIÓN|VOTRE MISSION|مهمتك|আপনার মিশন|SUA MISSÃO
 Walk into the floating @ to grab it|走进漂浮的@把它拿起|तैरते @ तक चलकर उसे उठाएँ|Camina hasta @ flotante para cogerlo|Marchez dans @ qui flotte pour l'attraper|امشِ إلى @ العائم لتأخذه|ভাসমান @ ধরতে তার ভেতরে হাঁটুন|Ande até @ flutuante para pegar
 Go to the @ and press Z to dance|走到@旁按 Z 跳舞|@ के पास जाकर Z दबाकर नाचें|Ve a @ y pulsa Z para bailar|Allez à @ et appuyez sur Z pour danser|اذهب إلى @ واضغط Z للرقص|@ এর কাছে গিয়ে Z চেপে নাচুন|Vá até @ e aperte Z para dançar

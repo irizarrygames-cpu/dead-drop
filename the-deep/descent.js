@@ -27,11 +27,13 @@ function build(seed, noise) {
     if (i === 0) return Themes.START;
     const needs = i % 4 === 2 || i % 3 === 1 || i === ROOMS - 1, pile = !needs && wildPile.length ? wildPile : wetPile.length ? wetPile : wildPile;
     if (!pile.length) { wetPile.push(...mixed(Themes.WET)); wildPile.push(...mixed(Themes.WILD)); return theme(i); }          /* (a long cave sees some caverns again) */
-    let k = pile.findIndex(t => t.layout !== last_); if (k < 0) k = 0;
+    /* no lava or bottomless pits in the first few caverns: those come once you know how to climb */
+    const fits = t => t.layout !== last_ && !(i < 6 && (t.layout === 'lava' || t.layout === 'chasm'));
+    let k = pile.findIndex(fits); if (k < 0) k = 0;
     return pile.splice(k, 1)[0];
   };
   for (let i = 0; i < ROOMS; i++) {
-    const L = TOP - DROP * i, side = rnd() < 0.5 ? 1 : -1;
+    const L = TOP - DROP * i, side = rnd() < 0.5 ? 1 : -1, deep = i / (ROOMS - 1);          /* 0 at the top, 1 at the bottom: everything nasty grows with it */
     /* never two small ones running, and every few caverns a truly enormous one */
     const size = i === 0 ? 'mid' : i % 4 === 2 ? 'huge' : rooms[i - 1].size === 'small' ? 'mid' : rnd() < 0.45 ? 'small' : 'mid';
     const look = theme(i), layout = last_ = look.layout, hazard = layout === 'lava' ? { kind: 'lava', y: L - 1 } : layout === 'chasm' ? { kind: 'spikes', y: L - 6 } : null;
@@ -79,12 +81,12 @@ function build(seed, noise) {
       const wall = (u, h, extra) => {          /* (never so far along that it sits on the way out, however small the cavern) */
         const T = pick(1.5, 2.1); room.walls.push(Object.assign({ u: Math.min(u, rx * 0.71 - T - (extra && extra.tier ? 4.2 : 1.8)), h, T, seed: pick(0, 50) }, extra));
       };
-      const tall = () => wall(rx * 0.4, pick(7.2, 8.2), { tier: true }), low = u => wall(u, pick(3.8, 4.8));
+      const tallH = () => 6.7 + deep * 1.2 + pick(0, 0.3), tall = () => wall(rx * 0.4, tallH(), { tier: true }), low = u => wall(u, 3.2 + deep * 1.3 + pick(0, 0.3));
       if (i === 0) wall(rx * 0.42, 3.2);
       else if (stones) wall(rx * 0.02, pick(3.8, 4.6), { ledge: true });
       else if (layout === 'river') wall(rx * 0.56, pick(3.6, 4.6));
-      else if (i % 4 === 2) wall(-rx * 0.52, pick(7.2, 8.2), { tier: true });
-      else { if (i % 2) tall(); else low(rx * 0.4); if (rx > 21) low(rx * 0.04); }
+      else if (i % 4 === 2) wall(-rx * 0.52, deep < 0.15 ? 4 : tallH(), deep < 0.15 ? undefined : { tier: true });
+      else { if (i % 2 && deep > 0.15) tall(); else low(rx * 0.4); if (rx > 21 && deep > 0.3) low(rx * 0.04); }
     }
     rooms.push(room);
     /* some caverns are walled off down the middle: the only way on is to dive and swim through */
@@ -119,6 +121,7 @@ function build(seed, noise) {
     for (let k = 1; k < way.length; k++) tunnels.push({ ax: way[k - 1][0], ay: way[k - 1][1], az: way[k - 1][2], bx: way[k][0], by: way[k][1], bz: way[k][2], r: wide, room: i });
     legs[i] = way;
     room.mouth = { x: o[0], y: y1, z: o[1] };
+    { const d = at(-rx * 0.66 + 7, mouthSide * rz * 0.28); tunnels.push({ ax: o[0], ay: y1, az: o[1], bx: d[0], by: y1, bz: d[1], r: wide, room: i }); }          /* (and on into the cavern, so its roof can never shut the doorway) */
     const mu = -rx * 0.66, mv = mouthSide * rz * 0.28;
     { const from = -rx - 2.5, to = mu + 1.7; shelf((from + to) / 2, MOUTH - 2.2, mv, (to - from) / 2, 2.2, 3.4, 1); }          /* a lip of rock out from the passage */
     if (room.kind === 'stairs') {
@@ -254,7 +257,7 @@ function build(seed, noise) {
   /* loose rock overhead, along the dry ways: it creaks, then drops */
   for (const r of rooms) {
     if (r.i === 0) continue;
-    const want = r.look.ice ? 9 : 5;
+    const want = Math.round(1 + 11 * r.i / (ROOMS - 1)) + (r.look.ice ? 3 : 0);          /* falling rocks: one or two at the top, a dozen at the bottom */
     for (let n = 0; n < 60 && r.traps.length < want; n++) {
       let x, z, floor;
       if (r.path) { const q = r.path[Math.floor(rnd() * r.path.length)]; x = q.x; z = q.z; floor = r.L + 1.2; }
@@ -332,7 +335,7 @@ const dayNumber = now => Math.floor((now === undefined ? Date.now() : now) / 864
 const daily = now => ((Math.imul(dayNumber(now), 2654435761) >>> 0) % 2147483646) + 1;
 const hoursLeft = now => { const t = now === undefined ? Date.now() : now; return Math.ceil(((dayNumber(t) + 1) * 864e5 - t) / 36e5); };
 /* bump this whenever the shape of the caves changes, so an old save is not dropped into a different cave */
-const GEN = 13;
+const GEN = 14;
 const Descent = { GEN, build, depth, random, daily, dayNumber, hoursLeft, roomsIn };
 if (typeof module !== 'undefined' && module.exports) module.exports = Descent; else root.DeepDescent = Descent;
 })(this);

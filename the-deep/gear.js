@@ -34,7 +34,8 @@ function drawItems(I, t, eye) {
     const r = Items.TYPES[it.type].r, still = it.rest > 0.3;
     const roll = it.type === 'ball' || it.type === 'rock' || it.type === 'boulder' || it.type === 'apple' || it.type === 'crate';
     const T = Items.TYPES[it.type], sink = T.low === undefined ? 0 : r - T.low;          /* settle onto whatever is under it */
-    draw(MESH[it.type], M(move(it.x, it.y - sink, it.z), ry(it.yaw), rx(still || !roll ? 0 : it.tumble)));
+    const big = it.type === 'bandage' ? 2.4 : 1;          /* (big enough to spot on the ground) */
+    draw(MESH[it.type], M(move(it.x, it.y - sink - (T.low || 0) * (1 - big), it.z), ry(it.yaw), rx(still || !roll ? 0 : it.tumble), size(big)));
     if (it.type === 'chest') draw(MESH.lid, M(move(it.x, it.y, it.z), ry(it.yaw), move(0, 0.13, -0.29), rx(-it.open * it.open * (3 - 2 * it.open) * 1.85)));
     if (it.lit) draw(MESH.flame, M(move(it.x + Math.cos(it.yaw) * 0.16, it.y + 0.05, it.z - Math.sin(it.yaw) * 0.16), size(1 + Math.sin(t * 31) * 0.2, 1 + Math.sin(t * 23) * 0.35, 1)));
   }

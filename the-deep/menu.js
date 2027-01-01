@@ -55,7 +55,7 @@ root.DeepMenu = function (K) {
   const { G } = K, body = document.body;
   const wrap = document.createElement('div'); wrap.id = 'menu';
   wrap.innerHTML = '<div id="fade"></div><div id="mtop"><button id="macct">SIGN IN</button></div><div id="board"><div id="sign">' + SIGN + '</div>' +
-    '<div id="tags">' + tag('mcont', 'play', 'CONTINUE', 'your climb') + tag('mplay', 'play', 'CLIMB DOWN', 'a new cave every time') + tag('msand', 'how', 'SANDBOX', 'mess about') + tag('mfriends', 'friends', 'FRIENDS', 'up to four of you') + tag('mhow', 'how', 'HOW TO', 'every button') + '</div></div>' +
+    '<div id="tags">' + tag('mcont', 'play', 'CONTINUE', 'your climb') + tag('mplay', 'play', 'CLIMB DOWN', 'a new cave every day') + tag('msand', 'how', 'SANDBOX', 'mess about') + tag('mfriends', 'friends', 'FRIENDS', 'up to four of you') + tag('mhow', 'how', 'HOW TO', 'every button') + '</div></div>' +
     '<div id="how" hidden><b>FIELD NOTES</b><dl>' + HOW.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl><button id="mback">BACK</button></div>';
   body.appendChild(wrap);
   const $ = id => document.getElementById(id), M = { on: false, t: 0, i: 0 };
