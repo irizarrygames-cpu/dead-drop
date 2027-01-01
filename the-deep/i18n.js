@@ -5,6 +5,16 @@
 (function (root) {
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const TEXT = `
+THIS WAY|走这边|इधर|POR AQUÍ|PAR ICI|من هنا|এদিকে|POR AQUI
+DIVE: hold C|下潜：按住 C|गोता: C दबाए रखें|BUCEA: mantén C|PLONGEZ : maintenez C|اغطس: اضغط مطولاً C|ডুব দিন: C ধরে রাখুন|MERGULHE: segure C
+DIVE: hold DIVE|下潜：按住 DIVE|गोता: DIVE दबाए रखें|BUCEA: mantén DIVE|PLONGEZ : maintenez DIVE|اغطس: اضغط مطولاً DIVE|ডুব দিন: DIVE ধরে রাখুন|MERGULHE: segure DIVE
+GRAB THE VINE: E|抓住藤蔓：E|बेल पकड़ें: E|AGARRA LA LIANA: E|SAISISSEZ LA LIANE : E|أمسك الكرمة: E|লতা ধরুন: E|PEGUE O CIPÓ: E
+GRAB THE VINE: ROPE|抓住藤蔓：ROPE|बेल पकड़ें: ROPE|AGARRA LA LIANA: ROPE|SAISISSEZ LA LIANE : ROPE|أمسك الكرمة: ROPE|লতা ধরুন: ROPE|PEGUE O CIPÓ: ROPE
+CLIMB: hold SPACE|攀爬：按住空格|चढ़ें: SPACE दबाए रखें|TREPA: mantén ESPACIO|GRIMPEZ : maintenez ESPACE|تسلق: اضغط مطولاً SPACE|বেয়ে উঠুন: SPACE ধরে রাখুন|ESCALE: segure ESPAÇO
+CLIMB: hold JUMP|攀爬：按住 JUMP|चढ़ें: JUMP दबाए रखें|TREPA: mantén JUMP|GRIMPEZ : maintenez JUMP|تسلق: اضغط مطولاً JUMP|বেয়ে উঠুন: JUMP ধরে রাখুন|ESCALE: segure JUMP
+HOP DOWN|跳下去|नीचे कूदें|SALTA ABAJO|SAUTEZ EN BAS|اقفز للأسفل|নিচে লাফান|PULE PARA BAIXO
+YELLOW ARROWS|黄色箭头|पीले तीर|FLECHAS AMARILLAS|FLÈCHES JAUNES|الأسهم الصفراء|হলুদ তীর|SETAS AMARELAS
+the way down|下去的路|नीचे का रास्ता|el camino abajo|le chemin vers le bas|الطريق للأسفل|নিচে যাওয়ার পথ|o caminho para baixo
 a new cave every day|每天一个新洞穴|हर दिन नई गुफा|una cueva nueva cada día|une nouvelle grotte chaque jour|كهف جديد كل يوم|প্রতিদিন নতুন গুহা|uma caverna nova por dia
 YOUR MISSION|你的任务|आपका मिशन|TU MISIÓN|VOTRE MISSION|مهمتك|আপনার মিশন|SUA MISSÃO
 Walk into the floating @ to grab it|走进漂浮的@把它拿起|तैरते @ तक चलकर उसे उठाएँ|Camina hasta @ flotante para cogerlo|Marchez dans @ qui flotte pour l'attraper|امشِ إلى @ العائم لتأخذه|ভাসমান @ ধরতে তার ভেতরে হাঁটুন|Ande até @ flutuante para pegar

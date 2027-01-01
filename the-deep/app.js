@@ -1259,6 +1259,7 @@ function missionStep(dt, inp) {
   }
 }
 function drawMission() {
+  drawWay();
   if (!mission || mission.done) return;
   const s = mission.steps[mission.step]; if (s.act === 'home') return;
   if (Math.hypot(s.x - G.p.x, s.z - G.p.z) > 60) return;
@@ -1283,6 +1284,41 @@ function missionPanel() {
   if (m.steps.length > 1) add('small', 'Step ' + (m.step + 1) + ' of ' + m.steps.length);
   if (m.limit) add('small', m.step > 0 ? 'Time left: ' + Math.max(0, Math.ceil(m.left)) + ' s' : 'Time limit: ' + m.limit + ' s');
 }
+/* ---------- the way down: yellow arrows along a walkable path (waynav.js works it out) ---------- */
+let nav = null, wayAim = null, chev = null;
+function wayStep(dt) {
+  const way = Deep.way;
+  if (!way || (menu && menu.on) || G.won || G.state === 'dead') { wayAim = null; return; }
+  if (!nav || nav.way !== way) nav = DeepWay.create(way);
+  wayAim = DeepWay.update(nav, G.p, G.state === 'walk' || G.state === 'swim' || G.state === 'climb', dt, 3);
+}
+/* little yellow arrowheads hanging over the next stretch of the path */
+function drawWay() {
+  const path = wayAim && wayAim.path; if (!path) return;
+  if (!chev) chev = part(o => { tube(o, [0, 0, -0.16], [0, 0, 0.3], 0.2, 0.01, [1, 0.82, 0.12], null, 0.85, 4); });
+  let since = 1.2, shown = 0;
+  for (let i = wayAim.n + 1; i < path.length && shown < 5; i++) {
+    const a = path[i - 1], b = path[i]; since += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (since < 2.4) continue; since = 0;
+    const c = path[Math.min(path.length - 1, i + 2)], dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, beat = 1 + 0.28 * Math.max(0, Math.sin(clock * 5 - shown * 0.9)); shown++;
+    draw(chev, M(move(b.x, b.y + 0.55, b.z), ry(Math.atan2(dx, dz)), rx(-Math.atan2(dy, Math.hypot(dx, dz))), size(beat)));
+  }
+}
+const WAY_SAY = { 2: ['DIVE: hold C', 'DIVE: hold DIVE'], 3: ['GRAB THE VINE: E', 'GRAB THE VINE: ROPE'], 4: ['CLIMB: hold SPACE', 'CLIMB: hold JUMP'], 1: ['HOP DOWN', 'HOP DOWN'] };
+function wayMark() {
+  if (!wayAim) return '';
+  const say_ = WAY_SAY[wayAim.kind], text = say_ ? say_[matchMedia('(pointer: coarse)').matches ? 1 : 0] : 'THIS WAY';
+  return arrowAt(wayAim.x, wayAim.y + 1.6, wayAim.z, 'way', '<s>' + text + '</s>');
+}
+/* an arrow over a place when you can see it, at the edge of the screen pointing the way when not */
+function arrowAt(x, y, z, cls, words) {
+  if (!lastVP) return '';
+  const V = lastVP, w = V[3] * x + V[7] * y + V[11] * z + V[15];
+  let sx = (V[0] * x + V[4] * y + V[8] * z + V[12]) / Math.abs(w || 1), sy = (V[1] * x + V[5] * y + V[9] * z + V[13]) / Math.abs(w || 1);
+  const off = w <= 0.2 || Math.abs(sx) > 0.72 || Math.abs(sy) > 0.72;
+  let turn = 180;
+  if (off) { if (w <= 0.2 && Math.abs(sx) < 0.2) sx = sx < 0 ? -0.2 : 0.2; const k = 0.7 / Math.max(Math.abs(sx), Math.abs(sy) * 1.1, 1e-3); sx *= k; sy *= k; turn = Math.atan2(sx, sy) * 180 / Math.PI; }
+  return '<i class="' + cls + '" style="left:' + ((sx * 0.5 + 0.5) * 100).toFixed(1) + '%;top:' + ((0.5 - sy * 0.5) * 100).toFixed(1) + '%"><u style="transform:rotate(' + turn.toFixed(0) + 'deg)">▲</u>' + words + '</i>';
+}
 /* the arrow to the step you are on: over it when you can see it, at the edge of the screen pointing the way when not */
 function missionMark() {
   const m = mission; if (!m || m.done || !lastVP) return '';
@@ -1295,7 +1331,7 @@ function missionMark() {
   return '<i class="goal" style="left:' + ((sx * 0.5 + 0.5) * 100).toFixed(1) + '%;top:' + ((0.5 - sy * 0.5) * 100).toFixed(1) + '%"><u style="transform:rotate(' + turn.toFixed(0) + 'deg)">▲</u>' + Math.round(d) + ' m</i>';
 }
 function marks() {
-  const el = document.getElementById('marks'); let html = missionMark();
+  const el = document.getElementById('marks'); let html = wayMark() + missionMark();
   if (sync && lastVP) for (const p of sync.players.values()) {
     const V = lastVP, x = p.x, y = p.y + (p.hurt ? 1.35 : 2.35), z = p.z, w = V[3] * x + V[7] * y + V[11] * z + V[15]; if (w <= 0.2) continue;
     const sx = (V[0] * x + V[4] * y + V[8] * z + V[12]) / w, sy = (V[1] * x + V[5] * y + V[9] * z + V[13]) / w; if (Math.abs(sx) > 0.98 || Math.abs(sy) > 0.95) continue;
@@ -1529,7 +1565,7 @@ function frame(dt) {
   WATER = Deep.way ? Deep.way.water(G.p.x, G.p.y, G.p.z) : 0;
   if (Deep.way) { view3.around(G.p, 8, cam.yaw); garden.around(G.p, 5); if (!G.won && !(menu && menu.on)) climbTime += dt; }
   padPoll(dt);
-  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; missionStep(Math.min(dt, 0.05), inp); inp.load = DeepItems.load(items); alive(dt, inp); answer(); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) finished(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
+  const front = !!(menu && menu.on), inp = front ? menu.input(dt) : input(); shot = front ? menu.camera() : null; if (shot && shot.cheer) cheer = 0.1; missionStep(Math.min(dt, 0.05), inp); wayStep(Math.min(dt, 0.05)); inp.load = DeepItems.load(items); alive(dt, inp); answer(); Deep.step(G, inp, dt); if (G.events.includes('won') && !(sync && !sync.host)) finished(); DeepItems.step(G, items, inp, dt); together(dt); happenings(dt); effects(dt); pose(dt); moves.update(dt, inp, clock); if (!(menu && menu.on)) leadOn(dt); ambient(dt); render(dt); hud();
   if ((!Deep.way && G.p.y < -12) || !isFinite(G.p.x + G.p.y + G.p.z)) Object.assign(G, Deep.create());
 }
 let last = 0, running = true;
