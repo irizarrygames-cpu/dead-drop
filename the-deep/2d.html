@@ -394,7 +394,7 @@ function cages() {
     for (const d of [-1, 1]) { if (free) line([d * 3.4 - 2, -27, d * 3.4, -29.6, d * 3.4 + 2, -27], 1.8, INK); else { oval(d * 3.4, -28, 2.3, 3, '#2a1020', 0); oval(d * 3.4 + 0.8, -29.2, 0.9, 1, '#fff', 0); } }
     if (free) oval(0, -22, 2.6, 2.2, '#6a1c30', 1); else line([-2.5, -21, 0, -22.5, 2.5, -21], 1.4, INK);
     g.restore();
-    if (!free) { for (let b = -2; b <= 2; b++) { line([c.x + b * 9.5, c.y - 42, c.x + b * 9.5, c.y - 1], 6.5, INK); line([c.x + b * 9.5, c.y - 42, c.x + b * 9.5, c.y - 1], 3.2, '#d8b45a'); } for (const y of [c.y - 42, c.y - 2]) { line([c.x - 23, y, c.x + 23, y], 10, INK); line([c.x - 23, y, c.x + 23, y], 5.5, '#a8782e'); } if (Math.abs(G.x - c.x) < 200) { g.font = 'bold 12px Trebuchet MS'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = INK; g.fillStyle = '#fff'; const y = c.y - 54 + Math.sin(clock * 4) * 2; g.strokeText('HELP!', c.x, y); g.fillText('HELP!', c.x, y); } }
+    if (!free) { for (const b of [-20, -12, 12, 20]) { line([c.x + b, c.y - 42, c.x + b, c.y - 1], 6, INK); line([c.x + b, c.y - 42, c.x + b, c.y - 1], 3, '#d8b45a'); } for (const y of [c.y - 42, c.y - 2]) { line([c.x - 23, y, c.x + 23, y], 10, INK); line([c.x - 23, y, c.x + 23, y], 5.5, '#a8782e'); } if (Math.abs(G.x - c.x) < 200) { g.font = 'bold 12px Trebuchet MS'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = INK; g.fillStyle = '#fff'; const y = c.y - 54 + Math.sin(clock * 4) * 2; g.strokeText('HELP!', c.x, y); g.fillText('HELP!', c.x, y); } }
     else if (since < 2) { g.font = 'bold 13px Trebuchet MS'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = INK; g.fillStyle = '#ffd94a'; g.strokeText('YAY!', c.x, c.y - 52 - since * 14); g.fillText('YAY!', c.x, c.y - 52 - since * 14); }
   });
 }
@@ -419,10 +419,10 @@ function things(m) {
     if (lit) for (let i = 0; i < 3; i++) { const hh = (28 - i * 8) * (0.85 + Math.sin(clock * 11 + i * 2) * 0.18), s = 11 - i * 3, bend = Math.sin(clock * 7 + i) * 4; path([f.x - s, f.y - 7, f.x - s, f.y - hh * 0.6, f.x + bend, f.y - 8 - hh, f.x + s, f.y - hh * 0.6, f.x + s, f.y - 7, f.x, f.y - 3, f.x - s, f.y - 7]); paint(['#ff6a2e', '#ffb52e', '#fff09a'][i], i ? 0 : 2.4); }
   }
   for (let i = 0; i < L.bananas.length; i++) {
-    const b = L.bananas[i]; if (G.got.has(i) || b.y < cam.y - 30 || b.y > cam.y + VH / scale + 30) continue;
+    const b = L.bananas[i]; if (!playing || G.got.has(i) || b.y < cam.y - 30 || b.y > cam.y + VH / scale + 30) continue;
     const y = b.y + Math.sin(clock * 3 + i) * 3; glow(b.x, y, 20, '#fff3a0', 0.7);
     g.save(); g.translate(b.x, y); g.rotate(Math.sin(clock * 2 + i) * 0.28); g.scale(1.35, 1.35);
-    path([-9, -6, -7, 8, 9, 7, 4, 13, -6, 9, -13, 4, -9, -6]); paint('#ffe13a', 2.2); line([-6, -2, -3, 5, 4, 7], 2.2, '#fff8b0'); oval(-9, -7, 2.2, 2.4, '#5a7a1e', 1); oval(5, 12.5, 1.8, 1.6, '#5a3a12', 0); g.restore();
+    line([-10, -7, -11.5, -12], 4.5, INK); line([-10, -7, -11.5, -12], 2, '#8a6a1e'); g.beginPath(); g.moveTo(-9, -8); g.quadraticCurveTo(-5, 7, 12, 3); g.quadraticCurveTo(5, 15, -7, 10); g.quadraticCurveTo(-16, 3, -12.5, -7); g.closePath(); paint('#ffe13a', 2.2); line([-7, -1, -3, 6, 5, 7], 2, '#fff8b0'); g.restore();
     if ((clock + i * 0.37) % 2 < 0.3) star(b.x + 10, y - 10, 4, '#ffffff');
   }
   const b = L.goal;
@@ -451,7 +451,7 @@ function tail(hx, hy, dt) {
   /* a curve that curls round on itself, swayed by how you are moving, so it can never fold flat */
   pose.lagx = lerp(pose.lagx, clamp(-pose.vx * G.face * 0.035, -11, 3), 1 - Math.exp(-7 * dt)); pose.lagy = lerp(pose.lagy, clamp(-pose.vy * 0.022, -11, 13), 1 - Math.exp(-7 * dt));
   const pts = []; let x = hx, y = hy, a = Math.PI * 0.95; const wag = Math.sin(clock * 3.2) * 0.22;
-  for (let i = 0; i <= 20; i++) { const u = i / 20; pts.push([x + pose.lagx * u * u, y + pose.lagy * u * u]); a += (u < 0.35 ? 0.095 : u < 0.65 ? 0.19 : 0.37) + wag * u * 0.22; x += Math.cos(a) * 1.8; y += Math.sin(a) * 1.8; }
+  for (let i = 0; i <= 20; i++) { const u = i / 20; pts.push([x + pose.lagx * u * u, y + pose.lagy * u * u]); a += (u < 0.35 ? 0.095 : u < 0.65 ? 0.19 : 0.37) + wag * u * 0.22; x += Math.cos(a) * 2.4; y += Math.sin(a) * 2.4; }
   return w => { for (let i = 0; i < pts.length - 1; i++) { g.beginPath(); g.moveTo(pts[i][0], pts[i][1]); g.lineTo(pts[i + 1][0], pts[i + 1][1]); g.lineCap = 'round'; g.lineWidth = 4.8 - i / 20 * 1.8 + (w || 0); g.strokeStyle = w ? INK : F(FUR); g.stroke(); } };
 }
 /* fill a shape, then shade its underside and catch the light along its top, all kept inside its own outline */
@@ -473,13 +473,13 @@ function faceOn(x, y, tilt, face, hat) {
     if (face === 'dizzy') { line([ex - 2.4, -3.6, ex + 2.4, 1.2], 1.8, INK); line([ex + 2.4, -3.6, ex - 2.4, 1.2], 1.8, INK); }
     else if (face === 'joy') line([ex - 2.8 * k, 0, ex, -3.4, ex + 2.8 * k, 0], 2.2, INK);
     else if (blink) line([ex - 2.6 * k, -0.8, ex + 2.6 * k, -0.8], 2, INK);
-    else { oval(ex, -1.2, 3.3 * k, 4.3, '#fffaf2', 1.3); oval(ex + 0.9, -0.8, 2.4 * k, 3.3, '#7a3a1c', 0); oval(ex + 1.1, -0.6, 1.5 * k, 2.3, '#1e0c14', 0); oval(ex + 1.9, -2.5, 0.9, 1.1, '#fff', 0); line([ex - 3.3 * k, -3.6, ex, -5.7, ex + 3.3 * k, -3.9], 1.5, INK); }
+    else { oval(ex, -1.2, 3.3 * k, 4.3, '#fffaf2', 1.3); oval(ex + 0.9, -0.8, 2.4 * k, 3.3, '#7a3a1c', 0); oval(ex + 1.1, -0.6, 1.5 * k, 2.3, '#1e0c14', 0); oval(ex + 1.9, -2.5, 0.9, 1.1, '#fff', 0); }
     const brow = face === 'fierce' ? 2.6 : face === 'open' || face === 'dizzy' ? -2.2 : 0; line([ex - 3 * k, -8.2 - brow * 0.3, ex + 3 * k, -8.6 + brow], 2.3, FUR_D);
   }
   oval(-0.4, 4.6, 2.6, 1.6, '#f4927e', 0);
   oval(9, 3.6, 0.75, 0.9, INK, 0); oval(11.8, 3.2, 0.7, 0.85, INK, 0);
   if (face === 'open' || face === 'dizzy') oval(8.4, 8, 2.6, 2.6, '#6a1c30', 1.4);
-  else if (face === 'joy' || face === 'fierce') { g.beginPath(); g.moveTo(3.8, 5.8); g.quadraticCurveTo(8.4, 13.2, 13, 5.4); g.closePath(); paint('#6a1c30', 1.4); line([5.4, 6.4, 11.6, 6.2], 1.7, '#fff'); oval(8.4, 9.4, 2.4, 1.2, '#ff7d8a', 0); }
+  else if (face === 'joy' || face === 'fierce' || face === 'grin') { g.beginPath(); g.moveTo(3.8, 5.8); g.quadraticCurveTo(8.4, 13.2, 13, 5.4); g.closePath(); paint('#6a1c30', 1.4); line([5.4, 6.4, 11.6, 6.2], 1.7, '#fff'); oval(8.4, 9.4, 2.4, 1.2, '#ff7d8a', 0); }
   else { line([4.4, 6.4, 7.4, 8.4, 11, 7.2, 12.4, 5.6], 1.4, INK); }
   const h = hat || store.hat; if (h !== 'phones') { g.translate(0, -11.5); g.scale(0.8, 0.8); g.translate(0, 11.5); }
   drawHat(h);
@@ -488,27 +488,27 @@ function faceOn(x, y, tilt, face, hat) {
 function chimpHead(x, y, tilt, face, hat) { faceOn(x, y, tilt, face, hat); }
 /* a leg: shorts, a bit of furry shin, and a sturdy boot */
 function leg(hx, hy, fx, fy, far) {
-  const kx = lerp(hx, fx, 0.55) + 1, ky = lerp(hy, fy - 4, 0.55), shorts = far ? '#1d5568' : '#2c7f96';
+  const kx = lerp(hx, fx, 0.55), ky = lerp(hy, fy - 4, 0.55), shorts = far ? '#1d5568' : '#2c7f96';
   line([kx, ky, fx, fy - 3], 7.6, INK); line([kx, ky, fx, fy - 3], 4.2, far ? FUR_D : FUR);
   line([hx, hy, kx, ky], 10.4, INK); line([hx, hy, kx, ky], 6.8, shorts); line([kx - 2.6, ky + 0.6, kx + 2.6, ky - 0.4], 1.6, far ? '#2c7f96' : '#63c3d8');
+  g.save(); g.translate(fx, fy + 1); g.scale(0.82, 0.82); g.translate(-fx, -fy - 1);
   cel(() => { g.moveTo(fx - 4.6, fy - 6.4); g.lineTo(fx + 1.6, fy - 6.6); g.quadraticCurveTo(fx + 2.6, fy - 3.6, fx + 6, fy - 3.4); g.quadraticCurveTo(fx + 8.4, fy - 2.4, fx + 7.6, fy + 1); g.lineTo(fx - 4.8, fy + 1); g.closePath(); }, far ? '#5a3418' : '#8a5428', far ? '#3e2210' : '#5f3818', far ? null : '#b87c44', 2, 2, 2);
   line([fx - 4.6, fy - 0.6, fx + 7.4, fy - 0.6], 1.8, '#f0d9a8'); if (!far) line([fx - 0.4, fy - 5, fx + 1.8, fy - 3.4], 1.2, '#f0d9a8');
+  g.restore();
 }
 /* an arm: a jacket sleeve rolled at the wrist, and a hand with a thumb */
 function sleeve(sx, sy, hx, hy, far) {
-  const bend = hy < sy - 6 ? (hx > sx + 4 ? 1 : -1) : 1, mx = (sx + hx) / 2 - (hy - sy) * 0.17 * bend, my = (sy + hy) / 2 + (hx - sx) * 0.17 * bend - (bend > 0 ? 0 : 1), cuffx = lerp(mx, hx, 0.62), cuffy = lerp(my, hy, 0.62), col = far ? '#6f7a2c' : '#a3ae3e';
-  line([cuffx, cuffy, hx, hy], 7.4, INK); line([cuffx, cuffy, hx, hy], 4, far ? FUR_D : FUR);
-  line([sx, sy, mx, my, cuffx, cuffy], 10, INK); line([sx, sy, mx, my, cuffx, cuffy], 6.6, col); if (!far) line([sx + 0.5, sy - 2, mx, my - 2], 1.8, '#cfd966');
-  line([cuffx - 2.2, cuffy - 2, cuffx + 2.2, cuffy + 2], 3.2, far ? '#8c9840' : '#e0e87a');
-  cel(round(hx, hy, 4, 3.8), far ? SKIN_D : SKIN, far ? '#c4855c' : SKIN_D, null, 1.6, 1.6, 2); oval(hx + 2.4, hy - 2.4, 1.9, 1.7, far ? SKIN_D : SKIN, 1.4);
+  const bend = hy < sy - 6 ? (hx > sx + 4 ? 1 : -1) : 1, mx = (sx + hx) / 2 - (hy - sy) * 0.17 * bend, my = (sy + hy) / 2 + (hx - sx) * 0.17 * bend - (bend > 0 ? 0 : 1), cuffx = lerp(mx, hx, 0.62), cuffy = lerp(my, hy, 0.62), col = far ? '#56602a' : '#a3ae3e';
+  line([cuffx, cuffy, hx, hy], 6, INK); line([cuffx, cuffy, hx, hy], 3.2, far ? FUR_D : FUR);
+  line([sx, sy, mx, my, cuffx, cuffy], 8, INK); line([sx, sy, mx, my, cuffx, cuffy], 5, col);
+  line([cuffx - 2.2, cuffy - 2, cuffx + 2.2, cuffy + 2], 2.6, far ? '#6f7a2c' : '#e0e87a');
+  cel(round(hx, hy, 3.4, 3.2), far ? SKIN_D : SKIN, far ? '#c4855c' : SKIN_D, null, 1.4, 1.4, 1.9);
 }
-/* the middle of him: backpack, shirt, open jacket, belt */
+/* the middle of him: shirt, open jacket, belt */
 function torso(bx, by) {
-  cel(() => g.roundRect(bx - 15.5, by - 8.5, 10, 16, 4.5), '#c4562c', '#8f3818', '#ee8648', 2.4, 2.4, 2.2); line([bx - 14.6, by - 2.4, bx - 6.6, by - 2.4], 2, '#f0d9a8'); cel(() => g.roundRect(bx - 16, by - 12, 11, 5, 2.5), '#e8c06a', '#b98c3c', null, 1.5, 1.5, 2);
   cel(() => { g.moveTo(bx - 7.6, by - 9); g.quadraticCurveTo(bx + 1, by - 12.4, bx + 8.4, by - 8); g.quadraticCurveTo(bx + 10.6, by, bx + 8, by + 8.4); g.quadraticCurveTo(bx, by + 10.6, bx - 7.8, by + 8); g.quadraticCurveTo(bx - 10, by, bx - 7.6, by - 9); g.closePath(); }, '#a3ae3e', '#6f7a2c', '#cfd966', 3, 2.4, 2.4);
   g.beginPath(); g.moveTo(bx + 1.4, by - 10.4); g.lineTo(bx + 7.6, by - 8.4); g.quadraticCurveTo(bx + 8.6, by, bx + 6.6, by + 6); g.lineTo(bx + 4, by + 6.2); g.closePath(); g.fillStyle = F('#fff1d0'); g.fill(); g.lineWidth = 1.4; g.strokeStyle = INK; g.stroke();
   line([bx - 5.4, by + 0.6, bx - 0.6, by + 0.6], 1.4, '#6f7a2c'); oval(bx - 3, by + 2.4, 0.9, 0.9, '#f0d9a8', 0);
-  line([bx - 6, by - 7.4, bx - 3.2, by + 5], 2.6, '#6a3a18');          /* the pack strap */
   cel(() => g.roundRect(bx - 8.6, by + 5.4, 17.4, 4.6, 2), '#6a3a18', '#46240e', null, 1.4, 1.4, 1.8); g.fillStyle = F('#ffd02e'); g.fillRect(bx + 2.6, by + 5.6, 4.6, 4.2); g.strokeStyle = INK; g.lineWidth = 1.2; g.strokeRect(bx + 2.6, by + 5.6, 4.6, 4.2);
 }
 /* the red neckerchief: its two tails fly out behind him */
@@ -546,9 +546,10 @@ function chimp(dt) {
   if (p.hurtT > 0 && Math.floor(clock * 14) % 2) return;
 
   g.save(); g.translate(p.x, p.y);
-  if (st === 'swing' && p.vine) { g.translate(0, -22); g.rotate(-p.vine.v.a); g.translate(0, 62); }          /* (the whole body hangs along the rope) */
+  if (st === 'swing' && p.vine) { g.translate(0, -22); g.rotate(-p.vine.v.a); g.translate(-p.face * 19, 62); }          /* (the whole body hangs along the rope) */
   if (st === 'rag') { pose.spin += (p.vx >= 0 ? 1 : -1) * 13 * dt * clamp(p.rag, 0, 1); g.translate(0, -22); g.rotate(pose.spin); g.translate(0, 22); } else pose.spin = 0;
   const climbing = st === 'climb' || st === 'slide';
+  if (climbing) g.translate(-f * 9, 0);
   g.scale(f * 1.14 / Math.sqrt(pose.sq), 1.14 * pose.sq); g.rotate(pose.lean);
   /* the pose is just where the head, the body, two little feet and two little hands are */
   let hd = [2, -41], bd = [-1, -20], tilt = 0, face = 'calm', feet = [[-7, -2.5], [8, -2.5]], hands = [[-15, -15], [13, -14]];
@@ -565,15 +566,16 @@ function chimp(dt) {
     const a = Math.sin(pose.climb) * 9; hd = [-2, -40]; bd = [-2, -21]; tilt = -0.1; hands = [[17, -44 - a], [20, -27 + a]]; feet = [[11, -5 + a * 0.6], [13, -14 - a * 0.6]];
     if (st === 'slide') face = 'open';
     if (st === 'mantle' && p.mantle) { const k = p.mantle.t; hands = [[15, -30 + k * 18], [18, -28 + k * 17]]; feet = [[-7 + k * 7, -2.5], [10, -16 * Math.sin(k * Math.PI) - 2]]; }
-  } else if (st === 'swing') { const k = clamp(p.vine ? p.vine.s * 0.5 : 0, -1, 1); hd = [-1, -38]; bd = [-2 - k * 4, -19]; hands = [[12, -59], [21, -53]]; feet = [[-9 - k * 11, -4], [5 - k * 11, -8]]; face = 'joy'; }
-  else if (st === 'dash') { hd = [13, -33]; bd = [-6, -21]; tilt = 0.1; hands = [[-24, -29], [30, -15]]; feet = [[-27, -17], [-22, -7]]; face = 'fierce'; }
+  } else if (st === 'swing') { const k = clamp(p.vine ? p.vine.s * 0.5 : 0, -1, 1); hd = [-1, -38]; bd = [-2 - k * 4, -19]; hands = [[12, -59], [21, -53]]; feet = [[-9 - k * 11, -4], [5 - k * 11, -8]]; face = 'grin'; }
+  else if (st === 'dash') { hd = [13, -36]; bd = [-6, -21]; tilt = 0.1; hands = [[-24, -29], [22, -19]]; feet = [[-27, -17], [-22, -7]]; face = 'fierce'; }
   else if (st === 'rag') { const w = q => Math.sin(t * 17 + q) * 9; tilt = w(2) * 0.03; face = 'dizzy'; hands = [[-19 + w(0), -30 + w(3)], [21 + w(4), -28 + w(1)]]; feet = [[-12 + w(5), -5 + w(2)], [12 + w(3), -6 + w(0)]]; }
-  else if (p.gliding) { const s = Math.sin(t * 5); hands = [[-18, -55], [20, -55]]; feet = [[-9 + s * 2, -3], [5 + s * 2, 0]]; face = 'joy'; }
-  else if (p.vy < 0) { hd = [3, -42]; bd = [-1, -21]; hands = [[-20, -22], [24, -48]]; feet = [[-13, -8], [9, -15]]; face = 'joy'; }          /* knees up, one fist to the sky */
+  else if (p.gliding) { const s = Math.sin(t * 5); hands = [[-18, -55], [20, -55]]; feet = [[-9 + s * 2, -3], [5 + s * 2, 0]]; face = 'grin'; }
+  else if (p.vy < 0) { hd = [3, -42]; bd = [-1, -21]; hands = [[-19, -24], [18, -42]]; feet = [[-13, -8], [9, -15]]; face = 'grin'; }          /* knees up, one fist to the sky */
   else { const s = Math.sin(t * 16) * 2; hd = [2, -39]; hands = [[-22, -42 + s], [23, -45 - s]]; feet = [[-13, 0 - s], [13, -3 + s]]; if (p.vy > 450) face = 'open'; }
+  hd[1] -= 2; bd[1] -= 3;          /* stands up on his legs */
   if (p.stun > 0) face = 'dizzy';
-  if (p.atk) { const d = p.atk.dir, k = clamp((p.atk.t - 0.02) / 0.1, 0, 1), w = Math.sin(k * Math.PI); face = 'fierce'; hd = [hd[0] + w * 3, hd[1] + w]; tilt += w * 0.12; hands[1] = d === 'down' ? [10, -4 + k * 5] : d === 'up' ? [17, -58] : [22 + w * 9, -24]; }
-  const tl = tail(bd[0] - 8, bd[1] + 6, dt), nx = lerp(bd[0], hd[0], 0.5) + 1, ny = bd[1] - 10;
+  if (p.atk) { const d = p.atk.dir, k = clamp((p.atk.t - 0.02) / 0.1, 0, 1), w = Math.sin(k * Math.PI); face = 'fierce'; hd = [hd[0] + w * 3, hd[1] + w]; tilt += w * 0.12; hands[1] = d === 'down' ? [10, -4 + k * 5] : d === 'up' ? [17, -58] : [18 + w * 7, -26]; }
+  const tl = tail(bd[0] - 6, bd[1] + 9, dt), nx = lerp(bd[0], hd[0], 0.5) + 1, ny = bd[1] - 10;
   tl(4.2); tl(0);
   sleeve(bd[0] - 5, bd[1] - 6, hands[0][0], hands[0][1], true);
   leg(bd[0] - 3, bd[1] + 8, feet[0][0] - 1, feet[0][1], true);
@@ -861,7 +863,7 @@ function events() {
     if (e === 'bonk') { tone(90, 40, 0.3, 0.3); cam.shake = 9; }
     if (e === 'quake') { tone(80, 30, 0.6, 0.35, 'square'); hiss(240, 0.5, 0.4); cam.shake = 16; }
     if (e === 'crown') { setTimeout(saveRun, 100); say('KING CROAK IS BEATEN!'); notes([392, 523, 659, 784, 659, 1046], 0.14, 0.16); }
-    if (e === 'won') { notes([523, 659, 784, 1046, 784, 1046, 1319], 0.18, 0.18); clearTimeout(winTimer); winTimer = setTimeout(finish, 2600); $('pbtn').hidden = true; }
+    if (e === 'won') { record(); notes([523, 659, 784, 1046, 784, 1046, 1319], 0.18, 0.18); clearTimeout(winTimer); winTimer = setTimeout(finish, 2600); $('pbtn').hidden = true; }
   }
   for (const f of G.foes) {          /* a burst where each baddie goes */
     const was = alive.get(f.id);
@@ -939,6 +941,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; tick(dt);
 }
 function tick(dt) {
+  const show = playing && !paused && !G.won, pad = $('pad');
+  if ((pad.style.visibility !== 'hidden') !== show) { pad.style.visibility = show ? '' : 'hidden'; if (!show) { for (const k in finger) finger[k] = false; stickAt.x = stickAt.y = 0; $('stick').firstElementChild.style.transform = ''; } }
   const inp = input(); for (const k of Object.keys(latch)) { if (latch[k]) inp[k] = true; }
   if (paused) return;
   if (freeze > 0) { freeze -= dt; draw(0); return; }          /* a blink of stillness when a blow lands */
@@ -965,9 +969,12 @@ function begin(run) {
   start(); follow(0, true);
 }
 function start() { if (playing) return; wake(); playing = true; lastRoom = -1; $('title').hidden = true; $('pbtn').hidden = false; if (document.activeElement) document.activeElement.blur(); G.was = { jump: true, dash: false, attack: true, hook: false }; }
+function record() {          /* saved the moment you ring the bell, so closing the page cannot lose the win */
+  const n = 1 + (G.freed.size === L.cages.length ? 1 : 0) + (G.bananas >= Math.ceil(L.bananas.length * 0.7) ? 1 : 0), t = Math.round(runTime); store.stars = Math.max(store.stars || 0, n); store.wins++; store.run = null; if (!store.best || t < store.best) store.best = t; keep();
+}
 function finish() {
-  { const n = 1 + (G.freed.size === L.cages.length ? 1 : 0) + (G.bananas >= Math.ceil(L.bananas.length * 0.7) ? 1 : 0), box = $('stars'); box.innerHTML = [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join(''); store.stars = Math.max(store.stars || 0, n); }
-  store.wins++; store.run = null; const t = Math.round(runTime); if (!store.best || t < store.best) store.best = t; keep(); const s = Math.round(runTime); $('wtime').textContent = 'Time ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '  ·  ' + G.bananas + ' of ' + L.bananas.length + ' bananas  ·  ' + G.freed.size + ' of ' + L.cages.length + ' baby chimps'; $('won').hidden = false; }
+  { const n = 1 + (G.freed.size === L.cages.length ? 1 : 0) + (G.bananas >= Math.ceil(L.bananas.length * 0.7) ? 1 : 0), box = $('stars'); box.innerHTML = [0, 1, 2].map(i => '<i class="' + (i < n ? 'on' : '') + '">★</i>').join(''); keep(); }
+  const s = Math.round(runTime); $('wtime').textContent = 'Time ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '  ·  ' + G.bananas + ' of ' + L.bananas.length + ' bananas  ·  ' + G.freed.size + ' of ' + L.cages.length + ' baby chimps'; $('won').hidden = false; }
 $('play').addEventListener('click', () => { if (store.run && !confirm('Start a new game? Your saved climb will be replaced.')) return; begin(null); });
 $('cont').addEventListener('click', () => begin(store.run));
 function panel(title, fill) { $('ptitle').textContent = title; const b = $('pbody'); b.textContent = ''; fill(b); $('panel').hidden = false; }
