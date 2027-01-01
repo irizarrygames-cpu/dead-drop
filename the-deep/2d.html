@@ -22,15 +22,16 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
 #logo span+span{color:#b8f26a;text-shadow:0 4px 0 #3f8f1f,0 9px 0 #173b0c,0 14px 22px #0008;-webkit-text-stroke-color:#173b0c}
 #menu p{margin:.6vh 0;font-weight:bold;font-size:clamp(12px,2vh,17px);text-shadow:0 2px 0 #0009;max-width:320px}
 #panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#04150ccc;padding:10px;box-sizing:border-box;z-index:3}
-#card{box-sizing:border-box;background:linear-gradient(#a8713c,#7a4a22);border:5px solid #3a2010;border-radius:22px;padding:16px 22px;text-align:center;max-width:min(640px,96vw);max-height:calc(100dvh - 20px);overflow:auto;box-shadow:inset 0 0 0 3px #d69a58,0 14px 40px #000a}
+#card{box-sizing:border-box;background:linear-gradient(#a8713c,#7a4a22);border:5px solid #3a2010;border-radius:22px;padding:16px 22px;text-align:center;max-width:min(760px,96vw);max-height:calc(100dvh - 20px);overflow:auto;box-shadow:inset 0 0 0 3px #d69a58,0 14px 40px #000a}
 #card h2{margin:0 0 10px;font-size:clamp(22px,4vh,34px);color:#ffe27a;-webkit-text-stroke:2px #3a2010;paint-order:stroke fill}
 #card button{margin:6px}
 #hats{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 #hats button{width:132px;font-size:15px;padding:6px;border-radius:16px;display:flex;flex-direction:column;align-items:center}
 #hats button[disabled]{filter:grayscale(1) brightness(.75);cursor:default}
+#card button.on{background:linear-gradient(#b8f26a,#4fb32a)}
 #hats button.on{background:linear-gradient(#b8f26a,#4fb32a)}
-#hats canvas{width:80px;height:70px}#hats small{font-size:11px}
-@media (max-height:520px){#pause{gap:5px}#pause h1{font-size:9vh}#pause p{display:none}#pause button{padding:1.4vh 10px;font-size:15px;box-shadow:0 3px 0 #5a2a12}#card{padding:8px 12px}#card h2{margin:0 0 4px}#hats{gap:6px}#hats button{width:108px;font-size:12px}#hats canvas{width:52px;height:45px}#card button{margin:3px;padding:5px 18px}}
+#hats canvas{width:80px;height:70px}#hats small{font-size:11px}#hats.big button{width:200px}#hats.big canvas{width:144px;height:126px}
+@media (max-height:520px){#pause{gap:5px}#pause h1{font-size:9vh}#pause p{display:none}#pause button{padding:1.4vh 10px;font-size:15px;box-shadow:0 3px 0 #5a2a12}#card{padding:8px 12px}#card h2{margin:0 0 4px}#hats{gap:6px}#hats button{width:108px;font-size:12px}#hats canvas{width:52px;height:45px}#card button{margin:3px;padding:5px 18px}#hats.big button{width:106px;padding:4px}#hats.big canvas{width:96px;height:84px}}
 h1{margin:0;font-size:clamp(38px,9vw,92px);letter-spacing:.04em;line-height:1;color:#ffd94a;-webkit-text-stroke:3px #5a2a12;paint-order:stroke fill;text-shadow:0 5px 0 #c2561f,0 10px 0 #5a2a12,0 16px 24px #0006;animation:bob 3s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-6px) rotate(-1deg)}}
 h1+p{margin:20px 0 14px;font-weight:bold;font-size:clamp(14px,2.6vw,20px);text-shadow:0 2px 0 #0007}
@@ -81,7 +82,17 @@ let g = main;
 const gx = (ctx, f) => { g = ctx; try { f(); } finally { g = main; } };
 const $ = id => document.getElementById(id);
 const HATS = [['top', 'TOP HAT', 0], ['safari', 'EXPLORER', 10], ['flower', 'FLOWER CROWN', 24], ['phones', 'HEADPHONES', 45], ['cap', 'BACKWARDS CAP', 70], ['crown', 'ROYAL CROWN', -1]];
-const store = { hat: 'top', total: 0, best: 0, wins: 0, music: true, sfx: true, run: null };
+/* outfits: jacket, its shade and light; shorts, far shorts and their light; neckerchief, its shade and light; the far sleeve */
+const OUTFITS = [
+  ['explorer', 'EXPLORER', 0, ['#a3ae3e', '#6f7a2c', '#cfd966', '#2c7f96', '#1d5568', '#63c3d8', '#e8344e', '#a81c34', '#ff7d8a', '#56602a']],
+  ['denim', 'DENIM', 15, ['#4a86d8', '#2c5a9c', '#8cc0ff', '#9a6a3e', '#6e4826', '#c89a64', '#ffc93a', '#c8862a', '#ffe58a', '#27497c']],
+  ['hoodie', 'RED HOODIE', 35, ['#e8465a', '#ac2840', '#ff8a96', '#4d4f8e', '#343668', '#8486c8', '#fff1d0', '#d8b98a', '#ffffff', '#86202f']],
+  ['party', 'PARTY PINK', 60, ['#ff7ab8', '#cc4c8a', '#ffb4d8', '#7a48b8', '#563084', '#ac80e4', '#5fe0d0', '#30a89a', '#b4fff4', '#9c3a6a']],
+  ['ninja', 'NIGHT NINJA', 90, ['#454b6e', '#2b3050', '#7078a4', '#353a58', '#24283e', '#5a608a', '#e8344e', '#a81c34', '#ff7d8a', '#20243a']],
+  ['gold', 'GOLDEN HERO', -1, ['#ffc93a', '#c8862a', '#fff09a', '#fff1d0', '#d8b98a', '#ffffff', '#7a48b8', '#563084', '#ac80e4', '#9a6a1e']]];
+let trying = null;          /* the outfit being drawn on a wardrobe card */
+const fit = () => (trying || OUTFITS.find(o => o[0] === store.outfit) || OUTFITS[0])[3];
+const store = { outfit: 'explorer', hat: 'top', total: 0, best: 0, wins: 0, music: true, sfx: true, run: null };
 try { Object.assign(store, JSON.parse(localStorage.getItem('hh_save') || '{}')); } catch (e) { /* a fresh start */ }
 /* a damaged save is thrown away rather than trusted */
 { const r = store.run; if (r && !(r.camp && Number.isFinite(r.camp.x) && Number.isFinite(r.camp.y) && Array.isArray(r.got))) store.run = null; for (const k of ['total', 'best', 'wins']) if (!Number.isFinite(store[k])) store[k] = 0; }
@@ -488,9 +499,9 @@ function faceOn(x, y, tilt, face, hat) {
 function chimpHead(x, y, tilt, face, hat) { faceOn(x, y, tilt, face, hat); }
 /* a leg: shorts, a bit of furry shin, and a sturdy boot */
 function leg(hx, hy, fx, fy, far) {
-  const kx = lerp(hx, fx, 0.55), ky = lerp(hy, fy - 4, 0.55), shorts = far ? '#1d5568' : '#2c7f96';
+  const kx = lerp(hx, fx, 0.55), ky = lerp(hy, fy - 4, 0.55), C = fit(), shorts = far ? C[4] : C[3];
   line([kx, ky, fx, fy - 3], 7.6, INK); line([kx, ky, fx, fy - 3], 4.2, far ? FUR_D : FUR);
-  line([hx, hy, kx, ky], 10.4, INK); line([hx, hy, kx, ky], 6.8, shorts); line([kx - 2.6, ky + 0.6, kx + 2.6, ky - 0.4], 1.6, far ? '#2c7f96' : '#63c3d8');
+  line([hx, hy, kx, ky], 10.4, INK); line([hx, hy, kx, ky], 6.8, shorts); line([kx - 2.6, ky + 0.6, kx + 2.6, ky - 0.4], 1.6, far ? C[3] : C[5]);
   g.save(); g.translate(fx, fy + 1); g.scale(0.82, 0.82); g.translate(-fx, -fy - 1);
   cel(() => { g.moveTo(fx - 4.6, fy - 6.4); g.lineTo(fx + 1.6, fy - 6.6); g.quadraticCurveTo(fx + 2.6, fy - 3.6, fx + 6, fy - 3.4); g.quadraticCurveTo(fx + 8.4, fy - 2.4, fx + 7.6, fy + 1); g.lineTo(fx - 4.8, fy + 1); g.closePath(); }, far ? '#5a3418' : '#8a5428', far ? '#3e2210' : '#5f3818', far ? null : '#b87c44', 2, 2, 2);
   line([fx - 4.6, fy - 0.6, fx + 7.4, fy - 0.6], 1.8, '#f0d9a8'); if (!far) line([fx - 0.4, fy - 5, fx + 1.8, fy - 3.4], 1.2, '#f0d9a8');
@@ -498,27 +509,27 @@ function leg(hx, hy, fx, fy, far) {
 }
 /* an arm: a jacket sleeve rolled at the wrist, and a hand with a thumb */
 function sleeve(sx, sy, hx, hy, far) {
-  const bend = hy < sy - 6 ? (hx > sx + 4 ? 1 : -1) : 1, mx = (sx + hx) / 2 - (hy - sy) * 0.17 * bend, my = (sy + hy) / 2 + (hx - sx) * 0.17 * bend - (bend > 0 ? 0 : 1), cuffx = lerp(mx, hx, 0.62), cuffy = lerp(my, hy, 0.62), col = far ? '#56602a' : '#a3ae3e';
+  const bend = hy < sy - 6 ? (hx > sx + 4 ? 1 : -1) : 1, mx = (sx + hx) / 2 - (hy - sy) * 0.17 * bend, my = (sy + hy) / 2 + (hx - sx) * 0.17 * bend - (bend > 0 ? 0 : 1), cuffx = lerp(mx, hx, 0.62), cuffy = lerp(my, hy, 0.62), C = fit(), col = far ? C[9] : C[0];
   line([cuffx, cuffy, hx, hy], 6, INK); line([cuffx, cuffy, hx, hy], 3.2, far ? FUR_D : FUR);
   line([sx, sy, mx, my, cuffx, cuffy], 8, INK); line([sx, sy, mx, my, cuffx, cuffy], 5, col);
-  line([cuffx - 2.2, cuffy - 2, cuffx + 2.2, cuffy + 2], 2.6, far ? '#6f7a2c' : '#e0e87a');
+  line([cuffx - 2.2, cuffy - 2, cuffx + 2.2, cuffy + 2], 2.6, far ? C[1] : C[2]);
   cel(round(hx, hy, 3.4, 3.2), far ? SKIN_D : SKIN, far ? '#c4855c' : SKIN_D, null, 1.4, 1.4, 1.9);
 }
 /* the middle of him: shirt, open jacket, belt */
 function torso(bx, by) {
-  cel(() => { g.moveTo(bx - 7.6, by - 9); g.quadraticCurveTo(bx + 1, by - 12.4, bx + 8.4, by - 8); g.quadraticCurveTo(bx + 10.6, by, bx + 8, by + 8.4); g.quadraticCurveTo(bx, by + 10.6, bx - 7.8, by + 8); g.quadraticCurveTo(bx - 10, by, bx - 7.6, by - 9); g.closePath(); }, '#a3ae3e', '#6f7a2c', '#cfd966', 3, 2.4, 2.4);
+  cel(() => { g.moveTo(bx - 7.6, by - 9); g.quadraticCurveTo(bx + 1, by - 12.4, bx + 8.4, by - 8); g.quadraticCurveTo(bx + 10.6, by, bx + 8, by + 8.4); g.quadraticCurveTo(bx, by + 10.6, bx - 7.8, by + 8); g.quadraticCurveTo(bx - 10, by, bx - 7.6, by - 9); g.closePath(); }, fit()[0], fit()[1], fit()[2], 3, 2.4, 2.4);
   g.beginPath(); g.moveTo(bx + 1.4, by - 10.4); g.lineTo(bx + 7.6, by - 8.4); g.quadraticCurveTo(bx + 8.6, by, bx + 6.6, by + 6); g.lineTo(bx + 4, by + 6.2); g.closePath(); g.fillStyle = F('#fff1d0'); g.fill(); g.lineWidth = 1.4; g.strokeStyle = INK; g.stroke();
-  line([bx - 5.4, by + 0.6, bx - 0.6, by + 0.6], 1.4, '#6f7a2c'); oval(bx - 3, by + 2.4, 0.9, 0.9, '#f0d9a8', 0);
+  line([bx - 5.4, by + 0.6, bx - 0.6, by + 0.6], 1.4, fit()[1]); oval(bx - 3, by + 2.4, 0.9, 0.9, '#f0d9a8', 0);
   cel(() => g.roundRect(bx - 8.6, by + 5.4, 17.4, 4.6, 2), '#6a3a18', '#46240e', null, 1.4, 1.4, 1.8); g.fillStyle = F('#ffd02e'); g.fillRect(bx + 2.6, by + 5.6, 4.6, 4.2); g.strokeStyle = INK; g.lineWidth = 1.2; g.strokeRect(bx + 2.6, by + 5.6, 4.6, 4.2);
 }
 /* the red neckerchief: its two tails fly out behind him */
 function scarfTails(nx, ny) {
   const t = clock, drag = clamp(-pose.vx * G.face * 0.04, -13, 0), lift = clamp(-pose.vy * 0.02, -8, 10);
-  for (const [k, col] of [[1, '#a81c34'], [0, '#e8344e']]) { const w = Math.sin(t * (7 - k) + k * 2) * (1.4 - drag * 0.16), ex = nx - 12 + drag - k * 2, ey = ny + 5 + lift + w + k * 4; g.beginPath(); g.moveTo(nx - 4, ny - 1); g.quadraticCurveTo(nx - 10 + drag * 0.5, ny - 3 + lift * 0.4 - w, ex, ey - 2); g.lineTo(ex + 1, ey + 2); g.lineTo(ex + 4, ey + 1.6); g.quadraticCurveTo(nx - 8 + drag * 0.4, ny + 4 + lift * 0.4, nx - 2, ny + 3); g.closePath(); paint(col, 2); }
+  for (const [k, col] of [[1, fit()[7]], [0, fit()[6]]]) { const w = Math.sin(t * (7 - k) + k * 2) * (1.4 - drag * 0.16), ex = nx - 12 + drag - k * 2, ey = ny + 5 + lift + w + k * 4; g.beginPath(); g.moveTo(nx - 4, ny - 1); g.quadraticCurveTo(nx - 10 + drag * 0.5, ny - 3 + lift * 0.4 - w, ex, ey - 2); g.lineTo(ex + 1, ey + 2); g.lineTo(ex + 4, ey + 1.6); g.quadraticCurveTo(nx - 8 + drag * 0.4, ny + 4 + lift * 0.4, nx - 2, ny + 3); g.closePath(); paint(col, 2); }
 }
 function scarfKnot(nx, ny) {
-  cel(() => { g.moveTo(nx - 8, ny - 2.4); g.quadraticCurveTo(nx, ny + 1.6, nx + 9.4, ny - 2.2); g.quadraticCurveTo(nx + 9, ny + 3, nx + 3.4, ny + 8.4); g.quadraticCurveTo(nx - 2, ny + 5, nx - 8, ny + 2); g.closePath(); }, '#e8344e', '#a81c34', '#ff7d8a', 2, 2.4, 2);
-  oval(nx - 6.4, ny + 0.4, 2.8, 2.6, '#e8344e', 1.8);
+  cel(() => { g.moveTo(nx - 8, ny - 2.4); g.quadraticCurveTo(nx, ny + 1.6, nx + 9.4, ny - 2.2); g.quadraticCurveTo(nx + 9, ny + 3, nx + 3.4, ny + 8.4); g.quadraticCurveTo(nx - 2, ny + 5, nx - 8, ny + 2); g.closePath(); }, fit()[6], fit()[7], fit()[8], 2, 2.4, 2);
+  oval(nx - 6.4, ny + 0.4, 2.8, 2.6, fit()[6], 1.8);
 }
 function drawHat(kind) {
   g.save();
@@ -850,7 +861,7 @@ function events() {
     if (e === 'boing') { tone(150, 700, 0.32, 0.18, 'square'); puff(G.x, G.y, 10, '#ffd94a', 220, 120, 2.6, 0.6, 'star'); }
     if (e === 'hook') tone(880, 1600, 0.16, 0.09, 'triangle');
     if (e === 'mantle') hiss(700, 0.1, 0.12);
-    if (e === 'fruit') { store.total++; keep(); for (const h of HATS) if (h[2] === store.total) say('NEW HAT: ' + h[1] + '!'); notes([988, 1319], 0.06, 0.09); puff(G.x, G.y - 24, 5, '#ffe13a', 160, 160, 2.2, 0.4, 'star'); }
+    if (e === 'fruit') { store.total++; keep(); for (const h of HATS) if (h[2] === store.total) say('NEW HAT: ' + h[1] + '!'); for (const o of OUTFITS) if (o[2] === store.total) say('NEW OUTFIT: ' + o[1] + '!'); notes([988, 1319], 0.06, 0.09); puff(G.x, G.y - 24, 5, '#ffe13a', 160, 160, 2.2, 0.4, 'star'); }
     if (e === 'oof') { tone(160, 45, 0.35, 0.3); hiss(300, 0.3, 0.3); cam.shake = 9; puff(G.x, G.y, 16, '#fff', 300, 120, 4, 0.6); }
     if (e === 'hurt') { tone(420, 90, 0.35, 0.22, 'sawtooth'); cam.shake = 11; freeze = 0.1; hurtFlash = 0.35; puff(G.x, G.y - 22, 8, '#ff5468', 320, 220, 3, 0.5, 'star'); }
     if (e === 'down') say('Back to the campfire!');
@@ -982,15 +993,25 @@ $('pback').addEventListener('click', () => { $('panel').hidden = true; });
 $('mhow').addEventListener('click', () => panel('HOW TO PLAY', b => { b.innerHTML = touch ? '<div class="keys"><b>Stick</b><span>run, and climb up and down</span><b>JUMP</b><span>jump, hold in the air to glide</span><b>push into a wall</b><span>cling on</span><b>DASH</b><span>dash</span><b>CLAW</b><span>hit baddies, stick down in the air bounces</span><b>SILK</b><span>swing at a gold ring</span></div>' : '<div class="keys"><b>A D</b><span>run</span><b>SPACE</b><span>jump, hold in the air to glide</span><b>push into a wall</b><span>cling, then W and S climb</span><b>SHIFT</b><span>dash</span><b>J or click</b><span>claw, S + claw in the air bounces</span><b>K</b><span>silk swing at a gold ring</span><b>Esc</b><span>pause</span><b>M</b><span>sound</span></div>'; }));
 $('mset').addEventListener('click', () => panel('SETTINGS', b => { for (const [key, name] of [['music', 'MUSIC'], ['sfx', 'SOUNDS']]) { const q = document.createElement('button'), label = () => { q.textContent = name + ': ' + (store[key] ? 'ON' : 'OFF'); }; label(); q.addEventListener('click', () => { store[key] = !store[key]; keep(); label(); }); b.appendChild(q); } }));
 $('mhats').addEventListener('click', hatsPanel);
+/* the whole chimp standing still, for the outfit cards */
+function doll() {
+  sleeve(-5, -6, -13, 4, true); leg(-3, 8, -8, 18, true); scarfTails(1, -10); torso(0, 0); leg(3, 8, 7, 18, false);
+  g.save(); g.translate(2, -20); g.scale(0.9, 0.9); faceOn(0, 0, 0, 'joy'); g.restore(); scarfKnot(1, -10); sleeve(3, -5, 13, 3, false);
+}
+let page = 'outfit';
 function hatsPanel() {
   panel('WARDROBE', b => {
-    const box = document.createElement('div'); box.id = 'hats'; b.appendChild(box);
-    for (const h of HATS) {
+    const tabs = document.createElement('div'); b.appendChild(tabs);
+    for (const [id, name] of [['outfit', 'OUTFITS'], ['hat', 'HATS']]) { const q = document.createElement('button'); q.textContent = name; if (page === id) q.className = 'on'; q.addEventListener('click', () => { page = id; hatsPanel(); }); tabs.appendChild(q); }
+    const box = document.createElement('div'); box.id = 'hats'; b.appendChild(box); const clothes = page === 'outfit'; if (clothes) box.className = 'big';
+    for (const h of clothes ? OUTFITS : HATS) {
       const q = document.createElement('button'), c = document.createElement('canvas'); c.width = 160; c.height = 140; q.appendChild(c);
-      const x = c.getContext('2d'); x.setTransform(3.6, 0, 0, 3.6, 78, 92); gx(x, () => chimpHead(0, 0, 0, 'joy', h[0]));
+      const x = c.getContext('2d'), worn = (clothes ? store.outfit : store.hat) === h[0];
+      if (clothes) { trying = h; x.setTransform(2.1, 0, 0, 2.1, 78, 98); gx(x, doll); trying = null; }
+      else { x.setTransform(3.6, 0, 0, 3.6, 78, 92); gx(x, () => chimpHead(0, 0, 0, 'joy', h[0])); }
       const name = document.createElement('span'); name.textContent = h[1]; q.appendChild(name); const note = document.createElement('small');
-      note.textContent = unlocked(h) ? (store.hat === h[0] ? 'wearing it' : 'tap to wear') : h[2] < 0 ? 'beat King Croak' : h[2] + ' bananas'; q.appendChild(note);
-      q.disabled = !unlocked(h); if (store.hat === h[0]) q.className = 'on'; q.addEventListener('click', () => { store.hat = h[0]; keep(); hatsPanel(); }); box.appendChild(q);
+      note.textContent = unlocked(h) ? (worn ? 'wearing it' : 'tap to wear') : h[2] < 0 ? 'beat King Croak' : h[2] + ' bananas'; q.appendChild(note);
+      q.disabled = !unlocked(h); if (worn) q.className = 'on'; q.addEventListener('click', () => { store[clothes ? 'outfit' : 'hat'] = h[0]; keep(); hatsPanel(); }); box.appendChild(q);
     }
   });
 }
