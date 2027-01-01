@@ -226,14 +226,14 @@ function stepUp(G, dx, dz, dt) {
 function pullUp(G, dx, dz) {
   const p = G.p;
   if (G.state !== 'climb' && !(probe(p.x + dx * 0.55, p.y + 0.45, p.z + dz * 0.55).d < 0.45 || probe(p.x + dx * 0.55, p.y + 1.05, p.z + dz * 0.55).d < 0.45)) return false;          /* nothing in your way */
-  for (const far of [0.75, 1.05, 1.4]) {
+  for (const far of G.state === 'air' ? [0.75, 1.05] : [0.75, 1.05, 1.4]) {
     const x = p.x + dx * far, z = p.z + dz * far;
     for (let h = 1.7; h >= 0.35; h -= 0.15) {
       const t = cast(x, p.y + h + 0.3, z, 0, -1, 0, 0.45); if (t < 0) continue;
       const y = p.y + h + 0.3 - t;
-      if (y < p.y + 0.3 || y > p.y + (G.state === 'climb' ? 1.3 : 1.75) || (G.state === 'air' && p.y > G.floorY - 0.5 && y > G.floorY + 2.6) || probe(x, y + 0.05, z).ny < 0.6 || !clear(x, y + 0.06, z) || (way && way.deadly(x, y + 0.3, z))) continue;
+      if (y < p.y + 0.3 || y > p.y + (G.state === 'climb' ? 1.3 : G.state === 'air' ? 1.35 : 1.6) || (G.state === 'air' && p.y > G.floorY - 0.5 && y > G.floorY + 2.6) || probe(x, y + 0.05, z).ny < 0.6 || !clear(x, y + 0.06, z) || (way && way.deadly(x, y + 0.3, z))) continue;
       if (probe(p.x, y + TALL - R, p.z).d < R * 0.7) continue;          /* (a roof over your head) */
-      G.wriggle = { from: { x: p.x, y: p.y, z: p.z }, to: { x, y: y + 0.08, z }, t: 0, dur: 0.2 + (y - p.y) * 0.08 };
+      G.wriggle = { from: { x: p.x, y: p.y, z: p.z }, to: { x, y: y + 0.08, z }, t: 0, dur: 0.34 + (y - p.y) * 0.2 };          /* (slow enough to see you climb it) */
       G.state = 'air'; G.v.x = G.v.y = G.v.z = 0; G.noGrab = 0.25; G.face = Math.atan2(-dx, -dz); G.events.push('mantle');
       return true;
     }
@@ -286,7 +286,7 @@ function wayOut(p, yaw) {
 function unstick2(G, inp, dt) {
   const p = G.p, q = G.wriggle;
   if (q) {
-    q.t = Math.min(1, q.t + dt / (q.dur || 0.45)); const k = q.t * q.t * (3 - 2 * q.t);
+    q.t = Math.min(1, q.t + dt / (q.dur || q.slow || 0.45)); const k = q.t * q.t * (3 - 2 * q.t);
     const up = q.dur ? Math.min(1, q.t * 1.7) : k, on = q.dur ? Math.max(0, (q.t - 0.35) / 0.65) : k;          /* (a pull up goes up first, then over the lip) */
     p.x = q.from.x + (q.to.x - q.from.x) * on; p.y = q.from.y + (q.to.y - q.from.y) * up + (q.dur ? 0 : Math.sin(k * Math.PI) * 0.25); p.z = q.from.z + (q.to.z - q.from.z) * on;
     G.v.x = G.v.y = G.v.z = 0; if (q.t >= 1) { G.wriggle = null; G.state = 'air'; }
@@ -298,7 +298,7 @@ function unstick2(G, inp, dt) {
   if (G.stuck < 1.3 || G.tries < 2 || !boxedIn(p)) return false;          /* (only once you have tried to jump out of it) */
   const yaw = (inp.yaw || 0) + Math.atan2(-(inp.mx || 0), inp.mz === undefined || (!inp.mz && !inp.mx) ? 1 : inp.mz), to = wayOut(p, yaw);
   G.stuck = 0; if (!to) return false;
-  G.wriggle = { from: { x: p.x, y: p.y, z: p.z }, to, t: 0 }; G.events.push('wriggle');
+  G.wriggle = { from: { x: p.x, y: p.y, z: p.z }, to, t: 0, slow: 0.35 + Math.hypot(to.x - p.x, to.y - p.y, to.z - p.z) * 0.22 }; G.events.push('wriggle');
   return true;
 }
 function step(G, inp, dt) {
@@ -551,7 +551,7 @@ function sub(G, inp, dt, jumpHit, grabHit) {
   } else if (G.state === 'walk') {
     /* small dips are walked down, not fallen off */
     const s = probe(p.x, p.y + R - 0.3, p.z);
-    if (s.d < R && s.ny > 0.55 && v.y <= 0) { const drop = R - (s.d + 0.3); if (drop < 0) p.y += drop; v.y = -1.5; G.off = 0; }
+    if (s.d < R && s.ny > 0.55 && v.y <= 0) { const drop = R - (s.d + 0.3); if (drop < 0) p.y += Math.max(drop, -8 * dt); v.y = -1.5; G.off = 0; }
     else { G.off = (G.off || 0) + dt; if (G.off > 0.1) G.state = 'air'; else v.y = -1.5; }
   }
   if (c.ground) G.off = 0;

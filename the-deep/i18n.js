@@ -5,6 +5,26 @@
 (function (root) {
 const LANGS = [['en', 'English'], ['zh', '中文'], ['hi', 'हिन्दी'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['bn', 'বাংলা'], ['pt', 'Português']];
 const TEXT = `
+YOUR MISSION|你的任务|आपका मिशन|TU MISIÓN|VOTRE MISSION|مهمتك|আপনার মিশন|SUA MISSÃO
+Walk into the floating @ to grab it|走进漂浮的@把它拿起|तैरते @ तक चलकर उसे उठाएँ|Camina hasta @ flotante para cogerlo|Marchez dans @ qui flotte pour l'attraper|امشِ إلى @ العائم لتأخذه|ভাসমান @ ধরতে তার ভেতরে হাঁটুন|Ande até @ flutuante para pegar
+Go to the @ and press Z to dance|走到@旁按 Z 跳舞|@ के पास जाकर Z दबाकर नाचें|Ve a @ y pulsa Z para bailar|Allez à @ et appuyez sur Z pour danser|اذهب إلى @ واضغط Z للرقص|@ এর কাছে গিয়ে Z চেপে নাচুন|Vá até @ e aperte Z para dançar
+Go to the @ and press Y to hoot|走到@旁按 Y 叫一声|@ के पास जाकर Y दबाकर हूट करें|Ve a @ y pulsa Y para ulular|Allez à @ et appuyez sur Y pour hululer|اذهب إلى @ واضغط Y للصياح|@ এর কাছে গিয়ে Y চেপে ডাক দিন|Vá até @ e aperte Y para gritar
+Go to the @ and hold C to crouch|走到@旁按住 C 蹲下|@ के पास जाकर C दबाए रखकर झुकें|Ve a @ y mantén C para agacharte|Allez à @ et maintenez C pour vous baisser|اذهب إلى @ واضغط مطولاً C للانحناء|@ এর কাছে গিয়ে C ধরে রেখে নিচু হোন|Vá até @ e segure C para agachar
+Go to the @ and jump 3 times|走到@旁跳3次|@ के पास जाकर 3 बार कूदें|Ve a @ y salta 3 veces|Allez à @ et sautez 3 fois|اذهب إلى @ واقفز 3 مرات|@ এর কাছে গিয়ে ৩ বার লাফান|Vá até @ e pule 3 vezes
+Go to the @ and stand still|走到@旁站着不动|@ के पास जाकर स्थिर खड़े रहें|Ve a @ y quédate quieto|Allez à @ et restez immobile|اذهب إلى @ وقف ساكناً|@ এর কাছে গিয়ে স্থির থাকুন|Vá até @ e fique parado
+By the @: jump, then press C in the air|在@旁：先跳，再在空中按 C|@ के पास: कूदें, फिर हवा में C दबाएँ|Junto a @: salta y pulsa C en el aire|Près de @ : sautez, puis C en l'air|قرب @: اقفز ثم اضغط C في الهواء|@ এর পাশে: লাফিয়ে শূন্যে C চাপুন|Perto de @: pule e aperte C no ar
+Take the @ back to the campfire|把@带回营火|@ को अलाव तक वापस ले जाएँ|Lleva @ de vuelta a la hoguera|Rapportez @ au feu de camp|أعد @ إلى نار المخيم|@ ক্যাম্পফায়ারে ফিরিয়ে নিন|Leve @ de volta à fogueira
+Go to the @ and tap DANCE|走到@旁点“跳舞”|@ के पास जाकर DANCE दबाएँ|Ve a @ y toca DANCE|Allez à @ et touchez DANCE|اذهب إلى @ واضغط DANCE|@ এর কাছে গিয়ে DANCE চাপুন|Vá até @ e toque DANCE
+Go to the @ and tap HOOT|走到@旁点 HOOT|@ के पास जाकर HOOT दबाएँ|Ve a @ y toca HOOT|Allez à @ et touchez HOOT|اذهب إلى @ واضغط HOOT|@ এর কাছে গিয়ে HOOT চাপুন|Vá até @ e toque HOOT
+Go to the @ and hold DIVE to crouch|走到@旁按住 DIVE 蹲下|@ के पास जाकर DIVE दबाए रखकर झुकें|Ve a @ y mantén DIVE para agacharte|Allez à @ et maintenez DIVE pour vous baisser|اذهب إلى @ واضغط مطولاً DIVE للانحناء|@ এর কাছে গিয়ে DIVE ধরে রাখুন|Vá até @ e segure DIVE para agachar
+By the @: tap JUMP, then DIVE in the air|在@旁：点 JUMP，再在空中点 DIVE|@ के पास: JUMP, फिर हवा में DIVE दबाएँ|Junto a @: toca JUMP y luego DIVE en el aire|Près de @ : JUMP, puis DIVE en l'air|قرب @: اضغط JUMP ثم DIVE في الهواء|@ এর পাশে: JUMP, তারপর শূন্যে DIVE|Perto de @: toque JUMP e depois DIVE no ar
+Follow the green arrow: # m|跟着绿色箭头：# 米|हरे तीर का पीछा करें: # मी|Sigue la flecha verde: # m|Suivez la flèche verte : # m|اتبع السهم الأخضر: # م|সবুজ তীর ধরে যান: # মি|Siga a seta verde: # m
+Follow the green arrow: # m, higher up|跟着绿色箭头：# 米，在高处|हरे तीर का पीछा करें: # मी, ऊपर|Sigue la flecha verde: # m, más arriba|Suivez la flèche verte : # m, plus haut|اتبع السهم الأخضر: # م، في الأعلى|সবুজ তীর ধরে যান: # মি, উপরে|Siga a seta verde: # m, mais acima
+Follow the green arrow: # m, lower down|跟着绿色箭头：# 米，在低处|हरे तीर का पीछा करें: # मी, नीचे|Sigue la flecha verde: # m, más abajo|Suivez la flèche verte : # m, plus bas|اتبع السهم الأخضر: # م، في الأسفل|সবুজ তীর ধরে যান: # মি, নিচে|Siga a seta verde: # m, mais abaixo
+You are there! Do it now|到了！现在做|आप पहुँच गए! अब करें|¡Ya estás! Hazlo ahora|Vous y êtes ! Faites-le|لقد وصلت! افعلها الآن|পৌঁছে গেছেন! এখন করুন|Chegou! Faça agora
+Jumps: # of 3|跳跃：#/3|छलाँग: 3 में से #|Saltos: # de 3|Sauts : # sur 3|القفزات: # من 3|লাফ: ৩ এর #|Pulos: # de 3
+Step # of #|第 # 步，共 # 步|चरण # / #|Paso # de #|Étape # sur #|الخطوة # من #|ধাপ # / #|Passo # de #
+bandage yourself or a friend|给自己或朋友包扎|खुद या दोस्त को पट्टी बाँधें|vendarte o vendar a un amigo|se soigner ou soigner un ami|ضمّد نفسك أو صديقاً|নিজে বা বন্ধুকে ব্যান্ডেজ|curar você ou um amigo
 CONTINUE|继续|जारी रखें|CONTINUAR|CONTINUER|متابعة|চালিয়ে যান|CONTINUAR
 your climb|你的攀爬|आपकी चढ़ाई|tu descenso|votre descente|نزولك|আপনার অভিযান|sua descida
 CLIMB DOWN|向下攀爬|नीचे उतरें|BAJAR|DESCENDRE|انزل|নিচে নামুন|DESCER

@@ -1252,26 +1252,31 @@ function drawMission() {
   if (!mission || mission.done) return;
   const s = mission.steps[mission.step]; if (s.act === 'home') return;
   if (Math.hypot(s.x - G.p.x, s.z - G.p.z) > 60) return;
+  if (Math.random() < 0.35) spawn('spark', s.x + (Math.random() - 0.5) * 0.6, s.y + 0.4 + Math.random() * 3.5, s.z + (Math.random() - 0.5) * 0.6, 0, 0.9, 0, 0.05, 0.8);          /* (a column of sparks, so you can spot it) */
   draw(missionThing(mission), M(move(s.x, s.y + 0.55 + Math.sin(clock * 2.4) * 0.08, s.z), ry(clock * 1.6), size(1.5)));
 }
+const TAP_SAY = { dance: 'Go to the @ and tap DANCE', hoot: 'Go to the @ and tap HOOT', duck: 'Go to the @ and hold DIVE to crouch', pound: 'By the @: tap JUMP, then DIVE in the air' };
 function missionPanel() {
   const el = document.getElementById('mission'), m = mission, show = !!(m && Deep.way && !(menu && menu.on) && !(m.done && m.shown && clock - m.shown > 6));
   if (m && m.done && !m.shown) m.shown = clock;
   if (el.hidden === show) el.hidden = !show;
   if (!show) return;
-  const key = m.i + ':' + m.step + ':' + m.done + ':' + (m.limit && m.step > 0 ? Math.ceil(m.left) : 0);
+  const s = m.steps[Math.min(m.step, m.steps.length - 1)], far = Math.hypot(s.x - G.p.x, s.z - G.p.z), up = s.y - G.p.y, here = far < 2.2 && Math.abs(up) < 2.6, d = Math.round(Math.hypot(far, up));
+  const where = here ? (s.act === 'jump' ? 'Jumps: ' + Math.min(3, m.jumps) + ' of 3' : 'You are there! Do it now') : up > 3 ? 'Follow the green arrow: ' + d + ' m, higher up' : up < -3 ? 'Follow the green arrow: ' + d + ' m, lower down' : 'Follow the green arrow: ' + d + ' m';
+  const key = m.i + ':' + m.step + ':' + m.done + ':' + where + ':' + (m.limit && m.step > 0 ? Math.ceil(m.left) : 0);
   if (el._k === key) return; el._k = key; el.textContent = '';
   const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; el.appendChild(e); return e; };
-  add('b', m.title.replace('@', m.thing));
-  if (m.done) add('p', 'Done!', 'ok');
-  else m.steps.forEach((s, i) => add('p', s.text.replace('@', m.thing), i < m.step ? 'ok' : i === m.step ? 'now' : ''));
-  if (!m.done && m.limit) add('small', m.step > 0 ? 'Time left: ' + Math.max(0, Math.ceil(m.left)) + ' s' : 'Time limit: ' + m.limit + ' s');
+  add('b', 'YOUR MISSION');
+  if (m.done) { add('p', 'Done!', 'ok'); return; }
+  add('p', ((matchMedia('(pointer: coarse)').matches && TAP_SAY[s.act]) || s.text).replace('@', m.thing), 'now');
+  add('p', where, 'where');
+  if (m.steps.length > 1) add('small', 'Step ' + (m.step + 1) + ' of ' + m.steps.length);
+  if (m.limit) add('small', m.step > 0 ? 'Time left: ' + Math.max(0, Math.ceil(m.left)) + ' s' : 'Time limit: ' + m.limit + ' s');
 }
 /* the arrow to the step you are on: over it when you can see it, at the edge of the screen pointing the way when not */
 function missionMark() {
   const m = mission; if (!m || m.done || !lastVP) return '';
   const s = m.steps[m.step], d = Math.hypot(s.x - G.p.x, s.y - G.p.y, s.z - G.p.z);
-  if (m.hide && d < m.hide && s.act !== 'home') return '';          /* (deep down you have to look for it yourself) */
   const V = lastVP, x = s.x, y = s.y + 1.5, z = s.z, w = V[3] * x + V[7] * y + V[11] * z + V[15];
   let sx = (V[0] * x + V[4] * y + V[8] * z + V[12]) / Math.abs(w || 1), sy = (V[1] * x + V[5] * y + V[9] * z + V[13]) / Math.abs(w || 1);
   const off = w <= 0.2 || Math.abs(sx) > 0.86 || Math.abs(sy) > 0.8;
@@ -1454,7 +1459,7 @@ function setCave(seed, from) {
   const fresh = DeepItems.create(way ? supplies(way) : undefined); Object.assign(items, fresh); buddyItem = items.list.find(i => i.type === 'buddy') || null;
   if (way && from) {          /* back where you left off */
     Object.assign(G.p, from.at); G.wake = { x: from.at.x, y: from.at.y, z: from.at.z }; G.camp = from.camp;          /* (nothing drops on you as you pick up where you left off) */
-    G.lamps = from.lamps; G.tank = from.tank; G.fins = from.fins; climbTime = from.time;
+    G.lamps = from.lamps; from.hand = from.hand === 'bandage' ? from.hand : null; from.pack = from.pack.map(t => (t === 'bandage' ? t : null));          /* (only bandages carry over) */ climbTime = from.time;
     let more = 0; const thing = (type, where) => { const it = DeepItems.make(type, from.at.x, from.at.y + 0.5, from.at.z); it.where = where; it.id = 'r' + more++; items.list.push(it); return it; };
     for (const type of [from.hand, ...from.pack]) { const i = type ? items.list.findIndex(q => q.type === type && q.where === 'world' && type !== 'buddy') : -1; if (i >= 0) items.list[i].where = 'used'; }
     if (from.hand) items.hand = thing(from.hand, 'hand');

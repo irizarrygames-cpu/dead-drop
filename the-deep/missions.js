@@ -6,7 +6,7 @@
 const THINGS = ['Banana', 'Crystal', 'Shell', 'Lantern', 'Feather', 'Coin', 'Mushroom', 'Bone', 'Ruby', 'Map Scrap', 'Drum', 'Bell', 'Key', 'Acorn', 'Pearl', 'Compass', 'Flower', 'Fossil', 'Egg', 'Mask', 'Hammer Charm', 'Star Stone', 'Frog Statue', 'Rope Knot', 'Top Hat'];
 const COLOURS = [[1, 0.85, 0.15], [0.5, 0.85, 1], [1, 0.7, 0.75], [1, 0.6, 0.2], [0.9, 0.95, 1], [1, 0.8, 0.25], [0.95, 0.3, 0.3], [0.95, 0.92, 0.8], [1, 0.2, 0.35], [0.85, 0.7, 0.45], [0.75, 0.35, 0.2], [1, 0.75, 0.3], [0.95, 0.85, 0.3], [0.7, 0.45, 0.2], [0.95, 0.95, 1], [0.6, 0.85, 0.7], [1, 0.45, 0.8], [0.7, 0.6, 0.5], [0.95, 0.9, 0.75], [0.6, 0.9, 0.5], [0.7, 0.75, 0.85], [1, 0.95, 0.4], [0.35, 0.8, 0.4], [0.85, 0.65, 0.4], [0.45, 0.3, 0.7]];
 /* what you do to the thing once you have walked up to it */
-const ACTS = { get: 'Grab the @', dance: 'Dance by the @ (Z)', hoot: 'Hoot at the @ (Y)', duck: 'Crouch by the @ (C)', jump: 'Jump 3 times by the @', still: 'Stand still by the @', pound: 'Jump and slam down by the @ (C in the air)' };
+const ACTS = { get: 'Walk into the floating @ to grab it', dance: 'Go to the @ and press Z to dance', hoot: 'Go to the @ and press Y to hoot', duck: 'Go to the @ and hold C to crouch', jump: 'Go to the @ and jump 3 times', still: 'Go to the @ and stand still', pound: 'By the @: jump, then press C in the air' };
 /* 20 jobs: its name, what you do at each thing, and whether it ends back at a campfire or in a race */
 const JOBS = [
   ['Find the @', ['get']], ['@ Party', ['dance']], ['Wake the @', ['hoot']], ['Sneak up on the @', ['duck']], ['@ Bounce', ['jump']],
@@ -45,7 +45,7 @@ function make(way, sdf, cast, seed, i) {
     r = mixed(r); const reach = Math.max(1, Math.ceil(left.length * (1 - hard * 0.75))), at = left.splice(r % reach, 1)[0];
     steps.push({ act, x: at.x, y: at.y, z: at.z, text: ACTS[act] }); from = at;
   }
-  if (kind === 'fire' && fire) { const t = cast(fire.x + 1.2, fire.y + 1.5, fire.z, 0, -1, 0, 4); steps.push({ act: 'home', x: fire.x, y: t > 0 ? fire.y + 1.5 - t : fire.y - 1.2, z: fire.z, text: 'Take it to the campfire' }); }
+  if (kind === 'fire' && fire) { const t = cast(fire.x + 1.2, fire.y + 1.5, fire.z, 0, -1, 0, 4); steps.push({ act: 'home', x: fire.x, y: t > 0 ? fire.y + 1.5 - t : fire.y - 1.2, z: fire.z, text: 'Take the @ back to the campfire' }); }
   let long = 0; for (let k = 1; k < steps.length; k++) long += Math.hypot(steps[k].x - steps[k - 1].x, steps[k].z - steps[k - 1].z);
   const limit = kind === 'race' || hard > 0.55 ? Math.round((long / 3 + steps.length * 14 + 25) * (1.7 - hard * 0.7)) : 0;
   return { id, i, thing: THINGS[thing], colour: COLOURS[thing], shape: thing, title, steps, step: 0, limit, left: limit, hard, hide: hard > 0.45 ? 4 + hard * 6 : 0, got: 0, held: 0, jumps: 0, done: false, failed: 0 };

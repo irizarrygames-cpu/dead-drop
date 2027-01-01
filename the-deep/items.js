@@ -37,15 +37,18 @@ function make(type, x, y, z) { return { type, x, y, z, vx: 0, vy: 0, vz: 0, yaw:
 const START = [['rock', -10.6, 1.2], ['rock', -9.8, 0.4], ['rock', -7.5, 4.2], ['boulder', -8.2, -1.6], ['apple', -11.2, 5.0], ['apple', -11.5, 5.4], ['apple', -19, -9], ['flare', -13.0, 4.4], ['flare', -12.8, 4.0],
   ['lantern', -12.1, 5.2], ['piton', -12.0, 3.0], ['piton', -11.6, 2.7], ['piton', -11.2, 3.1], ['ball', -8.4, 6.4], ['crate', -14.8, 2.6], ['shroom', -17.5, -11.4], ['shroom', -5, 11], ['crystal', -23, -4], ['crystal', 3, -15], ['crystal', 14, 12],
   ['gold', 23, -3.2], ['coil', -12.4, 1.6], ['coil', -9.6, 5.4], ['rock', -46, 8], ['shroom', -52, -2], ['apple', -16, -34], ['crystal', 2, -40], ['ball', 48, 9], ['rock', 25, 2], ['apple', 27, -5], ['crystal', -27, 8]];
+/* for now the only thing in the game is the bandage (the user has a new idea for items): every other thing is kept
+   out of the world and out of the chests. (The kinds themselves still exist, so bringing one back is one word here) */
+const KEPT = ['bandage'];
 /* spots: given for the way down, left out for the sandbox */
 function create(spots) {
   const number = l => { l.forEach((it, n) => { it.id = String(n); }); return l; };
-  if (spots) return { list: number(spots.map(([type, x, y, z, loot]) => { const it = make(type, x, y + (type === 'chest' ? 0.34 : TYPES[type].r + 0.05), z); if (type === 'chest') { it.loot = loot || []; it.open = 0; it.rest = 9; } return it; })), hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
-  const list = START.map(([type, x, z]) => { const t = cast(x, 9, z, 0, -1, 0, 30), y = t < 0 ? 2 : 9 - t; return make(type, x, y + TYPES[type].r + 0.05, z); });
+  if (spots) { spots = spots.filter(q => KEPT.includes(q[0]) || q[0] === 'chest').map(q => (q[0] === 'chest' ? [q[0], q[1], q[2], q[3], ['bandage']] : q)); return { list: number(spots.map(([type, x, y, z, loot]) => { const it = make(type, x, y + (type === 'chest' ? 0.34 : TYPES[type].r + 0.05), z); if (type === 'chest') { it.loot = loot || []; it.open = 0; it.rest = 9; } return it; })), hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} }; }
+  const list = START.filter(q => KEPT.includes(q[0])).concat([['bandage', -11.4, 4.6], ['bandage', -10.4, 2.4], ['bandage', -17.5, -9.5]]).map(([type, x, z]) => { const t = cast(x, 9, z, 0, -1, 0, 30), y = t < 0 ? 2 : 9 - t; return make(type, x, y + TYPES[type].r + 0.05, z); });
   list.push(make('buddy', -12.6, 2.4, 4.6));
   /* chests, each in a place you have to get to: [x, z, look from this height, what is inside] */
   for (const [x, z, from, loot] of [[-20.5, 15.5, 6, ['flare', 'coil', 'apple']], [55, 3, 12, ['gold', 'lantern', 'flare']], [-49.5, 3.5, 12, ['coil', 'crystal', 'apple']], [4.5, -43, 12, ['gold', 'piton', 'piton']], [19, -2, -5, ['gold', 'coil', 'lantern']]]) {
-    const t = cast(x, from, z, 0, -1, 0, 30), c = make('chest', x, (t < 0 ? 2 : from - t) + 0.34, z); c.loot = loot; c.open = 0; c.rest = 9; list.push(c);
+    const t = cast(x, from, z, 0, -1, 0, 30), c = make('chest', x, (t < 0 ? 2 : from - t) + 0.34, z); c.loot = ['bandage']; c.open = 0; c.rest = 9; list.push(c);
   }
   number(list);
   return { list, hand: null, pack: new Array(SLOTS).fill(null), pitons: [], focus: null, charge: 0, eating: 0, events: [], was: {} };
@@ -245,6 +248,6 @@ function step(G, I, inp, dt) {
   I.was = { take: !!inp.take, drop: !!inp.drop, use: !!inp.use, throwing: !!inp.throwing, slot: inp.slot };
 }
 
-const DeepItems = { TYPES, SLOTS, make, create, step, load, take, release, swap };
+const DeepItems = { TYPES, KEPT, SLOTS, make, create, step, load, take, release, swap };
 if (typeof module !== 'undefined' && module.exports) module.exports = DeepItems; else root.DeepItems = DeepItems;
 })(this);
