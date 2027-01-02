@@ -133,8 +133,8 @@ const meshes = {};
   for (const [id, grass, rock] of [['farm', 0x79b83c, 0x9a7458], ['desert', 0xd9a058, 0xb0623c], ['snow', 0xe8f2ff, 0x8795b8], ['volcano', 0x66525c, 0x33252f]]) {
     const isle = new Sh.Builder();
     isle.tube(M.t(0, -.5, 0), 3, 3.1, .5, Sh.hex(grass), Sh.MAT.plain, 11, true, Sh.hex(grass));
-    isle.tube(M.t(0, -2.2, 0), 1.7, 3, 1.7, Sh.hex(rock), Sh.MAT.plain, 11, false);
-    isle.tube(M.t(0, -4.6, 0), .15, 1.7, 2.4, Sh.hex(rock), Sh.MAT.plain, 11, false);
+    for (const [x, y, z, r, h] of [[0, -1.5, 0, 2.5, 1.5], [.9, -2.3, .4, 1.6, 1.5], [-1.1, -2.1, -.5, 1.5, 1.3], [.1, -3.4, -.2, 1.2, 1.5], [-.2, -4.6, .2, .55, 1]]) isle.ball(M.t(x, y, z), r, h, r, Sh.hex(rock), Sh.MAT.plain, 14, 10);
+    for (let i = 0; i < 24; i++) { const q = i / 24 * 6.283; isle.ball(M.t(Math.sin(q) * 2.88, -.2, Math.cos(q) * 2.88), .5, .28, .5, Sh.hex(grass), Sh.MAT.plain, 10, 7); }
     meshes['isle_' + id] = mesh(isle.data());
   }
   const sea = new Sh.Builder(), R3 = B.makeRng(21);
@@ -165,10 +165,10 @@ function dropFences() {
 }
 /* sky, sun and shade for each map */
 const LOOKS = {
-  farm: { skyLo: [.74, .86, .90], skyHi: [.33, .58, .82], sun: [.92, .80, .60], lo: [.62, .46, .46], hi: [.64, .64, .74] },
-  desert: { skyLo: [.96, .82, .62], skyHi: [.45, .56, .76], sun: [.94, .74, .50], lo: [.66, .38, .36], hi: [.62, .52, .68] },
-  snow: { skyLo: [.80, .90, 1.0], skyHi: [.22, .42, .82], sun: [.80, .76, .70], lo: [.44, .44, .60], hi: [.52, .60, .84] },
-  volcano: { deep: [1, .34, .08], skyLo: [.98, .50, .24], skyHi: [.24, .14, .30], sun: [.98, .68, .46], lo: [.72, .36, .32], hi: [.62, .50, .64] },
+  farm: { skyLo: [.80, .95, 1.0], skyHi: [.30, .68, 1.0], sun: [.90, .82, .62], lo: [.76, .60, .52], hi: [.80, .84, .92] },
+  desert: { skyLo: [1.0, .90, .70], skyHi: [.36, .68, .98], sun: [1.0, .86, .58], lo: [.84, .58, .46], hi: [.86, .78, .82] },
+  snow: { skyLo: [.88, .97, 1.0], skyHi: [.30, .62, 1.0], sun: [.86, .82, .74], lo: [.62, .64, .80], hi: [.70, .80, .98] },
+  volcano: { deep: [1, .34, .08], skyLo: [.98, .50, .24], skyHi: [.24, .14, .30], sun: [1.0, .76, .50], lo: [.90, .52, .42], hi: [.82, .68, .80] },
 };
 let look = LOOKS.farm, staticDraws = [];
 const clouds = Array.from({ length: 22 }, (_, i) => { const a = i * 2.4; return [Math.sin(a) * (44 + i % 4 * 7), -12 - (i % 5) * 2.4, Math.cos(a) * (40 + i % 3 * 7), 2.4 + (i % 4)]; });
@@ -202,9 +202,9 @@ function frontZ(m, x, y) {
 }
 const BODY = meshes.chicken_body, bh = BODY.box.hi[1], bw = (BODY.box.hi[0] - BODY.box.lo[0]) / 2;
 const NEW = !!meshes.chicken_comb;   // the split Tripo chicken: every piece shares one frame, feet on the ground
-const RIG = NEW ? { lift: 0, wingX: .285, wingY: .54, wingZ: -.047, wingOut: .1, footX: .2, footZ: -.056, eye: [.045, .1, .028] }
+const RIG = NEW ? { lift: 0, wingX: .265, wingY: .55, wingZ: -.015, wingOut: .1, footX: .165, footZ: .02, eye: [.052, .09, .03] }
   : { lift: .13, wingX: bw * .86, wingY: bh * .54, wingZ: .02, wingOut: 0, footX: .21, footZ: .03, eye: [.062, .092, .038] };
-const EYE = NEW ? { x: .139, y: .762 } : { x: bw * .37, y: bh * .69 };
+const EYE = NEW ? { x: .122, y: .785 } : { x: bw * .37, y: bh * .69 };
 EYE.z = frontZ(BODY, EYE.x, EYE.y) + (NEW ? .004 : 0);
 const HATS = { crown: { y: 1.09, w: .44, z: 0 }, wizard: { y: 1.04, w: .8, z: -.02 }, pirate: { y: 1.05, w: .78, z: 0 }, cowboy: { y: 1.04, w: .82, z: 0 }, viking: { y: .96, w: .74, z: -.02 } };
 
@@ -394,7 +394,7 @@ function drawChicken(c) {
   }
   if (G.over && !c.hero && c.i === G.winner && c.alive && c.state !== 'fly') {   // victory dance
     const b = Math.abs(Math.sin(clock * 7)); lift = b * .5; squash = (b - .5) * .16; yawOff = Math.sin(clock * 3.5) * 1.1;
-    wing.lz = wing.rz = 1.6 + Math.sin(clock * 14) * .7; roll = Math.sin(clock * 7) * .14; face = 'strain';
+    wing.lz = wing.rz = 1.6 + Math.sin(clock * 14) * .7; roll = Math.sin(clock * 7) * .14; face = 'happy';
     yawOff = Math.atan2(cam.eye[0] - c.x, cam.eye[2] - c.z) - c.yaw + Math.sin(clock * 3.5) * .45;
     if (Math.random() < .25) spawn({ x: c.x + R(-1.5, 1.5), y: R(2, 3.5), z: c.z + R(-1.5, 1.5), vy: -.5, g: 3, life: R(.7, 1.2), s0: .2, s1: .1, mesh: 'star', rot: R(0, 6), vr: R(-6, 6), tint: RGB[(Math.random() * 5) | 0] });
   }
@@ -408,12 +408,12 @@ function drawChicken(c) {
     const wind = ease(c.t, 0, .2), swing = ease(c.t, .2, .34), back = ease(c.t, .4, .62);
     yawOff = (-1.25 * wind + 2.75 * swing) * (1 - back);
     wing.rz = .2 + 1.4 * wind * (1 - back); wing.rx = (1.0 * wind - 2.3 * swing) * (1 - back); wing.lz = .6 + .5 * wind * (1 - back);
-    pitch = .18 * swing * (1 - back); squash = -.08 * wind * (1 - swing); face = 'strain';
+    pitch = .18 * swing * (1 - back); squash = -.08 * wind * (1 - swing); face = c.hero ? 'happy' : 'strain';
   }
   if (c.state === 'attack' && c.move === 'squawk') {
     const crouch = ease(c.t, 0, .18) * (1 - ease(c.t, .18, .26)), yell = ease(c.t, .18, .26) * (1 - ease(c.t, .48, .66));
     squash = -.2 * crouch + .17 * yell; wing.lz = wing.rz = .18 + 1.9 * yell - .1 * crouch; pitch = .2 * crouch - .28 * yell;
-    roll = Math.sin(clock * 70) * .06 * yell; face = yell > .3 ? 'strain' : face;
+    roll = Math.sin(clock * 70) * .06 * yell; face = yell > .3 ? (c.hero ? 'happy' : 'strain') : face;
   }
   if (c.state === 'dash') {
     const k = ease(c.t, 0, .08) * (1 - ease(c.t, .26, .34));
@@ -459,7 +459,8 @@ function drawChicken(c) {
   /* face */
   for (const s of [-1, 1]) {
     const at = M.chain(body, M.t(s * EYE.x, EYE.y, EYE.z), M.ry(s * .36));
-    if (face === 'open') { add(meshes.dot, M.chain(at, M.s(...RIG.eye)), [1, 1, 1], flash); add(meshes.glint, M.chain(at, M.t(-.012, .03, RIG.eye[2]), M.s(.015, .02, .008)), [1, 1, 1], 0); }
+    if (face === 'open') { add(meshes.dot, M.chain(at, M.s(...RIG.eye)), [1, 1, 1], flash); add(meshes.glint, M.chain(at, M.t(-.014, .032, RIG.eye[2] * .95), M.s(.019, .024, .009)), [1, 1, 1], 0); add(meshes.glint, M.chain(at, M.t(.018, -.03, RIG.eye[2] * .9), M.s(.009, .01, .007)), [1, 1, 1], 0); }
+    else if (face === 'happy') for (const r of [-1, 1]) add(meshes.bar, M.chain(at, M.t(r * .029, 0, .03), M.rz(-r * .7), M.s(.082, .032, .032)), [1, 1, 1], flash);
     else if (face === 'blink') add(meshes.bar, M.chain(at, M.t(0, 0, .02), M.s(.12, .03, .03)), [1, 1, 1], flash);
     else if (face === 'ko') for (const r of [-.75, .75]) add(meshes.bar, M.chain(at, M.t(0, 0, .026), M.rz(r), M.s(.16, .036, .036)), [1, 1, 1], flash);
     else for (const r of [-1, 1]) add(meshes.bar, M.chain(at, M.t(0, r * .03 * (face === 'strain' ? .8 : 1), .026), M.rz(r * s * .48), M.s(.125, .034, .034)), [1, 1, 1], flash);   // > <
@@ -676,7 +677,7 @@ void main(){
   vec2 t=2.0/vec2(textureSize(uTex,0));
   vec3 c=texture(uTex,uv).rgb;
   float ao=0.0; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++) ao+=texture(uAO,uv+vec2(x,y)*t).r; ao/=9.0;
-  c*=mix(vec3(1.0),mix(vec3(.46,.34,.52),vec3(1.0),ao),1.0*uFancy);     // violet contact shade
+  c*=mix(vec3(1.0),mix(vec3(.66,.54,.62),vec3(1.0),ao),1.0*uFancy);     // soft contact shade
   /* a toy-diorama blur at the very top and bottom */
   float edge=smoothstep(.30,.52,abs(uv.y-.47))*uSoftEdge;
   c=mix(c,texture(uSoft,uv).rgb,edge);
@@ -686,13 +687,14 @@ void main(){
   vec2 px=1.35/vec2(textureSize(uDepth,0)); float d=lin(uv);
   float jump=max(max(lin(uv+vec2(px.x,0))+lin(uv-vec2(px.x,0))-2.0*d, lin(uv+vec2(0,px.y))+lin(uv-vec2(0,px.y))-2.0*d), 0.0);
   float ink=smoothstep(.018,.05,jump/d)*(1.0-smoothstep(30.0,48.0,d));
-  c=mix(c,c*vec3(.30,.22,.34),ink);
+  c=mix(c,c*vec3(.58,.44,.46),ink);
   c=mix(c,vec3(.82)+.18*(1.0-exp(-max(c-.82,0.0)/.18)),step(vec3(.82),c));
   float l=dot(c,vec3(.299,.587,.114));
-  c=mix(vec3(l),c,1.03);
-  c=mix(c,c*c*(3.0-2.0*c),.26);
+  c=mix(vec3(l),c,1.14);
+  c=mix(c,c*c*(3.0-2.0*c),.08);
+  c=pow(max(c,0.0),vec3(.94));
   c*=mix(vec3(.97,.97,1.05),vec3(1.04,1.015,.95),smoothstep(.2,.8,l));
-  vec2 q=uv-.5; c*=1.0-dot(q,q)*.24;
+  vec2 q=uv-.5; c*=1.0-dot(q,q)*.08;
   o=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.0,1);
 }`);
 let RT = null;
