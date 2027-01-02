@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Clucked Up!</title>
+<link rel="icon" href="data:,">
+<style>
+  @font-face{font-family:Party;src:url(font.woff2) format('woff2');font-display:swap}
+  html,body{margin:0;height:100%;overflow:hidden;background:#5cc6ff;font-family:Party,'Arial Rounded MT Bold',sans-serif;user-select:none;letter-spacing:.4px}
+  canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+  #h{pointer-events:none}
+  .chip{position:fixed;background:linear-gradient(#3fa9ff,#2b6ff2);color:#fff;border:4px solid #1a2166;border-radius:20px;box-shadow:inset 0 3px 0 rgba(255,255,255,.4),0 6px 0 rgba(26,33,102,.35);text-shadow:0 2px 0 #1a2166;pointer-events:none}
+  #keys{left:12px;bottom:12px;padding:8px 12px 10px;font-size:13px;line-height:1.6}
+  #keys b{display:inline-block;min-width:52px;margin-right:8px;font-weight:400;color:#ffd128}
+  #start{left:50%;top:46%;transform:translate(-50%,-50%);padding:16px 34px 20px;text-align:center;font-size:18px;white-space:nowrap}
+  #start h1{margin:0 0 10px;font-weight:400;font-size:60px;line-height:1;color:#ffd128;-webkit-text-stroke:9px #1a2166;paint-order:stroke fill;text-shadow:0 6px 0 #1a2166;transform:rotate(-3deg)}
+  #fail{position:fixed;inset:0;display:none;place-items:center;background:#1a2166;color:#fff;font-size:20px;text-align:center;padding:30px}
+  @media (max-width:900px),(max-height:560px){#keys{display:none}#start{font-size:13px;white-space:normal;width:72vw}#start h1{font-size:34px}}
+</style>
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="h"></canvas>
+<div id="keys" class="chip" hidden>
+  <div><b>WASD</b>waddle</div>
+  <div><b>SPACE</b>jump</div>
+  <div><b>SHIFT</b>belly slide (dodge)</div>
+  <div><b>MOUSE</b>turn the camera</div>
+  <div><b>WHEEL</b>zoom</div>
+  <div><b>R M H</b>reset, sound, hide this</div>
+</div>
+<div id="fail">This game needs WebGL 2. Try the latest Chrome or Edge.</div>
+<script src="core.js"></script>
+<script src="shapes.js"></script>
+<script src="art.js"></script>
+<script src="models/chicken_body.js" onerror="this.remove()"></script>
+<script src="models/chicken_comb.js" onerror="this.remove()"></script>
+<script src="models/chicken_wing.js" onerror="this.remove()"></script>
+<script src="models/chicken_foot.js" onerror="this.remove()"></script>
+<script src="models/barn.js" onerror="this.remove()"></script>
+<script src="models/silo.js" onerror="this.remove()"></script>
+<script src="models/windmill.js" onerror="this.remove()"></script>
+<script src="models/windmill_blades.js" onerror="this.remove()"></script>
+<script src="models/crate.js" onerror="this.remove()"></script>
+<script src="models/barrel.js" onerror="this.remove()"></script>
+<script src="models/haybale.js" onerror="this.remove()"></script>
+<script src="models/fence.js" onerror="this.remove()"></script>
+<script src="models/planks.js" onerror="this.remove()"></script>
+<script src="models/tree.js" onerror="this.remove()"></script>
+<script src="models/bush.js" onerror="this.remove()"></script>
+<script src="models/rock.js" onerror="this.remove()"></script>
+<script src="models/cactus.js" onerror="this.remove()"></script>
+<script src="models/mesa.js" onerror="this.remove()"></script>
+<script src="models/mine.js" onerror="this.remove()"></script>
+<script src="models/wagon.js" onerror="this.remove()"></script>
+<script src="models/pine.js" onerror="this.remove()"></script>
+<script src="models/snowman.js" onerror="this.remove()"></script>
+<script src="models/igloo.js" onerror="this.remove()"></script>
+<script src="models/hat_crown.js" onerror="this.remove()"></script>
+<script src="models/hat_wizard.js" onerror="this.remove()"></script>
+<script src="models/hat_pirate.js" onerror="this.remove()"></script>
+<script src="models/hat_cowboy.js" onerror="this.remove()"></script>
+<script src="models/hat_viking.js" onerror="this.remove()"></script>
+<script src="online.js"></script>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
